@@ -5,6 +5,7 @@
 
 import {
   SERVER_APPROVAL_ACTIONS,
+  type ServerActionEntry,
   type ServerCommandClaimResponse,
   type ServerCommandReport,
   type ServerCommandRequest,
@@ -12,7 +13,7 @@ import {
   type ServerCommandView,
   serverActionsOf,
 } from '@forge/contracts/servers';
-import { tierOfResource } from '@forge/contracts/tiers';
+import { type TierReach, tierOfResource } from '@forge/contracts/tiers';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
@@ -25,6 +26,8 @@ import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
 import { kindsOf, viewsOf } from './command-views.js';
 import { dataReadFault } from './data-read-shape.js';
+import { execPathOf } from './exec-argv.js';
+import { storedArgvDenial } from './exec-denylist.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { orderParamsFault } from './order-shapes.js';
@@ -161,6 +164,22 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
+/**
+ * An exec whose argv only reads is routed as a read (ISS-2338, REQ-150 BC-2): it runs at once where
+ * the tier runs reads at once. Any other exec stays an approval act that waits for a person.
+ */
+function readOnlyExec(
+  entry: ServerActionEntry | undefined,
+  request: ServerCommandRequest,
+  read: TierReach,
+): ServerActionEntry | undefined {
+  const command = request.params?.command;
+  if (entry?.action !== 'exec' || !Array.isArray(command)) return entry;
+  const argv = command.filter((w): w is string => typeof w === 'string');
+  if (argv.length !== command.length || execPathOf(argv) !== 'read') return entry;
+  return { ...entry, writes: false, needsApproval: read === 'approval' };
+}
+
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
 export async function orderCommand(
   projectId: string,
@@ -177,7 +196,11 @@ export async function orderCommand(
     facts,
   ).tier;
   const offered = serverActionsOf(server.kind, server.environment, facts.allows[tier]);
-  const offeredEntry = offered.find((a) => a.action === request.action);
+  const offeredEntry = readOnlyExec(
+    offered.find((a) => a.action === request.action),
+    request,
+    facts.allows[tier].read,
+  );
   if (!offeredEntry) {
     return {
       ok: false,
@@ -271,6 +294,8 @@ async function decide(
   }
   const outside = await approverFault([row.serverId], approver.id);
   if (outside) return { ok: false, refusals: [outside] };
+  const denied = decision === 'approved' ? storedArgvDenial(row.action, row.params) : null;
+  if (denied) return { ok: false, refusals: [denied] };
   // no machine runs a service environment change: the approval is what applies it
   if (row.action === 'set_service_environment' && decision === 'approved') {
     return applyServiceEnvironment(row, approver.id, note, now);
@@ -325,6 +350,15 @@ export async function claimCommand(
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
   if (row.state !== 'approved') return { ok: false, refusals: [notReadyRefusal(id, row.state)] };
+  // a denylisted argv never runs, whoever approved it: it is closed rejected, naming the operation
+  const denied = storedArgvDenial(row.action, row.params);
+  if (denied) {
+    await db
+      .update(serverCommands)
+      .set({ state: 'rejected', result: `${denied.code}: ${denied.detail}`, finishedAt: now })
+      .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')));
+    return { ok: false, refusals: [denied] };
+  }
   if (row.mode === 'auto') {
     const [grant] = row.grantId
       ? await db.select().from(serverAutoGrants).where(eq(serverAutoGrants.id, row.grantId))
