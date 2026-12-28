@@ -5,13 +5,19 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 export const MASTER_LEDGER_REST_CARDS = {
   'POST /api/projects/:id/support/master-promises/:promise': {
     purpose:
-      'Hands a promise your owed line lists to the project whose it is, or releases it, posting nothing in the room.',
+      'Hands a promise your owed line lists to the project whose it is, makes it wait on what Forge reads, or releases it, posting nothing in the room.',
     situations: [
       {
         when: 'your owed line lists a promise another project made or must keep (its thread, its matter)',
         do: 'move it with `to` (that project’s slug) and a `reason`: it leaves your line and comes due on that project’s',
         watch:
           'only the project a promise is charged to moves it: another’s is refused SUPPORT_PROMISE_NOT_YOURS naming whose it is, a `to` outside your organisation SUPPORT_PROMISE_TARGET_UNKNOWN, one already kept or released SUPPORT_PROMISE_CLOSED',
+      },
+      {
+        when: 'it waits on somebody else’s act (a merge only the owner makes, a release, a person’s answer)',
+        do: 'give `waitsOn` in a hold’s words (`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
+        watch:
+          'words naming nothing Forge reads are refused SUPPORT_PROMISE_WAIT_UNREAD with the forms; `to` and `waitsOn` in one move SUPPORT_PROMISE_MOVE_ONE; where Forge cannot reach the repository the brief says so, and the promise comes due by its time alone',
       },
       {
         when: 'nobody owes it any more (the person withdrew the ask, or it was done and said in the thread without naming the promise)',
@@ -50,6 +56,14 @@ export const MASTER_LEDGER_REST_CARDS = {
           'a check notice of another project is refused SUPPORT_MASTER_SETTLE_NOT_OWED, as any message not yours',
       },
       {
+        when: 'your pass line names a message that broke the reaction rule, or says a result may still be owed',
+        do: 'read your owed list, `GET /api/projects/:id/support/master-owed?rid=<room>&thread=<thread>`: it lists every message now owed to your project; one not on it needs none from you, so post nothing for it',
+      },
+      {
+        when: 'a hold you carry waits on a person in a thread',
+        do: 'read the thread first (`GET …/master-posts/threads/:thread?rid=`): nothing owed is not “no answer yet”, and their answer may already stand there',
+      },
+      {
         when: 'a message still needs words from you (nobody answered it, or the answer left something of yours open)',
         do: 'post the answer with master-posts naming it in `answers`; a settle is never a way to skip one',
       },
@@ -71,6 +85,7 @@ export const MASTER_LEDGER_REST_CARDS = {
     audience: ['master'],
     scenarios: [
       '51 owed messages in #sidchat-ai already answered, settled only by posting (FB-1355)',
+      'two late-reaction messages read as owed a result, though neither was (FB-1639)',
     ],
   },
 } satisfies Record<string, CapabilityCardBody>;

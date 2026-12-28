@@ -1,11 +1,13 @@
 // The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing.
 
+import type { SUPPORT_DRAFT_PICTURES } from '@forge/contracts/support-reply-audit';
 import { REPLY_MAX_LINES, ROOM_REPLY_SHAPE } from '../guides/index.js';
 import {
   BLOCK_OPTION_LINE,
   isAskBlock,
   OPERATIONS_REPLY_MAX_LINES,
   RECOMMENDS,
+  REPLY_SHAPE_LINE,
 } from './reply-audit/hard-shape.js';
 import { median } from './reply-burst.js';
 import { decisionsIn } from './reply-patterns.js';
@@ -96,6 +98,8 @@ export type ShapeRule =
   | 'ROOM_REPLY_OPTION_NO_COST'
   | 'ROOM_REPLY_NO_ANSWER_SHAPE'
   | 'ROOM_REPLY_CHOICE_IN_PROSE'
+  | 'ROOM_REPLY_SCREEN_NO_PICTURE'
+  | 'ROOM_REPLY_FLOW_NO_PICTURE'
   | 'ROOM_ASK_OPTIONS';
 
 export interface ShapeFinding {
@@ -104,11 +108,26 @@ export interface ShapeFinding {
 }
 
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà', greet: '[Cc]hào|[Dd]ạ|[Vv]âng|[Cc]ảm ơn', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do' }; // i18n-allow: the Vietnamese words of an address, a greeting, a preamble and a reason
-const GREETING_ONLY = new RegExp(
-  `^(?:[Hh]i|[Hh]ello|[Hh]ey|[Tt]hanks|[Tt]hank you|${VI.greet})(?:\\s+(?:all|team|there|${VI.address}|@\\S+|\\p{Lu}\\p{Ll}+))*\\s*[,.!:]?$`,
-  'u',
+const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do' }; // i18n-allow: the Vietnamese words of an address, a greeting, a preamble and a reason
+const GREETING_WORDS = new Set(
+  `hi|hello|hey|thanks|thank|you|dear|good|morning|afternoon|evening|all|team|there|everyone|${VI.greet}|${VI.address}`.split(
+    /[|\s]+/u,
+  ),
 );
+const GREETS = /^(?:hi|hello|hey|thanks|thank|dear|morning|afternoon|evening|chào|dạ|vâng|ơn|ơi)$/u; // i18n-allow: the Vietnamese words of a greeting
+const NAMED = /^(?:@\S+|\p{Lu}\p{Ll}*)$/u;
+
+function greetingOnly(line: string): boolean {
+  const words = line
+    .replace(/[,.!:;…?]+/gu, ' ')
+    .trim()
+    .split(/\s+/u);
+  const lower = words.map((w) => w.toLocaleLowerCase('vi'));
+  return (
+    lower.some((w) => GREETS.test(w)) &&
+    words.every((w, i) => GREETING_WORDS.has(lower[i] as string) || (i > 0 && NAMED.test(w)))
+  );
+}
 const PREAMBLE = new RegExp(
   `^(?:(?:i|we)(?:\\s+have|['’]ve)?\\s+(?:just\\s+)?(?:checked|looked|read|reviewed|investigated|went\\s+through)|regarding|about\\s+your|as\\s+you\\s+asked|following\\s+up|(?:to\\s+give\\s+(?:you\\s+)?|some\\s+|for\\s+)(?:context|background)|${VI.narrate})(?![\\p{L}\\p{N}_])`,
   'iu',
@@ -116,7 +135,7 @@ const PREAMBLE = new RegExp(
 
 function outcomeNotFirst(lines: readonly string[]): boolean {
   const first = lines[0]?.trim() ?? '';
-  if (GREETING_ONLY.test(first)) return lines.length > 1;
+  if (greetingOnly(first)) return lines.length > 1;
   return PREAMBLE.test(first) && !first.includes(':');
 }
 
@@ -129,6 +148,41 @@ const OPTION_ID = /^\s*\(?([1-9]|[a-d])[.)]/iu;
 const LETTERED = /^\s*\(?[a-d][.)]\s/iu;
 const NUMBERED_QUESTION = /^\s*\(?[1-9][.)]\s.*\?\s*$/u;
 const ANSWER_SHAPE = /(?<![\p{L}\p{N}_])[1-9][a-d](?:[\s,]+[1-9][a-d])+(?![\p{L}\p{N}_])/iu;
+
+function replyShapeShown(lines: readonly string[], several: boolean): boolean {
+  return lines.some(
+    (l) => !OPTION_LINE.test(l) && REPLY_SHAPE_LINE.test(l) && (!several || ANSWER_SHAPE.test(l)),
+  );
+}
+
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|dropdown|checkbox|screen|top\s+(?:left|right)|bottom\s+(?:left|right)|(?:left|right)\s+of|marked|nút|màn\s+hình|biểu\s+tượng|góc\s+(?:trên|dưới)|ô\s+(?:nhập|tìm|chọn)|đánh\s+dấu)(?![\p{L}\p{N}_])/iu, flow: /(?<![\p{L}\p{N}_])(?:(?:two|three|four|five|six|[2-9])\s+steps|step\s+by\s+step|shows?\s+how|first\b[^.\n]*\bthen|(?:hai|ba|bốn|năm|sáu|[2-9])\s+bước|các\s+bước|từng\s+bước|quy\s+trình)(?![\p{L}\p{N}_])|(?:→|->)[^\n]*(?:→|->)/iu }; // i18n-allow: the Vietnamese words of a screen and of a flow
+
+export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
+
+function pictureFindingsIn(
+  text: string,
+  asks: boolean,
+  pictures: readonly ReplayVisual[],
+): ShapeFinding[] {
+  const said = wordsOnly(text);
+  const found: ShapeFinding[] = [];
+  if (!asks && PICTURED.screen.test(said) && !pictures.includes('marked_screenshot')) {
+    found.push({
+      rule: 'ROOM_REPLY_SCREEN_NO_PICTURE',
+      problem:
+        'it points at a screen with no marked screenshot: take it from a look (`support.look` with `mark`) and attach it',
+    });
+  }
+  if (PICTURED.flow.test(said) && !pictures.some((p) => p === 'diagram' || p === 'table')) {
+    found.push({
+      rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
+      problem:
+        'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
+    });
+  }
+  return found;
+}
 
 const recommendationIn = (lines: readonly string[]): string | undefined =>
   lines.find((l) => !OPTION_LINE.test(l) && RECOMMENDS.test(l));
@@ -156,7 +210,11 @@ function contextOnTheQuestionLine(head: readonly string[]): boolean {
   return asking > 0;
 }
 
-export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES): ShapeFinding[] {
+export function shapeFindingsIn(
+  text: string,
+  maxLines: number = REPLY_MAX_LINES,
+  pictures?: readonly ReplayVisual[],
+): ShapeFinding[] {
   const found: ShapeFinding[] = [];
   const lines = linesOf(text);
   if (outcomeNotFirst(lines)) {
@@ -210,10 +268,12 @@ export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES
       problem: `${bare.length} option line(s) say no cost: each option that is not the recommended one carries its cost in a few words, \`1) option - cost\``,
     });
   }
-  if (several && !ANSWER_SHAPE.test(text)) {
+  if (asks && options.length >= 2 && !replyShapeShown(lines, several)) {
     found.push({
       rule: 'ROOM_REPLY_NO_ANSWER_SHAPE',
-      problem: 'it asks several questions and shows no reply shape: say how to answer, as `1a 2a`',
+      problem: several
+        ? "it asks several questions and shows no reply line: end the block with how to answer, `Reply 1a 2b`, in the room's language"
+        : "its block shows no reply line: end it with how to answer, `Reply 1 or 2`, in the room's language",
     });
   }
   const long = choices.filter((l) => wordsIn(l) > OPTION_WORDS_MAX);
@@ -233,11 +293,16 @@ export function shapeFindingsIn(text: string, maxLines: number = REPLY_MAX_LINES
       problem: 'it puts background above the question: the block opens on the question itself',
     });
   }
+  if (pictures) found.push(...pictureFindingsIn(text, asks, pictures));
   return found;
 }
 
-export function replyShapeIn(text: string, maxLines: number = REPLY_MAX_LINES): string[] {
-  return shapeFindingsIn(text, maxLines).map((f) => f.problem);
+export function replyShapeIn(
+  text: string,
+  maxLines: number = REPLY_MAX_LINES,
+  pictures?: readonly ReplayVisual[],
+): string[] {
+  return shapeFindingsIn(text, maxLines, pictures).map((f) => f.problem);
 }
 
 export function askShapeIn(text: string): ShapeFinding[] {
@@ -267,6 +332,7 @@ export const ASK_BLOCK = [
   '1) First option - its cost in a few words',
   '2) Second option - its cost in a few words',
   'I recommend 1: the reason, in one line.',
+  'Reply 1 or 2',
 ].join('\n');
 
 export interface ShapeDay {
@@ -293,8 +359,6 @@ export function shapeDays(posts: readonly { at: Date; text: string }[]): ShapeDa
     .sort((x, y) => x.day.localeCompare(y.day));
 }
 
-export type ReplayVisual = 'marked_screenshot' | 'diagram' | 'table';
-
 export interface ReplayReply {
   id: string;
   text: string;
@@ -318,7 +382,7 @@ export const isQuestion = (text: string): boolean =>
 
 export function measureReplay(replies: readonly ReplayReply[]): ReplayMeasure {
   const broken = replies
-    .map((r) => ({ id: r.id, problems: replyShapeIn(r.text) }))
+    .map((r) => ({ id: r.id, problems: replyShapeIn(r.text, REPLY_MAX_LINES, r.images) }))
     .filter((r) => r.problems.length > 0);
   const asks = replies.filter((r) => isQuestion(r.text));
   const screens = replies.filter((r) => r.about === 'screen');

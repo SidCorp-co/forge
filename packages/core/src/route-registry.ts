@@ -10,17 +10,6 @@ import {
 import { agreementRoutes } from './agreements/routes.js';
 import { publishedContractRoutes } from './api-contract/routes.js';
 import { baDoorRoutes, conversationRoutes, speakerLinkProjectRoutes } from './assistant/routes.js';
-import {
-  authRoutes,
-  demoRoutes,
-  loginRoutes,
-  logoutRoutes,
-  meRoutes,
-  oauthRoutes,
-  reauthRoutes,
-  refreshRoutes,
-  verifyRoutes,
-} from './auth/routes.js';
 import { automationRoutes } from './automation/routes.js';
 import { boxRoutes, projectBoxRoutes } from './boxes/routes.js';
 import { caseRoutes } from './cases/index.js';
@@ -36,8 +25,6 @@ import {
   mcpOauthMetadataRoutes,
   PROTECTED_RESOURCE_PATH,
 } from './credentials/mcp-oauth-metadata.js';
-import { mcpOauthRoutes } from './credentials/mcp-oauth-routes.js';
-import { patRoutes } from './credentials/pat-routes.js';
 import { developmentOverviewRoutes, needsYouRoutes } from './development/routes.js';
 import {
   deviceAuthRoutes,
@@ -48,7 +35,6 @@ import {
   devicePoolRoutes,
   installRoutes,
   PUBLIC_INSTALL_PATHS,
-  projectDeviceRoutes,
 } from './devices/routes.js';
 import { ecosystemJsonSchemas } from './ecosystem/index.js';
 import {
@@ -77,7 +63,7 @@ import {
   forgeFeedbackRoutes,
 } from './forge-door/index.js';
 import { guideRoutes } from './guides/routes.js';
-import { projectHealthRoutes, publicHealthRoutes } from './health/index.js';
+import { publicHealthRoutes } from './health/index.js';
 import { instanceSettingsRoutes, pluginArchiveRoutes } from './instance-settings/index.js';
 import { intakeRoutes } from './intake/routes.js';
 import {
@@ -127,7 +113,6 @@ import { deviceMasterRoutes, masterStandingRoutes } from './masters/routes.js';
 import { mcpHandler, mcpMethodNotAllowed, mcpRequestClass } from './mcp/index.js';
 import { meAttentionRoutes, mePulseRoutes } from './me/index.js';
 import { memoryListRoutes, memorySearchRoutes, memoryWriteRoutes } from './memory/routes.js';
-import { projectMetricsRoutes } from './metrics/routes.js';
 import type { RequestIdVars } from './middleware/request-id.js';
 import { requirePat } from './middleware/require-pat.js';
 import { mockupRoutes } from './mockups/routes.js';
@@ -136,7 +121,6 @@ import {
   BODY_PREVIEW_NEEDS_NO_PERMISSION,
   CONTRACT_IS_PUBLIC,
   DISCOVERY_IS_PUBLIC,
-  declareCredentialRoutes,
   declareInstallRoutes,
   OUTBOX_IS_INSTANCE_ADMIN,
 } from './mounted-declarations.js';
@@ -154,7 +138,7 @@ import {
   pipelineRunRoutes,
   stepHandoffRoutes,
 } from './pipeline/routes.js';
-import { preferenceRoutes, productStateRoutes } from './preferences/routes.js';
+import { productStateRoutes } from './preferences/routes.js';
 import {
   issuePreviewRoutes,
   previewRoutes,
@@ -177,12 +161,7 @@ import {
   variableRoutes,
 } from './project-config/routes.js';
 import { projectStatusRoutes } from './project-status/routes.js';
-import {
-  invitationRoutes,
-  masterCharterRoutes,
-  memberRoutes,
-  projectRoutes,
-} from './projects/routes.js';
+import { invitationRoutes, memberRoutes, projectRoutes } from './projects/routes.js';
 import { questionnaireRoutes } from './questionnaires/routes.js';
 import { questionRoutes } from './questions/routes.js';
 import { referenceSourceRoutes } from './references/routes.js';
@@ -192,6 +171,7 @@ import { reportQueryRoutes } from './report-queries/routes.js';
 import { reportRoutes } from './reports/routes.js';
 import { issueRequirementRoutes, requirementRoutes } from './requirements/routes.js';
 import { mcpMessageBody, mcpNoBody, rootRoutes } from './root-routes.js';
+import { mountAccountRoutes } from './route-registry-account.js';
 import { runContextRoutes } from './run-context/routes.js';
 import { projectRunnerRoutes, runnerLoadRoutes, runnerRoutes } from './runners/routes.js';
 import { projectSnapshotRoutes, runStandingRoutes } from './runs/routes.js';
@@ -204,6 +184,7 @@ import { standingRoutes } from './standing/routes.js';
 import { statusReportRoutes } from './status-reports/routes.js';
 import { stewardRoutes } from './steward/index.js';
 import { stewardNoteRoutes } from './steward-notes/routes.js';
+import { storeTrackRoutes } from './store-tracks/routes.js';
 import { suggestionRoutes } from './suggestions/routes.js';
 import { mountSupportDoors } from './support/index.js';
 import { uploadRoutes } from './uploads/routes.js';
@@ -278,27 +259,6 @@ function mountPublicDoors(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/widget', widgetRoutes);
   app.route('/api/monitoring', monitoringDoorRoutes);
   app.route('/', rootRoutes);
-}
-
-/** Sign-in, the caller's own account, and project reads mounted ahead of the project router. */
-function mountAccountRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
-  app.route('/api/auth', authRoutes);
-  app.route('/api/auth', loginRoutes);
-  app.route('/api/auth', demoRoutes);
-  app.route('/api/auth', refreshRoutes);
-  app.route('/api/auth', verifyRoutes);
-  app.route('/api/auth', meRoutes);
-  app.route('/api/auth', preferenceRoutes);
-  app.route('/api/auth', logoutRoutes);
-  app.route('/api/auth', reauthRoutes);
-  declareCredentialRoutes(app);
-  app.route('/api', patRoutes);
-  app.route('/api/mcp-auth', mcpOauthRoutes);
-  app.route('/api/auth', oauthRoutes);
-  app.route('/api/projects', projectHealthRoutes);
-  app.route('/api/projects', projectMetricsRoutes);
-  app.route('/api/projects', projectDeviceRoutes);
-  app.route('/api/projects', masterCharterRoutes);
 }
 
 /** The project document, its designs and the entity routes under a project. */
@@ -482,6 +442,7 @@ function mountRemainingRoutes(app: Hono<{ Variables: RequestIdVars }>): void {
   app.route('/api/projects', releaseBatchRoutes);
   app.route('/api/projects', cleanupProjectRoutes);
   app.route('/api/projects', releasePageRoutes);
+  app.route('/api/projects', storeTrackRoutes);
   app.route('/api/schedules', scheduleRoutes);
   app.route('/api/forge/feedback', forgeFeedbackRoutes);
   app.route('/api/agent-reports', agentReportsRetiredRoutes); // retired by REQ-47 BC-8

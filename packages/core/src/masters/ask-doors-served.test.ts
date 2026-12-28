@@ -65,25 +65,18 @@ describe('FB-1645: what a brief tells a master to put to a person names a door F
     expect(named.filter((d) => !servedDoor(d))).toEqual([]);
   });
 
-  it('the unasked wait asks on the issue, so it is no longer listed, and reaches a team member in the room', () => {
+  it('the unasked wait reaches a team member in the room and records the ask on the issue (ISS-2283 c119)', () => {
     expect(doorsNamed(unasked)).toEqual(
       expect.arrayContaining([
-        'POST /api/questions',
         'POST /api/projects/<projectId>/support/master-posts',
+        'POST /api/issues/<id>/events',
       ]),
     );
-    const settles = unasked.slice(unasked.indexOf('"answers"'), unasked.indexOf('}`') + 1);
-    const post = supportMasterPostRequestSchema.safeParse({
-      ...bodyOf(unasked, 'projects/<projectId>/support/master-posts'),
-      ...JSON.parse(
-        `{${settles.replace('<its id>', '00000000-0000-4000-8000-000000000001').replace('<their message>', '00000000-0000-4000-8000-000000000002')}}`,
-      ),
-    });
+    const post = supportMasterPostRequestSchema.safeParse(
+      bodyOf(unasked, 'projects/<projectId>/support/master-posts'),
+    );
     expect(post.success).toBe(true);
-    expect(bodyOf(unasked, 'questions')).toMatchObject({
-      issueId: '<id>',
-      recommendedOptionId: 'a',
-    });
+    expect(bodyOf(unasked, 'issues/<id>/events')).toMatchObject({ kind: 'decision', contract: 1 });
   });
 
   it('the overdue message puts the blocker to the owner in a case the door takes as written', () => {

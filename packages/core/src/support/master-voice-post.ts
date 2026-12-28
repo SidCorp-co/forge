@@ -18,6 +18,7 @@ import {
   askNotInVoicedThreadRefusal,
   closesRefusal,
   forgetPromise,
+  promiseWaitRefusal,
   recordPromise,
 } from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
@@ -100,7 +101,9 @@ export async function postInVoicedThread(
 > {
   const files = await stagedFiles(actor, room, input.attachments);
   if (!files.ok) return files;
-  const unkept = await closesRefusal(room, input.thread, input.closes, actor.projectId);
+  const unkept =
+    promiseWaitRefusal(input.promise?.waitsOn, '/promise/waitsOn') ??
+    (await closesRefusal(room, input.thread, input.closes, actor.projectId));
   if (unkept) return unkept;
   const slot = input.ask ? await reservedBefore(actor, room, input.thread, input.ask) : null;
   if (slot && !slot.ok) return slot;

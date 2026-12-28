@@ -1,0 +1,1 @@
+**A master that ran its start brief is not sent it again.** A brief turn reported before the box records the brief as its nudge now answers that nudge; a nudge whose turn never began is still retried.

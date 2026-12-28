@@ -35,6 +35,7 @@ pub struct HeldRun {
     /// core's (`devices/run-verdict.ts:subagentOver`): a pane ended over a run
     /// whose subagent is over ends no work, and its successor inherits the run.
     pub subagent: subagent_end::Evidence,
+    pub boot_ended: bool,
 }
 
 /// What this box can say about the runs one project's resident master holds.
@@ -55,7 +56,11 @@ pub enum Holding {
 }
 
 /// The runs a project's master holds, from the `masters` row that names it.
-pub fn holding(ledger: &Ledger, row: Option<&MasterRow>) -> Result<Holding> {
+pub fn holding(
+    ledger: &Ledger,
+    row: Option<&MasterRow>,
+    this_boot: Option<&str>,
+) -> Result<Holding> {
     let Some(row) = row else {
         return Ok(Holding::Unknown(
             "this box holds no ledger row for that project's master pane, so the session id its runs are keyed by is not known here".into(),
@@ -88,6 +93,7 @@ pub fn holding(ledger: &Ledger, row: Option<&MasterRow>) -> Result<Holding> {
                 .map(|m| m.issue_key)
                 .collect(),
             subagent: subagent_end::of_run(&run, now),
+            boot_ended: this_boot.is_some_and(|b| crate::recovery::boot_ended(&run.boot_id, b)),
         });
     }
     if held.is_empty() {
@@ -117,4 +123,67 @@ pub fn children(ledger: &Ledger, master_session_id: &str) -> Result<Vec<Child>> 
         });
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use runner_core::ledger::{NewRun, TreeOrigin};
+
+    fn declare(ledger: &mut Ledger, run_id: &str, boot: &str, dir: &std::path::Path) {
+        ledger
+            .create_run_group(NewRun {
+                run_id: run_id.into(),
+                project_id: "proj-1".into(),
+                master_session_id: "master-1".into(),
+                worktree_path: dir.join(run_id),
+                boot_id: boot.into(),
+                issue_keys: vec![format!("ISS-{run_id}")],
+                role: None,
+                requirements: Vec::new(),
+                name: None,
+                worktree_origin: TreeOrigin::Created,
+                worktree_base: None,
+                tree_project: None,
+            })
+            .unwrap();
+    }
+
+    #[test]
+    fn a_run_declared_under_a_boot_the_box_rebooted_out_of_is_marked_and_one_on_this_boot_is_not() {
+        let dir = std::env::temp_dir().join(format!("forge-held-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut ledger = Ledger::open(&dir.join("ledger.db")).unwrap();
+        ledger
+            .note_master("proj-1", "forge-master-x", None, Some("master-1"), "boot-1")
+            .unwrap();
+        declare(&mut ledger, "before", "boot-0", &dir);
+        ledger
+            .end_run(
+                "before",
+                "box",
+                "declared under a boot this box has since rebooted out of",
+            )
+            .unwrap();
+        declare(&mut ledger, "now", "boot-1", &dir);
+        let row = ledger.master_for_project("proj-1").unwrap();
+
+        let Holding::These(runs) = holding(&ledger, row.as_ref(), Some("boot-1")).unwrap() else {
+            panic!("a master holding two open runs read as holding none");
+        };
+        let marks: Vec<_> = runs
+            .iter()
+            .map(|r| (r.run_id.as_str(), r.boot_ended))
+            .collect();
+        assert_eq!(marks, [("before", true), ("now", false)]);
+
+        let Holding::These(unread) = holding(&ledger, row.as_ref(), None).unwrap() else {
+            panic!("a box that cannot read its boot dropped a run");
+        };
+        assert!(
+            unread.iter().all(|r| !r.boot_ended),
+            "a box that cannot read its boot claimed one ended"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

@@ -11043,6 +11043,9 @@
                                 "items": {
                                   "additionalProperties": false,
                                   "properties": {
+                                    "bootEnded": {
+                                      "type": "boolean"
+                                    },
                                     "name": {
                                       "maxLength": 1000,
                                       "minLength": 1,
@@ -59756,6 +59759,174 @@
         ]
       }
     },
+    "/api/projects/{id}/store-tracks": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.read"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "description": "the app's name as people say it, e.g. Orvio or Orvio POS",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "build": {
+                    "description": "the build id: Play's versionCode, the App Store's build number",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "note": {
+                    "description": "how it got there, e.g. promoted in the Play Console by the owner",
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "rollout": {
+                    "description": "the percentage of users a staged rollout reaches",
+                    "maximum": 100,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "since": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "type": "string"
+                      },
+                      {
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "type": "string"
+                      }
+                    ],
+                    "description": "when this build has stood on this track"
+                  },
+                  "store": {
+                    "enum": [
+                      "play",
+                      "app_store"
+                    ],
+                    "type": "string"
+                  },
+                  "track": {
+                    "description": "a track of the store named",
+                    "enum": [
+                      "internal",
+                      "closed",
+                      "open",
+                      "production",
+                      "testflight",
+                      "release"
+                    ],
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "the version name, e.g. 1.0.2",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "app",
+                  "store",
+                  "track",
+                  "version",
+                  "since"
+                ],
+                "type": "object",
+                "x-forge-refinements": [
+                  "a refinement with no fixed message, whose rule this contract cannot state"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.write"
+        },
+        "x-forge-validated": [
+          "json",
+          "param"
+        ]
+      }
+    },
     "/api/projects/{id}/suggestions": {
       "get": {
         "parameters": [
@@ -62015,6 +62186,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "attached": {
+                    "description": "the pictures the post attaches, by kind; none named is none attached",
+                    "items": {
+                      "enum": [
+                        "marked_screenshot",
+                        "diagram",
+                        "table"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
                   "draft": {
                     "description": "the post exactly as you would send it",
                     "maxLength": 8000,
@@ -62736,6 +62920,12 @@
                         "minimum": 1,
                         "type": "integer"
                       },
+                      "waitsOn": {
+                        "description": "what the promise waits on, in a hold's words: `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
+                        "maxLength": 300,
+                        "minLength": 3,
+                        "type": "string"
+                      },
                       "what": {
                         "maxLength": 300,
                         "minLength": 3,
@@ -63122,6 +63312,48 @@
         ]
       }
     },
+    "/api/projects/{id}/support/master-promises": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.read"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      }
+    },
     "/api/projects/{id}/support/master-promises/{promise}": {
       "post": {
         "parameters": [
@@ -63160,6 +63392,12 @@
                   "to": {
                     "maxLength": 100,
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "waitsOn": {
+                    "description": "what the promise waits on, in a hold's words: `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
+                    "maxLength": 300,
+                    "minLength": 3,
                     "type": "string"
                   }
                 },
@@ -67416,6 +67654,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "attached": {
+                    "description": "the pictures the post attaches, by kind; none named is none attached",
+                    "items": {
+                      "enum": [
+                        "marked_screenshot",
+                        "diagram",
+                        "table"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "type": "array"
+                  },
                   "draft": {
                     "description": "the reply exactly as you would post it",
                     "maxLength": 8000,

@@ -30,12 +30,6 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
-    file: 'support/reply-shape.ts',
-    phrase: '|team|',
-    reason:
-      'the words of a greeting-only first line that the shape check reads in a post (ISS-2318): a pattern matched against what a writer said, never a sentence a room reads',
-  },
-  {
     file: 'support/room-setup-tool.ts',
     reason:
       "the rooms.setup door's description and card (ISS-2327), read by the agent calling it, never posted in a room",
@@ -254,6 +248,12 @@ export const ALLOWED: readonly Allowed[] = [
     phrase: 'team member',
     reason:
       "a person's role in the channel record (owner, team member, user), not a hand-off to anyone",
+  },
+  {
+    file: 'support/room-cards.ts',
+    phrase: 'a project’s master reads a thread',
+    reason:
+      'the support.thread card names the read a master uses when it describes this door (ISS-2288 c117): teaching for whoever reads the card, never a sentence a room hears',
   },
   {
     file: 'support/case-cards.ts',

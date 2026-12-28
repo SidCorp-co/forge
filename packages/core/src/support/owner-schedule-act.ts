@@ -18,6 +18,7 @@ import {
 } from '../schedules/index.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
+import { plainWords } from './room-read-words.js';
 
 const NOTHING = 'Nothing was written';
 
@@ -46,15 +47,18 @@ interface Row {
   nextRunAt: Date | null;
 }
 
+/** A schedule's name as the room agent is handed it: an agent may have written it (ISS-1483). */
+const nameOf = (row: Pick<Row, 'name'>) => plainWords(row.name, 'a schedule');
+
 function madeOf(row: Row, runsAs: string, verb: string): ScheduleMade {
   const next = row.nextRunAt ? row.nextRunAt.toISOString() : null;
   const times = `cron ${row.cron}${row.timeZone ? ` in ${row.timeZone}` : ' (UTC)'}`;
   return {
     key: row.id,
-    recorded: `schedule "${row.name}" (${row.kind}) ${verb}: ${times}, ${row.enabled ? `on, next run ${next ?? 'none'}` : 'off'}, runs under ${runsAs}'s account`,
+    recorded: `schedule "${nameOf(row)}" (${row.kind}) ${verb}: ${times}, ${row.enabled ? `on, next run ${next ?? 'none'}` : 'off'}, runs under ${runsAs}'s account`,
     schedule: {
       id: row.id,
-      name: row.name,
+      name: nameOf(row),
       kind: row.kind,
       cron: row.cron,
       timeZone: row.timeZone,
@@ -144,7 +148,7 @@ async function scheduleDoors(
     return no(
       'SUPPORT_SCHEDULE_UNKNOWN',
       '/item',
-      `${input.item} names ${Array.isArray(target) && target.length > 1 ? 'more than one' : 'no'} schedule of this project: name one by its id. Its schedules: ${held.map((r) => `"${r.name}" (${r.id})`).join(', ') || 'none'}. ${NOTHING}`,
+      `${input.item} names ${Array.isArray(target) && target.length > 1 ? 'more than one' : 'no'} schedule of this project: name one by its id. Its schedules: ${held.map((r) => `"${nameOf(r)}" (${r.id})`).join(', ') || 'none'}. ${NOTHING}`,
     );
   }
   if (s.remove) {
@@ -153,7 +157,7 @@ async function scheduleDoors(
       ok: true,
       value: {
         key: row.id,
-        recorded: `schedule "${row.name}" (${row.kind}, cron ${row.cron}) removed; it runs no more`,
+        recorded: `schedule "${nameOf(row)}" (${row.kind}, cron ${row.cron}) removed; it runs no more`,
         schedule: null,
       },
     };

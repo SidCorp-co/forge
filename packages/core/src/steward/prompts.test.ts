@@ -88,7 +88,7 @@ describe('the release follow-through reads before it judges', () => {
 // it is taught is the one the project's release counts
 describe('the release follow-through records the identity the project counts', () => {
   const said = (judgedOn: string | null) =>
-    actPrompt('release_followthrough', true, judgedOn).replace(/\s+/g, ' ');
+    actPrompt('release_followthrough', { kind: 'running' }, judgedOn).replace(/\s+/g, ' ');
 
   it('where the project names no judgedOn, teaches a commit identity and its body, never a runtime', () => {
     const text = said(null);
@@ -142,7 +142,7 @@ describe('a steward reads again before it writes, and reads a card before its fi
 describe('a steward told to comment on a requirement is told the body the door takes', () => {
   it.each([
     ['observed', actPrompt('release_followthrough')],
-    ['unobserved', actPrompt('release_followthrough', false)],
+    ['unobserved', actPrompt('release_followthrough', { kind: 'none' })],
   ])('the %s follow-through shows a body accepted as written', (_name, text) => {
     const body = text.match(/requirements\/<key>\/comments` with `(\{[^`]*\})`/)?.[1];
     expect(body, 'no body shown beside the requirement comment call').toBeTruthy();

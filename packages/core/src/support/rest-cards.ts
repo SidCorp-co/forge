@@ -2,10 +2,10 @@
 // beside their routes (`routes.ts`, `session-routes.ts`, `channel-routes.ts`, `run-reads.ts`),
 // keyed by the door as the published contract lists it and built into the door catalog by
 // `mcp/rest-cards.ts`. A room session's own acts are forge_support's (`act-cards.ts`), so their REST
-// twins carry no card here. Written from the dispatch guide's account of telling a room what came of
-// it, and from the calls these doors took on forge between 2026-10-17 and 2026-11-16.
+// twins carry no card here. Written from the calls these doors took on forge, 2026-10-17 to 11-16.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { TREE_ASK_OTHER_MATTER } from '@forge/contracts/conversation-tree';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { recordLinkOn } from '../messaging/internal-codes.js';
 import { MASTER_FIX_REST_CARDS } from './master-fix-cards.js';
@@ -44,7 +44,7 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'a post in a thread of a room you voice puts a question to a person',
-        do: 'name it in `ask` (`person`, `subject`, `statement`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s `ask` is its id. For an open Forge question, name its id in `asks` too: your brief then lists it asked (when, where, which message), not to put again',
+        do: `name it in \`ask\` (\`person\`, \`subject\`, \`statement\`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s \`ask\` is its id. For an open Forge question, name its id in \`asks\` too: your brief then lists it asked, not to put again. ${TREE_ASK_OTHER_MATTER}`,
         watch:
           'a person who holds an outstanding ask on the subject, in this room or any other, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask and its time, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED, an `asks` naming another project’s question SUPPORT_ASKS_OTHER_PROJECT',
       },
@@ -179,7 +179,7 @@ export const SUPPORT_REST_CARDS = {
     situations: [
       {
         when: 'you have drafted a post to a room (an answer, a result, a question to a person) and are about to send it with master-posts',
-        do: 'send the draft as written: `draft` (and `rid` of the group where you hold several); shorten what it flags, put a question in one block, or hold, then post',
+        do: 'send the draft as written: `draft` (and `rid` of the group where you hold several, `attached` naming its pictures); shorten what it flags, put a question in one block, or hold, then post',
         watch:
           'it refuses nothing and keeps nothing; a post naming `asks` that is not the one question block comes back with a note naming each rule, and stands',
       },
@@ -198,7 +198,7 @@ export const SUPPORT_REST_CARDS = {
     ],
     practice: [
       'The outcome is the first line, at most 5 lines; longer goes in a picture or a page you link.',
-      'A question: the question, an option per line with its cost in a few words, one line recommending and why.',
+      'A question: the question, an option per line with its cost in a few words, one line recommending and why, a last line with how to answer (`Reply 1 or 2`, several `Reply 1a 2a`).',
     ],
     example: { draft: 'Done: the fix is live.\nNothing else is open.' },
     redFlag:

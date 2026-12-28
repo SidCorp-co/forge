@@ -89,6 +89,7 @@ export const REST_TWINS: Readonly<Record<string, readonly string[]>> = {
       [`POST /api/projects/:id/support/session/${path}`],
     ]),
   ),
+  'support.store_track': ['PUT /api/projects/:id/store-tracks'],
   'feedback.submit': ['POST /api/forge/feedback'],
   'module.place': ['PUT /api/projects/:id/modules/placements'],
   'module.relate': ['POST /api/projects/:id/modules/relations'],

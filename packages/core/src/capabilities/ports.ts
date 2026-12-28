@@ -1,4 +1,5 @@
 import type { ServerEnvironment } from '@forge/contracts/servers';
+import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { portSlot } from '../lib/port-slot.js';
 
 /** A way this project has to order a deploy or restart: its own service on a machine, or a deploy connection. */
@@ -21,6 +22,8 @@ interface CapabilityPorts {
   liveIntakeKeysOf(projectId: string): Promise<{ product: string; prefix: string }[]>;
   /** The deploy routes of this project alone: another project's service on the same machine is not one. */
   deployRoutesOf(projectId: string): Promise<DeployRoute[]>;
+  /** What each of the project's mobile apps is on in each store track (ISS-2341), apart from its releases. */
+  storeTracksOf(projectId: string): Promise<StoreTrackState[]>;
 }
 
 const slot = portSlot<CapabilityPorts>('capabilities', 'provideCapabilityPorts');

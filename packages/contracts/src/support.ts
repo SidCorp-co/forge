@@ -18,6 +18,7 @@ import {
 } from "./reason-text.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { secretShapeSchema } from "./secret-slots.js";
+import { STORE_TRACK_REFUSAL_CODES } from "./store-tracks.js";
 import type { OperationsScope, SupportRoomKind } from "./support-operations.js";
 
 /** The limits a support group runs under unless its binding names its own. */
@@ -1018,6 +1019,7 @@ export const SUPPORT_ACTIONS = [
 	"case_say",
 	"case_read",
 	"case_wait",
+	"store_track",
 ] as const;
 
 /** The kinds of slot the one secret door opens (ISS-1348). */
@@ -1569,7 +1571,10 @@ export const supportMoveIssueRequestSchema = z.strictObject({
 	reason: z
 		.string()
 		.trim()
-		.min(1, "`reason` is blank: a reason is required, in the words of who asked")
+		.min(
+			1,
+			"`reason` is blank: a reason is required, in the words of who asked",
+		)
 		.max(REASON_PARAGRAPH_MAX)
 		.optional(),
 	voidQuestions: z
@@ -1986,6 +1991,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"ROOM_SETUP_PROBE_NOT_REMOVED",
 	"ROOM_SETUP_INVITE_REFUSED",
 	"SUPPORT_REFUSED",
+	...STORE_TRACK_REFUSAL_CODES,
 	"SUPPORT_ROOM_UNKNOWN",
 	"SUPPORT_NOT_THE_ROOM_SESSION",
 	"SUPPORT_THREAD_UNKNOWN",
@@ -2156,6 +2162,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_PROMISE_CLOSED",
 	"SUPPORT_PROMISE_NOT_YOURS",
 	"SUPPORT_PROMISE_TARGET_UNKNOWN",
+	"SUPPORT_PROMISE_WAIT_UNREAD",
+	"SUPPORT_PROMISE_MOVE_ONE",
 	"SUPPORT_MASTER_SETTLE_NOT_OWED",
 	"SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN",
 	"SUPPORT_MASTER_SETTLE_UNKNOWN",
@@ -2635,6 +2643,8 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_PROMISE_CLOSED: 409,
 	SUPPORT_PROMISE_NOT_YOURS: 403,
 	SUPPORT_PROMISE_TARGET_UNKNOWN: 404,
+	SUPPORT_PROMISE_WAIT_UNREAD: 400,
+	SUPPORT_PROMISE_MOVE_ONE: 400,
 	SUPPORT_MASTER_SETTLE_NOT_OWED: 409,
 	SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN: 404,
 	SUPPORT_MASTER_SETTLE_UNKNOWN: 404,

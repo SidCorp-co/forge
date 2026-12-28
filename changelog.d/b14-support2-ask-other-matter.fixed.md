@@ -1,0 +1,1 @@
+**An ask refused because the person holds one names how to ask about a different matter**, and calls the earlier ask this project's only when it is. The tree ask and master-posts cards state the same rule (ISS-2288).

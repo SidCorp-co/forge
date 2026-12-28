@@ -58,6 +58,20 @@ pub(crate) fn since_nudge(
     }
 }
 
+pub(crate) fn prompts_at_nudge(
+    seen: Option<&agent_activity::Activity>,
+    brief_placed_at_ms: Option<i64>,
+) -> Option<u64> {
+    let a = seen?;
+    let brief_began = brief_placed_at_ms
+        .is_some_and(|placed| a.prompts > 0 && a.turn_began_at.is_some_and(|b| b >= placed));
+    Some(if brief_began {
+        a.prompts - 1
+    } else {
+        a.prompts
+    })
+}
+
 pub(crate) struct NudgePass<'a> {
     pub(crate) client: &'a CoreClient,
     pub(crate) shared: SweepShared<'a>,
@@ -123,6 +137,40 @@ pub(crate) async fn nudge_master(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_placed_panes_brief_turn_answers_its_nudge() {
+        use runner_core::agent_activity::{Activities, Event, Report};
+        const PLACED: i64 = 1_798_398_660_000;
+        let a = Activities::new();
+        let hook = |event, at_ms| {
+            a.record(
+                "s",
+                Report {
+                    event,
+                    at: at_ms,
+                    subject: None,
+                    conversation: Some("c"),
+                    transcript: None,
+                },
+            )
+        };
+        let briefed = hook(Event::PromptSubmitted, PLACED + 2_000);
+        let at_nudge = prompts_at_nudge(Some(&briefed), Some(PLACED));
+        let stopped = hook(Event::Stopped, PLACED + 60_000);
+        assert_eq!(
+            since_nudge(Some(&stopped), at_nudge),
+            SinceNudge::Ran,
+            "the brief's own turn, begun before the box recorded the brief as its nudge, read as no turn"
+        );
+        let typed = prompts_at_nudge(Some(&stopped), None);
+        assert_eq!(since_nudge(Some(&stopped), typed), SinceNudge::NoTurn);
+        let silent = hook(Event::Stopped, PLACED - 1_000);
+        assert_eq!(
+            prompts_at_nudge(Some(&silent), Some(PLACED + 120_000)),
+            Some(silent.prompts)
+        );
+    }
 
     /// FB-82, dev 2026-10-06: forge-master-forge was resumed at 14:51:43 and
     /// handed its brief, and the same sweep claimed a nudge it never typed. The

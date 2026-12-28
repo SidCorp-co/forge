@@ -26,11 +26,12 @@ export const BOUNDARY_RULES = [
 ];
 
 /**
- * The composition roots, by the heavy face each may import: the route-mount registry takes
- * routes.ts, and the MCP registry and the assistant's chat toolset take tool.ts.
+ * The composition roots, by the heavy face each may import: the route-mount registry (with the
+ * sign-in mounts split into their own file) takes routes.ts, and the MCP registry and the
+ * assistant's chat toolset take tool.ts.
  */
 export const REGISTRIES = {
-  'routes.ts': ['route-registry.ts'],
+  'routes.ts': ['route-registry.ts', 'route-registry-account.ts'],
   'tool.ts': [
     'mcp/registry.ts',
     'mcp/chat-read-tools.ts',

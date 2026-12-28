@@ -74,4 +74,5 @@ export const SHARED_ACTS = new Set<SupportActInput['action']>([
   'case_say',
   'case_read',
   'case_wait',
+  'store_track',
 ]);

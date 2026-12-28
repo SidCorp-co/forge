@@ -19,7 +19,7 @@ import { writerRoles } from './channel-read.js';
 import { knownThread, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost } from './post-budget.js';
 import { longReplyIn } from './reply-audit/hard-shape.js';
-import { shapeFindingsIn } from './reply-shape.js';
+import { type ReplayVisual, shapeFindingsIn } from './reply-shape.js';
 import { keyPrefixesFor } from './screen.js';
 import type { RoomRow } from './store.js';
 
@@ -61,6 +61,7 @@ export function draftFacts(input: {
   now: Date;
   roles: readonly string[];
   keyPrefixes: readonly string[];
+  pictures?: readonly ReplayVisual[] | undefined;
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;
   const chars = input.text.trim().length;
@@ -70,6 +71,7 @@ export function draftFacts(input: {
   for (const { rule, problem } of shapeFindingsIn(
     input.text,
     input.operations ? Number.MAX_SAFE_INTEGER : undefined,
+    input.pictures ?? [],
   )) {
     flags.push(`off the room-reply shape (${rule}): ${problem}`);
   }
@@ -109,7 +111,7 @@ export function draftFacts(input: {
 
 export async function draftCheck(
   room: RoomRow,
-  input: { thread: string; draft: string },
+  input: { thread: string; draft: string; attached?: readonly ReplayVisual[] | undefined },
   now = new Date(),
 ): Promise<Outcome<SupportDraftCheck>> {
   if (!(await knownThread(room, input.thread))) return threadUnknown(input.thread);
@@ -123,6 +125,7 @@ export async function draftCheck(
       now,
       roles: await askerRoles(room, input.thread),
       keyPrefixes: await keyPrefixesFor(room.projectId),
+      pictures: input.attached,
     }),
   };
 }

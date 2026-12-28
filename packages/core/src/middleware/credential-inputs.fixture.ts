@@ -141,6 +141,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:deviceId`,
   'the id of the release job a deploy is knowingly sent beside, compared with the job on the run (FB-1550)': words`
     field:json:overReleaseJob`,
+  'the mobile app a store track write names, as people say it, never a credential (ISS-2341)': words`
+    field:json:app`,
   'whether a sign-in page follows a sign-out (`session=ended`), so a demo core shows its form': words`
     query:session`,
   'a header core’s own clients send: what they render, the project an /mcp call names, the run a box read is recorded against, the plugin version a narrowing is weighed against, the job a job pane acts for, the seat in a box’s pane a call was made from': words`

@@ -116,6 +116,19 @@ export type SupportAuditRequest = z.infer<typeof supportAuditRequestSchema>;
 /** The most characters of a draft the check reads: a reply a room posts is far shorter. */
 export const SUPPORT_DRAFT_MAX = 8000;
 
+export const SUPPORT_DRAFT_PICTURES = [
+	"marked_screenshot",
+	"diagram",
+	"table",
+] as const;
+const draftPicturesSchema = z
+	.array(z.enum(SUPPORT_DRAFT_PICTURES))
+	.max(10)
+	.optional()
+	.describe(
+		"the pictures the post attaches, by kind; none named is none attached",
+	);
+
 /**
  * support.draft_check (ISS-1732): the agent's check of a reply BEFORE it posts it, answered as facts and
  * kept nowhere: the draft's lines against the 3-line shape and where the thread's
@@ -130,11 +143,12 @@ export const supportDraftCheckRequestSchema = z.strictObject({
 		.min(1)
 		.max(SUPPORT_DRAFT_MAX)
 		.describe("the reply exactly as you would post it"),
+	attached: draftPicturesSchema,
 });
 export type SupportDraftCheckRequest = z.infer<
 	typeof supportDraftCheckRequestSchema
 >;
-export const SUPPORT_DRAFT_CHECK_SHAPE = "{ thread, draft }";
+export const SUPPORT_DRAFT_CHECK_SHAPE = "{ thread, draft, attached? }";
 
 export const supportMasterDraftCheckRequestSchema = z.strictObject({
 	rid: z
@@ -158,11 +172,13 @@ export const supportMasterDraftCheckRequestSchema = z.strictObject({
 		.min(1)
 		.max(SUPPORT_DRAFT_MAX)
 		.describe("the post exactly as you would send it"),
+	attached: draftPicturesSchema,
 });
 export type SupportMasterDraftCheckRequest = z.infer<
 	typeof supportMasterDraftCheckRequestSchema
 >;
-export const SUPPORT_MASTER_DRAFT_CHECK_SHAPE = "{ draft, rid?, thread? }";
+export const SUPPORT_MASTER_DRAFT_CHECK_SHAPE =
+	"{ draft, rid?, thread?, attached? }";
 
 /** What the draft check answers: facts, never a refusal. */
 export interface SupportDraftCheck {
@@ -178,7 +194,7 @@ export interface SupportDraftCheck {
 }
 
 export interface SupportDraftAnswered {
-		messageId: string | null;
+	messageId: string | null;
 	by: string | null;
 	at: string;
 	text: string;

@@ -26,7 +26,6 @@ import { actorFor, can, projectResource } from '../permissions/index.js';
 import type { Executor } from './db-executor.js';
 import {
   latestMessageId,
-  NO_POINT_HINT,
   openAskPoint,
   outstandingDetail,
   outstandingInRoom,
@@ -135,7 +134,7 @@ export async function reserveAsk(
           return refuse(
             'TREE_ASK_OUTSTANDING',
             '/node',
-            outstandingDetail(onPoint, who.person.label, conversationId),
+            outstandingDetail(onPoint, who.person.label, conversationId, project.project),
           );
         }
       }
@@ -147,7 +146,7 @@ export async function reserveAsk(
           return refuse(
             'TREE_ASK_OUTSTANDING',
             '/person',
-            `${outstandingDetail(inRoom, who.person.label, conversationId)}${NO_POINT_HINT}`,
+            outstandingDetail(inRoom, who.person.label, conversationId, project.project),
           );
         }
         bornOf = await latestMessageId(tx, conversationId);
@@ -194,7 +193,7 @@ export async function reserveAsk(
         return refuse(
           'TREE_ASK_OUTSTANDING',
           '/subject',
-          outstandingDetail(earlier, who.person.label, conversationId),
+          outstandingDetail(earlier, who.person.label, conversationId, project.project),
         );
       }
       if (!row) throw new Error('conversations: reserving an ask returned no row');

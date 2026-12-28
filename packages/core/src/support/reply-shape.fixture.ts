@@ -92,37 +92,37 @@ export const REPLAYED: ReplayReply[] = [
     id: 'choice-1',
     about: 'choice',
     images: ['table'],
-    text: 'Which shipping rule should the new store use?\n1) Flat fee - simple, loses money on heavy parcels\n2) By weight - fair, needs weights on every product\nI recommend 2: your catalogue already has weights.',
+    text: 'Which shipping rule should the new store use?\n1) Flat fee - simple, loses money on heavy parcels\n2) By weight - fair, needs weights on every product\nI recommend 2: your catalogue already has weights.\nReply 1 or 2',
   },
   {
     id: 'choice-2',
     about: 'choice',
     images: ['table'],
-    text: 'Send the reminder to all customers or only unpaid ones?\n1) All - reaches everyone, some will be annoyed\n2) Unpaid only - fewer messages, misses partial payments\nI recommend 2: it is what the reminder is for.',
+    text: 'Send the reminder to all customers or only unpaid ones?\n1) All - reaches everyone, some will be annoyed\n2) Unpaid only - fewer messages, misses partial payments\nI recommend 2: it is what the reminder is for.\nReply 1 or 2',
   },
   {
     id: 'choice-3',
     about: 'choice',
     images: ['table'],
-    text: 'Where should the new button go?\n1) Top bar - always visible, crowds mobile\n2) Order page - tidy, found only inside an order\nI recommend 1: staff use it on every order.',
+    text: 'Where should the new button go?\n1) Top bar - always visible, crowds mobile\n2) Order page - tidy, found only inside an order\nI recommend 1: staff use it on every order.\nReply 1 or 2',
   },
   {
     id: 'ask-1',
     about: 'plain',
     images: [],
-    text: 'Can I turn on the nightly stock sync?\n1) Yes - stock is right by morning, uses the API at night\n2) Not yet - nothing changes\nI recommend 1: it can be switched off again at any time.',
+    text: 'Can I turn on the nightly stock sync?\n1) Yes - stock is right by morning, uses the API at night\n2) Not yet - nothing changes\nI recommend 1: it can be switched off again at any time.\nReply 1 or 2',
   },
   {
     id: 'ask-2',
     about: 'plain',
     images: [],
-    text: 'Archive the 38 closed campaigns?\n1) Archive - clears the list, they stay searchable\n2) Keep - list stays long\nI recommend 1: nothing is lost.',
+    text: 'Archive the 38 closed campaigns?\n1) Archive - clears the list, they stay searchable\n2) Keep - list stays long\nI recommend 1: nothing is lost.\nReply 1 or 2',
   },
   {
     id: 'ask-3',
     about: 'plain',
     images: [],
-    text: 'Remap the supplier’s new file columns or wait for their fix?\n1) Remap - minutes, can be reverted\n2) Wait - nothing changes meanwhile\nI recommend 1: it can be reverted.',
+    text: 'Remap the supplier’s new file columns or wait for their fix?\n1) Remap - minutes, can be reverted\n2) Wait - nothing changes meanwhile\nI recommend 1: it can be reverted.\nReply 1 or 2',
   },
 ];
 
@@ -152,11 +152,11 @@ export const PLANTED: Record<string, { text: string; rule: RegExp }> = {
     rule: /asks with no option block and no line recommending/,
   },
   'an option that explains itself': {
-    text: 'Which rule should apply?\n1) Flat fee, which charges the same for every parcel whatever it weighs and so is simple to explain to customers\n2) By weight - fair\nI recommend 2: fair.',
+    text: 'Which rule should apply?\n1) Flat fee, which charges the same for every parcel whatever it weighs and so is simple to explain to customers\n2) By weight - fair\nI recommend 2: fair.\nReply 1 or 2',
     rule: /option line\(s\) run over 14 words/,
   },
   'a background paragraph above the question': {
-    text: 'Last week the supplier changed the file.\nSince then the import skips rows.\nRemap or wait?\n1) Remap - minutes\n2) Wait - nothing changes\nI recommend 1: it can be reverted.',
+    text: 'Last week the supplier changed the file.\nSince then the import skips rows.\nRemap or wait?\n1) Remap - minutes\n2) Wait - nothing changes\nI recommend 1: it can be reverted.\nReply 1 or 2',
     rule: /background above the question/,
   },
 };

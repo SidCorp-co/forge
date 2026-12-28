@@ -1,0 +1,1 @@
+**A fact Forge records in a shared room for a project reaches that project's master**, not whichever project its words or link name first. One handed to the wrong master moves, keeping its age; one answered or settled stays put.

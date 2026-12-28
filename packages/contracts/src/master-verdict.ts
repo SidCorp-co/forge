@@ -130,13 +130,19 @@ export const masterFactsSchema = z.strictObject({
 			now: masterInputsSchema,
 		})
 		.nullable(),
-	/** The runs the pane holds, each with what its subagent's own evidence says; whether it is over is core's. */
+	/** The runs the pane holds, each with its subagent's own evidence and `bootEnded` where it was declared under a boot the box has since left; whether it is over is core's. */
 	holding: z.discriminatedUnion("kind", [
 		z.strictObject({ kind: z.literal("nothing") }),
 		z.strictObject({
 			kind: z.literal("these"),
 			runs: z
-				.array(z.strictObject({ name: text, subagent: runSubagentSchema }))
+				.array(
+					z.strictObject({
+						name: text,
+						subagent: runSubagentSchema,
+						bootEnded: z.boolean().optional(),
+					}),
+				)
 				.max(NAME_LIST_MAX),
 		}),
 		z.strictObject({ kind: z.literal("unknown"), why: text }),

@@ -148,7 +148,7 @@ async function answer(
     thread: promise.thread,
     kind: 'message_in',
     actorKind: 'core',
-    input: { note },
+    input: { note, ...(room.projectId === promise.projectId ? {} : { for: promise.projectId }) },
     externalId: `promise:${promise.id}`,
   });
   await insertAction({

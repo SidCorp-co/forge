@@ -37,6 +37,7 @@ import { releaseHoldWords } from './release-hold-words.js';
 import { answerTurn } from './standing-answer.js';
 import { awaitsJudge, blockerAct, blockerTurn, heldTurn, withheldTurn } from './standing-held.js';
 import { keptPersonTurn } from './standing-kept.js';
+import { needsInfoTurn } from './standing-park.js';
 import { approvalAsked, releaseTurn } from './standing-release.js';
 import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
@@ -281,9 +282,7 @@ function personTurn(input: IssueStandingInput, edgeGroups: EdgeGroups): Turn | n
   if (status === 'needs_info' && !input.owesAnswer && input.answered) {
     return answeredParkTurn(input.answered, input);
   }
-  if (status === 'needs_info') {
-    return answerTurn(input, OWED[input.waitingKind ?? ''] ?? ANSWER, say('issues.rule.needsInfo'));
-  }
+  if (status === 'needs_info') return needsInfoTurn(input, OWED[input.waitingKind ?? ''] ?? ANSWER);
   if (input.owesAnswer) return answerTurn(input, ANSWER, say('issues.rule.runAsked'));
   if (status === 'draft') {
     // a draft behind a live blocker waits on that blocker first, not on a person's Needs you

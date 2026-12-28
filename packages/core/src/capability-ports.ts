@@ -7,6 +7,7 @@ import { liveIntakeKeysOf } from './feedback/index.js';
 import { INTEGRATION_DOOR_REST_CARDS } from './integration-door/index.js';
 import { listBindingsForProject } from './integrations/index.js';
 import { serversOfProject } from './servers/index.js';
+import { listStoreTracks } from './store-tracks/index.js';
 
 export async function deployRoutesOf(projectId: string): Promise<DeployRoute[]> {
   const [machines, bindings] = await Promise.all([
@@ -44,5 +45,5 @@ function deployDoorOf(provider: string): string | null {
 }
 
 export function provideCapabilityHoldings(): void {
-  provideCapabilityPorts({ liveIntakeKeysOf, deployRoutesOf });
+  provideCapabilityPorts({ liveIntakeKeysOf, deployRoutesOf, storeTracksOf: listStoreTracks });
 }

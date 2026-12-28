@@ -1,0 +1,1 @@
+**A run declared before a reboot no longer holds a draining master.** Its successor is placed and inherits it; a run on the current boot still holds the drain. Needs the next runner release (ISS-2284).

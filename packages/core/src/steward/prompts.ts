@@ -5,6 +5,7 @@
 import { PLAIN_DECISION_RULE } from '@forge/contracts/plain-decision';
 import { type ItemStanding, STEWARD_ACT_RUNTIME, type StewardAct } from '@forge/contracts/steward';
 import { markUntrusted } from '../lib/untrusted-text.js';
+import type { StewardProduction } from './ports.js';
 import type { RunRow } from './runs-store.js';
 
 const COMMON = [
@@ -43,6 +44,11 @@ const DELIVERY_CHECK = [
   `Every steward_ask carries \`plain\`, what the answerer decides from: ${PLAIN_DECISION_RULE}. Cite keys in \`prompt\`, never in \`plain\`.`,
   "Never move the requirement: its delivery waits on your questions' answers, which the project's master gives, and the master moves it.",
 ];
+
+const FOLLOWTHROUGH_HEAD = 'Act: release follow-through (BC-10). The issue shipped.';
+
+const undeclaredHead = (reason: string) =>
+  `${FOLLOWTHROUGH_HEAD} Its release target is not properly declared (${reason}): never say it has no production. Where judged-build names no build holding the work, record no verdict and wake the master to declare the target.`;
 
 /** Where the follow-through's verdict identity line stands in its method; `actPrompt` fills it. */
 const VERDICT_IDENTITY_PLACEHOLDER = '{{verdict identity}}';
@@ -108,7 +114,7 @@ const METHODS: Record<StewardAct, string> = {
   // `runtime`, the steward wrote before it read: a runtime naming a release version, runtime verdicts
   // on criteria the design gives the review, verdicts over an empty criteria record, one sent twice
   release_followthrough: [
-    'Act: release follow-through (BC-10). The issue shipped.',
+    FOLLOWTHROUGH_HEAD,
     'Read before your first verdict, in this order: its criteria (`GET /api/issues/<id>/criteria`), each with its `class`, the `judge` it routes to, its `latest` verdict and its `weighing`; then the build a verdict on it is judged on (`GET /api/issues/<id>/judged-build`). A verdict written before these reads is one the door refuses for what they showed.',
     'An empty criteria record holds nothing to judge: record no verdict and say so in your note. A criterion its `weighing` reads earned needs none. One whose `judge` is the review (class `code_property`) is judged against the diff, never by you on the running build (`VERDICT_JUDGED_BY_REVIEW`). Judge only the rest.',
     VERDICT_IDENTITY_PLACEHOLDER,
@@ -119,31 +125,35 @@ const METHODS: Record<StewardAct, string> = {
 
 /**
  * The follow-through of a release on a project whose document declares no production environment
- * (adminhub-fe ISS-36, 2026-10-26): nothing runs there that Forge observes, so there is no running
+ * (adminhub-fe ISS-36, 2026-10-26): nothing runs there, so there is no running
  * build to judge, and a `runtime` verdict there never counts. Told to judge anyway, it recorded a
  * runtime pass over every criterion its landing's judge had passed at the landed commit.
  */
 const FOLLOWTHROUGH_UNOBSERVED = [
-  'Act: release follow-through (BC-10). The release closed the issue on a project that declares no production environment: its landing is its build, and nothing runs that Forge observes.',
+  'Act: release follow-through (BC-10). The release closed the issue on a project that declares no production environment: its landing is its build.',
   'Judge nothing and record no verdict: there is no running build to judge, the verdicts at its landing are its proof, and the verdict door refuses a `runtime` verdict there (`VERDICT_RUNTIME_UNOBSERVED`): a verdict there is a commit verdict at its landing.',
   'Tell each requirement it delivers what landed and where, in BA words (`POST …/requirements/<key>/comments` with `{ "intent": "note", "body": "…" }`), never that it is in production. Each feedback item routed to it asks its reporter to confirm when the release ships; tell its reporter (`POST …/feedback/<key>/tell-shipped`) only where its standing waits on that relay.',
 ].join('\n');
 
 /**
- * What the act is told. `observed` is whether the project has a running build Forge observes (a
- * production environment its releases deploy to); only there does a follow-through judge one.
+ * What the act is told. `production` is read from the declaration the release facts read: only a
+ * project declaring no production environment is told to judge nothing (ISS-2283 c115).
  * `judgedOn` is `delivery.judgedOn`: where null, a verdict is sent at a commit identity, never a runtime.
  */
 export function actPrompt(
   act: StewardAct,
-  observed = true,
+  production: StewardProduction = { kind: 'running' },
   judgedOn: string | null = null,
 ): string {
   const how = STEWARD_ACT_RUNTIME[act] === 'gateway_turn' ? GATEWAY : RUNNER;
+  const followthrough = act === 'release_followthrough';
+  const judged = METHODS[act].replace(VERDICT_IDENTITY_PLACEHOLDER, verdictIdentityLine(judgedOn));
   const method =
-    act === 'release_followthrough' && !observed
+    followthrough && production.kind === 'none'
       ? FOLLOWTHROUGH_UNOBSERVED
-      : METHODS[act].replace(VERDICT_IDENTITY_PLACEHOLDER, verdictIdentityLine(judgedOn));
+      : followthrough && production.kind === 'undeclared'
+        ? judged.replace(FOLLOWTHROUGH_HEAD, undeclaredHead(production.reason))
+        : judged;
   return `${COMMON}\n${how}\n\n${method}`;
 }
 

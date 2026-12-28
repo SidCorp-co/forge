@@ -5463,10 +5463,31 @@
       "breakpoints": true
     },
     {
-      "idx": 867,
+      "idx": 866,
       "version": "7",
-      "when": 1858982400000,
-      "tag": "0880_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged",
+      "when": 1858896000000,
+      "tag": "0879_a_mobile_app_keeps_what_it_is_on_in_each_store_track",
+      "breakpoints": true
+    },
+    {
+      "idx": 868,
+      "version": "7",
+      "when": 1859068800000,
+      "tag": "0881_the_room_reply_guide_ends_a_question_block_on_the_reply_line",
+      "breakpoints": true
+    },
+    {
+      "idx": 869,
+      "version": "7",
+      "when": 1859155200000,
+      "tag": "0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read",
+      "breakpoints": true
+    },
+    {
+      "idx": 871,
+      "version": "7",
+      "when": 1859328000000,
+      "tag": "0884_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged",
       "breakpoints": true
     }
   ]

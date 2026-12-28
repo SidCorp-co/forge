@@ -1,18 +1,19 @@
 // What core recorded for a thread of a room its project's master voices, carried to that master instead of
-// to a room session that does not exist (ISS-1885, REQ-128 BC-11). A result of a followed item, a promised
-// piece of work that reached production: core records each as a `message_in` of its own with no
-// `deliveredAt`, to be handed to the room's session. A voiced room has none, so the note waited for a turn
-// that never came and `turn-retry.ts:dropHeldTooLong` dropped it two hours later: sidpeak's member was
-// never told her work was live. Here the same row gets the `voiced` block a member's message gets, so the
-// one owed read (`master-voice-owed.ts:roomMessagesOwed`) lists it until a post answers its thread, and the
-// masters are woken the way a member's message wakes them. Core writes no words for the master.
+// to a room session that does not exist (ISS-1885, REQ-128 BC-11): a voiced room has no session, so the row
+// gets the `voiced` block a member's message gets, the one owed read (`master-voice-owed.ts:roomMessagesOwed`)
+// lists it until a post answers its thread, and the masters are woken. Core writes no words for the master.
 
-import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { cases } from '../db/schema-cases.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { masterVoiceOf, wakeMasters } from './master-voice.js';
-import { asksNothing, CARRIED_NOTE_BOUND_MS, ofSettledQuestion } from './master-voice-owed.js';
+import {
+  asksNothing,
+  CARRIED_NOTE_BOUND_MS,
+  ofResolvedCase,
+  ofSettledQuestion,
+} from './master-voice-owed.js';
 import { chosenReachOf, type VoicedReach } from './master-voice-reach.js';
 import type { RoomRow } from './store.js';
 import { closesCarriedNote } from './thread-answer.js';
@@ -24,15 +25,54 @@ import { closesCarriedNote } from './thread-answer.js';
  */
 const droppedByAgeBound = sql`${supportActions.output}->'dropped'->>'why' LIKE 'it waited more than % with no turn answering it'`;
 
+// OWNER_WAIT_TOOL, STALE_NOTES_TOOL, UNANSWERED_ASKS_TOOL: recorded for `input.for`, else the record's project
+const PROJECT_FACT_TOOLS = [
+  'owner_wait_surface',
+  'stale_notes_escalation',
+  'unanswered_asks_escalation',
+];
+
+/** The project a core fact records, read from the fact itself (FB-1633); null where its words decide. */
 const noticeProject = sql<string | null>`COALESCE(
   ${supportActions.input}->'askedBy'->>'projectId',
   ${supportActions.input}->'ownerNotice'->>'projectId',
   ${supportActions.input}->'reminder'->>'projectId',
+  ${supportActions.input}->>'for',
+  CASE WHEN ${supportActions.tool} IN (${sql.join(
+    PROJECT_FACT_TOOLS.map((t) => sql`${t}`),
+    sql`, `,
+  )}) THEN ${supportActions.projectId}::text END,
   (SELECT min(p.id::text) FROM projects p
     WHERE ${supportActions.input}->>'check' = (${supportActions.input}->'ownerNotice'->>'kind') || '-' || p.slug
     HAVING count(*) = 1))`;
 
+/** Moves each fact owed to another master to its project's, age kept; one answered or settled stays put. */
 export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
+  const misplaced = await db
+    .select({
+      id: supportActions.id,
+      roomId: supportActions.roomId,
+      thread: supportActions.thread,
+      createdAt: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'core'),
+        sql`${noticeProject} IS NOT NULL`,
+        sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+        sql`NOT (${supportActions.output}->'voiced'->'projects' @> jsonb_build_array(${noticeProject}))`,
+        sql`NOT ${asksNothing}`,
+        sql`NOT ${ofResolvedCase}`,
+        sql`NOT ${ofSettledQuestion}`,
+      ),
+    );
+  const ids: string[] = [];
+  for (const n of misplaced) {
+    if (!(await answeredSince(n.roomId, n.thread, n.createdAt))) ids.push(n.id);
+  }
+  if (ids.length === 0) return [];
   const moved = await db
     .update(supportActions)
     .set({
@@ -40,10 +80,7 @@ export async function moveCheckNoticesToTheirProjects(): Promise<string[]> {
     })
     .where(
       and(
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'core'),
-        sql`${noticeProject} IS NOT NULL`,
-        sql`jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+        inArray(supportActions.id, ids),
         sql`NOT (${supportActions.output}->'voiced'->'projects' @> jsonb_build_array(${noticeProject}))`,
       ),
     )
