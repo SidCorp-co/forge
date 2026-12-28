@@ -333,3 +333,17 @@ describe('the lifecycle guide teaches one landing verb (ISS-1992)', () => {
     expect(guide).not.toContain('moves the issue to `awaiting_release` itself');
   });
 });
+
+describe('the release-flow method is served to a reader with no credential (ISS-2279 c5)', () => {
+  it('is listed in the public index and served whole, its later page included', async () => {
+    const res = await guideRoutes.request('/guides');
+    const { guides } = (await res.json()) as { guides: { slug: string }[] };
+    expect(guides.map((g) => g.slug)).toContain('release-flow');
+    const page = await guideRoutes.request('/guides/release-flow.md');
+    expect(page.status).toBe(200);
+    const flow = await served('release-flow');
+    expect(flow).toContain('Declare yourself before anything else.');
+    expect(flow).toContain('Where it hands over');
+    expect(flow).toContain('The account');
+  });
+});

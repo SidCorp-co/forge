@@ -27,6 +27,7 @@ const GUIDE_SLUGS = [
   'qa',
   'mockups',
   'release-tags',
+  'release-flow',
   'fast-delivery',
   'cleanup-audit',
   'link-chat-account',

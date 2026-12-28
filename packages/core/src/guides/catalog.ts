@@ -133,6 +133,13 @@ export const GUIDES: readonly GuideMeta[] = [
     },
   },
   {
+    slug: 'release-flow',
+    index: {
+      gives: 'one release job, landed to verified live',
+      when: 'you run or repair a release job',
+    },
+  },
+  {
     slug: 'script-schedules',
     index: {
       gives: 'scheduled read-only business checks',

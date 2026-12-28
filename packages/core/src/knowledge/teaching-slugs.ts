@@ -30,6 +30,7 @@ export const TAUGHT_GUIDES = [
   'qa',
   'mockups',
   'release-tags',
+  'release-flow',
   'fast-delivery',
   'cleanup-audit',
   'link-chat-account',
@@ -72,6 +73,7 @@ export const TAUGHT_GUIDE_PARTS: Readonly<Record<string, readonly string[]>> = {
   'issue-flow': ['issue-flow-plan', 'issue-flow-build', 'issue-flow-prove', 'issue-flow-land'],
   dispatch: ['dispatch-rooms', 'dispatch-direct'],
   qa: ['qa-held-to'],
+  'release-flow': ['release-flow-repair'],
   'room-agent': [
     'room-agent-answering',
     'room-agent-before-you-state',
