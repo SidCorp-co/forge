@@ -15,7 +15,12 @@ export type OperationsActInput =
       status?: IssueStatus | undefined;
       key?: string | undefined;
     }
-  | { action: 'releases'; project: string }
+  | {
+      action: 'releases';
+      project: string;
+      app?: string | undefined;
+      version?: string | undefined;
+    }
   | { action: 'requirements'; project: string }
   | { action: 'feedback'; project: string; key?: string | undefined }
   | {

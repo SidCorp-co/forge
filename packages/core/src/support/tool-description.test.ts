@@ -65,7 +65,9 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // a reply before it posts; it ends with the same trim of the cards' purposes
     // ISS-2016 trades 10 more (to 15_620) for `project?` on move_issue (a key several projects share), ISS-2282 11
     // more (to 15_761) for `withdraw?` on case_say, ISS-2288 41 more (to 15_810) for schedule acts, ISS-2341 130 more (to 15_940) for store_track; same trim
-    expect(tool.description.length).toBeLessThan(15_940);
+    // ISS-2092 c17 trades 30 more (to 15_970) for `app?, version?` on system and releases, the ask a missing
+    // record answers as unknown; the cost is a map 0.2% longer on every turn; it ends with the same trim
+    expect(tool.description.length).toBeLessThan(15_970);
   });
 });
 

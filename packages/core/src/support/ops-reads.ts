@@ -15,6 +15,12 @@ import { listRowsOf } from '../requirements/index.js';
 import { listStoreTracks } from '../store-tracks/index.js';
 import { readersOf } from './grants.js';
 import { assigneesOf } from './ops-assignees.js';
+import {
+  askedRecord,
+  type RecordAsked,
+  UNRECORDED_SAY,
+  USERS_UNRECORDED_SAY,
+} from './release-record-asked.js';
 import { releaseHoldOf, UNSEEN, USERS_UNSEEN, withoutVersions } from './ops-release-holds.js';
 import {
   projectInScope,
@@ -163,7 +169,11 @@ export const USERS_ROOM_RELEASES =
 export const STORE_TRACKS_SAY =
   'a mobile build on a public store track (play production, app_store release) is out to the users its rollout reaches: never call it unreleased or ask for its promotion';
 
-export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutcome<unknown>> {
+export async function releasesRead(
+  room: RoomRow,
+  slug: string,
+  asked?: RecordAsked,
+): Promise<OpsOutcome<unknown>> {
   const project = await projectInScope(room, slug);
   if (!project.ok) return project;
   const list = await listReleases(project.value.id, null);
@@ -202,12 +212,15 @@ export async function releasesRead(room: RoomRow, slug: string): Promise<OpsOutc
         since,
       }))
     : tracks;
+  const record = askedRecord(asked, list.releases, tracks, forUsers);
   return {
     ok: true,
     value: {
       project: project.value.slug,
       releases,
       ...(storeTracks.length > 0 ? { storeTracks, storeSay: STORE_TRACKS_SAY } : {}),
+      ...(record ? { asked: record } : {}),
+      unrecorded: forUsers ? USERS_UNRECORDED_SAY : UNRECORDED_SAY,
       ...(forUsers ? { say: USERS_ROOM_RELEASES } : {}),
       ...(releases.some((r) => 'holds' in r) ? { unseen: forUsers ? USERS_UNSEEN : UNSEEN } : {}),
     },

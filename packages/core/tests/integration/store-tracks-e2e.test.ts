@@ -16,6 +16,8 @@ import { code } from '../helpers/support-channel.js';
 // @direct-test-of packages/core/src/store-tracks/judge.ts
 // @direct-test-of packages/core/src/support/store-track-act.ts
 // @direct-test-of packages/core/src/support/ops-reads.ts
+// @direct-test-of packages/core/src/support/system-read.ts
+// @direct-test-of packages/core/src/support/release-record-asked.ts
 // @direct-test-of packages/core/src/capabilities/holdings.ts
 // @direct-test-of packages/core/src/capability-ports.ts
 // ISS-2341 (FB-1700): one door for master and room agent, no server release touched, both read the record.
@@ -108,7 +110,7 @@ describe('a store track, written by a master through its door (ISS-2341)', () =>
   it("is served in the master's orientation as public, with the teaching to read it before asking a promotion", async () => {
     const text = await servedCheckoutOrientation(w.projectId, 'orvio');
     expect(text).toContain('Orvio play production 1.0.2 (6) 100% since 2026-12-14');
-    expect(text).toContain('read before calling a build unreleased or asking a promotion');
+    expect(text).toContain('unlisted is unknown, never unreleased; read before asking a promotion');
     expect(text).toContain('GET projects/:id/store-tracks');
   });
 });
@@ -154,6 +156,28 @@ describe('a store track, written and read by a room agent (ISS-2341)', () => {
     expect(JSON.stringify(read)).toContain('"storeTracks"');
     expect(JSON.stringify(read)).toContain('never call it unreleased or ask for its promotion');
     expect(await tracks()).toHaveLength(2);
+  });
+
+  // ISS-2092 c17 (FB-1699): a version no release row and no store track holds is handed as unknown
+  it('planted no-row case: support.system asked about Orvio 1.0.9 hands unknown, never unreleased', async () => {
+    let none: Record<string, unknown> = {};
+    let held: Record<string, unknown> = {};
+    await w.hear(
+      () => w.stand.say(w.stand.alice, '@babo is Orvio 1.0.9 out?'),
+      async (_t, act, message) => {
+        none = await act({ action: 'system', app: 'Orvio', version: '1.0.9' });
+        held = await act({ action: 'system', app: 'Orvio', version: '1.0.2' });
+        await act({ action: 'reply', thread: message().thread, text: 'I will check the store.' });
+      },
+    );
+    const asked = (read: Record<string, unknown>) =>
+      (read as { releases?: { asked?: Record<string, unknown> } }).releases?.asked;
+    expect(asked(none), JSON.stringify(none)).toMatchObject({ recorded: false, state: 'unknown' });
+    expect(String(asked(none)?.say)).toContain('say it is unknown, never unreleased');
+    expect(asked(held)).toMatchObject({
+      recorded: true,
+      storeTracks: [{ app: 'Orvio', track: 'production', version: '1.0.2' }],
+    });
   });
 
   it("carries the store tracks into the room agent's brief", async () => {

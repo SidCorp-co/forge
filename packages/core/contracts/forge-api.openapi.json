@@ -71126,9 +71126,21 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "app": {
+                    "description": "the app asked about, as people say it, e.g. Orvio",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
                   "project": {
                     "description": "a project of this room's scope, by slug",
                     "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "the version or build asked about, e.g. 1.0.2",
+                    "maxLength": 80,
                     "minLength": 1,
                     "type": "string"
                   }
@@ -72307,9 +72319,21 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "app": {
+                    "description": "the app asked about, as people say it, e.g. Orvio",
+                    "maxLength": 120,
+                    "minLength": 1,
+                    "type": "string"
+                  },
                   "project": {
                     "description": "the project to read, by slug, one you follow; your home project when omitted",
                     "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "version": {
+                    "description": "the version or build asked about, e.g. 1.0.2",
+                    "maxLength": 80,
                     "minLength": 1,
                     "type": "string"
                   }

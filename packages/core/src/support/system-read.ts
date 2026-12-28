@@ -242,7 +242,10 @@ export async function systemRead(
       })),
     ),
     part(unread, 'releases', async () => {
-      const out = await releasesRead(room, project.slug);
+      const out = await releasesRead(room, project.slug, {
+        app: input.app,
+        version: input.version,
+      });
       if (!out.ok) throw new Error(out.refusals.map((r) => r.detail).join('; '));
       return out.value;
     }),
