@@ -320,7 +320,12 @@ export async function rejectSuggestion(input: {
   reason: string | null | undefined;
 }): Promise<SuggestionOutcome> {
   const { projectId, actor } = input;
-  const kind = (await rowOf(db, projectId, input.id)).kind;
+  // a suggestion not found reads as no kind, so the caller's own refusal still answers first
+  const [found] = await db
+    .select({ kind: suggestions.kind })
+    .from(suggestions)
+    .where(and(eq(suggestions.id, input.id), eq(suggestions.projectId, projectId)));
+  const kind = found?.kind ?? '';
   const forbidden = await suggestionDecideRefusalFor(
     projectId,
     actor,
