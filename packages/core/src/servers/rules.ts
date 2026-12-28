@@ -395,6 +395,22 @@ export const AGENT_HELD_MS = CLAIM_LEASE_MS;
 export const agentHeld = (seenAt: string | null, since: string, now: Date): boolean =>
   new Date(seenAt ?? since).getTime() > now.getTime() - AGENT_HELD_MS;
 
+function agentRecordOf(
+  seenAt: string | null,
+  lastClaim: { action: string; state: string; claimedAt: string } | null,
+): string {
+  const claim = lastClaim
+    ? `the last command an agent claimed on it was a ${lastClaim.action} at ${lastClaim.claimedAt}, now ${lastClaim.state}`
+    : null;
+  if (seenAt)
+    return claim
+      ? `its agent was last seen at ${seenAt}; ${claim}`
+      : `its agent was last seen at ${seenAt}`;
+  return claim
+    ? `no agent pass is recorded on it; ${claim}`
+    : 'no agent pass and no claimed command are recorded on it';
+}
+
 export function noInfraAgentFault(
   server: {
     name: string;
@@ -404,11 +420,10 @@ export function noInfraAgentFault(
     createdAt: string;
   },
   now: Date,
+  lastClaim: { action: string; state: string; claimedAt: string } | null = null,
 ): Refusal | null {
   if (agentHeld(server.agentSeenAt, server.createdAt, now)) return null;
-  const last = server.agentSeenAt
-    ? `its agent's last pass was at ${server.agentSeenAt}`
-    : 'no agent has ever passed on it';
+  const last = agentRecordOf(server.agentSeenAt, lastClaim);
   const who = server.holder ? `, held by ${server.holder.name}` : '';
   return {
     code: 'SERVER_NO_INFRA_AGENT',
