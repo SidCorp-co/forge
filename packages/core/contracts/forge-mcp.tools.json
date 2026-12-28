@@ -2070,7 +2070,7 @@
       }
     },
     {
-      "description": "How one project stands, what waits on you and what was decided, read as the dashboard, Needs you and the Forge bot read them.\n- status { projectId, days? }: how the project stands now: what is stuck, the decisions waiting on you, what shipped, work in flight, what members owe, requirements proven, the next release, what is late and the roadmap. Read it first for status, progress or what to do next.\n- needs_you { projectId, limit? }: only the decisions waiting on you, each with its question, the recommended answer and why; `notDecisions` counts what else your Needs you list holds.\n- decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.\n- sheet { projectId, link | spreadsheetId, tab?, range?, rows? }: the rows of a Google Sheet a person linked, read-only through core's service account, a tab and bounded range at a time. GOOGLE_SHEET_NOT_SHARED names the address to share it with; never ask a person to paste the rows. The REST twin is POST /api/projects/:id/integrations/google/sheet-reads.",
+      "description": "How one project stands, what waits on you and what was decided, read as the dashboard, Needs you and the Forge bot read them.\n- status { projectId, days? }: how the project stands now: what is stuck, the decisions waiting on you, what shipped, work in flight, what members owe, requirements proven, the next release, what is late and the roadmap. Read it first for status, progress or what to do next.\n- needs_you { projectId, limit? }: only the decisions waiting on you, each with its question, the recommended answer and why; `notDecisions` counts what else your Needs you list holds.\n- decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.\n- product_debt { projectId, group?, offset?, limit? }: each item the project's product debt counts, in four groups (feedback and issues with no requirement, draft requirements, designs a landed issue changed since their last update, each with those issues), oldest first; a group's count is the status figure, and `more.next` reads the rest. The REST twin is GET /api/projects/:id/product-debt.\n- sheet { projectId, link | spreadsheetId, tab?, range?, rows? }: the rows of a Google Sheet a person linked, read-only through core's service account, a tab and bounded range at a time. GOOGLE_SHEET_NOT_SHARED names the address to share it with; never ask a person to paste the rows. The REST twin is POST /api/projects/:id/integrations/google/sheet-reads.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2079,7 +2079,8 @@
               "status",
               "needs_you",
               "decisions",
-              "sheet"
+              "sheet",
+              "product_debt"
             ],
             "type": "string"
           },
@@ -2088,6 +2089,16 @@
             "maximum": 365,
             "minimum": 1,
             "type": "integer"
+          },
+          "group": {
+            "description": "product_debt: one group to page",
+            "enum": [
+              "feedback",
+              "issues",
+              "requirements",
+              "designs"
+            ],
+            "type": "string"
           },
           "limit": {
             "description": "needs_you, decisions: at most n rows",
@@ -2100,6 +2111,12 @@
             "maxLength": 2000,
             "minLength": 1,
             "type": "string"
+          },
+          "offset": {
+            "description": "product_debt: with group, skip n items",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
           },
           "projectId": {
             "format": "uuid",
@@ -2146,6 +2163,12 @@
           "permission": "project.read"
         },
         "needs_you": {
+          "on": {
+            "arg": "projectId"
+          },
+          "permission": "project.read"
+        },
+        "product_debt": {
           "on": {
             "arg": "projectId"
           },
@@ -5601,5 +5624,5 @@
       }
     }
   ],
-  "version": "17.8.0"
+  "version": "17.9.0"
 }

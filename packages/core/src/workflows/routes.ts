@@ -14,6 +14,7 @@ import {
   strictBody,
   zValidator,
 } from '../middleware/zod-validator.js';
+import { buildUnlinkRoutes } from './build-unlink-routes.js';
 import { DESIGN_DECISIONS } from './design.js';
 import { readDesignAs } from './design-read.js';
 import { readRepinPlanAs, repinAs } from './design-repin-service.js';
@@ -51,6 +52,7 @@ for (const path of [
 
 // a project's own templates, merged with the built-ins, behind its access (template-routes.ts)
 workflowRoutes.route('/', projectTemplateRoutes);
+workflowRoutes.route('/', buildUnlinkRoutes);
 
 const idParam = zValidator(
   'param',

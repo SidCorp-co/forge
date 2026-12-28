@@ -161,11 +161,18 @@ describe('forge_find and forge_describe', () => {
     );
   });
 
-  it('the breakdown card says an accept opens every complete slice and words hold nothing (ISS-2286 c75)', () => {
+  it('the breakdown card says an accept opens every complete slice, words hold nothing, and a wait outside the project leaves the slice out (ISS-2286 c75)', () => {
     const said = [...CARDS.suggestion_create.practice].join(' ');
     expect(said).toContain('Accepting a breakdown opens every complete slice at once.');
     expect(said).toContain('Words in a slice’s description or the rationale hold nothing');
     expect(said).toMatch(/blockedBy or contractWaits, written by the accept itself/);
+    const outside = CARDS.suggestion_create.situations.find((x) =>
+      x.when.includes('outside the project'),
+    );
+    expect(outside?.do).toContain(
+      'leave that slice out, list its BCs in uncovered with the reason',
+    );
+    expect(outside?.do).toContain('propose it once the wait is over');
   });
 
   it("answers one action's input and its own guide, and nothing of another action", async () => {

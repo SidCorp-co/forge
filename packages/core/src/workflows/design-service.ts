@@ -9,6 +9,7 @@ import { RefusalError } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { masterFactsOf, requireDeclaredOn } from '../permissions/index.js';
 import { personGateOf } from '../project-config/index.js';
+import { alreadyLinkedHint } from './build-unlink-hint.js';
 import {
   type DesignDecision,
   type DesignRefusal,
@@ -486,7 +487,7 @@ export async function linkBuildAs(input: {
       return {
         code: 'WORKFLOW_BUILD_ALREADY_LINKED',
         path: '/issue',
-        detail: `${input.issue} already builds workflow ${other?.flow ?? held.workflowId}; an issue builds one workflow, and a link is not undone here: name another issue for ${row.flow}.`,
+        detail: alreadyLinkedHint(input.issue, other?.flow ?? held.workflowId, held.workflowId),
       };
     }
     await linkBuild(tx, {

@@ -105,6 +105,21 @@
     "status.waitsMore": "and {n} more",
     "status.waitsNone": "Nothing waiting",
     "status.waitsPerson": "{who} · {n}",
-    "status.window": "the last {days} days"
+    "status.window": "the last {days} days",
+    "status.debt": "Product debt",
+    "status.debt.linked": "{n}% linked",
+    "status.debt.feedback": "Feedback",
+    "status.debt.issues": "Issues",
+    "status.debt.requirements": "Draft requirements",
+    "status.debt.designs": "Designs",
+    "status.debt.open": "Open list",
+    "status.debt.items": "{n} items",
+    "status.debt.more": "Show more",
+    "status.debt.touched": "{n} landed issues",
+    "status.debt.via.build": "Build link",
+    "status.debt.via.requirement": "Through {requirement}",
+    "status.debt.landed": "Landed {at}",
+    "status.debt.loading": "Reading product debt",
+    "status.debt.loadFailed": "Product debt could not be read"
   }
 }

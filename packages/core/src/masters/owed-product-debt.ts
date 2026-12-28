@@ -5,5 +5,5 @@ import type { ProductDebtOwed } from './ports.js';
 export function productDebtLine(owed: readonly ProductDebtOwed[] | undefined): string {
   const [debt] = owed ?? [];
   if (!debt) return '';
-  return ` Your project's product debt is ${debt.total}, yours to bring to zero and blocking nothing (${debt.figures}): \`${guideCall('room-agent')}\` (Product debt, on its page \`guides/room-agent-record.md\`) is how.`;
+  return ` Your project's product debt is ${debt.total}, yours to bring to zero and blocking nothing (${debt.figures}); \`forge-runner api projects/<projectId>/product-debt\` lists each item it counts, oldest first: \`${guideCall('room-agent')}\` (Product debt, on its page \`guides/room-agent-record.md\`) is how.`;
 }

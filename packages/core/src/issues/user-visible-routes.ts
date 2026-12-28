@@ -23,6 +23,7 @@ import { callerBoxOf } from './caller-box.js';
 import { declaredRunOf } from './criteria/verdict-role.js';
 import { heldIssue, ISSUE_PROJECT } from './issue-route-ref.js';
 import { runOfCall } from './pattern-runs.js';
+import { isMasterSession, isParked, MASTER_RUN, masterSessionOn } from './user-visible-master.js';
 import { markUserVisible } from './user-visible-share.js';
 
 export const issueUserVisibleRoutes = new Hono<{ Variables: AuthVars }>();
@@ -54,11 +55,23 @@ issueUserVisibleRoutes.put(
     const issue = await heldIssue(id, c.get('userId'), 'project.write');
     const actor = restActor(c);
     const box = await callerBoxOf(actor.id, c.get('patDeviceId') ?? null);
+    let named = run;
+    if (run === MASTER_RUN) {
+      const master = box.deviceId ? await masterSessionOn(box.deviceId, issue.projectId) : null;
+      if (!master) {
+        throw refuse(
+          'USER_VISIBLE_RUN_UNKNOWN',
+          `\`run: "${MASTER_RUN}"\` names the project's live master session on the box making the call, and ${box.deviceId ? 'this box holds none for this project' : 'this call carries no box credential'}. Nothing was written.`,
+          '/run',
+        );
+      }
+      named = master;
+    }
     const resolved = await runOfCall({
       projectId: issue.projectId,
       issueId: issue.id,
       box: box.deviceId,
-      run,
+      run: named,
     });
     if (!resolved.ok) {
       throw refuse(
@@ -68,13 +81,21 @@ issueUserVisibleRoutes.put(
       );
     }
     const declared = await declaredRunOf(db, resolved.value.session);
+    const session = resolved.value.session;
+    const callBox = resolved.value.box;
+    const byMaster =
+      callBox !== null &&
+      declared === null &&
+      session !== null &&
+      (await isMasterSession(session, issue.projectId));
+    if (byMaster && callBox !== null) await refuseMasterOffPark(issue, callBox);
     // a box's credential is shared by every run on it, so a call that names no declared run (the
     // issue's lease on the box is none, or its run declared no role) cannot be told from its
     // builder's: it is refused, never passed as a person's (REQ-137 BC-1)
-    if (resolved.value.box !== null && declared === null) {
+    if (!byMaster && resolved.value.box !== null && declared === null) {
       throw refuse(
         'USER_VISIBLE_RUN_UNKNOWN',
-        `this call carries a box's credential, which every run on that box shares, and it names no run declared with a role (this issue holds no lease on the box, or the run declared none), so it cannot be told from the building run's. Send \`run\` naming a live run of this box declared as a reviewer, a judge or the master, or make the call with a person's credential. Nothing was written.`,
+        `this call carries a box's credential, which every run on that box shares, and it names no run declared with a role (this issue holds no lease on the box, or the run declared none), so it cannot be told from the building run's. Send \`run\` naming a live run of this box declared as a reviewer, a judge or the master; on a parked issue (needs_info or on_hold), which no run can be declared over, the master sends \`run: "${MASTER_RUN}"\` from its own session; or make the call with a person's credential. Nothing was written.`,
         '/run',
       );
     }
@@ -90,3 +111,22 @@ issueUserVisibleRoutes.put(
     return c.json({ issueId: issue.id, userVisible, markedBy: actor.id });
   },
 );
+
+async function refuseMasterOffPark(issue: { id: string; projectId: string }, box: string) {
+  if (!(await isParked(issue.id))) {
+    throw refuse(
+      'USER_VISIBLE_RUN_UNKNOWN',
+      `the master's own session marks only a parked issue (needs_info or on_hold), which no run can be declared over; this issue is not parked, so declare a run over it as the master and name that run. Nothing was written.`,
+      '/run',
+    );
+  }
+  const lease = await runOfCall({ projectId: issue.projectId, issueId: issue.id, box });
+  const holder = lease.ok ? await declaredRunOf(db, lease.value.session) : null;
+  if (holder && buildsAsRole(holder.role)) {
+    throw refuse(
+      'USER_VISIBLE_BY_BUILDER',
+      `run ${holder.run}, declared \`--role ${holder.role}\`, holds this issue's lease on this box, so a call from it cannot be told from the master's. Whether a change is user-visible is the lead's or a reviewer's to say, never its builder's (REQ-137 BC-1). Nothing was written.`,
+      '/run',
+    );
+  }
+}

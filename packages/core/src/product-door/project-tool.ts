@@ -7,6 +7,7 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { GOOGLE_SHEET_ROWS } from '@forge/contracts/integrations';
 import { PROJECT_TOOL_READS } from '@forge/contracts/mcp-product';
+import { PRODUCT_DEBT_GROUPS, PRODUCT_DEBT_LIMIT_DEFAULT } from '@forge/contracts/product-debt';
 import { z } from 'zod';
 import { forgeDecisionsTool } from '../comments/index.js';
 import { forgeNeedsYouTool } from '../development/index.js';
@@ -15,6 +16,7 @@ import { RefusalError, requestRefusals } from '../lib/refusal.js';
 import { type ContextScopedMcpToolFactory, sourceOf, zodToMcpSchema } from '../lib/tool.js';
 import { onArg } from '../permissions/index.js';
 import { forgeProjectStatusTool } from '../project-status/index.js';
+import { readProductDebtList } from '../support/index.js';
 
 const input = z.strictObject({
   action: z.enum(PROJECT_TOOL_READS),
@@ -48,14 +50,18 @@ const input = z.strictObject({
     .max(GOOGLE_SHEET_ROWS.max)
     .optional()
     .describe('sheet: at most n rows'),
+  group: z.enum(PRODUCT_DEBT_GROUPS).optional().describe('product_debt: one group to page'),
+  offset: z.number().int().min(0).optional().describe('product_debt: with group, skip n items'),
 });
 
-const SHAPE = '{ action, projectId, days?, limit?, link?, spreadsheetId?, tab?, range?, rows? }';
+const SHAPE =
+  '{ action, projectId, days?, limit?, link?, spreadsheetId?, tab?, range?, rows?, group?, offset? }';
 
 const DESCRIPTION = `How one project stands, what waits on you and what was decided, read as the dashboard, Needs you and the Forge bot read them.
 - status { projectId, days? }: how the project stands now: what is stuck, the decisions waiting on you, what shipped, work in flight, what members owe, requirements proven, the next release, what is late and the roadmap. Read it first for status, progress or what to do next.
 - needs_you { projectId, limit? }: only the decisions waiting on you, each with its question, the recommended answer and why; \`notDecisions\` counts what else your Needs you list holds.
 - decisions { projectId, days?, limit? }: the decisions recorded in the project, newest first, each on its issue, requirement, design or feedback item with the reason, who decided and when.
+- product_debt { projectId, group?, offset?, limit? }: each item the project's product debt counts, in four groups (feedback and issues with no requirement, draft requirements, designs a landed issue changed since their last update, each with those issues), oldest first; a group's count is the status figure, and \`more.next\` reads the rest. The REST twin is GET /api/projects/:id/product-debt.
 - sheet { projectId, link | spreadsheetId, tab?, range?, rows? }: the rows of a Google Sheet a person linked, read-only through core's service account, a tab and bounded range at a time. GOOGLE_SHEET_NOT_SHARED names the address to share it with; never ask a person to paste the rows. The REST twin is POST /api/projects/:id/integrations/google/sheet-reads.`;
 
 /** When a product role reaches for the project reads (ISS-1251), from how product roles used them. */
@@ -152,6 +158,26 @@ const CARDS = {
     audience: ['person'],
     scenarios: ['a master reading a linked Sheet through a raw REST call: ISS-1589'],
   },
+  product_debt: {
+    purpose: 'Lists each item the project’s product debt counts, oldest first in its group.',
+    situations: [
+      {
+        when: 'you are handed the product debt as owed work and start clearing it',
+        do: 'read product_debt and take the oldest item of a group, one at a time',
+      },
+      {
+        when: 'a design counts and you do not know why',
+        do: 'read its touchedBy: the landed issues that changed it after its last update',
+      },
+    ],
+    practice: ['A group’s count is the status figure; more.next reads the rest of a long group.'],
+    example: { projectId: '<project uuid>', group: 'issues', limit: 20 },
+    redFlag:
+      'Searching feedback, issues, requirements and designs by hand to guess what the debt counts.',
+    family: 'product.status',
+    audience: ['person'],
+    scenarios: ['the debt cleared by guessing its items: FB-1651'],
+  },
 } satisfies Record<(typeof PROJECT_TOOL_READS)[number], CapabilityCardBody>;
 
 export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
@@ -175,6 +201,7 @@ export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
         needs_you: onArg('project.read'),
         decisions: onArg('project.read'),
         sheet: onArg('project.read'),
+        product_debt: onArg('project.read'),
       },
     },
     handler: async (args) => {
@@ -186,7 +213,39 @@ export const forgeProjectTool: ContextScopedMcpToolFactory = (ctx) => {
           SHAPE,
         );
       }
-      const { action, projectId, days, limit, link, spreadsheetId, tab, range, rows } = parsed.data;
+      const {
+        action,
+        projectId,
+        days,
+        limit,
+        link,
+        spreadsheetId,
+        tab,
+        range,
+        rows,
+        group,
+        offset,
+      } = parsed.data;
+      if (action === 'product_debt') {
+        if (offset !== undefined && !group) {
+          throw new RefusalError(
+            [
+              {
+                code: 'BAD_REQUEST',
+                path: '/offset',
+                detail: 'offset pages one group: name it with group',
+              },
+            ],
+            'BAD_REQUEST',
+            SHAPE,
+          );
+        }
+        return readProductDebtList(projectId, {
+          ...(group ? { group } : {}),
+          offset: offset ?? 0,
+          limit: Math.min(limit ?? PRODUCT_DEBT_LIMIT_DEFAULT, 100),
+        });
+      }
       if (action === 'sheet') {
         return {
           ok: true,

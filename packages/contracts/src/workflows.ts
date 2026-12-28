@@ -364,6 +364,7 @@ export const DESIGN_REFUSAL_CODES = [
 	"WORKFLOW_DESIGN_ISSUE_IS_BUILD",
 	"WORKFLOW_DESIGN_ISSUE_REQUIRED",
 	"WORKFLOW_BUILD_ALREADY_LINKED",
+	"WORKFLOW_BUILD_NOT_LINKED",
 	"WORKFLOW_NODE_UNKNOWN",
 	"WORKFLOW_NODE_AMBIGUOUS",
 	// withdrawing a design (`POST …/design/withdraw`), and any write to one already withdrawn
@@ -380,6 +381,7 @@ export const DESIGN_REFUSAL_STATUSES = {
 	WORKFLOW_DESIGN_REVISION_STALE: 409,
 	DESIGN_ALREADY_WITHDRAWN: 409,
 	WORKFLOW_DESIGN_WITHDRAWN: 409,
+	WORKFLOW_BUILD_NOT_LINKED: 404,
 } as const satisfies RefusalStatuses<DesignRefusalCode>;
 
 /** A traced design, requirement or pinned contract a job cannot be given; the job is refused by name. */

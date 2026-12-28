@@ -1,0 +1,1 @@
+**Product debt lists the items it counts.** Each group, oldest first, matches its figure; a design counts only when a landed issue changed it after its last update, and an issue marked not user-visible leaves the count.

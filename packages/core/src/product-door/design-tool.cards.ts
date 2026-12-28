@@ -236,11 +236,15 @@ export const CARDS = {
         watch:
           'an answer written in the payload, a breakdown slice’s description, is copied into what the accept writes',
       },
+      {
+        when: 'a slice of a breakdown waits on something outside the project: a person’s act, an event or a delivery',
+        do: 'leave that slice out, list its BCs in uncovered with the reason, and propose it once the wait is over: an edge or a park added after the accept can land after the slice is taken',
+      },
     ],
     practice: [
       'baseRevision is the target’s head you read; null on an issue, a feedback item or a requirement with no revision yet.',
       'A breakdown is the master’s to propose: each issue a title, a complexity and criteria as { tracesTo, body }; guide suggestions holds the rest of its shape.',
-      'Accepting a breakdown opens every complete slice at once. Words in a slice’s description or the rationale hold nothing: a slice that waits names it in blockedBy or contractWaits, written by the accept itself.',
+      'Accepting a breakdown opens every complete slice at once. Words in a slice’s description or the rationale hold nothing: a slice that waits on a slice, an issue or a contract names it in blockedBy or contractWaits, written by the accept itself.',
     ],
     example: {
       projectId: '<project uuid>',

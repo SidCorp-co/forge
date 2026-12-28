@@ -73,6 +73,7 @@ describe('the room agent is handed the debt', () => {
       { ...deps, now: at(3) },
     );
     expect(first).toContain('Debt 5');
+    expect(first).toContain('project.product_debt { projectId }');
     expect(kept).toEqual(['2026-12-03']);
     expect(
       await productDebtNote(

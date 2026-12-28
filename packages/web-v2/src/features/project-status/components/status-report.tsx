@@ -25,6 +25,7 @@ import { verifiedSentence } from "@/features/releases";
 import { personHeading, statusMarkdown, waitGroups } from "../report-markdown";
 import { Written } from "@/lib/i18n/written";
 import { ReportPart } from "./report-part";
+import { ProductDebtPart } from "./product-debt-part";
 import { NeedsYouPart, StuckPart } from "./status-lead";
 
 export const STATUS_WINDOWS = ["7", "14", "30"] as const;
@@ -376,6 +377,8 @@ export function StatusReport({ s, slug, clock, window, onWindow, actions }: Stat
       <WaitsPart s={s} slug={slug} clock={clock} />
 
       <RequirementsPart s={s} slug={slug} clock={clock} />
+
+      <ProductDebtPart s={s} slug={slug} clock={clock} />
 
       <NextReleasePart s={s} slug={slug} clock={clock} />
 

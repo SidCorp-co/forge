@@ -1,7 +1,7 @@
 // A project's product debt (ISS-1544, REQ-115 BC-2 and BC-5): the work that went on before its product
 // phase, counted from the records core holds. Four counts: open feedback and open issues with no
-// requirement, the requirements still `draft`, and the workflows an issue was linked to build after the
-// design last changed (touched, not updated). The share linked is open work with a requirement over
+// requirement, the requirements still `draft`, and the designs a landed issue changed after their last
+// update (touched, not updated). The share linked is open work with a requirement over
 // all open work. The daily run (`reply-bars-daily.ts`) keeps the count as a row of rule `product_debt`;
 // the room agent is handed it as owed work (`product-debt-note.ts`) until it is zero. The count is
 // named, never a refusal: the fast route stays open and nothing is blocked by it.
@@ -19,7 +19,7 @@ export interface ProductDebtFacts {
   /** Requirements in play: still `draft`, and agreed or further on. */
   requirementsDraft: number;
   requirementsAgreed: number;
-  /** Workflows linked to an issue's build after their design last changed. */
+  /** Designs a landed issue changed after their last update (`product-debt-read.ts:staleTouches`). */
   workflowsNotUpdated: number;
 }
 

@@ -59,6 +59,11 @@
     "on": "2026-12-21",
     "by": "ISS-2034"
   },
+  "DELETE /api/projects/:id/workflows/:workflow/builds": {
+    "hash": "edc4219d3e2a679a",
+    "on": "2026-12-27",
+    "by": "ISS-2335"
+  },
   "DELETE /api/projects/:projectId/debts/:debt/carry": {
     "hash": "a0f63eaaef1dcc10",
     "on": "2026-11-17",
@@ -1445,8 +1450,8 @@
     "by": "ISS-2286"
   },
   "design.suggestion_create": {
-    "hash": "cd0f8c9ac5d293d5",
-    "on": "2026-12-26",
+    "hash": "1ded388e28445e30",
+    "on": "2026-12-27",
     "by": "ISS-2286"
   },
   "design.suggestion_list": {
@@ -1638,6 +1643,11 @@
     "hash": "9fead95b3ca4a215",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "project.product_debt": {
+    "hash": "e7da613ffdc35da6",
+    "on": "2026-12-27",
+    "by": "ISS-2336"
   },
   "project.sheet": {
     "hash": "f8009b9378ef981f",

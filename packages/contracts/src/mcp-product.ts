@@ -72,7 +72,13 @@ export const BOT_TOOL_ACTIONS = [
  * the `project.*` door runs the assistant's own reads, so a product role on MCP and the chat beside
  * it cannot disagree. All four only read; `sheet` reads a linked Google Sheet (ISS-1589).
  */
-export const PROJECT_TOOL_READS = ["status", "needs_you", "decisions", "sheet"] as const;
+export const PROJECT_TOOL_READS = [
+	"status",
+	"needs_you",
+	"decisions",
+	"sheet",
+	"product_debt",
+] as const;
 
 /**
  * Where an issue comes from, said once for every text the MCP door serves on filing one (its
