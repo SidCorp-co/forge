@@ -144,6 +144,13 @@ describe('Server-Timing', () => {
       });
       return c.json({ ok: true });
     });
+    planted.get('/planted-wide', async (c) => {
+      await withQueryLeg('planted-wide', async () => {
+        await db.execute(sql`SELECT generate_series(1, 40) AS planted_wide`);
+        await db.execute(sql`SELECT 1 AS planted_none WHERE false`);
+      });
+      return c.json({ ok: true });
+    });
     const SLOW = 'SELECT pg_sleep(0.25) AS planted_slow';
     planted.get('/planted-slow', async (c) => {
       await withQueryLeg('planted-wait', async () => {
@@ -190,10 +197,21 @@ describe('Server-Timing', () => {
       expect((await call(token, '/planted-slow')).headers.get(SLOW_STATEMENTS_HEADER)).toBeNull();
     });
 
+    it('names the rows each part and the whole request read, to anyone, beside the statements', async () => {
+      const res = await call(token, '/planted-wide');
+      expect(res.status).toBe(200);
+      const raw = res.headers.get('server-timing') ?? '';
+      expect(raw).toMatch(/planted-wide;dur=[0-9.]+;desc="2 queries, 40 rows"/);
+      const rows = Number(/^db;dur=[0-9.]+;desc="\d+ quer(?:y|ies), (\d+) rows?"/.exec(raw)?.[1]);
+      expect(rows, raw).toBeGreaterThanOrEqual(40);
+    });
+
     it('sends a person who is not an operator no shape, on the planted read and on Needs you', async () => {
       const res = await call(token);
       expect(res.status).toBe(200);
-      expect(res.headers.get('server-timing')).toMatch(/planted-rows;dur=[0-9.]+;desc="8 queries"/);
+      expect(res.headers.get('server-timing')).toMatch(
+        /planted-rows;dur=[0-9.]+;desc="8 queries, 8 rows"/,
+      );
       expect(res.headers.get(STATEMENT_SHAPES_HEADER)).toBeNull();
       const ny = await api(token, 'GET', `/api/projects/${projectId}/needs-you`);
       expect(ny.status).toBe(200);
