@@ -252,7 +252,9 @@ describe('a flow or a stated choice is named in English as in Vietnamese (ISS-23
     'We can either roll back today or wait for the patch on Friday.',
     'Plan A rolls back today; plan B waits for the patch on Friday.',
   ])('names %s posted with no diagram or table', (text) => {
-    expect(picture(text)).toEqual(['ROOM_REPLY_FLOW_NO_PICTURE']);
+    expect(picture(text)).toEqual([
+      /plan|either/iu.test(text) ? 'ROOM_REPLY_CHOICE_NO_PICTURE' : 'ROOM_REPLY_FLOW_NO_PICTURE',
+    ]);
     expect(picture(text, ['diagram'])).toEqual([]);
     expect(picture(text, ['table'])).toEqual([]);
   });
@@ -263,5 +265,52 @@ describe('a flow or a stated choice is named in English as in Vietnamese (ISS-23
     for (const r of REPLAYED.filter((x) => x.about === 'choice')) {
       expect(picture(r.text), r.id).toEqual([]);
     }
+  });
+});
+
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const J18 = { announce: ["Here is today's update.", 'Quick update for you all.', 'Let me give you an update on the export.', 'I wanted to let you know where things stand.', 'Just wanted to check in with a quick update for you all.', 'Em cập nhật tình hình cho anh nhé.', 'Em gửi anh thông tin ạ.', 'Dạ anh, em báo lại ạ.', 'Dạ em gửi anh cập nhật hôm nay nhé.'], outcomes: ['Exports now finish in 2 seconds.', 'Trang xuất báo cáo giờ chạy trong 2 giây.'], first: ['Exports now finish in 2 seconds.', 'Trang xuất báo cáo giờ chạy trong 2 giây.', 'Thanks to the new cache, exports now finish in 2 seconds.', 'Hi-res exports are live on dev.', 'Trang chào mừng mới đã lên dev.', 'Dạ, bản sửa đã lên dev.', 'Done: the fix is live.', 'Quick update: exports now finish in 2 seconds.', 'The status page now loads in 2 seconds.', 'Em sửa rồi, anh thử lại rồi báo em nhé.'], viFlow: 'Từ giờ đơn đi từ bán hàng sang quản lý, rồi sang kho, rồi đến giao hàng.', viChoice: 'Mình có thể giữ màn hình hiện tại hoặc chuyển bộ lọc lên thanh trên cùng.', pages: ['The crash you hit on the steps page is fixed on dev.', 'Lỗi ở trang quy trình đã sửa xong trên dev.'] } as const; // i18n-allow: planted Vietnamese replies, the J18 judge's among them
+
+describe('a first line that only announces an update states no outcome (ISS-2318 c3, J18)', () => {
+  it.each(J18.announce.flatMap((a) => J18.outcomes.map((o) => [a, o])))(
+    'names %s above %s',
+    (announce, outcome) => {
+      expect(rules(`${announce}\n${outcome}`)).toEqual(['ROOM_REPLY_OUTCOME_NOT_FIRST']);
+    },
+  );
+
+  it.each(J18.first)('passes a first line that leads with the outcome: %s', (first) => {
+    expect(rules(`${first}\nTry it again.`)).toEqual([]);
+  });
+});
+
+describe('a Vietnamese flow or choice is named as its English twin, and a page name is no flow (ISS-2318 c4, J18)', () => {
+  const picture = (text: string, pictures: ('diagram' | 'table')[] = []) =>
+    shapeFindingsIn(text, undefined, pictures).map((f) => f.rule);
+
+  it('a Vietnamese flow told step after step owes a diagram', () => {
+    expect(picture(J18.viFlow)).toEqual(['ROOM_REPLY_FLOW_NO_PICTURE']);
+    expect(picture(J18.viFlow, ['diagram'])).toEqual([]);
+  });
+
+  it('a stated choice reports under its own code, in English as in Vietnamese', () => {
+    expect(picture(J18.viChoice)).toEqual([
+      'ROOM_REPLY_SCREEN_NO_PICTURE',
+      'ROOM_REPLY_CHOICE_NO_PICTURE',
+    ]);
+    expect(picture(J18.viChoice, ['table'])).toEqual(['ROOM_REPLY_SCREEN_NO_PICTURE']);
+    expect(picture('We can keep the old export or switch to the new one.')).toEqual([
+      'ROOM_REPLY_CHOICE_NO_PICTURE',
+    ]);
+  });
+
+  it('the guide names the choice code and the announcing first line', async () => {
+    const body = (await getGuide('room-reply'))?.body ?? '';
+    expect(body).toContain('`ROOM_REPLY_CHOICE_NO_PICTURE`');
+    expect(body).toContain('no line that only announces an update');
+  });
+
+  it.each(J18.pages)('reads no flow in a page named steps: %s', (text) => {
+    expect(picture(text)).toEqual([]);
   });
 });
