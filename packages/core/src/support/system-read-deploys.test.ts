@@ -31,6 +31,13 @@ vi.mock('./outcome.js', async (orig) => ({
 }));
 
 const { deploysPart } = await import('./system-read.js');
+const { provideSupportLivePorts } = await import('./live-ports.js');
+provideSupportLivePorts({
+  listLiveRuns: vi.fn(),
+  wakeProjectMasters: vi.fn(),
+  readServerData: vi.fn(),
+  serviceDeployStates: vi.fn(async () => []),
+});
 const { proposeDeploy } = await import('./ability-acts.js');
 type Room = Parameters<typeof proposeDeploy>[0];
 

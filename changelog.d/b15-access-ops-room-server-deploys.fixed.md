@@ -1,0 +1,1 @@
+**The operations room reads a project that deploys through a server agent.** Asked about such a project (epod), it answers with each of the project's own services: the machine's agent, the last deploy and the last status read, read-only, instead of "no active deploy binding" (ISS-2095).

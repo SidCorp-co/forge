@@ -148,15 +148,22 @@ async function unlandedPart(project: ScopedProject, now: Date) {
 
 /**
  * The latest deployment of each target. An operations room reads every project of its scope, read-only
- * (ISS-1946): its binding holds no deploy grant and needs none to read, and a deploy stays refused by
- * `proposeDeploy`'s grant. A project's own room reads the targets its grant names; another project's
+ * (ISS-1946), a project deploying through a server agent by its services' history (ISS-2095 c3): its
+ * binding holds no deploy grant and needs none to read, and a deploy stays refused by `proposeDeploy`'s grant. A project's own room reads the targets its grant names; another project's
  * room is refused by name.
  */
 export async function deploysPart(room: RoomRow, project: ScopedProject) {
   if (room.kind === 'operations') {
-    const targets = await readableDeployTargets(project.id);
-    if (targets.length === 0) return { unread: `${project.slug} has no active deploy binding` };
-    return Promise.all(
+    const [targets, services] = await Promise.all([
+      readableDeployTargets(project.id),
+      supportLive().serviceDeployStates(project.id),
+    ]);
+    if (targets.length === 0 && services.length === 0) {
+      return {
+        unread: `${project.slug} has no active deploy binding and no service on a machine a server agent runs`,
+      };
+    }
+    const bound = await Promise.all(
       targets.map(async (target) => {
         const out = await deploymentRecord(project.id, target);
         return out.ok
@@ -164,6 +171,7 @@ export async function deploysPart(room: RoomRow, project: ScopedProject) {
           : { target, unread: out.refusals.map((r) => r.detail).join('; ') };
       }),
     );
+    return [...bound, ...services];
   }
   if (room.projectId !== project.id) {
     return {

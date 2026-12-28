@@ -19,6 +19,8 @@ export interface SupportLivePorts {
     | { ok: true; data: ServerDataReadView }
     | { ok: false; refusals: readonly { code: string; path: string; detail: string }[] }
   >;
+  /** The deploy state of the project's own services on server-agent machines, read-only. */
+  serviceDeployStates(projectId: string): Promise<readonly object[]>;
 }
 
 const slot = portSlot<SupportLivePorts>('support', 'provideSupportLivePorts');
