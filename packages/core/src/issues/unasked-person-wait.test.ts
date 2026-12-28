@@ -79,3 +79,39 @@ describe('a row waiting on a named person with no question delivered (REQ-130 BC
     ).toBeNull();
   });
 });
+
+// ISS-2282 c34 (FB-1456): sidpeak ISS-226 was held for the owner's yes, asked in his thread 2026-12-25 11:35Z, and
+// still listed as unasked, so the master was told to ask again and the owner was alarmed at 12 hours.
+describe('a hold whose decision names the chat ask is not unasked (ISS-2282 c34)', () => {
+  const held = decision(
+    hoursAgo(13),
+    'held for the owner to approve the deploy; asked him in his thread at 11:35Z, message Hq3kd8Zr2mPwYx7aB',
+  );
+
+  it('is quiet at 2 and 12 hours once the cited message is a master post on record', () => {
+    expect(
+      unaskedWaitOf({
+        latest: held,
+        questions: [],
+        people: [],
+        now,
+        postedAsks: new Set(['Hq3kd8Zr2mPwYx7aB']),
+      }),
+    ).toBeNull();
+  });
+
+  it('still alarms where the cited message is no post on record, or the hold names no ask', () => {
+    expect(
+      unaskedWaitOf({ latest: held, questions: [], people: [], now, postedAsks: new Set() }),
+    ).toMatchObject({ stage: 'owner' });
+    expect(
+      unaskedWaitOf({
+        latest: decision(hoursAgo(13)),
+        questions: [],
+        people: [],
+        now,
+        postedAsks: new Set(['Hq3kd8Zr2mPwYx7aB']),
+      }),
+    ).toMatchObject({ stage: 'owner' });
+  });
+});

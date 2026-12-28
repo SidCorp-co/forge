@@ -15,6 +15,7 @@ import { webBaseUrl } from '../lib/web-base-url.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { type OwnerAsked, ownerAskedIn } from './owner-wait-asked.js';
 import { ALREADY_ANSWERED, NEVER_NAME_THE_HAND, READ_BEFORE_ASKING } from './room-voice.js';
 import { sharedThreadOf, technicalChannelOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
@@ -28,13 +29,20 @@ const SWEEP_EVERY_MS = 5 * 60_000;
 /** The tool a surfaced wait is recorded under. */
 export const OWNER_WAIT_TOOL = 'owner_wait_surface';
 
-/** The facts the technical thread's agent is handed for one wait on the owner. */
-export function surfaceNote(wait: Wait, now: Date): string {
+/** The facts the technical thread's agent is handed for one wait on the owner, and whether he was asked there. */
+export function surfaceNote(wait: Wait, now: Date, asked: OwnerAsked | null = null): string {
+  if (asked) {
+    return [
+      `A wait on the owner has stood a while. He was asked it in this thread already: at ${asked.at}, by message ${asked.messageId}, ${asked.replied ? 'and he has written in this thread since: read whether that answers it' : 'and no answer came yet'}.`,
+      waitLine(wait, 1, now),
+      `Do not ask him again. Where a message of his in this thread answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message; otherwise it stays held on him, and nothing is posted. ${ALREADY_ANSWERED}`,
+    ].join('\n');
+  }
   return [
-    'A wait on the owner has stood a while and he has not been asked here yet.',
+    'A wait on the owner has stood a while, and no ask of it in this thread is on record: read the thread first, since an ask the record does not name may be there.',
     waitLine(wait, 1, now),
     READ_BEFORE_ASKING,
-    `Where it still stands after that read, put it to the owner in this thread yourself, once, in your own words and in the language he writes: what is asked, what you recommend, and its link behind your own words, never the bare address, as one post, ${NEVER_NAME_THE_HAND}, and the writer's own wording is for you, not to copy; the ask line is already in plain words, so say what it asks and leave nothing of it out. Where a message of his in this thread already answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message, and do not ask again. ${ALREADY_ANSWERED}`,
+    `Where it still stands after that read and the thread holds no ask of it, put it to the owner in this thread yourself, once, in your own words and in the language he writes: what is asked, what you recommend, and its link behind your own words, never the bare address, as one post, ${NEVER_NAME_THE_HAND}, and the writer's own wording is for you, not to copy; the ask line is already in plain words, so say what it asks and leave nothing of it out. Where a message of his in this thread already answers it, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message, and do not ask again. ${ALREADY_ANSWERED}`,
   ].join('\n');
 }
 
@@ -118,7 +126,11 @@ async function surfaceProject(
       actorKind: 'core',
       tool: OWNER_WAIT_TOOL,
       input: {
-        note: surfaceNote(wait, now),
+        note: surfaceNote(
+          wait,
+          now,
+          await ownerAskedIn(project.id, wait, { rid: room.rid, thread }),
+        ),
         wait: wait.id,
         round: wait.round,
         ...(room.projectId === project.id ? {} : { for: project.id }),

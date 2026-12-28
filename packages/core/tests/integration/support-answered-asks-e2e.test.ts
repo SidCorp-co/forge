@@ -7,6 +7,9 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
+import { unaskedPersonWaitsOf } from '../../src/issues/unasked-person-wait.js';
+import { personQuestionsLine } from '../../src/masters/owed-stale.js';
+import { questionsOwedToPerson } from '../../src/questions/owed-to-person.js';
 import {
   ASKED_NO_ANSWER_AFTER_MS,
   askedOf,
@@ -15,7 +18,7 @@ import {
 import { openAsksOutsideOwed } from '../../src/support/master-voice-asked-open.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
-import { createTestIssue, rows } from '../helpers/factories.js';
+import { createTestIssue, createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { untilReceived } from '../helpers/support-receiver-turn.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -26,6 +29,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-draft-answered.ts
 // @direct-test-of packages/core/src/support/room-decision-search.ts
 // @direct-test-of packages/core/src/support/room-decision-route.ts
+// @direct-test-of packages/core/src/questions/open-facts.ts
+// @direct-test-of packages/core/src/issues/unasked-person-wait.ts
 //
 // ISS-2129: a post that asks nothing is no ask owed; an ask a person settled elsewhere is cleared; the owner is
 // told a real question; a master's draft check reads the thread for an answer already given (epod, 2026-12-23,
@@ -293,5 +298,125 @@ describe('criterion 5: a decision is found by subject across the project', () =>
         'Is a reason required when adding a customer to a held number?\n1) yes\n2) no\nI recommend 1: audit.',
     });
     expect((draft.body as { decided?: { item: string }[] }).decided?.[0]?.item).toBe(ruled.key);
+  });
+});
+
+describe('ISS-2282 c35: a post naming an open question in `asks` records the ask on it', () => {
+  const openQuestion = async (projectId: string, prompt: string) => {
+    const steps = [
+      {
+        round: 1,
+        prompt,
+        askedAt: new Date().toISOString(),
+        answerShape: 'free_text',
+        needed: 'x',
+      },
+    ];
+    const [q] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps, about)
+          VALUES (gen_random_uuid(), ${projectId}::uuid, 'open', 'human', ${JSON.stringify(steps)}::jsonb, '{}'::jsonb)
+          RETURNING id`,
+    );
+    return String(q?.id);
+  };
+  const lineOf = async (id: string) => {
+    const line = personQuestionsLine(await questionsOwedToPerson(w.projectId));
+    const at = line.indexOf(`${id} (`);
+    return { line, entry: line.slice(at, line.indexOf(')', line.indexOf(')', at) + 1) + 1) };
+  };
+
+  it('holds when, where and by which message it was asked; the brief says asked, then that a reply came', async () => {
+    const q = await openQuestion(w.projectId, 'Ship the proxy 0.5.0 to production?');
+    const before = await lineOf(q);
+    expect(before.line).toContain('no post has put');
+    const posted = await post({
+      rid: chat.rid,
+      text: 'Anh ơi, cho em đưa bản proxy 0.5.0 lên production nhé?',
+      asks: q,
+    });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    const { messageId, thread } = posted.body as { messageId: string; thread: string };
+    const [read1, read2] = [await lineOf(q), await lineOf(q)];
+    expect(read1.line).toContain(
+      `in thread ${thread} of room ${chat.rid} by message ${messageId}, no answer yet`,
+    );
+    expect(read1.line).toContain('already put to its person');
+    expect(read2.line, 'a second read lists it asked, not to ask').toBe(read1.line);
+    const [still] = await rows<{ status: string }>(
+      sql`SELECT status FROM agent_questions WHERE id = ${q}::uuid`,
+    );
+    expect(still).toMatchObject({ status: 'open' });
+    await chat.say(chat.bob, 'Ok em, cứ lên đi.', thread);
+    await untilReceived();
+    await expect
+      .poll(async () => (await lineOf(q)).line, { timeout: 15_000 })
+      .toContain('a reply in that thread since: read it');
+  });
+
+  it('a question of another project is refused by name, and nothing is posted', async () => {
+    const other = await createTestProject(w.ownerId);
+    const theirs = await openQuestion(other.id, 'Their question?');
+    const refused = await post({ rid: chat.rid, text: 'Anh ơi, câu này sao ạ?', asks: theirs });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    expect(JSON.stringify(refused.body)).toContain('SUPPORT_ASKS_OTHER_PROJECT');
+    const [mark] = await rows(
+      sql`SELECT 1 FROM support_actions WHERE tool = 'question_asked' AND input->>'of' = ${theirs}`,
+    );
+    expect(mark).toBeUndefined();
+  });
+});
+
+describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed as unasked', () => {
+  const later = () => new Date(Date.now() + 13 * 3_600_000);
+  const listed = async (issueId: string) =>
+    (await unaskedPersonWaitsOf(w.projectId, later())).filter((u) => u.issueId === issueId);
+  const decide = (issueId: string, decision: string, why: string) =>
+    api(w.owner, 'POST', `/api/issues/${issueId}/events`, {
+      kind: 'decision',
+      contract: 1,
+      fields: [
+        { key: 'decision', value: decision },
+        { key: 'why', value: why },
+      ],
+    });
+
+  it('is quiet at 12 hours once a decision cites the master post of the ask; an ask not found still alarms', async () => {
+    const held = await createTestIssue(w.projectId, w.ownerId, 226, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    const hold = await decide(held.id, 'hold', 'held for the owner to approve the deploy');
+    expect(hold.status, JSON.stringify(hold.body)).toBe(201);
+    expect(await listed(held.id)).toMatchObject([{ stage: 'owner', who: 'the owner' }]);
+    const posted = await post({
+      rid: chat.rid,
+      text: 'Anh duyệt deploy bản sửa đăng nhập giúp em nhé?',
+    });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    await rows(
+      sql`UPDATE support_actions SET external_id = 'Hq3kd8Zr2mPwYx7aB' WHERE tool = 'master_post' AND external_id = ${(posted.body as { messageId: string }).messageId}`,
+    );
+    const recorded = await decide(
+      held.id,
+      'hold until the owner approves the deploy',
+      'the owner was asked in chat by message Hq3kd8Zr2mPwYx7aB; no answer yet',
+    );
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
+    expect(await listed(held.id)).toEqual([]);
+
+    const unfound = await createTestIssue(w.projectId, w.ownerId, 227, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    expect(
+      (
+        await decide(
+          unfound.id,
+          'hold until the owner approves the deploy',
+          'asked in chat by message Qq1Qq1Qq1Qq1Qq1Qq; no answer yet',
+        )
+      ).status,
+    ).toBe(201);
+    expect(await listed(unfound.id)).toMatchObject([{ stage: 'owner' }]);
   });
 });

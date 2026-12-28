@@ -1,7 +1,17 @@
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
-import { supportActions } from '../db/schema-support.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
+
+export const QUESTION_ASKED_TOOL = 'question_asked';
+
+export interface QuestionAsked {
+  at: string;
+  rid: string;
+  thread: string;
+  messageId: string;
+  replied: boolean;
+}
 
 export interface QuestionFacts {
   ageHours: number;
@@ -10,6 +20,7 @@ export interface QuestionFacts {
   namedDecider: boolean;
   onIssue: boolean;
   heardSince: number | null;
+  asked: QuestionAsked | null;
 }
 
 const OWED = { human: 'person', master_or_peer: 'master_or_peer', machine: 'machine' } as const;
@@ -75,6 +86,7 @@ export async function questionFactsOf(
     })),
   );
   const wanted = new Set(ids);
+  const asked = await questionAsksOf(ids.filter((id) => open.some((q) => q.id === id)));
   for (const q of open) {
     if (!wanted.has(q.id)) continue;
     const heard = q.tmid
@@ -100,6 +112,72 @@ export async function questionFactsOf(
       namedDecider: q.askedOf !== null,
       onIssue: q.issueId !== null,
       heardSince: heard === null ? null : Number(heard),
+      asked: asked.get(q.id) ?? null,
+    });
+  }
+  return out;
+}
+
+export async function askableQuestion(
+  projectId: string,
+  id: string,
+): Promise<'open' | 'other_project' | 'not_open' | 'none'> {
+  const [q] = await db
+    .select({ projectId: agentQuestions.projectId, status: agentQuestions.status })
+    .from(agentQuestions)
+    .where(eq(agentQuestions.id, id))
+    .limit(1);
+  if (!q) return 'none';
+  if (q.projectId !== projectId) return 'other_project';
+  return q.status === 'open' ? 'open' : 'not_open';
+}
+
+export async function questionAsksOf(
+  questionIds: readonly string[],
+): Promise<Map<string, QuestionAsked>> {
+  const out = new Map<string, QuestionAsked>();
+  if (questionIds.length === 0) return out;
+  const marks = await db
+    .select({
+      of: sql<string>`${supportActions.input}->>'of'`,
+      roomId: supportActions.roomId,
+      rid: supportRooms.rid,
+      thread: supportActions.thread,
+      at: supportActions.createdAt,
+      messageId: sql<string | null>`${supportActions.output}->>'messageId'`,
+    })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportActions.tool, QUESTION_ASKED_TOOL),
+        inArray(sql`${supportActions.input}->>'of'`, [...questionIds]),
+      ),
+    )
+    .orderBy(supportActions.createdAt);
+  for (const m of marks) {
+    if (out.has(m.of) || !m.messageId) continue;
+    const [reply] = await db
+      .select({ id: supportActions.id })
+      .from(supportActions)
+      .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+      .where(
+        and(
+          eq(supportRooms.rid, m.rid),
+          eq(supportActions.thread, m.thread),
+          eq(supportActions.kind, 'message_in'),
+          eq(supportActions.actorKind, 'member'),
+          gt(supportActions.createdAt, m.at),
+        ),
+      )
+      .orderBy(desc(supportActions.createdAt))
+      .limit(1);
+    out.set(m.of, {
+      at: m.at.toISOString(),
+      rid: m.rid,
+      thread: m.thread,
+      messageId: m.messageId,
+      replied: Boolean(reply),
     });
   }
   return out;

@@ -356,7 +356,7 @@ export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest
   if (empty) return empty;
   if (input.asks) {
     const unknown = await asksRefusal(actor.projectId, input.asks);
-    if (unknown) return no('SUPPORT_ASKS_UNKNOWN', '/asks', unknown);
+    if (unknown) return no(unknown.code, '/asks', unknown.detail);
   }
   const resend = await resendRefusal(actor.projectId, input.text, input.asks);
   if (resend)

@@ -1,7 +1,9 @@
 import { recordAction } from '@forge/contracts/record-events';
-import { and, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
+import { supportActions } from '../db/schema-support.js';
+import { citedChatIds } from '../lib/chat-ids.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
@@ -48,14 +50,20 @@ export function waitingOnWho(text: string, people: readonly string[]): string {
   return personNamedBy(text, people) ?? (/\bowner\b/i.test(text) ? 'the owner' : 'a person');
 }
 
+const wordsOf = (d: Pick<ReasonedDecision, 'decision' | 'why' | 'condition'>) =>
+  `${d.decision ?? ''} ${d.why} ${d.condition ?? ''}`;
+
 export function unaskedWaitOf(input: {
   latest: Pick<ReasonedDecision, 'at' | 'decision' | 'why' | 'condition'>;
   questions: readonly PersonQuestion[];
   people: readonly string[];
   now: Date;
+  /** The chat message ids the record holds as a master's posts: a decision citing one names the ask (c34). */
+  postedAsks?: ReadonlySet<string>;
 }): { who: string; hours: number; stage: 'master' | 'owner' } | null {
   const { latest, questions, people, now } = input;
-  const words = `${latest.decision ?? ''} ${latest.why} ${latest.condition ?? ''}`;
+  if (citedChatIds(wordsOf(latest)).some((id) => input.postedAsks?.has(id))) return null;
+  const words = wordsOf(latest);
   if (
     !namesWhatItWaitsOn({ condition: null, decision: latest.decision, why: words.trim() }, people)
   ) {
@@ -108,6 +116,22 @@ export async function unaskedPersonWaitsOf(
         sql`${agentQuestions.blockerKind} = 'human'`,
       ),
     );
+  const cited = [...new Set([...latest.values()].flatMap((d) => citedChatIds(wordsOf(d))))];
+  const postedAsks = new Set(
+    cited.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: supportActions.externalId })
+            .from(supportActions)
+            .where(
+              and(
+                eq(supportActions.tool, 'master_post'),
+                inArray(supportActions.externalId, cited),
+              ),
+            )
+        ).flatMap((p) => (p.id ? [p.id] : [])),
+  );
   const people = new Map<string, string[]>();
   const prefixes = new Map<string, string | null>();
   const out: UnaskedWait[] = [];
@@ -123,6 +147,7 @@ export async function unaskedPersonWaitsOf(
       questions: asked.filter((q) => q.issueId === r.id),
       people: people.get(r.project_id) ?? [],
       now,
+      postedAsks,
     });
     if (!alarm) continue;
     out.push({

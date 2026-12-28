@@ -140,7 +140,15 @@ function postOf(row: Row): RawPost | null {
     const text = textOf(row.input);
     const forId = field(row.input, 'for');
     const projectId = typeof forId === 'string' ? forId : row.roomProject;
-    return text === null ? null : { by: 'master', projectId, at, text };
+    return text === null
+      ? null
+      : {
+          by: 'master',
+          projectId,
+          at,
+          text,
+          ...(row.externalId ? { message: row.externalId } : {}),
+        };
   }
   // the cap's line names its account, so its record keeps the text it posted (ISS-1601)
   const kept = field(row.output, 'line');

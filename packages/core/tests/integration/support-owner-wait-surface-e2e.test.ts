@@ -7,11 +7,13 @@ vi.hoisted(() => {
 
 import { sql } from 'drizzle-orm';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
+import { ownerWaitsHeldLine } from '../../src/masters/owed-owner-waits.js';
 import { openAsksOf } from '../../src/support/owner-answer.js';
 import { surfaceOwnerWaits } from '../../src/support/owner-wait-surface.js';
 import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
 import { sharedThreadOf } from '../../src/support/technical-channel.js';
-import { rows } from '../helpers/factories.js';
+import { api } from '../helpers/api.js';
+import { createTestIssue, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { HOUR, reminderWorld } from '../helpers/wait-reminder-world.js';
 
@@ -19,6 +21,9 @@ import { HOUR, reminderWorld } from '../helpers/wait-reminder-world.js';
 // stood a while, once per wait, by the same hand-over a master's tell takes; and, a DELIBERATE
 // REVERSAL of ISS-1246, a message of his that replies to the one ask waiting no longer settles it
 // unless it is a reply: it is his message in the technical thread, answered there.
+// @direct-test-of packages/core/src/support/owner-wait-asked.ts
+// @direct-test-of packages/core/src/support/owner-wait-surface.ts
+// @direct-test-of packages/core/src/support/owner-wait-day.ts
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -110,22 +115,9 @@ describe('ISS-1603 c6: a wait on the owner open a day after his thread was told 
     await rows(
       sql`UPDATE support_actions SET created_at = now() - interval '24 hours' - interval '30 minutes' WHERE id = ${early?.id ?? ''}::uuid`,
     );
-    expect(await owed(), 'an ask within the day counted as the raise').toMatchObject([
-      { raisedAt: null },
-    ]);
-    await insertAction({
-      roomId: row.room,
-      projectId: w.projectId,
-      conversationId: null,
-      thread: tech,
-      kind: 'routed',
-      actorKind: 'session',
-      tool: 'master_post',
-      input: { text: 'raised again', answers: [row.id] },
-      externalId: 'm-day-raise',
-    });
     const [held] = await owed();
     expect(held?.raisedAt).not.toBeNull();
+    expect(held?.raisedBy).toBe('m-early-raise');
   });
 });
 
@@ -174,5 +166,121 @@ describe('ISS-1609 reverses ISS-1246: one waiting ask is settled only by a reply
     ).toEqual([]);
     // core settles no ask by the line a message replies to (ISS-2111): the ask stays open until an agent settles it
     expect((await openAsksOf(ops)).map((a) => a.externalId)).toContain(askId);
+  });
+});
+
+describe('ISS-2282 c47: the hand-over says truly whether the owner was asked in his thread', () => {
+  const ASKED = '329oq8zDna3BdwZm6';
+  const handOver = async (words: string) => {
+    const [row] = await rows<{ id: string; note: string; room: string }>(
+      sql`SELECT id, input->>'note' AS note, room_id AS room FROM support_actions
+           WHERE tool = 'owner_wait_surface' AND input->>'note' LIKE ${`%${words}%`}
+           ORDER BY created_at DESC LIMIT 1`,
+    );
+    return row;
+  };
+  const masterPost = async (thread: string, externalId: string, hoursAgo: number) => {
+    const at = await sharedThreadOf(w.projectId, '/test');
+    if (!at.ok || at.value.kind !== 'thread') throw new Error(JSON.stringify(at));
+    const post = await insertAction({
+      roomId: at.value.room.id,
+      projectId: at.value.room.projectId,
+      conversationId: null,
+      thread,
+      kind: 'routed',
+      actorKind: 'session',
+      tool: 'master_post',
+      input: { text: 'Anh ơi, FlexCore client đăng nhập tenant nào ạ?', for: w.projectId },
+      externalId,
+    });
+    await rows(
+      sql`UPDATE support_actions SET created_at = now() - make_interval(hours => ${hoursAgo}) WHERE id = ${post?.id ?? ''}::uuid`,
+    );
+  };
+  let issueId = '';
+  const onIssue = async (prompt: string) => {
+    const id = await rw.ask(prompt, new Date(Date.now() - HOUR));
+    await rows(sql`UPDATE agent_questions SET issue_id = ${issueId}::uuid WHERE id = ${id}::uuid`);
+    return id;
+  };
+
+  beforeAll(async () => {
+    issueId = (
+      await createTestIssue(w.projectId, w.ownerId, 7935, {
+        status: 'in_progress',
+        createdAt: new Date(Date.now() - 48 * HOUR),
+      })
+    ).id;
+  });
+
+  it('sid-sso ISS-35: a park citing the master’s post of the ask in that thread is handed as asked, when and by which message', async () => {
+    await masterPost(tech, ASKED, 30);
+    const first = await onIssue(
+      `FlexCore client: which tenant does it sign in to? Asked once 26/12 12:52Z (message ${ASKED}); not asked again`,
+    );
+    expect(await surfaceOwnerWaits(new Date())).toBeGreaterThanOrEqual(1);
+    const note = (await handOver('FlexCore client: which tenant'))?.note ?? '';
+    expect(note).toContain('He was asked it in this thread already: at ');
+    expect(note).toContain(`by message ${ASKED}`);
+    expect(note).toContain('Do not ask him again');
+    expect(note).not.toContain('has not been asked here yet');
+    const voided = await api(w.owner, 'POST', `/api/questions/${first}/void`, {
+      reason: 'parked again with a new question',
+    });
+    expect(voided.status, JSON.stringify(voided.body)).toBe(200);
+    await onIssue('FlexCore client: confirm the tenant before the cut-over?');
+    await surfaceOwnerWaits(new Date());
+    const again = (await handOver('confirm the tenant before the cut-over'))?.note ?? '';
+    expect(again).toContain(`by message ${ASKED}`);
+    expect(again).not.toContain('put it to the owner in this thread yourself');
+  });
+
+  it('a cited message that is no master post of that thread is no ask: none on record, read the thread first', async () => {
+    await masterPost('another-thread', 'Yy8Yy8Yy8Yy8Yy8Yy', 5);
+    await rw.ask(
+      'Rotate the SSO signing key this week? (asked by message Yy8Yy8Yy8Yy8Yy8Yy, and Zz9Zz9Zz9Zz9Zz9Zz)',
+      new Date(Date.now() - HOUR),
+    );
+    await surfaceOwnerWaits(new Date());
+    const note = (await handOver('Rotate the SSO signing key'))?.note ?? '';
+    expect(note).toContain('no ask of it in this thread is on record: read the thread first');
+    expect(note).not.toContain('has not been asked here yet');
+    expect(note).toContain('put it to the owner in this thread yourself, once');
+  });
+
+  it('FB-1686: a wait a master settled in that thread, naming his ask, is held on him and not raised again', async () => {
+    const QUESTION = 'Move the FlexCore tenant to the new cluster?';
+    await rw.ask(QUESTION, new Date(Date.now() - HOUR));
+    await surfaceOwnerWaits(new Date());
+    const row = await handOver(QUESTION);
+    if (!row) throw new Error('the wait was not surfaced');
+    await rows(
+      sql`UPDATE support_actions SET created_at = created_at - interval '25 hours' WHERE id = ${row.id}::uuid`,
+    );
+    const owed = async () =>
+      ((await casesOwedPorts.ownerWaitsOwed?.(w.projectId)) ?? []).filter((o) =>
+        o.ask.includes('FlexCore tenant to the new cluster'),
+      );
+    expect(await owed()).toMatchObject([{ raisedAt: null }]);
+    const settle = await insertAction({
+      roomId: row.room,
+      projectId: w.projectId,
+      conversationId: null,
+      thread: tech,
+      kind: 'routed',
+      actorKind: 'session',
+      tool: 'master_settle',
+      input: { answers: [row.id], answer: ASKED, reason: 'asked already' },
+      externalId: null,
+    });
+    await rows(
+      sql`UPDATE support_actions SET created_at = now() - interval '24 hours' - interval '30 minutes' WHERE id = ${settle?.id ?? ''}::uuid`,
+    );
+    const held = await owed();
+    expect(held).toMatchObject([{ raisedBy: ASKED }]);
+    expect(held[0]?.raisedAt).not.toBeNull();
+    const line = ownerWaitsHeldLine(held);
+    expect(line).toContain(`by message ${ASKED}`);
+    expect(line).toContain('do not ask again');
   });
 });

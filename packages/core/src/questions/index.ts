@@ -61,6 +61,12 @@ export {
   type PlacedOnItem,
   placeOpenQuestionsOnItem,
 } from './on-item.js';
+export {
+  askableQuestion,
+  QUESTION_ASKED_TOOL,
+  type QuestionAsked,
+  questionAsksOf,
+} from './open-facts.js';
 export { decisionOwedBy } from './owed.js';
 export { type AgentOwedQuestion, questionsOwedToAgents } from './owed-to-agents.js';
 export { type PersonOwedQuestion, questionsOwedToPerson } from './owed-to-person.js';

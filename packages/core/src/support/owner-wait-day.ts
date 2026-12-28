@@ -1,12 +1,13 @@
 // ISS-1603 c6: an owner wait open a day after his thread was told goes to the master to raise once (`answers` names the row).
 
-import { and, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { readProjectDocument } from '../project-config/index.js';
+import { ownerAskedIn } from './owner-wait-asked.js';
 import { OWNER_WAIT_TOOL, waitsOfTheOwner } from './owner-wait-surface.js';
-import { answersOfRow, MASTER_POST, postAnswersOf } from './thread-answer.js';
+import { answersOfRow, MASTER_POST, MASTER_SETTLE, postAnswersOf } from './thread-answer.js';
 import { projectWaits, type Wait } from './wait-reminder-waits.js';
 
 const OWNER_WAIT_DAY_MS = 24 * 60 * 60_000;
@@ -20,6 +21,7 @@ export interface OwnerWaitPastADay {
   owes: string[];
   surfaced: { row: string; rid: string; thread: string; at: string };
   raisedAt: string | null;
+  raisedBy: string | null;
 }
 
 export async function ownerWaitsPastADay(
@@ -65,36 +67,51 @@ export async function ownerWaitsPastADay(
   });
   const due = told.map((t) => t.s);
   if (due.length === 0) return [];
+  const rows = due.map((s) => sql`${s.row}`);
+  const named = sql`${postAnswersOf} ?| ARRAY[${sql.join(rows, sql`, `)}]::text[]`;
   const raises = await db
-    .select({ at: supportActions.createdAt, named: sql<unknown>`${postAnswersOf}` })
+    .select({
+      at: supportActions.createdAt,
+      tool: supportActions.tool,
+      named: sql<unknown>`${postAnswersOf}`,
+      message: sql<
+        string | null
+      >`CASE WHEN ${supportActions.tool} = ${MASTER_SETTLE} THEN ${supportActions.input}->>'answer' ELSE ${supportActions.externalId} END`,
+    })
     .from(supportActions)
     .where(
       and(
-        eq(supportActions.tool, MASTER_POST),
-        isNotNull(supportActions.externalId),
+        or(
+          and(eq(supportActions.tool, MASTER_POST), isNotNull(supportActions.externalId)),
+          and(
+            eq(supportActions.tool, MASTER_SETTLE),
+            sql`${supportActions.output}->'reopened' IS NULL`,
+          ),
+        ),
         gt(supportActions.createdAt, new Date(Math.min(...due.map((s) => s.at.getTime())))),
-        sql`${postAnswersOf} ?| ARRAY[${sql.join(
-          due.map((s) => sql`${s.row}`),
-          sql`, `,
-        )}]::text[]`,
+        named,
       ),
     );
-  return told.map(({ w, since, s }) => {
-    const dayMark = s.at.getTime() + OWNER_WAIT_DAY_MS;
-    const raised = raises
-      .filter((r) => r.at.getTime() >= dayMark && answersOfRow(r.named).includes(s.row))
-      .map((r) => r.at)
-      .sort((a, b) => a.getTime() - b.getTime())[0];
-    return {
-      wait: w.id,
-      ask: w.ask,
-      link: w.link,
-      since,
-      owes: w.owes.map((o) => o.name),
-      surfaced: { row: s.row, rid: s.rid, thread: s.thread, at: s.at.toISOString() },
-      raisedAt: raised ? raised.toISOString() : null,
-    };
-  });
+  return Promise.all(
+    told.map(async ({ w, since, s }) => {
+      const onRecord = raises
+        .filter((r) => r.at.getTime() > s.at.getTime() && answersOfRow(r.named).includes(s.row))
+        .map((r) => ({ at: r.at, by: r.message }));
+      const asked = await ownerAskedIn(projectId, w, { rid: s.rid, thread: s.thread });
+      if (asked) onRecord.push({ at: new Date(asked.at), by: asked.messageId });
+      const raised = onRecord.sort((a, b) => a.at.getTime() - b.at.getTime())[0];
+      return {
+        wait: w.id,
+        ask: w.ask,
+        link: w.link,
+        since,
+        owes: w.owes.map((o) => o.name),
+        surfaced: { row: s.row, rid: s.rid, thread: s.thread, at: s.at.toISOString() },
+        raisedAt: raised ? raised.at.toISOString() : null,
+        raisedBy: raised?.by ?? null,
+      };
+    }),
+  );
 }
 
 function isToldOf(

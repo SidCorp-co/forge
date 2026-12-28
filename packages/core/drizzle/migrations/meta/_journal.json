@@ -5454,6 +5454,13 @@
       "when": 1858723200000,
       "tag": "0877_a_masters_owed_read_finds_its_room_rows_through_an_index",
       "breakpoints": true
+    },
+    {
+      "idx": 865,
+      "version": "7",
+      "when": 1858809600000,
+      "tag": "0878_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again",
+      "breakpoints": true
     }
   ]
 }
