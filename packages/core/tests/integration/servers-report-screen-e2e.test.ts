@@ -134,34 +134,55 @@ describe('a machine role and an agent report are screened like the order (ISS-18
   });
 
   it('keeps the outcome of a workload whose snapshot is over the size bound, withholding the long fields by name (ISS-2280 c91)', async () => {
-    // catalog-lsm-worker-deploy-handle's shape: one container per handle-deploy queue shard
-    const shards = ['shopify', 'bigcommerce', 'magento', 'dodgeprint'].flatMap((p) =>
-      ['catalog', 'design'].flatMap((t) => [0, 1, 2, 3, 4].map((i) => `handle-deploy-${p}-${t}-${i}`)),
+    // catalog-lsm-worker-deploy-handle as its catalog-cnw neighbours read: one worker whose --queue
+    // holds every platform's handle-deploy shards, four platforms where a neighbour holds one
+    const queues = ['bigcommerce', 'shopify', 'magento', 'dodgeprint'].flatMap((p) =>
+      [
+        'update',
+        'delete',
+        'partial-update',
+        'update-image',
+        'update-name',
+        'update-status',
+        'update-custom-label',
+        'insert',
+        'update-attribute',
+        'update-design',
+        'update-variant',
+        'update-price',
+      ].flatMap((a) => [0, 1, 2, 3, 4].map((i) => `handle-deploy-${p}-${a}-${i}`)),
     );
     const image = 'registry.gitlab.com/sidcorp-it/canawan-api-reference:production';
-    const snapshot = (restarts: number) => ({
+    const argv = (queue: string) => [
+      'php',
+      'artisan',
+      'queue:work',
+      `--queue=${queue}`,
+      '--tries=3',
+      '--timeout=900',
+    ];
+    const deployHandle = (restarts: number) => ({
       replicas: 1,
       ready: 1,
       restarts,
       pods: 1,
-      images: Object.fromEntries(shards.map((s) => [s, image])),
-      commands: Object.fromEntries(
-        shards.map((s) => [s, ['php', 'artisan', 'queue:work', `--queue=${s}`, '--tries=3', '--timeout=900']]),
-      ),
+      images: { worker: image },
+      commands: { worker: argv(queues.join(',')) },
       generation: 41,
     });
-    expect(JSON.stringify(snapshot(0)).length).toBeGreaterThan(8192);
+    // a workload of one container per shard: no one string is long, the whole is
+    const wide = (restarts: number) => ({
+      ...deployHandle(restarts),
+      images: Object.fromEntries(queues.map((q) => [q, image])),
+      commands: Object.fromEntries(queues.map((q) => [q, argv(q)])),
+    });
+    expect(JSON.stringify(deployHandle(0)).length).toBeGreaterThan(8192);
     const target = 'deployment/catalog-lsm-worker-deploy-handle';
-    for (const [action, report] of [
-      ['status', { after: snapshot(0), result: `${target}: 1/1 ready, 0 restarts` }],
-      [
-        'restart',
-        {
-          before: snapshot(2),
-          after: snapshot(0),
-          result: `${target} restarted; rollout complete. Restarts of the 1 pods that served before: 2. Restarts of the 1 pods serving now: 0`,
-        },
-      ],
+    const restarted = `${target} restarted; rollout complete. Restarts of the 1 pods that served before: 2. Restarts of the 1 pods serving now: 0`;
+    for (const [action, report, snapshot] of [
+      ['status', { after: deployHandle(0), result: `${target}: 1/1 ready, 0 restarts` }, 'one'],
+      ['restart', { before: deployHandle(2), after: deployHandle(0), result: restarted }, 'one'],
+      ['status', { after: wide(0), result: `${target}: 1/1 ready, 0 restarts` }, 'wide'],
     ] as const) {
       const ordered = await order(owner, name('dev-k8s'), action, { target });
       const id = (ordered.body.command as { id: string }).id;
@@ -178,11 +199,11 @@ describe('a machine role and an agent report are screened like the order (ISS-18
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       const command = res.body.command as Record<string, Record<string, unknown> | string | null>;
       expect(command).toMatchObject({ state: 'succeeded', result: report.result });
-      expect(command.after).toMatchObject({ replicas: 1, ready: 1, restarts: 0, generation: 41 });
-      expect((command.after as Record<string, unknown>).commands).toBe(
-        `[withheld: k8s ${action} after.commands, too long]`,
-      );
-      expect(JSON.stringify(command.after).length).toBeLessThanOrEqual(8192);
+      const after = command.after as Record<string, unknown>;
+      expect(after).toMatchObject({ replicas: 1, ready: 1, restarts: 0, generation: 41 });
+      expect(JSON.stringify(after).length).toBeLessThanOrEqual(8192);
+      expect(after.commands).toBe(`[withheld: k8s ${action} after.commands, too long]`);
+      if (snapshot === 'one') expect(after.images).toEqual({ worker: image });
       if (action === 'restart') expect(command.before).toMatchObject({ restarts: 2 });
     }
   });
