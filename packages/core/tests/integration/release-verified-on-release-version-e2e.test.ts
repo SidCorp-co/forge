@@ -28,7 +28,6 @@
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLOSE_VERDICT_REASON } from '../../src/issues/criteria/close-verdicts.js';
 import { reopenOnFail } from '../../src/issues/fail-reopen.js';
 import { api } from '../helpers/api.js';
 import { rows, seedIssueStatus } from '../helpers/factories.js';
@@ -152,9 +151,9 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
     expect(reads.n).toBe(0);
   });
 
-  // ISS-1148: where the project judges its own work, the close records its builder's pass at the
-  // landing. It counts for the requirement (D2), never as a judging of the release that shipped it.
-  it("proves a release by none of its criteria where only their close's verdicts stand", async () => {
+  // ISS-2093 (proxy ISS-34): a release's close is no builder's word, so it records no pass at the
+  // landing (D2 holds for a holder's close only); the release proves none, and the requirement owes them.
+  it('proves a release by none of its criteria where no judge read them, and its close writes none', async () => {
     await agenfold();
     const req = await agreedRequirement([
       'A member opens the workspace',
@@ -169,7 +168,7 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
     const held = await rows<{ reason: string }>(
       sql`SELECT reason FROM criterion_verdicts WHERE issue_id = ${iss1}`,
     );
-    expect(held.map((v) => v.reason)).toEqual([CLOSE_VERDICT_REASON, CLOSE_VERDICT_REASON]);
+    expect(held).toEqual([]);
 
     const release = await releaseOf('0.75.0');
     expect(release.criteria).toMatchObject({ proven: 0, total: 2 });
@@ -184,9 +183,8 @@ describe('a release reads the criteria of the issues it carries, judged on a rel
     };
     expect(page.header.verified).toMatchObject({ proven: 0, total: 2 });
     expect(page.requirements[0]?.business.proven ?? []).toEqual([]);
-    // the requirement still reads the close as its builder's verdict
-    expect((await bcOf(req, 'BC-1')).verdict).toBe('passing');
-    expect((await bcOf(req, 'BC-2')).verdict).toBe('passing');
+    expect((await bcOf(req, 'BC-1')).verdict).toBe('not_judged');
+    expect((await bcOf(req, 'BC-2')).verdict).toBe('not_judged');
     expect(reads.n).toBe(0);
   });
 

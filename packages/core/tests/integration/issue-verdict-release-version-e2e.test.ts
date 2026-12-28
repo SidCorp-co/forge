@@ -32,7 +32,6 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLOSE_VERDICT_REASON } from '../../src/issues/criteria/close-verdicts.js';
 import { api } from '../helpers/api.js';
 import { agreedRequirement, traced } from '../helpers/landed-requirement.js';
 import {
@@ -309,10 +308,10 @@ describe('a comment fence carries a release, refused by the codes the REST door 
       expect(res.status, JSON.stringify(res.body)).toBe(422);
       expect(JSON.stringify(res.body), sent).toContain(code);
     }
-    // the newest verdict is still the close's, at the landing: neither refusal wrote one
+    // the release's close wrote none (ISS-2093), and neither refusal wrote one
     const criteria = await ok(api(world.token, 'GET', `/api/issues/${issue}/criteria`));
     const rows = criteria.criteria as Array<{ latest: Record<string, unknown> | null }>;
-    expect(rows[0]?.latest).toMatchObject({ reason: CLOSE_VERDICT_REASON, commitSha: F4 });
+    expect(rows[0]?.latest).toBeNull();
   });
 
   it('refuses a release where production reads the commit it serves, by the REST code', async () => {
