@@ -271,8 +271,8 @@ conversationTreeRoutes.post(
     const { placed } = await writableOrPlaced(id, userId, c.get('onBehalfOf'));
     if (placed && body.node && !(await nodeOfPlaced(id, body.node, placed)))
       outsidePlacement(id, placed, `point ${body.node}`);
-    const within = placed ? { scope: placed.projects } : {};
-    return answer(c, await reserveAsk(userId, id, body, within), true);
+    const scope = placed ? { scope: placed.projects } : {};
+    return answer(c, await reserveAsk(userId, id, { ...body, ...scope }), true);
   },
 );
 

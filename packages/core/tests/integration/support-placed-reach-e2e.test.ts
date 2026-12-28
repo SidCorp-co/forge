@@ -330,7 +330,11 @@ describe('ISS-2288 c132: a seat that may place also reads precedents and asks, a
     const base = `/api/conversations/${conv}/tree`;
     const mailToken = await tokenOf(mail, 'mail-placed-c132');
 
-    const precedents = await api(mailToken, 'GET', `${base}/precedents?subject=mail%20sender%20name`);
+    const precedents = await api(
+      mailToken,
+      'GET',
+      `${base}/precedents?subject=mail%20sender%20name`,
+    );
     expect(precedents.status, JSON.stringify(precedents.body)).toBe(200);
     expect(JSON.stringify(precedents.body)).toContain('mail sends as Sidcorp');
     const reserve = await api(mailToken, 'POST', `${base}/asks`, {
@@ -342,13 +346,16 @@ describe('ISS-2288 c132: a seat that may place also reads precedents and asks, a
     expect(reserve.body).toMatchObject({ project: mail });
     const asks = await api(mailToken, 'GET', `${base}/asks`);
     expect(asks.status, JSON.stringify(asks.body)).toBe(200);
-    expect(asks.body.asks).toEqual([expect.objectContaining({ subject: 'mail sender name change' })]);
+    expect(asks.body.asks).toEqual([
+      expect.objectContaining({ subject: 'mail sender name change' }),
+    ]);
 
     const [org] = await rows<{ org_id: string }>(
       sql`SELECT org_id FROM projects WHERE id = ${epod}::uuid`,
     );
-    const third = (await createTestProject(w.ownerId, { orgId: String(org?.org_id), name: 'Third' }))
-      .id;
+    const third = (
+      await createTestProject(w.ownerId, { orgId: String(org?.org_id), name: 'Third' })
+    ).id;
     await addProjectMember(third, w.ownerId, 'owner');
     const thirdToken = await tokenOf(third, 'third-unplaced-c132');
     const before = await rows<{ n: number }>(
@@ -357,7 +364,11 @@ describe('ISS-2288 c132: a seat that may place also reads precedents and asks, a
     for (const [method, path, body] of [
       ['GET', `${base}/precedents?subject=mail%20sender%20name`, undefined],
       ['GET', `${base}/asks`, undefined],
-      ['POST', `${base}/asks`, { person: 'u-thanh', subject: 'third asks', statement: 'Third asks here?' }],
+      [
+        'POST',
+        `${base}/asks`,
+        { person: 'u-thanh', subject: 'third asks', statement: 'Third asks here?' },
+      ],
     ] as const) {
       const r = await api(thirdToken, method, path, body);
       expect(r.status, `${method} ${path} ${JSON.stringify(r.body)}`).toBe(404);
