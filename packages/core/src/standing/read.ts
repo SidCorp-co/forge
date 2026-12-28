@@ -84,9 +84,18 @@ async function withNotes(projectId: string, items: ItemStanding[]): Promise<Item
 }
 
 export const openStandings: OpenStandingsRead = (projectId) =>
-  memoizedRead(`openStandings:${projectId}`, () => readOpenStandings(projectId));
+  memoizedRead(`openStandings:${projectId}`, async () =>
+    withNotes(projectId, await openStandingsUnnoted(projectId)),
+  );
 
 const KEY_ORDER = new Intl.Collator('en', { numeric: true });
+
+/**
+ * The same open items in the same order with no steward note: what a reader of waits alone takes
+ * (`master-owed.ts:masterStandingsOwed`), so it never waits a step on the notes (ISS-2304).
+ */
+export const openStandingsUnnoted = (projectId: string): Promise<ItemStanding[]> =>
+  memoizedRead(`openStandingsUnnoted:${projectId}`, () => readOpenStandings(projectId));
 
 async function readOpenStandings(projectId: string): Promise<ItemStanding[]> {
   const [requirements, feedback, issues, workflows] = await Promise.all([
@@ -96,10 +105,7 @@ async function readOpenStandings(projectId: string): Promise<ItemStanding[]> {
     issueItems(projectId),
     workflowItems(projectId),
   ]);
-  const items = await withNotes(
-    projectId,
-    [...requirements, ...feedback, ...issues, ...workflows].filter(open),
-  );
+  const items = [...requirements, ...feedback, ...issues, ...workflows].filter(open);
   return items.sort(
     (a, b) =>
       Number(b.stuck !== null) - Number(a.stuck !== null) ||

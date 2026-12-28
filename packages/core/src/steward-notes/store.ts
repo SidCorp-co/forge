@@ -72,9 +72,11 @@ export async function notesOf(
   keyOf: (row: NoteRow) => string,
   basisOf: (subjectId: string) => string | null,
 ): Promise<Map<string, StewardNote>> {
-  const people = await peopleOf(rows.map((r) => r.writtenBy));
+  const [people, conditions] = await Promise.all([
+    peopleOf(rows.map((r) => r.writtenBy)),
+    conditionStatusesOf(rows),
+  ]);
   const facts = rows.length > 0 ? factsVersion() : null;
-  const conditions = await conditionStatusesOf(rows);
   return new Map(
     rows.map((r) => {
       const who = people.get(r.writtenBy);
