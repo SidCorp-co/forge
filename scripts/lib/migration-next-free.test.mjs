@@ -1,10 +1,6 @@
 // @gate-input whole-tree — it lists worktrees and branches of a fixture repository, which the guard counts as the root
 // @direct-test-of scripts/check-migration-order.mjs
 // @direct-test-of scripts/lib/migration-order.mjs
-//
-// Debt 2b1fc2bb: `Next free:` read origin alone, so two builders in local trees took one number while
-// another tree held higher ones unpushed. The number now clears every local branch and worktree;
-// the verdict is still the open set's, so a local tree never refuses anybody.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

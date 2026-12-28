@@ -139,8 +139,7 @@ export function betweenBranches(self, sibling) {
 
 /**
  * Judge one tree's new migrations against the open set. Siblings at or below the base branch's
- * floor are STRANDED: counted against nobody. `baseRef` names that branch in the refusal. `held`
- * (`readLocalSet`) raises `next` alone and never a verdict.
+ * floor are STRANDED: counted against nobody. `baseRef` names that branch in the refusal; `held` raises `next` only.
  * @param {{ base: Entry[], baseRef: string, self: Branch, siblings: Branch[], held?: Branch[] }} set
  */
 export function checkSet({ base, baseRef, self, siblings, held = [] }) {
@@ -235,7 +234,6 @@ export function readOpenSet({ git, isAncestor, journal, baseRef, isOurs, parse, 
   return { open };
 }
 
-/** The blobs of `--batch` output, by object id: `<oid> blob <size>\n<bytes>\n` each. */
 function blobsOf(out) {
   const blobs = new Map();
   let at = 0;
@@ -254,15 +252,6 @@ function blobsOf(out) {
   return blobs;
 }
 
-/**
- * Migrations local trees hold above the base that the open set cannot see: each local branch not
- * merged into `baseRef`, and each worktree's journal as it stands on disk, committed or not (debt
- * 2b1fc2bb: two local trees took one number while a third held higher ones unpushed). They raise the
- * next-free number and nothing else: an unpushed tree is no open branch, but a number it holds is not
- * free. `held` names each tree by branch or path; `unread` names one whose journal would not read.
- * `git(args, input?)` answers stdout (a Buffer where `input` is given) or null; `readFile` answers
- * text or null; `self` is this tree's path, already counted.
- */
 export function readLocalSet({ git, readFile, journal, baseRef, base, self }) {
   const held = [];
   const unread = [];
@@ -285,7 +274,6 @@ export function readLocalSet({ git, readFile, journal, baseRef, base, self }) {
   if (listed === null) unread.push('local branches');
   const names = (listed ?? '').split('\n').filter(Boolean);
   if (names.length > 0) {
-    // Hundreds of local branches share a few dozen journals: one read per distinct blob.
     const checked = git(
       ['cat-file', '--batch-check'],
       names.map((n) => `${n}:${journal}\n`).join(''),

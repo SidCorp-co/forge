@@ -157,7 +157,6 @@ async function followed(send: Send, input: string | URL | Request, init: Guarded
   let method = (rest.method ?? request?.method ?? 'GET').toUpperCase();
   // a `Request`'s body is streamed as handed (the git relay's pack), never read into memory
   let body = given ?? request?.body ?? undefined;
-  // handed on as the caller wrote them until a redirect has to drop one
   let headers = rest.headers ?? request?.headers;
   const signal = rest.signal ?? request?.signal ?? null;
   for (let hops = 0; ; hops += 1) {

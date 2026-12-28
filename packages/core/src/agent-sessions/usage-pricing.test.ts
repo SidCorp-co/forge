@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { estimateCost, isModelPriced } from './usage-pricing.js';
 
-// Prices: the claude-api skill's Current Models table (cached 2026-12-10). Cache reads: opus-5-6, opus-5-5
-// and fable-5-2 $0.20, sonnet-5-6 and sonnet-5-5 $0.10; the table holds no cache-write rate, so 1.25x input.
-// Haiku 5.5 is $0.10/$0.50 up to 100K prompt tokens ($0.50/$2.50 beyond, not modelled).
+// Prices: the claude-api skill's model table (2026-12-10); cache writes 1.25x input; Haiku >100K not modelled.
 const MTOK = { inputTokens: 1_000_000, outputTokens: 1_000_000 };
 
 describe('usage pricing: the claude-api skill table, per model id', () => {

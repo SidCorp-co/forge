@@ -221,10 +221,7 @@ const GRANT = {
 // What each action needs, as its REST twin declares it on :id (requirements/routes.ts,
 // revision-routes.ts); the project is the projectId argument, else the slug header or the token's
 // one project, so the handler resolves it and each service checks with requireDeclaredOn. similar
-// has no twin and its service checks nothing, so its handler checks project.read itself; create,
-// link_design and unlink_design look the named designs up before their service checks, so their
-// handlers check project.write first, or a stranger's NOT_FOUND would tell which designs a project
-// holds (their REST twins check it at the door). answer
+// has no twin and its service checks nothing, so its handler checks project.read itself. answer
 // stays on the amnesty: readRequirementAs and the question-not-on-this-requirement NOT_FOUND come
 // before the project.write its twin declares, which a resolved declaration would check first
 const THE_PROJECT =
@@ -328,7 +325,6 @@ async function similar(ctx: McpContext, projectId: string, input: Input) {
   return similarRequirements(projectId, text, 'conversation');
 }
 
-/** project.write held on the project, for a handler that looks a design up before its service checks. */
 const writable = (ctx: McpContext, projectId: string) =>
   requireDeclaredOn(projectId, ctx.principal.userId, 'project.write');
 

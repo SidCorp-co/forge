@@ -38,8 +38,6 @@ describe('isPublicAddress', () => {
     }
   });
 
-  // the dial-time answer is the save-time one (`@forge/contracts/public-url`): a tunnel prefix
-  // or an IPv4-compatible spelling of 127.0.0.1 reaches the deployment's own network
   it('refuses 6to4, Teredo and every address outside 2000::/3, as the save-time check does', () => {
     for (const inside of [
       '2002:7f00:1::',

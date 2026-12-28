@@ -78,8 +78,6 @@ function publicV6(g: number[]): boolean {
 	return true;
 }
 
-// the one list of non-public addresses: read at save time here and at dial time by core's
-// public egress (packages/core/src/lib/public-egress.ts:isPublicAddress)
 export function isPublicAddress(address: string): boolean {
 	const v4 = v4Number(address);
 	if (v4 !== null) return publicV4(v4);

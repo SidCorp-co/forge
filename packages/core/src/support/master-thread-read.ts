@@ -326,7 +326,6 @@ export async function readThreadImageAsMaster(
     return roomRefusal(actor.projectId, input.rid, rooms, nothing);
   }
   const picture = { message: input.message, n: input.n, thread: input.thread };
-  // a check notice is read only by the project it is owed to, as the thread read holds it
   if (isCheckThread(input.thread)) {
     const notice = await checkNoticeRead(actor.projectId, rooms, input.rid, input.thread);
     if (notice && !notice.ok) return notice;

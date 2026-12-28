@@ -177,7 +177,6 @@ if (siblings === null) {
   );
 }
 
-// Unpushed local branches and worktrees raise the next-free number only; the verdict is the open set's.
 const local = readLocalSet({
   git: (args, input) => {
     const r = spawnSync('git', args, {
@@ -202,7 +201,6 @@ const result = checkSet({
   held: local.held,
 });
 
-/** The next-free line, and which local trees it counted beyond the open set. */
 function sayNext(write = say) {
   write(`  Next free: when ${result.next.when}, index ${result.next.idx}.`);
   if (local.held.length > 0)
