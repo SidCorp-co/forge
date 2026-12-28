@@ -218,7 +218,7 @@ export const coolifyActions = {
     const extra = ctx.server.shell.dockerHost ? { DOCKER_HOST: ctx.server.shell.dockerHost } : {};
     const r = await ctx.run('docker', ['exec', names[index], ...p.command], { env: childEnv(extra), timeoutMs: 120_000 });
     const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
-    return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${names[index]} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
+    return { ok: r.code === 0 && !r.timedOut, after: { exitCode: r.code, timedOut: r.timedOut === true }, result: r.code === 0 ? out : `exec in ${names[index]} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   events: () => {
     throw unsupported('coolify', 'events');

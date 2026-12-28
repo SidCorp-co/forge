@@ -5,6 +5,7 @@
 
 import {
   SERVER_APPROVAL_ACTIONS,
+  type ServerActionEntry,
   type ServerCommandClaimResponse,
   type ServerCommandReport,
   type ServerCommandRequest,
@@ -12,7 +13,7 @@ import {
   type ServerCommandView,
   serverActionsOf,
 } from '@forge/contracts/servers';
-import { tierOfResource } from '@forge/contracts/tiers';
+import { type TierReach, tierOfResource } from '@forge/contracts/tiers';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
@@ -25,6 +26,8 @@ import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
 import { kindsOf, viewsOf } from './command-views.js';
 import { dataReadFault } from './data-read-shape.js';
+import { execPathOf } from './exec-argv.js';
+import { storedArgvDenial } from './exec-denylist.js';
 import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { orderParamsFault } from './order-shapes.js';
@@ -161,6 +164,28 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
+const ARGV_ACTIONS: readonly string[] = ['exec', 'set_command'];
+
+function argvReads(request: ServerCommandRequest): boolean {
+  const command = request.params?.command;
+  return (
+    Array.isArray(command) &&
+    command.every((w) => typeof w === 'string') &&
+    execPathOf(command as string[]) === 'read'
+  );
+}
+
+function argvRouted(
+  entry: ServerActionEntry | undefined,
+  request: ServerCommandRequest,
+  read: TierReach,
+): ServerActionEntry | undefined {
+  if (!entry || !ARGV_ACTIONS.includes(entry.action)) return entry;
+  const reads = argvReads(request);
+  if (entry.action === 'set_command') return reads ? entry : { ...entry, needsApproval: true };
+  return reads ? { ...entry, writes: false, needsApproval: read === 'approval' } : entry;
+}
+
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
 export async function orderCommand(
   projectId: string,
@@ -177,7 +202,11 @@ export async function orderCommand(
     facts,
   ).tier;
   const offered = serverActionsOf(server.kind, server.environment, facts.allows[tier]);
-  const offeredEntry = offered.find((a) => a.action === request.action);
+  const offeredEntry = argvRouted(
+    offered.find((a) => a.action === request.action),
+    request,
+    facts.allows[tier].read,
+  );
   if (!offeredEntry) {
     return {
       ok: false,
@@ -199,7 +228,9 @@ export async function orderCommand(
   const reached = orderReach(facts, decision, offeredEntry, service.environment);
   if ('refusal' in reached) return { ok: false, refusals: [reached.refusal] };
   const { entry } = reached;
-  const isApprovalAct = (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action);
+  const isApprovalAct =
+    (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action) ||
+    (ARGV_ACTIONS.includes(request.action) && !argvReads(request));
   const params = request.params ?? {};
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
@@ -209,7 +240,7 @@ export async function orderCommand(
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params);
   if (fault) return { ok: false, refusals: [fault] };
-  // an approval act (exec, delete_pod, scale, delete) is never Auto: no grant is looked for
+  // an approval act, or an argv that can write, is never Auto: no grant is looked for
   const grant =
     entry.needsApproval && !isApprovalAct
       ? await grantFor(
@@ -271,6 +302,8 @@ async function decide(
   }
   const outside = await approverFault([row.serverId], approver.id);
   if (outside) return { ok: false, refusals: [outside] };
+  const denied = decision === 'approved' ? storedArgvDenial(row.action, row.params) : null;
+  if (denied) return { ok: false, refusals: [denied] };
   // no machine runs a service environment change: the approval is what applies it
   if (row.action === 'set_service_environment' && decision === 'approved') {
     return applyServiceEnvironment(row, approver.id, note, now);
@@ -325,6 +358,14 @@ export async function claimCommand(
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
   if (row.state !== 'approved') return { ok: false, refusals: [notReadyRefusal(id, row.state)] };
+  const denied = storedArgvDenial(row.action, row.params);
+  if (denied) {
+    await db
+      .update(serverCommands)
+      .set({ state: 'rejected', result: `${denied.code}: ${denied.detail}`, finishedAt: now })
+      .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')));
+    return { ok: false, refusals: [denied] };
+  }
   if (row.mode === 'auto') {
     const [grant] = row.grantId
       ? await db.select().from(serverAutoGrants).where(eq(serverAutoGrants.id, row.grantId))

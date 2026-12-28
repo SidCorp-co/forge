@@ -277,7 +277,7 @@ export const k8sActions = {
     const container = containerOf(await snapshot(ctx, p.target), p.container, p.target);
     const r = await kubectl(ctx, ['exec', pod, '-c', container, '--', ...p.command], { timeoutMs: 120_000 });
     const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
-    return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${pod} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
+    return { ok: r.code === 0 && !r.timedOut, after: { exitCode: r.code, timedOut: r.timedOut === true }, result: r.code === 0 ? out : `exec in ${pod} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   async delete_pod(ctx) {
     const p = paramsOf('delete_pod', ctx.params, { ...W, index: ['index', false] });

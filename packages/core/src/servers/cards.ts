@@ -35,9 +35,13 @@ export const SERVERS_REST_CARDS = {
         when: 'a variable has to go, not change',
         do: 'send set_env with params.unset, a list of names; env and unset may come together, a name in both is refused',
       },
+      {
+        when: 'a command has to run in a service (a migration, a script, a look at a file)',
+        do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) runs at once, any other waits for a person who sees it; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves',
+      },
     ],
     practice: [
-      'Each action takes only its typed fields, no free text; a refusal (SERVER_COMMAND_PARAM_SHAPE) names the kind, action, field and legal shapes. set_env values are typed (number, boolean, enum, URL, path, host, IP list, image, secret://name); set_command and exec take a listed client, flags.',
+      'Each action takes only its typed fields, no free text; a refusal (SERVER_COMMAND_PARAM_SHAPE) names the kind, action, field and legal shapes. set_env values are typed (number, boolean, enum, URL, path, host, IP list, image, secret://name); set_command and exec take any argv.',
       'A name the machine does not hold is refused by the agent AGENT_ENV_NOT_HELD; values are never listed back.',
       'The history row keeps names before and after.',
     ],

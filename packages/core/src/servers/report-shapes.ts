@@ -11,10 +11,11 @@
 
 import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
 import { scrubLogText } from '@forge/observability';
+import { base } from './exec-denylist.js';
 import { IMAGE_KEYS, IMAGE_MAP_KEYS, isImageIdentity } from './image-identity.js';
-import { argvFault, isProseWord, NOTE_MAX } from './order-shapes.js';
 import { envValueType, isPath, isSecretNamed } from './order-values.js';
 import { outputRuleOf } from './output-mask.js';
+import { isProseWord, NOTE_MAX } from './prose-words.js';
 
 export { isSecretNamed };
 
@@ -244,7 +245,7 @@ function secretAssignment(line: string): boolean {
   return false;
 }
 
-const logValueHoldsSecret = (value: string): boolean =>
+export const logValueHoldsSecret = (value: string): boolean =>
   outputRuleOf(value) !== null || secretAssignment(value) || proseCredential(value);
 
 function jsonLogLine(line: string, ctx: ReportContext): string | null {
@@ -345,8 +346,50 @@ function isDeployTagValue(key: string, value: unknown): value is string {
   return key === 'version' && isServerDeployTag(value) && scrubLogText(value) === value;
 }
 
-/** The keys an argument vector rides in; one the order door's client rows pass is a typed shape, shown whole. */
+/** The keys an argument vector rides in; one no word of which holds a credential is shown whole. */
 const ARGV_KEYS: ReadonlySet<string> = new Set(['argv', 'command', 'args']);
+
+const argvShown = (argv: unknown[]): boolean =>
+  argv.length > 0 &&
+  argv.every((w) => typeof w === 'string') &&
+  argvCredential(argv as string[]) === null;
+
+const PASSWORD_NEXT = /^(?:-[pPwkN]|--pass(?:word)?|-passout|-passin)$/;
+
+export function argvCredential(raw: readonly string[]): { index: number; rule: string } | null {
+  const argv = raw.map((w) =>
+    /^-[pP]\d{1,5}(?::\d{1,5})?(?:\/(?:tcp|udp))?$/.test(w)
+      ? '--publish'
+      : screenText(w).replace(/\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/g, 'envref'),
+  );
+  const head = base(argv[0] ?? '');
+  for (const [index, word] of argv.entries()) {
+    const prev = index > 0 ? (argv[index - 1] as string) : '';
+    const flagged = prev.startsWith('-') && !prev.includes('=') && !word.startsWith('-');
+    const rule = isServerSecretReference(word)
+      ? null
+      : logValueHoldsSecret(word)
+        ? 'a secret-shaped value'
+        : flagged && !isServerSecretReference(word) && logValueHoldsSecret(`${prev} ${word}`)
+          ? 'the value of a credential flag'
+          : flagged &&
+              PASSWORD_NEXT.test(prev) &&
+              /[A-Za-z]/.test(word) &&
+              /\d/.test(word) &&
+              !/\.[A-Za-z0-9]{1,5}$|\//.test(word)
+            ? 'a password after its flag'
+            : /^-p\d{6,}$/.test(word) || /^-p(?=.*[A-Za-z])(?=.*[^a-z]).{4,}$/.test(word)
+              ? 'a password glued to -p'
+              : ((prev === '-u' || prev === '--user') && word.includes(':')) ||
+                  /^--user=[^:]+:./.test(word)
+                ? 'a user:password pair'
+                : head === 'redis-cli' && prev === '-a'
+                  ? 'a redis password'
+                  : null;
+    if (rule) return { index, rule };
+  }
+  return null;
+}
 
 function reportedImage(value: unknown, ctx: ReportContext, depth: number): unknown {
   if (typeof value !== 'string') return withheldObject(value, ctx, depth);
@@ -375,11 +418,7 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
   for (const [n, [rawKey, inner]] of Object.entries(value).entries()) {
     const key = screenText(rawKey);
     const shown = plainKey(key) ? key : `<key #${n}>`;
-    if (
-      ARGV_KEYS.has(key) &&
-      Array.isArray(inner) &&
-      argvFault('report', `/${key}`, inner, 'set_command') === null
-    ) {
+    if (ARGV_KEYS.has(key) && Array.isArray(inner) && argvShown(inner)) {
       out[shown] = inner;
       continue;
     }
@@ -395,10 +434,7 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
       for (const [m, [rawName, argv]] of Object.entries(inner).entries()) {
         const name = screenText(rawName);
         kept[plainKey(name) ? name : `<key #${m}>`] =
-          Array.isArray(argv) &&
-          argvFault('report', `/${key}/${name}`, argv, 'set_command') === null
-            ? argv
-            : withheldObject(argv, ctx, depth + 2);
+          Array.isArray(argv) && argvShown(argv) ? argv : withheldObject(argv, ctx, depth + 2);
       }
       out[shown] = kept;
       continue;

@@ -273,7 +273,7 @@ const dockerActionsRaw = {
     targetAllowed(ctx.server, p.target);
     const r = await docker(ctx, ['exec', p.target, ...p.command], { timeoutMs: 120_000 });
     const out = tailMarked(`${r.stdout}${r.stderr}`.trim() || '(no output)', 3800);
-    return { ok: r.code === 0 && !r.timedOut, result: r.code === 0 ? out : `exec in ${p.target} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
+    return { ok: r.code === 0 && !r.timedOut, after: { exitCode: r.code, timedOut: r.timedOut === true }, result: r.code === 0 ? out : `exec in ${p.target} exited ${r.code}${r.timedOut ? ' (timed out)' : ''}: ${out}` };
   },
   // brings the compose service back to the image the last deploy retained: the retained image is
   // tagged back as the reference the container was started from and compose is told not to pull.

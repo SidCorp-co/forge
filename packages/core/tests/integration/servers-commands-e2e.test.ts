@@ -87,11 +87,11 @@ describe('reads and dev or stg writes run at once, each with a ledger row (BC-4,
     expect(res.body.command).toMatchObject({ state: 'approved', mode: 'immediate' });
   });
 
-  it('a dev write is approved at once; the agent claims, runs and reports it, one row', async () => {
+  it('a dev write with a read-only argv is approved at once; the agent claims, runs and reports it, one row', async () => {
     const dev = name('dev-k8s');
     const ordered = await order(member, dev, 'set_command', {
       target: 'deployment/worker',
-      command: ['node', 'w.js'],
+      command: ['node', '--version'],
     });
     expect(ordered.status).toBe(201);
     const command = ordered.body.command as { id: string; state: string; actor: { id: string } };

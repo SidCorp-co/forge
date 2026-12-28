@@ -108,7 +108,7 @@ describe('an order never stores or serves an embedded credential (ISS-1883, BC-8
       const res = await order(member, server, action, params);
       expect(res.status, label).toBeGreaterThanOrEqual(400);
       const text = JSON.stringify(res.body);
-      expect(text, label).toContain('SERVER_COMMAND_PARAM_SHAPE');
+      expect(text, label).toMatch(/SERVER_COMMAND_PARAM_(?:SHAPE|SECRET)/);
       expect(text, label).not.toContain(PW);
     }
     const stored = await rows<{ n: string }>(
