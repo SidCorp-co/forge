@@ -121,6 +121,14 @@ describe('ISS-1717 c29: one read compares room sessions with old Babo per room',
     expect(
       (read.body as { definitions: Record<string, string> }).definitions.ownerCorrection,
     ).toContain('grants.owner');
+    expect(
+      (read.body as { assistantRows: { room: string; door: string; rows: number }[] })
+        .assistantRows,
+    ).toEqual([
+      { room: 'RIDB', door: 'chat-sync', rows: 1 },
+      { room: 'RIDB', door: 'code-authored', rows: 1 },
+      { room: 'RIDS', door: 'support-reply', rows: 1 },
+    ]);
     const backwards = await api(
       w.owner,
       'GET',

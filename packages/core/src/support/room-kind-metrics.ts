@@ -53,6 +53,8 @@ export const ROOM_KIND_DEFINITIONS = {
     'a reply carrying a guess (GUESS_PATTERN: the reply audit\'s unchecked hedges, room-kind-phrases.json guess, "probably", "I think") whose next message in the same place, a person\'s or the agent\'s own, carries a correction (CORRECTION_PATTERN); a later message does not reach back to it, so a long thread\'s every "sai" or "actually" does not correct every guess before it',
   ownerCorrection:
     "a message of the room's named owner (the binding's grants.owner chat account, support/owner-of-thread.ts:ownerForProject, matched on conversation_messages.author_key) carrying a correction (CORRECTION_PATTERN), written after a reply in the same place: counted to the kind of the last reply there; a room no binding of the project names an owner for counts none and reads owner null",
+  assistantRows:
+    'every assistant row read per room, by the door it was read with (none where it carries no delivery_proof): a door no kind maps (code-authored, none) is why a room shows fewer replies than rows, and no chat-sync, escalation-synthesis, agent-chat-completion or delivered-reply row means old Babo wrote no reply the project holds there',
 } as const;
 
 export interface RecordedMessage {
@@ -130,6 +132,28 @@ export function roomKindMetricsOf(
     }
   }
   return out;
+}
+
+export interface DoorCount {
+  room: string;
+  door: string;
+  rows: number;
+}
+
+/** How many assistant rows each room holds per door read, so a kind with no rows is told from a read that missed them. */
+export function assistantRowsByDoor(messages: readonly RecordedMessage[]): DoorCount[] {
+  const counts = new Map<string, DoorCount>();
+  for (const m of messages) {
+    if (m.role !== 'assistant') continue;
+    const door = m.door ?? 'none';
+    const key = `${m.room} ${door}`;
+    const c = counts.get(key) ?? { room: m.room, door, rows: 0 };
+    c.rows += 1;
+    counts.set(key, c);
+  }
+  return [...counts.values()].sort(
+    (a, b) => a.room.localeCompare(b.room) || a.door.localeCompare(b.door),
+  );
 }
 
 function tallyRoom(rows: readonly RecordedMessage[], owner: string | null) {

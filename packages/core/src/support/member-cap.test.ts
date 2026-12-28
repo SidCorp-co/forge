@@ -9,7 +9,12 @@ vi.mock('../knowledge/index.js', () => ({ rulingDecidersOf }));
 vi.mock('../agreements/index.js', () => ({ deciderWords: () => '' }));
 vi.mock('./ops-scope.js', () => ({ namedProject: async () => null }));
 const memberMessagesSince = vi.fn();
-vi.mock('./store.js', () => ({ memberMessagesSince }));
+const insertAction = vi.fn();
+vi.mock('./store.js', () => ({ memberMessagesSince, insertAction }));
+const postInThread = vi.fn();
+vi.mock('./thread.js', () => ({ postInThread }));
+const tellRoomNotice = vi.fn();
+vi.mock('./last-resort.js', () => ({ tellRoomNotice }));
 
 const { capReached, exemptFromCap } = await import('./member-cap.js');
 
@@ -29,6 +34,7 @@ beforeEach(() => {
   holdersOf.mockReset().mockResolvedValue(new Map([['proj-1', ['admin-user']]]));
   rulingDecidersOf.mockReset().mockResolvedValue([]);
   memberMessagesSince.mockReset().mockResolvedValue(0);
+  for (const post of [insertAction, postInThread, tellRoomNotice]) post.mockReset();
 });
 
 describe('who the per-person cap is never counted against', () => {
@@ -85,7 +91,7 @@ describe('the cap counts the last minute, thirty by default', () => {
     ).toBe(false);
   });
 
-  it('counts by the time each message was written: bind-time history, one minute, two minutes (ISS-1717 c26)', async () => {
+  it('counts by the time each message was written: bind-time history, the thirty-first in one minute, thirty-one over two minutes (ISS-1717 c26)', async () => {
     const now = new Date('2026-12-05T06:00:00Z');
     let written: Date[] = [];
     memberMessagesSince.mockImplementation(
@@ -100,6 +106,14 @@ describe('the cap counts the last minute, thirty by default', () => {
     expect(await capReached(room, config(), writer, temporary, now)).toBe(true);
     written = spread(30, 120_000);
     expect(await capReached(room, config(), writer, temporary, now)).toBe(false);
+  });
+
+  it('posts no sentence of core to the room when it trips, and records nothing: the caller marks the message (ISS-1717 c26, ISS-2112)', async () => {
+    memberMessagesSince.mockResolvedValue(30);
+    expect(await capReached(room, config(), writer, temporary)).toBe(true);
+    expect(postInThread).not.toHaveBeenCalled();
+    expect(tellRoomNotice).not.toHaveBeenCalled();
+    expect(insertAction).not.toHaveBeenCalled();
   });
 
   it('honours the room’s own figure', async () => {
