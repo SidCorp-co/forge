@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	isPublicAddress,
 	publicHostPortRefusal,
 	publicHostRefusal,
 	publicHttpUrlRefusal,
@@ -65,5 +66,23 @@ describe("publicHostRefusal and publicHostPortRefusal", () => {
 		expect(publicHostPortRefusal("[::1]:9000")).not.toBeNull();
 		expect(publicHostPortRefusal("elasticsearch:9200")).not.toBeNull();
 		expect(publicHostPortRefusal("")).not.toBeNull();
+	});
+});
+
+describe("isPublicAddress", () => {
+	it("answers for an address literal only, by the same list the URL check reads", () => {
+		expect(isPublicAddress("8.8.8.8")).toBe(true);
+		expect(isPublicAddress("2606:4700:4700::1111")).toBe(true);
+		for (const inside of [
+			"127.0.0.1",
+			"::7f00:1",
+			"2002:7f00:1::",
+			"2001:0:4136:e378::1",
+			"::ffff:7f00:1",
+			"fe80::1%eth0",
+			"example.com",
+		]) {
+			expect(isPublicAddress(inside), inside).toBe(false);
+		}
 	});
 });

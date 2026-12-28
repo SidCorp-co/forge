@@ -37,6 +37,22 @@ describe('isPublicAddress', () => {
       expect(isPublicAddress(inside), inside).toBe(false);
     }
   });
+
+  // the dial-time answer is the save-time one (`@forge/contracts/public-url`): a tunnel prefix
+  // or an IPv4-compatible spelling of 127.0.0.1 reaches the deployment's own network
+  it('refuses 6to4, Teredo and every address outside 2000::/3, as the save-time check does', () => {
+    for (const inside of [
+      '2002:7f00:1::',
+      '2001:0:4136:e378::1',
+      '::7f00:1',
+      '64:ff9b::7f00:1',
+      '::ffff:7f00:1',
+      'fe80::1%eth0',
+    ]) {
+      expect(isPublicAddress(inside), inside).toBe(false);
+    }
+    expect(isPublicAddress('2a00:1450:4001:80b::200e')).toBe(true);
+  });
 });
 
 describe('publicFetch', () => {
