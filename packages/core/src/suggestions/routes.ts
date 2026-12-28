@@ -124,11 +124,11 @@ suggestionRoutes.post(
 // SUGGESTION_REFUSED envelope, so each is declared by the rule forge_design's action names; no floor
 const ACCEPT = requiresByRule(
   'suggestions/accept-gate.ts:acceptGateOf',
-  "the suggestion's kind decides: suggestions.approve, or the person a breakdown waits on",
+  "the suggestion's kind decides: suggestions.approve (for a revision_diff also the project's master outside strict), or the person a breakdown waits on",
 );
 const REJECT = requiresByRule(
-  'suggestions/service.ts:rejectSuggestion',
-  'suggestions.approve, refused by name in the SUGGESTION_REFUSED envelope',
+  'suggestions/decide-gate.ts:suggestionDecideRefusal',
+  "suggestions.approve (for a revision_diff also the project's master outside strict), refused by name in the SUGGESTION_REFUSED envelope",
 );
 const REVISE = requiresByRule(
   'suggestions/propose.ts:reviseSuggestion',

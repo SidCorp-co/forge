@@ -6,7 +6,7 @@ import { provideCaseSeatAbsence } from './cases/index.js';
 import { reopenOnCheckFail } from './issues/index.js';
 import { provideRoomIncidents } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
-import { readServerData } from './servers/index.js';
+import { readServerData, serviceDeployStates } from './servers/index.js';
 import {
   incidentsOwedTo,
   provideSupportLivePorts,
@@ -22,6 +22,7 @@ export function provideSupportPorts(): void {
     wakeProjectMasters: (projectId) =>
       wakeMastersForProject({ projectId, issueId: null, status: 'open' }),
     readServerData: (projectId, actor, request) => readServerData(projectId, actor, request),
+    serviceDeployStates,
   });
   provideSupportReplayPorts({ reopenOnCheckFail });
   provideRoomIncidents(incidentsOwedTo);

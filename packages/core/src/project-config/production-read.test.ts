@@ -1,61 +1,66 @@
 // @direct-test-of packages/core/src/project-config/acting-secrets-schema.ts
+// @direct-test-of packages/core/src/project-config/rules.ts
+// ISS-2095 c4: a stored productionRead reads and is named as dropped; a write naming it is refused.
+
+import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
-import {
-  actingSecretsSchema,
-  productionReadFaults,
-  productionReadSchema,
-} from './acting-secrets-schema.js';
+import { productionReadDropped } from './acting-secrets-schema.js';
+import { checkProjectConfig } from './rules.js';
+import { projectDocumentSchema } from './schema.js';
 
-// the two keys the document carries, checked as the document checks them
-const doc = z
-  .object({
-    actingSecrets: actingSecretsSchema.optional(),
-    productionRead: productionReadSchema.optional(),
-  })
-  .superRefine(productionReadFaults);
-
+const ID = '11111111-1111-4111-8111-111111111111';
 const RO = 'secret://prod/teamix-ro-dsn';
-const declared = [{ secret: RO, readers: ['master', 'runs'] }];
-const messages = (input: unknown): string[] => {
-  const r = doc.safeParse(input);
-  return r.success ? [] : r.error.issues.map((i) => i.message);
-};
 
-describe('productionRead: the declared production read path (ISS-1780)', () => {
-  it('happy: an acting secret the master reads, and a role', () => {
-    expect(
-      messages({ actingSecrets: declared, productionRead: { secret: RO, role: 'teamix_ro' } }),
-    ).toEqual([]);
-    expect(messages({})).toEqual([]);
+const parse = (extra: Record<string, unknown>) =>
+  projectDocumentSchema.safeParse({
+    $schema: `${SCHEMA_BASE}/project-v1.json`,
+    version: 1,
+    project: { id: ID, slug: 'demo', name: 'Demo' },
+    source: {
+      type: 'git',
+      git: { repository: 'github.com/o/r', defaultBranch: 'main', branches: ['main'] },
+    },
+    workspace: { isolation: 'worktree' },
+    validation: { gate: { type: 'none' } },
+    environments: {
+      prod: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
+    },
+    promotions: [],
+    execution: { plugin: { source: 'o/p', ref: 'a'.repeat(40) } },
+    ...extra,
   });
 
-  it('refuses a secret that is not an acting secret of the project, by name', () => {
-    const m = messages({
-      actingSecrets: declared,
-      productionRead: { secret: 'secret://prod/other', role: 'ro' },
+const ctx = { bindings: new Map(), testingProfileIds: new Set<string>() };
+
+describe('productionRead is retired (ISS-2095 c4)', () => {
+  it('reads a stored value without error, even one naming no acting secret', () => {
+    const stored = parse({ productionRead: { secret: RO, role: 'teamix_ro' } });
+    expect(stored.success, stored.success ? '' : stored.error.message).toBe(true);
+  });
+
+  it('names the value it dropped, and nothing where none is stored', () => {
+    const stored = parse({ productionRead: { secret: RO, role: 'teamix_ro' } });
+    if (!stored.success) throw new Error(stored.error.message);
+    const said = productionReadDropped(stored.data) ?? '';
+    expect(said).toContain(RO);
+    expect(said).toContain('teamix_ro');
+    expect(said).toMatch(/retired/);
+    const none = parse({});
+    if (!none.success) throw new Error(none.error.message);
+    expect(productionReadDropped(none.data)).toBeNull();
+  });
+
+  it('refuses a write naming it by name, at its path, saying what replaced it', () => {
+    const doc = parse({
+      actingSecrets: [{ secret: RO, readers: ['master'] }],
+      productionRead: { secret: RO, role: 'teamix_ro' },
     });
-    expect(m.join()).toContain('PRODUCTION_READ_SECRET_NOT_ACTING');
-    expect(m.join()).toContain('secret://prod/other');
-    expect(messages({ productionRead: { secret: RO, role: 'ro' } }).join()).toContain(
-      'PRODUCTION_READ_SECRET_NOT_ACTING',
-    );
-  });
-
-  it('refuses a secret the master is not a reader of', () => {
-    const m = messages({
-      actingSecrets: [{ secret: RO, readers: ['runs'] }],
-      productionRead: { secret: RO, role: 'ro' },
-    });
-    expect(m.join()).toContain('PRODUCTION_READ_MASTER_NOT_READER');
-  });
-
-  it('refuses a malformed secret, an empty or spaced role, and an extra key', () => {
-    expect(productionReadSchema.safeParse({ secret: 'prod/x', role: 'ro' }).success).toBe(false);
-    expect(productionReadSchema.safeParse({ secret: RO, role: '' }).success).toBe(false);
-    expect(productionReadSchema.safeParse({ secret: RO, role: 'a b' }).success).toBe(false);
-    expect(productionReadSchema.safeParse({ secret: RO, role: 'ro', value: 'x' }).success).toBe(
-      false,
-    );
+    if (!doc.success) throw new Error(doc.error.message);
+    const refusals = checkProjectConfig(doc.data, ctx);
+    expect(refusals).toEqual([
+      expect.objectContaining({ code: 'PRODUCTION_READ_RETIRED', path: '/productionRead' }),
+    ]);
+    expect(refusals[0]?.detail).toContain('granted');
+    expect(refusals[0]?.detail).toContain('Remove the key');
   });
 });

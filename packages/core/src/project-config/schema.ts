@@ -33,11 +33,7 @@ import {
 import { z } from 'zod';
 import { agentAccessValues, bindingRoles } from '../db/release-axes.js';
 import { servedSchemaUrl } from '../lib/served-schema.js';
-import {
-  actingSecretsSchema,
-  productionReadFaults,
-  productionReadSchema,
-} from './acting-secrets-schema.js';
+import { actingSecretsSchema, retiredProductionReadSchema } from './acting-secrets-schema.js';
 import { routesFaults } from './environment-routes.js';
 import { executionSchema } from './execution-schema.js';
 import { releaseRuleSchema } from './release-rule-schema.js';
@@ -310,12 +306,12 @@ const projectDocumentObject = z.strictObject({
   waitReminder: waitReminderSchema.optional(),
   agentDeny: agentDenySchema.optional(),
   actingSecrets: actingSecretsSchema.optional(),
-  productionRead: productionReadSchema.optional(),
+  productionRead: retiredProductionReadSchema.optional(),
   security: securityConfigSchema.optional(),
   execution: executionSchema,
 });
 
-export const projectDocumentSchema = projectDocumentObject.superRefine(productionReadFaults);
+export const projectDocumentSchema = projectDocumentObject;
 
 export type ProjectDocument = z.infer<typeof projectDocumentSchema>;
 export type EnvironmentDeclaration = ProjectDocument['environments'][string];

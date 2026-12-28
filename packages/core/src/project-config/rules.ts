@@ -8,6 +8,7 @@ import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
 import { type PolicyTiers, previewTierOn } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
+import { productionReadDropped } from './acting-secrets-schema.js';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
   checkGitlessBindings,
@@ -396,6 +397,7 @@ export function checkProjectConfig(
   out.push(...checkRetiredApprovers(doc));
   out.push(...checkRetiredReadinessGate(doc));
   out.push(...checkRetiredStewardBudget(doc));
+  out.push(...checkRetiredProductionRead(doc));
   out.push(...checkChangeRequestRelease(doc));
   if (ctx.policy) out.push(...checkPolicy(ctx.policy));
   return out;
@@ -471,6 +473,12 @@ function checkRetiredStewardBudget(doc: Pick<ProjectDocument, 'steward'>): Confi
       detail: STEWARD_BUDGET_RETIRED_DETAIL,
     },
   ];
+}
+
+function checkRetiredProductionRead(doc: Pick<ProjectDocument, 'productionRead'>): ConfigRefusal[] {
+  const dropped = productionReadDropped(doc);
+  if (dropped === null) return [];
+  return [{ code: 'PRODUCTION_READ_RETIRED', path: pointer('productionRead'), detail: dropped }];
 }
 
 // a tag that names no language is refused by name: a prompt told to write in it could only

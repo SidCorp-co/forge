@@ -1,0 +1,1 @@
+**`productionRead` is retired.** A write naming it is refused `PRODUCTION_READ_RETIRED`; a document still storing one reads without error, and the acting-secrets read names the value dropped (ISS-2095).

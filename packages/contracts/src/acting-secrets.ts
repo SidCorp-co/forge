@@ -94,8 +94,8 @@ export interface ActingSecretsView {
 		readers: ActingSecretReader[];
 		valueAt: string;
 	}>;
-	/** The declared production read path (ISS-1780): the acting secret, its role and where it is read; null where none. */
-	productionRead: { secret: string; role: string; valueAt: string } | null;
+	/** A stored `productionRead`, retired (ISS-2095): the sentence naming the value dropped; null where none is stored. */
+	productionReadDropped: string | null;
 	reads: ActingSecretReadRecord[];
 	returned: number;
 }

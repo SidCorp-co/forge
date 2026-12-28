@@ -1,0 +1,1 @@
+**A project's master decides a suggested change to a requirement revision.** Outside strict the placed master accepts or rejects it; under strict, or from a run's seat, it is refused by name (ISS-2095).
