@@ -1,1 +1,0 @@
-**A question a master already put is listed as asked.** A post naming it in `asks` records when, where and by which message; the brief stops asking again, and a decision citing a chat ask quiets the unasked alarm.

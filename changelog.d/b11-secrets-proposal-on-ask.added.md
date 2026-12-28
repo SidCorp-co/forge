@@ -1,1 +1,0 @@
-**An agent hands you a credential you asked for without an issue.** A variable proposal can stand on the room message or case you asked in; one naming neither an issue nor an ask is refused `VARIABLE_PROPOSAL_UNANCHORED`.

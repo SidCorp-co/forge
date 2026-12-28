@@ -9,6 +9,32 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1170] - 2026-12-28
+
+Masters stop repeating asks, secret proposals stand on the ask, release verdicts stay honest
+
+### Added
+
+- **Approving a credential you asked for shows it at once.** When the person approving is the one who asked the agent for it, the same act shows the value ready to copy, recorded as a reveal.
+- **A server set_env order can use a secret the project holds.** Name it `secret://<scope>/<name>`: the machine receives the value at claim, while the order, its history and its report keep only the name.
+- **An agent hands you a credential you asked for without an issue.** A variable proposal can stand on the room message or case you asked in; one naming neither an issue nor an ask is refused `VARIABLE_PROPOSAL_UNANCHORED`.
+
+### Fixed
+
+- **The Forge Box cards show a body their web calls take.** Opening, acting on, signing in, marking a span on, recording and closing a Box over REST each has its own example, without the ids that belong in the path.
+- **A Box span's clip is cut from that span's recording again.** Ending a span and cutting its clip no longer stop the recorder at once, and a recording with no picture at the span's start says so plainly.
+- **The infra agent never leaves an order silent.** A report refused for its shape is sent again without its before and after, naming the refusal; an order past 20 minutes is reported failed by name.
+- **A server order on a workload of many containers now ends with its result.** Core keeps the report and withholds the over-long fields by name, instead of refusing it and leaving the order claimed for 30 minutes.
+- **A question a master already put is listed as asked.** A post naming it in `asks` records when, where and by which message; the brief stops asking again, and a decision citing a chat ask quiets the unasked alarm.
+- **An owner is no longer asked the same wait twice.** The facts his thread is handed say whether he was already asked there, and a wait asked or settled there is held on him.
+- **Approve on an agent's variable proposal is never a faded button.** The reason is optional: Approve and Reject work with it empty, and the box says so.
+- **The owner's waits read every holder's Needs you at once.** A master's owed read and the reminder sweeps read each holder's Needs you side by side, sharing one project's reads, not one holder after another.
+- **A master's owed read finds its room rows through an index.** The room lines a master owes are found by their tool or their age, and an asked message by its id, not by a whole scan.
+- **A master's owed read reads a thread's room tree once.** The context handed with a room message reads the room, its open asks and its decisions once for all the thread's placed messages, not once a message.
+- **A release record no longer stamps unjudged criteria passed.** Closing an issue by record writes no verdict; its answer names, per closed issue, each criterion no judge passed (`notJudged`).
+- **A recorded release can be judged at the head its page shows.** Roster judgement compares the head the release page names, and a recorded release keeps its roster, so it is no longer refused `ROSTER_NOT_RELEASE_HEAD`.
+- **A judge's skip replaces a pass a close wrote.** A skip at a build over a machine pass is taken; a judge's own pass still is not taken away by a skip.
+
 ## [0.4.0-dev.1169] - 2026-12-28
 
 Support notes keep their dates, and project asks land in the project's own room

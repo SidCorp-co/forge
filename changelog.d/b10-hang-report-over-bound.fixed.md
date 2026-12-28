@@ -1,1 +1,0 @@
-**A server order on a workload of many containers now ends with its result.** Core keeps the report and withholds the over-long fields by name, instead of refusing it and leaving the order claimed for 30 minutes.

@@ -1,1 +1,0 @@
-**The Forge Box cards show a body their web calls take.** Opening, acting on, signing in, marking a span on, recording and closing a Box over REST each has its own example, without the ids that belong in the path.
