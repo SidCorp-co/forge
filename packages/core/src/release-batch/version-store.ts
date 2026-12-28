@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import {
-  isReleaseRun,
+  isReleaseSourceRun,
   type ReleaseReadRun,
   releaseReadRuns,
   releaseReadRunsWhere,
@@ -71,14 +71,16 @@ export async function readLineageRuns(
           executor,
           sql`r.project_id = ${projectId} AND (${except}::uuid IS NULL OR r.id <> ${except}::uuid)`,
         );
-  return runs.filter(isReleaseRun).map(lineageRunOf);
+  return runs.filter(isReleaseSourceRun).map(lineageRunOf);
 }
 
 export async function readLineageRun(
   executor: Pick<Tx, 'execute'>,
   runId: string,
 ): Promise<LineageRun | null> {
-  const [run] = (await releaseReadRunsWhere(executor, sql`r.id = ${runId}`)).filter(isReleaseRun);
+  const [run] = (await releaseReadRunsWhere(executor, sql`r.id = ${runId}`)).filter(
+    isReleaseSourceRun,
+  );
   return run ? lineageRunOf(run) : null;
 }
 

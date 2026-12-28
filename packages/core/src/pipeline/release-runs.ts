@@ -8,7 +8,7 @@ import { rowsOf } from '../db/raw-sql.js';
 import { idOfParts, memoizedPerId, partsOf, rowsPerId, rowsPerProject } from '../db/read-memo.js';
 import { pipelineRuns } from '../db/schema.js';
 import { releaseRunsHoldingSql } from '../issues/index.js';
-import { isReleaseRun, releaseReadRuns } from './release-read-runs.js';
+import { isReleaseSourceRun, releaseReadRuns } from './release-read-runs.js';
 
 export interface ReleaseRunRow {
   id: string;
@@ -60,7 +60,7 @@ export async function releaseRunsByVersion(
   const placing = opts.placing === true;
   if (!version && !placing) {
     return wornPerVersion(
-      (await releaseReadRuns(projectId)).filter(isReleaseRun).map((r) => ({
+      (await releaseReadRuns(projectId)).filter(isReleaseSourceRun).map((r) => ({
         id: r.id,
         status: r.status,
         version: r.version,

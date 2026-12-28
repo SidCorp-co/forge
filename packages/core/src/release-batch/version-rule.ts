@@ -15,6 +15,7 @@ import type {
   ReleaseVersionDecision,
 } from '@forge/contracts/releases';
 import { RELEASE_VERSION_CARRIER_KINDS } from '@forge/contracts/releases';
+import { RELEASE_RECORD_SOURCE } from '../pipeline/index.js';
 import { readAbortStamp } from './abort-stamp.js';
 import { forgeTagCarrier } from './release-tag-record.js';
 import {
@@ -27,8 +28,7 @@ import {
   type ReleaseVersion,
 } from './version.js';
 
-/** What `metadata.source` reads on the run a recorded release writes, landing or performed by hand. */
-export const RELEASE_RECORD_SOURCE = 'release-record';
+export { RELEASE_RECORD_SOURCE };
 
 /** One versioned release run as the rule reads it: a release batch's, or a recorded release's. */
 export interface LineageRun {

@@ -197,5 +197,8 @@ export async function releaseReadRunsWhere(
   return (await readRows(executor, where)).map(runOf);
 }
 
-export const isReleaseRun = (run: Pick<ReleaseReadRun, 'metadata'>): boolean =>
-  run.metadata.source === 'release-batch' || run.metadata.source === 'release-record';
+/** What `metadata.source` reads on the run a recorded release writes, landing or performed by hand. */
+export const RELEASE_RECORD_SOURCE = 'release-record';
+
+export const isReleaseSourceRun = (run: Pick<ReleaseReadRun, 'metadata'>): boolean =>
+  run.metadata.source === 'release-batch' || run.metadata.source === RELEASE_RECORD_SOURCE;

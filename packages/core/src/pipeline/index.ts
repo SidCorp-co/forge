@@ -56,8 +56,9 @@ export { pipelineRunProjectId, stepDurationsForProject } from './read.js';
 export { runReconcilerOnce } from './reconciler.js';
 export { verifyRecovery } from './recovery-verifier.js';
 export {
-  isReleaseRun,
+  isReleaseSourceRun,
   RELEASE_READ_KEYS,
+  RELEASE_RECORD_SOURCE,
   type ReleaseReadRun,
   releaseReadMetadata,
   releaseReadRuns,
