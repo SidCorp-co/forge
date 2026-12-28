@@ -25,38 +25,46 @@ describe('the store tracks a master and a room agent read (ISS-2341)', () => {
       const text = indexFor(audience);
       expect(text).toContain('Orvio play production 1.0.2 (6) 100% since 2026-12-14');
       expect(text).toContain('Orvio POS play production 1.0.3 (13) 100% since 2026-12-01');
-      expect(text).toMatch(
-        /public is released; read before calling a build unreleased or asking a promotion/,
+      expect(text).toContain(
+        'public is released; unlisted is unknown, never unreleased; read before asking a promotion',
       );
       expect(text.length).toBeLessThanOrEqual(CAPABILITY_INDEX_MAX_CHARS);
     });
   }
 
   it('names public tracks before the rest, counting what it does not name', () => {
-    const line = storeTracksLine(ORVIO_TRACKS, 'master') ?? '';
+    const line = storeTracksLine(ORVIO_TRACKS, 'master');
     expect(line.indexOf('Orvio play production')).toBeLessThan(line.indexOf('and 2 more'));
     expect(line).not.toContain('internal');
     expect(line).toContain('→ GET projects/:id/store-tracks');
   });
 
   it('points a room agent at its releases read, never a REST path', () => {
-    const line = storeTracksLine(ORVIO_TRACKS, 'room') ?? '';
+    const line = storeTracksLine(ORVIO_TRACKS, 'room');
     expect(line).toContain('support.system');
     expect(line).not.toContain('projects/');
   });
 
-  it('carries no line for a project that records no store track', () => {
-    expect(storeTracksLine([], 'master')).toBeNull();
-    expect(indexFor('master').replace(/- Store tracks.*\n?/, '')).not.toContain('Store tracks');
-    expect(
-      capabilityIndexText({
+  it('planted: a project that records no store track reads that a missing record is unknown, never unreleased', () => {
+    for (const audience of ['master', 'room'] as const) {
+      const text = capabilityIndexText({
         projectId: ORVIO,
-        audience: 'master',
+        audience,
         guides: agentGuides(),
         holdings: NO_HOLDINGS,
         read: (s) => s,
         depth: 2,
-      }),
-    ).not.toContain('Store tracks');
+      });
+      expect(text).toContain(
+        '- Store tracks: none recorded; a store or deploy state no record holds is unknown, never unreleased →',
+      );
+      expect(text.length).toBeLessThanOrEqual(CAPABILITY_INDEX_MAX_CHARS);
+    }
+  });
+
+  it('tells a project with tracks that an app or version not listed is unknown too', () => {
+    expect(storeTracksLine(ORVIO_TRACKS, 'room')).toContain(
+      'unlisted is unknown, never unreleased',
+    );
   });
 });

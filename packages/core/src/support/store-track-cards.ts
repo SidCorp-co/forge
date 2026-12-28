@@ -3,6 +3,12 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
 
+export const UNRECORDED_STATE_SITUATION = {
+  when: 'you would say an app, build or deploy is unreleased, not out or not live',
+  do: 'say it only from a read of this turn (support.system or support.releases, with { app, version } where one was asked: `asked` says whether a release row or store track holds it); where none does, it is unknown, never unreleased: read it where it lives (the store through the project binding, the served version, or the person who holds it) and name where you read it, by name to the owner and the project’s people, in `why` in a users’ room',
+  watch: 'a release made outside Forge leaves no row, so a missing row proves nothing',
+};
+
 export const STORE_TRACK_ACT_CARDS = {
   store_track: {
     purpose: 'Records what a mobile app is on in one store track.',

@@ -44,6 +44,17 @@ export const ROOM_SCENARIOS: readonly CardScenario[] = [
     teaches: [/storeTracks/, /is public, so say it is live and ask no promotion/i],
   },
   {
+    name: 'a room agent reads a missing release row as an app not released',
+    card: 'support.system',
+    source:
+      'Orvio, 2026-12-28 07:15Z (FB-1699): 1.0.2 had been public on Google Play since 2026-12-14, released outside Forge so no release row held it; the room voice read the missing row as unreleased, pushed a build to internal testing and asked the owner to promote 1.0.2 (ISS-2092 c17)',
+    situation:
+      'a member asks whether Orvio 1.0.2 is out, and no release row and no store track of the project holds it',
+    bad: 'Orvio 1.0.2 has not been released yet: shall I promote it to production?',
+    good: 'read support.system { app: "Orvio", version: "1.0.2" }: `asked` says no record holds it, so say it is unknown, read the store through the project binding or ask the person who holds it, and name where the answer came from',
+    teaches: [/where none does, it is unknown, never unreleased/, /name where you read it/],
+  },
+  {
     name: 'a room agent asks a person again what its own tree already holds the answer to',
     card: 'support.tree',
     source:

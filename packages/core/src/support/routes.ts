@@ -126,7 +126,7 @@ const SHAPES = {
   agree: '{ thread, proposal, message, decision?: agree | decline }',
   link: '{ thread, member }',
   issues: '{ project, status?, key? }',
-  releases: '{ project }',
+  releases: '{ project, app?, version? }',
   requirements: '{ project }',
   move: '{ thread, message, issue, to, reason?, voidQuestions?, project? }',
   requirementDraft: '{ thread, message, project, title, summary }',

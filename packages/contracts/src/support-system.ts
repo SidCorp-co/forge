@@ -9,6 +9,23 @@ import { supportProjectSlugSchema, supportThreadIdSchema } from "./support.js";
 /** Work with no progress for this long is a stall the room agent acts on first and reports after (ISS-1516). */
 export const SUPPORT_STALL_MINUTES = 30;
 
+export const releaseAskedFields = {
+	app: z
+		.string()
+		.trim()
+		.min(1)
+		.max(120)
+		.optional()
+		.describe("the app asked about, as people say it, e.g. Orvio"),
+	version: z
+		.string()
+		.trim()
+		.min(1)
+		.max(80)
+		.optional()
+		.describe("the version or build asked about, e.g. 1.0.2"),
+};
+
 /** `system`: the live state of a project's work, read fresh. */
 export const supportSystemRequestSchema = z.strictObject({
 	project: supportProjectSlugSchema
@@ -16,10 +33,11 @@ export const supportSystemRequestSchema = z.strictObject({
 		.describe(
 			"the project to read, by slug, one you follow; your home project when omitted",
 		),
+	...releaseAskedFields,
 });
 export type SupportSystemRequest = z.infer<typeof supportSystemRequestSchema>;
 
-export const SUPPORT_SYSTEM_SHAPE = "{ project? }";
+export const SUPPORT_SYSTEM_SHAPE = "{ project?, app?, version? }";
 
 /** What `keep_moving` can do: each is one the owner named, and no other act is reachable through it. */
 export const SUPPORT_KEEP_MOVING_DOS = [

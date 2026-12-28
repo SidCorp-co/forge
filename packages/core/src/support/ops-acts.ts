@@ -44,7 +44,7 @@ async function act(room: RoomRow, input: OperationsActInput): Promise<OpsOutcome
     case 'issues':
       return issuesRead(room, input);
     case 'releases':
-      return releasesRead(room, input.project);
+      return releasesRead(room, input.project, { app: input.app, version: input.version });
     case 'requirements':
       return requirementsRead(room, input.project);
     case 'feedback':

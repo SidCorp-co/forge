@@ -64,8 +64,8 @@ describe("forge_support's description is rendered from the room acts' cards (ISS
     // plus its `draft` field; the cost is a map 0.4% longer on every turn, for the check a room agent makes of
     // a reply before it posts; it ends with the same trim of the cards' purposes
     // ISS-2016 trades 10 more (to 15_620) for `project?` on move_issue (a key several projects share), ISS-2282 11
-    // more (to 15_761) for `withdraw?` on case_say, ISS-2288 41 more (to 15_810) for schedule acts, ISS-2341 130 more (to 15_940) for store_track; same trim
-    expect(tool.description.length).toBeLessThan(15_940);
+    // more (to 15_761) for `withdraw?` on case_say, ISS-2288 41 more (to 15_810) for schedule acts, ISS-2341 130 more (to 15_940) for store_track, ISS-2092 30 more (to 15_970) for `app?, version?` on system and releases; same trim
+    expect(tool.description.length).toBeLessThan(15_970);
   });
 });
 

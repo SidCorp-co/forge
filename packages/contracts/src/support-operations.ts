@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { ISSUE_STATUSES } from "./issue-machine.js";
 import { REASON_PARAGRAPH_MAX } from "./reason-text.js";
+import { releaseAskedFields } from "./support-system.js";
 import {
 	chatUserIdSchema,
 	SUPPORT_RECORD_KINDS,
@@ -194,6 +195,7 @@ export const operationsIssuesRequestSchema = z.strictObject({
 });
 export const operationsReleasesRequestSchema = z.strictObject({
 	project: projectRef,
+	...releaseAskedFields,
 });
 export const operationsRequirementsRequestSchema = z.strictObject({
 	project: projectRef,
