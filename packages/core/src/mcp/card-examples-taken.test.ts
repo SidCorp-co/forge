@@ -95,9 +95,8 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
       for (const twin of REST_TWINS[e.id] ?? []) {
         const [method = '', path = ''] = twin.split(' ');
         const body =
-          api.paths[path.replace(/:(\w+)/g, '{$1}')]?.[method.toLowerCase()]?.requestBody?.content?.[
-            'application/json'
-          ]?.schema;
+          api.paths[path.replace(/:(\w+)/g, '{$1}')]?.[method.toLowerCase()]?.requestBody
+            ?.content?.['application/json']?.schema;
         if (!body) continue;
         if (box) boxTwins += 1;
         const why = judge({ ...body, components: api.components }, filled(shown));
