@@ -1045,9 +1045,9 @@
     "by": "ISS-1251"
   },
   "POST /api/schedules": {
-    "hash": "a8811d7243e5436a",
-    "on": "2026-12-27",
-    "by": "ISS-2328"
+    "hash": "8a7326cb2dde5b26",
+    "on": "2026-12-28",
+    "by": "ISS-2288"
   },
   "POST /api/schedules/:id/run": {
     "hash": "ae0f363b98aa4905",
@@ -2055,9 +2055,9 @@
     "by": "ISS-1251"
   },
   "support.owner_forge_act": {
-    "hash": "f8ee467d7ed68ba4",
-    "on": "2026-12-16",
-    "by": "ISS-1724"
+    "hash": "d571ef48808be58f",
+    "on": "2026-12-28",
+    "by": "ISS-2288"
   },
   "support.owner_sign_in": {
     "hash": "b5127efc72a53204",

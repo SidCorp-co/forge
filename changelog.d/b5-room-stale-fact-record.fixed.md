@@ -1,0 +1,1 @@
+**A week-old room fact reaches the owner only while its record still waits.** A fact citing an answered question, a closed issue or a resolved case is no wait, and only a project binding the room hears it. (ISS-2288)

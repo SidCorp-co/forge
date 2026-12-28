@@ -57,14 +57,17 @@ export const CORE_NOTE_AUTHOR = 'Forge (a fact it recorded for this thread)';
  */
 export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NULL OR COALESCE(${supportActions.input}->>'tell', '') = 'core')`;
 
-/** SQL: the note's case is resolved, so its answer is told and nobody waits on it. */
-export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = ${supportActions.input}->>'case' AND c.state = 'resolved')`;
+/** SQL: the note's case (`case`, or a wait naming `case:<id>`) is resolved, so nobody waits on it. */
+export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = COALESCE(${supportActions.input}->>'case', substring(${supportActions.input}->>'wait' from '^case:(.+)$')) AND c.state = 'resolved')`;
 
 export const ofSettledQuestion: SQL = sql`EXISTS (
-  SELECT 1 FROM agent_questions q
-   WHERE q.id::text = ${supportActions.input}->>'forgeQuestion'
+  SELECT 1 FROM agent_questions q LEFT JOIN issues qi ON qi.id = q.issue_id
+   WHERE q.id::text = COALESCE(${supportActions.input}->>'forgeQuestion', ${supportActions.input}->>'wait')
      AND (q.status IN ('answered', 'void', 'expired')
-          OR jsonb_array_length(q.steps) > COALESCE((${supportActions.input}->>'round')::int, jsonb_array_length(q.steps))))`;
+          OR qi.status IN ('closed', 'dropped')
+          OR CASE WHEN ${supportActions.input} ? 'forgeQuestion'
+                  THEN jsonb_array_length(q.steps) > COALESCE((${supportActions.input}->>'round')::int, jsonb_array_length(q.steps))
+                  ELSE false END))`;
 
 export interface HeardMessage {
   /** The `message_in` row. */

@@ -96,7 +96,11 @@ async function siblingsOf(
   return rows.map((r) => r.id).sort();
 }
 
-export async function channelOf(tx: Executor, conversationId: string): Promise<Channel | null> {
+export async function channelOf(
+  tx: Executor,
+  conversationId: string,
+  within?: string[],
+): Promise<Channel | null> {
   const [row] = await tx
     .select({
       id: conversations.id,
@@ -114,7 +118,7 @@ export async function channelOf(tx: Executor, conversationId: string): Promise<C
     shape: row.shape,
     adapter: row.adapter,
     visibility: visibilityOfShape(row.shape),
-    scope,
+    scope: within ?? scope,
     placed: scope.length > 1 ? await placedUnderOf(tx, conversationId, scope) : (scope[0] ?? null),
     siblings: await siblingsOf(tx, row),
   };
