@@ -1,0 +1,1 @@
+**A server order's `secret://<name>` writes the secret the machine holds.** Docker, Kubernetes and Coolify get the value the machine's `secrets` maps, never the reference text; an unresolvable name fails the order `AGENT_HELD_VALUE_UNRESOLVED` before anything is written.

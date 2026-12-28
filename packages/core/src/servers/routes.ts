@@ -303,6 +303,7 @@ projectServerRoutes.post(
   async (c) => {
     const { id, command } = c.req.valid('param');
     const out = await claimCommand(id, command);
+    c.header('Cache-Control', 'no-store');
     return out.ok ? c.json(out) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );

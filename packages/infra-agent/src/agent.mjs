@@ -14,6 +14,7 @@ import { k8sActions } from './k8s.mjs';
 import { runKubectl } from './kubectl-argv.mjs';
 import { AgentRefusal, scopeToService, unsupported } from './params.mjs';
 import { withHandedValues } from './handed-values.mjs';
+import { heldSecretValues } from './held-secrets.mjs';
 import { scrub, tailChars } from './scrub.mjs';
 import { withStanding } from './standing.mjs';
 
@@ -49,6 +50,7 @@ export function createAgent(config, deps = {}) {
     [
       ...config.projects.map((p) => env[p.tokenEnv]),
       ...config.projects.flatMap((p) => Object.values(p.servers).map((s) => (s.tokenEnv ? env[s.tokenEnv] : undefined))),
+      ...heldSecretValues(config, env),
     ].filter(Boolean);
 
   async function core(project, method, path, body) {

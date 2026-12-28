@@ -147,7 +147,7 @@ export const coolifyActions = {
   },
   async set_env(ctx) {
     const p = paramsOf('set_env', ctx.params, { ...A, env: ['env', false], unset: ['unset', false] });
-    const change = envChangeOf(p);
+    const change = envChangeOf(p, ctx);
     targetAllowed(ctx.server, p.target);
     const had = await api(ctx, 'GET', `/applications/${p.target}/envs`);
     const held = Array.isArray(had) ? had : [];

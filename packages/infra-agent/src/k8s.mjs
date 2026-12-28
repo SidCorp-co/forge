@@ -181,7 +181,7 @@ export const k8sActions = {
   },
   async set_env(ctx) {
     const p = paramsOf('set_env', ctx.params, { ...W, env: ['env', false], unset: ['unset', false], container: ['name', false] });
-    const change = envChangeOf(p);
+    const change = envChangeOf(p, ctx);
     targetAllowed(ctx.server, p.target);
     requireOwnerApproval(ctx, 'patch', p.target);
     const found = await snapshot(ctx, p.target);

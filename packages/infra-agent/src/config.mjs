@@ -62,6 +62,7 @@
 
 import { readFileSync } from 'node:fs';
 import { dataReadsFault } from './data-reads.mjs';
+import { heldSecretsFault } from './held-secrets.mjs';
 import { commandTableFault } from './scripts.mjs';
 import { SERVER_ENVIRONMENTS, SERVER_KINDS } from './vocabulary.mjs';
 
@@ -237,6 +238,11 @@ export function parseConfig(raw) {
     const servers = Object.fromEntries(
       Object.entries(p.servers).map(([name, s]) => [name, withDockerHost(serverOf(`${where}.servers.${name}`, name, s), dockerHost)]),
     );
+    const tokens = [p.tokenEnv, ...Object.values(servers).map((s) => s.tokenEnv).filter(Boolean)];
+    for (const [name, s] of Object.entries(servers)) {
+      const fault = heldSecretsFault(s, `${where}.servers.${name}`, tokens);
+      if (fault) fail(fault[0], fault[1]);
+    }
     return { id: p.id, tokenEnv: p.tokenEnv, servers };
   });
   return { coreUrl: raw.coreUrl.replace(/\/$/, ''), pollSeconds, projects, ...(dockerHost ? { dockerHost } : {}) };
