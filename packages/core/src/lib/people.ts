@@ -1,6 +1,6 @@
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { gatheredPerId } from '../db/read-memo.js';
+import { memoizedPerId } from '../db/read-memo.js';
 import { users } from '../db/schema.js';
 
 export interface Person {
@@ -15,9 +15,9 @@ export function personLabel(u: { displayName: string | null; email: string }): s
 
 export async function peopleOf(ids: readonly (string | null)[]): Promise<Map<string, Person>> {
   const unique = [...new Set(ids.filter((i): i is string => i !== null))].sort();
-  // a person's name is their own: every read's asks before the quiet point are one, in a read of one
-  // project too, where the lists of a page name the same few people in no fixed order
-  const named = await gatheredPerId('people', unique, async (some) => {
+  // gathered for the quiet point only across projects: in a read of one project that point waits on
+  // every statement beside it, which held the owed read's standings behind ~50 parts (ISS-2304 r10)
+  const named = await memoizedPerId('people', unique, async (some) => {
     const rows = await db
       .select({
         id: users.id,

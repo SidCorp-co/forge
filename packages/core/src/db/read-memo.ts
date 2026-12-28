@@ -224,14 +224,6 @@ export function memoizedPerId<V>(
   return perId(key, ids, read, false);
 }
 
-export function gatheredPerId<V>(
-  key: string,
-  ids: readonly string[],
-  read: (ids: readonly string[]) => Promise<ReadonlyMap<string, V>>,
-): Promise<Map<string, V>> {
-  return perId(key, ids, read, false, true);
-}
-
 const itemsOf = new WeakMap<Map<string, Promise<unknown>>, Map<string, Map<string, unknown>>>();
 
 export function memoizedPerItem<I, V>(
@@ -298,7 +290,6 @@ async function perId<V>(
   ids: readonly string[],
   read: (ids: readonly string[]) => Promise<ReadonlyMap<string, V>>,
   byProject: boolean,
-  gathered = false,
 ): Promise<Map<string, V>> {
   const memo = memos.getStore();
   // no id asks nothing: a read is never sent for an empty list (`IN ()` is no statement)
@@ -306,7 +297,7 @@ async function perId<V>(
   const unique = [...new Set(ids)];
   // A request reading one project at most reads each ask as it comes: holding for a quiet point would wait on the slowest statement for little saved.
   const alone = (across.get(memo)?.size ?? 0) <= 1;
-  if (alone && !gathered) return perSet(memo, key, unique, read);
+  if (alone) return perSet(memo, key, unique, read);
   const step = asked(memo, key);
   const slots = slotsOf(memo, key);
   const missing = unique.filter((id) => !slots.has(id));
