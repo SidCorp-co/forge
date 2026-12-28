@@ -1,5 +1,6 @@
 // What an ask naming no point resolves through: the person's outstanding asks in the room, or a new point.
 
+import { TREE_ASK_OTHER_MATTER } from '@forge/contracts/conversation-tree';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { conversationAsks, conversationNodes } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
@@ -8,16 +9,15 @@ import type { Channel } from './tree-shared.js';
 
 export const when = (d: Date | null) => (d ? d.toISOString() : 'unknown time');
 
-export const NO_POINT_HINT =
-  '. An ask naming no `node` is checked against every ask this person holds in this room; to ask something else of them now, name the point it belongs to in `node`';
-
 export function outstandingDetail(
   earlier: typeof conversationAsks.$inferSelect,
   label: string | null,
   conversationId: string,
+  projectId: string,
 ): string {
   const here = earlier.conversationId === conversationId;
-  return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" in this project: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room of this project'}${here ? ` (${earlier.statement})` : ''}. Do not ask again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle`;
+  const held = earlier.projectId === projectId ? 'in this project' : 'by another project';
+  return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" ${held}: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room'}${here ? ` (${earlier.statement})` : ''}. Do not ask it again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle. ${TREE_ASK_OTHER_MATTER}`;
 }
 
 export async function outstandingInRoom(tx: Executor, conversationId: string, personKey: string) {

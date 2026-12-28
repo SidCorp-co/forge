@@ -222,6 +222,10 @@ export type PlaceRequest = z.infer<typeof placeRequestSchema>;
 
 export const RESERVE_ASK_SHAPE =
 	"{ person: <participant id, user id or external key>, subject, statement, project?, node? }";
+/** One rule the refusal, the tree ask card and the master-posts card all state (FB-1418). */
+export const TREE_ASK_OTHER_MATTER =
+	"To ask this person about a different matter now, name the point it belongs to in `node` (`ask.node` on a master post): an ask on a point is checked only against asks on that point";
+
 export const reserveAskRequestSchema = z.strictObject({
 	person: z.string().trim().min(1).max(200),
 	/** What the ask is about, in a few words: one outstanding ask per person, project and subject. */

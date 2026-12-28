@@ -33,6 +33,7 @@ export const TREE_SCENARIOS: readonly CardScenario[] = [
       /looked up the precedents/i,
       /Reserve before you send/i,
       /TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, or name the point in `node`/i,
+      /a different matter now, name the point it belongs to in `node`/i,
     ],
   },
   {

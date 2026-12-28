@@ -2,10 +2,10 @@
 // beside their routes (`routes.ts`, `session-routes.ts`, `channel-routes.ts`, `run-reads.ts`),
 // keyed by the door as the published contract lists it and built into the door catalog by
 // `mcp/rest-cards.ts`. A room session's own acts are forge_support's (`act-cards.ts`), so their REST
-// twins carry no card here. Written from the dispatch guide's account of telling a room what came of
-// it, and from the calls these doors took on forge between 2026-10-17 and 2026-11-16.
+// twins carry no card here. Written from the calls these doors took on forge, 2026-10-17 to 11-16.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { TREE_ASK_OTHER_MATTER } from '@forge/contracts/conversation-tree';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { recordLinkOn } from '../messaging/internal-codes.js';
 import { MASTER_FIX_REST_CARDS } from './master-fix-cards.js';
@@ -44,7 +44,7 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'a post in a thread of a room you voice puts a question to a person',
-        do: 'name it in `ask` (`person`, `subject`, `statement`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s `ask` is its id. For an open Forge question, name its id in `asks` too: your brief then lists it asked (when, where, which message), not to put again',
+        do: `name it in \`ask\` (\`person\`, \`subject\`, \`statement\`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s \`ask\` is its id. For an open Forge question, name its id in \`asks\` too: your brief then lists it asked, not to put again. ${TREE_ASK_OTHER_MATTER}`,
         watch:
           'a person who holds an outstanding ask on the subject, in this room or any other, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask and its time, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED, an `asks` naming another project’s question SUPPORT_ASKS_OTHER_PROJECT',
       },
