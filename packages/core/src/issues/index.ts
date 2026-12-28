@@ -352,6 +352,7 @@ export {
   leaseShowsHolderGone,
 } from './session-claim.js';
 export { runShortClosedReconcileOnce } from './short-closed-reconcile.js';
+export { decisionWrittenBetween } from './decided-since.js';
 export { runShortClosedRestoreOnce } from './short-closed-restore.js';
 export {
   issuesMovedSince,
