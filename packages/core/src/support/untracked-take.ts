@@ -94,9 +94,23 @@ export async function untrackedInThread(
   );
 }
 
+const NOTE_TAKES_MAX = 5;
+
+const closeCall = (t: UntrackedTake) =>
+  `POST /api/conversations/${t.conversation}/tree/place {"message":"${t.message}","revision":${t.revision},"acts":[{"act":"close","node":"${t.node}","state":"closed"}]}`;
+
+/** Each ask by its words, time and own close call, so a master can take or close the one meant (FB-1640, ISS-2288 c128). */
 export function untrackedTakeNote(takes: readonly UntrackedTake[]): string {
   const first = takes[0];
   if (!first) return '';
   const what = takes.length === 1 ? 'an ask' : `${takes.length} asks`;
-  return `This thread holds ${what} a person made of your project, placed as an open wait with no take mark, promise or record. Taking it: post marked \`tookAsk\` with a \`promise\` and its due, or record it (POST /api/projects/:id/support/owner-asks with \`source\` naming thread ${first.thread}). Finished: close its point (POST /api/conversations/${first.conversation}/tree/place {"message":"${first.message}","revision":${first.revision},"acts":[{"act":"close","node":"${first.node}","state":"closed"}]}). Otherwise the owner's evening message lists it as an ask with no record.`;
+  const shown = takes.slice(0, NOTE_TAKES_MAX);
+  const each = shown
+    .map((t) => `"${t.what}" (${t.askedAt.toISOString().slice(11, 16)} UTC): ${closeCall(t)}`)
+    .join('; ');
+  const more =
+    takes.length > shown.length
+      ? ` ${takes.length - shown.length} more show once these are closed or taken.`
+      : '';
+  return `This thread holds ${what} a person made of your project, placed as an open wait with no take mark, promise or record. Taking it: post marked \`tookAsk\` with a \`promise\` and its due, or record it (POST /api/projects/:id/support/owner-asks with \`source\` naming thread ${first.thread}). Finished: close its point, ${each}.${more} Otherwise the owner's evening message lists it as an ask with no record.`;
 }
