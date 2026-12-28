@@ -28,6 +28,8 @@ const GUIDES = '0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_a
 const NAMED = '0774_the_dispatch_guide_asks_a_plain_words_name_of_every_run_declared';
 const RECEIVER = '0775_a_room_message_goes_through_the_threads_receiver_before_it_is_answered';
 const TAUGHT_BY_0775 = 'guide-room-receiver';
+/** Texts core requires that a migration after these first teaches; none is held yet where these run. */
+const TAUGHT_BY_0889 = ['guide-release-flow', 'guide-release-flow-repair'];
 const TIER_RULE = '0787_a_box_write_is_recorded_with_its_tier_and_the_guides_teach_the_tier';
 const HOST_KINDS = '0812_the_monitoring_guide_names_the_host_memory_and_cpu_pressure_rule_kinds';
 const LEFT_RUN =
@@ -93,7 +95,7 @@ const setPlatform = (entries: Record<string, Entry>) => m.sql`
   WHERE org_id IS NULL AND project_id IS NULL AND state = 'active'`;
 
 const unheld = (entries: Record<string, Entry>) =>
-  REQUIRED_TEACHING.filter((slug) => !entries[slug]?.body);
+  REQUIRED_TEACHING.filter((slug) => !TAUGHT_BY_0889.includes(slug) && !entries[slug]?.body);
 
 describe('0767: the tier policy moves into the project teaching snapshot', () => {
   standingBefore(POLICY);
