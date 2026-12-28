@@ -69,6 +69,7 @@ mod tests {
                 held: watch::channel(false).0,
                 clock: record::Clock::started_now(),
                 recording: false,
+                recorder: Default::default(),
                 warm: false,
                 closing: false,
                 attach: None,

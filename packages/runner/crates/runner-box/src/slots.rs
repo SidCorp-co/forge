@@ -28,6 +28,9 @@ pub(crate) struct Slot {
     clock: record::Clock,
     /// Whether its recording runs now: nothing records until core asks (ISS-1321).
     recording: bool,
+    /// Held by whatever reads and changes the recording, so a span's cut never runs beside its
+    /// stop (ISS-2340).
+    recorder: Arc<tokio::sync::Mutex<()>>,
     /// Started warm and not handed out yet: the health sweep checks its device answers (ISS-1324).
     warm: bool,
     /// Core closed it while it was still opening: the open stops it when it returns.
@@ -194,6 +197,7 @@ impl Boxes {
                     held: watch::channel(f.as_person).0,
                     clock: record::Clock::started_now(),
                     recording: false,
+                    recorder: Default::default(),
                     warm: f.warm,
                     closing: false,
                     attach: None,
@@ -268,6 +272,11 @@ impl Boxes {
 
     /// Stop the box's tools and reap every process it started; the recording stays.
     pub(crate) async fn close(&self, id: &str) {
+        let owner = self.recorder(id);
+        let own = match &owner {
+            Some(o) => Some(o.lock().await),
+            None => None,
+        };
         let (running, recording) = {
             let mut slots = self.slots();
             match slots.get_mut(id) {
@@ -286,6 +295,7 @@ impl Boxes {
         if let Some(r) = running {
             r.stop(recording).await;
         }
+        drop(own);
         self.finish(id).await;
         let android_left = self
             .slots()
@@ -305,6 +315,11 @@ impl Boxes {
             body["detail"] = format!("pids still running after the reap: {:?}", reaped.left).into();
         }
         self.report(id, body).await;
+    }
+
+    /// The lock that owns the box's recording, while the box is held here.
+    pub(crate) fn recorder(&self, id: &str) -> Option<Arc<tokio::sync::Mutex<()>>> {
+        self.slots().get(id).map(|s| s.recorder.clone())
     }
 
     pub(crate) fn running(&self, id: &str) -> Option<Arc<Running>> {
@@ -486,6 +501,8 @@ mod attach;
 mod recording;
 
 // every test in these two drives tools that are shell scripts, so neither compiles elsewhere
+#[cfg(all(test, unix))]
+mod race_tests;
 #[cfg(all(test, unix))]
 mod recording_tests;
 #[cfg(test)]
