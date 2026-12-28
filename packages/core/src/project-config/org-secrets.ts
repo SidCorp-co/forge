@@ -10,11 +10,12 @@ import {
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { orgSecretDeclarations, orgSecretEvents, orgSecrets } from '../db/schema-org-secrets.js';
 import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { encryptSecret, fingerprintSecret, isVaultConfigured } from '../integrations/index.js';
+import { lockXact } from '../lib/advisory-lock.js';
 import { projectOrgOf } from '../lib/authz.js';
 import { refuser } from '../lib/refusal.js';
 import { actorFor } from '../permissions/index.js';
@@ -116,9 +117,7 @@ export async function writeOrgSecret(input: {
   const valueEnc = encryptSecret(input.value);
   const fingerprint = fingerprintSecret(orgId, input.value);
   return db.transaction(async (tx) => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`org-secret:${orgId}:${ref}`}, 0))`,
-    );
+    await lockXact(tx, 'orgSecret', `${orgId}:${ref}`);
     const held = await orgSecretByName(tx, orgId, scope, name, 'update');
     const [row] = held
       ? await tx

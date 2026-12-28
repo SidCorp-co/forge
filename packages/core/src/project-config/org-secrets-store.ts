@@ -1,8 +1,9 @@
 import { secretRefOf } from '@forge/contracts/project-config';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { orgSecretDeclarations, orgSecretEvents, orgSecrets } from '../db/schema-org-secrets.js';
 import { projectSecrets } from '../db/schema-project-config.js';
+import { lockXact } from '../lib/advisory-lock.js';
 import { projectOrgOf } from '../lib/authz.js';
 
 export type OrgSecretRow = typeof orgSecrets.$inferSelect;
@@ -14,9 +15,7 @@ export interface DeclaredSharedSecret extends OrgSecretRow {
 }
 
 export async function lockSecretRef(tx: Tx, projectId: string, ref: string): Promise<void> {
-  await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`secret-ref:${projectId}:${ref}`}, 0))`,
-  );
+  await lockXact(tx, 'secretRef', `${projectId}:${ref}`);
 }
 
 export async function holdsOwnSecret(

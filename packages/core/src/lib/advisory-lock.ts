@@ -60,6 +60,8 @@ const LOCK_NAMESPACES = {
   cases: 70,
   conversationTree: 71,
   agentAccount: 72,
+  orgSecret: 73,
+  secretRef: 74,
   releaseVersion: 1120,
 } as const;
 
