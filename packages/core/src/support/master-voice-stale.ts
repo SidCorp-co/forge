@@ -16,7 +16,14 @@ import { logger } from '../lib/logger.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { escalateUnansweredAsks } from './master-voice-asked.js';
-import { CARRIED_NOTE_BOUND_MS } from './master-voice-owed.js';
+import {
+  asksNothing,
+  CARRIED_NOTE_BOUND_MS,
+  ofResolvedCase,
+  ofSettledQuestion,
+} from './master-voice-owed.js';
+import { roomIsBound } from './rooms.js';
+import { roomsOnRid } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
 import { closesCarriedNote } from './thread-answer.js';
@@ -61,7 +68,8 @@ async function staleNotes(now: Date): Promise<StaleNote[]> {
     .select({
       id: supportActions.id,
       roomId: supportActions.roomId,
-      projectId: sql<string>`COALESCE(${supportActions.output}->'voiced'->'projects'->>0, ${supportActions.projectId}::text)`,
+      voicedTo: sql<string | null>`${supportActions.output}->'voiced'->'projects'->>0`,
+      recordOf: supportRooms.projectId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
       note: sql<string>`${supportActions.input}->>'note'`,
@@ -80,11 +88,33 @@ async function staleNotes(now: Date): Promise<StaleNote[]> {
         // a note that never reached a master (no block) is a room session's own while that room is not voiced
         sql`${supportActions.output}->'voiced' IS NOT NULL`,
         lt(supportActions.createdAt, new Date(now.getTime() - CARRIED_NOTE_BOUND_MS)),
+        // the record it cites is read first: a question answered or on a closed issue, or a resolved case, is no wait (ISS-2288)
+        sql`NOT ${asksNothing}`,
+        sql`NOT ${ofResolvedCase}`,
+        sql`NOT ${ofSettledQuestion}`,
       ),
     );
+  const binders = new Map<string, Promise<string[]>>();
+  const bindersOf = (rid: string) => {
+    let held = binders.get(rid);
+    if (!held) {
+      held = boundProjectsOn(rid);
+      binders.set(rid, held);
+    }
+    return held;
+  };
   const open: StaleNote[] = [];
   for (const r of rows) {
     if (r.notYours) continue;
+    const bound = await bindersOf(r.rid);
+    const projectId = [r.voicedTo, r.recordOf].find((p) => p && bound.includes(p)) ?? bound[0];
+    if (!projectId) {
+      logger.warn(
+        { note: r.id, rid: r.rid },
+        'support: a stale carried note is of a room no binding names; it is told to nobody and stays owed',
+      );
+      continue;
+    }
     const [closed] = await db
       .select({ id: supportActions.id })
       .from(supportActions)
@@ -98,9 +128,16 @@ async function staleNotes(now: Date): Promise<StaleNote[]> {
         ),
       )
       .limit(1);
-    if (!closed) open.push({ ...r, rid: r.rid });
+    if (!closed) open.push({ ...r, projectId });
   }
   return open;
+}
+
+/** The projects whose active binding names the chat room: the only ones its stale notes are told to. */
+async function boundProjectsOn(rid: string): Promise<string[]> {
+  const out = new Set<string>();
+  for (const room of await roomsOnRid(rid)) if (await roomIsBound(room)) out.add(room.projectId);
+  return [...out];
 }
 
 /**
