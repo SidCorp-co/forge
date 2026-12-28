@@ -1,0 +1,1 @@
+- Core no longer places a project's master when its last finished pass already read everything owed and nothing was added since (no new row, room message, answer, due date or lapsed hold); an issue open to build or work waiting in the pool still places one (ISS-2283).

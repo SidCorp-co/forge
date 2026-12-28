@@ -15,6 +15,7 @@ import { releasesTheMasterNames } from './owed-release-gate.js';
 import { readRoomIncidents } from './owed-room-incidents.js';
 import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
+import type { PassesQuiet } from './pass-read.js';
 import { type IssueHold, mastersPorts, type ReleaseHoldOwed } from './ports.js';
 import type { OwedWait } from './verdict.js';
 import { addedSince, issueLine, workLines } from './work-lines.js';
@@ -27,6 +28,8 @@ export type MasterRead = {
   lines: readonly string[];
   listed: ReadonlySet<string>;
   waiting: number;
+  /** The lines of rows a hold keeps quiet: never new work to wake a master for. */
+  quietLines?: ReadonlySet<string>;
 };
 
 export async function readMasterWork(
@@ -283,10 +286,18 @@ export async function workOf(
     lines,
     listed: new Set(admissibleNow.map((a) => a.issueId)),
     waiting: waitingLines.size,
+    quietLines: waitingLines,
   };
 }
 
-export function judgedWorkOf(read: MasterRead) {
+export function judgedWorkOf(read: MasterRead, quiet?: PassesQuiet) {
   const { work, waits, added, waiting } = read;
-  return { ...work, admissible: work.admissible - waiting, waiting, waits, added };
+  return {
+    ...work,
+    admissible: work.admissible - waiting,
+    waiting,
+    waits,
+    added,
+    ...(quiet ? { quiet } : {}),
+  };
 }

@@ -47,6 +47,7 @@ import { limitNudge } from './limit-nudge.js';
 import { PENDING_DIGEST, readMasterWorkForVerdict } from './owed-cache.js';
 import { judgedWorkOf } from './owed-compose.js';
 import { passEnd } from './pass-end.js';
+import { passesQuiet, stampPassRead, withInterval } from './pass-read.js';
 import { openPassOf, PASS_COLUMNS, readClosedPass, readOpenPass, storedOutdated } from './read.js';
 import {
   passAlreadyOpenRefusal,
@@ -389,6 +390,11 @@ export async function judgeMaster(args: {
     ),
   );
   const { work, lines } = read;
+  const composed = work.digest !== PENDING_DIGEST;
+  if (master && passOpen && composed) await stampPassRead(master.id, work.digest);
+  const passes = composed
+    ? await passesQuiet(args.projectId, { lines, quiet: read.quietLines ?? new Set() })
+    : undefined;
 
   // only a verdict records what it composed, and how long ago the digest was first composed is its retry age (ISS-1632)
   const heldSeconds =
@@ -398,8 +404,8 @@ export async function judgeMaster(args: {
   // a nudge queued behind a capped pane is read when the cap lifts: it names where to read what is owed, not the work as of now (ISS-1688)
   const toType = limitHeld(args.facts.limit)
     ? { ...work, nudge: limitNudge(args.projectId) }
-    : work;
-  const facts = judged(args.facts, { ...judgedWorkOf(read), heldSeconds });
+    : withInterval(work, passes);
+  const facts = judged(args.facts, { ...judgedWorkOf(read, passes), heldSeconds });
   const judgedVerdict = masterVerdict(facts, {
     runnerStatus: runner.status,
     exclusive: isExclusive(runner.capabilities),
