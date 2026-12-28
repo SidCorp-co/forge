@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DELIVERED_REPLY, type RecordedMessage, roomKindMetricsOf } from './room-kind-metrics.js';
+import {
+  assistantRowsByDoor,
+  DELIVERED_REPLY,
+  type RecordedMessage,
+  roomKindMetricsOf,
+} from './room-kind-metrics.js';
 
 const T0 = Date.parse('2026-12-20T08:00:00Z');
 const at = (s: number) => new Date(T0 + s * 1000);
@@ -179,5 +184,26 @@ describe('room-kind metrics (ISS-1717 c29, ISS-1679)', () => {
     expect(one(rows, 'B', 'old_babo', owners)).toMatchObject({ ownerCorrections: 1, owner: 'OWN' });
     expect(one(rows, 'B', 'room_session', owners)).toMatchObject({ ownerCorrections: 0 });
     expect(one(rows, 'B', 'old_babo')).toMatchObject({ ownerCorrections: 0, owner: null });
+  });
+
+  it('counts every assistant row per room by the door it was read with, a kind-less one included', () => {
+    const rows = [
+      person('A', 'a1', 0, 'where is my order'),
+      reply('A', 'a1', 10, 'support-reply'),
+      reply('A', 'a1', 20, 'code-authored'),
+      reply('A', 'a2', 30, null),
+      reply('B', 'b1', 40, 'chat-sync'),
+      reply('B', 'b1', 50, 'chat-sync'),
+    ];
+    expect(assistantRowsByDoor(rows)).toEqual([
+      { room: 'A', door: 'code-authored', rows: 1 },
+      { room: 'A', door: 'none', rows: 1 },
+      { room: 'A', door: 'support-reply', rows: 1 },
+      { room: 'B', door: 'chat-sync', rows: 2 },
+    ]);
+    expect(of(rows).map((r) => [r.room, r.kind, r.replies])).toEqual([
+      ['A', 'room_session', 1],
+      ['B', 'old_babo', 2],
+    ]);
   });
 });

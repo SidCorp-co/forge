@@ -3,7 +3,9 @@ import { db } from '../db/client.js';
 import { conversationMessages, conversations } from '../db/schema-conversations.js';
 import { ownerForProject } from './owner-of-thread.js';
 import {
+  assistantRowsByDoor,
   DELIVERED_REPLY,
+  type DoorCount,
   type RecordedMessage,
   ROOM_KIND_DEFINITIONS,
   type RoomKindMetrics,
@@ -18,6 +20,7 @@ export interface RoomKindRead {
   until: string;
   definitions: typeof ROOM_KIND_DEFINITIONS;
   rooms: RoomKindMetrics[];
+  assistantRows: DoorCount[];
 }
 
 export async function recordedRoomMessages(
@@ -87,5 +90,6 @@ export async function readRoomKindMetrics(
     until: until.toISOString(),
     definitions: ROOM_KIND_DEFINITIONS,
     rooms: roomKindMetricsOf(messages, await ownersOfRooms(projectId)),
+    assistantRows: assistantRowsByDoor(messages),
   };
 }
