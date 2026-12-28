@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/drizzle/migrations/0860_the_product_debt_guide_names_its_list_and_a_mistaken_build_link_is_removed.sql
+// @direct-test-of packages/core/drizzle/migrations/0880_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged.sql
 // ISS-2336 c7, ISS-2325 c4, ISS-2335 c6: the product debt section names the list read, which designs
 // count, what to do with an issue no user sees, and the build-linking step says how a mistaken link goes.
 import { describe, expect, it } from 'vitest';
@@ -35,5 +36,55 @@ describe('the workflow-design guide says when and how a mistaken build link is r
     expect(p).toContain('`DELETE …/workflows/:workflow/builds` `{ issue, reason }`');
     expect(p).toContain('WORKFLOW_BUILD_ALREADY_LINKED');
     expect(p).toContain('WORKFLOW_BUILD_NOT_LINKED');
+  });
+});
+
+describe('the product debt section hands the backfill to a subagent (ISS-2289 c86-c92)', () => {
+  const p = flat('guide-room-agent-record');
+  const DECIDE =
+    '`POST /api/projects/:id/workflows/:workflow/design/decision` `{ revision, decision: approve | return, reason? }` (the action `design.design_decide`)';
+  it('c86: stale designs go under one design-only issue and one run, closed once approved', () => {
+    expect(p).toContain(
+      'file one design-only issue for the whole lot, declare one run over it (`--issue`)',
+    );
+    expect(p).toContain('close it once their revisions are approved (`design_delivered`)');
+  });
+  it('c86, c89: linking and draft requirements are one run over those requirements, naming the role', () => {
+    expect(p).toContain(
+      'declare one run over those requirements, naming the role that does the work',
+    );
+    expect(p).toContain('`--requirement REQ-1,REQ-2 --role <role>`');
+    expect(p).toContain('checks each draft against the code and brings it to an accepted revision');
+  });
+  it('c87: where the rules forbid an issue, one run over the linked requirements, a design with none linked first', () => {
+    expect(p).toContain("where the project's rules forbid an issue nobody asked for");
+    expect(p).toContain(
+      'declare one run over the requirements they are linked to, naming the role',
+    );
+    expect(p).toContain('`POST /api/projects/:id/requirements/:req/workflows` `{ workflowId }`');
+  });
+  it('c88: names the call that approves or returns a design', () => {
+    expect(p).toContain(DECIDE);
+    expect(flat('guide-workflow-design-approval')).toContain(DECIDE);
+    expect(flat('guide-workflow-design')).toContain(
+      '`POST …/workflows/:workflow/design/decision` `{ revision, decision: approve | return, reason? }` (the action `design.design_decide`)',
+    );
+  });
+  it('c90: a design a landed issue left unchanged is recorded so, beside the mistaken build link', () => {
+    expect(p).toContain(
+      '`POST /api/projects/:id/workflows/:workflow/unchanged` `{ issue, reason }`): it counts that issue alone',
+    );
+  });
+  it('c91: the workflow-design guide says `:workflow` is the flow name or the id', () => {
+    expect(flat('guide-workflow-design')).toContain(
+      "`:workflow`, here and in every call below, is the design's flow name or its id",
+    );
+  });
+  it('c92: says which issue a design write names in each way', () => {
+    expect(p).toContain('name it in `issue` on each design write');
+    expect(p).toContain(
+      'Each design write names in `issue` the issue its last revision was drawn under, which a write naming none is refused `WORKFLOW_DESIGN_ISSUE_REQUIRED` with',
+    );
+    expect(p).toContain("Never name an issue linked as the design's build.");
   });
 });

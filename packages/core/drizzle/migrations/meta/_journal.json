@@ -5461,6 +5461,13 @@
       "when": 1858809600000,
       "tag": "0878_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again",
       "breakpoints": true
+    },
+    {
+      "idx": 867,
+      "version": "7",
+      "when": 1858982400000,
+      "tag": "0880_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged",
+      "breakpoints": true
     }
   ]
 }
