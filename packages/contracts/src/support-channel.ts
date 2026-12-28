@@ -684,6 +684,15 @@ export type SupportMasterPostItem =
 	| SupportMasterPostAttachment
 	| SupportMasterPostCheckoutFile;
 
+export const promiseWaitsOnSchema = z
+	.string()
+	.trim()
+	.min(3)
+	.max(300)
+	.describe(
+		"what the promise waits on, in a hold's words: `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
+	);
+
 export const supportMasterPostRequestSchema = z.strictObject({
 	text: z.string().trim().min(3).max(4000),
 	attachments: z
@@ -736,6 +745,7 @@ export const supportMasterPostRequestSchema = z.strictObject({
 		.strictObject({
 			what: z.string().trim().min(3).max(300),
 			dueInHours: z.number().int().min(1).max(720).optional(),
+			waitsOn: promiseWaitsOnSchema.optional(),
 		})
 		.optional(),
 	/**
@@ -789,6 +799,7 @@ export type SupportMasterPostEditRequest = z.infer<
 
 export const supportMasterPromiseMoveRequestSchema = z.strictObject({
 	to: z.string().trim().min(1).max(100).optional(),
+	waitsOn: promiseWaitsOnSchema.optional(),
 	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
 });
 export type SupportMasterPromiseMoveRequest = z.infer<

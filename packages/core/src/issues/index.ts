@@ -111,6 +111,7 @@ export type {
   CriterionWeighing,
   IssueCriteriaWeighing,
 } from './criteria-weighing.js';
+export { decisionWrittenBetween } from './decided-since.js';
 export type { IssueDependencyExecutor } from './dependency-executor.js';
 export { allRelationDigests, loadIssueRelationsForIssues } from './dependency-read.js';
 export { registerDependencyHealth } from './dependency-service.js';

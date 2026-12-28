@@ -14,7 +14,7 @@ import {
   judgedOnOfProject,
   masterTakesReleaseAct,
   releaseHoldingActOf,
-  runningBuildObserved,
+  stewardProductionOf,
   stewardReleaseFacts,
 } from './release-batch/index.js';
 import { provideReleasePagePorts } from './release-page/index.js';
@@ -30,7 +30,7 @@ export function provideStewardDomainPorts(
     doorFetch,
     wakeMasters: wakeMastersForSteward,
     releaseFacts: stewardReleaseFacts,
-    runningBuildObserved,
+    production: stewardProductionOf,
     judgedOn: judgedOnOfProject,
     masterAccounts: masterAccountsOf,
     // a release act by the one rule read with what the release carries, any other by Needs you's (ISS-1058)

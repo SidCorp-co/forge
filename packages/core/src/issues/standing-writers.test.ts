@@ -63,6 +63,7 @@ const input = (status: IssueStatus, writers: string[]): IssueStandingInput => ({
 const parked = (writers: string[], waitingKind: string) => ({
   ...input('needs_info', writers),
   waitingKind,
+  owesAnswer: true,
 });
 
 // ISS-687 round 2 (judge run 6c6e24b4 at dev.485): four parked rows still read "orchestrator, qa ·

@@ -63,6 +63,8 @@ const item = (
   holder,
   queueOwner,
   stage: 'owner',
+  heldUntil: null,
+  parkUnasked: false,
 });
 
 const T0 = new Date('2026-12-22T10:00:00Z');

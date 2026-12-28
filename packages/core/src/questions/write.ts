@@ -148,7 +148,7 @@ function checkOptions(options: QuestionOption[], recommendedOptionId: string) {
   }
 }
 
-function checkAnswer(answer: AskAnswer, owesRecommendation = false): void {
+export function checkAnswer(answer: AskAnswer, owesRecommendation = false): void {
   if (answer.shape === 'choice') {
     checkOptions(answer.options, answer.recommendedOptionId);
     return;

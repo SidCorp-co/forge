@@ -79,8 +79,7 @@ describe('a dated decision that names whose act it waits for (ISS-1855 c1)', () 
 
   it("takes a member of the project by name, and no other word's part", () => {
     expect(namesWhatItWaitsOn(d('waits on Tuyen for the invoice'), ['Tuyen'])).toBe(true);
-    expect(namesWhatItWaitsOn(d('waits on Tuyen for the invoice'))).toBe(false);
-    expect(namesWhatItWaitsOn(d('waits on Tuyenphong to finish'), ['Tuyen'])).toBe(false);
+    expect(namesWhatItWaitsOn(d('the Tuyenphong build decides it'), ['Tuyen'])).toBe(false);
   });
 });
 

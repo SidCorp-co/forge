@@ -62920,6 +62920,12 @@
                         "minimum": 1,
                         "type": "integer"
                       },
+                      "waitsOn": {
+                        "description": "what the promise waits on, in a hold's words: `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
+                        "maxLength": 300,
+                        "minLength": 3,
+                        "type": "string"
+                      },
                       "what": {
                         "maxLength": 300,
                         "minLength": 3,
@@ -63306,6 +63312,48 @@
         ]
       }
     },
+    "/api/projects/{id}/support/master-promises": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.read"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      }
+    },
     "/api/projects/{id}/support/master-promises/{promise}": {
       "post": {
         "parameters": [
@@ -63344,6 +63392,12 @@
                   "to": {
                     "maxLength": 100,
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "waitsOn": {
+                    "description": "what the promise waits on, in a hold's words: `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
+                    "maxLength": 300,
+                    "minLength": 3,
                     "type": "string"
                   }
                 },

@@ -8,6 +8,7 @@ import type {
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { PROMISE_WAIT_FORMS, promiseWaitReadable } from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -25,7 +26,20 @@ export interface PromiseOwed {
   what: string;
   /** Milliseconds past its time. */
   sinceMs: number;
+  waitsOn: string | null;
 }
+
+export const promiseWaitRefusal = (
+  waitsOn: string | undefined,
+  path: string,
+): Outcome<never> | null =>
+  waitsOn === undefined || promiseWaitReadable(waitsOn)
+    ? null
+    : no(
+        'SUPPORT_PROMISE_WAIT_UNREAD',
+        path,
+        `Forge reads nothing to wait on in "${waitsOn}": name ${PROMISE_WAIT_FORMS}. Nothing was changed.`,
+      );
 
 type Names = Pick<SupportMasterPostRequest, 'promise' | 'closes'>;
 
@@ -50,8 +64,12 @@ export const askNotInVoicedThreadRefusal = (
       )
     : null;
 
-const chargedTo = (projectId: string) =>
+export const chargedTo = (projectId: string) =>
   sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`;
+
+export const stillOpen = () => sql`${supportActions.output}->'released' IS NULL
+  AND NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}
+    AND c.external_id IS NOT NULL AND c.input->>'closes' = ${supportActions.id}::text)`;
 
 /** Whether a delivered post already closed the promise `id`, or its master released it (`releasePromise`). */
 async function closedBy(id: string): Promise<boolean> {
@@ -145,6 +163,7 @@ export async function recordPromise(
       voice: 'master',
       dueAt: dueAt.toISOString(),
       for: projectId,
+      ...(promise.waitsOn ? { waitsOn: promise.waitsOn } : {}),
     },
   });
   if (!row) throw new Error(`the promise in thread ${thread} of room ${room.rid} was not recorded`);
@@ -175,21 +194,21 @@ export async function roomPromisesOwed(
       and(
         chargedTo(projectId),
         eq(supportActions.tool, PROMISE_TOOL),
-        sql`${supportActions.output}->'released' IS NULL`,
-        sql`(${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz`,
-        sql`NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = ${POST_TOOL}
-              AND c.external_id IS NOT NULL AND c.input->>'closes' = ${supportActions.id}::text)`,
+        stillOpen(),
+        sql`((${supportActions.input}->>'dueAt')::timestamptz <= ${now.toISOString()}::timestamptz
+              OR ${supportActions.input}->>'waitsOn' IS NOT NULL)`,
       ),
     )
     .orderBy(asc(sql`${supportActions.input}->>'dueAt'`));
   return rows.map((r) => {
-    const input = r.input as { what?: unknown; dueAt?: unknown };
+    const input = r.input as { what?: unknown; dueAt?: unknown; waitsOn?: unknown };
     return {
       id: r.id,
       rid: r.rid,
       thread: r.thread ?? '',
       what: String(input.what ?? ''),
       sinceMs: Math.max(0, now.getTime() - new Date(String(input.dueAt)).getTime()),
+      waitsOn: typeof input.waitsOn === 'string' ? input.waitsOn : null,
     };
   });
 }
@@ -198,6 +217,7 @@ export interface PromiseMoved {
   promise: string;
   chargedTo: { id: string; slug: string } | null;
   released: boolean;
+  waitsOn?: string;
 }
 
 /** Nothing is posted: the move is kept on the promise (`output.moves`, `output.released`) with who, when and why. */
@@ -241,6 +261,8 @@ export async function movePromise(
     );
   }
   const move = { by: actor.userId, from: owner, at: now.toISOString(), reason: input.reason };
+  if (input.waitsOn !== undefined)
+    return waitOn(promiseId, owner, siblings, move, { ...input, waitsOn: input.waitsOn });
   if (input.to === undefined) {
     await db
       .update(supportActions)
@@ -267,12 +289,50 @@ export async function movePromise(
     .update(supportActions)
     .set({
       input: sql`${supportActions.input} || jsonb_build_object('for', ${to.id}::text)`,
-      output: sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb), '{moves}',
-        COALESCE(${supportActions.output}->'moves', '[]'::jsonb) || jsonb_build_array(${JSON.stringify({ ...move, to: to.id })}::jsonb))`,
+      output: appendMove({ ...move, to: to.id }),
     })
     .where(eq(supportActions.id, promiseId));
   return {
     ok: true,
     value: { promise: promiseId, chargedTo: { id: to.id, slug: to.slug }, released: false },
+  };
+}
+
+const appendMove = (move: Record<string, string>) =>
+  sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb), '{moves}',
+    COALESCE(${supportActions.output}->'moves', '[]'::jsonb) || jsonb_build_array(${JSON.stringify(move)}::jsonb))`;
+
+async function waitOn(
+  promiseId: string,
+  owner: string,
+  siblings: readonly { id: string; slug: string }[],
+  move: Record<string, string>,
+  input: SupportMasterPromiseMoveRequest & { waitsOn: string },
+): Promise<Outcome<PromiseMoved>> {
+  if (input.to !== undefined) {
+    return no(
+      'SUPPORT_PROMISE_MOVE_ONE',
+      '/to',
+      'a move either hands the promise over (`to`) or makes it wait (`waitsOn`): send them as two moves. Nothing was changed.',
+    );
+  }
+  const unread = promiseWaitRefusal(input.waitsOn, '/waitsOn');
+  if (unread) return unread;
+  await db
+    .update(supportActions)
+    .set({
+      input: sql`${supportActions.input} || jsonb_build_object('waitsOn', ${input.waitsOn}::text)`,
+      output: appendMove({ ...move, waitsOn: input.waitsOn }),
+    })
+    .where(eq(supportActions.id, promiseId));
+  const slug = siblings.find((p) => p.id === owner)?.slug ?? owner;
+  return {
+    ok: true,
+    value: {
+      promise: promiseId,
+      chargedTo: { id: owner, slug },
+      released: false,
+      waitsOn: input.waitsOn,
+    },
   };
 }

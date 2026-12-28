@@ -119,3 +119,45 @@ describe('the verdict does not wait for the owed composer (ISS-2207 c8)', () => 
     expect(after.waits).toEqual([]);
   });
 });
+
+// ISS-2283 c113 (FB-1660): the nudge was served from a reading composed before the master's decision,
+// up to 15 minutes old, so it named the requirement the decision held. Planted red: the keep was served.
+describe('a decision written after the keep and over 30 s before the nudge is read in it (c113)', () => {
+  beforeEach(async () => {
+    resetOwedCache();
+    const { workOf } = await import('./owed-compose.js');
+    vi.mocked(workOf).mockImplementation(
+      async (c) => ({ work: { admissible: c.admissibleNow.length } }) as never,
+    );
+  });
+
+  it('composes again rather than serve the keep, and serves the keep when no decision came', async () => {
+    let clock = 1_000;
+    let next = 5;
+    const compose = vi.fn(async () => composed(next));
+    const decidedAt = { at: Number.POSITIVE_INFINITY };
+    const decidedBetween = vi.fn(
+      async (_p: string, since: Date, until: Date) =>
+        decidedAt.at > since.getTime() && decidedAt.at <= until.getTime(),
+    );
+    const deps = { compose, now: () => clock, budgetMs: 50, decidedBetween, ...current };
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(5);
+    clock += 60_000;
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(5);
+    await new Promise((r) => setTimeout(r, 5));
+    decidedAt.at = clock + 1_000;
+    next = 4;
+    clock += 120_000;
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(4);
+  });
+
+  it('asks nothing while the keep is younger than 30 s', async () => {
+    const decidedBetween = vi.fn(async () => true);
+    const compose = vi.fn().mockResolvedValue(composed(2));
+    const deps = { compose, now: () => 5_000, budgetMs: 50, decidedBetween, ...current };
+    await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    expect(decidedBetween).not.toHaveBeenCalled();
+    expect(compose).toHaveBeenCalledTimes(1);
+  });
+});

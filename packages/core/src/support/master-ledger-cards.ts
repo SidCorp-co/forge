@@ -5,13 +5,19 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 export const MASTER_LEDGER_REST_CARDS = {
   'POST /api/projects/:id/support/master-promises/:promise': {
     purpose:
-      'Hands a promise your owed line lists to the project whose it is, or releases it, posting nothing in the room.',
+      'Hands a promise your owed line lists to the project whose it is, makes it wait on what Forge reads, or releases it, posting nothing in the room.',
     situations: [
       {
         when: 'your owed line lists a promise another project made or must keep (its thread, its matter)',
         do: 'move it with `to` (that project’s slug) and a `reason`: it leaves your line and comes due on that project’s',
         watch:
           'only the project a promise is charged to moves it: another’s is refused SUPPORT_PROMISE_NOT_YOURS naming whose it is, a `to` outside your organisation SUPPORT_PROMISE_TARGET_UNKNOWN, one already kept or released SUPPORT_PROMISE_CLOSED',
+      },
+      {
+        when: 'it waits on somebody else’s act (a merge only the owner makes, a release, a person’s answer)',
+        do: 'give `waitsOn` in a hold’s words (`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
+        watch:
+          'words naming nothing Forge reads are refused SUPPORT_PROMISE_WAIT_UNREAD with the forms; `to` and `waitsOn` in one move SUPPORT_PROMISE_MOVE_ONE; where Forge cannot reach the repository the brief says so, and the promise comes due by its time alone',
       },
       {
         when: 'nobody owes it any more (the person withdrew the ask, or it was done and said in the thread without naming the promise)',

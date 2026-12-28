@@ -1,6 +1,7 @@
-// The verdict shows a kept composition of the owed work (ISS-2207 c8), never waiting for the whole composer.
+// The verdict shows a kept composition of the owed work (ISS-2207 c8), never waiting for the whole composer, unless a decision postdates it (ISS-2283 c113).
 
 import { withReadMemo } from '../db/read-memo.js';
+import { decisionWrittenBetween } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import type { OwedComposed } from './owed-compose.js';
@@ -13,6 +14,7 @@ export const OWED_BUDGET_MS = 3_000;
 
 interface Kept {
   at: number;
+  from: number;
   composed: OwedComposed;
 }
 
@@ -22,6 +24,7 @@ export interface OwedCacheDeps {
   budgetMs: number;
   openBuilderRuns: (projectId: string) => Promise<readonly string[]>;
   slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
+  decidedBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
 }
 
 const kept = new Map<string, Kept>();
@@ -38,10 +41,11 @@ function refresh(deps: OwedCacheDeps, deviceId: string, projectId: string): Prom
   const key = keyOf(deviceId, projectId);
   const running = composing.get(key);
   if (running) return running;
+  const from = deps.now();
   const run = deps
     .compose(deviceId, projectId)
     .then((composed): Kept => {
-      const fresh = { at: deps.now(), composed };
+      const fresh = { at: deps.now(), from, composed };
       kept.set(key, fresh);
       return fresh;
     })
@@ -86,6 +90,7 @@ const defaults: OwedCacheDeps = {
   budgetMs: OWED_BUDGET_MS,
   openBuilderRuns: (projectId) => mastersPorts().openBuilderRunIds(projectId),
   slots: runSlotsOf,
+  decidedBetween: decisionWrittenBetween,
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
@@ -123,7 +128,19 @@ export async function readMasterWorkForVerdict(
   const key = keyOf(deviceId, projectId);
   const held = kept.get(key);
   const age = held ? deps.now() - held.at : Number.POSITIVE_INFINITY;
-  if (held && age <= OWED_STALE_MS) {
+  const decided =
+    held && age > OWED_FRESH_MS && age <= OWED_STALE_MS
+      ? await deps
+          .decidedBetween?.(projectId, new Date(held.from), new Date(deps.now() - OWED_FRESH_MS))
+          .catch((err) => {
+            logger.warn(
+              { err, projectId },
+              'owed-cache: the decision read failed; composing again',
+            );
+            return true;
+          })
+      : false;
+  if (held && age <= OWED_STALE_MS && !decided) {
     if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId);
     const served = await asNow(deps, deviceId, projectId, held.composed);
     return workOf(served, projectId, lastDigest, whole);

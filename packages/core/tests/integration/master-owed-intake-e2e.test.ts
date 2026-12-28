@@ -4,6 +4,8 @@
  *
  * @direct-test-of packages/core/src/masters/owed.ts
  * @direct-test-of packages/core/src/masters/owed-drafts.ts
+ * @direct-test-of packages/core/src/requirements/requests-waiting.ts
+ * @direct-test-of packages/core/src/issues/decided-since.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -145,6 +147,66 @@ describe('a draft requirement the intake assistant could not draft is owed to th
     ok(await say('owner', 'POST', at(`/requirements/${key}/revisions/1/propose`), {}));
     expect(await owedLine(), 'a revision a person proposed fills it').not.toContain(
       `${key} INTAKE_WITHHELD`,
+    );
+  });
+});
+
+describe('a draft requirement the intake could not draft is named only while nobody has written it (ISS-2283 c112)', () => {
+  const filed = async (title: string) => {
+    const made = ok(
+      await say('owner', 'POST', at('/requirements'), {
+        title,
+        reason: 'the board asked for it',
+        criteria: [{ body: 'Every pass names only what nobody wrote.' }],
+      }),
+      201,
+    );
+    await settleOutbox();
+    return made.key as string;
+  };
+  const decide = (key: string, reversedWhen: string) =>
+    say('owner', 'POST', at(`/requirements/${key}/comments`), {
+      intent: 'decision',
+      decision: {
+        decision: 'Hold it.',
+        reason: 'The BA writes it after the workshop.',
+        reversedWhen,
+      },
+    });
+  const day = (n: number) =>
+    new Date(Date.now() + n * 86_400_000).toISOString().replace(/\.\d+Z$/, 'Z');
+
+  it('leaves the line once revision 1 is current', async () => {
+    const key = await filed('Written since the failure');
+    await intakeEnded(key, { code: 'INTAKE_MODEL_FAILED', retryOwed: false });
+    expect(await owedLine()).toContain(`${key} INTAKE_MODEL_FAILED`);
+    for (const state of ['proposed', 'current']) {
+      await db.execute(sql`
+        UPDATE requirement_revisions SET state = ${state}, decided_at = now(),
+               decided_by = (SELECT created_by FROM projects WHERE id = ${projectId})
+         WHERE revision = 1 AND requirement_id = (
+           SELECT id FROM requirements WHERE project_id = ${projectId} AND req_seq = ${Number(key.slice(4))})`);
+    }
+    expect(await owedLine(), 'a current revision is written').not.toContain(
+      `${key} INTAKE_MODEL_FAILED`,
+    );
+  });
+
+  it('leaves the line while a decision holds it, and comes back once that decision lapses', async () => {
+    const key = await filed('Held by its master');
+    await intakeEnded(key, { code: 'INTAKE_MODEL_FAILED', retryOwed: false });
+    expect(await owedLine()).toContain(`${key} INTAKE_MODEL_FAILED`);
+    ok(await decide(key, day(3)), 201);
+    expect(await owedLine(), 'a dated decision holds it').not.toContain(
+      `${key} INTAKE_MODEL_FAILED`,
+    );
+    const { decisionWrittenBetween } = await import('../../src/issues/index.js');
+    const ago = (s: number) => new Date(Date.now() - s * 1000);
+    expect(await decisionWrittenBetween(projectId, ago(60), ago(-1))).toBe(true);
+    expect(await decisionWrittenBetween(projectId, ago(120), ago(60))).toBe(false);
+    ok(await decide(key, day(-1)), 201);
+    expect(await owedLine(), 'the newest decision has lapsed').toContain(
+      `${key} INTAKE_MODEL_FAILED`,
     );
   });
 });

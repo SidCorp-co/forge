@@ -13,6 +13,12 @@ import type { SelfAuditFailed, SelfAuditRequest } from '@forge/contracts/support
 import { portSlot } from '../lib/port-slot.js';
 import type { Refusal } from '../lib/refusal.js';
 
+/** Production as a release follow-through reads it; a reason where its target cannot be read. */
+export type StewardProduction =
+  | { kind: 'running' }
+  | { kind: 'none' }
+  | { kind: 'undeclared'; reason: string };
+
 interface StewardPorts {
   /** Core's REST app (`app.fetch`), answering one request as a client's would be. */
   doorFetch(request: Request): Promise<Response>;
@@ -30,11 +36,10 @@ interface StewardPorts {
    */
   releaseFacts(projectId: string, issueId: string | null): Promise<string>;
   /**
-   * Whether the project has a running build Forge observes: a production environment its releases
-   * deploy to (the release module's `gate.ts:runningBuildObserved`). Where it has none, nothing a
-   * steward act could judge as running exists.
+   * Production as a follow-through reads it, from the same declaration as `releaseFacts` (the release
+   * module's `gate.ts:stewardProductionOf`): running where one is declared, Forge-deployed or not.
    */
-  runningBuildObserved(projectId: string): Promise<boolean>;
+  production(projectId: string): Promise<StewardProduction>;
   /**
    * The environment the project judges its releases on (`delivery.judgedOn`), or null where it names
    * none: only there is a verdict at identity `runtime` counted (the release module's

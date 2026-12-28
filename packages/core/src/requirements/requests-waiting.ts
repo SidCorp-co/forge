@@ -5,10 +5,12 @@
 
 import type { IntakeDraftCode } from '@forge/contracts/intake-drafts';
 import { requirementKey } from '@forge/contracts/requirements';
-import { and, asc, eq, exists, notExists } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, notExists } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { intakeDrafts } from '../db/schema-intake.js';
 import { requirementRevisions, requirements } from '../db/schema-requirements.js';
+import { statusFactsOf } from './standing-facts.js';
+import { heldByDecision } from './standing-held.js';
 
 export async function proposedDraftRequirements(projectId: string): Promise<{ key: string }[]> {
   const rows = await db
@@ -39,14 +41,15 @@ export async function proposedDraftRequirements(projectId: string): Promise<{ ke
  * Draft requirements the intake assistant could not draft and will not try again (ISS-772,
  * requirement-lifecycle r20 start → draft: "where it cannot run, core owes the requirement to the
  * master on every sweep"): its draft ended failed with no retry owed, a withheld one from its first
- * failure, and nobody has proposed a revision of it since. Each names the failure's code. A later
- * draft that succeeds, a proposed revision or a move out of draft takes it off.
+ * failure, and nobody has written it since. Each names the failure's code. A later draft that
+ * succeeds, a revision proposed or current, a move out of draft, or a decision holding it takes it off.
  */
 export async function intakeFailedRequirements(
   projectId: string,
+  now: Date = new Date(),
 ): Promise<{ key: string; code: IntakeDraftCode }[]> {
   const rows = await db
-    .select({ reqSeq: requirements.reqSeq, code: intakeDrafts.code })
+    .select({ id: requirements.id, reqSeq: requirements.reqSeq, code: intakeDrafts.code })
     .from(requirements)
     .innerJoin(intakeDrafts, eq(intakeDrafts.requirementId, requirements.id))
     .where(
@@ -62,14 +65,19 @@ export async function intakeFailedRequirements(
             .where(
               and(
                 eq(requirementRevisions.requirementId, requirements.id),
-                eq(requirementRevisions.state, 'proposed'),
+                inArray(requirementRevisions.state, ['proposed', 'current']),
               ),
             ),
         ),
       ),
     )
     .orderBy(asc(requirements.reqSeq));
-  return rows.map((r) => {
+  const facts = rows.length > 0 ? await statusFactsOf(rows.map((r) => r.id)) : null;
+  const unheld = rows.filter((r) => {
+    const since = facts?.since.get(r.id);
+    return !since || !heldByDecision(facts?.held.get(r.id) ?? null, since, now);
+  });
+  return unheld.map((r) => {
     // intake_drafts_shape_chk holds a code on every failed draft
     if (!r.code) throw new Error(`intake: REQ-${r.reqSeq}'s failed draft holds no code`);
     return { key: requirementKey(r.reqSeq), code: r.code };

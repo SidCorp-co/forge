@@ -462,6 +462,16 @@ export const SAID = {
 	"issues.rule.needsInfo": {
 		en: "parked at needs_info: asked in Needs you; the answer wakes the master",
 	},
+	"issues.rule.parkHeldOnPerson": {
+		en: "parked at needs_info: waits on {who} {until}, by its decision: {why}",
+		vars: { who: "name", until: "text", why: "text" },
+	},
+	"issues.rule.parkUnasked": {
+		en: "parked at needs_info: nobody has been asked yet",
+	},
+	"issues.standing.act.askOrRecord": {
+		en: "ask the person, or record whom it waits on and until when",
+	},
 	"issues.rule.noApproval": {
 		en: "its work merged; the project releases without an approval",
 	},

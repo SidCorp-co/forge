@@ -16,7 +16,7 @@ import { issueWorkState } from '../db/schema-issue-work-state.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { criteriaBasisOf, landingWhere } from './criteria-basis.js';
 import { criteriaWeighingFact } from './criteria-facts.js';
-import { resolveReleaseDeclaration } from './gate.js';
+import { type ReleaseDeclaration, resolveReleaseDeclaration } from './gate.js';
 import { deliveryHeadsOf } from './landed-build.js';
 
 /**
@@ -33,18 +33,7 @@ export async function stewardReleaseFacts(
     resolveReleaseDeclaration(projectId),
     readProjectDocument(projectId),
   ]);
-  const where =
-    declared?.kind === 'gated'
-      ? `This project has a production environment, \`${declared.production.name}\`: its running build is what production serves, and a release batch deploys there and runs the release's checks.`
-      : declared?.kind === 'change-requests'
-        ? `This project deploys nothing and releases by merging its change requests${declared.defaultBranch ? ` into \`${declared.defaultBranch}\`` : ''}: a release is cut naming the issues, the owner approves it, and the master merges each request in the declared order; nothing merges before the approval. Until its request merges, an issue's running build is that request's head: a pass judged there counts while the head is unchanged, and no landing is owed. Work the host already holds on that branch with no request is landed there and needs no request.`
-        : declared?.kind === 'promotion'
-          ? `This project's production, \`${declared.production.name}\`, is deployed outside Forge: a release is the change request from \`${declared.promotion.from}\` into \`${declared.promotion.to}\`, cut and approved, merged through Forge or on the host, and closed once you record the production deploy under the version it was cut as (\`POST /api/projects/:id/release-records\` with \`{ issueIds, version, account }\`). Until that record, nothing says what production serves.`
-          : declared?.kind === 'external'
-            ? `This project's production, \`${declared.production.name}\`, is deployed outside Forge by ${declared.target}: nothing is cut here, and a release is your record of that deploy under the version it shipped (\`POST /api/projects/:id/release-records\` with \`{ issueIds, version, account }\`). Until that record, nothing says what production serves.`
-            : declared?.kind === 'no-release'
-              ? `This project declares no production environment: its running build is each issue's landing${declared.defaultBranch ? ` on \`${declared.defaultBranch}\`` : ''}.`
-              : `This project's release target is not declared${declared ? `: ${declared.reason}` : ''}.`;
+  const where = productionFact(declared);
   const criteriaGate = projectGate(document?.document, null, 'release_criteria');
   const owes =
     criteriaGate.mode === 'enforce'
@@ -61,6 +50,20 @@ export async function stewardReleaseFacts(
   const head = issueId ? await headFact(projectId, issueId) : null;
   const weighed = issueId ? await criteriaWeighingFact(issueId) : null;
   return [where, owes, testing, member, head, weighed].filter(Boolean).join('\n');
+}
+
+export function productionFact(declared: ReleaseDeclaration | null): string {
+  return declared?.kind === 'gated'
+    ? `This project has a production environment, \`${declared.production.name}\`: its running build is what production serves, and a release batch deploys there and runs the release's checks.`
+    : declared?.kind === 'change-requests'
+      ? `This project deploys nothing and releases by merging its change requests${declared.defaultBranch ? ` into \`${declared.defaultBranch}\`` : ''}: a release is cut naming the issues, the owner approves it, and the master merges each request in the declared order; nothing merges before the approval. Until its request merges, an issue's running build is that request's head: a pass judged there counts while the head is unchanged, and no landing is owed. Work the host already holds on that branch with no request is landed there and needs no request.`
+      : declared?.kind === 'promotion'
+        ? `This project's production, \`${declared.production.name}\`, is deployed outside Forge: a release is the change request from \`${declared.promotion.from}\` into \`${declared.promotion.to}\`, cut and approved, merged through Forge or on the host, and closed once you record the production deploy under the version it was cut as (\`POST /api/projects/:id/release-records\` with \`{ issueIds, version, account }\`). Until that record, nothing says what production serves.`
+        : declared?.kind === 'external'
+          ? `This project's production, \`${declared.production.name}\`, is deployed outside Forge by ${declared.target}: nothing is cut here, and a release is your record of that deploy under the version it shipped (\`POST /api/projects/:id/release-records\` with \`{ issueIds, version, account }\`). Until that record, nothing says what production serves.`
+          : declared?.kind === 'no-release'
+            ? `This project declares no production environment: its running build is each issue's landing${declared.defaultBranch ? ` on \`${declared.defaultBranch}\`` : ''}.`
+            : `This project's release target is not properly declared: ${declared ? declared.reason : 'the project could not be read'}. That is no statement that it has no production.`;
 }
 
 /**
