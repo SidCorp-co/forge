@@ -3,6 +3,7 @@
 
 import { feedbackKey } from '@forge/contracts/feedback';
 import {
+  PRODUCT_DEBT_DESIGN_CLEARED_BY,
   PRODUCT_DEBT_GROUPS,
   type ProductDebtDesign,
   type ProductDebtGroup,
@@ -201,13 +202,16 @@ export async function readProductDebtList(
     );
   }
   if (wanted.has('designs')) {
-    groups.designs = paged(
-      projectId,
-      'designs',
-      facts.workflowsNotUpdated,
-      await designsPage(projectId, at),
-      at,
-    );
+    groups.designs = {
+      ...paged(
+        projectId,
+        'designs',
+        facts.workflowsNotUpdated,
+        await designsPage(projectId, at),
+        at,
+      ),
+      clearedBy: PRODUCT_DEBT_DESIGN_CLEARED_BY,
+    };
   }
   return { asOf: now.toISOString(), total: productDebtOf(facts).total, groups };
 }

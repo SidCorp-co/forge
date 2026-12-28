@@ -22,6 +22,16 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'the product debt marks of issues not parked, with no run to name: FB-1664',
+    card: 'project.product_debt',
+    source:
+      'FB-1664 (sidpeak master, 2026-12-28): 11 draft issues to mark not user-visible, `run: "master"` taught for a parked issue only',
+    situation: 'A master clears open issues no user sees from its product debt',
+    bad: 'no text said how to mark an issue that is not parked, so the master found the declare step by trial',
+    good: 'declare a run over it in a role that does not build, name that run as `run`, then close the run',
+    teaches: [/declare a run over it in a role that does not build/i, /then close the run/i],
+  },
+  {
     name: 'a mistaken build link kept a design in product debt: FB-1650',
     card: 'DELETE /api/projects/:id/workflows/:workflow/builds',
     source:
@@ -33,6 +43,16 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
       /remove the link naming the issue and the reason/i,
       /Revising a design or recording an observation/i,
     ],
+  },
+  {
+    name: 'a deploy fix kept the message-list design in product debt: FB-1693',
+    card: 'POST /api/projects/:id/workflows/:workflow/unchanged',
+    source:
+      'FB-1693 (sidcorp-mail ISS-11, 2026-12-28): a deploy fix delivered the requirement the design links',
+    situation: 'A landed issue of a requirement a design links changed none of the design’s steps',
+    bad: 'no door cleared it, and a revision nobody needed was the only way',
+    good: 'record it naming the issue and the reason',
+    teaches: [/record it naming the issue and the reason/i, /Writing a revision nobody needed/i],
   },
   {
     name: 'REQ-75 revised with only the reworded BC-12, which would retire 37 criteria',

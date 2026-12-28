@@ -36,3 +36,4 @@ export { createWorkflow, updateWorkflow, writtenWorkflowView } from './service.j
 export { type WorkflowStanding, workflowStandingsOf } from './standing-read.js';
 export { buildsOf, linkBuild, liveWorkflow } from './store.js';
 export { listProjectTemplatesAs } from './template-service.js';
+export { flowResolved, workflowIdOf } from './workflow-ref.js';

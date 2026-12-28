@@ -31,6 +31,13 @@ function served(): Served[] {
 
 const isParam = (segment: string) => segment.startsWith('{');
 
+const SAID_AS: Readonly<Record<string, string>> = {
+  approve: 'decision',
+  return: 'decision',
+  reject: 'decision',
+  decide: 'decision',
+};
+
 function editDistance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -62,7 +69,7 @@ function nearness(route: Served, asked: string[]): { shared: number; distance: n
       distance += 3;
     } else if (isParam(have)) {
       if (distance === 0) shared++;
-    } else if (have === want) {
+    } else if (have === want || SAID_AS[want] === have) {
       if (distance === 0) shared++;
     } else {
       distance += editDistance(have, want);

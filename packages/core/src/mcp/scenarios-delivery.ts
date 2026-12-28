@@ -26,6 +26,16 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     teaches: [/never your own build/i, /USER_VISIBLE_BY_BUILDER/],
   },
   {
+    name: 'a master marking an open issue with no run to name: FB-1664',
+    card: 'PUT /api/issues/:id/user-visible',
+    source:
+      'FB-1664 (sidpeak master, 2026-12-28): 11 draft issues, `run: "master"` taught for a parked issue only',
+    situation: 'The master marks draft issues not user-visible from its box',
+    bad: 'no text said what to do on an issue that is not parked, so the master found the declare step by trial',
+    good: 'declare a run over it in a role that does not build, name that run, then close the run',
+    teaches: [/declare a run over it in a role that does not build/i, /then close the run/i],
+  },
+  {
     name: 'a standalone defect left in an issue comment, recorded nowhere',
     card: 'POST /api/issues/:id/comments',
     source: `${WINDOW}: 7,269 comments, 98 refused; CLAUDE.md “A defect you see has a place”`,

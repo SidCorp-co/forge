@@ -65,6 +65,7 @@ export function designIssueLapsedRefusal(
       history,
       'If the approver returned the new revision, there would be no issue to reopen.',
       'Name the issue drawing this revision with `issue` (beside `baseRevision` on a PUT).',
+      'Where the revision clears product debt, `GET /api/guides/room-agent-record.md` (Product debt) says which issue to name.',
       'Nothing was written.',
     ].join(' '),
   };

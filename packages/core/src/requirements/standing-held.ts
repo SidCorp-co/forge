@@ -19,6 +19,14 @@ export interface DeliveryHold {
   person: boolean;
   /** The steward's check is owed and unfinished (`REQUIREMENT_UNCHECKED`). */
   unchecked: boolean;
+  lastTry: DeliveryLastTry | null;
+}
+
+export interface DeliveryLastTry {
+  state: 'failed' | 'skipped';
+  at: string;
+  why: string | null;
+  retryAt: string;
 }
 
 /**
@@ -48,16 +56,25 @@ export function heldTurn(
     };
   }
   if (!hold.unchecked) return null;
+  const tried = hold.lastTry;
   return {
     group: 'waiting',
     waitingOn: waitingOn(
       'agent',
       {
         who: say('standing.who.steward'),
-        act: say('standing.act.finishDeliveryCheck'),
-        rule: say('requirements.rule.deliveryUnchecked'),
+        act: tried
+          ? say('standing.act.retryDeliveryCheck', { at: tried.retryAt })
+          : say('standing.act.finishDeliveryCheck'),
+        rule: tried
+          ? say('requirements.rule.deliveryCheckFailed', {
+              state: tried.state,
+              ended: tried.at,
+              why: tried.why ?? 'none recorded',
+            })
+          : say('requirements.rule.deliveryUnchecked'),
       },
-      { dueAt: null },
+      { dueAt: tried?.retryAt ?? null },
     ),
   };
 }

@@ -38,7 +38,7 @@ import { userNames } from '../lib/people.js';
 import { type KernelActor, transition } from '../lifecycle/index.js';
 import { gateOf, readProjectDocument } from '../project-config/index.js';
 import type { RequirementRefusal } from './rules.js';
-import type { DeliveryHold } from './standing-held.js';
+import type { DeliveryHold, DeliveryLastTry } from './standing-held.js';
 
 /** The requirement the check reads: its id, key and head. */
 export interface CheckedRow {
@@ -340,6 +340,47 @@ async function attemptOf(tx: Tx, row: CheckedRow): Promise<DeliveryCheckAttempt 
   };
 }
 
+function lastTriesOf(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
+  return memoizedPerId('deliveryLastTries', ids, lastTriesRead);
+}
+
+async function lastTriesRead(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
+  if (ids.length === 0) return new Map();
+  const rows = rowsOf<{
+    id: string;
+    state: string;
+    at: string | Date;
+    failure: string | null;
+    skip_reason: string | null;
+  }>(
+    await db.execute(sql`
+      SELECT DISTINCT ON (r.id) r.id, sr.state, sr.ended_at AS at, sr.failure, sr.skip_reason
+        FROM requirements r
+        JOIN requirement_revisions rv
+          ON rv.requirement_id = r.id AND rv.revision = r.current_revision
+        JOIN steward_runs sr
+          ON sr.subject_kind = 'requirement'
+         AND sr.subject_id = r.id
+         AND (sr.acts_to_run && ${CHECK_ACTS}
+              OR (sr.state IN ('queued', 'running') AND sr.follow_up && ${CHECK_ACTS}))
+         AND coalesce(sr.ended_at, now()) >= coalesce(rv.decided_at, rv.created_at)
+       WHERE r.id IN (${idList(ids)})
+       ORDER BY r.id, sr.state IN ('queued', 'running') DESC, coalesce(sr.ended_at, sr.queued_at) DESC`),
+  );
+  const out = new Map<string, DeliveryLastTry>();
+  for (const r of rows) {
+    if (r.state !== 'failed' && r.state !== 'skipped') continue;
+    const at = new Date(r.at);
+    out.set(r.id, {
+      state: r.state,
+      at: at.toISOString(),
+      why: r.failure ? (r.failure.split('\n')[0] ?? null) : r.skip_reason,
+      retryAt: new Date(at.getTime() + CHECK_RETRY_MS).toISOString(),
+    });
+  }
+  return out;
+}
+
 /** The delivery check of an agreed requirement, read inside `tx`; `owed` says whether the steward is on. */
 export async function deliveryCheckIn(
   tx: Tx,
@@ -388,6 +429,7 @@ export async function deliveryHoldsOf(
     openQuestionsOf(db, ids),
     owed ? checkedAtOf(db, ids) : Promise.resolve(new Map<string, string>()),
   ]);
+  const tries = await lastTriesOf(ids.filter((id) => owed && !checked.has(id)));
   const out = new Map<string, DeliveryHold>();
   for (const id of ids) {
     const open = questions.get(id) ?? [];
@@ -397,6 +439,7 @@ export async function deliveryHoldsOf(
       questions: open.length,
       person: open.some((q) => q.owedBy === 'person'),
       unchecked,
+      lastTry: tries.get(id) ?? null,
     });
   }
   return out;

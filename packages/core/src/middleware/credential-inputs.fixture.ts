@@ -42,7 +42,7 @@ export const SURFACE: Surface = {
     param: 'param',
     fields: 'valid',
     whole: 'json text parseBody formData arrayBuffer blob url bodyCache',
-    none: 'method path routePath matchedRoutes',
+    none: 'method path routePath matchedRoutes addValidatedData',
   }),
   Request: members({
     carrier: 'headers clone',
@@ -500,6 +500,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
   'a request that presented no credential, given the demo member’s session on a demo core and handed to core’s own router': lines`
     web-host/demo-credential.ts Headers handed to undici-types:Request in withDemoCredential`,
   'the path, the query or the origin, read for a route reference, a link back or a route id': lines`
+    workflows/workflow-ref.ts HonoRequest.param() in flowResolved
     web-host/host.ts HonoRequest.url in publicOrigin
     web-host/host.ts HonoRequest.url in webHost
     middleware/route-refs.ts Request.url in resolveRouteRefs

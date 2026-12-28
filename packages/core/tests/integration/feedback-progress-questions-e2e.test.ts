@@ -21,6 +21,7 @@ import {
   createTestProject,
   createTestRelease,
   createTestUser,
+  makeAgreeReady,
   rows,
   seedIssueStatus,
 } from '../helpers/factories.js';
@@ -29,6 +30,7 @@ import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
 type Who = 'owner' | 'member' | 'reporter';
 let say: (who: Who, method: string, path: string, body?: unknown) => Promise<Reply>;
 let projectId = '';
+let ownerId = '';
 
 const at = (path: string) => `/api/projects/${projectId}${path}`;
 const item = (fb: string, act = '') => at(`/feedback/${fb}${act ? `/${act}` : ''}`);
@@ -54,6 +56,7 @@ beforeAll(async () => {
   await startQueue();
   const { signUserToken } = await import('../../src/credentials/jwt.js');
   const owner = (await createTestUser({ verified: true })).id;
+  ownerId = owner;
   const member = (await createTestUser({ verified: true })).id;
   const reporter = (await createTestUser({ verified: true })).id;
   projectId = (await createTestProject(owner)).id;
@@ -147,6 +150,38 @@ describe('a feedback item always says whether work runs and when it is done', ()
     expect(p.work.requirement).toMatchObject({ title: 'Filters keep their order' });
     expect(p.work.state).toBe('no_issues');
     expect(p.estimate).toMatchObject({ kind: 'none', reason: 'no_issues' });
+  });
+
+  it('shows the issue cut for the agreed requirement it routed to, linked to it (ISS-2096 c8)', async () => {
+    const other = await file('The board forgets which column was sorted');
+    const req = ok(
+      await say('owner', 'POST', at('/requirements'), {
+        title: 'The board keeps its sort',
+        reason: 'a person sorts once',
+        criteria: [{ body: 'A reload keeps the column the board was sorted by.' }],
+      }),
+      201,
+    ).key as string;
+    ok(
+      await say('owner', 'POST', item(other, 'triage'), {
+        answers: TRIAGE_ANSWERS,
+        route: 'new_requirement',
+        requirement: req,
+      }),
+    );
+    await makeAgreeReady(projectId, Number(req.slice(4)), ownerId);
+    ok(await say('owner', 'POST', at(`/requirements/${req}/revisions/1/propose`), {}));
+    ok(await say('owner', 'POST', at(`/requirements/${req}/revisions/1/accept`), { reason: 'ok' }));
+    ok(await say('owner', 'POST', at(`/requirements/${req}/agree`), { revision: 1, reason: 'ok' }));
+    const cut = await issue('Keep the board sort across reloads');
+    ok(await say('owner', 'POST', at(`/requirements/${req}/issues`), { issue: cut.key }));
+
+    expect(ok(await say('owner', 'GET', `/api/issues/${cut.id}`)).requirement).toMatchObject({
+      key: req,
+    });
+    const p = await progress(other);
+    expect(p.work.requirement).toMatchObject({ key: req, status: 'agreed' });
+    expect(p.work.issues).toEqual([expect.objectContaining({ key: cut.key })]);
   });
 
   it('reads a declined item as no work, with that reason', async () => {

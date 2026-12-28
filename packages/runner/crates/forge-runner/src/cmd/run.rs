@@ -6,10 +6,6 @@
 //! exactly as it does today, inside its own session. `run close` says the row is
 //! finished, including when the subagent it was declared for never started.
 //!
-//! The whole of why it exists: before ISS-1050 nothing wrote that row, so a
-//! master dying took its issues with it — they stayed marked as being worked on
-//! with no process behind them, and nothing on disk said what to put back.
-//!
 //! Unlike `hook`, this verb DOES fail loudly. A hook must never break the agent
 //! that runs it, so it swallows everything; a declaration that was refused and
 //! reported success would let the master dispatch believing its work is
@@ -58,12 +54,14 @@ pub struct DeclareArgs {
     /// The project this run is for. Refused unless this pane is its master.
     #[arg(long)]
     pub project: String,
-    /// The issues the subagent is being given, repeated or comma-separated.
-    #[arg(long, value_delimiter = ',', required_unless_present = "requirement")]
+    /// The issues the subagent is being given, repeated or comma-separated; else `--requirement`.
+    #[arg(long, value_delimiter = ',')]
     pub issue: Vec<String>,
     /// The requirements the run works in place of any issue, repeated or comma-separated: their
-    /// standing acts (trace, retie, judge on the running build). Takes `--role`, the role that does
-    /// the work; only a `qa` or `reviewer` run judges them and reads testing secrets.
+    /// standing acts (trace, retie, judge) and their product debt with no issue filed: a draft checked
+    /// against the code and brought to an accepted revision, issues, feedback and designs linked
+    /// (Product debt, `forge-runner api guides/room-agent-record.md`). Takes `--role`, the role that
+    /// does the work; only a `qa` or `reviewer` run judges them and reads testing secrets.
     #[arg(long, value_delimiter = ',', conflicts_with = "issue")]
     pub requirement: Vec<String>,
     /// What this run does, in a few plain words of the project's language ("Room chat goes through
@@ -295,6 +293,11 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
     if let Command::Owner(o) = &args.cmd {
         println!("{}", owner::answer(o)?);
         return Ok(());
+    }
+    if let Command::Declare(o) = &args.cmd {
+        if o.issue.is_empty() && o.requirement.is_empty() {
+            anyhow::bail!("{}", control::DECLARE_NO_SUBJECT);
+        }
     }
     let sock = socket()?;
     let token = session_tokens::token_from_env().map_err(|e| {
@@ -788,6 +791,31 @@ mod tests {
         );
         assert!(!created.contains("left in place"), "{created}");
         assert!(tree_said(Err("locked".into())).contains("could not be read (locked)"));
+    }
+
+    #[test]
+    fn a_declare_with_no_issue_is_sent_to_the_product_debt_section() {
+        use clap::Args as _;
+        let cmd = DeclareArgs::augment_args(clap::Command::new("declare"));
+        let help = cmd
+            .clone()
+            .render_help()
+            .to_string()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            help.contains("a draft checked against the code and brought to an accepted revision"),
+            "{help}"
+        );
+        assert!(help.contains("guides/room-agent-record.md"), "{help}");
+        let bare = cmd.try_get_matches_from(["declare", "--project", "forge", "--worktree", "/w"]);
+        assert!(
+            bare.is_ok(),
+            "clap refused before the named refusal: {bare:?}"
+        );
+        assert!(control::DECLARE_NO_SUBJECT
+            .contains("Product debt section of `forge-runner api guides/room-agent-record.md`"));
     }
 
     #[test]

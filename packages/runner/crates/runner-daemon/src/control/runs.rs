@@ -176,9 +176,9 @@ pub(crate) fn requirement_refusal(
     role: Option<&str>,
 ) -> Option<String> {
     if requirements.is_empty() {
-        return issue_keys.is_empty().then(|| {
-            "a run is declared over at least one issue (`--issue`), or over the requirements it works (`--requirement REQ-n --role <role>`). Nothing was recorded".to_string()
-        });
+        return issue_keys
+            .is_empty()
+            .then(|| DECLARE_NO_SUBJECT.to_string());
     }
     let misshapen = requirements.iter().find(|req| {
         !req.to_ascii_uppercase()
@@ -1578,6 +1578,8 @@ mod tree_tests {
         assert!(why(&["REQ-76", "ISS-7"], &none, Some("qa")).contains("`ISS-7` is not"));
         assert!(why(&["REQ-0"], &none, Some("qa")).contains("not a requirement reference"));
         assert!(why(&[], &none, Some("qa")).contains("--requirement REQ-n"));
+        assert!(why(&[], &none, None)
+            .contains("Product debt section of `forge-runner api guides/room-agent-record.md`"));
     }
 
     /// A core that answers every close with `answer`, counting them.

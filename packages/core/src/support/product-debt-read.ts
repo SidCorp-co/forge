@@ -1,6 +1,8 @@
 // The counts behind product debt; each group's condition is written once, for its count and its list.
 
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
+import { DESIGN_UNCHANGED_FIELD } from '@forge/contracts/product-debt';
+import { recordAction } from '@forge/contracts/record-events';
 import { and, count, eq, isNull, notInArray, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
@@ -42,7 +44,8 @@ export const unlinkedIssues = (projectId: string): SQL =>
 export const draftRequirements = (projectId: string): SQL =>
   and(eq(requirements.projectId, projectId), eq(requirements.status, 'draft')) as SQL;
 
-// A landed issue a design was not drawn for (FB-1653): a build linked after it landed, or one of a linked requirement.
+// A landed issue a design was not drawn for (FB-1653): a build linked after it landed, or one of a linked
+// requirement, unless the issue's record says it changed none of the design's steps (ISS-2289 c90).
 export const staleTouches = (projectId: string): SQL => sql`
   SELECT t.workflow_id, t.issue_id, t.via, t.requirement_id, t.linked_at, t.merged_at
   FROM (
@@ -60,7 +63,12 @@ export const staleTouches = (projectId: string): SQL => sql`
                       WHERE d.workflow_id = rw.workflow_id AND d.design_issue_id = i.id)
   ) t
   JOIN project_workflows w ON w.id = t.workflow_id AND w.project_id = ${projectId}::uuid
-  WHERE t.merged_at > w.updated_at`;
+  WHERE t.merged_at > w.updated_at
+    AND NOT EXISTS (SELECT 1 FROM activity_log a
+                    WHERE a.issue_id = t.issue_id AND a.action = ${recordAction('decision')}
+                      AND a.payload->>'writer' = 'core'
+                      AND a.payload->'fields' @> jsonb_build_array(jsonb_build_object(
+                            'key', ${DESIGN_UNCHANGED_FIELD}::text, 'value', t.workflow_id::text)))`;
 
 const n = async (q: PromiseLike<{ c: number }[]>): Promise<number> => (await q)[0]?.c ?? 0;
 

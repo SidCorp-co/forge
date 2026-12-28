@@ -371,6 +371,22 @@ describe('a check finishes on its own, and one owed is taken (FB-548)', () => {
               now() - interval '20 minutes', now() - interval '10 minutes')`);
     const refused = await say('POST', `/requirements/${req.key}/start-delivery`, {});
     expect(refusalsOf(refused)[0]?.detail).toMatch(/the turn did not finish/);
+    const [ended] = await rows<{ at: Date }>(sql`
+      SELECT ended_at AS at FROM steward_runs WHERE subject_id = ${req.id} AND state = 'failed'`);
+    const next = new Date(new Date(ended?.at ?? 0).getTime() + 60 * 60_000).toISOString();
+    const { deliveryHoldsOf } = await import('../../src/requirements/delivery-check.js');
+    const holds = await deliveryHoldsOf(projectId, [
+      { id: req.id, status: 'agreed', currentRevision: 1 },
+    ]);
+    expect(holds.get(req.id)).toMatchObject({
+      unchecked: true,
+      lastTry: {
+        state: 'failed',
+        at: new Date(ended?.at ?? 0).toISOString(),
+        why: 'intake_check: the turn did not finish: timeout',
+        retryAt: next,
+      },
+    });
     const { sweepProjectStandings } = await import('../../src/steward/sweep.js');
     const tally = { projects: 0, stuck: 0, changed: 0, settledAsks: 0, paced: 0, checks: 0 };
     await sweepProjectStandings(projectId, new Date(), tally);

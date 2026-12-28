@@ -186,9 +186,15 @@ describe('the list of what product debt counts (ISS-2336)', () => {
   it('a project with no debt answers empty groups, and a stranger is refused', async () => {
     const read = await debt(outsideProject);
     expect(read.total).toBe(0);
-    for (const g of ['feedback', 'issues', 'requirements', 'designs']) {
+    for (const g of ['feedback', 'issues', 'requirements']) {
       expect(read.groups[g]).toEqual({ count: 0, items: [], more: null });
     }
+    expect(read.groups.designs).toEqual({
+      count: 0,
+      items: [],
+      more: null,
+      clearedBy: expect.any(Array),
+    });
     expect([403, 404]).toContain((await stranger('GET', at(gitProject, '/product-debt'))).status);
   });
 

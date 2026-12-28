@@ -45,6 +45,25 @@ export const WORKFLOW_REST_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['a mistaken build link kept a design in product debt: FB-1650'],
   },
+  'POST /api/projects/:id/workflows/:workflow/unchanged': {
+    purpose:
+      'Records that a landed issue changed none of a design’s steps, with why: product debt stops counting the design for that issue alone.',
+    situations: [
+      {
+        when: 'product debt counts a design and its touching issue changed none of its steps',
+        do: 'record it naming the issue and the reason; another issue landing later counts the design again',
+      },
+    ],
+    practice: [
+      'It is kept as a decision on the issue: who, when, which design and why; the design is not revised.',
+    ],
+    example: { issue: 'ISS-11', reason: 'It only changed which build the site deploys.' },
+    redFlag:
+      'Writing a revision nobody needed, or removing a correct build link, to clear the count.',
+    family: 'design',
+    audience: ['master', 'run'],
+    scenarios: ['a deploy fix kept the message-list design in product debt: FB-1693'],
+  },
   'POST /api/projects/:id/workflows/:workflow/observations': {
     purpose:
       'Records what the code at a landed commit actually does, step by step, beside the approved design.',

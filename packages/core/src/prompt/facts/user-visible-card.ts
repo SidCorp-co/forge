@@ -14,6 +14,13 @@ export const USER_VISIBLE_CARD = card('PUT /api/issues/:id/user-visible', 'issue
         'the run that builds the change is refused `USER_VISIBLE_BY_BUILDER`, and a box call that names no declared run `USER_VISIBLE_RUN_UNKNOWN`; send `run` naming your own declared run',
       for: ['master', 'run'],
     },
+    {
+      when: 'You are the project master and mark an issue from your box',
+      do: 'On a parked issue (`needs_info`, `on_hold`) send `run: "master"` from your own session. On any other open issue, a draft included, declare a run over it in a role that does not build, name that run as `run` in the call, then close the run.',
+      watch:
+        '`run: "master"` off a parked issue is refused `USER_VISIBLE_RUN_UNKNOWN`. Declare with `forge-runner run declare --project <slug> --issue ISS-n --role reviewer --worktree <tree>`, close with `forge-runner run close <run>`',
+      for: ['master'],
+    },
   ],
   practice: [
     "Mark it only when you lead or review the work, never your own build: whether a requirement is wanted is not the builder's call.",
@@ -24,5 +31,8 @@ export const USER_VISIBLE_CARD = card('PUT /api/issues/:id/user-visible', 'issue
     'A builder marking its own change not user-visible to skip the requirement: refused USER_VISIBLE_BY_BUILDER.',
   family: 'issue-work',
   audience: ['master', 'run'],
-  scenarios: ['a builder marking its own change not user-visible: ISS-1992'],
+  scenarios: [
+    'a builder marking its own change not user-visible: ISS-1992',
+    'a master marking an open issue with no run to name: FB-1664',
+  ],
 });

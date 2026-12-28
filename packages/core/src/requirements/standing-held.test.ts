@@ -90,14 +90,14 @@ describe('an agreed requirement whose issues shipped and whose criteria all pass
   };
   // ISS-1084 (FB-561, agenfold REQ-18): the move into delivery is never asked while its gate
   // would refuse it; the standing names the act that clears the gate instead, at its door
-  const held = (deliveryHold: { questions: number; person: boolean; unchecked: boolean }) =>
+  const held = (h: { questions: number; person: boolean; unchecked: boolean }, lastTry = null) =>
     deriveStanding({
       ...input([issue(1, 'closed', false), issue(2, 'closed', false)]),
       criteria: [bc(1), bc(3), bc(5)],
       issueCriteria: [traced(1, 1, 'pass'), traced(1, 3, 'pass'), traced(2, 5, 'pass')],
       judge: 'independent',
       liveBuild,
-      deliveryHold,
+      deliveryHold: { ...h, lastTry },
     });
 
   it('never asks the move into delivery while a question about it stands open: the master answers it', () => {
@@ -116,6 +116,25 @@ describe('an agreed requirement whose issues shipped and whose criteria all pass
   it("never asks the move while the steward's check is owed: it waits on the steward, naming its runs", () => {
     const s = held({ questions: 0, person: false, unchecked: true });
     expect(s.waitingOn).toMatchObject({ who: 'Steward', act: 'finish its check' });
+    expect(s.waitingOn.rule).toContain('steward-runs?subject=');
+  });
+
+  it('says the last check failed and when the next one starts, due then (ISS-2096 c29, FB-1678)', () => {
+    const lastTry = {
+      state: 'failed' as const,
+      at: '2026-09-27T22:00:00.000Z',
+      why: 'intake_check: the turn did not finish: timeout',
+      retryAt: '2026-09-27T23:00:00.000Z',
+    };
+    const s = held({ questions: 0, person: false, unchecked: true }, lastTry as never);
+    expect(s.waitingOn).toMatchObject({
+      who: 'Steward',
+      act: 'try its check again from 2026-09-27T23:00:00.000Z',
+      dueAt: '2026-09-27T23:00:00.000Z',
+    });
+    expect(s.waitingOn.rule).toContain(
+      'last check ended failed at 2026-09-27T22:00:00.000Z: intake_check: the turn did not finish: timeout',
+    );
     expect(s.waitingOn.rule).toContain('steward-runs?subject=');
   });
 

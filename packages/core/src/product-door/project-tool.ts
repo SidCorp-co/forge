@@ -169,6 +169,14 @@ const CARDS = {
         when: 'a design counts and you do not know why',
         do: 'read its touchedBy: the landed issues that changed it after its last update',
       },
+      {
+        when: 'a design counts but its touching issue changed none of its steps',
+        do: 'clear it by an act the designs group’s clearedBy names, never by a revision nobody needed',
+      },
+      {
+        when: 'an open issue counts that no user sees, and you are the project master',
+        do: 'mark it `userVisible: false` (PUT /api/issues/:id/user-visible): on a parked issue (needs_info or on_hold) send `run: "master"` from your own session; on any other open issue declare a run over it in a role that does not build, name that run as `run`, then close the run',
+      },
     ],
     practice: ['A group’s count is the status figure; more.next reads the rest of a long group.'],
     example: { projectId: '<project uuid>', group: 'issues', limit: 20 },
@@ -176,7 +184,10 @@ const CARDS = {
       'Searching feedback, issues, requirements and designs by hand to guess what the debt counts.',
     family: 'product.status',
     audience: ['person'],
-    scenarios: ['the debt cleared by guessing its items: FB-1651'],
+    scenarios: [
+      'the debt cleared by guessing its items: FB-1651',
+      'the product debt marks of issues not parked, with no run to name: FB-1664',
+    ],
   },
 } satisfies Record<(typeof PROJECT_TOOL_READS)[number], CapabilityCardBody>;
 

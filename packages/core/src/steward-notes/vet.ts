@@ -33,6 +33,9 @@ const shown = (v: unknown) => (v === null ? 'null' : JSON.stringify(v));
 export const claimsOfStanding = (s: ItemStanding): StewardClaims =>
   claimsOf(basisFieldsOf({ ...s, waitingOn: s.waitingOn }));
 
+const awaitedVersion = (c: StewardCite, s: ItemStanding) =>
+  c.kind === 'release' && s.waitingOn.ref !== null && c.ref === s.waitingOn.ref;
+
 /**
  * The refusals a write earns against `standing`, empty where it passes; `unknown` are the cites no
  * record of the project answers. Steps run in order and the first that refuses answers.
@@ -54,8 +57,9 @@ export function vetNote(
       : [],
   );
   if (broken.length > 0) return broken;
-  if (unknown.length > 0) {
-    return unknown.map((c) => ({
+  const unheld = unknown.filter((c) => !awaitedVersion(c, standing));
+  if (unheld.length > 0) {
+    return unheld.map((c) => ({
       code: 'STEWARD_NOTE_CITE_UNKNOWN',
       path: `/cites/${write.cites.indexOf(c)}`,
       detail: `${c.kind} ${c.ref} names no record of this project.`,

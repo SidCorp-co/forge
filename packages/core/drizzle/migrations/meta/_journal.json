@@ -5482,6 +5482,20 @@
       "when": 1859155200000,
       "tag": "0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read",
       "breakpoints": true
+    },
+    {
+      "idx": 871,
+      "version": "7",
+      "when": 1859328000000,
+      "tag": "0884_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged",
+      "breakpoints": true
+    },
+    {
+      "idx": 872,
+      "version": "7",
+      "when": 1859414400000,
+      "tag": "0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked",
+      "breakpoints": true
     }
   ]
 }
