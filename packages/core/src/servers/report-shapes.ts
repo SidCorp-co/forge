@@ -12,9 +12,10 @@
 import { isServerDeployTag, isServerSecretReference } from '@forge/contracts/servers';
 import { scrubLogText } from '@forge/observability';
 import { IMAGE_KEYS, IMAGE_MAP_KEYS, isImageIdentity } from './image-identity.js';
-import { argvFault, isProseWord, NOTE_MAX } from './order-shapes.js';
+import { argvFault } from './order-argv.js';
 import { envValueType, isPath, isSecretNamed } from './order-values.js';
 import { outputRuleOf } from './output-mask.js';
+import { isProseWord, NOTE_MAX } from './prose-words.js';
 
 export { isSecretNamed };
 
@@ -244,7 +245,8 @@ function secretAssignment(line: string): boolean {
   return false;
 }
 
-const logValueHoldsSecret = (value: string): boolean =>
+/** Whether a value read as a log line looks like it holds a credential: the rule exec output and an exec argv share. */
+export const logValueHoldsSecret = (value: string): boolean =>
   outputRuleOf(value) !== null || secretAssignment(value) || proseCredential(value);
 
 function jsonLogLine(line: string, ctx: ReportContext): string | null {
@@ -348,6 +350,12 @@ function isDeployTagValue(key: string, value: unknown): value is string {
 /** The keys an argument vector rides in; one the order door's client rows pass is a typed shape, shown whole. */
 const ARGV_KEYS: ReadonlySet<string> = new Set(['argv', 'command', 'args']);
 
+/** An exec order's argv is admitted by no client list (ISS-2338): the approver and the history read it whole unless a word looks like a credential. */
+const execArgvShown = (argv: unknown[], ctx: ReportContext): boolean =>
+  ctx.field === 'params' &&
+  ctx.action === 'exec' &&
+  argv.every((w) => typeof w === 'string' && !logValueHoldsSecret(w));
+
 function reportedImage(value: unknown, ctx: ReportContext, depth: number): unknown {
   if (typeof value !== 'string') return withheldObject(value, ctx, depth);
   return isImageIdentity(value) ? value : withheldMark(ctx, 'not an image reference');
@@ -378,7 +386,7 @@ export function withheldObject<T>(value: T, ctx: ReportContext, depth = 0): T {
     if (
       ARGV_KEYS.has(key) &&
       Array.isArray(inner) &&
-      argvFault('report', `/${key}`, inner, 'set_command') === null
+      (argvFault('report', `/${key}`, inner, 'set_command') === null || execArgvShown(inner, ctx))
     ) {
       out[shown] = inner;
       continue;

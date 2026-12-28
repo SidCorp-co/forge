@@ -7,9 +7,11 @@
 //            version tag, an image reference, ...). Restart, scale, deploy and every other
 //            structured action carry no free text: an unknown field is refused whatever its name.
 //   env      a `set_env` value is one of ENV_VALUE_TYPES; anything else is an unknown shape.
-//   argv     a `set_command` / `exec` / session-line argv names a client and the flags that client
-//            may carry (CLIENT_ROWS); an unlisted client, subcommand, flag or value is refused and
-//            the refusal offers the human-read route.
+//   argv     a `set_command` / session-line argv names a client and the flags that client may
+//            carry (CLIENT_ROWS); an unlisted client, subcommand, flag or value is refused and the
+//            refusal offers the human-read route. An `exec` argv is admitted by no list: it is
+//            refused only for a credential or a denylisted operation, and routed by what it does
+//            (`exec-argv.ts`, ISS-2338).
 //   prose    a note is a reason: words, up to NOTE_MAX characters; a value shape is refused with
 //            "write a reason, not a value".
 //
@@ -24,7 +26,9 @@ import { SERVER_DATA_READ_LIMITS, SERVER_DATA_READS } from '@forge/contracts/ser
 import { isServerDeployTag, type ServerKind } from '@forge/contracts/servers';
 import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
+import { execArgvFault } from './exec-argv.js';
 import { argvFault } from './order-argv.js';
+import { isProseWord, NOTE_MAX } from './prose-words.js';
 import {
   ENV_KEY,
   ENV_LEGAL,
@@ -38,6 +42,7 @@ import {
 } from './order-values.js';
 
 export { argvFault, CLIENT_ROWS, lineShapeFault } from './order-argv.js';
+export { isProseWord, NOTE_MAX } from './prose-words.js';
 export {
   ENV_VALUE_TYPES,
   envValueType,
@@ -46,8 +51,6 @@ export {
   isPlainUrl,
   keyShown,
 } from './order-values.js';
-
-export const NOTE_MAX = 200;
 
 // ---- Parameters per (kind, action) -------------------------------------------------------------
 
@@ -85,7 +88,7 @@ const FIELD_LEGAL: Record<FieldType, string> = {
   image: 'an image reference with a version tag or a sha256 digest',
   env: `an object of up to 50 NAME: value pairs; each value one of ${ENV_LEGAL}`,
   unset: 'a list of up to 50 different variable names',
-  argv: 'a list of up to 40 words: a listed client, its listed flags and typed values',
+  argv: 'a list of up to 40 words: for set_command a listed client, its listed flags and typed values; for exec any command with no credential in it',
   dataRead: SERVER_DATA_READS.join(', '),
   site: `a site's id, or for site_status part of its name: letters, digits, spaces and . _ ' & - (up to ${SERVER_DATA_READ_LIMITS.site})`,
   alertState: 'open or all',
@@ -238,7 +241,9 @@ export function orderParamsFault(
         : type === 'unset'
           ? unsetFault(at, where, value)
           : type === 'argv'
-            ? argvFault(at, where, value, action === 'exec' ? 'exec' : 'set_command')
+            ? action === 'exec'
+              ? execArgvFault(at, where, value)
+              : argvFault(at, where, value, 'set_command')
             : FIELD_TEST[type](value)
               ? null
               : refuse(where, `${at}: ${key} is not a legal value. ${key}: ${FIELD_LEGAL[type]}`);
@@ -326,20 +331,6 @@ function unsetFault(at: string, where: string, value: unknown): Refusal | null {
   return ok ? null : refuse(where, `${at}: unset is ${FIELD_LEGAL.unset}`);
 }
 // ---- Prose: a reason, not a value --------------------------------------------------------------
-
-const PROSE_WORD = /^[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*$/u;
-const IDEOGRAPH = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-// labels a reason may carry: a date, a time, an issue or requirement key, a short number
-const LABEL =
-  /^(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}Z?|[A-Z]{2,6}-\d{1,5}|\d{1,3}|[a-z]{1,4}\d{1,2}[a-z]?)$/;
-
-export function isProseWord(raw: string): boolean {
-  const w = raw.replace(/^[("'“‘]+/, '').replace(/[.,;:!?)"'”’]+$/, '');
-  if (w === '') return true;
-  if (LABEL.test(w)) return true;
-  if (IDEOGRAPH.test(w)) return /^[\p{L}\p{M}]+$/u.test(w);
-  return PROSE_WORD.test(w) && w.length <= 24 && !/\p{Ll}\p{Lu}/u.test(w);
-}
 
 const VERSION = /^v?\d{1,4}(?:\.\d{1,4}){1,3}$/;
 

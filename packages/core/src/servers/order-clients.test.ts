@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/servers/order-shapes.ts
-// ISS-2280: the phone-canonical scripts and the gwork inventory bot refuse by name.
+// ISS-2280: the phone-canonical scripts and the gwork inventory bot refuse by name as a set_command.
+// An exec of the same words is admitted by no list (ISS-2338) and waits for a person when it can write.
 import { describe, expect, it } from 'vitest';
 import { orderParamsFault } from './order-shapes.js';
 
@@ -45,13 +46,11 @@ describe('the phone and gwork client rows', () => {
       ['/usr/local/bin/other', 'version'],
     ];
     for (const argv of bad) {
-      for (const run of [cmd, exec]) {
-        const r = run(argv);
-        expect(r?.code, argv.join(' ')).toBe('SERVER_COMMAND_PARAM_SHAPE');
-      }
+      expect(cmd(argv)?.code, argv.join(' ')).toBe('SERVER_COMMAND_PARAM_SHAPE');
+      expect(exec(argv), argv.join(' ')).toBeNull();
     }
-    expect(exec([BOT, 'delete-all'])?.detail).toContain('subcommand is not listed');
-    expect(exec([...DRY, '--tenant', 'a;b'])?.detail).toContain('--tenant');
+    expect(cmd([BOT, 'delete-all'])?.detail).toContain('subcommand is not listed');
+    expect(cmd([...DRY, '--tenant', 'a;b'])?.detail).toContain('--tenant');
   });
 
   const JOINED = ['node', 'dist/scripts/phone-joined-count.js'];
@@ -78,10 +77,8 @@ describe('the phone and gwork client rows', () => {
       [...JOINED, '--tenant', '$(x)'],
     ];
     for (const argv of bad) {
-      for (const run of [cmd, exec]) {
-        expect(run(argv)?.code, argv.join(' ')).toBe('SERVER_COMMAND_PARAM_SHAPE');
-      }
+      expect(cmd(argv)?.code, argv.join(' ')).toBe('SERVER_COMMAND_PARAM_SHAPE');
     }
-    expect(exec([...JOINED, '--tenant', 'Sid'])?.detail).toContain('--tenant');
+    expect(cmd([...JOINED, '--tenant', 'Sid'])?.detail).toContain('--tenant');
   });
 });

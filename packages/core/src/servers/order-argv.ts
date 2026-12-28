@@ -1,7 +1,9 @@
-// The argv an order may carry: a listed client, its listed flags, typed values (ISS-1889).
-// See order-shapes.ts for the design; a new legitimate command is one row of CLIENT_ROWS.
+// The argv a set_command order or a session line may carry: a listed client, its listed flags, typed
+// values (ISS-1889); a new legitimate command is one row of CLIENT_ROWS. An exec order is admitted by
+// no list: `exec-argv.ts` classifies it (ISS-2338). The denylist is refused by name on every route.
 
 import type { Refusal } from '../lib/refusal.js';
+import { deniedOperation, deniedRefusal } from './exec-denylist.js';
 import { isPath, refuse } from './order-values.js';
 
 const ARGV_LEGAL = 'a list of up to 40 words: a listed client, its listed flags and typed values';
@@ -244,7 +246,7 @@ export const CLIENT_ROWS: readonly ClientRow[] = [
 ];
 
 const HUMAN_ROUTE =
-  'to run a command that is not listed, order it as an exec, which a person reads and approves, or ask for the client or flag to be added as one row of the allowlist';
+  'to run a command that is not listed, order it as an exec, which a person reads and approves when it can write, or ask for the client or flag to be added as one row of the allowlist';
 
 function clientsListed(): string {
   return [...new Set(CLIENT_ROWS.map((r) => r.words.join(' ')))].join(', ');
@@ -303,12 +305,12 @@ function argvProblem(argv: readonly string[]): string | null {
   return null;
 }
 
-/** The refusal for a `set_command` / `exec` / session-line argv that is not a listed client with its listed flags and typed values. */
+/** The refusal for a `set_command` / session-line argv that is denylisted, or not a listed client with its listed flags and typed values. */
 export function argvFault(
   at: string,
   where: string,
   value: unknown,
-  route: 'set_command' | 'exec' | 'line',
+  route: 'set_command' | 'line',
 ): Refusal | null {
   const ok =
     Array.isArray(value) &&
@@ -316,12 +318,14 @@ export function argvFault(
     value.length <= 40 &&
     value.every((w) => typeof w === 'string' && w.length > 0 && w.length <= 500);
   if (!ok) return refuse(where, `${at}: ${where.split('/').pop()} is ${ARGV_LEGAL}`);
+  const denied = deniedOperation(value as string[]);
+  if (denied) return deniedRefusal(at, where, denied);
   const problem = argvProblem(value as string[]);
   if (!problem) return null;
   const offer =
     route === 'set_command'
       ? `Not passed through: ${HUMAN_ROUTE}`
-      : `Not passed through: a person runs what is not listed (ask for a root_session access grant), or the client or flag is added as one allowlist row`;
+      : `Not passed through: order it as an exec command instead (a read-only one runs at once, one that can write waits for a person who sees it), or a person runs it under a root_session access grant`;
   return refuse(
     where,
     `${at}: ${where.split('/').pop()} refused, ${problem}. ${offer}. Nothing of the submitted words is repeated here`,

@@ -183,6 +183,7 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_NO_INFRA_AGENT",
 	"SERVER_COMMAND_PARAM_SECRET",
 	"SERVER_COMMAND_PARAM_SHAPE",
+	"SERVER_COMMAND_ARGV_DENYLISTED",
 	"SERVER_DATA_READ_UNLISTED",
 	"SERVER_COMMAND_VERSION_INVALID",
 	"SERVER_COMMAND_UNKNOWN",
@@ -503,7 +504,7 @@ export const serverCommandRequestSchema = z.strictObject({
 	params: jsonObject.optional(),
 });
 export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
-export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command and exec argv a listed client with its listed flags); no free text }`;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant, except an exec whose argv only reads, which runs at once), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command argv a listed client with its listed flags; exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text }`;
 
 /** `POST .../commands/:command/approve` and `/reject`. */
 export const serverCommandDecisionSchema = z.strictObject({

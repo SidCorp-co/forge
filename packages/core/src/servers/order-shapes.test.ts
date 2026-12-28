@@ -285,7 +285,7 @@ describe('screenText strips every default-ignorable code point, for keys and not
   });
 });
 
-describe('set_command and exec argv match a per-client flag allowlist (criterion 3)', () => {
+describe('a set_command argv matches a per-client flag allowlist (criterion 3)', () => {
   const cmd = (command: unknown) => k8s('set_command', { target: W, command });
   const exec = (command: unknown) => k8s('exec', { target: W, command });
 
@@ -358,28 +358,29 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
     }
   });
 
-  it('admits php artisan migrate --force and still refuses every wider migrate shape by name', () => {
+  it('admits php artisan migrate --force, refuses a wider set_command migrate shape by name, and the denylist on both', () => {
     expect(exec(['php', 'artisan', 'migrate', '--force'])).toBeNull();
     expect(cmd(['php', 'artisan', 'migrate', '--force'])).toBeNull();
-    expect(exec(['php', 'artisan', 'migrate', '--seed', '--force'])?.detail).toContain('--seed');
-    expect(exec(['php', 'artisan', 'migrate', '--path=/tmp/x', '--force'])?.detail).toContain(
+    expect(cmd(['php', 'artisan', 'migrate', '--seed', '--force'])?.detail).toContain('--seed');
+    expect(cmd(['php', 'artisan', 'migrate', '--path=/tmp/x', '--force'])?.detail).toContain(
       '--path',
     );
-    for (const word of [
-      'migrate:fresh',
-      'migrate:reset',
-      'migrate:refresh',
-      'migrate:rollback',
-      'db:wipe',
-      'db:seed',
-    ]) {
-      expect(exec(['php', 'artisan', word, '--force'])?.detail, word).toContain(
+    for (const word of ['migrate:rollback', 'db:seed']) {
+      expect(cmd(['php', 'artisan', word, '--force'])?.detail, word).toContain(
         'subcommand is not listed',
       );
+      expect(exec(['php', 'artisan', word, '--force']), word).toBeNull();
+    }
+    for (const word of ['migrate:fresh', 'migrate:reset', 'migrate:refresh', 'db:wipe']) {
+      for (const run of [cmd, exec]) {
+        const refusal = run(['php', 'artisan', word, '--force']);
+        expect(refusal?.code, word).toBe('SERVER_COMMAND_ARGV_DENYLISTED');
+        expect(refusal?.detail, word).toContain(word);
+      }
     }
   });
 
-  it('refuses an unlisted client, naming the human-read route, and repeats none of the words', () => {
+  it('refuses an unlisted set_command client, naming the human-read route, and repeats none of the words', () => {
     for (const argv of [
       ['mysql', '-uroot', '-pSecret123', 'db'],
       ['sh', '-c', 'PGPASSWORD=Secret123 pg_dump app'],
@@ -395,7 +396,6 @@ describe('set_command and exec argv match a per-client flag allowlist (criterion
       expect(refusal?.detail).toContain('approves');
       expect(refusal?.path).toBe('/params/command');
       expect(JSON.stringify(refusal)).not.toContain('Secret123');
-      expect(k8s('exec', { target: W, command: argv })?.detail).toContain('root_session');
     }
   });
 
