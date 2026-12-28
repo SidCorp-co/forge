@@ -6,7 +6,8 @@
 //   project names no testing environment, a commit where it names one
 //   a skip where the criterion stands on a counted pass at that same build,      VERDICT_SKIP_OVER_PASS
 //   or where its landing earned it (its weighing's basis `landing` or
-//   `delivered`, no `delivery.judgedOn`), at whatever build the skip names
+//   `delivered`, no `delivery.judgedOn`), at whatever build the skip names;
+//   a pass a close wrote (`CLOSE_VERDICT_REASON`) is no judge's and holds no skip
 //
 // The first reads the one rule every count of a release's proof reads, so the door and the release
 // never disagree; a verdict at a landing, before any release ships at its commit, is never asked. The
@@ -22,6 +23,7 @@ import type { Tx } from '../../db/client.js';
 import { criterionVerdicts } from '../../db/schema-issue-criteria.js';
 import { weighingOf } from '../criteria-weighing.js';
 import { criteriaWeighingOf, readProjectDocument, releasesCarryingAt } from '../ports.js';
+import { notCloseVerdictSql } from './close-verdicts.js';
 import { countingOf } from './verdict-counting.js';
 import type { VerdictRefusal } from './verdict-input.js';
 
@@ -114,11 +116,33 @@ async function passAtSameBuild(
       at: criterionVerdicts.createdAt,
     })
     .from(criterionVerdicts)
-    .where(and(eq(criterionVerdicts.criterionId, criterionId), at))
+    .where(
+      and(
+        eq(criterionVerdicts.criterionId, criterionId),
+        at,
+        notCloseVerdictSql(criterionVerdicts.reason),
+      ),
+    )
     .orderBy(desc(criterionVerdicts.createdAt), desc(criterionVerdicts.id));
   const counting = await countingOf(tx, projectId, rows);
   const stands = rows.find((r) => counting.get(r.id)?.notCounted == null);
   return stands?.verdict === 'pass' ? stands : null;
+}
+
+/** Whether any pass on the criterion is a judge's, not one a close wrote. */
+async function judgedPassOn(tx: Tx, criterionId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: criterionVerdicts.id })
+    .from(criterionVerdicts)
+    .where(
+      and(
+        eq(criterionVerdicts.criterionId, criterionId),
+        eq(criterionVerdicts.verdict, 'pass'),
+        notCloseVerdictSql(criterionVerdicts.reason),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 const KEEP = `a skip names only what this judge could not reach: it takes no pass away, so beside this one it would count for nothing. The criterion stays earned; send nothing, or a \`fail\` naming what you saw where it no longer holds. Nothing was written.`;
@@ -145,6 +169,8 @@ export async function skipOverPassFault(
     path: '/verdict',
     detail: `${detail}, and ${KEEP}`,
   });
+  // a machine pass no judge read (a close's, ISS-2093) is what the skip replaces, never a reason to refuse it
+  if (!(await judgedPassOn(tx, args.criterionId))) return null;
   const same = await passAtSameBuild(tx, issue.projectId, args.criterionId, args.identity);
   if (same) {
     return refuse(

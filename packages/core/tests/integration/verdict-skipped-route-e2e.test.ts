@@ -331,6 +331,24 @@ describe('a skip after a pass at the same build (ISS-1355)', () => {
     const elsewhere = { kind: 'commit', sha: '2'.repeat(40) };
     expect((await judge(issueId, 'skipped', 'Not deployed there', elsewhere)).status).toBe(201);
   });
+
+  // proxy ISS-34 (ISS-2093): a close wrote a pass on every criterion with no judge having read one,
+  // and the judge's honest skip at that build was refused as if it took a judge's pass away
+  it('is taken over a pass a close wrote, and a fail after it stands', async () => {
+    const { CLOSE_VERDICT_REASON } = await import('../../src/issues/criteria/close-verdicts.js');
+    const { issueId, req } = await tracedClosedIssue();
+    await db.execute(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, identity_kind, commit_sha, author_user_id, author_agency, created_at)
+      SELECT id, issue_id, 'pass', ${CLOSE_VERDICT_REASON}, 'commit', ${LIVE}, ${ownerId}, 'agent', now() - interval '1 minute'
+        FROM issue_criteria WHERE issue_id = ${issueId} AND n = 1`);
+
+    const skip = await judge(issueId, 'skipped', 'No route this time: the credential lapsed.');
+    expect(skip.status, JSON.stringify(skip.body)).toBe(201);
+    expect((await counted(issueId, req)).latest).toBe('skipped');
+
+    expect((await judge(issueId, 'fail', 'The reminder never shows')).status).toBe(201);
+    expect(await counted(issueId, req)).toMatchObject({ latest: 'fail', bc: 'failing' });
+  });
 });
 
 describe('a skip at a release build after an earned landing pass (ISS-1355)', () => {
