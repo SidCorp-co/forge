@@ -197,7 +197,7 @@ export interface StaleWorkOwed {
 /** A row waiting on a named person nobody asked (REQ-130 BC-8): the rule it names is `person-wait-unasked`. */
 export interface UnaskedWaitOwed {
   /** Its project's gate profile, which decides whether a question to the person is taken (ISS-2283 c119). */
-  profile?: GateProfile;
+  profile?: GateProfile | undefined;
   issueId: string;
   key: string;
   status: string;
