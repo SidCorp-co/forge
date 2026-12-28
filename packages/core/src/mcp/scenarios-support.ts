@@ -230,6 +230,16 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/read: site_status/, /SERVER_DATA_READ_UNLISTED/],
   },
   {
+    name: 'a master asked to re-check a production symptom from inside the app',
+    card: 'POST /api/projects/:id/servers/reads/:name',
+    source:
+      'adminhub-api, 2026-12-24: asked to read the proxy pool and a queue size from Hub prod pods, its master left a probe script for a person to run (REQ-152, ISS-2280)',
+    situation: 'a master needs an artisan or ops read of its own production service',
+    bad: 'it wrote a probe script and handed it to a person',
+    good: 'list the declared reads, POST the one that answers by name, and answer from its scrubbed output',
+    teaches: [/SERVER_READ_UNDECLARED/, /serviceReads/],
+  },
+  {
     name: 'a master tried to scope one machine’s approvals with a permission grant',
     card: 'PATCH /api/projects/:id/servers/:server',
     source: 'ISS-1847, the card’s own red flag (scenario written under the batch gate of ISS-1885)',

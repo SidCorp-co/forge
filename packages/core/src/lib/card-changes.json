@@ -704,6 +704,11 @@
     "on": "2026-12-23",
     "by": "ISS-1847"
   },
+  "POST /api/projects/:id/servers/reads/:name": {
+    "hash": "d2282eb1cbe7e96f",
+    "on": "2026-12-28",
+    "by": "ISS-2280"
+  },
   "POST /api/projects/:id/servers/resolve": {
     "hash": "e9bd5f616522ce13",
     "on": "2026-12-17",

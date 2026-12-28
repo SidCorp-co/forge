@@ -66,6 +66,7 @@ import {
   reportCommand,
 } from './commands.js';
 import { registerDataReadRoutes } from './data-read-routes.js';
+import { registerDeclaredReadRoutes } from './declared-read-routes.js';
 import { grantAuto, grantsOfProject, revokeAuto } from './grants.js';
 import { metricsOfServer } from './metrics.js';
 import { parityOf } from './parity.js';
@@ -97,6 +98,8 @@ const serverParam = zValidator(
   z.object({ id: z.uuid(), server: z.string().trim().min(1).max(200) }),
   invalid('invalid path: /api/projects/<project uuid>/servers/<server name>'),
 );
+
+registerDeclaredReadRoutes(projectServerRoutes);
 
 projectServerRoutes.get(
   '/:id/servers',

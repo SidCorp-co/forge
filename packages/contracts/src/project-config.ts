@@ -192,6 +192,10 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"PROJECT_NOT_ADMINISTERED",
 	"TARGETS_NOT_LISTED",
 	"TIER_LOOSENING_NEEDS_PERSON",
+	/** A declared service read whose argv the exec door does not read as read-only (REQ-152 BC-5). */
+	"SERVICE_READ_WRITES",
+	/** A declared service read naming a machine or service the project does not own, or an argv or target the exec door refuses. */
+	"SERVICE_READ_REFUSED",
 	...REVIEW_RUN_REFUSAL_CODES,
 	...BINDING_TARGET_REFUSAL_CODES,
 	...GATE_PROFILE_REFUSAL_CODES,

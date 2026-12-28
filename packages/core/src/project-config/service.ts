@@ -288,6 +288,11 @@ export async function writeProjectDocument(input: {
         });
       }
       refusals.push(...checkProjectConfig(document, await buildProjectConfigContext(projectId)));
+      if (document.serviceReads?.length) {
+        refusals.push(
+          ...(await projectConfigPorts().serviceReadFaults(projectId, document.serviceReads)),
+        );
+      }
       if (input.agency === 'agent' && current) {
         const held = reread(projectDocumentSchema, current, `project document of ${projectId}`);
         refusals.push(...(await agentDocumentRefusals(projectId, held.document, document)));

@@ -14,6 +14,10 @@ import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { REQUIREMENT_READINESS_GATES } from '@forge/contracts/requirements';
 import { opsProgramSchema, scriptOpsSecretsSchema } from '@forge/contracts/script-sandbox';
 import { securityConfigSchema } from '@forge/contracts/security';
+import {
+  SERVER_DECLARED_READ_LIMITS,
+  serverDeclaredReadSchema,
+} from '@forge/contracts/servers';
 import { stewardPolicySchema } from '@forge/contracts/steward-runtime';
 import { supportApiBindingConfigSchema } from '@forge/contracts/support';
 import { rocketchatBindingTargetShape } from '@forge/contracts/support-channel';
@@ -311,6 +315,12 @@ const projectDocumentObject = z.strictObject({
   agentDeny: agentDenySchema.optional(),
   actingSecrets: actingSecretsSchema.optional(),
   productionRead: productionReadSchema.optional(),
+  /** The app-level reads its master runs by name on its own services (REQ-152); each argv read-only. */
+  serviceReads: z
+    .array(serverDeclaredReadSchema)
+    .max(SERVER_DECLARED_READ_LIMITS.reads)
+    .refine((rs) => new Set(rs.map((r) => r.name)).size === rs.length, 'a read is named once')
+    .optional(),
   security: securityConfigSchema.optional(),
   execution: executionSchema,
 });

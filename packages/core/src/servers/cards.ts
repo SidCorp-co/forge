@@ -81,6 +81,30 @@ export const SERVERS_REST_CARDS = {
     family: 'setup',
     audience: ['master'],
   },
+  'POST /api/projects/:id/servers/reads/:name': {
+    purpose:
+      'Runs an app-level read the project declared for its own service (an artisan or ops read) by name, read-only, answered in the call with the output scrubbed.',
+    situations: [
+      {
+        when: 'a production question needs a look from inside the app (a queue size, a pool check)',
+        do: 'GET /api/projects/:id/servers/reads lists the declared names and what each reads; POST the name with an empty body',
+      },
+      {
+        when: 'the read you need is not declared',
+        do: 'the refusal SERVER_READ_UNDECLARED lists the declared names; a project admin adds one under `serviceReads` in the project document, and an argv that could write is refused there',
+      },
+    ],
+    practice: [
+      'It takes no argument: the argv is the declaration’s, so nothing you send reaches the command.',
+      'Each run is a history row naming the read, who ran it, the service, its outcome and exit code; `cut` names what the output limit left out.',
+    ],
+    example: {},
+    redFlag:
+      'Handing a person a probe script, or ordering an exec, for what a declared read answers.',
+    scenarios: ['a master asked to re-check a production symptom from inside the app'],
+    family: 'setup',
+    audience: ['master'],
+  },
   'POST /api/projects/:id/servers/broker/:app/deploy': {
     purpose:
       'Deploys one app you hold an active app_token grant for, through core: no token, file or port is involved, and no approval waits behind the call.',

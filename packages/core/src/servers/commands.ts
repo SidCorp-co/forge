@@ -195,6 +195,7 @@ export async function orderCommand(
   actor: CommandActor,
   request: ServerCommandRequest,
   now: Date = new Date(),
+  declared: { readName?: string } = {},
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
   const found = await resolveServer(projectId, request.server, request.service);
   if (!found.ok) return found;
@@ -279,6 +280,7 @@ export async function orderCommand(
       actorId: actor.id,
       actorAgency: actor.agency,
       grantId: grant?.id ?? null,
+      readName: declared.readName ?? null,
       decidedAt: route.state === 'approved' ? now : null,
     })
     .returning();

@@ -186,6 +186,8 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_COMMAND_SECRET_UNKNOWN",
 	"SERVER_COMMAND_ARGV_DENYLISTED",
 	"SERVER_DATA_READ_UNLISTED",
+	"SERVER_READ_UNDECLARED",
+	"SERVER_READ_WRITES",
 	"SERVER_COMMAND_VERSION_INVALID",
 	"SERVER_COMMAND_UNKNOWN",
 	"SERVER_COMMAND_NOT_WAITING",
@@ -259,6 +261,7 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_COMMAND_NOT_WAITING: 409,
 	SERVER_COMMAND_NOT_READY: 409,
 	SERVER_COMMAND_SECRET_UNKNOWN: 409,
+	SERVER_READ_UNDECLARED: 404,
 	SERVER_COMMAND_NOT_RUNNING: 409,
 	SERVER_COMMAND_SIGNATURE_MISMATCH: 403,
 	SERVER_COMMAND_GRANT_ENDED: 409,
@@ -1090,4 +1093,66 @@ export type ServerParityResponse = {
 	/** True when every target is carried with no gap: the tool it replaces can be switched off for them. */
 	complete: boolean;
 	targets: ServerParityRow[];
+};
+
+// ---- Declared app-level reads: a fixed read-only argv a project names for its service (REQ-152) ----
+
+/** How much of a declared read's output its record keeps: the command result's own limit. */
+export const SERVER_DECLARED_READ_LIMITS = {
+	reads: 30,
+	outputChars: SERVER_COMMAND_LIMITS.resultChars,
+} as const;
+
+export const SERVER_DECLARED_READ_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+
+/**
+ * One read a project declares in its document's `serviceReads`: a name, the machine and service it
+ * runs on, what it reads in words, and the fixed argv, run as an exec. The argv must be one the exec
+ * door reads as read-only, checked when the document is written.
+ */
+export const serverDeclaredReadSchema = z.strictObject({
+	name: z.string().regex(SERVER_DECLARED_READ_NAME),
+	server: nameField,
+	service: nameField,
+	summary: z.string().trim().min(3).max(200),
+	command: z.array(z.string().min(1).max(500)).min(1).max(40),
+	/** The workload an exec on a k8s or docker machine runs in (`deployment/api`, a container name). */
+	target: z.string().trim().min(1).max(200).optional(),
+	/** The container of a multi-container pod. */
+	container: nameField.optional(),
+});
+export type ServerDeclaredRead = z.infer<typeof serverDeclaredReadSchema>;
+
+/** What a master reads of a declared read: never its argv, so no argument value. */
+export type ServerDeclaredReadView = {
+	name: string;
+	server: string;
+	service: string;
+	summary: string;
+};
+export type ServerDeclaredReadListResponse = {
+	reads: ServerDeclaredReadView[];
+	/** Set when none is declared: how a project declares one. */
+	howToDeclare: string | null;
+};
+
+/** `POST /api/projects/:id/servers/reads/:name`: takes no body. */
+export const serverDeclaredReadRunSchema = z.strictObject({});
+export const SERVER_DECLARED_READ_RUN_SHAPE =
+	"{} (the read is the project's declared one, run as declared; it takes no argument)";
+
+export type ServerDeclaredReadRunResponse = {
+	read: string;
+	commandId: string;
+	server: string;
+	service: string;
+	state: ServerCommandState;
+	exitCode: number | null;
+	/** What it printed, scrubbed of every secret; null while it has not reported. */
+	output: string | null;
+	/** The most characters of output the record keeps. */
+	outputLimit: number;
+	/** What was cut from the output to keep it within the limit; null when nothing was. */
+	cut: string | null;
+	finishedAt: string | null;
 };
