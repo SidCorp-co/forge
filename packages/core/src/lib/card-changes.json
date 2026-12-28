@@ -160,9 +160,9 @@
     "by": "ISS-1251"
   },
   "POST /api/conversations/:id/tree/asks": {
-    "hash": "2597598dc53ad61f",
-    "on": "2026-12-22",
-    "by": "ISS-2051"
+    "hash": "5cd613499d17fe71",
+    "on": "2026-12-28",
+    "by": "ISS-2288"
   },
   "POST /api/conversations/:id/tree/asks/:askId/sent": {
     "hash": "1e9bd040037ddd7c",
@@ -770,9 +770,9 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "74e8edb9348f2e33",
+    "hash": "58a206add88997a1",
     "on": "2026-12-28",
-    "by": "ISS-2282"
+    "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-promises/:promise": {
     "hash": "1594b2d122b8a1b6",
@@ -790,8 +790,8 @@
     "by": "ISS-2095"
   },
   "POST /api/projects/:id/support/master-settles": {
-    "hash": "80d17195859e0075",
-    "on": "2026-12-26",
+    "hash": "c650b628dcb57564",
+    "on": "2026-12-28",
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-tells": {
@@ -2200,9 +2200,9 @@
     "by": "ISS-1536"
   },
   "support.thread": {
-    "hash": "a88959cc349a9f89",
-    "on": "2026-12-05",
-    "by": "ISS-1607"
+    "hash": "47ffd2ed08516cf3",
+    "on": "2026-12-28",
+    "by": "ISS-2288"
   },
   "support.tools": {
     "hash": "337217587a27b9d3",

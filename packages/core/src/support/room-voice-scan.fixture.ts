@@ -256,6 +256,12 @@ export const ALLOWED: readonly Allowed[] = [
       "a person's role in the channel record (owner, team member, user), not a hand-off to anyone",
   },
   {
+    file: 'support/room-cards.ts',
+    phrase: 'a project’s master reads a thread',
+    reason:
+      'the support.thread card names the read a master uses when it describes this door (ISS-2288 c117): teaching for whoever reads the card, never a sentence a room hears',
+  },
+  {
     file: 'support/case-cards.ts',
     reason:
       'teaches the agent the seats of a case, the project’s master among them: the case is internal and the cards hold that the room hears only its outcome, in the agent’s own words, never a round or whose hand did it',
