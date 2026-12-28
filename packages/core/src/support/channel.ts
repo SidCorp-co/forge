@@ -40,15 +40,16 @@ import { postForTopLevel, postInThread, scrubbedForRoom, TOP_LEVEL } from './thr
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 const PHONE_RUN = /\+?\(?\d[\d\s().-]{7,}\d/g;
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const ISO_DATE_TIME = /\b\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z?)?\b/g;
 
 /**
  * What a channel record must never keep (BC-40), named: a secret, an email address, a phone number.
- * Null for text that holds none. An IPv4 address is not a phone number.
+ * Null for text that holds none. An IPv4 address, or an ISO date with or without its time, is not a phone number.
  */
 export function privateDataIn(text: string): string | null {
   if (containsSecret(text)) return 'a secret';
   if (EMAIL.test(text)) return 'an email address';
-  for (const m of text.matchAll(PHONE_RUN)) {
+  for (const m of text.replace(ISO_DATE_TIME, ' ').matchAll(PHONE_RUN)) {
     const run = m[0].trim();
     const digits = run.replace(/\D/g, '').length;
     if (digits >= 9 && digits <= 15 && !IPV4.test(run)) return 'a phone number';
