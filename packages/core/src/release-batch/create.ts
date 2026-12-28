@@ -25,6 +25,7 @@ import { admitRoster } from './blockers.js';
 import { label, mergeOrderOf, openChangeRequestsOf } from './change-request-roster.js';
 import { resolveReleasePlan } from './channel.js';
 import { claimRoster } from './claim-conflicts.js';
+import { cleanupCarriedOf, issuesWaiting } from './cleanup-cut.js';
 import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { assertHeadNotTagged } from './head-already-tagged.js';
@@ -35,7 +36,7 @@ import { RELEASE_BATCH_SKILL, releaseBranches } from './plan.js';
 import type { NamedPromotionRead } from './promotion-named.js';
 import { cutPromotionRelease } from './promotion-release.js';
 import { rereadNamedPromotion } from './promotion-reread.js';
-import { buildReleaseBatchPrompt } from './prompt.js';
+import { buildReleaseBatchPrompt, type CleanupCarried } from './prompt.js';
 import { askProviderLiveGate } from './provider-live.js';
 import { RECORDED_VERIFICATION } from './recorded.js';
 import { blockerRefusal, reasonOf, refuseRelease } from './refuse.js';
@@ -60,6 +61,7 @@ interface CreateReleaseBatchArgs {
   /** The version the release wears, as the agent names it (`v1.15.0` or `1.15.0`); absent, the
    *  version rule decides (ISS-1034). */
   version?: string | undefined;
+  cleanupRun?: string | undefined;
 }
 
 export interface CreateReleaseBatchResult {
@@ -85,11 +87,12 @@ async function admitBatch(
   projectId: string,
   named: string[],
   promotion: NamedPromotionRead | null,
+  cleanup: CleanupCarried | null,
 ) {
-  const admitted = await admitRoster(projectId, named, 'batch', promotion);
+  const admitted = await admitRoster(projectId, named, 'batch', promotion, cleanup !== null);
   // After the report, so every project reason outranks it. An empty gate is already
-  // `RELEASE_ROSTER_EMPTY` there; reaching here, issues are waiting and this call named none.
-  if (admitted.issueIds.length === 0) {
+  // `RELEASE_ROSTER_EMPTY` there unless a cleanup run is named; issues waiting are named (ISS-2334).
+  if (admitted.issueIds.length === 0 && (cleanup === null || (await issuesWaiting(projectId)))) {
     throw refuseRelease(
       'RELEASE_ISSUES_UNNAMED',
       `This call names no issue to release, and issues are waiting at the release gate. Send the ids GET /api/projects/${projectId}/release-batches/roster lists, oldest merge first, at most ${RELEASE_ROSTER_LIMIT} in one release.`,
@@ -255,18 +258,26 @@ export async function createReleaseBatch(
   };
   const { projectId, userId } = args;
 
+  const cleanup = await cleanupCarriedOf(projectId, args);
   const code = await withoutDesignOnly(projectId, args.issueIds);
   // a promotion request the projection lacks is read from the host once before any refusal (ISS-1281)
   const named =
     args.promotion && code.length > 0
       ? await rereadNamedPromotion(projectId, args.promotion.request)
       : null;
-  const { report, issueIds } = await admitBatch(projectId, code, named);
+  const { report, issueIds } = await admitBatch(projectId, code, named, cleanup);
+  const carriedMetadata = cleanup ? { cleanup } : {};
   if (report.declaration?.kind === 'change-requests') {
-    return cutChangeRequestRelease({ ...args, issueIds }, report.declaration.defaultBranch);
+    return cutChangeRequestRelease(
+      { ...args, issueIds },
+      report.declaration.defaultBranch,
+      carriedMetadata,
+    );
   }
   if (report.declaration?.kind === 'promotion') {
-    return cutPromotionRelease({ ...args, issueIds, named }, report.declaration, openClaimedRun);
+    return cutPromotionRelease({ ...args, issueIds, named }, report.declaration, (open) =>
+      openClaimedRun({ ...open, metadata: { ...open.metadata, ...carriedMetadata } }),
+    );
   }
   if (args.changeRequests) {
     throw refuseRelease(
@@ -310,6 +321,7 @@ export async function createReleaseBatch(
       verification: RECORDED_VERIFICATION,
       releaseRunner: { label: plan.releaseRunnerLabel, preferenceMet },
       ...(providerLiveGateOff.length ? { providerLiveGateOff } : {}),
+      ...carriedMetadata,
     },
     naming: args.naming ?? null,
     userId,
@@ -335,6 +347,7 @@ export async function createReleaseBatch(
       title: r.title ?? '(untitled)',
       markedCommit: marked.get(r.id)?.sha ?? null,
     })),
+    cleanup,
   });
 
   const jobId = await enqueueReleaseJob({
@@ -367,6 +380,7 @@ export async function createReleaseBatch(
 async function cutChangeRequestRelease(
   args: CreateReleaseBatchArgs,
   branch: string | null,
+  carriedMetadata: Record<string, unknown>,
 ): Promise<CreateReleaseBatchResult> {
   const { projectId, issueIds, userId } = args;
   const steps = mergeOrderOf(await openChangeRequestsOf(projectId, issueIds), args.changeRequests);
@@ -393,6 +407,7 @@ async function cutChangeRequestRelease(
       verification: 'merged',
       changeRequests: steps,
       alreadyLanded,
+      ...carriedMetadata,
     },
     naming: args.naming ?? null,
     userId,

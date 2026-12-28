@@ -34,7 +34,13 @@ export function nextStepWordsOf(r: ReleaseDetail, t: Copy, date: (iso: string) =
   if ((r.held?.length ?? 0) > 0) return t("releaseFace.next.held");
   const standing = releaseStandingOf(r, t, date);
   if (standing.next) return t("releases.peek.next", { step: standing.next });
-  return r.state === "shipped" ? t("releaseFace.next.none") : standing.status;
+  return r.state === "shipped" ? shippedNextOf(r.criteria, t) : standing.status;
+}
+
+function shippedNextOf(c: ReleaseDetail["criteria"] | undefined, t: Copy): string {
+  if (c && c.open > 0) return t("releaseFace.next.judge", { n: c.open });
+  if (c && c.failing > 0) return t("releaseFace.next.fix", { n: c.failing });
+  return t("releaseFace.next.none");
 }
 
 export function byScreen<T extends { screen?: string | null | undefined }>(changes: readonly T[]): { screen: string | null; changes: T[] }[] {

@@ -345,6 +345,18 @@ export async function fireProjectOf(fireId: string): Promise<string | null> {
   return row?.projectId ?? null;
 }
 
+export async function fireKindOf(
+  fireId: string,
+): Promise<{ projectId: string; kind: string } | null> {
+  const [row] = await db
+    .select({ projectId: scheduleRuns.projectId, kind: schedules.kind })
+    .from(scheduleRuns)
+    .innerJoin(schedules, eq(schedules.id, scheduleRuns.scheduleId))
+    .where(eq(scheduleRuns.id, fireId))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function fireSessionProjectOf(fireId: string): Promise<string | null> {
   const [row] = await db
     .select({ projectId: scheduleRuns.projectId, sessionProjectId: agentSessions.projectId })

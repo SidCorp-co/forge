@@ -1040,6 +1040,20 @@ export interface ReleaseDetail extends ReleaseSummary {
 	head: string | null;
 	/** Its tag on the source host; null until the commit its version names is known, and on a release before releases were tagged. */
 	tag: ReleaseTag | null;
+	cleanup?: ReleaseCleanupCarried | null;
+}
+
+export interface ReleaseCleanupCarried {
+	run: string;
+	branch: string;
+	head: string;
+	landings:
+		| {
+				state: "read";
+				since: string;
+				commits: { sha: string; subject: string }[];
+		  }
+		| { state: "unread"; why: string };
 }
 
 /**
@@ -1164,6 +1178,10 @@ export const RELEASE_REFUSAL_CODES = [
 	...RELEASE_BLOCKER_CODES,
 	...RELEASE_APPROVAL_REFUSAL_CODES,
 	"RELEASE_ISSUES_UNNAMED",
+	"RELEASE_CLEANUP_RUN_UNKNOWN",
+	"RELEASE_CLEANUP_UNREPORTED",
+	"RELEASE_CLEANUP_NOTHING_NEW",
+	"RELEASE_CLEANUP_UNNAMED",
 	"CONTRACT_PROVIDER_NOT_LIVE",
 	"RELEASE_VERDICT_NOT_YOURS",
 	/** Under release mode `none`, a project whose source names no branch for work to land on. */

@@ -1,0 +1,1 @@
+**A cleanup window's landings release with no issue waiting.** A release cut naming the cleanup run (`cleanupRun`) with a name and summary is taken on an empty gate, under the same checks and approval, and its page lists those landings.

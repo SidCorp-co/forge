@@ -126,7 +126,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: `${HOLDER} marks its own landing`,
 	},
 	RELEASE_ROSTER_EMPTY: {
-		way: "land and mark work first; a release carries only issues waiting at awaiting_release with a recorded merge",
+		way: "land and mark work first; a release carries issues waiting at awaiting_release with a recorded merge, or a cleanup run's landings named by `cleanupRun` with `name` and `summary`",
 		opens: "the master that lands the work",
 	},
 	RELEASE_ROSTER_OVERSIZE: {
@@ -208,7 +208,8 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 	},
 	RELEASE_TAG_CONFLICT: {
 		way: "send the commit the tag already stands on if that is the commit the deploy builds, or delete or rename the wrong tag on the source host, then send the same call again; Forge never moves a tag",
-		opens: "the master that deploys; a maintainer of the repository for a tag on the host",
+		opens:
+			"the master that deploys; a maintainer of the repository for a tag on the host",
 	},
 	RELEASE_TAG_NO_SOURCE_HOST: {
 		way: "bind the project's source host (its repository connection) so Forge can read and write tags, then send the same call again",

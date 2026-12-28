@@ -80,6 +80,7 @@ async function resolveRoster(
   gateStatus: IssueStatus,
   issueIds: string[] | undefined,
   out: ReleaseBlocker[],
+  cleanupRun = false,
 ): Promise<RosterRead | undefined> {
   // Sized like the roster; an empty named list falls through to read the gate.
   if (issueIds && issueIds.length > 0) {
@@ -109,7 +110,7 @@ async function resolveRoster(
   );
   if (!rows) return undefined;
   const ids = rows.map((r) => r.id);
-  if (ids.length === 0) {
+  if (ids.length === 0 && !cleanupRun) {
     const nearGate = await countNearGate(projectId, out);
     out.push(
       blocker('RELEASE_ROSTER_EMPTY', nearGate === undefined ? undefined : { nearGate }, 'roster'),
@@ -342,7 +343,9 @@ async function gatedBlockers(
   // r17). A channel read that failed must not outrank a roster reason the batch door reached first,
   // or a reason an operator already knows is buried under an unread check.
   const chRead = attempt('channels', async () => await resolveReleaseChannels(projectId));
-  const foundRead = collected((o) => resolveRoster(projectId, RELEASE_GATE_STATUS, issueIds, o));
+  const foundRead = collected((o) =>
+    resolveRoster(projectId, RELEASE_GATE_STATUS, issueIds, o, options.cleanupRun === true),
+  );
   const [ch, found, claims, owed, ended, pool, rest] = await Promise.all([
     chRead,
     foundRead,
@@ -490,11 +493,17 @@ export async function admitRoster(
   named: string[],
   door: ReleaseDoor,
   promotion: NamedPromotionRead | null = null,
+  cleanupRun = false,
 ) {
   // outside strict a missing note is drafted here, at the act, never refused (REQ-79 r6 BC-16)
   if ((await readGateProfile(projectId)) !== 'strict')
     await draftMissingReleaseNotes(projectId, named);
-  const report = await collectReleaseBlockers(projectId, { issueIds: named, door, promotion });
+  const report = await collectReleaseBlockers(projectId, {
+    issueIds: named,
+    door,
+    promotion,
+    cleanupRun,
+  });
   if (!report.projectExists) throw blockerRefusal('NO_RELEASE_GATE');
   const refusal = releaseBlockedRefusal(report);
   if (refusal) throw refusal;
