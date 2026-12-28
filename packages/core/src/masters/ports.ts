@@ -33,13 +33,17 @@ export interface ReleaseWatched {
   open: boolean;
 }
 
-export type HeldEventKind = 'question' | 'case' | 'variable';
+export type HeldEventKind = 'question' | 'case' | 'variable' | 'merge' | 'branch';
 export type HeldEvents = Record<HeldEventKind, string[]>;
 
 export interface EventWatched {
   what: string;
   state: string;
   open: boolean;
+  /** How the line names it where `what` is only its key (`merge request !351`). */
+  said?: string;
+  /** Why Forge could not read it: no wake comes by itself while this stands. */
+  unread?: string;
 }
 
 export interface UnhandledRoomMessages {
@@ -306,6 +310,8 @@ export interface ReleaseHoldOwed {
   key: string;
   code: string;
   waitingFor: string;
+  /** The master's own decision holding the row (FB-1484): said as held, never counted as owed. */
+  hold?: IssueHold;
 }
 
 export interface DesignApprovalOwed {

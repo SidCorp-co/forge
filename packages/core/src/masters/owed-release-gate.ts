@@ -7,6 +7,9 @@
 import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import { guideCall } from '../guides/index.js';
 import { agrees } from '../lib/plural.js';
+import { WATCHED } from './admissible-line.js';
+import { watchWords } from './hold-watch.js';
+import { holdEnds } from './owed-held.js';
 import {
   type FilingRecordOwed,
   mastersPorts,
@@ -51,8 +54,9 @@ const SHIPPED_IN_OWED = 'RELEASE_SHIPPED_IN_OWED';
 export function releaseHoldsLine(
   holds: ReleaseHoldOwed[],
   ended: ReleaseEndedRunHold[] = [],
+  held: readonly ReleaseHoldOwed[] = [],
 ): string {
-  if (holds.length === 0) return endedRunHoldsLine(ended);
+  if (holds.length === 0) return endedRunHoldsLine(ended) + heldGateLine(held);
   const named = (list: ReleaseHoldOwed[]) =>
     list.map((h) => `${h.key} ${h.issueId}: ${h.code}, waiting for ${h.waitingFor}`).join('; ');
   const shippedIn = holds.filter((h) => h.code === SHIPPED_IN_OWED);
@@ -62,9 +66,20 @@ export function releaseHoldsLine(
     line += ` ${shippedIn.length} issue${agrees(shippedIn.length, ' waits', 's wait')} at the release gate on the record of the release that shipped ${agrees(shippedIn.length, 'it', 'them')}, which you owe (${named(shippedIn)}): read each hold (\`forge-runner api issues/<id>\`, its \`releaseHold\` names the releases and the landing), check with git which shipped release contains the landing, and record it (\`forge-runner api projects/<projectId>/shipped-in-records -X POST -d '{"issueId":"<id>","version":"<the shipped release holding it>","evidence":"<the git command and its answer>"}'\`), which closes the issue into it; send \`"version":null\` where none holds it, and the next release takes it.`;
   }
   if (other.length > 0) {
-    line += ` ${other.length} issue${agrees(other.length, ' waits', 's wait')} at the release gate on a hold whose act is yours (${named(other)}): read each hold (\`forge-runner api issues/<id>\`, its \`releaseHold.reason\` names the act and its door) and take that act, or move the issue out of \`awaiting_release\` if it is not to ship, saying why.`;
+    line += ` ${other.length} issue${agrees(other.length, ' waits', 's wait')} at the release gate on a hold whose act is yours (${named(other)}): read each hold (\`forge-runner api issues/<id>\`, its \`releaseHold.reason\` names the act and its door) and take that act, or move the issue out of \`awaiting_release\` if it is not to ship, saying why; where the act waits on someone else, record why as a decision on the issue (\`forge-runner api issues/<id>/events -X POST\`) with a date to come or a condition naming what it waits on, and the row reads as held here until then.`;
   }
-  return endedRunHoldsLine(ended) + line;
+  return endedRunHoldsLine(ended) + line + heldGateLine(held);
+}
+
+/** FB-1484, FB-1661: a release-gate row the master's own decision holds, with what it waits for; counted as no act. */
+function heldGateLine(held: readonly ReleaseHoldOwed[]): string {
+  if (held.length === 0) return '';
+  const named = held.map((h) => {
+    const hold = h.hold;
+    const words = hold ? [holdEnds(hold), watchWords(hold)].filter(Boolean).join(', ') : '';
+    return `${h.key} ${h.issueId}: ${h.code}, ${words}`;
+  });
+  return ` ${held.length} issue${agrees(held.length, ' waits', 's wait')} at the release gate held by your own decision, so no act is owed on ${agrees(held.length, 'it', 'them')} now (${named.join('; ')}); ${agrees(held.length, 'it is', 'they are')} named here as owed again once the date passes or the decision is settled or withdrawn. ${WATCHED}`;
 }
 
 /**

@@ -3,6 +3,8 @@ import { db } from '../db/client.js';
 import type { EventWatched, HeldEventKind, HeldEvents } from './ports.js';
 
 type Row = { ref: string; state: string; open: boolean };
+type DbKind = Exclude<HeldEventKind, 'merge' | 'branch'>;
+const DB_KINDS: ReadonlySet<HeldEventKind> = new Set(['question', 'case', 'variable']);
 
 const prefixes = (refs: readonly string[]) =>
   sql`ARRAY[${sql.join(
@@ -10,7 +12,7 @@ const prefixes = (refs: readonly string[]) =>
     sql`, `,
   )}]::text[]`;
 
-function readOf(kind: HeldEventKind, projectId: string, refs: readonly string[], now: Date) {
+function readOf(kind: DbKind, projectId: string, refs: readonly string[], now: Date) {
   if (kind === 'question') {
     return sql`SELECT r.ref, q.status AS state, q.status = 'open' AS open
       FROM unnest(${prefixes(refs)}) AS r(ref)
@@ -38,13 +40,15 @@ function readOf(kind: HeldEventKind, projectId: string, refs: readonly string[],
                          WHERE project_id = ${projectId}::uuid AND key = r.ref) v`;
 }
 
-/** The questions, cases and variables a master's holds name, each read as happened or not (FB-1543); an unknown one is left out. */
+/** The questions, cases and variables a master's holds name, each read as happened or not (FB-1543); an unknown one is left out. A merge or branch is the source host's (`execution-ports-held-host.ts`). */
 export async function heldEventsOf(
   projectId: string,
   named: HeldEvents,
   now: Date,
 ): Promise<EventWatched[]> {
-  const kinds = (Object.keys(named) as HeldEventKind[]).filter((k) => named[k].length > 0);
+  const kinds = (Object.keys(named) as HeldEventKind[]).filter(
+    (k): k is DbKind => DB_KINDS.has(k) && named[k].length > 0,
+  );
   const read = await Promise.all(
     kinds.map(async (kind) => {
       const rows = (await db.execute(

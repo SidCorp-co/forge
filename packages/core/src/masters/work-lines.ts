@@ -19,6 +19,7 @@ export const SAID_NOT_COUNTED: ReadonlySet<string> = new Set([
   'personQuestions',
   'requestSlips',
   'ownerWaitsHeld',
+  'releaseHoldsHeld',
 ]);
 
 const OWED_KEYS: OwedKeys = {

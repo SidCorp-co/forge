@@ -200,8 +200,12 @@ describe('FB-1543: a hold names the question, case or variable it waits on, and 
       question: ['583e9932'],
       case: ['cc104a54'],
       variable: ['SID_SSO_CLIENT_ID'],
+      merge: [],
+      branch: [],
     });
-    expect(eventsNamed('the owner answers')).toEqual({ question: [], case: [], variable: [] });
+    expect(eventsNamed('the owner answers')).toEqual({
+      ...{ question: [], case: [], variable: [], merge: [], branch: [] },
+    });
   });
 
   it('while none has happened the master is neither placed nor nudged, and the line says what it waits on', async () => {

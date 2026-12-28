@@ -175,6 +175,8 @@ export interface Owed {
   liveChecksWaiting?: LiveCheckWaiting[];
   /** Release holds on waiting issues whose act is the master's, each named with its command (ISS-888). */
   releaseHolds: ReleaseHoldOwed[];
+  /** The same holds a decision of the master holds (FB-1484): said with the hold, never counted. */
+  releaseHoldsHeld?: ReleaseHoldOwed[];
   /** Ended release runs still claiming gate issues no roster carries, each with its act (ISS-961). */
   endedRunHolds: ReleaseEndedRunHold[];
   /** The project's content language tag, which a release note is written in. */
@@ -216,7 +218,7 @@ export function owedLine(owed: Owed): string {
     wedgedWorkLine(owed.wedgedWork) +
     mergesLine(owed.marks, owed.filings) +
     recordingsLine(owed.recordings) +
-    releaseHoldsLine(owed.releaseHolds, owed.endedRunHolds) +
+    releaseHoldsLine(owed.releaseHolds, owed.endedRunHolds, owed.releaseHoldsHeld) +
     confirmsLine(owed.confirms) +
     requestsLine(owed.requests) +
     carriersLine(owed.carriers) +

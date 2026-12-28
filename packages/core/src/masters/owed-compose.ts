@@ -15,7 +15,7 @@ import { releasesTheMasterNames } from './owed-release-gate.js';
 import { readRoomIncidents } from './owed-room-incidents.js';
 import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
-import { mastersPorts } from './ports.js';
+import { type IssueHold, mastersPorts, type ReleaseHoldOwed } from './ports.js';
 import type { OwedWait } from './verdict.js';
 import { addedSince, issueLine, workLines } from './work-lines.js';
 import { workLinesAt } from './work-lines-seen.js';
@@ -214,12 +214,25 @@ export async function composeOwed(
     stoppedDeploys: p.stoppedDeploys,
     reviews: p.reviews,
     ...p.liveChecks,
-    releaseHolds: p.releaseHolds,
+    ...heldApart(p.releaseHolds, p.standings),
     endedRunHolds: p.endedRunHolds,
     contentLanguage: p.contentLanguage,
   });
   const waits = waitsOf(p.releaseActs, standingDue, p.channel.builderRuns);
   return { admissibleNow, owedNow, mode: p.mode, slots: p.slots, waits };
+}
+
+/** FB-1484: a release-gate row the master's own decision holds is said as held, not owed, until that decision lapses. */
+export function heldApart(
+  holds: readonly ReleaseHoldOwed[],
+  standings: { heldIssues: ReadonlySet<string>; holds: ReadonlyMap<string, IssueHold> },
+): { releaseHolds: ReleaseHoldOwed[]; releaseHoldsHeld: ReleaseHoldOwed[] } {
+  const held = holds.flatMap((h) => {
+    const hold = standings.heldIssues.has(h.issueId) ? standings.holds.get(h.issueId) : undefined;
+    return hold ? [{ ...h, hold }] : [];
+  });
+  const ids = new Set(held.map((h) => h.issueId));
+  return { releaseHolds: holds.filter((h) => !ids.has(h.issueId)), releaseHoldsHeld: held };
 }
 
 export const BUILDER_RUN_ACT = 'work the ecosystem builder run, which names no issue';

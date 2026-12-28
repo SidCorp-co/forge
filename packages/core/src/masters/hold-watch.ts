@@ -19,20 +19,35 @@ export function versionsHeldOn(holds: ReadonlyMap<string, IssueHold>): string[] 
 }
 
 const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){0,3}(?:-[0-9a-f]{12})?';
-const EVENT: Record<HeldEventKind, RegExp> = {
-  question: new RegExp(`\\bquestion\\s+(${ID})\\b`, 'gi'),
-  case: new RegExp(`\\bcase\\s+(${ID})\\b`, 'gi'),
-  variable: /\bvariable\s+([A-Z][A-Z0-9_]+)\b/g,
+const refs = (re: RegExp, ref: (m: RegExpMatchArray) => string) => (c: string) =>
+  [...c.matchAll(re)].map(ref);
+const EVENT: Record<HeldEventKind, (condition: string) => string[]> = {
+  question: refs(new RegExp(`\\bquestion\\s+(${ID})\\b`, 'gi'), (m) => m[1] ?? ''),
+  case: refs(new RegExp(`\\bcase\\s+(${ID})\\b`, 'gi'), (m) => m[1] ?? ''),
+  variable: refs(/\bvariable\s+([A-Z][A-Z0-9_]+)\b/g, (m) => m[1] ?? ''),
+  merge: refs(/\b(?:merge|pull|change)\s+request\s+[!#]?(\d+)\b/gi, (m) => m[1] ?? ''),
+  branch: refs(
+    /(?:\bbranch\s+)?([A-Za-z0-9][\w./-]*)\s+moves\s+from\s+([0-9a-f]{7,40})\b/gi,
+    (m) => `${m[1]}@${(m[2] ?? '').toLowerCase()}`,
+  ),
 };
 const KINDS = Object.keys(EVENT) as HeldEventKind[];
+const noEvents = (): HeldEvents => ({
+  question: [],
+  case: [],
+  variable: [],
+  merge: [],
+  branch: [],
+});
 
 export function eventsNamed(condition: string | null): HeldEvents {
-  const named = (kind: HeldEventKind) =>
-    condition ? [...new Set([...condition.matchAll(EVENT[kind])].map((m) => m[1] ?? ''))] : [];
-  return { question: named('question'), case: named('case'), variable: named('variable') };
+  const all = noEvents();
+  if (!condition) return all;
+  for (const k of KINDS) all[k] = [...new Set(EVENT[k](condition))];
+  return all;
 }
 export function eventsHeldOn(holds: ReadonlyMap<string, IssueHold>): HeldEvents | null {
-  const all: HeldEvents = { question: [], case: [], variable: [] };
+  const all = noEvents();
   for (const h of holds.values()) {
     if (h.until) continue;
     const named = eventsNamed(h.condition);
@@ -64,7 +79,8 @@ export function watchHolds<S extends Held>(
     const others = KINDS.flatMap((k) => named[k].flatMap((ref) => byWhat.get(`${k} ${ref}`) ?? []));
     if (released.length === 0 && others.length === 0) continue;
     const happened =
-      others.some((e) => !e.open) || (released.length > 0 && released.every((r) => !r.open));
+      others.some((e) => !e.open && !e.unread) ||
+      (released.length > 0 && released.every((r) => !r.open));
     if (happened) {
       heldIssues.delete(id);
       holds.delete(id);
@@ -109,11 +125,21 @@ export async function watchedStandings(
   const dated = [...watched.holds.values()].some((h) => h.until);
   return dated ? readHolds(watched, await lastFinishedPassStart(projectId)) : watched;
 }
-export const waitsOnEvent = (a: { hold?: IssueHold }): boolean => (a.hold?.watch?.length ?? 0) > 0;
+export const waitsOnEvent = (a: { hold?: IssueHold }): boolean =>
+  (a.hold?.watch ?? []).some((e) => !e.unread);
 export const heldQuiet = (a: { hold?: IssueHold }): boolean =>
   waitsOnEvent(a) || a.hold?.read === true;
 export function watchWords(h: IssueHold): string | null {
-  if (!h.watch || h.watch.length === 0) return null;
-  const named = h.watch.map((e) => `${e.what} (${e.state})`).join(', ');
-  return `waits on ${named}: you are woken when that changes, not before`;
+  const read = (h.watch ?? []).filter((e) => !e.unread);
+  const unread = (h.watch ?? []).filter((e) => e.unread);
+  const said = [
+    read.length > 0
+      ? `waits on ${read.map((e) => `${e.said ?? e.what} (${e.state})`).join(', ')}: you are woken when that changes, not before`
+      : null,
+    // FB-1661: a wait Forge cannot read is said with why, so the master knows nothing wakes it
+    unread.length > 0
+      ? `Forge cannot read ${unread.map((e) => `${e.said ?? e.what} (${e.unread})`).join(', ')}, so no wake comes by itself: hold it to a date instead`
+      : null,
+  ].filter(Boolean);
+  return said.length > 0 ? said.join('; ') : null;
 }
