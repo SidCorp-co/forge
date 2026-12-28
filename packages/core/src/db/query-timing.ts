@@ -8,6 +8,7 @@ import type postgres from 'postgres';
  */
 export interface QueryTiming {
   queries: number;
+  rows: number;
   dbMs: number;
   inFlight: number;
   openedAt: number;
@@ -65,6 +66,7 @@ const newHttpClock = (): HttpClock => ({ calls: 0, ms: 0, inFlight: 0, openedAt:
 export interface QueryLeg {
   of: QueryTiming;
   queries: number;
+  rows: number;
   startedAt: number;
   endedAt: number;
   /**
@@ -90,6 +92,7 @@ const legs = new AsyncLocalStorage<QueryLeg>();
 
 export const newQueryTiming = (): QueryTiming => ({
   queries: 0,
+  rows: 0,
   dbMs: 0,
   inFlight: 0,
   openedAt: 0,
@@ -133,7 +136,7 @@ export async function withQueryLeg<T>(name: string, fn: () => Promise<T>): Promi
   const now = performance.now();
   let leg = t.legs.get(name);
   if (!leg) {
-    leg = { of: t, queries: 0, startedAt: now, endedAt: now, sent: new Map(), calls: 0 };
+    leg = { of: t, queries: 0, rows: 0, startedAt: now, endedAt: now, sent: new Map(), calls: 0 };
     t.legs.set(name, leg);
   }
   const own = leg;
@@ -304,13 +307,16 @@ function timedUnsafe(unsafe: Unsafe): Unsafe {
         const answered = statementSent(t);
         const sentAt = performance.now();
         const alongside = t.sending - 1;
-        const done = () => {
+        const done = (answer?: unknown) => {
           const ms = performance.now() - sentAt;
           keepSlow(t, { text, leg: leg?.of === t ? leg : undefined, ms, alongside });
+          const rows = Array.isArray(answer) ? answer.length : 0;
+          t.rows += rows;
+          if (leg?.of === t) leg.rows += rows;
           close();
           answered();
         };
-        Promise.prototype.then.call(this, done, done);
+        Promise.prototype.then.call(this, done, () => done());
       }
       return handle.call(this);
     };

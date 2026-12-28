@@ -75,8 +75,8 @@ export async function composeOwed(
     async () => (await ports.masterGate(projectId)).mode === 'enforce',
   );
   const p = await together({
-    admissible: part('admissible', async () =>
-      readAdmissibleIssues({ deviceId, projectId, holdOff: holdOffOf(await standingsRead) }),
+    admissible: part('admissible', () =>
+      readAdmissibleIssues({ deviceId, projectId, holdOff: standingsRead.then(holdOffOf) }),
     ),
     comments: part('comments', () => readOwedComments(projectId)),
     channel: part('channel', () => ports.channelOwed(projectId)),

@@ -191,11 +191,16 @@ export async function readAdmissibleIssues(args: {
   deviceId: string;
   projectId?: string | undefined;
   /** The issues a decision of the master holds: read apart from the limit, every one returned in `held`, uncapped, so none is cut or crowds an unheld row out (ISS-1893, ISS-1890). */
-  holdOff?: HoldOff | undefined;
+  holdOff?: HoldOff | Promise<HoldOff> | undefined;
 }): Promise<{ items: AdmissibleIssue[]; held: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
-  const { admissions, refused } = await readAdmissions(args);
-  const { items } = await admissibleIn(admissions, args.holdOff);
-  const held = args.holdOff ? (await admissibleIn(admissions, args.holdOff, 'held')).items : [];
+  const [{ admissions, refused }, holdOff] = await Promise.all([
+    readAdmissions(args),
+    args.holdOff,
+  ]);
+  const [{ items }, held] = await Promise.all([
+    admissibleIn(admissions, holdOff),
+    holdOff ? admissibleIn(admissions, holdOff, 'held').then((h) => h.items) : [],
+  ]);
   return { items, held, refused };
 }
 

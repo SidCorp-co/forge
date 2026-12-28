@@ -9,6 +9,9 @@
 // @direct-test-of packages/core/src/requirements/list-rows.ts
 // @direct-test-of packages/core/src/release-batch/master-owed-acts.ts
 // @direct-test-of packages/core/src/standing/read.ts
+// @direct-test-of packages/core/src/standing/master-owed.ts
+// @direct-test-of packages/core/src/devices/admissible.ts
+// @direct-test-of packages/core/src/steward-notes/store.ts
 // @direct-test-of packages/core/src/steward/asks.ts
 // @direct-test-of packages/core/src/db/query-timing.ts
 
@@ -21,6 +24,7 @@ import { fingerprintOf, shapeTextOf } from '../../src/db/statement-shapes.js';
 import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { bindTestRunner, createTestDevice, createTestUser } from '../helpers/factories.js';
 import { seedAtScale } from '../helpers/scale-world.js';
+import { statementDepths } from '../helpers/statement-depth.js';
 
 let token: string;
 let projectId: string;
@@ -106,6 +110,8 @@ afterAll(closeWorld);
 
 const OWED_STATEMENTS = 194;
 const LIST_STATEMENTS = 54;
+const OWED_STEPS = 21;
+const OWED_STANDINGS_STEPS = 8;
 
 const LIST =
   'limit=25&offset=0&sort=standing&withAgentSessions=1&withFailureInfo=1&withPipelineHealth=1&withDependencies=1&withBuckets=1&status=needs_info&status=on_hold&status=awaiting_release';
@@ -181,6 +187,27 @@ describe('the board list and the owed read at forge-dev size', () => {
     }
     expect(refused).toBeGreaterThan(0);
     expect(sent).toBeLessThan(60);
+  }, 600_000);
+
+  it('reads what a master owes in a bounded number of steps, the admissions beside the standings and no note in them', async () => {
+    const path = `/api/projects/${projectId}/masters/owed`;
+    await measured(path);
+    const d = await statementDepths(async () => {
+      const res = await app.request(path, { headers: { Authorization: `Bearer ${token}` } });
+      expect(res.status).toBe(200);
+      await res.text();
+    });
+    const standings = d.sent.get('owed-standings') ?? [];
+    const said = `request ${d.request} steps, standings ${d.parts.get('owed-standings')}, admissible ${d.parts.get('owed-admissible')}`;
+    if (process.env.OWED_SCALE_OUT)
+      appendFileSync(process.env.OWED_SCALE_OUT, `## depth: ${said}\n`);
+    expect(d.parts.get('owed-standings'), said).toBeLessThanOrEqual(OWED_STANDINGS_STEPS);
+    expect(d.request, said).toBeLessThanOrEqual(OWED_STEPS);
+    expect(standings.filter((s) => s.text.includes('steward_notes'))).toEqual([]);
+    const admissions = (d.sent.get('owed-admissible') ?? []).find((s) =>
+      /FROM runners r\s+JOIN projects p/.test(s.text),
+    );
+    expect(admissions?.step, said).toBeLessThan(Math.max(...standings.map((s) => s.step)));
   }, 600_000);
 
   it('reads the board list sorted by standing under a status filter in a bounded number of statements', async () => {

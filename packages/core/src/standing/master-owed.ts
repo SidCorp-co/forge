@@ -22,7 +22,7 @@ import { ownMovesOf } from '../feedback/index.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { actChain, innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { heldByDecision } from '../requirements/index.js';
-import { openStandings } from './read.js';
+import { openStandingsUnnoted } from './read.js';
 
 export interface StandingActOwed {
   subject: StandingSubject;
@@ -199,16 +199,23 @@ async function heldIds(
     items.filter((i) => i.waitingOn.says.rule.key === HELD_RULE).map((i) => i.subject.id),
   );
   const holds = new Map<string, IssueHold>();
-  for (const kind of ['issue', 'feedback', 'workflow'] as const) {
-    const ofKind = items.filter((i) => i.subject.kind === kind);
-    const decided = await decisionsOn(
-      kind,
-      ofKind.map((i) => i.subject.id),
-    );
-    if (kind === 'issue') {
-      for (const id of await parksKeptByAnswer(ofKind.map((i) => i.subject.id))) held.add(id);
-    }
-    const ownMoves = await ownMovesFor(kind, decided);
+  const kinds = ['issue', 'feedback', 'workflow'] as const;
+  const issueIds = items.filter((i) => i.subject.kind === 'issue').map((i) => i.subject.id);
+  const [read, parked] = await Promise.all([
+    Promise.all(
+      kinds.map(async (kind) => {
+        const ofKind = items.filter((i) => i.subject.kind === kind);
+        const decided = await decisionsOn(
+          kind,
+          ofKind.map((i) => i.subject.id),
+        );
+        return { kind, ofKind, decided, ownMoves: await ownMovesFor(kind, decided) };
+      }),
+    ),
+    parksKeptByAnswer(issueIds),
+  ]);
+  for (const id of parked) held.add(id);
+  for (const { kind, ofKind, decided, ownMoves } of read) {
     for (const i of ofKind) {
       const all = decided.get(i.subject.id) ?? [];
       const d = all[0] ?? null;
@@ -263,7 +270,7 @@ export interface MasterStandingsOwed {
 
 /** Every open item whose standing waits on the master, with the act it names, as the standing read orders them. */
 export async function masterStandingsOwed(projectId: string): Promise<MasterStandingsOwed> {
-  const waits = (await openStandings(projectId)).filter((i) => waitNamesMaster(i.waitingOn));
+  const waits = (await openStandingsUnnoted(projectId)).filter((i) => waitNamesMaster(i.waitingOn));
   const { held, holds } = await heldIds(waits, new Date());
   const acts = waits
     .filter((i) => counted(i) && !held.has(i.subject.id))

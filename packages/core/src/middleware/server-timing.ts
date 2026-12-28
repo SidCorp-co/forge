@@ -27,7 +27,8 @@ const SHAPES_PER_PART = 3;
 
 const ms = (n: number) => n.toFixed(1);
 
-const queriesOf = (n: number) => `${n} ${n === 1 ? 'query' : 'queries'}`;
+const queriesOf = (n: number, rows = 0) =>
+  `${n} ${n === 1 ? 'query' : 'queries'}${rows > 0 ? `, ${rows} ${rows === 1 ? 'row' : 'rows'}` : ''}`;
 
 const callsOf = (n: number) => `${n} ${n === 1 ? 'call' : 'calls'}`;
 
@@ -54,10 +55,14 @@ function legsOf(timing: QueryTiming): string[] {
   if (timing.legs.size === 0) return [];
   const named = [...timing.legs].map(
     ([name, leg]) =>
-      `${name};dur=${ms(leg.endedAt - leg.startedAt)};desc="${queriesOf(leg.queries)}${leg.calls > 0 ? `, ${callsOf(leg.calls)}` : ''}"`,
+      `${name};dur=${ms(leg.endedAt - leg.startedAt)};desc="${queriesOf(leg.queries, leg.rows)}${leg.calls > 0 ? `, ${callsOf(leg.calls)}` : ''}"`,
   );
   const inLegs = [...timing.legs.values()].reduce((n, leg) => n + leg.queries, 0);
-  return [...named, `unnamed;desc="${queriesOf(timing.queries - inLegs)}"`];
+  const rowsInLegs = [...timing.legs.values()].reduce((n, leg) => n + leg.rows, 0);
+  return [
+    ...named,
+    `unnamed;desc="${queriesOf(timing.queries - inLegs, timing.rows - rowsInLegs)}"`,
+  ];
 }
 
 /**
@@ -70,7 +75,7 @@ export function serverTimingValue(timing: QueryTiming, totalMs: number, refMs?: 
   const db = Math.min(timing.dbMs, totalMs);
   return [
     ...(refMs === undefined ? [] : [`ref;dur=${ms(refMs)};desc="slug and key lookups"`]),
-    `db;dur=${ms(db)};desc="${queriesOf(timing.queries)}"`,
+    `db;dur=${ms(db)};desc="${queriesOf(timing.queries, timing.rows)}"`,
     `app;dur=${ms(totalMs - db)}`,
     `total;dur=${ms(totalMs)}`,
     ...httpLegsOf(timing, performance.now()),
