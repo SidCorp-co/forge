@@ -53,7 +53,7 @@ describe('a wait on the owner past a day, on the master’s pass', () => {
     const before = workLines([], owed, false);
     const ask = { id: 'a1', rid: 'r1', thread: 't1', question: 'a new message?', sinceMs: 60_000 };
     const later = masterWork([], { ...owed, roomAsks: [ask] }, 'direct', FREE, before);
-    expect(later.nudge).toContain('Held on the owner, raised again after a day: 1');
+    expect(later.nudge).toContain('Held on the owner, already asked in his thread: 1');
     expect(later.nudge).toContain('do not ask again');
     expect(later.nudge).not.toContain('Raise each once');
   });

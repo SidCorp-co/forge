@@ -12,6 +12,7 @@ import { openAsksOf } from '../../src/support/owner-answer.js';
 import { surfaceOwnerWaits } from '../../src/support/owner-wait-surface.js';
 import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
 import { sharedThreadOf } from '../../src/support/technical-channel.js';
+import { api } from '../helpers/api.js';
 import { createTestIssue, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
 import { HOUR, reminderWorld } from '../helpers/wait-reminder-world.js';
@@ -219,10 +220,14 @@ describe('ISS-2282 c47: the hand-over says truly whether the owner was asked in 
     );
     expect(await surfaceOwnerWaits(new Date())).toBeGreaterThanOrEqual(1);
     const note = (await handOver('FlexCore client: which tenant'))?.note ?? '';
-    expect(note).toContain(`by message ${ASKED}, and no answer came yet`);
+    expect(note).toContain('He was asked it in this thread already: at ');
+    expect(note).toContain(`by message ${ASKED}`);
     expect(note).toContain('Do not ask him again');
     expect(note).not.toContain('has not been asked here yet');
-    await rows(sql`UPDATE agent_questions SET status = 'void' WHERE id = ${first}::uuid`);
+    const voided = await api(w.owner, 'POST', `/api/questions/${first}/void`, {
+      reason: 'parked again with a new question',
+    });
+    expect(voided.status, JSON.stringify(voided.body)).toBe(200);
     await onIssue('FlexCore client: confirm the tenant before the cut-over?');
     await surfaceOwnerWaits(new Date());
     const again = (await handOver('confirm the tenant before the cut-over'))?.note ?? '';

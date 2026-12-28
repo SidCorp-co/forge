@@ -398,8 +398,8 @@ describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed a
     );
     const recorded = await decide(
       held.id,
-      'the owner was asked in chat',
-      'asked by message Hq3kd8Zr2mPwYx7aB; no answer yet',
+      'hold until the owner approves the deploy',
+      'the owner was asked in chat by message Hq3kd8Zr2mPwYx7aB; no answer yet',
     );
     expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
     expect(await listed(held.id)).toEqual([]);
@@ -409,8 +409,13 @@ describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed a
       createdAt: new Date(),
     });
     expect(
-      (await decide(unfound.id, 'hold', 'held for the owner; asked by message Qq1Qq1Qq1Qq1Qq1Qq'))
-        .status,
+      (
+        await decide(
+          unfound.id,
+          'hold until the owner approves the deploy',
+          'asked in chat by message Qq1Qq1Qq1Qq1Qq1Qq; no answer yet',
+        )
+      ).status,
     ).toBe(201);
     expect(await listed(unfound.id)).toMatchObject([{ stage: 'owner' }]);
   });
