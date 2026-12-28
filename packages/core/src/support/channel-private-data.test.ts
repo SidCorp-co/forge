@@ -15,6 +15,9 @@ describe('privateDataIn: an ISO date and time is no phone number (ISS-2339, FB-1
     'Call +84 912 345 678.',
     'Call 0912.345.678 tomorrow.',
     'Call 0912-345-678 on 2026-12-27.',
+    'Call 0912-34-56-78 tomorrow.',
+    'Call 2026-12-27-89 now.',
+    'Call 0912-12-30 4567 now.',
   ])('still refuses the phone number in %s', (text) => {
     expect(privateDataIn(text)).toBe('a phone number');
   });
