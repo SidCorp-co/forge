@@ -96,9 +96,13 @@ pub(crate) const RUN_HEADER: &str = "x-forge-run";
 /// run this box declared over the checkout `here` stands in. A subagent building a declared run shares
 /// its master's pane, so only its checkout says which run it is; a ledger that cannot be read names
 /// none, and the call goes as the box's.
+///
+/// The pane's own session (`seat` lead) names no run by its checkout: a run declared over the
+/// master's own checkout made every call of the master's read as that run's (FB-1665).
 pub(crate) fn run_of_call(
     headers: &[(String, String)],
     env_run: Option<&str>,
+    seat: Option<&str>,
     here: &Path,
     ledger: impl FnOnce() -> Result<Ledger, String>,
 ) -> Option<String> {
@@ -110,6 +114,9 @@ pub(crate) fn run_of_call(
     }
     if let Some(run) = env_run.map(str::trim).filter(|r| !r.is_empty()) {
         return Some(run.to_string());
+    }
+    if seat == Some(crate::cmd::pane_seat::LEAD) {
+        return None;
     }
     let tree = checkout_of(here)?;
     ledger()
@@ -237,7 +244,7 @@ mod tests {
         const RUN: &str = "53077902-cb16-408f-904c-e0e4b762a1c9";
         let here = root.0.join("run/src");
         let named = |headers: &[(String, String)], env: Option<&str>, at: &Path| {
-            run_of_call(headers, env, at, || Ok(reopen(&root)))
+            run_of_call(headers, env, None, at, || Ok(reopen(&root)))
         };
         assert_eq!(named(&[], None, &here).as_deref(), Some(RUN));
         assert_eq!(named(&[], Some(" r-env "), &here).as_deref(), Some("r-env"));
@@ -246,9 +253,29 @@ mod tests {
         // the master's checkout, a pool job's nested in the run's, and no checkout at all name none
         assert_eq!(named(&[], None, &root.0.join("run/nested")), None);
         assert_eq!(named(&[], None, &root.0), None);
-        assert_eq!(run_of_call(&[], None, &here, || Err("gone".into())), None);
+        assert_eq!(
+            run_of_call(&[], None, None, &here, || Err("gone".into())),
+            None
+        );
         led.end_run(RUN, "master", "landed").unwrap();
         assert_eq!(named(&[], None, &here), None);
+    }
+
+    /// FB-1665 part 2: adminhub-fe's master declared a run over its own checkout, and its pane's
+    /// calls named that run, so core refused it its own doors; the lead's seat names none, and a
+    /// subagent's call there still names the run.
+    #[test]
+    fn the_pane_s_lead_names_no_run_by_its_checkout_and_a_subagent_still_does() {
+        let (root, _led) = box_with_a_run("lead");
+        const RUN: &str = "53077902-cb16-408f-904c-e0e4b762a1c9";
+        let here = root.0.join("run");
+        let named = |env: Option<&str>, seat: Option<&str>| {
+            run_of_call(&[], env, seat, &here, || Ok(reopen(&root)))
+        };
+        assert_eq!(named(None, Some("lead")), None);
+        assert_eq!(named(None, Some("subagent")).as_deref(), Some(RUN));
+        assert_eq!(named(None, None).as_deref(), Some(RUN));
+        assert_eq!(named(Some("r-env"), Some("lead")).as_deref(), Some("r-env"));
     }
 
     #[test]

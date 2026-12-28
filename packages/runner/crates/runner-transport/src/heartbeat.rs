@@ -252,13 +252,16 @@ pub(crate) fn heartbeat_body(
 /// follows read-only beside its own, a sandbox mount like the rest. `confinedRuns` (ISS-2056) is
 /// whether a dispatched run's pane can start in a sandbox; whether this box's policy says it must
 /// (`[runner] confine_runs`) rides beside it as `confineRuns`, and a box where the policy is on and
-/// the capability is not refuses its runs `BOX_CANNOT_CONFINE_RUN`.
+/// the capability is not refuses its runs `BOX_CANNOT_CONFINE_RUN`. `paneSeats` (ISS-2095) is that a
+/// placed pane's Bash calls name their seat (`x-forge-seat`, lead or subagent), so core reads a call
+/// naming none, while runs are open under the master, as no call of the master's own.
 pub(crate) fn capabilities(confine: &runner_platform::confine::Availability) -> serde_json::Value {
     let mut out = serde_json::json!({
         "turnCredential": true,
         "followUpCredential": true,
         "hostCommands": true,
         "opsReads": true,
+        "paneSeats": true,
     });
     let confines = matches!(confine, runner_platform::confine::Availability::Available);
     out["confinedChat"] = confines.into();
@@ -381,6 +384,7 @@ mod tests {
         assert_eq!(caps["supportBuilds"], true, "{caps}");
         assert_eq!(caps["hostCommands"], true, "{caps}");
         assert_eq!(caps["opsReads"], true, "{caps}");
+        assert_eq!(caps["paneSeats"], true, "{caps}");
         let caps = capabilities(&Availability::Unavailable("no bwrap".into()));
         assert_eq!(caps["chatCheckoutModes"], false, "{caps}");
         assert_eq!(caps["ownerCheckouts"], false, "{caps}");

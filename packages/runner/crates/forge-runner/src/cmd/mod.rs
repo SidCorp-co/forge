@@ -18,6 +18,7 @@ pub mod judge_login;
 pub mod login;
 pub mod logs;
 pub mod master;
+mod pane_seat;
 pub mod question;
 pub mod release;
 pub mod run;
