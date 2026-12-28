@@ -58,19 +58,15 @@ interface RecordSent {
   sites?: SiteRecord[] | undefined;
 }
 
-/**
- * One release-record, its answer naming each criterion of an issue it closed that no judge passed
- * (`record-not-judged.ts`, ISS-2093).
- */
+/** One release-record, its answer naming what no judge passed (`record-not-judged.ts`). */
 export async function recordRelease(sent: RecordSent) {
   const recorded = await recordReleaseOf(sent);
   return { ...recorded, notJudged: await notJudgedOf(recorded.closed) };
 }
 
 /**
- * Against a release that shipped and still carries a residue, it closes that residue into it
- * (ISS-928). With no production environment the landing is the delivery, under the agent's version
- * or one Forge cuts; anywhere else a release is the agent's record under the version it shipped
+ * Against a release that shipped with a residue, it closes that residue into it (ISS-928). With no
+ * production the landing is the delivery; else the agent's record under the version it shipped
  * (owner, 2026-11-01), through its promotion where the project declares one.
  */
 async function recordReleaseOf(sent: RecordSent) {

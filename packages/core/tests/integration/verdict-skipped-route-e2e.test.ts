@@ -332,8 +332,6 @@ describe('a skip after a pass at the same build (ISS-1355)', () => {
     expect((await judge(issueId, 'skipped', 'Not deployed there', elsewhere)).status).toBe(201);
   });
 
-  // proxy ISS-34 (ISS-2093): a close wrote a pass on every criterion with no judge having read one,
-  // and the judge's honest skip at that build was refused as if it took a judge's pass away
   it('is taken over a pass a close wrote, and a fail after it stands', async () => {
     const { CLOSE_VERDICT_REASON } = await import('../../src/issues/criteria/close-verdicts.js');
     const { issueId, req } = await tracedClosedIssue();

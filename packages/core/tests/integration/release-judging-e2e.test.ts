@@ -56,7 +56,6 @@ afterAll(async () => {
   await closeWorld();
 });
 
-/** A finish record as a batch's finish leaves it, naming `commit`. */
 const finishedAt = (commit: string) => ({
   requestId: randomUUID(),
   state: 'finished',
@@ -174,8 +173,6 @@ describe('a release is judged once for its whole roster, on its served build', (
     expect([ok.status, (ok.body as Doc).verdicts?.length]).toEqual([201, 4]);
   });
 
-  // proxy v0.7.0 (ISS-2093): refused ROSTER_NOT_RELEASE_HEAD while its page showed head c3ce095, since
-  // a recorded release keeps its head on its ledger and no finish names one
   it('judges a recorded release at the head its page names, a whole commit extending it', async () => {
     const proxy = (await createTestProject(userId)).id;
     await seedProjectDocument(proxy, userId, {

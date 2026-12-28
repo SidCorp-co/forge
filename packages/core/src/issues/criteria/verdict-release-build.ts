@@ -6,8 +6,7 @@
 //   project names no testing environment, a commit where it names one
 //   a skip where the criterion stands on a counted pass at that same build,      VERDICT_SKIP_OVER_PASS
 //   or where its landing earned it (its weighing's basis `landing` or
-//   `delivered`, no `delivery.judgedOn`), at whatever build the skip names;
-//   a pass a close wrote (`CLOSE_VERDICT_REASON`) is no judge's and holds no skip
+//   `delivered`, no `delivery.judgedOn`), at whatever build the skip names
 //
 // The first reads the one rule every count of a release's proof reads, so the door and the release
 // never disagree; a verdict at a landing, before any release ships at its commit, is never asked. The
@@ -129,7 +128,6 @@ async function passAtSameBuild(
   return stands?.verdict === 'pass' ? stands : null;
 }
 
-/** Whether any pass on the criterion is a judge's, not one a close wrote. */
 async function judgedPassOn(tx: Tx, criterionId: string): Promise<boolean> {
   const [row] = await tx
     .select({ id: criterionVerdicts.id })
@@ -169,7 +167,6 @@ export async function skipOverPassFault(
     path: '/verdict',
     detail: `${detail}, and ${KEEP}`,
   });
-  // a machine pass no judge read (a close's, ISS-2093) is what the skip replaces, never a reason to refuse it
   if (!(await judgedPassOn(tx, args.criterionId))) return null;
   const same = await passAtSameBuild(tx, issue.projectId, args.criterionId, args.identity);
   if (same) {

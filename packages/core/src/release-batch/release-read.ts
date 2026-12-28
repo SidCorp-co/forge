@@ -335,7 +335,6 @@ export async function runParts(
   }));
 }
 
-/** The head release run `runId` of `version` shows on its page (`headOf`); null where it names none. */
 export async function releaseHeadOf(
   projectId: string,
   version: string,

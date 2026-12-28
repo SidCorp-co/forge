@@ -6,9 +6,7 @@
  * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
  *   `failed` with the criterion and the way on, while the rest of its roster closes;
  * - a finished batch closes through the same move, and leaves it the same way;
- * - an issue whose criteria are open, passing, or failed before its latest reopen still closes;
- * - a record's close writes no verdict no judge read, and its answer names each criterion of a
- *   closed issue that no judge passed (ISS-2093, FB-1679: proxy v0.7.0 stamped ISS-34 passed).
+ * - an issue open, passing or failed before its reopen closes, with no verdict written (ISS-2093).
  *
  * @direct-test-of packages/core/src/issues/criteria/close-verdicts.ts
  * @direct-test-of packages/core/src/issues/release-close-failing.ts
@@ -177,7 +175,6 @@ describe('a release record writes no verdict no judge read (ISS-2093)', () => {
 
   it('closes an issue with no verdict leaving its criteria unjudged, names them, and takes a skip after', async () => {
     const unjudged = await landed([]);
-    // its one criterion traces a requirement and is live, as proxy ISS-34's were
     await completeIssueReadyRecord(projectId, ownerId, unjudged, seq);
     const partly = await landed(['orders list the store', 'orders sort by store']);
     await judged(partly, 1, 'pass');

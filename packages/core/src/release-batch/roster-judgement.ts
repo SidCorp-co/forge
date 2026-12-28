@@ -94,11 +94,9 @@ export async function judgeRoster(input: RosterJudgementInput) {
     roster?: string[];
     rosterJudgement?: { at: string };
   };
-  // the head its page shows (ISS-2093): a recorded release keeps none on a finish, only on its ledger
   const head = await releaseHeadOf(input.projectId, input.version, run.id);
   const shipped = head?.trim().toLowerCase() ?? '';
   const commit = input.commit.trim().toLowerCase();
-  // a head an agent recorded short is the build a whole commit extending it names
   const extended = WHOLE.test(commit) && sameIdentity(shipped, commit, { abbreviating: true });
   if (shipped === '' || (shipped !== commit && !extended)) {
     throw refuse(
