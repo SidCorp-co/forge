@@ -7,6 +7,7 @@ import { actorFor, can, type ProjectPermission, projectResource } from '../permi
 import { readableConversation, writableConversation } from './access.js';
 import { type ConversationRow, getConversation } from './store.js';
 import { ENDED_STATES } from './tree-rules.js';
+import { channelOf } from './tree-shared.js';
 
 export interface PlacedReach {
   projects: string[];
@@ -83,18 +84,20 @@ export function outsidePlacement(id: string, placed: PlacedReach, what: string):
   );
 }
 
+/** A point of a placed project in this thread or another thread of its chat room, as `tree-service.ts:nodeIn` places on (ISS-2288 c128). */
 export async function nodeOfPlaced(
   conversationId: string,
   node: string,
   placed: PlacedReach,
 ): Promise<boolean> {
+  const room = await channelOf(db, conversationId);
   const [row] = await db
     .select({ id: conversationNodes.id })
     .from(conversationNodes)
     .where(
       and(
         eq(conversationNodes.id, node),
-        eq(conversationNodes.conversationId, conversationId),
+        inArray(conversationNodes.conversationId, [conversationId, ...(room?.siblings ?? [])]),
         inArray(conversationNodes.projectId, placed.projects),
       ),
     )
