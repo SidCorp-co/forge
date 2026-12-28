@@ -59,7 +59,7 @@ async function partSteps(part: string): Promise<number> {
   const d = await statementDepths(async () => {
     const res = await api(w.owner, 'GET', `/api/projects/${w.projectId}/masters/owed`);
     expect(res.status, JSON.stringify(res.body).slice(0, 400)).toBe(200);
-  }, 50);
+  });
   return d.parts.get(part) ?? 0;
 }
 
@@ -69,7 +69,7 @@ async function roomAsksSteps(): Promise<{ steps: number; asks: number }> {
     const res = await api(w.owner, 'GET', `/api/projects/${w.projectId}/masters/owed`);
     expect(res.status, JSON.stringify(res.body).slice(0, 400)).toBe(200);
     asks = JSON.stringify(res.body).split('an ask of the desk').length - 1;
-  }, 50);
+  });
   return { steps: d.parts.get('owed-room-asks') ?? 0, asks };
 }
 
