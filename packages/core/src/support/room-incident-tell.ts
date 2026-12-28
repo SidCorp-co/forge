@@ -48,10 +48,10 @@ async function linkOf(incident: IncidentRow): Promise<string | null> {
   }
 }
 
-const wordCall = (i: IncidentRow) =>
-  `POST /api/projects/${i.projectId}/support/room-incidents/${i.id}/word { word, message }`;
-const stopCall = (i: IncidentRow) =>
-  `POST /api/projects/${i.projectId}/support/room-incidents/${i.id}/stop { message, word? }`;
+const wordCall = (i: IncidentRow, project: string) =>
+  `POST /api/projects/${project}/support/room-incidents/${i.id}/word { word, message }`;
+const stopCall = (i: IncidentRow, project: string) =>
+  `POST /api/projects/${project}/support/room-incidents/${i.id}/stop { message, word? }`;
 
 export async function tellIncident(id: string): Promise<void> {
   const incident = await incidentById(id);
@@ -76,8 +76,9 @@ export async function tellIncident(id: string): Promise<void> {
     await setTold(id, { ownersTold: owners, ...(link ? { threadLink: link } : {}) });
   }
   if (!incident.toldInChatAt) {
+    const told = await noticeProject(incident);
     const reached = await handOwnerNotice({
-      projectId: await noticeProject(incident),
+      projectId: told,
       kind: 'room-incident',
       key: `room-incident:${id}`,
       lines: [
@@ -87,7 +88,7 @@ export async function tellIncident(id: string): Promise<void> {
       ],
       ask:
         signal === ROOM_INCIDENT_CAREFUL
-          ? `Put this to the owner in one message, quoting the person and with the thread's link: the agent is in careful mode in that thread only and is not paused. Say that a stop ('dừng', 'stop') said in that thread by an owner or by the person who complained is what stops it. Their words are kept on it by core: ${stopCall(incident)} to stop it, ${wordCall(incident)} to let it go on, \`message\` the id of their message.` // i18n-allow: the Vietnamese stop word a person says, read by meaning
+          ? `Put this to the owner in one message, quoting the person and with the thread's link: the agent is in careful mode in that thread only and is not paused. Say that a stop ('dừng', 'stop') said in that thread by an owner or by the person who complained is what stops it. Their words are kept on it by core: ${stopCall(incident, told)} to stop it, ${wordCall(incident, told)} to let it go on, \`message\` the id of their message.` // i18n-allow: the Vietnamese stop word a person says, read by meaning
           : "Put this to the owner in one message, quoting the lines and with the thread's link.",
     });
     if (reached) await setTold(id, { toldInChatAt: new Date() });

@@ -1,0 +1,1 @@
+**The master told of a room incident can act on it.** Its stop and word doors take the incident through the told project's own route, and the notice names that route; a third project is refused. (ISS-2288)

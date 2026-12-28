@@ -35,16 +35,23 @@ async function threadReach(roomId: string, thread: string): Promise<string[]> {
     : [];
 }
 
+export async function threadOwnersOf(
+  room: RoomRow,
+  thread: string,
+  reach?: readonly string[],
+): Promise<readonly string[]> {
+  if ((await projectSlugsOfRecordedThreads(room)).has(thread)) {
+    return [await projectOfThread(room, thread)];
+  }
+  return reach ?? (await threadReach(room.id, thread));
+}
+
 export async function noticeProjectOf(
   room: RoomRow,
   thread: string,
   reach?: readonly string[],
 ): Promise<string> {
-  const recorded = (await projectSlugsOfRecordedThreads(room)).has(thread);
-  const owners = recorded
-    ? [await projectOfThread(room, thread)]
-    : (reach ?? (await threadReach(room.id, thread)));
-  for (const projectId of owners) {
+  for (const projectId of await threadOwnersOf(room, thread, reach)) {
     if (projectId === room.projectId) return projectId;
     if (!(await masterAbsence(projectId))) return projectId;
   }

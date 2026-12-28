@@ -4,12 +4,14 @@ import type { RoomIncidentStop, RoomIncidentView } from '@forge/contracts/room-i
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { incidentById, incidentOwnersOf, incidentView, stopThread } from './room-incident-store.js';
+import { incidentOwnersOf, incidentView, stopThread } from './room-incident-store.js';
 import {
   type IncidentOutcome,
+  incidentFor,
   isParty,
   partiesOf,
   refuseIncident,
+  unknownIncident,
   WHO_MAY,
   writerOf,
 } from './room-incident-word.js';
@@ -39,14 +41,8 @@ export async function recordStop(
   input: RoomIncidentStop,
   now: Date = new Date(),
 ): Promise<IncidentOutcome<RoomIncidentView>> {
-  const incident = await incidentById(incidentId);
-  if (!incident || incident.projectId !== projectId) {
-    return refuseIncident(
-      'ROOM_INCIDENT_UNKNOWN',
-      '/incident',
-      `${incidentId} is no room incident of this project; list them with GET /api/projects/${projectId}/support/room-incidents`,
-    );
-  }
+  const incident = await incidentFor(projectId, incidentId);
+  if (!incident) return unknownIncident(projectId, incidentId);
   if (incident.state === 'resumed') {
     return refuseIncident(
       'ROOM_INCIDENT_RESUMED',
@@ -64,7 +60,7 @@ export async function recordStop(
       `core holds no person's chat message ${input.message}: name the id of the message in which they said stop. ${NOTHING}`,
     );
   }
-  const parties = await partiesOf(room, incident, await incidentOwnersOf(projectId));
+  const parties = await partiesOf(room, incident, await incidentOwnersOf(incident.projectId));
   if (!isParty(writer, parties)) {
     return refuseIncident(
       'ROOM_INCIDENT_WORD_NOT_OWNERS',

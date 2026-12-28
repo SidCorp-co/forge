@@ -10,12 +10,15 @@ import { projectDevRoomsOf } from '../../src/integrations/rocketchat/index.js';
 import { handOwnerNotice } from '../../src/support/owner-notice.js';
 import { ownerRoundPort } from '../../src/support/owner-round.js';
 import { workingRoomOf } from '../../src/support/project-thread.js';
+import { incidentOwnersOf } from '../../src/support/room-incident-store.js';
 import { tellIncident } from '../../src/support/room-incident-tell.js';
 import { alarmUnanswered } from '../../src/support/room-unanswered.js';
 import { declareSupportRooms } from '../../src/support/rooms.js';
 import { insertAction, type RoomRow, roomsOfProject } from '../../src/support/store.js';
-import { rows } from '../helpers/factories.js';
+import { api } from '../helpers/api.js';
+import { createTestProject, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
+import { code } from '../helpers/support-channel.js';
 import { supportMaster } from '../helpers/support-master.js';
 
 // @direct-test-of packages/core/src/support/project-thread.ts
@@ -23,6 +26,8 @@ import { supportMaster } from '../helpers/support-master.js';
 // @direct-test-of packages/core/src/support/notice-project.ts
 // @direct-test-of packages/core/src/support/room-unanswered.ts
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
+// @direct-test-of packages/core/src/support/room-incident-word.ts
+// @direct-test-of packages/core/src/support/room-incident-stop.ts
 // @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/binding.ts
 // ISS-2288 (owner 2026-12-28): a project's own dev room, read from its binding, before the shared room.
@@ -119,9 +124,17 @@ describe("the shared room's home project, whose one binding keeps a dev room to 
 
 describe("a notice about another project's thread of the shared room", () => {
   let room: RoomRow | undefined;
+  let toldMaster = '';
+  let thirdMaster = '';
+  let third = '';
   beforeAll(async () => {
     room = (await roomsOfProject(sibling)).find((r) => r.rid === shared);
-    await supportMaster(w.projectId);
+    toldMaster = (await supportMaster(w.projectId)).token;
+    const [home] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
+    );
+    third = (await createTestProject(w.ownerId, { orgId: String(home?.org_id) })).id;
+    thirdMaster = (await supportMaster(third)).token;
   });
   afterAll(() =>
     db.execute(sql`DELETE FROM master_stand_downs WHERE project_id = ${w.projectId}::uuid`),
@@ -176,8 +189,44 @@ describe("a notice about another project's thread of the shared room", () => {
       VALUES (${sibling}::uuid, ${room.id}::uuid, ${sharedBinding}::uuid, ${shared}, ${OWN_THREAD}, 'complaint',
               'iss2288-incident', '[]'::jsonb, 'https://chat.example/thread')
       RETURNING id`);
-    await tellIncident(String(incident?.id));
-    const told = await handed('room-incident', String(incident?.id));
+    const id = String(incident?.id);
+    await tellIncident(id);
+    const told = await handed('room-incident', id);
     expect(told.map((t) => t.about)).toEqual([w.projectId]);
+    const [note] = await rows<{ note: string }>(sql`
+      SELECT input->>'note' AS note FROM support_actions
+       WHERE kind = 'message_in' AND input->'ownerNotice'->>'kind' = 'room-incident' AND input::text LIKE ${`%${id}%`}`);
+    expect(note?.note).toContain(`/api/projects/${w.projectId}/support/room-incidents/${id}/word`);
+  });
+
+  it("planted: the told master records the owner's word on it through its own project, and a third project's master is refused by name", async () => {
+    if (!room) throw new Error('the shared room was not declared for its home project');
+    const [incident] = await rows<{ id: string }>(sql`
+      INSERT INTO support_room_incidents (project_id, room_id, binding_id, rid, thread, signal, subject_key, quotes, thread_link)
+      VALUES (${sibling}::uuid, ${room.id}::uuid, ${sharedBinding}::uuid, ${shared}, ${OWN_THREAD}, 'complaint',
+              'iss2288-word', '[]'::jsonb, 'https://chat.example/thread')
+      RETURNING id`);
+    const id = String(incident?.id);
+    const [owner] = await incidentOwnersOf(sibling);
+    const [conversation] = await rows<{ id: string }>(
+      sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'iss2288-word', 'group') RETURNING id`,
+    );
+    await db.execute(sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_user_id)
+      VALUES (${conversation?.id}::uuid, 1, 'user', 'cho chạy tiếp', 'W-iss2288-owner', ${owner}::uuid)`);
+    const word = (token: string, project: string) =>
+      api(token, 'POST', `/api/projects/${project}/support/room-incidents/${id}/word`, {
+        word: 'cho chạy tiếp',
+        message: 'W-iss2288-owner',
+      });
+    const strayed = await word(thirdMaster, third);
+    expect(code(strayed.body), JSON.stringify(strayed.body)).toBe('ROOM_INCIDENT_UNKNOWN');
+    const fenced = await word(thirdMaster, sibling);
+    expect(fenced.status, JSON.stringify(fenced.body)).toBeGreaterThanOrEqual(400);
+    const ok = await word(toldMaster, w.projectId);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    const [state] = await rows<{ state: string }>(
+      sql`SELECT state FROM support_room_incidents WHERE id = ${id}::uuid`,
+    );
+    expect(state?.state).toBe('resumed');
   });
 });

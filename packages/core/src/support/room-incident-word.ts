@@ -11,6 +11,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { resolveSpeaker } from '../assistant/index.js';
 import { db } from '../db/client.js';
 import { conversationMessages, conversations } from '../db/schema-conversations.js';
+import { threadOwnersOf } from './notice-project.js';
 import {
   type IncidentRow,
   incidentById,
@@ -85,6 +86,25 @@ export async function partiesOf(
   return parties;
 }
 
+export async function incidentFor(
+  projectId: string,
+  incidentId: string,
+): Promise<IncidentRow | null> {
+  const incident = await incidentById(incidentId);
+  if (!incident || incident.projectId === projectId) return incident;
+  const room = await roomById(incident.roomId);
+  return room && (await threadOwnersOf(room, incident.thread)).includes(projectId)
+    ? incident
+    : null;
+}
+
+export const unknownIncident = <T>(projectId: string, incidentId: string): IncidentOutcome<T> =>
+  refuseIncident(
+    'ROOM_INCIDENT_UNKNOWN',
+    '/incident',
+    `${incidentId} is no room incident of this project nor of a thread of this project; list them with GET /api/projects/${projectId}/support/room-incidents`,
+  );
+
 export const isParty = (w: Writer, p: Parties): boolean =>
   (w.userId !== null && p.userIds.has(w.userId)) || (w.key !== null && p.keys.has(w.key));
 
@@ -98,14 +118,8 @@ export async function recordWord(
   input: RoomIncidentWord,
   now: Date = new Date(),
 ): Promise<IncidentOutcome<{ resumed: RoomIncidentView[] }>> {
-  const incident = await incidentById(incidentId);
-  if (!incident || incident.projectId !== projectId) {
-    return refuseIncident(
-      'ROOM_INCIDENT_UNKNOWN',
-      '/incident',
-      `${incidentId} is no room incident of this project; list them with GET /api/projects/${projectId}/support/room-incidents`,
-    );
-  }
+  const incident = await incidentFor(projectId, incidentId);
+  if (!incident) return unknownIncident(projectId, incidentId);
   if (incident.state === 'resumed') {
     return refuseIncident(
       'ROOM_INCIDENT_RESUMED',
@@ -113,7 +127,7 @@ export async function recordWord(
       `the word on incident ${incidentId} was recorded at ${incident.resumedAt?.toISOString()}: posting there stands already`,
     );
   }
-  const owners = await incidentOwnersOf(projectId);
+  const owners = await incidentOwnersOf(incident.projectId);
   const room = await roomById(incident.roomId);
   const parties = await partiesOf(room, incident, owners);
   let by: string | null = caller.userId;
