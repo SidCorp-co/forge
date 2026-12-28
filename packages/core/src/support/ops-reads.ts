@@ -15,12 +15,6 @@ import { listRowsOf } from '../requirements/index.js';
 import { listStoreTracks } from '../store-tracks/index.js';
 import { readersOf } from './grants.js';
 import { assigneesOf } from './ops-assignees.js';
-import {
-  askedRecord,
-  type RecordAsked,
-  UNRECORDED_SAY,
-  USERS_UNRECORDED_SAY,
-} from './release-record-asked.js';
 import { releaseHoldOf, UNSEEN, USERS_UNSEEN, withoutVersions } from './ops-release-holds.js';
 import {
   projectInScope,
@@ -31,6 +25,12 @@ import {
 import type { OpsOutcome } from './ops-types.js';
 import { waitingOf } from './ops-waiting.js';
 import { no } from './outcome.js';
+import {
+  askedRecord,
+  type RecordAsked,
+  UNRECORDED_SAY,
+  USERS_UNRECORDED_SAY,
+} from './release-record-asked.js';
 import { INTERNAL_RECORD, titleWords, withoutReferences } from './room-read-words.js';
 import type { RoomRow } from './store.js';
 import { scrubbedForRoom } from './thread.js';

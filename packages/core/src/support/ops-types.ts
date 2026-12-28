@@ -1,5 +1,4 @@
-// The shape of an operations room's act and of its outcome (REQ-75 BC-20..BC-24), shared by the
-// gate (`ops-acts.ts`), its reads (`ops-reads.ts`) and its writes (`ops-writes.ts`).
+// An operations room's act and outcome (REQ-75 BC-20..BC-24), shared by its gate, reads and writes.
 
 import type { IssueStatus } from '@forge/contracts/issue-machine';
 import type { Refusal } from '@forge/contracts/refusal';

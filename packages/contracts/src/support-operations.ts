@@ -193,7 +193,6 @@ export const operationsIssuesRequestSchema = z.strictObject({
 	status: z.enum(ISSUE_STATUSES).optional(),
 	key: issueKey.optional(),
 });
-/** A reached project's releases and store tracks; `app` or `version` asks whether a record holds it (ISS-2092 c17). */
 export const operationsReleasesRequestSchema = z.strictObject({
 	project: projectRef,
 	...releaseAskedFields,

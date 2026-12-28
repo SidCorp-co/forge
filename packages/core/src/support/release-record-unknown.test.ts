@@ -1,8 +1,7 @@
 // @direct-test-of packages/core/src/support/ops-reads.ts
 // @direct-test-of packages/core/src/support/release-record-asked.ts
-// ISS-2092 c17 (FB-1699): Orvio 1.0.2 went public on Play outside Forge, no release row held it, and a room
-// voice read the missing row as unreleased. A releases read that finds no row for the app or version asked
-// about hands the agent "unknown, no record", never a silence it can read as unreleased.
+// ISS-2092 c17 (FB-1699): Orvio 1.0.2 went public on Play outside Forge with no release row, read as unreleased;
+// a read finding no row for the app or version asked about now hands the agent unknown, never a silence.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomRow } from './store.js';

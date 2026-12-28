@@ -3,11 +3,6 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import type { SupportAction } from './act-cards.js';
 
-/**
- * A store or deploy state no Forge record proves (ISS-2092 c17, FB-1699): Orvio 1.0.2 went public on Play outside
- * Forge, no release row held it, and the room voice read the missing row as unreleased. Served on the system and
- * releases cards, where the agent reads what is live.
- */
 export const UNRECORDED_STATE_SITUATION = {
   when: 'you would say an app, build or deploy is unreleased, not out or not live',
   do: 'say it only from a read of this turn (support.system or support.releases, with { app, version } where one was asked: `asked` says whether a release row or store track holds it); where none does, it is unknown, never unreleased: read it where it lives (the store through the project binding, the served version, or the person who holds it) and name where you read it, by name to the owner and the project’s people, in `why` in a users’ room',

@@ -45,7 +45,6 @@ describe('the store tracks a master and a room agent read (ISS-2341)', () => {
     expect(line).not.toContain('projects/');
   });
 
-  // ISS-2092 c17 (FB-1699): Orvio 1.0.2 was public with no Forge record, and the empty read was taken as unreleased
   it('planted: a project that records no store track reads that a missing record is unknown, never unreleased', () => {
     for (const audience of ['master', 'room'] as const) {
       const text = capabilityIndexText({
@@ -64,6 +63,8 @@ describe('the store tracks a master and a room agent read (ISS-2341)', () => {
   });
 
   it('tells a project with tracks that an app or version not listed is unknown too', () => {
-    expect(storeTracksLine(ORVIO_TRACKS, 'room')).toContain('unlisted is unknown, never unreleased');
+    expect(storeTracksLine(ORVIO_TRACKS, 'room')).toContain(
+      'unlisted is unknown, never unreleased',
+    );
   });
 });

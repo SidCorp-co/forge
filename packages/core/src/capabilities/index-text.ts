@@ -110,8 +110,8 @@ export function storeTrackWords(t: StoreTrackState): string {
   return `${t.app} ${t.store} ${t.track} ${t.version}${build}${rollout} since ${t.since.slice(0, 10)}`;
 }
 
-/** What a state no Forge record proves is said as (ISS-2092 c17, FB-1699): a missing row is no proof of unreleased. */
-export const UNRECORDED_STATE = 'a store or deploy state no record holds is unknown, never unreleased';
+export const UNRECORDED_STATE =
+  'a store or deploy state no record holds is unknown, never unreleased';
 
 export function storeTracksLine(
   tracks: readonly StoreTrackState[],

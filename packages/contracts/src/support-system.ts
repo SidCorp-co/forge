@@ -9,7 +9,6 @@ import { supportProjectSlugSchema, supportThreadIdSchema } from "./support.js";
 /** Work with no progress for this long is a stall the room agent acts on first and reports after (ISS-1516). */
 export const SUPPORT_STALL_MINUTES = 30;
 
-/** An app or version a releases read is asked about: whether a release row or store track holds it (ISS-2092 c17). */
 export const releaseAskedFields = {
 	app: z
 		.string()
