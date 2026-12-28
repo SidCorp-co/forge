@@ -1,21 +1,14 @@
-// A secret this machine already holds (ISS-2321 c13). A set_env value `secret://<name>` names it; the
-// machine's config maps the name to the variable of the root-owned env file that holds the value
-// ("secrets": { "<name>": "<ENV_VAR>" }), so the config still holds names only. The agent writes the
-// value into the variable and scrubs it from everything it reports; a reference it cannot resolve fails
-// the order before anything is written. A project secret (`secret://<scope>/<name>`) arrives handed
-// beside the claim instead (handed-values.mjs), so one still standing here was never handed.
+// A set_env `secret://<name>` is a value the machine's env file holds, mapped by its config's "secrets" (ISS-2321 c13; README).
 
-export const HELD_SECRET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+const HELD_SECRET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 const ENV_NAME = /^[A-Z_][A-Z0-9_]*$/;
 const MACHINE_REF = /^secret:\/\/([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/;
 const PROJECT_REF = /^secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}$/;
-// the scrubber hides what follows a `secret…:` label, so neither a code nor a refusal's words carry one
 const SCHEME = 'secret://';
 const KINDS_WITH_ENV = ['docker', 'k8s', 'coolify'];
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** What is wrong with a machine's "secrets" map, as [where, what], or null; `tokens` are the agent's own token variables. */
 export function heldSecretsFault(raw, where, tokens) {
   if (raw.secrets === undefined) return null;
   const at = `${where}.secrets`;
@@ -33,17 +26,12 @@ export function heldSecretsFault(raw, where, tokens) {
   return null;
 }
 
-/** Every value the machines' "secrets" maps reach in `env`: the agent scrubs each from what it reports. */
 export function heldSecretValues(config, env) {
   return config.projects.flatMap((p) =>
     Object.values(p.servers).flatMap((s) => Object.values(s.secrets ?? {}).map((v) => env[v])),
   ).filter((v) => typeof v === 'string' && v.length > 0);
 }
 
-/**
- * `set` with each `secret://<name>` replaced by the value the machine holds for it, or the refusal that
- * names every reference it cannot resolve and why. A value is never part of the refusal.
- */
 export function resolveHeldSecrets(set, server, env) {
   const unresolved = [];
   const notHanded = [];
