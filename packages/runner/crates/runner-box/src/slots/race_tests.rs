@@ -2,7 +2,8 @@
 //! mark report, and each frame runs on its own task, so the cut can reach the device before or
 //! while the span's stop runs; whichever comes first, the clip is cut from that span's recording.
 //! agent-browser here is a script that numbers its recordings, refuses a stop with none running as
-//! the real one does, and holds a stop while `hold` exists; ffmpeg copies what it was given.
+//! the real one does, holds a stop while `hold` exists and takes 0.3 s over one while `slow` does;
+//! ffmpeg copies what it was given.
 
 use super::tests::{boxes, Said};
 use super::*;
@@ -31,6 +32,7 @@ impl Rig {
         let b = boxes(&root, said.clone());
         let p = |n: &str| root.path().join(n).display().to_string();
         let (log, at, n, on, hold) = (p("ab.log"), p("at"), p("n"), p("on"), p("hold"));
+        let slow = p("slow");
         root.script(
             "tools/agent-browser/0.43.0/node_modules/.bin/agent-browser",
             &format!(
@@ -40,6 +42,7 @@ if [ "$1" = record ] && [ "$2" = start ]; then
 fi
 if [ "$1" = record ] && [ "$2" = stop ]; then
   while [ -e {hold} ]; do sleep 0.05; done
+  if [ -e {slow} ]; then sleep 0.3; fi
   if [ "$(cat {on} 2>/dev/null)" != yes ]; then echo "No recording in progress" >&2; exit 1; fi
   printf recording-%s "$(cat {n})" > "$(cat {at})"; echo no > {on}; exit 0
 fi
@@ -205,6 +208,8 @@ async fn a_cut_that_reaches_the_device_before_the_spans_stop_is_cut_from_that_sp
 #[tokio::test]
 async fn two_spans_in_a_row_each_yield_their_own_clip_cut_as_core_orders_it() {
     let r = Rig::open().await;
+    // a stop that takes as long as a real one, so a cut ordered on the end's report meets it running
+    std::fs::write(r.root.path().join("slow"), b"").unwrap();
     for (n, span) in [SPAN, NEXT].into_iter().enumerate() {
         let from = r.start(span).await;
         let stop = r.spawn("box.span.mark", r.mark(span, "end", "stop"));
