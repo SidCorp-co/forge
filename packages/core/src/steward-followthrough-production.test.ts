@@ -65,18 +65,18 @@ async function briefFor(kind: string): Promise<string> {
 // ISS-2283 c115 (FB-1674): ePOD's follow-through of ISS-552 was told in one brief that the project
 // declares no production environment, so judge nothing, and that its production is deployed outside Forge.
 describe('a release follow-through brief says one thing about production (ISS-2283 c115)', () => {
-  it.each([
-    'named target',
-    'change request',
-  ])('production deployed outside Forge by a %s: judge the owed criteria on the judged build', async (kind) => {
-    const brief = await briefFor(kind);
-    expect(brief).toContain('is deployed outside Forge');
-    expect(brief).not.toMatch(/declares no production environment/);
-    expect(brief).not.toMatch(/Judge nothing and record no verdict/);
-    expect(brief).not.toMatch(/nothing runs/i);
-    expect(brief).toContain('GET /api/issues/<id>/judged-build');
-    expect(brief).toContain('Judge each on the build judged-build names');
-  });
+  it.each(['named target', 'change request'])(
+    'production deployed outside Forge by a %s: judge the owed criteria on the judged build',
+    async (kind) => {
+      const brief = await briefFor(kind);
+      expect(brief).toContain('is deployed outside Forge');
+      expect(brief).not.toMatch(/declares no production environment/);
+      expect(brief).not.toMatch(/Judge nothing and record no verdict/);
+      expect(brief).not.toMatch(/nothing runs/i);
+      expect(brief).toContain('GET /api/issues/<id>/judged-build');
+      expect(brief).toContain('Judge each on the build judged-build names');
+    },
+  );
 
   it('a project that declares no production environment alone is told to judge nothing', async () => {
     const brief = await briefFor('no production');
