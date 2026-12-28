@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/exec-argv.ts
 // @direct-test-of packages/core/src/servers/exec-denylist.ts
+// @direct-test-of packages/core/src/servers/session-lines.ts
 // ISS-2338: each planted exec argv takes its own path through the ledger, read back afterwards.
 
 import { randomUUID } from 'node:crypto';
@@ -11,6 +12,8 @@ import { addProjectMember, createTestProject, createTestUser, rows } from '../he
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const prod = `prod-k8s-${tag}`;
+const dev = `dev-k8s-${tag}`;
+const coolify = `prod-coolify-${tag}`;
 let projectId: string;
 let owner: string;
 let ownerId: string;
@@ -69,15 +72,21 @@ beforeAll(async () => {
   agentId = agentUser.id;
   owner = await userToken(ownerUser.id);
   agent = await patToken(agentUser.id, [projectId]);
-  const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
-    name: prod,
-    approverIds: [ownerId],
-    role: 'api',
-    kind: 'k8s',
-    mode: 'direct_key',
-    environment: 'prod',
-  });
-  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  for (const [name, kind, environment] of [
+    [prod, 'k8s', 'prod'],
+    [dev, 'k8s', 'dev'],
+    [coolify, 'coolify', 'prod'],
+  ]) {
+    const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
+      name,
+      approverIds: [ownerId],
+      role: 'api',
+      kind,
+      ...(kind === 'k8s' ? { mode: 'direct_key' } : {}),
+      environment,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  }
 }, 120_000);
 
 describe('each planted exec argv takes its own path on a prod machine (criterion 5)', () => {
@@ -166,5 +175,81 @@ describe('a denylisted argv never runs, whoever approves (criterion 4)', () => {
     const claim = await api(agent, 'POST', `${base()}/${waiting}/claim`, {});
     expect(JSON.stringify(claim.body)).toContain('SERVER_COMMAND_ARGV_DENYLISTED');
     expect((await history(waiting))?.state).toBe('rejected');
+  });
+});
+
+describe('a set_command and a session line take the same paths, with no client list (criterion 1)', () => {
+  async function session(server: string) {
+    const grants = `/api/projects/${projectId}/servers/access-grants`;
+    const asked = await api(agent, 'POST', grants, {
+      server,
+      kind: 'root_session',
+      scope: { reason: 'run the migration of the catalog' },
+    });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    const grantId = (asked.body.grant as { id: string }).id;
+    expect((await api(owner, 'POST', `${grants}/${grantId}/approve`, {})).status).toBe(200);
+    const opened = await api(agent, 'POST', `/api/projects/${projectId}/servers/sessions`, {
+      grantId,
+    });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    return (opened.body.session as { id: string }).id;
+  }
+  const line = (sessionId: string, l: Record<string, unknown>) =>
+    api(agent, 'POST', `/api/projects/${projectId}/servers/session-lines`, { sessionId, line: l });
+
+  it('a set_command whose argv no list named waits for a person even on dev, showing the exact argv', async () => {
+    const argv = ['php', 'artisan', 'catalog:work', '--queue=catalog'];
+    const res = await api(agent, 'POST', base(), {
+      server: dev,
+      action: 'set_command',
+      params: { target: 'deployment/worker', command: argv },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.command).toMatchObject({
+      state: 'waiting_approval',
+      params: { command: argv },
+    });
+    const leak = await api(agent, 'POST', base(), {
+      server: dev,
+      action: 'set_command',
+      params: { target: 'deployment/worker', command: ['php', 'artisan', 'migrate:fresh'] },
+    });
+    expect(JSON.stringify(leak.body)).toContain('SERVER_COMMAND_ARGV_DENYLISTED');
+  });
+
+  it('a session exec line that can write becomes an exec command waiting for approval; a read-only one runs in the session', async () => {
+    const id = await session(coolify);
+    const argv = ['php', 'artisan', 'catalog:migrate', '--force'];
+    const writes = await line(id, { kind: 'exec', target: 'app', command: argv });
+    expect(writes.status, JSON.stringify(writes.body)).toBe(202);
+    expect(writes.body.command).toMatchObject({
+      action: 'exec',
+      state: 'waiting_approval',
+      params: { command: argv },
+      actor: { id: agentId },
+    });
+    const reads = await line(id, { kind: 'exec', target: 'app', command: ['ls', '-la', '/app'] });
+    expect(reads.status, JSON.stringify(reads.body)).toBe(201);
+    expect(reads.body.line).toMatchObject({ state: 'pending' });
+    const leak = await line(id, {
+      kind: 'exec',
+      target: 'app',
+      command: ['mysql', '-pZq7fakePw41'],
+    });
+    expect(JSON.stringify(leak.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
+    expect(JSON.stringify(leak.body)).not.toContain('Zq7fakePw41');
+  });
+
+  it('a kubectl line runs when it reads and is refused by name, with its approval route, when it writes', async () => {
+    const id = await session(dev);
+    const reads = await line(id, { kind: 'kubectl', argv: ['get', 'pods'] });
+    expect(reads.status, JSON.stringify(reads.body)).toBe(201);
+    const writes = await line(id, {
+      kind: 'kubectl',
+      argv: ['scale', 'deployment/api', '--replicas=0'],
+    });
+    expect(writes.status).toBe(422);
+    expect(JSON.stringify(writes.body)).toContain('SERVER_SESSION_LINE_WRITES');
   });
 });

@@ -215,7 +215,7 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
       line: kubectl(['set', 'env', 'deploy/hub', 'DB_PASSWORD=Secret123']),
     });
     expect(refused.status).toBe(422);
-    expect(JSON.stringify(refused.body)).toContain('SERVER_COMMAND_PARAM_SHAPE');
+    expect(JSON.stringify(refused.body)).toContain('SERVER_COMMAND_PARAM_SECRET');
     expect(JSON.stringify(refused.body)).toContain('session kubectl line');
     expect(JSON.stringify(refused.body)).not.toContain('Secret123');
     const ok = await api(member, 'POST', lines(), {

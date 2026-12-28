@@ -4,13 +4,11 @@
 // case that goes red without it, and every seeded shape has its own test.
 import { describe, expect, it } from 'vitest';
 import {
-  CLIENT_ROWS,
   ENV_VALUE_TYPES,
   envValueType,
   isHostname,
   isImageRef,
   isPlainUrl,
-  lineShapeFault,
   NOTE_MAX,
   orderParamsFault,
   proseFault,
@@ -285,7 +283,7 @@ describe('screenText strips every default-ignorable code point, for keys and not
   });
 });
 
-describe('a set_command argv matches a per-client flag allowlist (criterion 3)', () => {
+describe('set_command and exec admit any argv with no credential in it (ISS-2338)', () => {
   const cmd = (command: unknown) => k8s('set_command', { target: W, command });
   const exec = (command: unknown) => k8s('exec', { target: W, command });
 
@@ -346,93 +344,40 @@ describe('a set_command argv matches a per-client flag allowlist (criterion 3)',
     'kubectl rollout status': ['kubectl', 'rollout', 'status', 'deployment/hub'],
   };
 
-  it('has a passing case for every client row and every row is covered', () => {
-    expect(Object.keys(SEEDED).sort()).toEqual(
-      CLIENT_ROWS.map((r) => r.words.join(' '))
-        .sort()
-        .filter((v, i, a) => a.indexOf(v) === i),
-    );
+  it('admits every argv the retired client rows once listed, as both a set_command and an exec', () => {
     for (const [row, argv] of Object.entries(SEEDED)) {
       expect(cmd(argv), row).toBeNull();
       expect(exec(argv), row).toBeNull();
     }
   });
 
-  it('admits php artisan migrate --force, refuses a wider set_command migrate shape by name, and the denylist on both', () => {
-    expect(exec(['php', 'artisan', 'migrate', '--force'])).toBeNull();
-    expect(cmd(['php', 'artisan', 'migrate', '--force'])).toBeNull();
-    expect(cmd(['php', 'artisan', 'migrate', '--seed', '--force'])?.detail).toContain('--seed');
-    expect(cmd(['php', 'artisan', 'migrate', '--path=/tmp/x', '--force'])?.detail).toContain(
-      '--path',
-    );
-    for (const word of ['migrate:rollback', 'db:seed']) {
-      expect(cmd(['php', 'artisan', word, '--force'])?.detail, word).toContain(
-        'subcommand is not listed',
-      );
-      expect(exec(['php', 'artisan', word, '--force']), word).toBeNull();
+  it('admits a client, flag or value no list ever named, and refuses a credential by name without echoing it', () => {
+    for (const argv of [
+      ['php', 'artisan', 'migrate', '--seed', '--force'],
+      ['php', 'artisan', 'tinker'],
+      ['psql', '-h', 'db', '-c', 'select 1'],
+      ['sudo', 'systemctl', 'restart', 'app'],
+    ]) {
+      expect(cmd(argv), argv.join(' ')).toBeNull();
     }
-    for (const word of ['migrate:fresh', 'migrate:reset', 'migrate:refresh', 'db:wipe']) {
-      for (const run of [cmd, exec]) {
-        const refusal = run(['php', 'artisan', word, '--force']);
-        expect(refusal?.code, word).toBe('SERVER_COMMAND_ARGV_DENYLISTED');
-        expect(refusal?.detail, word).toContain(word);
-      }
-    }
-  });
-
-  it('refuses an unlisted set_command client, naming the human-read route, and repeats none of the words', () => {
     for (const argv of [
       ['mysql', '-uroot', '-pSecret123', 'db'],
       ['sh', '-c', 'PGPASSWORD=Secret123 pg_dump app'],
       ['env', 'PASSWORD=Secret123', 'node', 'server.js'],
-      ['/usr/bin/mysql', '-uroot'],
       ['curl', '-u', 'admin:Secret123', 'https://api.example.com'],
-      ['sudo', 'systemctl', 'restart', 'app'],
+      ['node', 'server.js', '--password=Secret123'],
+      ['redis-cli', '-a', 'Secret123', 'ping'],
     ]) {
       const refusal = cmd(argv);
-      expect(refusal?.code, argv[0]).toBe('SERVER_COMMAND_PARAM_SHAPE');
-      expect(refusal?.detail).toContain('k8s set_command');
-      expect(refusal?.detail).toContain('exec');
-      expect(refusal?.detail).toContain('approves');
-      expect(refusal?.path).toBe('/params/command');
+      expect(refusal?.code, argv[0]).toBe('SERVER_COMMAND_PARAM_SECRET');
+      expect(refusal?.path.startsWith('/params/command/')).toBe(true);
       expect(JSON.stringify(refusal)).not.toContain('Secret123');
     }
   });
 
-  it('refuses an unlisted flag, an unlisted subcommand, a mistyped value and a stray argument', () => {
-    expect(cmd(['node', 'server.js', '--password=Secret123'])?.detail).toContain(
-      'is not listed for node',
-    );
-    expect(cmd(['php', 'artisan', 'tinker'])?.detail).toContain('subcommand is not listed');
-    expect(cmd(['php', 'artisan', 'queue:work', '--tries=lots'])?.detail).toContain('whole number');
-    expect(cmd(['node', 'server.js', 'Zq7fakePw41'])?.detail).toContain('takes no argument');
-    expect(cmd(['psql', '-pSecret123'])?.detail).toContain('is not listed');
-    expect(cmd(['psql', '-h', 'db', '-c', 'select 1'])?.detail).toContain('-c');
-    expect(cmd(['redis-cli', '-a', 'Secret123', 'ping'])?.detail).toContain('is not listed');
-    expect(cmd(['node', 'Zq7fakePw41'])?.detail).toContain('script');
-    const none = cmd(['node', '--password', 'Secret123']);
-    expect(JSON.stringify(none)).not.toContain('Secret123');
-  });
-
-  it('refuses a malformed argv and a flag long enough to be text', () => {
+  it('refuses a malformed argv', () => {
     expect(cmd('node server.js')?.detail).toContain('is a list');
     expect(cmd([])?.code).toBe('SERVER_COMMAND_PARAM_SHAPE');
-    expect(cmd(['node', 'a.js', `--${'x'.repeat(30)}`])?.detail).toContain('<flag>');
-  });
-
-  it('holds a typed session line to the same rows', () => {
-    expect(lineShapeFault({ kind: 'kubectl', argv: ['get', 'pods', '-n', 'hub'] })).toBeNull();
-    expect(lineShapeFault({ kind: 'kubectl', argv: ['kubectl', 'get', 'pods'] })).toBeNull();
-    expect(lineShapeFault({ kind: 'exec', command: ['ls'] })).toBeNull();
-    const refused = lineShapeFault({
-      kind: 'kubectl',
-      argv: ['set', 'env', 'deploy/hub', 'DB_PASSWORD=Secret123'],
-    });
-    expect(refused?.code).toBe('SERVER_COMMAND_PARAM_SHAPE');
-    expect(JSON.stringify(refused)).not.toContain('Secret123');
-    expect(lineShapeFault({ kind: 'exec', command: ['mysql', '-pSecret123'] })?.path).toBe(
-      '/line/command',
-    );
   });
 });
 
