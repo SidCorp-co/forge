@@ -1,0 +1,1 @@
+**A release follow-through brief says one thing about production.** A project whose production is deployed outside Forge, by a named target or through a change request, is told to judge the owed criteria on the build a verdict is judged on, never that it declares no production; a release target Forge cannot read is said with its reason.

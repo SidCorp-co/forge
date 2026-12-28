@@ -205,13 +205,27 @@ async function declarationOf(projectId: string): Promise<ReleaseDeclaration> {
   };
 }
 
+/** What a steward's release follow-through is told of production, read from the one declaration. */
+export type StewardProduction =
+  | { kind: 'running' }
+  | { kind: 'none' }
+  | { kind: 'undeclared'; reason: string };
+
 /**
- * Whether the project has a running build Forge observes: a production environment, bound, that its
- * releases deploy to. A project declaring none — its landing or its change request's merge is the
- * build — has nothing running a steward act could judge (`steward/prompts.ts`).
+ * Production as the steward's follow-through reads it. Only a project that declares no production
+ * environment (its landing, or its change request's merge, is the build) has nothing running to
+ * judge; the verdict door reads it the same way (`judged-build.ts:unobservedBuildOf`).
  */
-export async function runningBuildObserved(projectId: string): Promise<boolean> {
-  return (await resolveReleaseDeclaration(projectId))?.kind === 'gated';
+export function productionForSteward(declared: ReleaseDeclaration | null): StewardProduction {
+  if (!declared) return { kind: 'undeclared', reason: 'the project could not be read' };
+  if (declared.kind === 'undeclared-target') return { kind: 'undeclared', reason: declared.reason };
+  return declared.kind === 'no-release' || declared.kind === 'change-requests'
+    ? { kind: 'none' }
+    : { kind: 'running' };
+}
+
+export async function stewardProductionOf(projectId: string): Promise<StewardProduction> {
+  return productionForSteward(await resolveReleaseDeclaration(projectId));
 }
 
 /**

@@ -63,14 +63,14 @@ export const jobDoneStep = (run: RunRow) =>
  * observes, and the release facts a gateway turn is given too, so a job never restates the project's
  * release otherwise (adminhub-fe ISS-36: a follow-through told nothing judged a runtime nothing runs).
  */
-async function brief(run: RunRow, acts: readonly StewardAct[]): Promise<string> {
-  const [observed, judgedOn, facts] = await Promise.all([
-    stewardPorts().runningBuildObserved(run.projectId),
+export async function stewardJobBrief(run: RunRow, acts: readonly StewardAct[]): Promise<string> {
+  const [production, judgedOn, facts] = await Promise.all([
+    stewardPorts().production(run.projectId),
     stewardPorts().judgedOn(run.projectId),
     run.subjectKind === 'issue' ? stewardPorts().releaseFacts(run.projectId, run.subjectId) : null,
   ]);
   return [
-    ...acts.map((a) => actPrompt(a, observed, judgedOn)),
+    ...acts.map((a) => actPrompt(a, production, judgedOn)),
     actContext(run, 'read by the run', facts),
     `Project id: ${run.projectId}. Steward run: ${run.id}.`,
     jobDoneStep(run),
@@ -129,7 +129,7 @@ export async function enqueueStewardJob(
     createdBy: stewardId,
     type: 'steward',
     skillName: `steward-${acts.join('-')}`,
-    promptString: await brief(run, acts),
+    promptString: await stewardJobBrief(run, acts),
     payloadExtras: {
       stewardRunId: run.id,
       stewardActs: [...acts],
