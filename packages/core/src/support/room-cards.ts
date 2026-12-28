@@ -172,7 +172,10 @@ export const ROOM_ACT_CARDS = {
         do: 'support.thread { thread, room, lines } reads it, `lines` up to 200',
       },
     ],
-    practice: ['Cite an earlier message by its id rather than asking the person to say it again.'],
+    practice: [
+      'Cite an earlier message by its id rather than asking the person to say it again.',
+      'It reads for the room’s own session only: a project’s master reads a thread, one where nothing is owed included, with `GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>`.',
+    ],
     example: { thread: THREAD },
     redFlag: 'Asking a person to say again what the thread already holds.',
     family: 'room.message',

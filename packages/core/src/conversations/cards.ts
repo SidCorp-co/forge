@@ -1,4 +1,5 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { TREE_ASK_OTHER_MATTER } from '@forge/contracts/conversation-tree';
 
 const MESSAGE = '5b8e3d10-4c72-4f9a-b1e6-7a2d9c0f3e44';
 const NODE = '9a4c6e20-1b3d-4d57-8e0f-2c6b8a1d3f55';
@@ -55,7 +56,7 @@ export const CONVERSATION_TREE_REST_CARDS = {
     situations: [
       {
         when: 'you are about to ask a person something, and you have looked up the precedents (`GET …/tree/precedents?kind=…&subject=…&person=…`) and none covers the case and it is not a low-impact reversible one',
-        do: 'reserve the slot with `person`, `subject` and your own wording, send the question, then mark it sent with the transcript message that carried it',
+        do: `reserve the slot with \`person\`, \`subject\` and your own wording, send the question, then mark it sent with the transcript message that carried it. ${TREE_ASK_OTHER_MATTER}`,
       },
       {
         when: 'the person answers or the question is dead',
