@@ -891,6 +891,14 @@ branch is read as a sibling holding every one of its migrations, and every migra
 refused against itself. The floor is re-read after the check's own fetch for the same reason in
 reverse: a cached base branch is a floor the remote has already left behind.
 
+**`Next free:` clears what this machine holds, not only what origin does.** Two builders in local
+trees once took one number while a third tree held higher ones unpushed. The number is above every
+local branch not merged into the base and every `git worktree list` tree's journal as it stands on
+disk, committed or not (`lib/migration-order.mjs:readLocalSet`), and the line names the trees it
+counted and any whose journal would not read. Those trees raise the number and nothing else: an
+unpushed tree is no open branch, so it refuses nobody and the exit is the open set's
+(`scripts/lib/migration-next-free.test.mjs`).
+
 **Exit codes.** 0 applicable · 1 a refusal · 2 could not run. A tree that adds no migration exits 0
 without touching the remote and says so, which is a proposition proved from local data rather than a
 failure to reach anything. A tree that IS the merge target reads the set for the stranded report

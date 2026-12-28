@@ -19,6 +19,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { runsDirectly } from './lib/entrypoint.mjs';
 
 const CARGO_PATH = 'packages/runner/Cargo.toml';
 const TAG_PREFIX = 'runner-v';
@@ -223,7 +224,7 @@ function main() {
   );
 }
 
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (runsDirectly(import.meta.url)) {
   try {
     main();
   } catch (err) {

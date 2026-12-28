@@ -11,7 +11,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { baseRef as resolveBase } from './lib/base-branch.mjs';
 import { gitOut } from './lib/gate.mjs';
-import { checkSet, floorOf, newEntries, readJournal, readOpenSet } from './lib/migration-order.mjs';
+import {
+  checkSet,
+  floorOf,
+  newEntries,
+  readJournal,
+  readLocalSet,
+  readOpenSet,
+} from './lib/migration-order.mjs';
 
 const JOURNAL = 'packages/core/drizzle/migrations/meta/_journal.json';
 const LABEL = 'migration-order';
@@ -170,12 +177,46 @@ if (siblings === null) {
   );
 }
 
+// Unpushed local branches and worktrees raise the next-free number only; the verdict is the open set's.
+const local = readLocalSet({
+  git: (args, input) => {
+    const r = spawnSync('git', args, {
+      cwd: root,
+      ...(input === undefined ? { encoding: 'utf8' } : { input: Buffer.from(input) }),
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    return r.status === 0 ? r.stdout : null;
+  },
+  readFile: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null),
+  journal: JOURNAL,
+  baseRef,
+  base: baseEntries,
+  self: root,
+});
+
 const result = checkSet({
   base: baseEntries,
   baseRef,
   self: { branch, entries: landing },
   siblings,
+  held: local.held,
 });
+
+/** The next-free line, and which local trees it counted beyond the open set. */
+function sayNext(write = say) {
+  write(`  Next free: when ${result.next.when}, index ${result.next.idx}.`);
+  if (local.held.length > 0)
+    write(
+      `  It clears ${local.held.length} local branch(es) or worktree(s) holding migrations origin does not: ` +
+        local.held
+          .slice(0, 5)
+          .map((b) => b.branch)
+          .join('; ') +
+        (local.held.length > 5 ? `; and ${local.held.length - 5} more` : ''),
+    );
+  if (local.unread.length > 0)
+    write(`  Not counted, their journal would not read: ${local.unread.join('; ')}`);
+}
 
 say(`${LABEL}: ${landing.length} migration(s) landing, ${siblings.length} open branch(es) read`);
 say(
@@ -195,7 +236,8 @@ if (result.refusals.length > 0) {
   console.error('');
   console.error(`${LABEL}: ${result.refusals.length} refusal(s) — this set has no merge order.`);
   for (const r of result.refusals) console.error(`\n  [${r.rule}] ${r.message}`);
-  console.error(`\n  The next free number is when ${result.next.when}, index ${result.next.idx}.`);
+  console.error('');
+  sayNext(console.error);
   console.error(
     `  Take it rather than deriving one from ${baseRef} alone: the base is not the set.\n`,
   );
@@ -209,7 +251,7 @@ if (result.betweenSiblings.length > 0) {
   say('  and none is printed below:');
   for (const r of result.betweenSiblings) say(`\n    [${r.rule}] ${r.message}`);
   say('');
-  say(`  Next free: when ${result.next.when}, index ${result.next.idx}.`);
+  sayNext();
   process.exit(0);
 }
 
@@ -227,5 +269,5 @@ if (result.strandedByUs.length > 0) {
   }
 }
 say('');
-say(`  Next free: when ${result.next.when}, index ${result.next.idx}.`);
+sayNext();
 process.exit(0);

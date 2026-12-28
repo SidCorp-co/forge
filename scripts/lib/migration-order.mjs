@@ -139,10 +139,11 @@ export function betweenBranches(self, sibling) {
 
 /**
  * Judge one tree's new migrations against the open set. Siblings at or below the base branch's
- * floor are STRANDED: counted against nobody. `baseRef` names that branch in the refusal.
- * @param {{ base: Entry[], baseRef: string, self: Branch, siblings: Branch[] }} set
+ * floor are STRANDED: counted against nobody. `baseRef` names that branch in the refusal. `held`
+ * (`readLocalSet`) raises `next` alone and never a verdict.
+ * @param {{ base: Entry[], baseRef: string, self: Branch, siblings: Branch[], held?: Branch[] }} set
  */
-export function checkSet({ base, baseRef, self, siblings }) {
+export function checkSet({ base, baseRef, self, siblings, held = [] }) {
   const floor = floorOf(base);
   const stranded = [];
   const live = [];
@@ -153,7 +154,12 @@ export function checkSet({ base, baseRef, self, siblings }) {
     if (above.length > 0) live.push({ branch: sibling.branch, entries: above });
   }
 
-  const everything = [...base, ...self.entries, ...live.flatMap((b) => b.entries)];
+  const everything = [
+    ...base,
+    ...self.entries,
+    ...live.flatMap((b) => b.entries),
+    ...held.flatMap((b) => b.entries),
+  ];
   const next = {
     when: floorOf(everything) + DAY,
     idx: everything.reduce((max, e) => (e.idx > max ? e.idx : max), -1) + 1,
@@ -227,4 +233,93 @@ export function readOpenSet({ git, isAncestor, journal, baseRef, isOurs, parse, 
     if (entries.length > 0) open.push({ branch: ref, entries });
   }
   return { open };
+}
+
+/** The blobs of `--batch` output, by object id: `<oid> blob <size>\n<bytes>\n` each. */
+function blobsOf(out) {
+  const blobs = new Map();
+  let at = 0;
+  while (at < out.length) {
+    const eol = out.indexOf(10, at);
+    if (eol < 0) break;
+    const [oid, type, size] = out.subarray(at, eol).toString('utf8').split(' ');
+    if (type !== 'blob') {
+      at = eol + 1;
+      continue;
+    }
+    const end = eol + 1 + Number(size);
+    blobs.set(oid, out.subarray(eol + 1, end).toString('utf8'));
+    at = end + 1;
+  }
+  return blobs;
+}
+
+/**
+ * Migrations local trees hold above the base that the open set cannot see: each local branch not
+ * merged into `baseRef`, and each worktree's journal as it stands on disk, committed or not (debt
+ * 2b1fc2bb: two local trees took one number while a third held higher ones unpushed). They raise the
+ * next-free number and nothing else: an unpushed tree is no open branch, but a number it holds is not
+ * free. `held` names each tree by branch or path; `unread` names one whose journal would not read.
+ * `git(args, input?)` answers stdout (a Buffer where `input` is given) or null; `readFile` answers
+ * text or null; `self` is this tree's path, already counted.
+ */
+export function readLocalSet({ git, readFile, journal, baseRef, base, self }) {
+  const held = [];
+  const unread = [];
+  const take = (where, text) => {
+    const read = text === null ? { problem: 'unreadable' } : readJournal(text, where);
+    if (read.problem) {
+      unread.push(where);
+      return;
+    }
+    const entries = newEntries(read.doc.entries, base);
+    if (entries.length > 0) held.push({ branch: where, entries });
+  };
+
+  const listed = git([
+    'for-each-ref',
+    `--no-merged=${baseRef}`,
+    '--format=%(refname:short)',
+    'refs/heads',
+  ]);
+  if (listed === null) unread.push('local branches');
+  const names = (listed ?? '').split('\n').filter(Boolean);
+  if (names.length > 0) {
+    // Hundreds of local branches share a few dozen journals: one read per distinct blob.
+    const checked = git(
+      ['cat-file', '--batch-check'],
+      names.map((n) => `${n}:${journal}\n`).join(''),
+    );
+    const oids = checked === null ? null : checked.toString('utf8').split('\n');
+    const byOid = new Map();
+    for (const [i, n] of names.entries()) {
+      const [oid, type] = (oids?.[i] ?? '').split(' ');
+      if (oids === null) unread.push(n);
+      else if (type === 'blob') byOid.set(oid, [...(byOid.get(oid) ?? []), n]);
+    }
+    if (byOid.size > 0) {
+      const out = git(['cat-file', '--batch'], [...byOid.keys()].map((o) => `${o}\n`).join(''));
+      const blobs = out === null ? new Map() : blobsOf(out);
+      for (const [oid, [first, ...more]] of byOid)
+        take(more.length > 0 ? `${first} (+${more.length})` : first, blobs.get(oid) ?? null);
+    }
+  }
+
+  const worktrees = git(['worktree', 'list', '--porcelain']);
+  if (worktrees === null) unread.push('worktrees');
+  for (const block of (worktrees ?? '').split('\n\n')) {
+    const fields = new Map(
+      block
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => [l.split(' ')[0], l.slice(l.indexOf(' ') + 1)]),
+    );
+    const path = fields.get('worktree');
+    if (!path || path === self || fields.has('bare')) continue;
+    const head = fields.get('HEAD');
+    const text =
+      readFile(`${path}/${journal}`) ?? (head ? git(['show', `${head}:${journal}`]) : null);
+    take(path, text);
+  }
+  return { held, unread };
 }
