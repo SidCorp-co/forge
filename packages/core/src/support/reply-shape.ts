@@ -108,26 +108,37 @@ export interface ShapeFinding {
 }
 
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do' }; // i18n-allow: the Vietnamese words of an address, a greeting, a preamble and a reason
+const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà|nhé|nha', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', courtesy: 'xin\\s+chào|chào|kính\\s+gửi|cảm\\s+ơn|cám\\s+ơn|xin\\s+lỗi|chúc|xin\\s+phép', outcome: 'xong|lên|sửa|chạy|lỗi|hỏng|hoàn\\s+thành|phát\\s+hành|khắc\\s+phục', narrate: '(?:em|mình|tôi)\\s+(?:đã\\s+|vừa\\s+)?(?:kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)|về\\s+(?:việc|vấn\\s+đề|câu\\s+hỏi)|theo\\s+yêu\\s+cầu|bối\\s+cảnh', reason: 'vì|để|bởi|do' }; // i18n-allow: the Vietnamese words of an address, a greeting, a courtesy, an outcome, a preamble and a reason
 const GREETING_WORDS = new Set(
-  `hi|hello|hey|thanks|thank|you|dear|good|morning|afternoon|evening|all|team|there|everyone|${VI.greet}|${VI.address}`.split(
+  `hi|hello|hey|thanks|thank|you|dear|good|morning|afternoon|evening|all|team|there|everyone|guys|folks|ok|okay|${VI.greet}|${VI.address}`.split(
     /[|\s]+/u,
   ),
 );
-const GREETS = /^(?:hi|hello|hey|thanks|thank|dear|morning|afternoon|evening|chào|dạ|vâng|ơn|ơi)$/u; // i18n-allow: the Vietnamese words of a greeting
-const NAMED = /^(?:@\S+|\p{Lu}\p{Ll}*)$/u;
+const COURTESY_LEAD = new RegExp(
+  `^(?:(?:${[...GREETING_WORDS].join('|')})\\s+)*(?:hi|hello|hey|dear|good\\s+(?:morning|afternoon|evening|day|night)|(?:many\\s+)?thanks|thank\\s+you|sorry|apologies|hope|happy|have\\s+a|${VI.courtesy})(?![\\p{L}\\p{N}_])`,
+  'iu',
+);
+const OUTCOME_WORD = new RegExp(
+  `(?<![\\p{L}\\p{N}_])(?:fixed|done|live|deployed|merged|shipped|released|ready|resolved|works|working|failed|broken|finished|landed|sent|saved|synced|restored|${VI.outcome})(?![\\p{L}\\p{N}_])`,
+  'iu',
+);
+const PICTOGRAPH =
+  /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\u200D|\uFE0F|:[a-z][a-z0-9_+-]*:/gu;
+const CLAUSE_BREAK = /[,.!?;:…—–]+|\s-\s/u;
+const NAMED = /^\p{Lu}\p{Ll}*$/u;
 
-function greetingOnly(line: string): boolean {
-  const words = line
-    .replace(/[,.!:;…?]+/gu, ' ')
-    .trim()
-    .split(/\s+/u);
+// a clause of address, greeting or filler words alone, or one opening on a courtesy that names no outcome
+function courtesyOnly(clause: string): boolean {
+  const words = clause.trim().split(/\s+/u).filter(Boolean);
   const lower = words.map((w) => w.toLocaleLowerCase('vi'));
-  return (
-    lower.some((w) => GREETS.test(w)) &&
-    words.every((w, i) => GREETING_WORDS.has(lower[i] as string) || (i > 0 && NAMED.test(w)))
-  );
+  const polite = (w: string, i: number) =>
+    GREETING_WORDS.has(lower[i] as string) || w.startsWith('@') || (i > 0 && NAMED.test(w));
+  return words.every(polite) || (COURTESY_LEAD.test(lower.join(' ')) && !OUTCOME_WORD.test(clause));
 }
+
+const greetingOnly = (line: string): boolean =>
+  line.replace(PICTOGRAPH, ' ').split(CLAUSE_BREAK).every(courtesyOnly);
+
 const PREAMBLE = new RegExp(
   `^(?:(?:i|we)(?:\\s+have|['’]ve)?\\s+(?:just\\s+)?(?:checked|looked|read|reviewed|investigated|went\\s+through)|regarding|about\\s+your|as\\s+you\\s+asked|following\\s+up|(?:to\\s+give\\s+(?:you\\s+)?|some\\s+|for\\s+)(?:context|background)|${VI.narrate})(?![\\p{L}\\p{N}_])`,
   'iu',
@@ -156,7 +167,7 @@ function replyShapeShown(lines: readonly string[], several: boolean): boolean {
 }
 
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|dropdown|checkbox|screen|top\s+(?:left|right)|bottom\s+(?:left|right)|(?:left|right)\s+of|marked|nút|màn\s+hình|biểu\s+tượng|góc\s+(?:trên|dưới)|ô\s+(?:nhập|tìm|chọn)|đánh\s+dấu)(?![\p{L}\p{N}_])/iu, flow: /(?<![\p{L}\p{N}_])(?:(?:two|three|four|five|six|[2-9])\s+steps|step\s+by\s+step|shows?\s+how|first\b[^.\n]*\bthen|(?:hai|ba|bốn|năm|sáu|[2-9])\s+bước|các\s+bước|từng\s+bước|quy\s+trình)(?![\p{L}\p{N}_])|(?:→|->)[^\n]*(?:→|->)/iu }; // i18n-allow: the Vietnamese words of a screen and of a flow
+const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|dropdown|checkbox|screen|top\s+(?:left|right)|bottom\s+(?:left|right)|(?:left|right)\s+of|marked|nút|màn\s+hình|biểu\s+tượng|góc\s+(?:trên|dưới)|ô\s+(?:nhập|tìm|chọn)|đánh\s+dấu)(?![\p{L}\p{N}_])/iu, flow: /(?<![\p{L}\p{N}_])(?:(?:two|three|four|five|six|[2-9])\s+steps|step\s+by\s+step|shows?\s+how|(?:the|these|following)\s+steps|(?:work)?flows?\b[^.\n]*?(?::|\bthen\b)|first\b[^\n]*(?:\n[^\n]*)?\bthen|then\b[^\n]*\b(?:then|finally)|(?:hai|ba|bốn|năm|sáu|[2-9])\s+bước|các\s+bước|từng\s+bước|quy\s+trình|đầu\s+tiên[^\n]*sau\s+đó|sau\s+đó[^\n]*(?:sau\s+đó|cuối\s+cùng))(?![\p{L}\p{N}_])|(?:→|->)[^\n]*(?:→|->)/iu, choice: /(?<![\p{L}\p{N}_])(?:either\b[^.\n]*\bor|(?:two|three|2|3)\s+(?:ways|options|plans|choices|paths|approaches)|(?:plan|option)\s+(?:a|1|one)\b[\s\S]*?\b(?:plan|option)\s+(?:b|2|two)|one\s+way\b[^\n]*\b(?:another|the\s+other)\s+way|alternatively|we\s+(?:can|could)\s[^.\n?]*\bor|hoặc\s+là[^\n]*hoặc|(?:hai|ba|2|3)\s+(?:cách|phương\s+án|lựa\s+chọn|hướng)|(?:phương\s+án|cách)\s+(?:1|một|a)\b[\s\S]*?(?:phương\s+án|cách)\s+(?:2|hai|b)|một\s+là[^\n]*hai\s+là)(?![\p{L}\p{N}_])/iu }; // i18n-allow: the Vietnamese words of a screen, of a flow and of a choice
 
 export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 
@@ -174,11 +185,18 @@ function pictureFindingsIn(
         'it points at a screen with no marked screenshot: take it from a look (`support.look` with `mark`) and attach it',
     });
   }
-  if (PICTURED.flow.test(said) && !pictures.some((p) => p === 'diagram' || p === 'table')) {
+  if (pictures.some((p) => p === 'diagram' || p === 'table')) return found;
+  if (PICTURED.flow.test(said)) {
     found.push({
       rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
       problem:
         'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
+    });
+  } else if (!asks && PICTURED.choice.test(said)) {
+    found.push({
+      rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
+      problem:
+        'it lays out a choice in a sentence with no table: put its options in rows as an image (`support.render`) and attach it, or ask it as one block',
     });
   }
   return found;

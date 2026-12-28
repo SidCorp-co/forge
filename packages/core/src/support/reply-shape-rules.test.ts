@@ -219,3 +219,49 @@ describe('a screen gets a marked screenshot, a flow a diagram (ISS-2318 c4, REQ-
     expect(facts(['marked_screenshot'])).not.toContain('NO_PICTURE');
   });
 });
+
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const J15 = { greet: ['Chào buổi sáng cả nhà!', 'Cảm ơn anh đã chờ ạ.', 'Thanks for waiting!', 'Hey there 👋', '👋', 'Em xin phép báo cáo ạ.', 'Dạ em cảm ơn anh nhiều ạ :pray:', '@tuyen'], outcomes: ['Bản sửa đã lên dev.', 'The fix is live on dev.'], carried: ['Dạ, bản sửa đã lên dev.\nAnh thử lại giúp em.', 'Done: the fix is live.\nTry it again.', 'Thanks for waiting! The fix is live.\nTry it again.', 'Cảm ơn anh đã chờ, bản sửa đã lên dev.\nAnh thử lại giúp em.', 'Hi Tuyền, the export works now.\nTry it again.', 'Em xin phép báo cáo: bản sửa đã lên dev.\nAnh thử lại giúp em.'], viFlow: 'Đầu tiên anh mở Cài đặt, sau đó bấm Xuất.' } as const; // i18n-allow: planted Vietnamese replies, the J15 judge's among them
+
+describe('a first line with no outcome in it reads as a greeting in any words (ISS-2318 c3, J15)', () => {
+  it.each(J15.greet.flatMap((g) => J15.outcomes.map((o) => [g, o])))(
+    'names %s above %s',
+    (greeting, outcome) => {
+      expect(rules(`${greeting}\n${outcome}`)).toEqual(['ROOM_REPLY_OUTCOME_NOT_FIRST']);
+    },
+  );
+
+  it.each(J15.carried)('passes a first line that carries the outcome: %s', (text) => {
+    expect(rules(text)).toEqual([]);
+  });
+});
+
+describe('a flow or a stated choice is named in English as in Vietnamese (ISS-2318 c4, J15)', () => {
+  const picture = (text: string, pictures: ('diagram' | 'table')[] = []) =>
+    shapeFindingsIn(text, undefined, pictures).map((f) => f.rule);
+
+  it.each([
+    'First open Settings, then press Export.\nThe file lands in Downloads.',
+    'First open Settings.\nThen press Export.',
+    'The release flow is now: build, then staging, then the owner approves, then production.',
+    'The approval flow is: staff creates the order, then the warehouse ships it.',
+    'Here are the steps now: build, test on staging, ask the owner, release.',
+    'You build it, then it goes to staging, then the owner approves it.',
+    J15.viFlow,
+    'There are two plans: roll back today and lose the new report, or wait for the patch on Friday.',
+    'We can either roll back today or wait for the patch on Friday.',
+    'Plan A rolls back today; plan B waits for the patch on Friday.',
+  ])('names %s posted with no diagram or table', (text) => {
+    expect(picture(text)).toEqual(['ROOM_REPLY_FLOW_NO_PICTURE']);
+    expect(picture(text, ['diagram'])).toEqual([]);
+    expect(picture(text, ['table'])).toEqual([]);
+  });
+
+  it('reads no flow in a reply that only names one, and no table owed by a choice asked as a block', () => {
+    expect(picture('The export flow is fixed.\nTry it again from Orders.')).toEqual([]);
+    expect(picture(ASK_BLOCK)).toEqual([]);
+    for (const r of REPLAYED.filter((x) => x.about === 'choice')) {
+      expect(picture(r.text), r.id).toEqual([]);
+    }
+  });
+});
