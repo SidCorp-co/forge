@@ -5531,6 +5531,13 @@
       "when": 1859760000000,
       "tag": "0889_the_release_flow_method_is_served_as_a_guide",
       "breakpoints": true
+    },
+    {
+      "idx": 877,
+      "version": "7",
+      "when": 1859846400000,
+      "tag": "0890_the_master_release_page_says_the_cut_carries_the_release_run",
+      "breakpoints": true
     }
   ]
 }

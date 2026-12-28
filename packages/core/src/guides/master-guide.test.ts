@@ -4,13 +4,16 @@
 // used to say is pinned here on what is served now, so a teaching the move dropped goes red by name,
 // and the skill growing a method again goes red too.
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
+// @direct-test-of packages/core/drizzle/migrations/0890_the_master_release_page_says_the_cut_carries_the_release_run.sql
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
+import { RELEASE_REST_CARDS } from '../release-batch/cards.js';
 import type { GuideSlug } from './guide-ref.js';
 import { getGuide, listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
@@ -475,5 +478,16 @@ describe('ISS-2288 c46 (ISS-2236): the master is taught when to settle without a
     ]) {
       expect(MASTER, taught).toContain(flat(taught));
     }
+  });
+});
+
+describe("the master's release page says the cut carries the release run (ISS-2279 c17)", () => {
+  it('in the release door card’s own line, once', () => {
+    const line = RELEASE_REST_CARDS['POST /api/projects/:projectId/release-batches'].practice.find(
+      (p) => p.includes('send no release run of your own'),
+    );
+    expect(line).toBeDefined();
+    const page = flat(seededTeaching().get('guide-forge-master-releases')?.body ?? '');
+    expect(page.split(line as string)).toHaveLength(2);
   });
 });
