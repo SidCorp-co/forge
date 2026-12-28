@@ -42,7 +42,7 @@ export const CARD_FAMILIES = {
 	setup: "config, monitoring or schedules change",
 	debt: "a defect stands alone, or a cleanup run ends",
 	steward: "the steward moved, asked or wrote something wrong here",
-	rooms: "a chat room is told a result, or asked you something",
+	rooms: "a chat room is told a result, or asked you something (what is still owed: `GET /api/projects/:id/support/master-owed`)",
 	onboarding: "you onboard a project: ask, report designs, close",
 	"product.status":
 		"a person asks how the project or its work stands, or what waits on them",

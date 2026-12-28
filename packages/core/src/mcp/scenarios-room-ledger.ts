@@ -24,4 +24,14 @@ export const ROOM_LEDGER_SCENARIOS: readonly CardScenario[] = [
     good: 'settle them naming the answering message and why; post only where words are still owed',
     teaches: [/settle it: `rid`, `thread`, `messages`/i, /a settle is never a way to skip one/i],
   },
+  {
+    name: 'two late-reaction messages read as owed a result, though neither was (FB-1639)',
+    card: 'POST /api/projects/:id/support/master-settles',
+    source:
+      'FB-1639 via ISS-2288 c130, 0.4.0-dev.1167: a pass line named two messages with only a late reaction; the owed list was named nowhere the master read',
+    situation: 'Your pass line says two requests broke the reaction rule and a result may be owed',
+    bad: 'the master guessed a route, or posted a result nobody was owed',
+    good: 'read the owed list for that room and thread; a message not on it needs no result, so post nothing',
+    teaches: [/one not on it needs none from you/i, /nothing owed is not “no answer yet”/i],
+  },
 ];
