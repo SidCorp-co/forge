@@ -333,7 +333,7 @@ describe('0875: the master rooms guide teaches recording an ask, so it is not pu
     expect(before[guide]?.body).toContain('Unanswered, you ask again; never silent.');
     await m.migrate();
     const after = await platform();
-    expect(after[guide]?.body).toContain('`"asks":"<question id>"`');
+    expect(after[guide]?.body).toContain('an open one named in `asks`');
     expect(after[guide]?.body).not.toContain('Unanswered, you ask again');
     expect(after[guide]?.body).toContain('{"target":"checkout","path"}');
     expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
