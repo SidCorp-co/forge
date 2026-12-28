@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import { roomAsksLine } from './owed-room-asks.js';
 import { unaskedWaitLine } from './owed-stale.js';
 
-// the routes core serves, as the generated contract lists them
 const contract = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../../contracts/forge-api.openapi.json'), 'utf8'),
 ) as { paths: Record<string, Record<string, unknown>> };
@@ -20,7 +19,6 @@ const routes = Object.entries(contract.paths).flatMap(([path, ops]) =>
 );
 const servedDoor = (door: string) => routes.some((r) => r.test(door.replace(/<[^>]+>/g, 'x')));
 
-/** Every `forge-runner api <path> -X <METHOD>` a line names, as `METHOD /api/<path>`. */
 const doorsNamed = (line: string) =>
   [...line.matchAll(/forge-runner api '?([^\s'`]+)'?(?: -X ([A-Z]+))?/g)].map(
     (m) => `${m[2] ?? 'GET'} /api/${(m[1] ?? '').split('?')[0]}`,

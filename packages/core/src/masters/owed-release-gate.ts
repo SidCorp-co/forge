@@ -71,7 +71,6 @@ export function releaseHoldsLine(
   return endedRunHoldsLine(ended) + line + heldGateLine(held);
 }
 
-/** FB-1484, FB-1661: a release-gate row the master's own decision holds, with what it waits for; counted as no act. */
 function heldGateLine(held: readonly ReleaseHoldOwed[]): string {
   if (held.length === 0) return '';
   const named = held.map((h) => {

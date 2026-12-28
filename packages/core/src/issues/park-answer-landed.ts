@@ -26,10 +26,6 @@ const BY_ITS_MASTER_IN_A_PASS = sql`EXISTS (
    WHERE mp.project_id = i.project_id AND ms.device_id = m.author_device_id
      AND m.created_at >= mp.started_at AND (mp.ended_at IS NULL OR m.created_at <= mp.ended_at))`;
 
-/**
- * FB-1605: a person's comment always may bring the answer; an agent's only while no finished pass has
- * read it, it is not its master's own pass note, and it came after the question it would answer.
- */
 const mayAnswer = (asked: SQL) => sql`(
   (m.author_device_id IS NULL AND EXISTS (SELECT 1 FROM users u WHERE u.id = m.author_id AND u.kind = 'human'))
   OR (NOT ${BY_ITS_MASTER_IN_A_PASS}

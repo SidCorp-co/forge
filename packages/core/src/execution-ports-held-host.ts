@@ -1,5 +1,4 @@
-// The merges and branch moves a master's holds wait on (FB-1661), read on the project's source host
-// for `masters/hold-watch.ts`; a host Forge cannot reach is said with why, never read as no change.
+// FB-1661: a host Forge cannot reach is said with why, never read as no change.
 
 import { resolveSourceHost } from './integrations/source-host/index.js';
 import type { EventWatched, HeldEvents } from './masters/index.js';
