@@ -63,6 +63,8 @@ function viewOf(
       row.result === null
         ? null
         : (row.state === 'failed' ? withheldFailure : withheldText)(row.result, at('result')),
+    exitCode: row.exitCode,
+    read: row.readName,
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,

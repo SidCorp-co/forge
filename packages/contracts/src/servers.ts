@@ -530,10 +530,12 @@ export const serverCommandReportSchema = z.strictObject({
 	before: jsonObject.nullable().optional(),
 	after: jsonObject.nullable().optional(),
 	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
+	/** The exit code of the process the run started; left out where it started none. */
+	exitCode: z.number().int().min(-1).max(255).optional(),
 });
 export type ServerCommandReport = z.infer<typeof serverCommandReportSchema>;
 export const SERVER_COMMAND_REPORT_SHAPE =
-	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters }";
+	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters, exitCode?: the exit code of the process it started, -1 to 255 }";
 
 export type ServerCommandView = {
 	id: string;
@@ -559,6 +561,10 @@ export type ServerCommandView = {
 	before: Record<string, unknown> | null;
 	after: Record<string, unknown> | null;
 	result: string | null;
+	/** The exit code of the process the run started; null while it waits, or where it started none or the agent reported none. */
+	exitCode: number | null;
+	/** The declared read the order ran, by name; null for any other order. */
+	read: string | null;
 	createdAt: string;
 	decidedAt: string | null;
 	finishedAt: string | null;

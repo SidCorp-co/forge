@@ -146,6 +146,10 @@ export const serverCommands = pgTable(
     before: jsonb('before').$type<Record<string, unknown>>(),
     after: jsonb('after').$type<Record<string, unknown>>(),
     result: text('result'),
+    /** The exit code of the process the run started, as the agent reported it; null where it started none (ISS-2338 c3). */
+    exitCode: integer('exit_code'),
+    /** The declared read the order ran, by name (REQ-152 BC-6); null for any other order. */
+    readName: text('read_name'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     /** When the infra agent took it to run; a claim with no report within the lease is closed failed. */

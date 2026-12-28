@@ -437,6 +437,13 @@ export async function claimCommand(
   };
 }
 
+/** The exit code a report carries: its own field, or the `after.exitCode` an agent before it reported. */
+function exitCodeOf(report: ServerCommandReport): number | null {
+  if (report.exitCode !== undefined) return report.exitCode;
+  const inAfter = report.after?.exitCode;
+  return Number.isInteger(inAfter) ? (inAfter as number) : null;
+}
+
 /** The infra agent's result: the before and after it saw and what happened, under core's signature. */
 export async function reportCommand(
   projectId: string,
@@ -475,6 +482,7 @@ export async function reportCommand(
       before: kept(report.before, 'before'),
       after: kept(report.after, 'after'),
       result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
+      exitCode: exitCodeOf(report),
       finishedAt: now,
     })
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'running')))

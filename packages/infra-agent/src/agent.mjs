@@ -24,6 +24,12 @@ const RESULT_MAX = 4000;
 const REPORT_RETRY_MS = [2_000, 5_000, 15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000, 300_000, 120_000];
 const ORDER_BOUND_MS = 20 * 60_000;
 
+/** The exit code of the process an order started, as its own report field (ISS-2338 c3); nothing where it started none. */
+export function exitCodeOf(outcome) {
+  const code = outcome?.after?.exitCode;
+  return Number.isInteger(code) && code >= -1 && code <= 255 ? { exitCode: code } : {};
+}
+
 /** An object safe to report: keys named like a secret dropped, strings scrubbed, shape kept. */
 export function reportable(value, held) {
   if (Array.isArray(value)) return value.map((v) => reportable(v, held));
@@ -125,6 +131,7 @@ export function createAgent(config, deps = {}) {
       before: outcome.before ? reportable(outcome.before, secrets) : null,
       after: outcome.after ? reportable(outcome.after, secrets) : null,
       result: tailChars(scrub(outcome.result || '(no output)', secrets), RESULT_MAX),
+      ...exitCodeOf(outcome),
     };
     let sent = await reportUntilAccepted(project, command.id, report);
     if (!sent.ok) log(`report ${command.id} refused: ${sent.status} ${sent.text.slice(0, 200)}`);
@@ -135,7 +142,7 @@ export function createAgent(config, deps = {}) {
   async function reportBare(project, id, report, refused) {
     const code = refused.data?.code ?? refused.data?.refusals?.[0]?.code ?? `HTTP_${refused.status}`;
     const note = `AGENT_REPORT_REFUSED: core refused this order's report (${code}), so its before and after are not kept`;
-    const bare = { signature: report.signature, ok: report.ok, before: null, after: null, result: tailChars(`${report.result}\n${note}`, RESULT_MAX) };
+    const bare = { signature: report.signature, ok: report.ok, before: null, after: null, result: tailChars(`${report.result}\n${note}`, RESULT_MAX), ...(report.exitCode === undefined ? {} : { exitCode: report.exitCode }) };
     const sent = await reportUntilAccepted(project, id, bare);
     if (!sent.ok) log(`report ${id} without before and after refused: ${sent.status} ${sent.text.slice(0, 200)}`);
     return sent;

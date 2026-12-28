@@ -35,6 +35,8 @@ const command = (id: string, over: Record<string, unknown>) => ({
   before: null,
   after: { replicas: 2 },
   result: "restarted api",
+  exitCode: null,
+  read: null,
   createdAt: "2026-12-01T10:00:00.000Z",
   decidedAt: null,
   finishedAt: null,

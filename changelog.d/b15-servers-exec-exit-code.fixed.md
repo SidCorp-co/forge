@@ -1,0 +1,1 @@
+- A server command keeps the exit code its run reported as its own field, so a succeeded exec reads it afterwards as a failed one does; the infra agent reports it beside `after`, and keeps it when a report is sent again without before and after (ISS-2338).

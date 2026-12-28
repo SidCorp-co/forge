@@ -22,6 +22,8 @@ const command = (over: Partial<ServerCommandView>): ServerCommandView => ({
   before: null,
   after: null,
   result: "restarted",
+  exitCode: null,
+  read: null,
   createdAt: "2026-12-01T10:00:00.000Z",
   decidedAt: null,
   finishedAt: null,
