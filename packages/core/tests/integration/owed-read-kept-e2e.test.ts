@@ -19,7 +19,6 @@ let ownerId: string;
 let projectId: string;
 let app: Awaited<typeof import('../../src/index.js')>['app'];
 
-/** Statements a kept answer may send: auth, the box, the write read, the line's own reads and the withheld issues. */
 const KEPT_STATEMENTS = 20;
 
 async function owed() {
