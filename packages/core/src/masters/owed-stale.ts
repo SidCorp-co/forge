@@ -27,7 +27,6 @@ const SERIOUS_ASK = `forge-runner api questions -X POST -d '{"issueId":"<id>","p
 const ROOM_ASK = `forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"rid":"<the room>","text":"<the question>"}'`;
 const RECORD_ASK = `forge-runner api issues/<id>/events -X POST -d '{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"hold until <who> answers"},{"key":"why","value":"asked in chat by message <its message id>; no answer yet"}]}'`;
 
-/** A wait on a named person nobody asked (REQ-130 BC-8): only calls the doors take on this project's gate profile (ISS-2283 c119). */
 export function unaskedWaitLine(waits: readonly UnaskedWaitOwed[] | undefined): string {
   if (!waits || waits.length === 0) return '';
   const named = waits.map((w) => `${w.key} on ${w.who}, ${w.hours} h at \`${w.status}\``);

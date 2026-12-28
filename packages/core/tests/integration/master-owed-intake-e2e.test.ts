@@ -2,9 +2,6 @@
  * ISS-772, requirement lifecycle r20 start → draft: a draft requirement the intake assistant could
  * not draft, with no retry owed, is owed to the project master on every sweep, named with its code.
  *
- * ISS-2283 c112 (FB-1660): named only while nobody has written it; sidpeak REQ-17 stayed named on
- * 28 December 2026 with revision 1 current.
- *
  * @direct-test-of packages/core/src/masters/owed.ts
  * @direct-test-of packages/core/src/masters/owed-drafts.ts
  * @direct-test-of packages/core/src/requirements/requests-waiting.ts
@@ -203,7 +200,6 @@ describe('a draft requirement the intake could not draft is named only while nob
     expect(await owedLine(), 'a dated decision holds it').not.toContain(
       `${key} INTAKE_MODEL_FAILED`,
     );
-    // c113: the kept reading is composed again once a decision postdates it
     const { decisionWrittenBetween } = await import('../../src/issues/index.js');
     const ago = (s: number) => new Date(Date.now() - s * 1000);
     expect(await decisionWrittenBetween(projectId, ago(60), ago(-1))).toBe(true);

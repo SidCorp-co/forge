@@ -1,10 +1,7 @@
 // @direct-test-of packages/core/src/issues/stale.ts
 // @direct-test-of packages/core/src/issues/room-name.ts
 // @direct-test-of packages/core/src/masters/owed-stale.ts
-// ISS-2283 c110 (FB-1647): SidChat's master was nudged at 20:41Z on 27 December 2026 with 77 rows
-// "unblocked, nobody acting", each held by a dated decision naming a person the room's way ("anh
-// Thanh", "Lucy", "Gray"), none a Forge account. Planted red: only a role word or an account name was
-// read as a wait, so every row was listed.
+// ISS-2283 c110 (FB-1647): SidChat's rows, each held by a dated decision naming a room's person, all listed silent.
 import { describe, expect, it } from 'vitest';
 import { staleWorkLine } from '../masters/owed-stale.js';
 import { heldByDecision, namesWhatItWaitsOn } from './stale.js';
@@ -20,7 +17,7 @@ const sidchat = [
   'waits on Lucy to confirm the invoice layout',
   'waiting for Gray on the Android crash repro',
   "Gray's check on the Play Store listing is owed",
-  'chị Lan reviews the Vietnamese strings first', // i18n-allow: a room's own words
+  'anh Lan reviews the onboarding strings first',
   'hold: anh Thanh tests push on his own phone',
 ];
 const queued = [

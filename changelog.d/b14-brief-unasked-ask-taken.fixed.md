@@ -1,1 +1,1 @@
-**The brief's ask for a person nobody asked is one Forge takes.** On a light or standard project the line says the matter is the master's and shows the room ask and the decision that records it, never a question the door refuses; on a strict project it shows a serious question in the shape the door takes.
+**The brief's ask for a person nobody asked is one Forge takes.** On light and standard projects it says the matter is the master's and shows the room ask and its record; on strict, a serious question.

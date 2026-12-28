@@ -62,8 +62,7 @@ async function briefFor(kind: string): Promise<string> {
   return (await stewardJobBrief(run, ['release_followthrough'])).replace(/\s+/g, ' ');
 }
 
-// ISS-2283 c115 (FB-1674): ePOD's follow-through of ISS-552 was told in one brief that the project
-// declares no production environment, so judge nothing, and that its production is deployed outside Forge.
+// ISS-2283 c115 (FB-1674): ePOD's follow-through was told both "no production" and "deployed outside Forge".
 describe('a release follow-through brief says one thing about production (ISS-2283 c115)', () => {
   it.each(['named target', 'change request'])(
     'production deployed outside Forge by a %s: judge the owed criteria on the judged build',

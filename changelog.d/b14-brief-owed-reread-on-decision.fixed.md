@@ -1,1 +1,1 @@
-**A nudge reads a decision written since the last reading.** Once a master records a decision on an item and more than 30 seconds pass, the nudge and the start brief are composed again rather than served from the earlier reading, so the item that decision holds is not named as waiting on the master.
+**A nudge reads a decision written since the last reading.** A decision recorded over 30 seconds earlier makes the nudge and start brief compose again, so the item it holds is not named as the master's.

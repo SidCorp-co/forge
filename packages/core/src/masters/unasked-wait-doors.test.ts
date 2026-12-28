@@ -1,9 +1,6 @@
 // @direct-test-of packages/core/src/masters/owed-stale.ts
-// ISS-2283 c119 (FB-1715): Sidcorp Mail's master followed the unasked-wait line on its ISS-70 (a
-// mailbox check only a team member can make) on 28 December 2026 and was refused QUESTION_REFUSED
-// (options binding one call with no fingerprint), then QUESTION_AGENT_DECIDES (a standard project).
-// Planted red: the line showed that question on every profile. Each call the line shows is sent
-// through the checks a master's call meets, and the issue leaves the line once the ask is recorded.
+// ISS-2283 c119 (FB-1715): Sidcorp Mail ISS-70's master followed the line and was refused
+// QUESTION_REFUSED, then QUESTION_AGENT_DECIDES; each call the line shows now meets the door's checks.
 import { DECISION_RECORD_FIELDS } from '@forge/contracts/record-events';
 import { supportMasterPostRequestSchema } from '@forge/contracts/support-channel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

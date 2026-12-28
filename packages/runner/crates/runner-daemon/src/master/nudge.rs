@@ -58,11 +58,6 @@ pub(crate) fn since_nudge(
     }
 }
 
-/// The prompt count a nudge is judged against. A pane placed this sweep was
-/// handed its brief, which is the nudge (ISS-2283 c111): where its session
-/// already reported the brief's turn beginning after the placement, that prompt
-/// is the nudge's own, so the count from before it is kept, or the brief's turn
-/// reads as never begun and the whole brief is sent again.
 pub(crate) fn prompts_at_nudge(
     seen: Option<&agent_activity::Activity>,
     brief_placed_at_ms: Option<i64>,
@@ -143,10 +138,6 @@ pub(crate) async fn nudge_master(
 mod tests {
     use super::*;
 
-    /// ISS-2283 c111: SidChat's master was started at 19:11Z on 27 December
-    /// 2026, its session reported the brief's prompt before the box recorded
-    /// the brief as its nudge, and the box read the nudge as never begun and sent
-    /// the whole brief again at 19:21Z and 20:41Z.
     #[test]
     fn a_placed_panes_brief_turn_answers_its_nudge() {
         use runner_core::agent_activity::{Activities, Event, Report};
@@ -172,10 +163,8 @@ mod tests {
             SinceNudge::Ran,
             "the brief's own turn, begun before the box recorded the brief as its nudge, read as no turn"
         );
-        // a typed nudge whose turn never began is still no turn, and retried
         let typed = prompts_at_nudge(Some(&stopped), None);
         assert_eq!(since_nudge(Some(&stopped), typed), SinceNudge::NoTurn);
-        // a brief whose prompt is not yet heard keeps the count it has
         let silent = hook(Event::Stopped, PLACED - 1_000);
         assert_eq!(
             prompts_at_nudge(Some(&silent), Some(PLACED + 120_000)),

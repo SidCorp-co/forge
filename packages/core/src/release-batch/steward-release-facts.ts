@@ -52,7 +52,6 @@ export async function stewardReleaseFacts(
   return [where, owes, testing, member, head, weighed].filter(Boolean).join('\n');
 }
 
-/** The facts' one sentence on production, from the same declaration the follow-through's method reads. */
 export function productionFact(declared: ReleaseDeclaration | null): string {
   return declared?.kind === 'gated'
     ? `This project has a production environment, \`${declared.production.name}\`: its running build is what production serves, and a release batch deploys there and runs the release's checks.`

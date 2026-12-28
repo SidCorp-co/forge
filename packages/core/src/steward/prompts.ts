@@ -47,7 +47,6 @@ const DELIVERY_CHECK = [
 
 const FOLLOWTHROUGH_HEAD = 'Act: release follow-through (BC-10). The issue shipped.';
 
-/** A target Forge cannot read is said as that, never as no production (ISS-2283 c115, FB-1674). */
 const undeclaredHead = (reason: string) =>
   `${FOLLOWTHROUGH_HEAD} Its release target is not properly declared (${reason}): never say it has no production. Where judged-build names no build holding the work, record no verdict and wake the master to declare the target.`;
 
@@ -138,8 +137,7 @@ const FOLLOWTHROUGH_UNOBSERVED = [
 
 /**
  * What the act is told. `production` is read from the declaration the release facts read: only a
- * project declaring no production environment is told to judge nothing; one deployed outside Forge
- * judges on the build judged-build names, as the verdict door does.
+ * project declaring no production environment is told to judge nothing (ISS-2283 c115).
  * `judgedOn` is `delivery.judgedOn`: where null, a verdict is sent at a commit identity, never a runtime.
  */
 export function actPrompt(

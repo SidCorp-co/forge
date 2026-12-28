@@ -205,7 +205,6 @@ async function declarationOf(projectId: string): Promise<ReleaseDeclaration> {
   };
 }
 
-/** What a steward's release follow-through is told of production, read from the one declaration. */
 export type StewardProduction =
   | { kind: 'running' }
   | { kind: 'none' }

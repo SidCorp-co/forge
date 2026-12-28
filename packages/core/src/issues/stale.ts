@@ -48,7 +48,6 @@ export interface StaleIssue {
   queueOwner: StaleQueueOwner;
   /** Who is told next: the master from 12 hours, the owner from 24. */
   stage: 'master' | 'owner';
-  /** ISO 8601: the date its newest decision holds it to, where that decision names no one it waits on (c110). */
   heldUntil: string | null;
   /** Parked at `needs_info` for a person's answer or decision with no question put since the park (c118). */
   parkUnasked: boolean;

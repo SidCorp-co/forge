@@ -188,15 +188,12 @@ export interface StaleWorkOwed {
   hours: number;
   lastActivityAt: string;
   holder: string;
-  /** Its newest decision holds it to this date and names no one it waits on (ISS-2283 c110). */
   heldUntil?: string | null;
-  /** Parked at `needs_info` for a person's answer or decision, with nobody asked since (c118). */
   parkUnasked?: boolean;
 }
 
 /** A row waiting on a named person nobody asked (REQ-130 BC-8): the rule it names is `person-wait-unasked`. */
 export interface UnaskedWaitOwed {
-  /** Its project's gate profile, which decides whether a question to the person is taken (ISS-2283 c119). */
   profile?: GateProfile | undefined;
   issueId: string;
   key: string;

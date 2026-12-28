@@ -1,1 +1,1 @@
-**A park nobody was asked no longer reads "asked in Needs you".** An issue parked at `needs_info` for a person's answer or decision with no question open says nobody has been asked yet, or, under a dated decision naming the person, that it waits on them until then; the pass brief asks for the question instead of saying no person owes an answer.
+**A park nobody was asked no longer reads "asked in Needs you".** It says nobody has been asked, or, under a dated decision naming the person, that it waits on them; the brief asks for the question.

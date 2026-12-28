@@ -60,7 +60,6 @@ const input = (status: IssueStatus, writers: string[]): IssueStandingInput => ({
   now,
 });
 
-// the park's question is open: a park nobody was asked reads otherwise (`standing-park.ts`, ISS-2283 c118)
 const parked = (writers: string[], waitingKind: string) => ({
   ...input('needs_info', writers),
   waitingKind,

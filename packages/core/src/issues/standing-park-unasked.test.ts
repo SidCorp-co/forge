@@ -1,10 +1,8 @@
 // @direct-test-of packages/core/src/issues/standing.ts
 // @direct-test-of packages/core/src/issues/standing-park.ts
 // @direct-test-of packages/core/src/masters/owed-stale.ts
-// ISS-2283 c118 (FB-1684): SidChat's brief of 28 December 2026 listed 45 rows parked for a person's
-// decision as work no person owes an answer on, while each one's standing read "asked in Needs you"
-// with no question open. Planted red: the standing said asked for any park, and the brief offered
-// `on_hold` for it.
+// ISS-2283 c118 (FB-1684): SidChat's 45 parks read "asked in Needs you" with no question open, and the
+// brief listed them as owing no person.
 import type { IssueStatus } from '@forge/contracts/issue-machine';
 import { saidDisagreements } from '@forge/contracts/said';
 import { describe, expect, it } from 'vitest';

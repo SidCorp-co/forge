@@ -1,4 +1,4 @@
-// The verdict shows a kept composition of the owed work (ISS-2207 c8), never waiting for the whole composer.
+// The verdict shows a kept composition of the owed work (ISS-2207 c8), never waiting for the whole composer, unless a decision postdates it (ISS-2283 c113).
 
 import { withReadMemo } from '../db/read-memo.js';
 import { decisionWrittenBetween } from '../issues/index.js';
@@ -14,7 +14,6 @@ export const OWED_BUDGET_MS = 3_000;
 
 interface Kept {
   at: number;
-  /** When its composing began: what it read is no newer than this. */
   from: number;
   composed: OwedComposed;
 }
@@ -25,7 +24,6 @@ export interface OwedCacheDeps {
   budgetMs: number;
   openBuilderRuns: (projectId: string) => Promise<readonly string[]>;
   slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
-  /** A decision written on an item of the project between the two times (ISS-2283 c113). */
   decidedBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
 }
 
@@ -130,7 +128,6 @@ export async function readMasterWorkForVerdict(
   const key = keyOf(deviceId, projectId);
   const held = kept.get(key);
   const age = held ? deps.now() - held.at : Number.POSITIVE_INFINITY;
-  // a decision written over 30 s ago and after the keep may hold what it names: compose again (ISS-2283 c113)
   const decided =
     held && age > OWED_FRESH_MS && age <= OWED_STALE_MS
       ? await deps

@@ -42,9 +42,7 @@ export async function proposedDraftRequirements(projectId: string): Promise<{ ke
  * requirement-lifecycle r20 start → draft: "where it cannot run, core owes the requirement to the
  * master on every sweep"): its draft ended failed with no retry owed, a withheld one from its first
  * failure, and nobody has written it since. Each names the failure's code. A later draft that
- * succeeds, a revision proposed or current, a move out of draft, or its newest decision holding it by
- * a date to come or a condition takes it off (ISS-2283 c112: sidpeak REQ-17 stayed named with
- * revision 1 current).
+ * succeeds, a revision proposed or current, a move out of draft, or a decision holding it takes it off.
  */
 export async function intakeFailedRequirements(
   projectId: string,
