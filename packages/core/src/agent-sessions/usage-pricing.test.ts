@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { estimateCost, isModelPriced } from './usage-pricing.js';
 
-// Prices: the claude-api skill's Current Models table (cached 2026-11-03). Cache reads: opus-5-5 and
-// fable-5-2 $0.20, sonnet-5-5 $0.10; the table holds no cache-write rate, so 1.25x input. Haiku 5.5 is
-// $0.10/$0.50 up to 100K prompt tokens ($0.50/$2.50 beyond, not modelled). It has no 5.6 rows.
+// Prices: the claude-api skill's Current Models table (cached 2026-12-10). Cache reads: opus-5-6, opus-5-5
+// and fable-5-2 $0.20, sonnet-5-6 and sonnet-5-5 $0.10; the table holds no cache-write rate, so 1.25x input.
+// Haiku 5.5 is $0.10/$0.50 up to 100K prompt tokens ($0.50/$2.50 beyond, not modelled).
 const MTOK = { inputTokens: 1_000_000, outputTokens: 1_000_000 };
 
 describe('usage pricing: the claude-api skill table, per model id', () => {
   it.each([
+    ['claude-opus-5-6', 24],
     ['claude-opus-5-5', 24],
     ['claude-opus-5', 30],
+    ['claude-sonnet-5-6', 12],
     ['claude-sonnet-5-5', 12],
     ['claude-sonnet-5', 12],
     ['claude-haiku-5-5', 0.6],
@@ -30,7 +32,9 @@ describe('usage pricing: the claude-api skill table, per model id', () => {
 
   it('prices cache reads at the table rate where it names one, else 0.1x input', () => {
     const t = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 1_000_000 };
+    expect(estimateCost('claude-opus-5-6', t)).toBeCloseTo(0.2, 5);
     expect(estimateCost('claude-opus-5-5', t)).toBeCloseTo(0.2, 5);
+    expect(estimateCost('claude-sonnet-5-6', t)).toBeCloseTo(0.1, 5);
     expect(estimateCost('claude-sonnet-5-5', t)).toBeCloseTo(0.1, 5);
     expect(estimateCost('claude-fable-5-2', t)).toBeCloseTo(0.2, 5);
     expect(estimateCost('claude-opus-5', t)).toBeCloseTo(0.5, 5);
@@ -38,8 +42,8 @@ describe('usage pricing: the claude-api skill table, per model id', () => {
 
   it('a model the table does not hold is unpriced, never a neighbour minor version price', () => {
     for (const model of [
-      'claude-opus-5-6',
-      'claude-sonnet-5-6',
+      'claude-opus-5-7',
+      'claude-sonnet-5-7',
       'claude-haiku-5-6',
       'claude-fable-5-3',
     ]) {
