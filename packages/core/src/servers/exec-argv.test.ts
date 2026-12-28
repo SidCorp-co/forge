@@ -23,8 +23,16 @@ describe('the four planted argvs each take their own path (criterion 5)', () => 
   it.each([
     ['read-only', ['php', 'artisan', 'migrate:status'], 'read'],
     ['writing, on no list', ['php', 'artisan', 'catalog:migrate', '--force'], 'write'],
-    ['denylisted', ['php', 'artisan', 'migrate:fresh', '--force'], 'SERVER_COMMAND_ARGV_DENYLISTED'],
-    ['credential-bearing', ['mysql', '-uroot', '-pZq7fakePw41', 'hub'], 'SERVER_COMMAND_PARAM_SECRET'],
+    [
+      'denylisted',
+      ['php', 'artisan', 'migrate:fresh', '--force'],
+      'SERVER_COMMAND_ARGV_DENYLISTED',
+    ],
+    [
+      'credential-bearing',
+      ['mysql', '-uroot', '-pZq7fakePw41', 'hub'],
+      'SERVER_COMMAND_PARAM_SECRET',
+    ],
   ])('%s', (_label, argv, path) => {
     expect(pathOf(argv as string[])).toBe(path);
   });
@@ -73,7 +81,10 @@ describe('the denylist is refused by name in every form that reaches it (criteri
     [['sh', '-c', 'cd /var/www && php artisan migrate:fresh --force'], 'migrate:fresh'],
     [['bash', '-lc', 'true; php artisan db:wipe'], 'db:wipe'],
     [['sudo', '-u', 'www-data', 'php', 'artisan', 'migrate:reset'], 'migrate:reset'],
-    [['env', 'APP_ENV=prod', 'timeout', '60', 'php', 'artisan', 'migrate:refresh'], 'migrate:refresh'],
+    [
+      ['env', 'APP_ENV=prod', 'timeout', '60', 'php', 'artisan', 'migrate:refresh'],
+      'migrate:refresh',
+    ],
     [['rm', '-rf', '/'], 'rm -r on /'],
     [['rm', '-r', '-f', '--no-preserve-root', '/'], 'rm -r on /'],
     [['rm', '--recursive', '--force', '//'], 'rm -r on /'],
@@ -123,9 +134,11 @@ const CREDENTIAL_OUTSIDE_ARGV: readonly string[] = [
 const REFUSED_PASSING: readonly string[] = ['P09 kubectl from-file', 's17 ssh-keygen -N empty'];
 
 describe('an argument holding a credential is refused before saving (criterion 2)', () => {
-  const argvPlants = plants.filter(
-    (p) => p.action === 'set_command' || p.action === 'exec',
-  ) as { label: string; kind: string; params: { command: string[] } }[];
+  const argvPlants = plants.filter((p) => p.action === 'set_command' || p.action === 'exec') as {
+    label: string;
+    kind: string;
+    params: { command: string[] };
+  }[];
 
   it('refuses every recorded credential argv as an exec, naming the secret-reference way and repeating none of it', () => {
     const passed: string[] = [];

@@ -93,7 +93,12 @@ describe('each planted exec argv takes its own path on a prod machine (criterion
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const command = res.body.command as View;
     expect(command).toMatchObject({ state: 'approved', mode: 'immediate', approver: null });
-    await run(command.id, true, 0, 'Migration name  Ran?\nDB_PASSWORD=Zq7fakePw41xyz\n2026_12_01_create_items  Yes');
+    await run(
+      command.id,
+      true,
+      0,
+      'Migration name  Ran?\nDB_PASSWORD=Zq7fakePw41xyz\n2026_12_01_create_items  Yes',
+    );
     const row = await history(command.id);
     expect(row).toMatchObject({
       state: 'succeeded',
@@ -153,7 +158,8 @@ describe('each planted exec argv takes its own path on a prod machine (criterion
 
 describe('a denylisted argv never runs, whoever approves (criterion 4)', () => {
   it('refuses the approval of a stored one and closes an approved one at its claim', async () => {
-    const waiting = ((await exec(['php', 'artisan', 'queue:retry', 'all'])).body.command as View).id;
+    const waiting = ((await exec(['php', 'artisan', 'queue:retry', 'all'])).body.command as View)
+      .id;
     await rows(
       sql`UPDATE server_commands SET params = ${JSON.stringify({ target: 'deployment/api', command: ['php', 'artisan', 'db:wipe'] })}::jsonb WHERE id = ${waiting}`,
     );

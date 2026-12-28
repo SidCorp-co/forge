@@ -43,23 +43,23 @@ export function argvCredential(raw: readonly string[]): { index: number; rule: s
     const rule = isServerSecretReference(word)
       ? null
       : logValueHoldsSecret(word)
-      ? 'a secret-shaped value'
-      : flagged && !isServerSecretReference(word) && logValueHoldsSecret(`${prev} ${word}`)
-        ? 'the value of a credential flag'
-        : flagged &&
-            PASSWORD_NEXT.test(prev) &&
-            /[A-Za-z]/.test(word) &&
-            /\d/.test(word) &&
-            !/\.[A-Za-z0-9]{1,5}$|\//.test(word)
-          ? 'a password after its flag'
-          : /^-p\d{6,}$/.test(word) || /^-p(?=.*[A-Za-z])(?=.*[^a-z]).{4,}$/.test(word)
-            ? 'a password glued to -p'
-            : ((prev === '-u' || prev === '--user') && word.includes(':')) ||
-                /^--user=[^:]+:./.test(word)
-              ? 'a user:password pair'
-              : head === 'redis-cli' && prev === '-a'
-                ? 'a redis password'
-                : null;
+        ? 'a secret-shaped value'
+        : flagged && !isServerSecretReference(word) && logValueHoldsSecret(`${prev} ${word}`)
+          ? 'the value of a credential flag'
+          : flagged &&
+              PASSWORD_NEXT.test(prev) &&
+              /[A-Za-z]/.test(word) &&
+              /\d/.test(word) &&
+              !/\.[A-Za-z0-9]{1,5}$|\//.test(word)
+            ? 'a password after its flag'
+            : /^-p\d{6,}$/.test(word) || /^-p(?=.*[A-Za-z])(?=.*[^a-z]).{4,}$/.test(word)
+              ? 'a password glued to -p'
+              : ((prev === '-u' || prev === '--user') && word.includes(':')) ||
+                  /^--user=[^:]+:./.test(word)
+                ? 'a user:password pair'
+                : head === 'redis-cli' && prev === '-a'
+                  ? 'a redis password'
+                  : null;
     if (rule) return { index, rule };
   }
   return null;
@@ -144,7 +144,11 @@ const SECRET_WAY =
  */
 export function execArgvFault(at: string, where: string, value: unknown): Refusal | null {
   if (!isArgv(value)) {
-    return { code: 'SERVER_COMMAND_PARAM_SHAPE', path: where, detail: `${at}: command is ${ARGV_LEGAL}` };
+    return {
+      code: 'SERVER_COMMAND_PARAM_SHAPE',
+      path: where,
+      detail: `${at}: command is ${ARGV_LEGAL}`,
+    };
   }
   const leak = argvCredential(value);
   if (leak) {

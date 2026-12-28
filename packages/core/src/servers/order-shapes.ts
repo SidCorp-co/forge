@@ -28,7 +28,6 @@ import { registerKeyScreen } from '../lib/key-screen.js';
 import type { Refusal } from '../lib/refusal.js';
 import { execArgvFault } from './exec-argv.js';
 import { argvFault } from './order-argv.js';
-import { isProseWord, NOTE_MAX } from './prose-words.js';
 import {
   ENV_KEY,
   ENV_LEGAL,
@@ -40,9 +39,9 @@ import {
   keyShown,
   refuse,
 } from './order-values.js';
+import { isProseWord, NOTE_MAX } from './prose-words.js';
 
 export { argvFault, CLIENT_ROWS, lineShapeFault } from './order-argv.js';
-export { isProseWord, NOTE_MAX } from './prose-words.js';
 export {
   ENV_VALUE_TYPES,
   envValueType,
@@ -51,6 +50,7 @@ export {
   isPlainUrl,
   keyShown,
 } from './order-values.js';
+export { isProseWord, NOTE_MAX } from './prose-words.js';
 
 // ---- Parameters per (kind, action) -------------------------------------------------------------
 
