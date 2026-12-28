@@ -1,10 +1,9 @@
 // The capability cards of the support doors a project's master or run calls over REST (ISS-1251),
 // beside their routes (`routes.ts`, `session-routes.ts`, `channel-routes.ts`, `run-reads.ts`),
 // keyed by the door as the published contract lists it and built into the door catalog by
-// `mcp/rest-cards.ts`. A room
-// session's own acts are forge_support's (`act-cards.ts`), so their REST twins carry no card here.
-// Written from the dispatch guide's account of telling a room what came of it, and from the calls
-// these doors took on forge between 2026-10-17 and 2026-11-16.
+// `mcp/rest-cards.ts`. A room session's own acts are forge_support's (`act-cards.ts`), so their REST
+// twins carry no card here. Written from the dispatch guide's account of telling a room what came of
+// it, and from the calls these doors took on forge between 2026-10-17 and 2026-11-16.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { webBaseUrl } from '../lib/web-base-url.js';
@@ -190,6 +189,12 @@ export const SUPPORT_REST_CARDS = {
         watch:
           'both are findings you weigh, never a refusal: the post is yours to send or hold. A statement raises neither, and a post naming `asks` that asks nothing records no ask',
       },
+      {
+        when: 'your draft says what an item holds, advises a new issue, gives a count, tells an update again, or promises a result in a thread',
+        do: 'ground it first: what an item holds comes from its notes and sub-items read this turn, else say you did not read them; search the open issues and name the one that holds it before you advise a new one; a count you did not take exactly is worded as inferred',
+        watch:
+          'one update is posted once, never a second post of it; promise a result only in a thread that takes your post, and where this one would refuse it, say where it will land (FB-1223, FB-1068)',
+      },
     ],
     practice: [
       'The outcome is the first line, at most 5 lines; longer goes in a picture or a page you link.',
@@ -202,6 +207,11 @@ export const SUPPORT_REST_CARDS = {
     audience: ['master'],
     scenarios: [
       'a master posts a seven-line report and a question with no block to a room unchecked: ISS-2045',
+      'a reply says an item’s notes give no reason, from a lookup that read only its title: FB-1223',
+      'a reply advises a new issue where an open one already holds the matter: FB-1223 (ISS-484)',
+      'an approximate count told as exact: FB-1223',
+      'one production update posted twice in one thread: FB-1068',
+      'a result promised in a thread that then refused it: FB-1068',
     ],
   },
   'POST /api/projects/:id/support/room-decisions': {

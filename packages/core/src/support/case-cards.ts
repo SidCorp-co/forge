@@ -93,7 +93,11 @@ export const CASE_ACT_CARDS = {
     redFlag: 'Asking the master again for what its message in the case already answered.',
     family: 'room.hand-on',
     audience: ['bot'],
-    scenarios: ['a room agent asked the master again for what the case already held'],
+    scenarios: [
+      'a room agent asked the master again for what the case already held',
+      'a reversible case with a recommendation, on a project with no low-impact list: SidGrowth',
+      'a production key rotation that could lose data goes to the owner first: 2026-12-16',
+    ],
   },
   case_wait: {
     purpose: `Holds until another seat speaks in a case, or ${SUPPORT_CASE_WAIT_SECONDS} seconds pass.`,

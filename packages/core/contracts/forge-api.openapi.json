@@ -36474,6 +36474,11 @@
                     ],
                     "type": "string"
                   },
+                  "signalKey": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
                   "submitKey": {
                     "maxLength": 200,
                     "minLength": 1,

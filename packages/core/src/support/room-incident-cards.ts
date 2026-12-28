@@ -24,6 +24,12 @@ export const ROOM_INCIDENT_REST_CARDS = {
         watch:
           'two ids at least, all your own posts; the first ask is the incident’s subject, so a third repeat joins the same incident',
       },
+      {
+        when: 'you have recorded an incident',
+        do: 'file it as this project’s feedback, quoting nobody: `POST /api/projects/:id/feedback { kind: bug, title, screen: "room <rid>", signalKey: "room-incident:<rid>:<signal>" }`; a repeat of that kind joins the one open item as an occurrence, so its count is how often it came',
+        watch:
+          'one signalKey per room and kind, never one per message; the person’s words stay on the incident, never in the feedback',
+      },
     ],
     practice: [
       'Read the person’s meaning, not a list of phrases: a complaint has no fixed wording and a repeated ask is seldom the same sentence.',
@@ -35,7 +41,10 @@ export const ROOM_INCIDENT_REST_CARDS = {
       'Reading a complaint, or the third post of one ask, and recording nothing because it does not look like an example.',
     family: 'rooms',
     audience: ['master', 'bot'],
-    scenarios: ['a person complained about the agent in words no list holds'],
+    scenarios: [
+      'a person complained about the agent in words no list holds',
+      'the same complaint came three times and three feedback items were filed',
+    ],
   },
   'POST /api/projects/:id/support/room-incidents/:incident/word': {
     purpose:

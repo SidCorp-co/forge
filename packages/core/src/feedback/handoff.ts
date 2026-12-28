@@ -30,7 +30,7 @@ import { embedFeedbackLater } from './embeddings.js';
 import { addOccurrenceIn } from './occurrences.js';
 import type { FeedbackActor, Row } from './read.js';
 import { insertFeedbackIn, inTx, lockFeedback, preparedFeedback } from './service.js';
-import { openItemOf } from './signal-filing.js';
+import { openItemOf } from './signal-item.js';
 
 /** The item of the sending project a finding is handed from. */
 export interface HandedItem {

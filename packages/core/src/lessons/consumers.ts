@@ -105,6 +105,20 @@ export const keepsCorrection = (v: ChatVerdict | null): v is ChatVerdict =>
   v.confidence >= CHAT_CORRECTION_THRESHOLD &&
   v.what.trim() !== '';
 
+export function chargedTo(
+  verdict: ChatVerdict,
+  relayed: { projectId: string; caseId: string | null } | null,
+  roomProject: string,
+): { projectId: string; reason: string } {
+  const source = verdict.relayed === true ? relayed : null;
+  return {
+    projectId: source?.projectId ?? roomProject,
+    reason: source?.caseId
+      ? `${correctionReason(verdict)} (Said by the master in case ${source.caseId}.)`
+      : correctionReason(verdict),
+  };
+}
+
 /** Where a reply was said: a project chat, or a bound room's thread (the room its route resolved). */
 type ReplyVenue = { source: 'chat' } | { source: 'room'; room: { id: string; rid: string } };
 
@@ -170,7 +184,7 @@ export async function correctionFromReply(
     relayed ? scrubLogText(relayed.text) : undefined,
   );
   if (!keepsCorrection(verdict)) return null;
-  const source = verdict.relayed === true ? relayed : null;
+  const charged = chargedTo(verdict, relayed, p.projectId);
   const [thread] = await db
     .select({ title: conversations.title })
     .from(conversations)
@@ -186,7 +200,7 @@ export async function correctionFromReply(
         : null;
   return db.transaction((tx) =>
     recordCorrection(tx, {
-      projectId: source?.projectId ?? p.projectId,
+      projectId: charged.projectId,
       source: venue.source,
       sourceRef: person.id,
       item: {
@@ -195,9 +209,7 @@ export async function correctionFromReply(
         key: venue.source === 'chat' ? 'Chat' : `Room ${venue.room.rid}`,
         title: thread?.title ?? null,
       },
-      reason: source?.caseId
-        ? `${correctionReason(verdict)} (Said by the master in case ${source.caseId}.)`
-        : correctionReason(verdict),
+      reason: charged.reason,
       by: { userId, agency: 'human' },
       score: verdict.confidence,
     }),

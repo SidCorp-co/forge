@@ -47,6 +47,7 @@ import {
   targetCountRefusal,
 } from './rules.js';
 import { shippedFailingIn } from './shipped-held.js';
+import { signalItemIn } from './signal-item.js';
 import { submitDedupKey, submitKeyRefusal } from './submit-key.js';
 import { agentEvidenceRefusal } from './verb-rules.js';
 import { verifyAskRefusal, verifyRefusal } from './verify-rules.js';
@@ -341,7 +342,15 @@ export async function fileFeedback(input: {
         return null;
       }
     }
-    id = await insertFeedbackIn(tx, { ...prepared.values, dedupKey: dedupKey ?? null });
+    const insert = (signalKey?: string) =>
+      insertFeedbackIn(tx, {
+        ...prepared.values,
+        dedupKey: dedupKey ?? null,
+        ...(signalKey ? { signalKey } : {}),
+      });
+    ({ id, created } = request.signalKey
+      ? await signalItemIn(tx, projectId, actor, request.signalKey, insert)
+      : { id: await insert(), created: true });
     return null;
   });
   if (refusals) return { ok: false, refusals };

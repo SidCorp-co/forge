@@ -420,8 +420,8 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/capabilities/check": {
-    "hash": "7339e0fbafff136a",
-    "on": "2026-12-26",
+    "hash": "c019313544f4042d",
+    "on": "2026-12-27",
     "by": "ISS-2092"
   },
   "POST /api/projects/:id/channel/handoffs": {
@@ -745,9 +745,9 @@
     "by": "ISS-2111"
   },
   "POST /api/projects/:id/support/master-draft-checks": {
-    "hash": "ad17a9e9fb94018c",
-    "on": "2026-12-23",
-    "by": "ISS-2129"
+    "hash": "01bf410ad3b0d420",
+    "on": "2026-12-27",
+    "by": "ISS-2092"
   },
   "POST /api/projects/:id/support/master-fixes": {
     "hash": "30e9bbc63999bf88",
@@ -810,9 +810,9 @@
     "by": "ISS-2129"
   },
   "POST /api/projects/:id/support/room-incidents": {
-    "hash": "33e6e6661ea086ae",
-    "on": "2026-12-24",
-    "by": "ISS-2138"
+    "hash": "10874f8f39789714",
+    "on": "2026-12-27",
+    "by": "ISS-2092"
   },
   "POST /api/projects/:id/support/room-incidents/:incident/stop": {
     "hash": "c551013cdaf40942",
@@ -1905,7 +1905,7 @@
     "by": "ISS-2286"
   },
   "support.case_read": {
-    "hash": "41951ba9d001ae3b",
+    "hash": "13020a74599b7319",
     "on": "2026-12-27",
     "by": "ISS-2092"
   },
