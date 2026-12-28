@@ -24,6 +24,7 @@ import { grantsOf, supportConfigOf } from './grants.js';
 import { no, type Outcome, threadUnknown } from './outcome.js';
 import { ownerUsername } from './owner-consent.js';
 import {
+  devRoomOf,
   namedWorkingRoom,
   projectThreadFor,
   sharedRoomOf,
@@ -68,7 +69,7 @@ export async function technicalChannelOf(
     );
   }
   if (named) return { ok: true, value: named };
-  if (shared) return { ok: true, value: { kind: 'thread' } };
+  if (shared || (await devRoomOf(projectId))) return { ok: true, value: { kind: 'thread' } };
   return no(
     'SUPPORT_TECHNICAL_CHANNEL_UNNAMED',
     path,
@@ -122,7 +123,7 @@ export async function sharedThreadOf(
     return no(
       'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
       path,
-      `this project's own thread of ${shared.rid}, the operations room its organization shares, could not be opened (${at.why}), so nothing was raised; try again.`,
+      `this project's own thread of ${shared.rid}, its working room, could not be opened (${at.why}), so nothing was raised; try again.`,
     );
   }
   return { ok: true, value: { kind: 'thread', room: shared, thread: at.thread } };

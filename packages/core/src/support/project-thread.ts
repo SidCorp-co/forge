@@ -1,6 +1,6 @@
-// A project's own thread of the operations room its organization shares (ISS-1271, owner 2026-11-17:
-// the organization's shared operations room is every project's default technical channel; at
-// SidCorp, Forge-Communicate). The room's binding records each project's thread in
+// A project's own thread of its working room: its own dev room where its binding keeps one to it
+// alone (owner 2026-12-28), else the operations room its organization shares (ISS-1271, owner
+// 2026-11-17; at SidCorp, Forge-Communicate). The room's binding records each project's thread in
 // `operations.threads[rid][slug]`; a project with none recorded gets one the first time it is
 // needed: the room's bot opens it at the room's top level with one short line naming the project as
 // its people know it, through the room's own posting door, and the thread is recorded on the
@@ -8,7 +8,7 @@
 // lock per (binding, room, project), so the second finds the first's thread and one thread is opened.
 
 import { db } from '../db/client.js';
-import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
+import { FIXED_REPLY_CONSTANT, projectDevRoomsOf } from '../integrations/rocketchat/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -58,9 +58,29 @@ export async function namedWorkingRoom(projectId: string): Promise<RoomRow | nul
   return null;
 }
 
+/**
+ * The project's own dev room, bound now (owner 2026-12-28, ISS-2288: a project's work goes in its own
+ * dev room, #Forge-Dev for forge, not the shared room): the first room its binding keeps to it alone
+ * (`projectDevRoomsOf`), or null where it binds none.
+ */
+export async function devRoomOf(projectId: string): Promise<RoomRow | null> {
+  const slug = (await findProjectSlugs([projectId])).get(projectId);
+  if (!slug) return null;
+  const dev = await projectDevRoomsOf(projectId, slug);
+  if (dev.length === 0) return null;
+  const rooms = await roomsOfProject(projectId);
+  for (const d of dev) {
+    const room = rooms.find((r) => r.bindingId === d.bindingId && r.rid === d.rid);
+    if (room && (await roomIsBound(room))) return room;
+  }
+  return null;
+}
+
+/** The room the project works in: the one its document names, else its own dev room, else the shared room. */
 export async function workingRoomOf(projectId: string): Promise<RoomRow | null> {
   const named = await namedWorkingRoom(projectId);
-  return named === undefined ? sharedRoomOf(projectId) : named;
+  if (named !== undefined) return named;
+  return (await devRoomOf(projectId)) ?? sharedRoomOf(projectId);
 }
 
 /** `config` with `operations.threads[rid][slug]` set to `thread`; null where it already holds one. */

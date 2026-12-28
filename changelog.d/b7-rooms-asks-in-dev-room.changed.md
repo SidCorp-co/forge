@@ -1,0 +1,1 @@
+**Owner questions and notices go to the project's own dev room.** A question a project's agent or master puts to the owner, and each notice about the project, lands in the room its binding keeps to it alone when it has one, else in its Forge-Communicate thread as before. (ISS-2288)

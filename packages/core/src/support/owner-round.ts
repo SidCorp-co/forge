@@ -1,5 +1,6 @@
 // What the assistant's round delivery asks of support: whether a round's asker is the project's
-// owner, and the project's own thread of the operations room its organization shares (ISS-1627).
+// owner, and the project's own thread of its working room (ISS-1627): its own dev room where its
+// binding keeps one to it (owner 2026-12-28), else the operations room its organization shares.
 // The assistant reaches it through the port `provideOwnerRound`, which support provides at boot.
 
 import { eq } from 'drizzle-orm';
@@ -23,14 +24,14 @@ async function threadOf(projectId: string): ReturnType<OwnerRoundPort['threadOf'
     return {
       ok: false,
       reason:
-        "the owner's round goes to the project's own thread of the operations room its organization shares, and its organization binds no operations room of scope forge — bind one; the round is not posted anywhere else",
+        "the owner's round goes to the project's own thread of its dev room or of the operations room its organization shares, and neither is bound (no room of scope project on its binding, no operations room of scope forge in its organization) — bind one; the round is not posted anywhere else",
     };
   }
   const at = await projectThreadFor(shared, projectId);
   if (!at.ok) {
     return {
       ok: false,
-      reason: `the project's own thread of ${shared.rid}, the operations room its organization shares, could not be opened (${at.why}), so the owner's round is not posted`,
+      reason: `the project's own thread of ${shared.rid}, its working room, could not be opened (${at.why}), so the owner's round is not posted`,
     };
   }
   const [binding] = await db

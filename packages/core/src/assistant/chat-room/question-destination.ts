@@ -230,7 +230,7 @@ async function conversationDestination(
 export interface OwnerRoundPort {
   /** Is `askedByKey` the owner a binding of the project names (its grant's `owner`)? */
   askedByOwner(projectId: string, askedByKey: string): Promise<boolean>;
-  /** The project's own thread of the shared operations room, or why it cannot be had. */
+  /** The project's own thread of its dev room, else of the shared operations room, or why neither can be had. */
   threadOf(
     projectId: string,
   ): Promise<
@@ -253,15 +253,15 @@ async function askedByOwner(projectId: string, origin: ConversationOrigin): Prom
 }
 
 /**
- * An owner's round goes to the project's own thread of the operations room its organization shares
- * (ISS-1627, owner ruling 2026-12-06: the technical channel is Forge-Communicate), never to his
- * direct message with the bot. That thread is shared, so a round marked private is refused rather
+ * An owner's round goes to the project's own thread of its working room: its own dev room where its
+ * binding keeps one (owner 2026-12-28), else the operations room its organization shares (ISS-1627,
+ * owner ruling 2026-12-06), never to his direct message with the bot. That thread is shared, so a round marked private is refused rather
  * than disclosed there, and nothing falls back to a direct room.
  */
 async function ownerDestination(input: DestinationInput): Promise<QuestionDestination> {
   if (input.step.sensitive === true) {
     return unresolvable(
-      `round ${input.step.round} is private and was asked by the project's owner, whose rounds go to the project's thread of the shared operations room, which others read, and never to a direct message — it is not posted. A secret is entered by a person on the project's secrets page in Forge.`,
+      `round ${input.step.round} is private and was asked by the project's owner, whose rounds go to the project's thread of its working room, which others read, and never to a direct message — it is not posted. A secret is entered by a person on the project's secrets page in Forge.`,
     );
   }
   const at = await ownerRound.threadOf(input.projectId);
