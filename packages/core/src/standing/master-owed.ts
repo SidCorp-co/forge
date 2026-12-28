@@ -199,7 +199,6 @@ async function heldIds(
     items.filter((i) => i.waitingOn.says.rule.key === HELD_RULE).map((i) => i.subject.id),
   );
   const holds = new Map<string, IssueHold>();
-  // the three kinds and the parks kept by an answer are read side by side, never a kind a step (ISS-2304)
   const kinds = ['issue', 'feedback', 'workflow'] as const;
   const issueIds = items.filter((i) => i.subject.kind === 'issue').map((i) => i.subject.id);
   const [read, parked] = await Promise.all([
@@ -271,9 +270,7 @@ export interface MasterStandingsOwed {
 
 /** Every open item whose standing waits on the master, with the act it names, as the standing read orders them. */
 export async function masterStandingsOwed(projectId: string): Promise<MasterStandingsOwed> {
-  const waits = (await openStandingsUnnoted(projectId)).filter((i) =>
-    waitNamesMaster(i.waitingOn),
-  );
+  const waits = (await openStandingsUnnoted(projectId)).filter((i) => waitNamesMaster(i.waitingOn));
   const { held, holds } = await heldIds(waits, new Date());
   const acts = waits
     .filter((i) => counted(i) && !held.has(i.subject.id))

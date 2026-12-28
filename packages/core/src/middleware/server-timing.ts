@@ -27,7 +27,6 @@ const SHAPES_PER_PART = 3;
 
 const ms = (n: number) => n.toFixed(1);
 
-/** `N queries`, and `, M rows` where any statement answered a row: how much a read takes, beside how often it asks (ISS-2304). */
 const queriesOf = (n: number, rows = 0) =>
   `${n} ${n === 1 ? 'query' : 'queries'}${rows > 0 ? `, ${rows} ${rows === 1 ? 'row' : 'rows'}` : ''}`;
 

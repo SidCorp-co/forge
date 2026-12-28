@@ -190,10 +190,7 @@ const enforced = (a: Admission, gate: GateId, filter: SQL): SQL =>
 export async function readAdmissibleIssues(args: {
   deviceId: string;
   projectId?: string | undefined;
-  /**
-   * The issues a decision of the master holds: read apart from the limit, every one returned in `held`, uncapped, so none is cut or crowds an unheld row out (ISS-1893, ISS-1890).
-   * A promise is awaited only once the admissions are read, so they never wait on it (ISS-2304).
-   */
+  /** The issues a decision of the master holds: read apart from the limit, every one returned in `held`, uncapped, so none is cut or crowds an unheld row out (ISS-1893, ISS-1890). */
   holdOff?: HoldOff | Promise<HoldOff> | undefined;
 }): Promise<{ items: AdmissibleIssue[]; held: AdmissibleIssue[]; refused: AdmissionRefusal[] }> {
   const [{ admissions, refused }, holdOff] = await Promise.all([

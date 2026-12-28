@@ -90,10 +90,6 @@ export const openStandings: OpenStandingsRead = (projectId) =>
 
 const KEY_ORDER = new Intl.Collator('en', { numeric: true });
 
-/**
- * The same open items in the same order with no steward note: what a reader of waits alone takes
- * (`master-owed.ts:masterStandingsOwed`), so it never waits a step on the notes (ISS-2304).
- */
 export const openStandingsUnnoted = (projectId: string): Promise<ItemStanding[]> =>
   memoizedRead(`openStandingsUnnoted:${projectId}`, () => readOpenStandings(projectId));
 

@@ -8,7 +8,6 @@ import type postgres from 'postgres';
  */
 export interface QueryTiming {
   queries: number;
-  /** How many rows the statements answered: what a read takes from the database, beside how often it asks. */
   rows: number;
   dbMs: number;
   inFlight: number;

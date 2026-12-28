@@ -110,12 +110,6 @@ afterAll(closeWorld);
 
 const OWED_STATEMENTS = 194;
 const LIST_STATEMENTS = 54;
-/**
- * How many statements deep the owed read and its standings part go (`helpers/statement-depth.ts`):
- * 24-25 and 9-10 while the standings read their notes and held items a kind a step and the
- * admissions waited on them, 19-20 and 6-7 since, a step of slack for a batch landing a step
- * later; lowered by a cut, never raised (ISS-2304).
- */
 const OWED_STEPS = 21;
 const OWED_STANDINGS_STEPS = 8;
 
@@ -205,10 +199,10 @@ describe('the board list and the owed read at forge-dev size', () => {
     });
     const standings = d.sent.get('owed-standings') ?? [];
     const said = `request ${d.request} steps, standings ${d.parts.get('owed-standings')}, admissible ${d.parts.get('owed-admissible')}`;
-    if (process.env.OWED_SCALE_OUT) appendFileSync(process.env.OWED_SCALE_OUT, `## depth: ${said}\n`);
+    if (process.env.OWED_SCALE_OUT)
+      appendFileSync(process.env.OWED_SCALE_OUT, `## depth: ${said}\n`);
     expect(d.parts.get('owed-standings'), said).toBeLessThanOrEqual(OWED_STANDINGS_STEPS);
     expect(d.request, said).toBeLessThanOrEqual(OWED_STEPS);
-    // the waits alone: a steward note says nothing a master's owed acts or holds read
     expect(standings.filter((s) => s.text.includes('steward_notes'))).toEqual([]);
     const admissions = (d.sent.get('owed-admissible') ?? []).find((s) =>
       /FROM runners r\s+JOIN projects p/.test(s.text),
