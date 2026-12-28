@@ -27,7 +27,6 @@ interface WaitRecord {
   words: string[];
 }
 
-/** Each wait's record, every wait's questions, kin and issue decisions read once for them all. */
 async function recordsOfWaits(
   waits: readonly { id: string; ask: string }[],
 ): Promise<WaitRecord[]> {
@@ -82,10 +81,7 @@ async function recordsOfWaits(
   });
 }
 
-/**
- * The newest member message of each thread, in microseconds since the epoch, one statement for every
- * thread asked: compared whole, as the database compares it, so no millisecond rounding answers it.
- */
+// in microseconds, compared as the database compares them: a millisecond Date would round a reply away
 async function lastMemberMessages(
   threads: readonly { rid: string; thread: string }[],
 ): Promise<Map<string, bigint>> {
@@ -115,7 +111,6 @@ async function lastMemberMessages(
 
 const threadKey = (t: { rid: string; thread: string | null }) => `${t.rid}\u0000${t.thread ?? ''}`;
 
-/** Whether each wait was asked in its thread, read for every wait at once: the owed read asks many. */
 export async function ownerAskedOf(
   projectId: string,
   asks: readonly { wait: { id: string; ask: string }; at: { rid: string; thread: string } }[],
