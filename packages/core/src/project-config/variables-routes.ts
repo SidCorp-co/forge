@@ -114,6 +114,12 @@ variableRoutes.get(
     ),
 );
 
+const fromOf = (c: Context): string =>
+  `${getClientIp(c) ?? 'direct'} ${c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client'}`.slice(
+    0,
+    200,
+  );
+
 variableRoutes.get('/:id/variables/proposals', projectParam, READ, noQuery, async (c) =>
   c.json(await readVariableProposals(c.req.valid('param').id, c.get('userId'))),
 );
@@ -124,7 +130,7 @@ variableRoutes.post(
   WRITE,
   strictBody(
     proposeVariableRequestSchema,
-    '{ issue, act: set | delete, key, environment, type?, protected?, value?, reason } proposes a change an issue needs (REQ-80 BC-6)',
+    "{ issue?, asked?: { kind: message | case, id }, act: set | delete | request, key, environment, type?, protected?, value?, reason } proposes a change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both",
   ),
   async (c) =>
     c.json(
@@ -139,11 +145,14 @@ variableRoutes.post(
   MANAGE,
   strictBody(
     decideVariableProposalRequestSchema,
-    '{ decision: approve | reject, reason } decides a proposed variable change (REQ-80 BC-6)',
+    '{ decision: approve | reject, reason? } decides a proposed variable change (REQ-80 BC-6); approving one you asked for answers its value, audited as a reveal',
   ),
   async (c) => {
     const { id, proposal } = c.req.valid('param');
-    return c.json(await decideVariableProposal(id, c.get('userId'), proposal, c.req.valid('json')));
+    c.header('Cache-Control', 'no-store');
+    return c.json(
+      await decideVariableProposal(id, c.get('userId'), proposal, c.req.valid('json'), fromOf(c)),
+    );
   },
 );
 
@@ -188,12 +197,6 @@ variableRoutes.delete(
     );
   },
 );
-
-const fromOf = (c: Context): string =>
-  `${getClientIp(c) ?? 'direct'} ${c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client'}`.slice(
-    0,
-    200,
-  );
 
 variableRoutes.on(
   ['GET', 'POST'],

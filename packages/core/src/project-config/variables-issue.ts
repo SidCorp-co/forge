@@ -1,7 +1,7 @@
 // A direct variable write names the issue that needs it (ISS-1831): resolved on the project, kept on
 // the history row by the caller, and noted on the issue in the write's own transaction.
 
-import type { VariableRefusalCode } from '@forge/contracts/variables';
+import type { VariableAskKind, VariableRefusalCode } from '@forge/contracts/variables';
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
@@ -35,6 +35,39 @@ export async function issueOf(projectId: string, ref: string): Promise<string> {
     );
   }
   return row.id;
+}
+
+export interface ProposalAnchor {
+  issueId: string | null;
+  asked: { kind: VariableAskKind; id: string; by: string | null } | null;
+}
+
+/**
+ * What a proposal stands on (ISS-2321 c11): the issue that needs it, the room message or case a person
+ * asked in, or both. One naming neither is refused by name, and so is an ask this project does not hold.
+ */
+export async function anchorOf(
+  projectId: string,
+  req: { issue?: string | undefined; asked?: { kind: VariableAskKind; id: string } | undefined },
+): Promise<ProposalAnchor> {
+  if (req.issue === undefined && req.asked === undefined) {
+    throw refuse(
+      'VARIABLE_PROPOSAL_UNANCHORED',
+      'a proposal names the issue that needs the change ({ issue: <key or uuid> }), or the room message or case in which a person asked for it ({ asked: { kind: "message" | "case", id } }, the message by its id or the chat\'s own message id). It named neither; nothing was proposed.',
+      '/issue',
+    );
+  }
+  const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
+  if (req.asked === undefined) return { issueId, asked: null };
+  const held = await projectConfigPorts().askOf(projectId, req.asked);
+  if (!held) {
+    throw refuse(
+      'VARIABLE_PROPOSAL_ASK_UNKNOWN',
+      `this project holds no ${req.asked.kind === 'case' ? 'case' : "person's message in its rooms"} ${req.asked.id}; name the ${req.asked.kind === 'case' ? 'case by its id' : "message by its id or the chat's own message id"}, or the issue that needs the change. Nothing was proposed.`,
+      '/asked/id',
+    );
+  }
+  return { issueId, asked: { kind: req.asked.kind, id: held.id, by: held.by } };
 }
 
 /**
