@@ -1,6 +1,6 @@
 // The asks a master put to a person whose waiting message is no longer owed (ISS-1985 criteria 4, 6).
 
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
@@ -18,6 +18,10 @@ export interface OpenAskOutsideOwed {
   to: string | null;
   asked: AskedOf;
 }
+
+/** `text` as a uuid where it is one, else null: a cast a malformed value would fail the whole read on. */
+const uuidOrNull = (text: SQL): SQL =>
+  sql`CASE WHEN ${text} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (${text})::uuid END`;
 
 export async function openAsksOutsideOwed(
   projectId: string,
@@ -42,7 +46,8 @@ export async function openAsksOutsideOwed(
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-    .leftJoin(waiting, sql`${waiting.id}::text = ${supportActions.input}->>'of'`)
+    // by the asked message's own id, so its key finds it; its id read as text matched every line of every room
+    .leftJoin(waiting, sql`${waiting.id} = ${uuidOrNull(sql`${supportActions.input}->>'of'`)}`)
     .where(
       and(
         eq(supportActions.tool, ASKED_TOOL),

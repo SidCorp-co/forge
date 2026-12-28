@@ -108,6 +108,13 @@ export const supportActions = pgTable(
   },
   (t) => ({
     roomCreatedIdx: index('support_actions_room_created_idx').on(t.roomId, t.createdAt),
+    // the owed read's rows by the tool that wrote them, and its member lines by age (ISS-2304, 0877)
+    toolCreatedIdx: index('support_actions_tool_created_idx')
+      .on(t.tool, t.createdAt)
+      .where(sql`tool IS NOT NULL`),
+    messageInActorIdx: index('support_actions_message_in_actor_idx')
+      .on(t.actorKind, t.createdAt)
+      .where(sql`kind = 'message_in'`),
     sessionTurnIdx: index('support_actions_session_turn_idx')
       .on(t.sessionId, t.turnId)
       .where(sql`session_id IS NOT NULL`),

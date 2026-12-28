@@ -1,0 +1,1 @@
+**A master's owed read finds its room rows through an index.** The room lines a master owes (a member's message, an owner wait surfaced, a promise, an ask) are found by the tool that wrote them or by their age, and an asked message by its id, where each read scanned every room line of every project.

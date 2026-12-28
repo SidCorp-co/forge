@@ -5440,6 +5440,13 @@
       "when": 1858032000000,
       "tag": "0869_a_master_pass_names_the_work_it_read",
       "breakpoints": true
+    },
+    {
+      "idx": 863,
+      "version": "7",
+      "when": 1858723200000,
+      "tag": "0877_a_masters_owed_read_finds_its_room_rows_through_an_index",
+      "breakpoints": true
     }
   ]
 }
