@@ -1,0 +1,1 @@
+**A group of older pictures reads as earlier.** The newest round is read across every group, so pictures from before it are marked Earlier wherever they sit, and two shots sharing their first words both stay shown. (ISS-2096)

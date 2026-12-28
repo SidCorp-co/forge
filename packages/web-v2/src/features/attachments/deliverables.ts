@@ -50,11 +50,14 @@ export function optionOf(name: string): string | null {
 
 /** A readable name from a file name: no extension, no hash or long number, the group word dropped, at most three words. */
 export function plainName(name: string): string {
-  const words = name
+  return nameWords(name).slice(0, 3).join(" ");
+}
+
+function nameWords(name: string): string[] {
+  return name
     .replace(/\.[a-z0-9]+$/i, "")
     .split(/[-_\s]+/)
     .filter((w) => w && !/^(?=.*\d)[0-9a-f]{6,}$/i.test(w) && !/^\d{5,}$/.test(w) && !/^(mobile|desktop|tablet)$/i.test(w));
-  return words.slice(0, 3).join(" ");
 }
 
 export interface GalleryItem {
@@ -81,25 +84,32 @@ const newestFirst = (a: DeliverableRow, b: DeliverableRow) => b.createdAt.locale
 
 const ROUND_GAP_MS = 6 * 60 * 60_000;
 
-function inRounds(items: GalleryItem[]): GalleryItem[] {
+/** Where the newest round starts, read once over every shown picture: after the earliest option less a gap, else the newest run of pictures no gap apart. */
+function roundStart(items: GalleryItem[]): number {
   const at = (i: GalleryItem) => Date.parse(i.row.createdAt);
   const options = items.filter((i) => i.option);
-  let start = 0;
-  if (options.length > 0) start = Math.min(...options.map(at)) - ROUND_GAP_MS;
-  else {
-    const times = items.map(at).sort((a, b) => b - a);
-    start = times[0] ?? 0;
-    for (const t of times) if (start - t <= ROUND_GAP_MS) start = t;
-  }
-  const current = items.filter((i) => i.option || at(i) >= start);
+  if (options.length > 0) return Math.min(...options.map(at)) - ROUND_GAP_MS;
+  const times = items.map(at).sort((a, b) => b - a);
+  let start = times[0] ?? 0;
+  for (const t of times) if (start - t <= ROUND_GAP_MS) start = t;
+  return start;
+}
+
+function inRounds(items: GalleryItem[], start: number): GalleryItem[] {
+  const current = items.filter((i) => i.option || Date.parse(i.row.createdAt) >= start);
   const before = items.filter((i) => !current.includes(i)).sort((a, b) => newestFirst(a.row, b.row));
   return [...current, ...before.map((i) => ({ ...i, before: true }))];
+}
+
+/** The words that say which picture a file is, every one of them: two shots sharing their first three words are two pictures. */
+function pictureKey(item: GalleryItem): string {
+  return `${item.side ?? ""}/${item.option ?? (nameWords(item.row.name).join(" ") || item.row.name)}`;
 }
 
 export function galleryOf(images: DeliverableRow[]): Gallery {
   const items: GalleryItem[] = images.map((row) => ({ row, option: optionOf(row.name), side: sideOf(row.name) }));
   const placed = items.filter((i) => i.option || i.side);
-  if (placed.length === 0) return { groups: [{ side: null, items: inRounds([...items].sort((a, b) => newestFirst(a.row, b.row))) }], earlier: [], grouped: false };
+  if (placed.length === 0) return { groups: [{ side: null, items: inRounds([...items].sort((a, b) => newestFirst(a.row, b.row)), roundStart(items)) }], earlier: [], grouped: false };
 
   // a picture naming no group is superseded only by a newer one: when it is newer than every placed one it
   // leads (the old, placed files no longer hide the new work, ISS-1569), else it folds as before
@@ -110,7 +120,7 @@ export function galleryOf(images: DeliverableRow[]): Gallery {
   const seen = new Set<string>();
   const current: GalleryItem[] = [];
   for (const item of [...placed, ...unplacedNew].sort((a, b) => newestFirst(a.row, b.row))) {
-    const key = `${item.side ?? ""}/${item.option ?? (plainName(item.row.name) || item.row.name)}`;
+    const key = pictureKey(item);
     if (seen.has(key)) earlier.push(item);
     else {
       seen.add(key);
@@ -122,9 +132,14 @@ export function galleryOf(images: DeliverableRow[]): Gallery {
   const newest = (side: Side | null) => current.filter((i) => i.side === side).map((i) => i.row.createdAt).sort().at(-1) ?? "";
   const rank = (side: Side | null) => (side === null ? SIDES.length : SIDES.indexOf(side));
   sides.sort((a, b) => newest(b).localeCompare(newest(a)) || rank(a) - rank(b));
+  // one round over every group: a group holding only an older round is marked earlier, never read as current
+  const start = roundStart(current);
   const groups = sides.map((side) => ({
     side,
-    items: inRounds(current.filter((i) => i.side === side).sort((a, b) => (a.option ?? a.row.name).localeCompare(b.option ?? b.row.name))),
+    items: inRounds(
+      current.filter((i) => i.side === side).sort((a, b) => (a.option ?? a.row.name).localeCompare(b.option ?? b.row.name)),
+      start,
+    ),
   }));
   return { groups, earlier: earlier.sort((a, b) => newestFirst(a.row, b.row)), grouped: true };
 }

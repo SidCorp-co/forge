@@ -110,3 +110,39 @@ describe("earlier work in a group (ISS-2096 c20)", () => {
     expect(options.groups[0]?.items.map((i) => i.before === true)).toEqual([false, false]);
   });
 });
+
+describe("a round is read across every group (ISS-2096 c20, ISS-1569's files)", () => {
+  const files = [
+    row("a-mobile-1440.png", "2026-12-04T14:25:52.152Z"),
+    row("a-mobile-400.png", "2026-12-04T14:25:53.405Z"),
+    row("htmlview-1440.png", "2026-12-04T14:25:53.849Z"),
+    row("lightbox-400.png", "2026-12-04T14:25:54.389Z"),
+    row("iss351-1440-fold.png", "2026-12-04T14:25:54.840Z"),
+    row("iss351-400-fold.png", "2026-12-04T14:25:55.458Z"),
+    row("iss351-dev932-1440.png", "2026-12-05T00:52:39.213Z"),
+    row("iss351-dev932-400.png", "2026-12-05T00:52:39.693Z"),
+    row("iss351-dev933-1440.png", "2026-12-05T01:44:43.952Z"),
+    row("iss351-dev933-400.png", "2026-12-05T01:44:44.360Z"),
+    row("iss351-dev933-open.png", "2026-12-05T01:44:44.831Z"),
+    row("iss351-dev962-1440.png", "2026-12-06T23:47:23.185Z"),
+    row("iss351-dev962-400.png", "2026-12-06T23:47:24.174Z"),
+    row("iss351-dev962-400-stuck.png", "2026-12-06T23:47:24.841Z"),
+  ];
+  const shown = (g: ReturnType<typeof galleryOf>) => g.groups.flatMap((x) => x.items);
+
+  it("marks a group made only of older pictures as earlier, since a newer round stands in another group", () => {
+    const mobile = galleryOf(files).groups.find((x) => x.side === "mobile");
+    expect(mobile?.items.map((i) => [i.row.name, i.before === true])).toEqual([
+      ["a-mobile-400.png", true],
+      ["a-mobile-1440.png", true],
+    ]);
+  });
+
+  it("leaves every picture of the newest round current, never folded for sharing its first three words", () => {
+    const g = galleryOf(files);
+    const current = shown(g).filter((i) => !i.before).map((i) => i.row.name).sort();
+    expect(current).toEqual(["iss351-dev962-1440.png", "iss351-dev962-400-stuck.png", "iss351-dev962-400.png"]);
+    expect(g.earlier.map((i) => i.row.name)).not.toContain("iss351-dev962-400-stuck.png");
+    expect(shown(g)[0]?.before).not.toBe(true);
+  });
+});
