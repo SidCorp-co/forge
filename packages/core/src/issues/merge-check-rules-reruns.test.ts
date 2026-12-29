@@ -1,8 +1,9 @@
 /**
  * A red integration test the merge check reran (ISS-1120): red at the merge base too is `base-red`,
  * green on a rerun at the head is `flaky`, and neither is the change's, so a report whose only reds
- * are those is recorded as passing, naming them apart; a red the base does not share is refused as
- * every red was before.
+ * are those is recorded as passing, naming them apart, as the close reads it (ISS-2371).
+ *
+ * @direct-test-of packages/core/src/issues/own-test-red.ts
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -14,6 +15,7 @@ import {
 } from '@forge/contracts/merge-check';
 import { describe, expect, it } from 'vitest';
 import { checkRefusal, recordFields } from './merge-check-rules.js';
+import { ownReds } from './own-test-red.js';
 
 const HEAD = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
@@ -250,5 +252,66 @@ describe('the tests a run did not run itself (REQ-140 BC-7)', () => {
         patchId: '7'.repeat(40),
       });
     expect(parse).toThrow(/sha-256/);
+  });
+});
+
+describe("the close reads the issue's own test net of what its merge check classified (ISS-2371)", () => {
+  const own = (report: MergeCheckReport, applied: Parameters<typeof recordFields>[2]) =>
+    ownReds(
+      report.checks.map((c) => ({ ...c, headSha: HEAD, via: 'merge-check' })),
+      recordFields(report, [], applied),
+    );
+
+  it('reads a red every file of which the record names base-red or flaky as no red of the issue', () => {
+    const { checks, integration } = redOver();
+    const report = withReruns(checks, [
+      {
+        check: integration.id,
+        file: RED,
+        verdict: 'base-red',
+        runs: [at('head', 'fail'), at('base', 'fail')],
+      },
+      { check: integration.id, file: GREEN, verdict: 'flaky', runs: [at('head', 'pass')] },
+    ]);
+    expect(own(report, FULL)).toEqual([]);
+  });
+
+  it('holds on a branch-red file passed as cleanup debt, naming the file', () => {
+    const { checks, integration } = redOver();
+    const report = mergeCheckReportSchema.parse({
+      ...withReruns(checks, [
+        {
+          check: integration.id,
+          file: RED,
+          verdict: 'branch-red',
+          runs: [at('head', 'fail'), at('base', 'pass')],
+        },
+      ]),
+      debts: [
+        {
+          kind: 'red',
+          check: 'integration-tests',
+          where: RED,
+          detail: 'red at the head, green at the base',
+          impact: { type: 'api', rating: 'low', reason: 'a read nobody calls yet' },
+        },
+      ],
+    });
+    expect(checkRefusal(report, true)).toBeNull();
+    const held = own(report, { fastDelivery: true, debtIds: [randomUUID()] });
+    expect(held).toHaveLength(1);
+    expect(held[0]).toContain(RED);
+    expect(held[0]).toContain('integration-tests');
+  });
+
+  it('holds on a red no passing record classified, and on any red a record does not excuse', () => {
+    const { checks } = redOver();
+    const red = checks.map((c) => ({ ...c, headSha: HEAD, via: 'merge-check' }));
+    expect(ownReds(red, null)).toEqual([expect.stringContaining(RED)]);
+    const byHand = red.map((c) => ({ ...c, via: 'report' }));
+    const classed = [{ key: 'base-red', value: `1 red at the merge base too: ${RED}` }];
+    expect(ownReds(byHand, classed)).toHaveLength(1);
+    const direct = red.map((c) => (c.name === 'direct-tests' ? { ...c, result: 'fail' } : c));
+    expect(ownReds(direct, classed)).toEqual([expect.stringContaining('direct-tests')]);
   });
 });

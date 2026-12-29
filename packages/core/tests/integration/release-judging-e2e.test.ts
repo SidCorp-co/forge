@@ -7,13 +7,14 @@
  * - ten minutes after the ship, health, smoke and Sentry are weighed once: a Sentry error first seen
  *   since the deploy files an urgent hotfix, a clear window files nothing, an unread one is said and
  *   files nothing;
- * - the issue's own test: newest red holds the release close, recorded green lets it through;
+ * - the issue's own test: newest red holds the close, net of its merge check's base-red (b67, ISS-2371);
  * - a red CI check unrelated to the gate is one cleanup debt, however often it is read.
  *
  * @direct-test-of packages/core/src/release-batch/roster-judgement.ts
  * @direct-test-of packages/core/src/release-batch/post-deploy-window.ts
  * @direct-test-of packages/core/src/release-batch/unrelated-red.ts
  * @direct-test-of packages/core/src/release-batch/version-routes.ts
+ * @direct-test-of packages/core/src/issues/own-test-red.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -327,6 +328,69 @@ describe("the issue's own test is the second answer", () => {
     expect(JSON.stringify(held.body)).toContain('its own test is red');
     await check(r.issue.id, 'pass', 2);
     expect(JSON.stringify((await close(r.issue.id)).body)).not.toContain('its own test is red');
+  });
+
+  const BASE_RED = 'packages/core/tests/integration/support-archive-project-e2e.test.ts';
+  const OWN_RED = 'packages/core/tests/integration/own-change-e2e.test.ts';
+  const mergeChecked = async (issueId: string, extra: { key: string; value: string }[]) => {
+    const at = new Date(Date.UTC(2026, 11, 29, 18, 28)).toISOString();
+    const files = [BASE_RED, OWN_RED, ...Array.from({ length: 146 }, (_, i) => `t/f${i}.test.ts`)];
+    for (const [name, result, minute, ran] of [
+      ['direct-tests', 'pass', 4, ['t/d.test.ts']],
+      ['integration-tests', 'fail', 5, files],
+    ] as const) {
+      await rows(sql`
+        INSERT INTO issue_check_runs (id, issue_id, kind, name, scope, command, files, result, duration_ms, started_at, head_sha, via, recorded_by, created_at)
+        VALUES (${randomUUID()}, ${issueId}, 'tests', ${name}, '@forge/core', 'vitest', ${JSON.stringify(ran)}::jsonb, ${result}, 1000,
+                ${new Date(Date.UTC(2026, 11, 29, 18, minute)).toISOString()}, ${SHA}, 'merge-check', ${userId}, ${at})`);
+    }
+    const { writeCoreRecord } = await import('../../src/issues/record-events/store.js');
+    const { db } = await import('../../src/db/client.js');
+    await writeCoreRecord(db as never, {
+      issueId,
+      actor: { type: 'user', id: userId, agency: 'agent' },
+      kind: 'verification',
+      fields: [
+        { key: 'lead', value: `Merge check passed at ${SHA.slice(0, 12)} on dev` },
+        { key: 'check', value: 'merge' },
+        { key: 'result', value: 'pass' },
+        { key: 'head', value: SHA },
+        ...extra,
+      ],
+    });
+  };
+
+  it('a merge check red its own report classified base-red does not hold the close (ISS-2371)', async () => {
+    const r = await shipped(30);
+    await mergeChecked(r.issue.id, [
+      {
+        key: 'base-red',
+        value: `1 red at the merge base too, not this change's: ${BASE_RED} (fail at ${SHA.slice(0, 12)}, fail at ${'cd34'.repeat(3)})`,
+      },
+    ]);
+    expect(JSON.stringify((await close(r.issue.id)).body)).not.toContain('its own test is red');
+  });
+
+  it('a branch-red file passed as debt, or a red no record at its head classified, still holds, naming it (ISS-2371)', async () => {
+    const debt = await shipped(30);
+    await mergeChecked(debt.issue.id, [
+      {
+        key: 'debts',
+        value: '1 recorded as cleanup debt: red `integration-tests` passed, debt d1',
+      },
+      {
+        key: 'branch-red',
+        value: `1 red again at ${SHA.slice(0, 12)}, this change's own: ${OWN_RED} (green at the merge base)`,
+      },
+    ]);
+    const held = JSON.stringify((await close(debt.issue.id)).body);
+    expect(held).toContain('its own test is red');
+    expect(held).toContain(OWN_RED);
+    const bare = await shipped(30);
+    await mergeChecked(bare.issue.id, []);
+    const unclassed = JSON.stringify((await close(bare.issue.id)).body);
+    expect(unclassed).toContain('its own test is red');
+    expect(unclassed).toContain(BASE_RED);
   });
 });
 

@@ -9,7 +9,7 @@
 //       at or before it is void, whatever its kind), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
 //       explicitly `code_property`; or
-//   (b) something is pending on the issue as a whole: its own `tests` check newest red, an open question
+//   (b) something is pending on the issue as a whole: its own newest `tests` write red (`own-test-red.ts`), an open question
 //       (`agent_questions`, `issue-coupling.ts:holdsOpenHumanQuestion`'s rows, any blocker kind) or a
 //       waiting reason (`issues.waiting_kind`, `apply-transition.ts`).
 //
@@ -24,6 +24,7 @@ import { sql } from 'drizzle-orm';
 import { readAdoptionDelivery } from './adoption-delivery.js';
 import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
+import { ownTestHold } from './own-test-red.js';
 import { reopenedAtOf } from './release-evidence.js';
 import { standingReopenOf } from './reopen-standing.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
@@ -92,20 +93,10 @@ export async function liveUnmetFault(
   if (Number(wait?.open_questions ?? 0) > 0) {
     pending.push('an open question stands on the issue and is not yet answered');
   }
-  // (b) the issue's own test: its newest recorded `tests` check is red, so the change it ships is not
-  // green at the build it lands in (ISS-1638, REQ-122 BC-12); none recorded holds nothing back
-  const [own] = (await ctx.executor.execute(sql`
-    SELECT result, head_sha FROM issue_check_runs
-     WHERE issue_id = ${ctx.issue.id}::uuid AND kind = 'tests'
-     ORDER BY started_at DESC, created_at DESC LIMIT 1`)) as unknown as Array<{
-    result?: string;
-    head_sha?: string;
-  }>;
-  if (own?.result === 'fail') {
-    pending.push(
-      `its own test is red at \`${String(own.head_sha ?? '').slice(0, 12)}\`: record it green at the build that ships (\`POST /api/issues/${ctx.issue.id}/checks\`) and the close goes through`,
-    );
-  }
+  // (b) the issue's own test: its newest `tests` write holds a red of its own, net of base-red and flaky
+  // (ISS-1638, REQ-122 BC-12, ISS-2371); none recorded holds nothing back
+  const ownRed = await ownTestHold(ctx.executor, ctx.issue.id);
+  if (ownRed) pending.push(ownRed);
   if (wait?.kind) pending.push(`it waits on a reason still recorded (\`${wait.kind}\`)`);
   if (unmet.size === 0 && pending.length === 0) return null;
   const list = [...unmet].sort((a, b) => a[0] - b[0]);

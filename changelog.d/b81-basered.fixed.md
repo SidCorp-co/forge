@@ -1,0 +1,1 @@
+**A red already on the base no longer holds a release close.** An issue's own test reads its merge check net of the files that report classified base-red or flaky; a branch-red or unclassified red still holds, naming the file.

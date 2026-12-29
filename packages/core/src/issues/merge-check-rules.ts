@@ -163,13 +163,14 @@ function baseOutcome(x: MergeRerun): string {
 /**
  * The record fields naming the reds that are not the change's (ISS-1120), apart from its checks:
  * `base-red`, each file with how it ended at the head and at the merge base, and `flaky`, each file
- * that went green on its rerun at the head. None where there is none.
+ * that went green on its rerun at the head; `branch-red`, a debt-passed red's own files. None where none.
  */
 function rerunFields(report: MergeCheckReport): { key: string; value: string }[] {
   const of = (verdict: MergeRerun['verdict']) =>
     (report.reruns ?? []).filter((x) => x.verdict === verdict);
   const baseRed = of('base-red');
   const flaky = of('flaky');
+  const branchRed = of('branch-red');
   const inherited = report.testResults?.inheritedPass ?? [];
   const notRun = report.testResults?.notRun ?? [];
   return [
@@ -191,6 +192,18 @@ function rerunFields(report: MergeCheckReport): { key: string; value: string }[]
             key: 'flaky',
             value:
               `${flaky.length} green on a rerun at ${report.head.slice(0, 12)}, owed a fix of its own: ${flaky.map((x) => x.file).join('; ')}`.slice(
+                0,
+                FIELD_MAX,
+              ),
+          },
+        ]
+      : []),
+    ...(branchRed.length
+      ? [
+          {
+            key: 'branch-red',
+            value:
+              `${branchRed.length} red again at ${report.head.slice(0, 12)}, this change's own: ${branchRed.map((x) => `${x.file} (${baseOutcome(x)})`).join('; ')}`.slice(
                 0,
                 FIELD_MAX,
               ),
