@@ -140,14 +140,16 @@ describe('whom a requirement waits on once its issues exist', () => {
 
   it('names what a parked issue waits on, its key linked, while another issue runs', async () => {
     const wait = await waitOf(w, memberToken, req.parked);
-    // ISS-687 round 2: the decision the issue waits on names nobody's act; the requirement says it is for the issue
+    // ISS-2283: a park nobody was asked is the master's to ask or record, the requirement says on which issue
     expect(wait).toMatchObject({
-      kind: 'answer',
-      who: 'A decision',
+      kind: 'agent',
+      who: 'Master',
       refers: 'issue',
       ref: parkedKey,
       // the act names the issue by its title, its key the ref a reader links (ISS-1184)
-      act: expect.stringMatching(/^for “.+”$/),
+      act: expect.stringMatching(
+        /^ask the person, or record whom it waits on and until when on “.+”$/,
+      ),
     });
     expect(wait.who).not.toBe('Issues');
   });

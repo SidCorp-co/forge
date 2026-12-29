@@ -196,15 +196,14 @@ describe('an item whose carrier is parked at needs_info waits on the master (FB-
     await park(carrier.id);
   });
 
-  // Round 4: a needs_info carrier waits on an answer the steward asks on its item in Needs you, so
-  // the act says what the move waits for, and names no role who must act on the issue.
-  it('reads planned and names the master moving the issue on once answered, never a person deciding', async () => {
+  // ISS-2283: a carrier parked with no question asked is the master's to ask or record, on the item too
+  it('reads planned and names the master asking on the parked issue, never a person deciding', async () => {
     const got = await read(fb);
     expect(got.phase).toBe('planned');
     expect(got.waitingOn).toMatchObject({
       kind: 'agent',
-      who: MASTER,
-      act: `move ${carrier.key} on once answered`,
+      who: 'Master',
+      act: 'ask the person, or record whom it waits on and until when on “Keep landed issues out of the wedge reset”',
       ref: carrier.key,
     });
     expect(got.waitingOn.act).not.toMatch(/make a decision/);
