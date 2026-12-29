@@ -4,7 +4,7 @@ import { askAPersonDoor } from '../credentials/pat-remedy.js';
 import { currentPatScope, fencedProjectIds } from '../credentials/pat-scope.js';
 import { fenceReaches, fenceWhere } from '../credentials/token-fence.js';
 import { db, type Tx } from '../db/client.js';
-import { idOfParts, memoizedRead, onePerId, partsOf } from '../db/read-memo.js';
+import { idOfParts, memoizedPerId, memoizedRead, onePerId, partsOf } from '../db/read-memo.js';
 import {
   type OrgMemberRole,
   organizationMembers,
@@ -136,6 +136,40 @@ export async function effectiveProjectRole(
   );
 }
 
+/**
+ * Several people's access to one project, their memberships and org roles each read once for all of
+ * them: a read made as each person in turn (the owner waits, `support/wait-reminder-waits.ts`) asks each
+ * person's access after this and is answered from what it read (`db/read-memo-sets.ts`).
+ */
+export async function effectiveProjectRoles(
+  userIds: readonly string[],
+  projectId: string,
+): Promise<Map<string, ProjectAccess | null>> {
+  const people = [...new Set(userIds)];
+  if (people.length > 1 && fenceReaches(fencedProjectIds(), projectId)) {
+    const orgId = await projectOrgOf(projectId);
+    if (orgId !== null) {
+      await Promise.all([
+        memoizedPerId(
+          'projectMember',
+          people.map((u) => idOfParts(projectId, u)),
+          membersOf,
+        ),
+        memoizedPerId(
+          'orgRole',
+          people.map((u) => idOfParts(orgId, u)),
+          orgRolesOf,
+        ),
+      ]);
+    }
+  }
+  return new Map(
+    await Promise.all(
+      people.map(async (u) => [u, await effectiveProjectRole(u, projectId)] as const),
+    ),
+  );
+}
+
 async function readProjectRole(
   userId: string | null | undefined,
   projectId: string,
@@ -172,24 +206,27 @@ export async function loadOrgRole(
   userId: string | null | undefined,
 ): Promise<OrgMemberRole | null> {
   if (!userId) return null;
-  const role = await onePerId('orgRole', idOfParts(orgId, userId), async (keys) => {
-    const pairs = keys.map(partsOf);
-    const rows = await db
-      .select({
-        orgId: organizationMembers.orgId,
-        userId: organizationMembers.userId,
-        role: organizationMembers.role,
-      })
-      .from(organizationMembers)
-      .where(
-        and(
-          inArray(organizationMembers.orgId, [...new Set(pairs.map(([o]) => o as string))]),
-          inArray(organizationMembers.userId, [...new Set(pairs.map(([, u]) => u as string))]),
-        ),
-      );
-    return new Map(rows.map((r) => [idOfParts(r.orgId, r.userId), r.role]));
-  });
+  const role = await onePerId('orgRole', idOfParts(orgId, userId), orgRolesOf);
   return role ?? null;
+}
+
+/** Each person's role in each org, by `idOfParts(org, user)`. */
+async function orgRolesOf(keys: readonly string[]) {
+  const pairs = keys.map(partsOf);
+  const rows = await db
+    .select({
+      orgId: organizationMembers.orgId,
+      userId: organizationMembers.userId,
+      role: organizationMembers.role,
+    })
+    .from(organizationMembers)
+    .where(
+      and(
+        inArray(organizationMembers.orgId, [...new Set(pairs.map(([o]) => o as string))]),
+        inArray(organizationMembers.userId, [...new Set(pairs.map(([, u]) => u as string))]),
+      ),
+    );
+  return new Map(rows.map((r) => [idOfParts(r.orgId, r.userId), r.role]));
 }
 
 /** Each person's membership of each project, by `idOfParts(project, user)`. */

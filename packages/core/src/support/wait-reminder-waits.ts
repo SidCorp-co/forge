@@ -10,7 +10,7 @@ import {
   WAIT_REMINDER_MIN_AGE_HOURS,
   type WaitReminder,
 } from '@forge/contracts/support-technical';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { readNeedsYouDecisions } from '../assistant/index.js';
 import { casesWaitingOnOwner } from '../cases/index.js';
 import { db } from '../db/client.js';
@@ -19,6 +19,7 @@ import { issues } from '../db/schema.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { assistantSpeakerLinks } from '../db/schema-speaker-links.js';
 import { supportActions } from '../db/schema-support.js';
+import { effectiveProjectRoles } from '../lib/authz.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { zonedClock } from '../lib/zoned-clock.js';
 import { namedHolders } from '../permissions/index.js';
@@ -159,18 +160,25 @@ async function mentionsOf(
         inArray(assistantSpeakerLinks.userId, [...userIds]),
       ),
     );
+  // a link with no label is named by what its speaker last wrote under, read once for every such link
+  const unlabelled = [...new Set(links.filter((l) => !l.label).map((l) => l.key))];
+  const seen = unlabelled.length
+    ? await db
+        .selectDistinctOn([supportActions.actorKey], {
+          key: supportActions.actorKey,
+          label: supportActions.actorLabel,
+        })
+        .from(supportActions)
+        .where(
+          and(inArray(supportActions.actorKey, unlabelled), isNotNull(supportActions.actorLabel)),
+        )
+        .orderBy(asc(supportActions.actorKey), desc(supportActions.createdAt))
+    : [];
+  const lastName = new Map(seen.map((r) => [r.key, r.label]));
   const out = new Map<string, string>();
   for (const link of links) {
-    if (link.label) {
-      out.set(link.userId, link.label);
-      continue;
-    }
-    const [seen] = await db
-      .select({ label: supportActions.actorLabel })
-      .from(supportActions)
-      .where(and(eq(supportActions.actorKey, link.key), isNotNull(supportActions.actorLabel)))
-      .limit(1);
-    if (seen?.label) out.set(link.userId, seen.label);
+    const label = link.label ?? lastName.get(link.key);
+    if (label) out.set(link.userId, label);
   }
   return out;
 }
@@ -204,6 +212,8 @@ async function waitsOf(
   for (const h of holders.flat()) if (h.kind === 'human') people.set(h.id, h.name);
   const mentionsRead = mentionsOf([...people.keys()], namespace);
   mentionsRead.catch(() => undefined);
+  // each person's access read once for all of them, so the Needs you read as each asks none of its own
+  await effectiveProjectRoles([...people.keys()], projectId);
   const reads = await Promise.all(
     [...people.keys()].map(async (userId) => ({
       userId,
