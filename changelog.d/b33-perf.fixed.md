@@ -1,1 +1,1 @@
-**A master's owed read no longer grows with its people and heard threads.** The owner waits read every person's access once for all of them, and the threads a voiced room heard read their posts, linked records and decisions once for all of them, so a project with more members or more heard messages sends the statements of one (ISS-2304).
+**A master's owed read no longer grows with its people and heard threads.** Each person's access and each heard thread's posts, links and decisions are read once for all, so more members or messages add no statements (ISS-2304).
