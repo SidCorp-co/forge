@@ -256,13 +256,11 @@ fn a_config_file_that_is_not_json_is_refused_not_replaced() {
     assert_eq!(std::fs::read_to_string(&home.json).unwrap(), "{not json");
 }
 
-static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 /// `place` as a pane placement calls it: Claude's config dir and this runner's config dir come from
 /// the environment, and `config.toml` is read afresh each time.
 #[test]
 fn an_edit_to_the_runners_config_reaches_the_next_placement_without_a_restart() {
-    let _one = ENV.lock().unwrap_or_else(|p| p.into_inner());
+    let _one = crate::TEST_ENV.lock().unwrap_or_else(|p| p.into_inner());
     let s = Scratch::new();
     let home = seeded(&s);
     let runner_dir = s.0.join("runner");

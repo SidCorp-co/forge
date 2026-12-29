@@ -296,6 +296,7 @@ mod tests {
 
     #[test]
     fn a_checkouts_helper_names_the_config_of_the_runner_that_wrote_it() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = std::env::temp_dir().join(format!("forge-helper-dir-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {

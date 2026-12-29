@@ -18,6 +18,11 @@
 //!   rather than inherited
 //! - `salvage`    — whether a released run's checkout holds work nothing else carries
 //! - `trust`      — pre-accept Claude Code's workspace-trust dialog for a checkout
+
+/// Held by a test that sets the process environment, and by one reading what it sets.
+#[cfg(test)]
+pub(crate) static TEST_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub mod bg_session;
 pub mod close_loop;
 pub mod composer;
