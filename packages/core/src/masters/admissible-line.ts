@@ -91,7 +91,7 @@ const holdWords = (a: AdmissibleNamed): string => {
 };
 
 export const WATCHED =
-  'A hold whose condition names what it waits on in a form Forge reads waits on that, and you are not woken for it before: a release of this project by its version (`0.28.0 shipped or aborted`) until it ships, lands, fails or is aborted; `question <id> answered`; `case <id> due`, its follow-up time; `variable <KEY> set` on this project; `merge request <number> merged` (also lapsed by its closing unmerged), or `branch <name> moves from <commit>`, read on the source host. Name several with `or`: the first to happen lapses the hold, and its row is yours to take again.';
+  'A hold whose condition names what it waits on in a form Forge reads waits on that, and you are not woken for it before: a release of this project by its version (`0.28.0 shipped or aborted`) until it ships, lands, fails or is aborted; `question <id> answered`; `case <id> due`, its follow-up time; `variable <KEY> set` on this project, or `variable <KEY> set in <environment>` for one environment; `secret <scope>/<name> stored`, by its name alone; `merge request <number> merged` (also lapsed by its closing unmerged), or `branch <name> moves from <commit>`, read on the source host. Name several with `or`: the first to happen lapses the hold, and its row is yours to take again.';
 
 /** How many held rows a line spells out; the rest are counted, each still on the line. */
 const HELD_NAMED = 20;

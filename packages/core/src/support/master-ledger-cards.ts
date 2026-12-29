@@ -15,7 +15,7 @@ export const MASTER_LEDGER_REST_CARDS = {
       },
       {
         when: 'it waits on somebody else’s act (a merge only the owner makes, a release, a person’s answer)',
-        do: 'give `waitsOn` in a hold’s words (`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
+        do: 'give `waitsOn` in a hold’s words (`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
         watch:
           'words naming nothing Forge reads are refused SUPPORT_PROMISE_WAIT_UNREAD with the forms; `to` and `waitsOn` in one move SUPPORT_PROMISE_MOVE_ONE; where Forge cannot reach the repository the brief says so, and the promise comes due by its time alone',
       },

@@ -200,11 +200,12 @@ describe('FB-1543: a hold names the question, case or variable it waits on, and 
       question: ['583e9932'],
       case: ['cc104a54'],
       variable: ['SID_SSO_CLIENT_ID'],
+      secret: [],
       merge: [],
       branch: [],
     });
     expect(eventsNamed('the owner answers')).toEqual({
-      ...{ question: [], case: [], variable: [], merge: [], branch: [] },
+      ...{ question: [], case: [], variable: [], secret: [], merge: [], branch: [] },
     });
   });
 
@@ -223,5 +224,54 @@ describe('FB-1543: a hold names the question, case or variable it waits on, and 
     );
     const { verdict } = await sweep(waitsOn, [], 'absent', null, answered);
     expect(verdict).toMatchObject({ act: 'place' });
+  });
+});
+
+describe('FB-1623, FB-1628: a hold names a secret it waits on, or a variable in one environment', () => {
+  const onSecret = { ...onRelease, condition: 'secret ops/flexcore-ghcr-read stored' };
+  const onVariable = { ...onRelease, condition: 'variable SID_SSO_CLIENT_ID set in production' };
+  const secret = (stored: boolean): EventWatched[] => [
+    {
+      what: 'secret ops/flexcore-ghcr-read',
+      state: stored ? 'stored' : 'not stored',
+      open: !stored,
+    },
+  ];
+  const variable = (set: boolean): EventWatched[] => [
+    {
+      what: 'variable SID_SSO_CLIENT_ID in production',
+      state: set ? 'set' : 'not set',
+      open: !set,
+    },
+  ];
+  beforeEach(() => {
+    seen.before = workLines(rows, owedNone, false);
+  });
+
+  it('reads the secret by scope and name, and the variable with its environment', () => {
+    expect(eventsNamed(onSecret.condition).secret).toEqual(['ops/flexcore-ghcr-read']);
+    expect(eventsNamed(onVariable.condition).variable).toEqual(['SID_SSO_CLIENT_ID in production']);
+    expect(eventsNamed('variable SID_SSO_CLIENT_ID set').variable).toEqual(['SID_SSO_CLIENT_ID']);
+  });
+
+  it('a secret not stored places no master and nudges none; its line names it, never a value', async () => {
+    const absent = await sweep(onSecret, [], 'absent', null, secret(false));
+    expect(absent.verdict).toMatchObject({ act: 'withhold', reason: 'nothing_owed' });
+    const { read, verdict } = await sweep(onSecret, [], 'alive', null, secret(false));
+    expect(verdict).toMatchObject({ act: 'keep', nudge: false });
+    expect(read.work.nudge).toContain('waits on secret ops/flexcore-ghcr-read (not stored)');
+    expect(read.work.nudge).toContain('`secret <scope>/<name> stored`');
+    expect(read.work.nudge).toContain('`variable <KEY> set in <environment>`');
+  });
+
+  it('storing the secret, or setting the variable in its environment, places the master', async () => {
+    expect((await sweep(onSecret, [], 'absent', null, secret(true))).verdict).toMatchObject({
+      act: 'place',
+    });
+    const unset = await sweep(onVariable, [], 'absent', null, variable(false));
+    expect(unset.verdict).toMatchObject({ act: 'withhold', reason: 'nothing_owed' });
+    expect((await sweep(onVariable, [], 'absent', null, variable(true))).verdict).toMatchObject({
+      act: 'place',
+    });
   });
 });

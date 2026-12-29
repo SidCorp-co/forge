@@ -1,0 +1,1 @@
+**A hold can wait on a stored secret or a variable in one environment.** `secret <scope>/<name> stored` and `variable <KEY> set in <environment>` keep the master asleep until that exact value lands (ISS-2283).

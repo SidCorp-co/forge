@@ -36,6 +36,7 @@ describe('heldEventsOf (FB-1543)', () => {
       question: [question.slice(0, 8)],
       case: [caseId.slice(0, 8)],
       variable: ['SID_SSO_CLIENT_ID', 'NOT_A_TABLE'],
+      secret: [],
       merge: [],
       branch: [],
     };
@@ -71,9 +72,51 @@ describe('heldEventsOf (FB-1543)', () => {
     expect(
       await heldEventsOf(
         projectId,
-        { question: ['deadbeef'], case: [], variable: [], merge: ['7'], branch: [] },
+        { question: ['deadbeef'], case: [], variable: [], secret: [], merge: ['7'], branch: [] },
         before,
       ),
     ).toEqual([]);
+  });
+
+  it('FB-1623, FB-1628: reads a secret by scope and name, and a variable in the environment named', async () => {
+    const { heldEventsOf } = await import('../../src/masters/held-events-read.js');
+    const named = {
+      ...{ question: [], case: [], merge: [], branch: [] },
+      secret: ['ops/flexcore-ghcr-read'],
+      variable: ['SID_SSO_CLIENT_ID in production', 'SID_SSO_CLIENT_ID in staging'],
+    };
+    const now = new Date('2026-12-27T08:00:00Z');
+    const store = async (scope: string, name: string) =>
+      db.execute(sql`
+        INSERT INTO project_secrets (project_id, scope, name, value_enc)
+        VALUES (${projectId}, ${scope}, ${name}, ${Buffer.from('never-read')})`);
+    const setVariable = async (environment: string | null, name: string) => {
+      await store('var', name);
+      await db.execute(sql`
+        INSERT INTO project_variables (project_id, key, environment, type, protected, secret_name, fingerprint)
+        VALUES (${projectId}, 'SID_SSO_CLIENT_ID', ${environment}, 'secret', true, ${name}, 'f')`);
+    };
+    await db.execute(sql`DELETE FROM project_variables WHERE project_id = ${projectId}`);
+
+    await setVariable('dev', 'sid-sso-dev');
+    const before = await heldEventsOf(projectId, named, now);
+    expect(before).toEqual([
+      { what: 'secret ops/flexcore-ghcr-read', state: 'not stored', open: true },
+      { what: 'variable SID_SSO_CLIENT_ID in production', state: 'not set', open: true },
+      { what: 'variable SID_SSO_CLIENT_ID in staging', state: 'not set', open: true },
+    ]);
+    expect(JSON.stringify(before)).not.toContain('never-read');
+
+    await store('ops', 'flexcore-ghcr-read');
+    await setVariable('production', 'sid-sso-production');
+    expect((await heldEventsOf(projectId, named, now)).map((e) => [e.what, e.open])).toEqual([
+      ['secret ops/flexcore-ghcr-read', false],
+      ['variable SID_SSO_CLIENT_ID in production', false],
+      ['variable SID_SSO_CLIENT_ID in staging', true],
+    ]);
+
+    await setVariable(null, 'sid-sso-every');
+    const every = await heldEventsOf(projectId, named, now);
+    expect(every.at(-1)).toMatchObject({ open: false, state: 'set' });
   });
 });

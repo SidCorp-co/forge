@@ -26,7 +26,11 @@ const refs = (re: RegExp, ref: (m: RegExpMatchArray) => string) => (c: string) =
 const EVENT: Record<HeldEventKind, (condition: string) => string[]> = {
   question: refs(new RegExp(`\\bquestion\\s+(${ID})\\b`, 'gi'), (m) => m[1] ?? ''),
   case: refs(new RegExp(`\\bcase\\s+(${ID})\\b`, 'gi'), (m) => m[1] ?? ''),
-  variable: refs(/\bvariable\s+([A-Z][A-Z0-9_]+)\b/g, (m) => m[1] ?? ''),
+  // FB-1628: `set in <environment>` keeps the environment on the ref, so another environment's value is not it
+  variable: refs(/\bvariable\s+([A-Z][A-Z0-9_]+)\b(?:\s+set\s+in\s+([a-z][a-z0-9_-]*))?/g, (m) =>
+    m[2] ? `${m[1]} in ${m[2]}` : (m[1] ?? ''),
+  ),
+  secret: refs(/\bsecret\s+([a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62})\b/g, (m) => m[1] ?? ''),
   merge: refs(/\b(?:merge|pull|change)\s+request\s+[!#]?(\d+)\b/gi, (m) => m[1] ?? ''),
   branch: refs(
     /(?:\bbranch\s+)?([A-Za-z0-9][\w./-]*)\s+moves\s+from\s+([0-9a-f]{7,40})\b/gi,
@@ -38,6 +42,7 @@ const noEvents = (): HeldEvents => ({
   question: [],
   case: [],
   variable: [],
+  secret: [],
   merge: [],
   branch: [],
 });

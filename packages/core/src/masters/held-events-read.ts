@@ -4,7 +4,7 @@ import type { EventWatched, HeldEventKind, HeldEvents } from './ports.js';
 
 type Row = { ref: string; state: string; open: boolean };
 type DbKind = Exclude<HeldEventKind, 'merge' | 'branch'>;
-const DB_KINDS: ReadonlySet<HeldEventKind> = new Set(['question', 'case', 'variable']);
+const DB_KINDS: ReadonlySet<HeldEventKind> = new Set(['question', 'case', 'variable', 'secret']);
 
 const prefixes = (refs: readonly string[]) =>
   sql`ARRAY[${sql.join(
@@ -31,16 +31,26 @@ function readOf(kind: DbKind, projectId: string, refs: readonly string[], now: D
                      WHERE project_id = ${projectId}::uuid AND id::text LIKE r.ref || '%'
                      ORDER BY created_at DESC LIMIT 1) c ON true`;
   }
+  const exact = sql`ARRAY[${sql.join(
+    refs.map((r) => sql`${r}`),
+    sql`, `,
+  )}]::text[]`;
+  if (kind === 'secret') {
+    return sql`SELECT r.ref, CASE WHEN s.n > 0 THEN 'stored' ELSE 'not stored' END AS state, s.n = 0 AS open
+      FROM unnest(${exact}) AS r(ref)
+      CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM project_secrets
+                           WHERE project_id = ${projectId}::uuid
+                             AND scope = split_part(r.ref, '/', 1) AND name = split_part(r.ref, '/', 2)) s`;
+  }
   return sql`SELECT r.ref, CASE WHEN v.n > 0 THEN 'set' ELSE 'not set' END AS state, v.n = 0 AS open
-    FROM unnest(ARRAY[${sql.join(
-      refs.map((r) => sql`${r}`),
-      sql`, `,
-    )}]::text[]) AS r(ref)
+    FROM unnest(${exact}) AS r(ref)
     CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM project_variables
-                         WHERE project_id = ${projectId}::uuid AND key = r.ref) v`;
+                         WHERE project_id = ${projectId}::uuid AND key = split_part(r.ref, ' in ', 1)
+                           AND (split_part(r.ref, ' in ', 2) = '' OR environment IS NULL
+                                OR environment = split_part(r.ref, ' in ', 2))) v`;
 }
 
-/** The questions, cases and variables a master's holds name, each read as happened or not (FB-1543); an unknown one is left out. A merge or branch is the source host's (`execution-ports-held-host.ts`). */
+/** The questions, cases, variables and secrets a master's holds name, each read as happened or not (FB-1543); an unknown one is left out. A secret is read by its key, never its value (FB-1623); `KEY in <env>` is set for that environment or every one (FB-1628). A merge or branch is the source host's (`execution-ports-held-host.ts`). */
 export async function heldEventsOf(
   projectId: string,
   named: HeldEvents,

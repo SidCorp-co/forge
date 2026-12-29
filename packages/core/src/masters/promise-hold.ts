@@ -4,7 +4,7 @@ import { eventsNamed, versionsNamed, watchOne } from './hold-watch.js';
 import type { EventWatched, HeldEvents, ReleaseWatched } from './ports.js';
 
 export const PROMISE_WAIT_FORMS =
-  '`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set`, a release of this project by its version (`release 1.4.0`), several joined with `or`';
+  '`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release of this project by its version (`release 1.4.0`), several joined with `or`';
 
 /** True where the words name at least one event or release Forge reads; anything else is refused by name. */
 export function promiseWaitReadable(condition: string): boolean {
