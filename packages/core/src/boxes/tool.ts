@@ -299,7 +299,6 @@ export const BOX_CARDS = {
     redFlag: 'Pasting the leaked value into a comment or a why to point at it.',
     family: 'issue-work',
     audience: ['master', 'person'],
-    scenarios: ['ISS-2356: an Android snapshot stored a test password typed into an Email field'],
   },
 } satisfies Record<string, CapabilityCardBody>;
 

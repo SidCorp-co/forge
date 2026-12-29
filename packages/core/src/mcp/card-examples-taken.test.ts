@@ -104,7 +104,7 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
       }
     }
     expect(wrong).toEqual([]);
-    expect(boxTwins, 'open, act, attach, sign_in, span, record and close').toBe(7);
+    expect(boxTwins, 'open, act, attach, sign_in, span, record, close and redact').toBe(8);
   });
 
   it('a card shared with a REST door whose body differs shows that door its own example', async () => {
