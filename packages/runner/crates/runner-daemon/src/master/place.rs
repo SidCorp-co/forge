@@ -544,9 +544,6 @@ surface it reads",
     )
 }
 
-/// What a master's brief says where its pane starts with no checkout credential: which binding
-/// and slug were looked for (ISS-2369), so a refusal of the box's stored PAT reaches the pane with
-/// its cause. Empty where the credential is found.
 pub(crate) fn no_checkout_credential(
     dir: Option<&std::path::Path>,
     project_id: &str,
@@ -685,8 +682,6 @@ mod placement_brief_tests {
         assert_eq!(quiet, "standing\n");
     }
 
-    /// galewshot's master pane, renamed from catalo, with no credential under either slug: its
-    /// brief names the binding and slug looked for, and says nothing once the credential is back.
     #[test]
     fn a_master_with_no_checkout_credential_is_told_which_binding_and_slug_were_looked_for() {
         const ID: &str = "73a4de31-0000-4000-8000-000000000001";

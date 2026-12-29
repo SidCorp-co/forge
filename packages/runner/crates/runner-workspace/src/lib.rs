@@ -1,10 +1,8 @@
 //! Local workspace management.
 //!
 //! - `bg_session` — masters and room agents as `claude --bg` sessions on the peer socket (ISS-1268)
-//! - `checkout_key` — a checkout's binding and credential found by project id, following a slug rename (ISS-2369)
 //! - `worktree`   — git worktree add/remove/list (M2)
-//! - `worktree_processes` — who is living in a checkout, ended before it is given
-//!   back or named where they cannot be (ISS-1271)
+//! - `worktree_processes` — who is living in a checkout, ended before it is given back or named where they cannot be (ISS-1271)
 //! - `repo`       — resolve repo path from a binding; optional clone under
 //!   `projects_root/<slug>` (M4)
 //! - `skill_sync` — server-driven `.claude/skills/<name>/` seeding (ISS-278)

@@ -7,9 +7,7 @@ use crate::mcp::config::CLI_BORROW_VAR;
 /// id into every brief it renders, but a skill file is the same bytes for every project, and a pane
 /// without them sends `projects//…` to Forge. The project's checkout credential is named under
 /// [`CLI_BORROW_VAR`], so the pane's `forge-runner api` and `forge` CLI call the project as the
-/// agent its checkout was provisioned for, never as this box's stored PAT. It is found by project
-/// id; one an earlier runner left under a slug is moved to the id first, and where none is found
-/// the journal says which binding and slug were looked for (ISS-2369).
+/// agent its checkout was provisioned for, never as this box's stored PAT.
 pub fn pane_env(project_id: &str, project_slug: &str) -> Vec<(String, String)> {
     let daemon_dir = runner_platform::config::base_dir().ok();
     match daemon_dir.as_deref() {
@@ -28,8 +26,6 @@ pub fn pane_env(project_id: &str, project_slug: &str) -> Vec<(String, String)> {
     env
 }
 
-/// Before a pane starts: move a checkout credential an earlier runner left under a slug to the
-/// project's id, saying so, or say which binding and slug were looked for where there is none.
 fn adopt_checkout_credential(daemon_dir: &std::path::Path, project_id: &str, project_slug: &str) {
     use crate::checkout_key::{adopt, locate};
     match locate(daemon_dir, project_id, project_slug) {
@@ -80,10 +76,9 @@ pub fn pane_env_in(
 }
 
 /// The project's checkout credential, named by path under [`CLI_BORROW_VAR`], where this daemon's
-/// provisioning left one, found by the project's id (`checkout_key::locate`). A box holds one
-/// stored PAT for every project it serves, minted by a person and fenced to the projects they
-/// named; each checkout's credential reaches its own project alone, so a pane carries its own
-/// project's and no other.
+/// provisioning left one, found by project id. A box holds one stored PAT for every project it
+/// serves, fenced to the projects a person named; each checkout's credential reaches its own
+/// project alone, so a pane carries its own project's and no other.
 fn checkout_credential(
     daemon_dir: Option<&std::path::Path>,
     project_id: &str,
@@ -529,9 +524,6 @@ mod tests {
         assert_eq!(named("mail-id", "sidcorp-mail", None), None);
     }
 
-    /// A box provisioned galewshot while its slug was `catalo`: config.toml binds `catalo` with the
-    /// project's id, and the credential sits under `master/catalo/`. The project now carries the
-    /// slug `galewshot`, which is what core hands every pane.
     fn renamed_box(root: &Path) -> PathBuf {
         let daemon = root.join("xdg/forge-runner");
         std::fs::create_dir_all(&daemon).unwrap();

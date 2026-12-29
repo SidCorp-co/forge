@@ -268,10 +268,6 @@ async fn read_served(
     Some(served)
 }
 
-/// A project renamed after this box bound it keeps its binding and checkout credential under the
-/// old slug, and every pane started for it under the new one found no credential (ISS-2369). Each
-/// sweep reads the slugs core serves now and moves both to them; a binding whose checkout path is
-/// gone is named, once per daemon for each binding and path, never passed over.
 fn follow_renames(served: &[runners::MeRunner]) {
     static SAID: std::sync::Mutex<Option<std::collections::HashSet<String>>> =
         std::sync::Mutex::new(None);

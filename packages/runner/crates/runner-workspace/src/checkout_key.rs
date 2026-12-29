@@ -1,14 +1,4 @@
-//! A checkout on this box is keyed by its project's id, never by the slug it was bound under
-//! (ISS-2369).
-//!
-//! A runner before this one left a checkout's credential at `master/<slug>/forge-cli.json` and its
-//! binding under `[bindings.<slug>]`, the slug the project carried when it was provisioned. A
-//! project renamed after that kept both under the old slug, every pane started for it looked under
-//! the new one, found no credential and went out as the box's stored PAT, which its fence refused
-//! (galewshot, renamed from catalo, 2026-12-29). So the credential now sits at
-//! `checkout/<project id>/forge-cli.json`; a file left under a slug is still found, through every
-//! binding key that carries the project's id, and moved there; and each sweep re-keys a binding to
-//! the slug core serves now, removing what the old slug left.
+//! A checkout on this box is keyed by its project's id, never by the slug it was bound under (ISS-2369).
 
 use std::path::{Path, PathBuf};
 
@@ -16,12 +6,9 @@ use runner_platform::config::Config;
 
 use crate::mcp::config::{cli_borrow_path_in, legacy_cli_borrow_path_in};
 
-/// Where a project's checkout credential was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Found {
-    /// At [`cli_borrow_path_in`], keyed by the project's id.
     ById(PathBuf),
-    /// Where an earlier runner left it, under the slug `slug`.
     Legacy { slug: String, path: PathBuf },
 }
 
@@ -33,16 +20,12 @@ impl Found {
     }
 }
 
-/// What was looked for when no checkout credential was found: the project, the slug a pane is
-/// started under, the bindings that carry the project's id, and every path read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Looked {
     pub project_id: String,
     pub slug: String,
-    /// The `[bindings.<key>]` keys in config.toml carrying the project's id.
     pub bindings: Vec<String>,
     pub paths: Vec<PathBuf>,
-    /// Why config.toml could not be read, where it could not: the bindings are then unknown.
     pub config_unread: Option<String>,
 }
 
@@ -74,7 +57,6 @@ impl Looked {
             .join(", ")
     }
 
-    /// The journal's line: which project, slug and bindings, and where it looked.
     pub fn says(&self) -> String {
         format!(
             "no checkout credential for project {} (slug {}): {}, and none of {} exists. Its panes' `forge-runner api` and `forge` CLI go out as this box's stored PAT, which reaches only the projects it was minted for and is refused by name elsewhere. Re-provision the checkout, or `forge-runner bind {} --path <checkout>`",
@@ -86,8 +68,6 @@ impl Looked {
         )
     }
 
-    /// The section a master pane's brief carries, so the pane reads why its CLI calls are refused
-    /// rather than meeting the refusal with no cause.
     pub fn brief(&self) -> String {
         format!(
             "\n## This pane has no checkout credential\n\nThis box holds no checkout credential for \
@@ -106,9 +86,6 @@ bind {} --path <checkout>`; the next pane this box starts carries the credential
     }
 }
 
-/// The checkout credential of `project_id`, started under `slug`, in the daemon config directory
-/// `base`: by id first, then under `slug` and every binding key carrying the id, as an earlier
-/// runner left it. Reads only.
 pub fn locate(base: &Path, project_id: &str, slug: &str) -> Result<Found, Looked> {
     let (bindings, config_unread) = match Config::load_in(base) {
         Ok(cfg) => (cfg.binding_keys_of(project_id), None),
@@ -123,7 +100,6 @@ pub fn locate(base: &Path, project_id: &str, slug: &str) -> Result<Found, Looked
     })
 }
 
-/// [`locate`] over the binding keys `bindings`; `Err` holds every path read.
 fn locate_among(
     base: &Path,
     project_id: &str,
@@ -151,9 +127,6 @@ fn locate_among(
     Err(looked)
 }
 
-/// Move a credential found under a slug to its project's id, answering where it now is and the
-/// journal's line about the move. A move that fails leaves the file where it was, which is still
-/// handed to the pane, and says why.
 pub fn adopt(base: &Path, project_id: &str, found: Found) -> (PathBuf, Option<String>) {
     let Found::Legacy { slug, path } = found else {
         return (found.path().to_path_buf(), None);
@@ -183,20 +156,12 @@ pub fn adopt(base: &Path, project_id: &str, found: Found) -> (PathBuf, Option<St
     }
 }
 
-/// What one sweep's [`follow_renames`] did and found.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Followed {
-    /// What it changed: a binding re-keyed, a credential moved, an old-slug file removed.
     pub changed: Vec<String>,
-    /// What it could not do, and every binding naming a path that does not exist, by name.
     pub problems: Vec<String>,
 }
 
-/// Bring this box's bindings and checkout credentials, in the daemon config directory `base`, to
-/// the slugs core serves now: `served` is each assigned project's `(id, slug)`. A binding carrying
-/// a project's id under another key is re-keyed to the served slug, its credential moved to the
-/// project's id, and every file left under an old slug removed. Every binding whose checkout path
-/// does not exist is named, renamed or not.
 pub fn follow_renames(base: &Path, served: &[(&str, &str)]) -> Followed {
     let mut out = Followed::default();
     let mut cfg = match Config::load_in(base) {
@@ -217,9 +182,8 @@ pub fn follow_renames(base: &Path, served: &[(&str, &str)]) -> Followed {
                 out.changed.push(said);
             }
         }
-        // a leftover is removed, and the binding re-keyed, only once the id-keyed copy stands: a
-        // move that failed never costs the project its only credential, nor the binding key that
-        // still leads a pane to it
+        // a leftover goes, and the binding is re-keyed, only once the id-keyed copy stands: a failed
+        // move never costs the project its only credential nor the key that leads a pane to it
         let by_id = cli_borrow_path_in(base, project_id).is_file();
         if found && !by_id {
             out.problems.push(format!(

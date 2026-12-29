@@ -473,7 +473,7 @@ pub enum CliBorrow {
 }
 
 /// The file every pane started for a project, master or job, hands its `forge` CLI under
-/// [`CLI_BORROW_VAR`]. Keyed by the project's id, which a slug rename leaves standing (ISS-2369).
+/// [`CLI_BORROW_VAR`], keyed by the project's id.
 pub fn cli_borrow_path(project_id: &str) -> Result<PathBuf> {
     Ok(cli_borrow_path_in(
         &runner_platform::config::base_dir()?,
@@ -488,17 +488,13 @@ pub fn cli_borrow_path_in(base: &Path, project_id: &str) -> PathBuf {
         .join("forge-cli.json")
 }
 
-/// Where a runner before ISS-2369 left the checkout credential: beside the master's transcript,
-/// under the slug the project carried when it was provisioned. Still read, and moved to
-/// [`cli_borrow_path_in`] when found (`checkout_key`).
 pub fn legacy_cli_borrow_path_in(base: &Path, slug: &str) -> PathBuf {
     runner_platform::config::master_dir_in(base, slug).join("forge-cli.json")
 }
 
 // one credential per checkout: the token core minted for it is what `.mcp.json` carries, so the pane's CLI borrows that same token and never the box's operator PAT, which reaches the projects one person pasted it for
 /// Leave the checkout's credential where its panes' `forge` CLI borrows
-/// it: `{url, token}` owner-only, or no file at all where core minted none. A file a runner
-/// before ISS-2369 left under `slug` is removed, so no second copy outlives this one.
+/// it: `{url, token}` owner-only, or no file at all where core minted none.
 pub fn write_cli_borrow(
     project_id: &str,
     slug: &str,

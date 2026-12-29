@@ -451,8 +451,6 @@ impl Config {
         Self::load_in(&base_dir()?)
     }
 
-    /// [`Config::load`] from the config directory `dir`, for a reader handed the daemon's
-    /// directory rather than resolving it from this process's environment.
     pub fn load_in(dir: &std::path::Path) -> Result<Self> {
         let p = dir.join("config.toml");
         if !p.exists() {
@@ -553,13 +551,10 @@ impl Config {
         self.save_in(&base_dir()?)
     }
 
-    /// [`Config::save`] into the config directory `dir`.
     pub fn save_in(&self, dir: &std::path::Path) -> Result<()> {
         crate::config_edit::write_lossless(&dir.join("config.toml"), self)
     }
 
-    /// Every binding key carrying `project_id`, sorted. A checkout is keyed by its project's id:
-    /// the key is the slug it was bound under, which a rename leaves behind (ISS-2369).
     pub fn binding_keys_of(&self, project_id: &str) -> Vec<String> {
         let mut keys: Vec<String> = self
             .bindings
@@ -571,9 +566,6 @@ impl Config {
         keys
     }
 
-    /// Bind `slug` to `binding`, removing every other key that carries the same project id, so a
-    /// project is bound once on this box whatever slug it was bound under before. Answers the keys
-    /// it removed.
     pub fn bind_checkout(&mut self, slug: &str, binding: Binding) -> Vec<String> {
         let stale: Vec<String> = binding
             .project_id

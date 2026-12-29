@@ -12,9 +12,7 @@ const ID: &str = "73a4de31-0000-4000-8000-000000000001";
 const OTHER_ID: &str = "d1bb4907-0000-4000-8000-000000000002";
 const CREDENTIAL: &str = r#"{"url":"https://core","token":"t"}"#;
 
-/// A daemon directory where galewshot was provisioned as `catalo`: `[bindings.catalo]` carries its
-/// id and names `checkout`, and its credential sits under `master/catalo/`. A second project,
-/// `forge`, is bound and provisioned under its own slug and is left alone.
+/// galewshot provisioned as `catalo`; `forge`, bound under its own slug, is left alone.
 fn renamed_box(checkout: &Path) -> (Scratch, PathBuf) {
     let root = std::env::temp_dir().join(format!("forge-ckey-{}", uuid::Uuid::new_v4().simple()));
     let base = root.join("forge-runner");

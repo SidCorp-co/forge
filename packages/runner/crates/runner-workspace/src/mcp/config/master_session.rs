@@ -9,9 +9,7 @@ use super::*;
 
 /// Write the session config a master pane started in `repo` for `slug` is handed: the servers
 /// core declares for the project, and the `forge` server where the checkout's git tracks its
-/// `.mcp.json`. `borrow` is the checkout credential the pane's environment names under
-/// [`CLI_BORROW_VAR`] (`terminal::pane_env`, which finds it by project id), `None` where it found
-/// none.
+/// `.mcp.json`.
 pub fn write_master_session(
     repo: &Path,
     slug: &str,
