@@ -160,6 +160,7 @@ export {
   resolveIssuesForChangeRequest,
   titleRangeRefusals,
 } from './head-ref-link.js';
+export { provideHeldEventsPort } from './held-events-port.js';
 export { landedSql, mergeSinceLastReopenSql } from './host-landing.js';
 export {
   type IssueLeaseRelease,

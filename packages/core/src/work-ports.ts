@@ -70,6 +70,7 @@ import {
   provideCleanupLandingPort,
   provideCommitPlacement,
   provideFailReturnPort,
+  provideHeldEventsPort,
   provideIssueFindPort,
   provideIssueModuleMapPort,
   provideIssuePorts,
@@ -92,7 +93,7 @@ import {
 import { landingMapOf, provideLabelPorts, refreshModuleKnowledgeForIssue } from './labels/index.js';
 import { lessonsForCase, recordCorrection } from './lessons/index.js';
 import { masterAccountsOf } from './master-accounts.js';
-import { masterServingOf } from './masters/index.js';
+import { heldOnReadableEvents, masterServingOf } from './masters/index.js';
 import { deleteMemory } from './memory/index.js';
 import { retryRescuesSince } from './metrics/index.js';
 import {
@@ -281,6 +282,7 @@ async function liveReachForIssue(issue: LiveReachIssue & { projectId: string }) 
 function provideIssueSidePorts(): void {
   provideCleanupLandingPort({ cleanupOwesLandingCheck });
   provideFailReturnPort({ requirementFailReturn });
+  provideHeldEventsPort({ heldOnReadableEvents });
   provideBetaProvenancePort({
     betaKeysOfIssue: async (issueId) => betaKeysOf(issueId, await feedbackIdsRoutingTo(issueId)),
   });

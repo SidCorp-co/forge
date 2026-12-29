@@ -14,6 +14,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
+import { heldOnReadableEvents } from './held-events-port.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
 import { holdsOpenHumanQuestion, projectHasLiveMaster } from './ports.js';
@@ -71,7 +72,10 @@ type Row = {
  * names who it waits on already. A `needs_info` park nobody owes (a resource the master gets) is. So is
  * no issue whose latest reasoned decision names a date still to come (`until`): its master recorded
  * why it waits and when it is revisited, so the silence is the decision's, not a lapse, and the clock
- * counts again from that date (ISS-1863, FB-1164: sidpeak ISS-14 and ISS-199).
+ * counts again from that date (ISS-1863, FB-1164: sidpeak ISS-14 and ISS-199). Nor is one whose latest
+ * decision holds it on a condition Forge reads that has not happened: the master is woken when it does,
+ * and the clock counts again from then (ISS-2343). A condition Forge cannot read keeps the clock, the
+ * only wake that row has.
  */
 export async function staleIssuesOf(
   projectId: string | null,
@@ -189,10 +193,18 @@ async function decidedWaits(
   );
   const seen = new Set<string>();
   const unnamed = new Map<string, Date>();
+  const conditions = new Map<string, Map<string, string>>();
   for (const d of decisions) {
     if (seen.has(d.issueId)) continue;
     seen.add(d.issueId);
     if (!decided.has(d.issueId) && d.until && d.until > now) unnamed.set(d.issueId, d.until);
+    const project = projectOf.get(d.issueId);
+    if (!d.until && d.condition && project) {
+      conditions.set(project, (conditions.get(project) ?? new Map()).set(d.issueId, d.condition));
+    }
+  }
+  for (const [project, held] of conditions) {
+    for (const id of await heldOnReadableEvents(project, held)) decided.add(id);
   }
   return { decided, unnamed };
 }
@@ -264,7 +276,8 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
 /**
  * The issues whose newest reasoned decision still holds on a date: `until` names a day after `now`.
  * `decisions` is newest first (`reasonedDecisionsOn`), so the first of each issue is its latest; an
- * older one never holds an issue its master has since decided otherwise. A condition holds no clock.
+ * older one never holds an issue its master has since decided otherwise. A condition holds no clock
+ * here: whether what it names has happened is read by `decidedWaits`.
  */
 export function heldByDecision<D extends { issueId: string; until: Date | null }>(
   decisions: readonly D[],

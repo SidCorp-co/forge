@@ -1,13 +1,14 @@
 import { lastFinishedPassStart } from './last-pass.js';
-import type {
-  EventWatched,
-  HeldEventKind,
-  HeldEvents,
-  IssueHold,
-  MastersPorts,
-  ReleaseActHeld,
-  ReleaseActOwed,
-  ReleaseWatched,
+import {
+  type EventWatched,
+  type HeldEventKind,
+  type HeldEvents,
+  type IssueHold,
+  type MastersPorts,
+  mastersPorts,
+  type ReleaseActHeld,
+  type ReleaseActOwed,
+  type ReleaseWatched,
 } from './ports.js';
 
 const VERSION = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)/g;
@@ -199,6 +200,27 @@ export async function watchedStandings(
 }
 export const waitsOnEvent = (a: { hold?: IssueHold }): boolean =>
   (a.hold?.watch ?? []).some((e) => !e.unread);
+
+// ISS-2343: a condition hold on what Forge reads is waited on until that happens, never woken for by age
+export async function heldOnReadableEvents(
+  projectId: string,
+  conditions: ReadonlyMap<string, string>,
+): Promise<Set<string>> {
+  if (conditions.size === 0) return new Set();
+  const holds = new Map(
+    [...conditions].map(([id, condition]): [string, IssueHold] => [
+      id,
+      { decision: null, why: '', until: null, condition, by: null },
+    ]),
+  );
+  const watched = await watchEvents(mastersPorts(), projectId, {
+    heldIssues: new Set(holds.keys()),
+    holds,
+  });
+  return new Set(
+    [...watched.heldIssues].filter((id) => waitsOnEvent({ hold: watched.holds.get(id) })),
+  );
+}
 export const heldQuiet = (a: { hold?: IssueHold }): boolean =>
   waitsOnEvent(a) || a.hold?.read === true;
 export function watchWords(h: IssueHold): string | null {

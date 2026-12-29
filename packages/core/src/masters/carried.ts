@@ -17,8 +17,7 @@ import { activeIssuePrefix, reasonedDecisionsOn } from '../issues/index.js';
 import { heldByDecision } from '../lib/held-by-decision.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { agrees } from '../lib/plural.js';
-import { waitsOnEvent, watchEvents } from './hold-watch.js';
-import { type IssueHold, mastersPorts } from './ports.js';
+import { heldOnReadableEvents } from './hold-watch.js';
 
 /** How many of each a brief names by itself; the rest are counted, never dropped in silence. */
 const NAMED = 5;
@@ -134,30 +133,14 @@ async function heldOnEvents(
   for (const d of await reasonedDecisionsOn(rows.map((r) => r.id))) {
     if (!newest.has(d.issueId)) newest.set(d.issueId, d);
   }
-  const holds = new Map<string, IssueHold>();
+  const conditions = new Map<string, string>();
   for (const r of rows) {
     const d = newest.get(r.id);
     const since = r.entered_at ? new Date(r.entered_at) : EVER;
     if (!d?.condition || d.until || !heldByDecision(d, since, now)) continue;
-    holds.set(r.id, {
-      decision: d.decision,
-      why: d.why,
-      until: null,
-      condition: d.condition,
-      by: null,
-    });
+    conditions.set(r.id, d.condition);
   }
-  if (holds.size === 0) return new Set();
-  const watched = await watchEvents(mastersPorts(), projectId, {
-    heldIssues: new Set(holds.keys()),
-    holds,
-  });
-  return new Set(
-    [...watched.heldIssues].filter((id) => {
-      const hold = watched.holds.get(id);
-      return hold !== undefined && waitsOnEvent({ hold });
-    }),
-  );
+  return heldOnReadableEvents(projectId, conditions);
 }
 
 const clip = (s: string) => (s.length > BODY_MAX ? `${s.slice(0, BODY_MAX)}…` : s);
