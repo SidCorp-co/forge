@@ -1,0 +1,1 @@
+**A landing check no longer runs every test importing a touched barrel.** Through a file that only re-exports, it selects the tests taking a re-export that changed or whose source changed, about a third fewer integration files (ISS-2353).

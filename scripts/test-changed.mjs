@@ -83,7 +83,7 @@ for (const line of describeWidening(widening, { flagged })) console.log(line);
 const integration = flagged || widening.length > 0;
 
 const ran = runTypecheck(ROOT, { baseRef: target.ref, touched: touched.map((t) => t.path) });
-const direct = runDirectTests(ROOT, { touched, integration, narrow: true });
+const direct = runDirectTests(ROOT, { touched, base, integration, narrow: true });
 // A package the tests load from its dist that cannot be rebuilt to its source stops here, before
 // any test ran against the old build (ISS-587).
 if (direct.refusal) die(direct.refusal);

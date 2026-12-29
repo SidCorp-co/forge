@@ -2,13 +2,13 @@
 // selection for every package, read by `scripts/test-changed.mjs` before a push and by
 // `scripts/merge-check.mjs` before a merge.
 //
-// A test is direct for a touched file when it IS that file, when one of its own import specifiers
-// or `import.meta.glob` patterns resolves to it (one hop, never the import graph), when it reads it
-// by path (`test-reads.mjs`), or when it declares the file with a
-// `@direct-test-of <path>` line. Nothing widens past that: no share of the suite turns a selection
-// into the whole suite, and a touched file no test reaches is reported, never covered by running
-// more. The declaration is how a missed red widens the selection for its change kind
-// (`rule-suite`): the test that caught it declares the path it guards.
+// A test is direct for a touched file when it IS that file, when one of its import specifiers or
+// `import.meta.glob` patterns resolves to it (one hop, never the import graph; for a touched barrel,
+// a file of re-exports alone, only a test taking a re-export changed against the base or whose source
+// is touched, ISS-2353), when it reads it by path (`test-reads.mjs`), or when it declares the file
+// with a `@direct-test-of <path>` line. Nothing widens past that: no share of the suite turns a
+// selection into the whole suite, and a touched file no test reaches is reported, never covered by
+// running more; a missed red widens by a declaration on the test that caught it (`rule-suite`).
 //
 // A directory declaration may say what in a file can change the test's answer, in
 // `@direct-test-when <regex>` lines beside it. The developer's run (`test-changed.mjs`) reads the
@@ -156,6 +156,136 @@ export function specifiersOf(text) {
     for (const m of code.matchAll(re)) found.add(m[1]);
   }
   return [...found];
+}
+
+function clauseNames(clause) {
+  const words = clause.trim().replace(/^type\s+/, '');
+  if (words.includes('*')) return null;
+  const braces = /\{([^}]*)\}/.exec(words);
+  const names = new Set(
+    (braces ? braces[1].split(',') : [])
+      .map((part) =>
+        part
+          .trim()
+          .replace(/^type\s+/, '')
+          .split(/\s+as\s+/)[0]
+          .trim(),
+      )
+      .filter(Boolean),
+  );
+  if ((braces ? words.replace(braces[0], '') : words).replace(/,/g, '').trim())
+    names.add('default');
+  return names;
+}
+
+const DESTRUCTURED_IMPORT =
+  /(?:\b(?:const|let|var)\s*|\(\s*)\{([^{}]*)\}\s*=\s*await\s+import\(\s*['"]([^'"]+)['"]\s*\)/g;
+const MEMBER_OF_IMPORT = /\bimport\(\s*['"]([^'"]+)['"]\s*\)\.([\w$]+)/g;
+
+export function importedNamesOf(text) {
+  const names = new Map();
+  const add = (spec, got) => {
+    const had = names.get(spec);
+    if (had === null || got === null) names.set(spec, null);
+    else names.set(spec, new Set([...(had ?? []), ...got]));
+  };
+  const code = stripComments(text)
+    .replace(DESTRUCTURED_IMPORT, (_, list, spec) => {
+      const parts = list.split(',').map((p) => p.trim());
+      add(
+        spec,
+        parts.some((p) => p.startsWith('...'))
+          ? null
+          : new Set(parts.map((p) => p.split(/[:=]/)[0].trim()).filter(Boolean)),
+      );
+      return '';
+    })
+    .replace(MEMBER_OF_IMPORT, (_, spec, name) => {
+      add(spec, ['then', 'catch', 'finally'].includes(name) ? null : new Set([name]));
+      return '';
+    });
+  for (const m of code.matchAll(SPECIFIERS[0])) {
+    add(m[1], clauseNames(/\b(?:import|export)\s([^'"`;]*?)\bfrom\s*['"]/.exec(m[0])[1]));
+  }
+  for (const re of SPECIFIERS.slice(1)) {
+    for (const m of code.matchAll(re)) names.set(m[1], null);
+  }
+  return names;
+}
+
+const RE_EXPORT =
+  /\bexport\s+(?:type\s+)?(?:\*\s+as\s+([\w$]+)|(\*)|\{([^}]*)\})\s*from\s*['"]([^'"]+)['"]\s*;?/g;
+
+export function reExportsOf(text) {
+  const entries = [];
+  const rest = stripComments(text).replace(RE_EXPORT, (_, ns, star, list, spec) => {
+    if (star) entries.push({ star: true, spec });
+    else if (ns) entries.push({ name: ns, imported: '*', spec });
+    for (const part of list?.split(',') ?? []) {
+      const [imported, name = imported] = part
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)
+        .map((s) => s.trim());
+      if (imported) entries.push({ name, imported, spec });
+    }
+    return '';
+  });
+  return rest.trim() === '' && entries.length > 0 ? entries : null;
+}
+
+export function barrelChange(headText, baseText, { sourceOf, sourceTouched }) {
+  const now = reExportsOf(headText);
+  const was = baseText === null ? null : reExportsOf(baseText);
+  if (!now || !was) return undefined;
+  const shape = (entries) => {
+    const stars = new Set();
+    const named = new Map();
+    for (const e of entries) {
+      const source = sourceOf(e.spec);
+      if (e.star) stars.add(source);
+      else named.set(e.name, { source, key: `${source}#${e.imported}` });
+    }
+    return { stars, named };
+  };
+  const [before, after] = [shape(was), shape(now)];
+  const starsMoved =
+    before.stars.size !== after.stars.size ||
+    [...after.stars].some((s) => !before.stars.has(s) || sourceTouched(s));
+  if (starsMoved) return null;
+  const changed = new Set([...before.named.keys()].filter((name) => !after.named.has(name)));
+  for (const [name, e] of after.named) {
+    if (before.named.get(name)?.key !== e.key || sourceTouched(e.source)) changed.add(name);
+  }
+  return changed;
+}
+
+export function barrelChanges(root, base, touched, known) {
+  const aliasesOf = aliasReader(root);
+  const all = new Set(touched.map((t) => t.path));
+  const read = (p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : null);
+  const sourceOf = (from) => (spec) =>
+    resolveSpecifier(from, spec, { known, aliasesOf }) ?? `spec:${spec}`;
+  const sourceTouched = (source, seen = new Set()) => {
+    if (all.has(source)) return true;
+    if (seen.has(source) || !known.has(source)) return false;
+    seen.add(source);
+    const text = read(source);
+    const entries = text === null ? null : reExportsOf(text);
+    return (entries ?? []).some((e) => sourceTouched(sourceOf(source)(e.spec), seen));
+  };
+  const barrels = new Map();
+  for (const { path, change } of touched) {
+    if (change === 'removed' || !CODE_FILE.test(path)) continue;
+    const head = read(path);
+    if (head === null || reExportsOf(head) === null) continue;
+    const changed = barrelChange(head, gitOut(['show', `${base}:${path}`], root), {
+      sourceOf: sourceOf(path),
+      sourceTouched: (s) => sourceTouched(s),
+    });
+    if (changed !== undefined) barrels.set(path, changed);
+  }
+  return barrels;
 }
 
 /** Each `@direct-test-of` line of a source text as `{ path, line }`, line counted from 1. */
@@ -353,14 +483,22 @@ export function indexTests(root, known) {
     if (!collection || !existsSync(join(root, path))) continue;
     const text = readFileSync(join(root, path), 'utf8');
     const reaches = new Set();
-    for (const spec of specifiersOf(text)) {
+    const imports = new Map();
+    for (const [spec, names] of importedNamesOf(text)) {
       const hit = resolveSpecifier(path, spec, { known, aliasesOf });
-      if (hit) reaches.add(hit);
-    }
-    for (const hit of globReaches(path, globPatternsOf(text), { known, aliasesOf })) {
+      if (!hit) continue;
       reaches.add(hit);
+      const had = imports.get(hit);
+      imports.set(hit, had === null || names === null ? null : new Set([...(had ?? []), ...names]));
     }
-    for (const hit of readsBy(path, text)) reaches.add(hit);
+    const wholly = [
+      ...globReaches(path, globPatternsOf(text), { known, aliasesOf }),
+      ...readsBy(path, text),
+    ];
+    for (const hit of wholly) {
+      reaches.add(hit);
+      imports.set(hit, null);
+    }
     const declares = declarationsOf(text);
     const when = whenPatternsOf(path, text);
     if (when.length > 0 && declares.length === 0) {
@@ -368,7 +506,7 @@ export function indexTests(root, known) {
         `${path}:${when[0].line}: @direct-test-when narrows the test's @direct-test-of declarations, and it makes none, so the line narrows nothing; declare the path it guards or remove the line`,
       );
     }
-    tests.push({ path, collection, reaches, declares, when: when.map((w) => w.pattern) });
+    tests.push({ path, collection, reaches, imports, declares, when: when.map((w) => w.pattern) });
   }
   return tests;
 }
@@ -384,7 +522,7 @@ export function indexTests(root, known) {
  * declared by its exact path, is selected. Without
  * it, every declaration selects as written. Runner files are selected by `runnerSelection`.
  */
-export function selectDirect(touched, tests, { textOf } = {}) {
+export function selectDirect(touched, tests, { textOf, barrels } = {}) {
   const byCollection = new Map();
   const reached = new Set();
   const narrowed = [];
@@ -399,19 +537,25 @@ export function selectDirect(touched, tests, { textOf } = {}) {
     const text = textFor(t);
     return text === null || test.when.some((re) => re.test(text));
   };
+  const reaches = (test, t) => {
+    if (!test.reaches.has(t)) return false;
+    const changed = barrels?.get(t);
+    const names = test.imports?.get(t);
+    return !changed || !names || [...names].some((n) => changed.has(n));
+  };
   for (const test of tests) {
     // A touched test runs itself; a directory declaration names the code a test guards, never
     // another test under it. A test that reads another test's text names it by its exact path.
     const declared = touched.filter(
       (t) =>
         t !== test.path &&
-        !test.reaches.has(t) &&
+        !reaches(test, t) &&
         test.declares.some((d) => (isTest.has(t) ? d === t : declarationCovers(d, t))),
     );
     // a path declared exactly is selected as written; a directory is what the lines narrow
     const matched = declared.filter((t) => test.declares.includes(t) || when(test, t));
     const because = touched.filter(
-      (t) => t === test.path || test.reaches.has(t) || matched.includes(t),
+      (t) => t === test.path || reaches(test, t) || matched.includes(t),
     );
     if (because.length === 0) {
       if (declared.length > 0) narrowed.push({ test: test.path, files: declared });

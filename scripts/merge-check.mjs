@@ -264,6 +264,7 @@ const direct = runDirectTests(ROOT, {
   touched,
   integration: lane === 'full',
   narrow: false,
+  base: baseSha,
   exec: recording.exec,
   cache,
 });

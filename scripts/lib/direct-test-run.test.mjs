@@ -672,6 +672,102 @@ describe('no count of touched files widens what runs, at hundreds of files (REQ-
   });
 });
 
+describe('a touched barrel selects the tests importing a re-export that changed, not every importer (ISS-2353)', () => {
+  const HUB = 'packages/core/src/hub';
+  const E2E = 'packages/core/tests/integration';
+  const BASE = {
+    'packages/core/tsconfig.json': '{}',
+    [`${HUB}/a.ts`]: 'export const a = 1;\n',
+    [`${HUB}/b.ts`]: 'export const b = 1;\n',
+    [`${HUB}/index.ts`]: "export { a } from './a.js';\nexport { b } from './b.js';\n",
+    [`${HUB}/plain.ts`]: 'export const p = 1;\nexport const q = 2;\n',
+    [`${E2E}/via-a-e2e.test.ts`]: "import { a } from '../../src/hub/index.js';\n",
+    [`${E2E}/via-b-e2e.test.ts`]: "const { b } = await import('../../src/hub/index.js');\n",
+    [`${E2E}/via-c-e2e.test.ts`]: "let c: typeof import('../../src/hub/index.js').c;\n",
+    [`${E2E}/mocks-hub-e2e.test.ts`]: "vi.mock('../../src/hub/index.js');\n",
+    [`${E2E}/plain-p-e2e.test.ts`]: "import { p } from '../../src/hub/plain.js';\n",
+    [`${E2E}/plain-q-e2e.test.ts`]: "import { q } from '../../src/hub/plain.js';\n",
+  };
+  const AUTHOR = {
+    GIT_AUTHOR_NAME: 't',
+    GIT_AUTHOR_EMAIL: 't@example.invalid',
+    GIT_COMMITTER_NAME: 't',
+    GIT_COMMITTER_EMAIL: 't@example.invalid',
+  };
+  const repos = [];
+  const write = (root, files) => {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), text);
+    }
+  };
+  const selectAfter = (change, removed = []) => {
+    const touched = [
+      ...Object.keys(change).map((path) => ({ path, change: path in BASE ? 'changed' : 'added' })),
+      ...removed.map((path) => ({ path, change: 'removed' })),
+    ];
+    const root = mkdtempSync(join(tmpdir(), 'direct-test-barrel-'));
+    repos.push(root);
+    write(root, BASE);
+    const git = (...args) =>
+      spawnSync('git', args, { cwd: root, encoding: 'utf8', env: { ...process.env, ...AUTHOR } })
+        .stdout;
+    git('init', '-q');
+    git('add', ...Object.keys(BASE));
+    git('commit', '-q', '-m', 'base');
+    write(root, change);
+    for (const path of removed) rmSync(join(root, path));
+    const base = git('rev-parse', 'HEAD').trim();
+    const out = runDirectTests(root, {
+      touched,
+      base,
+      integration: false,
+      exec: recorder().exec,
+    });
+    return { selected: out.integrationSelected.map((t) => t.slice(E2E.length + 1)), out };
+  };
+  afterAll(() => {
+    for (const root of repos) rmSync(root, { recursive: true, force: true });
+  });
+
+  it('keeps a test importing a changed or added re-export, and one mocking the barrel whole; drops one importing only an unchanged name', () => {
+    const { selected } = selectAfter({
+      [`${HUB}/a.ts`]: 'export const a = 2;\n',
+      [`${HUB}/c.ts`]: 'export const c = 3;\n',
+      [`${HUB}/index.ts`]: `${BASE[`${HUB}/index.ts`]}export { c } from './c.js';\n`,
+    });
+    expect(selected, 'BARREL_SELECTS_EVERY_IMPORTER').toEqual([
+      'mocks-hub-e2e.test.ts',
+      'via-a-e2e.test.ts',
+      'via-c-e2e.test.ts',
+    ]);
+  });
+
+  it('a touched barrel whose re-exports did not change is reported as reached by no test, never widened', () => {
+    const { selected, out } = selectAfter({
+      [`${HUB}/index.ts`]: "export {\n  a,\n} from './a.js';\nexport { b } from './b.js';\n",
+    });
+    expect(selected).toEqual(['mocks-hub-e2e.test.ts']);
+    expect(out.untested).toEqual([]);
+    const unmocked = selectAfter(
+      { [`${HUB}/index.ts`]: "export { a } from './a.js';\n\nexport { b } from './b.js';\n" },
+      [`${E2E}/mocks-hub-e2e.test.ts`],
+    );
+    expect(unmocked.selected).toEqual([]);
+    expect(unmocked.out.untested).toEqual([`${HUB}/index.ts`]);
+  });
+
+  it('a removed re-export selects its importers, and a file that is no barrel selects every importer as before', () => {
+    expect(selectAfter({ [`${HUB}/index.ts`]: "export { a } from './a.js';\n" }).selected).toEqual([
+      'mocks-hub-e2e.test.ts',
+      'via-b-e2e.test.ts',
+    ]);
+    expect(
+      selectAfter({ [`${HUB}/plain.ts`]: 'export const p = 3;\nexport const q = 2;\n' }).selected,
+    ).toEqual(['plain-p-e2e.test.ts', 'plain-q-e2e.test.ts']);
+  });
+});
+
 describe('the two entrypoints run no test but through the run layer (REQ-36 BC-17)', () => {
   const HERE = dirname(fileURLToPath(import.meta.url));
   /** Each command an entrypoint starts itself: the program and its first argument. */
@@ -681,6 +777,13 @@ describe('the two entrypoints run no test but through the run layer (REQ-36 BC-1
         /\b(?:spawnSync|spawn|execSync|execFileSync|run)\(\s*\[?\s*'([^']+)'(?:\s*,\s*\[?\s*'([^']+)')?/g,
       ),
     ].map((m) => `${m[1]} ${m[2] ?? ''}`.trim());
+
+  it('both select through runDirectTests from the base they measure against (ISS-2353)', () => {
+    const callOf = (file) =>
+      /runDirectTests\(ROOT, \{[^}]*\}/.exec(readFileSync(join(HERE, '..', file), 'utf8'))?.[0];
+    expect(callOf('test-changed.mjs')).toMatch(/\bbase\b/);
+    expect(callOf('merge-check.mjs')).toMatch(/\bbase: baseSha\b/);
+  });
 
   it("test-changed starts only git; its tests are runDirectTests' alone", () => {
     expect(commandsOf('test-changed.mjs').filter((c) => !c.startsWith('git '))).toEqual([]);

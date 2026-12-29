@@ -8,14 +8,17 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  barrelChange,
   declarationLinesOf,
   declarationsOf,
   fileModulesOf,
+  importedNamesOf,
   indexTests,
   knownFiles,
   listedTestNames,
   modulePathOf,
   ownedTests,
+  reExportsOf,
   runnerSelection,
   selectDirect,
   specifiersOf,
@@ -331,6 +334,45 @@ describe('the specifiers a module names', () => {
       './d.js',
       './e.js',
     ]);
+  });
+
+  it('reads the names a test takes from each, and the whole module where it cannot tell (ISS-2353)', () => {
+    const text = [
+      "import a, { type B, c as C } from './hub.js';",
+      "let d: typeof import('./hub.js').d;",
+      "({ e, f: g } = await import('./hub.js'));",
+      "const { h } = await import('./other.js');",
+      "await import('./other.js').then((m) => m);",
+      "import * as ns from './star.js';",
+    ].join('\n');
+    expect(importedNamesOf(text)).toEqual(
+      new Map([
+        ['./hub.js', new Set(['e', 'f', 'd', 'B', 'c', 'default'])],
+        ['./other.js', null],
+        ['./star.js', null],
+      ]),
+    );
+  });
+
+  it('reads a barrel as its re-exports alone, and a star whose source moved as every name changed', () => {
+    const touched = new Set(['s.ts']);
+    const opts = {
+      sourceOf: (spec) => spec.replace('./', ''),
+      sourceTouched: (s) => touched.has(s),
+    };
+    const barrel = "export { a, b as B } from './a.ts';\nexport type { T } from './t.ts';\n";
+    expect(reExportsOf(`${barrel}export const x = 1;\n`)).toBeNull();
+    expect(barrelChange(`${barrel}export const x = 1;\n`, barrel, opts)).toBeUndefined();
+    expect(barrelChange(barrel, "export { a, b } from './a.ts';\n", opts)).toEqual(
+      new Set(['B', 'T', 'b']),
+    );
+    expect(
+      barrelChange(
+        `${barrel}export * from './s.ts';\n`,
+        `${barrel}export * from './s.ts';\n`,
+        opts,
+      ),
+    ).toBeNull();
   });
 });
 

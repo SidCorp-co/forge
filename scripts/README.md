@@ -1115,7 +1115,11 @@ belongs in the test, not in a module it imports), when it reads the file by path
 or when it declares the file in a comment line of
 its own, `// @direct-test-of <path>` (a trailing `/` covers a directory). Nothing goes further: no import
 graph, and no share of a suite that turns a selection into the suite: the selection of a set of
-touched files is the union of each file's own, at any count (`lib/direct-tests.test.mjs`). A touched
+touched files is the union of each file's own, at any count (`lib/direct-tests.test.mjs`). One
+narrowing, never a widening: through a touched **barrel** (a file of `export … from` lines alone, on
+both sides of the change) a test is direct only where it takes a re-export added, removed or moved
+against the base, or one whose source the change touches; a namespace import, `vi.mock`, a read by
+path or a star re-export whose source moved takes every name (ISS-2353). A touched
 code file no test reaches is printed, never covered by running more. Every package is in it: core's unit and
 integration tests, web-v2, contracts, observability, argument-tree, infra-agent, `ops/` and `scripts/`
 each under the vitest config that collects them, run with `--allowOnly=false` so a `.only` is red, and the runner by crate — the touched module's own tests, inline and in its

@@ -10,6 +10,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { FRAGMENT_DIR } from './changelog-fragments.mjs';
 import {
+  barrelChanges,
   fileModulesOf,
   indexTests,
   knownFiles,
@@ -551,7 +552,15 @@ export function runSelection(
  */
 export function runDirectTests(
   root,
-  { touched, integration, narrow = false, exec = run, runSelected = runSelection, cache = null },
+  {
+    touched,
+    base = null,
+    integration,
+    narrow = false,
+    exec = run,
+    runSelected = runSelection,
+    cache = null,
+  },
 ) {
   const live = touched.filter((t) => t.change !== 'removed').map((t) => t.path);
   const known = knownFiles(root);
@@ -563,7 +572,12 @@ export function runDirectTests(
       return null;
     }
   };
-  const { collections, untested, narrowed } = selectDirect(live, tests, narrow ? { textOf } : {});
+  const barrels = base ? barrelChanges(root, base, touched, known) : undefined;
+  const { collections, untested, narrowed } = selectDirect(
+    live,
+    tests,
+    narrow ? { textOf, barrels } : { barrels },
+  );
   const unit = collections.filter((c) => !c.collection.integration);
   const integ = collections.filter((c) => c.collection.integration);
   const crates = runnerSelection(live);
