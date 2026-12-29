@@ -18,7 +18,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 /** What each turn put in front of the model, and how the next one answers. */
 const seen: unknown[][] = [];
 let gate: Promise<void> | null = null;
-let failNext = false;
+let failing = 0;
 
 vi.mock('../../src/integrations/llm/chat.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -31,8 +31,8 @@ vi.mock('../../src/integrations/llm/chat.js', async (importOriginal) => ({
       async *stream(req: { messages: unknown[] }) {
         seen.push(req.messages);
         if (gate) await gate;
-        if (failNext) {
-          failNext = false;
+        if (failing > 0) {
+          failing -= 1;
           throw new Error('scripted model failure');
         }
         yield { type: 'chunk', text: `Answer ${seen.length}.` };
@@ -204,9 +204,10 @@ describe('a project thread with the Forge bot over MCP (REQ-91)', () => {
     expect(seen.length).toBe(before + 1);
   });
 
-  it('reads a failed turn as failed, with its reason', async () => {
+  // ISS-2111: a turn that could not answer is owed one more, so it reads failed once that one fails too
+  it('reads a failed turn as queued while its one more try is owed, then failed, with its reason', async () => {
     const thread = await openThread();
-    failNext = true;
+    failing = 2;
     const sent = await call(token, 'bot.send', {
       projectId,
       thread,
@@ -214,8 +215,14 @@ describe('a project thread with the Forge bot over MCP (REQ-91)', () => {
       clientKey: 'fail-1',
       waitSeconds: 10,
     });
-    expect((sent.body.turn as Body).state).toBe('failed');
-    expect(String((sent.body.turn as Body).reason)).toMatch(/\S/);
+    const turn = (sent.body.turn as Body).id;
+    expect((sent.body.turn as Body).state).toBe('queued');
+    const { drainWebConversationWindows } = await import('../../src/assistant/index.js');
+    await drainWebConversationWindows();
+    const read = await call(token, 'bot.read', { projectId, thread, turn, waitSeconds: 0 });
+    expect(failing).toBe(0);
+    expect((read.body.turn as Body).state).toBe('failed');
+    expect(String((read.body.turn as Body).reason)).toMatch(/\S/);
   });
 
   it('reads a reply that asks the person as needs-input, and takes the answer in the same thread (BC-3)', async () => {
