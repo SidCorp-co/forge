@@ -1,24 +1,31 @@
 // The verdict (ISS-2207 c8) and the owed read (ISS-2304 r13) answer from a kept composition unless a counted write postdates it (ISS-2283 c113).
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { newQueryTiming, withoutQueryTiming, withQueryTiming } from '../db/query-timing.js';
 import { withReadMemo } from '../db/read-memo.js';
+import { onTableWrite } from '../db/table-writes.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import type { OwedComposed } from './owed-compose.js';
 import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
-import { owedWrittenBetween } from './owed-written.js';
+import { OWED_WRITTEN_TABLES, owedWrittenBetween } from './owed-written.js';
 import { mastersPorts } from './ports.js';
 import { PENDING_DIGEST } from './verdict.js';
 
 export const OWED_FRESH_MS = 30_000;
 export const OWED_STALE_MS = 15 * 60_000;
 export const OWED_BUDGET_MS = 3_000;
+export const OWED_WRITE_SETTLE_MS = 1_000;
 
 interface Kept {
   at: number;
   from: number;
   composed: OwedComposed;
+  deviceId: string;
+  projectId: string;
+  /** Composed because a write landed (`owedWriteLanded`), not because a reader asked. */
+  written: boolean;
 }
 
 export interface OwedCacheDeps {
@@ -29,18 +36,27 @@ export interface OwedCacheDeps {
   slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
   decidedBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   writtenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
+  settleMs?: number;
 }
 
 type WrittenBetween = OwedCacheDeps['writtenBetween'];
 
 const kept = new Map<string, Kept>();
 const composing = new Map<string, Promise<Kept>>();
+const readAt = new Map<string, number>();
+let settling: ReturnType<typeof setTimeout> | undefined;
+let watching = false;
+// the writer's request, its read memo and its abort never reach the recompose a write starts
+const outsideAnyRequest = AsyncLocalStorage.snapshot();
 
 const keyOf = (deviceId: string, projectId: string) => `${deviceId}:${projectId}`;
 
 export function resetOwedCache(): void {
   kept.clear();
   composing.clear();
+  readAt.clear();
+  clearTimeout(settling);
+  settling = undefined;
 }
 
 function refresh(
@@ -48,6 +64,7 @@ function refresh(
   deviceId: string,
   projectId: string,
   behind = false,
+  written = false,
 ): Promise<Kept> {
   const key = keyOf(deviceId, projectId);
   const running = composing.get(key);
@@ -58,7 +75,7 @@ function refresh(
     ? withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose))
     : compose();
   const run = started.then((composed): Kept => {
-    const fresh = { at: deps.now(), from, composed };
+    const fresh = { at: deps.now(), from, composed, deviceId, projectId, written };
     kept.set(key, fresh);
     return fresh;
   });
@@ -81,9 +98,12 @@ async function servable(
   written: WrittenBetween,
   lagMs: number,
 ): Promise<Kept | null> {
-  const held = kept.get(keyOf(deviceId, projectId));
-  if (!held) return null;
+  const key = keyOf(deviceId, projectId);
   const now = deps.now();
+  watchWrites();
+  readAt.set(key, now);
+  const held = kept.get(key);
+  if (!held) return null;
   const age = now - held.at;
   if (age > OWED_STALE_MS) return null;
   if (await writtenSince(written, projectId, held.from, now - lagMs)) return null;
@@ -102,6 +122,53 @@ async function writtenSince(
     logger.warn({ err, projectId }, 'owed-cache: the write read failed; composing again');
     return true;
   });
+}
+
+/**
+ * A write `owedWrittenBetween` counts landed (ISS-2304 r14): once the writes settle, every kept
+ * composition a reader asked for within OWED_STALE_MS that such a write postdates is composed again
+ * behind, so the read after the write finds one newer than it, or joins the one being composed.
+ */
+export function owedWriteLanded(deps: OwedCacheDeps = defaults): void {
+  if (settling) return;
+  settling = outsideAnyRequest(() =>
+    setTimeout(() => {
+      settling = undefined;
+      recomposeWritten(deps).catch((err: unknown) => {
+        logger.warn({ err }, 'owed-cache: composing again behind a write failed');
+      });
+    }, deps.settleMs ?? OWED_WRITE_SETTLE_MS),
+  );
+  settling.unref?.();
+}
+
+// the first reader of a kept composition starts the watch, so a process nobody reads it in composes nothing behind a write
+function watchWrites(): void {
+  if (watching) return;
+  watching = true;
+  onTableWrite(OWED_WRITTEN_TABLES, () => owedWriteLanded());
+}
+
+async function recomposeWritten(deps: OwedCacheDeps): Promise<void> {
+  const now = deps.now();
+  for (const [key, held] of [...kept]) {
+    if (now - (readAt.get(key) ?? Number.NEGATIVE_INFINITY) > OWED_STALE_MS) continue;
+    const running = composing.get(key);
+    if (running) {
+      void running.then(
+        () => owedWriteLanded(deps),
+        () => owedWriteLanded(deps),
+      );
+      continue;
+    }
+    // composing for writes takes at most half the wall time of a project written to without pause
+    if (held.written && now < held.at + (held.at - held.from)) {
+      owedWriteLanded(deps);
+      continue;
+    }
+    if (await writtenSince(deps.writtenBetween, held.projectId, held.from, now))
+      void refresh(deps, held.deviceId, held.projectId, true, true).catch(() => {});
+  }
 }
 
 export { PENDING_DIGEST };

@@ -2,6 +2,14 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 
+/** The tables {@link owedWrittenBetween} reads a write from: a write to one starts the recompose (`owed-cache.ts:owedWriteLanded`). */
+export const OWED_WRITTEN_TABLES = [
+  'issues',
+  'activity_log',
+  'comments',
+  'support_actions',
+] as const;
+
 /**
  * Whether anything a master writes that changes what it owes landed on the project after `since`
  * and no later than `until` (ISS-2304 r13): beside a decision (`issues/decided-since.ts`), an

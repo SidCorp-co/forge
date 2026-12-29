@@ -4,7 +4,7 @@ import postgres from 'postgres';
 import { CONNECTION_NAMES, connectionBudget } from '../lib/connection-budget.js';
 import { env } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
-import { timeQueries } from './query-timing.js';
+import { timeQueries, watchStatements } from './query-timing.js';
 import * as baseSchema from './schema.js';
 import * as activitySchema from './schema-activity.js';
 import * as agentSelvesSchema from './schema-agent-selves.js';
@@ -37,6 +37,7 @@ import * as speakerLinksSchema from './schema-speaker-links.js';
 import * as transcriptIndexSchema from './schema-transcript-index.js';
 import * as unauditedTransitionsSchema from './schema-unaudited-transitions.js';
 import { refuseBareDates } from './sql-timestamp.js';
+import { heardStatement } from './table-writes.js';
 
 const schema = {
   ...baseSchema,
@@ -97,6 +98,7 @@ function buildDb() {
   const built = drizzle(queryClient, { schema });
   refuseBareDates(queryClient);
   timeQueries(queryClient);
+  watchStatements((text) => heardStatement(text, afterCommit));
   return built;
 }
 

@@ -24,6 +24,7 @@ const {
   OWED_FRESH_MS,
   OWED_STALE_MS,
   PENDING_DIGEST,
+  owedWriteLanded,
   readMasterWorkForVerdict,
   readOwedKept,
   resetOwedCache,
@@ -272,5 +273,77 @@ describe('a keep past its window answers a composer that missed the budget (ISS-
     decided = true;
     const after = await readMasterWorkForVerdict('d', 'p', null, false, deps);
     expect(after.work.digest).toBe(PENDING_DIGEST);
+  });
+});
+
+describe('a counted write starts the recompose, not the next read (ISS-2304 r14)', () => {
+  beforeEach(resetOwedCache);
+
+  const settled = () => new Promise((r) => setTimeout(r, 40));
+  const world = (compose: ReturnType<typeof vi.fn>) => {
+    const clock = { t: 10_000, wroteAt: Number.POSITIVE_INFINITY };
+    const writtenBetween = vi.fn(
+      async (_p: string, since: Date, until: Date) =>
+        clock.wroteAt > since.getTime() && clock.wroteAt <= until.getTime(),
+    );
+    const d = {
+      compose,
+      now: () => clock.t,
+      budgetMs: 50,
+      writtenBetween,
+      settleMs: 5,
+      ...current,
+    };
+    const write = () => {
+      clock.t += 1_000;
+      clock.wroteAt = clock.t;
+      clock.t += 1;
+      owedWriteLanded(d);
+    };
+    return { clock, d, write };
+  };
+
+  it('composes once behind a burst of writes with no read, and the read after it composes nothing', async () => {
+    const compose = vi.fn().mockResolvedValueOnce(composed(1)).mockResolvedValueOnce(composed(2));
+    const { clock, d, write } = world(compose);
+    await readOwedKept('d', 'p', undefined, d);
+    write();
+    for (let i = 0; i < 4; i++) owedWriteLanded(d);
+    await settled();
+    expect(compose).toHaveBeenCalledTimes(2);
+    clock.t += 1_000;
+    const after = await readOwedKept('d', 'p', undefined, d);
+    expect(compose).toHaveBeenCalledTimes(2);
+    expect(after.composed.admissibleNow).toHaveLength(2);
+    expect(after.composedAt.getTime()).toBeGreaterThan(clock.wroteAt);
+  });
+
+  it('a read during the write-started recompose joins it and answers the newer composition', async () => {
+    let land: (c: OwedComposed) => void = () => {};
+    const compose = vi
+      .fn()
+      .mockResolvedValueOnce(composed(1))
+      .mockImplementationOnce(() => new Promise<OwedComposed>((r) => (land = r)));
+    const { clock, d, write } = world(compose);
+    await readOwedKept('d', 'p', undefined, d);
+    write();
+    await settled();
+    expect(compose).toHaveBeenCalledTimes(2);
+    clock.t += 500;
+    const read = readOwedKept('d', 'p', undefined, d);
+    await new Promise((r) => setTimeout(r, 0));
+    land(composed(6));
+    expect((await read).composed.admissibleNow).toHaveLength(6);
+    expect(compose).toHaveBeenCalledTimes(2);
+  });
+
+  it('composes nothing behind a write for a composition no reader asked for within the stale window', async () => {
+    const compose = vi.fn(async () => composed(1));
+    const { clock, d, write } = world(compose);
+    await readOwedKept('d', 'p', undefined, d);
+    clock.t += OWED_STALE_MS;
+    write();
+    await settled();
+    expect(compose).toHaveBeenCalledTimes(1);
   });
 });

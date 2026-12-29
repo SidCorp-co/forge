@@ -288,8 +288,16 @@ type Unsafe = postgres.Sql['unsafe'];
 type Scoped = { unsafe: Unsafe; savepoint?: (...args: unknown[]) => Promise<unknown> };
 type LazyQuery = PromiseLike<unknown> & { executed?: boolean; handle: () => unknown };
 
+let statementWatch: ((text: string) => void) | undefined;
+
+/** Hands every statement text the client sends to `watch`, timed or not (`db/table-writes.ts`). */
+export function watchStatements(watch: (text: string) => void): void {
+  statementWatch = watch;
+}
+
 function timedUnsafe(unsafe: Unsafe): Unsafe {
   return ((...args: Parameters<Unsafe>) => {
+    statementWatch?.(String(args[0]));
     const t = timings.getStore();
     if (t) refuseGone(t);
     const query = unsafe(...args) as unknown as LazyQuery;
