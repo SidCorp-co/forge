@@ -1,1 +1,0 @@
-**Reads no longer fail at random for want of database shared memory.** Every connection core opens asks Postgres for no parallel query workers, whose shared memory a small database container could not hold.

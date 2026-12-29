@@ -1,1 +1,0 @@
-**A master's owed read checks every owner wait it holds in one pass.** Whether each wait was already asked in its thread is read for all of them together, so many waits cost no more reads than one (ISS-2304).

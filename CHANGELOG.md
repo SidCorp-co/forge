@@ -9,6 +9,28 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1172] - 2026-12-29
+
+Quicker owed reads for masters, steadier room-reply checks, and repeated debts carried onto one
+
+### Fixed
+
+- **A master's owed read reads its room asks side by side.** Their threads, rooms and each open ask no longer wait one after another, so its steps stay the same however many asks are open (ISS-2304).
+- **The room-reply check passes a first line only when it states an outcome.** An opener that announces, frames a topic or points ahead is named in any words; flows read from ordered steps, choices only where or joins actions.
+- **A judge signs in on an issue marked merged with target `base`.** The mark now names the project's base branch, so the environment deploying it gives its test account, and a landed run its protected variables (ISS-2342).
+- **The room-reply check reads a reply's structure, not its phrases.** A first line that is a noun phrase, frame or teaser states no outcome; three handovers or actions in order make a flow; or joining two actions, a choice.
+- **A master's owed read checks every owner wait it holds in one pass.** Whether each wait was already asked in its thread is read for all of them together, so many waits cost no more reads than one (ISS-2304).
+- **A master's owed read answers from the composition core already keeps.** A second read within 30 s composes nothing, a stale one answers at once and refreshes behind it, and any owed-changing write forces a fresh composition (ISS-2304).
+- **The room-reply check reads six more replies right.** A noun after a preposition, "xin lỗi", a month's numeral, any arrow glyph, numbered step lines, and any Vietnamese pronoun before "có thể" or "nên" (ISS-2318).
+- **A board held whole on what Forge reads no longer wakes its master.** A still-composing count places and nudges no master, and a fresh brief counts, not names, urgent issues so held (ISS-2343).
+- **A master's owed read is ready soon after a write.** A decision, issue move, comment or room action now starts composing what the master owes, within a small share of the database pool, so other reads never wait (ISS-2304).
+- **Holds say what they wait on and what they cost.** A hold can wait on `secret <scope>/<name> stored` or `variable <KEY> set in <environment>`, and an issue decision with `until` warns that it leaves the admissible list (ISS-2283).
+- **Reads no longer fail at random for want of database shared memory.** Every connection core opens asks Postgres for no parallel query workers, whose shared memory a small database container could not hold.
+- **The room-reply check reads real posts better.** "Phần dưới là …" now reads as a pointer, not an outcome; a screen or flow is caught by its menu path, pressed label or steps, and plain reports stay quiet (ISS-2318).
+- **A master's owed read stays quick after a deploy and a burst of writes.** Core recomposes it in the background one box at a time, so a burst no longer queues every read behind many compositions (ISS-2304, ISS-2344).
+- **A sleeping laptop no longer floods the room with offline and back notices.** A short wake stays inside its outage, so an outage is told once, and back online only after the device has stayed up 10 minutes (ISS-2284).
+- **A debt filed again is carried onto the open one in one call.** The overlap warning now comes first and gives that call, which keeps the repeat's words as evidence and closes it.
+
 ## [0.4.0-dev.1171] - 2026-12-28
 
 One judging run covers several issues, plus room, guide and server fixes

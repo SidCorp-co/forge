@@ -1,1 +1,0 @@
-**The room-reply check reads a reply's structure, not its phrases.** A first line that is a noun phrase, frame or teaser states no outcome; three handovers or actions in order make a flow; or joining two actions, a choice.

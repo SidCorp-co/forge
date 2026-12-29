@@ -1,1 +1,0 @@
-**Holds say what they wait on and what they cost.** A hold can wait on `secret <scope>/<name> stored` or `variable <KEY> set in <environment>`, and an issue decision with `until` warns that it leaves the admissible list (ISS-2283).

@@ -1,1 +1,0 @@
-**A sleeping laptop no longer floods the room with offline and back notices.** A short wake stays inside its outage, so an outage is told once, and back online only after the device has stayed up 10 minutes (ISS-2284).

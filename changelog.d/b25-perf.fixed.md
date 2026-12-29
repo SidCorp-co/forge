@@ -1,1 +1,0 @@
-**A master's owed read is ready soon after a write.** A decision, issue move, comment or room action now starts composing what the master owes, within a small share of the database pool, so other reads never wait (ISS-2304).

@@ -1,1 +1,0 @@
-**A master's owed read stays quick after a deploy and a burst of writes.** Core recomposes it in the background one box at a time, so a burst no longer queues every read behind many compositions (ISS-2304, ISS-2344).
