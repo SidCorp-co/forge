@@ -52,10 +52,8 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_STALE",
 	/** No variable of that id, or no variable of that key, on this project. */
 	"VARIABLE_NOT_FOUND",
-	/** An agent credential writes no variable directly: it proposes (BC-6). */
+	/** An agent credential without env.manage writes no plain value directly: it proposes (BC-6). */
 	"VARIABLE_AGENT_PROPOSES",
-	/** An agent credential reads no value outside a run (BC-6). */
-	"VARIABLE_VALUE_AGENT_REFUSED",
 	/** A run asked for a key no variable effective on that environment holds (BC-8). */
 	"VARIABLE_KEY_UNKNOWN",
 	/** A run asked for a protected key it is not given (BC-8). */
@@ -70,7 +68,8 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_PROPOSAL_ISSUE_UNKNOWN",
 	"VARIABLE_PROPOSAL_UNANCHORED",
 	"VARIABLE_PROPOSAL_ASK_UNKNOWN",
-	"VARIABLE_PLACE_PROJECT_UNKNOWN",
+	/** A sensitive value is never proposed or approved: a credential holding the right writes it directly (ISS-2359). */
+	"VARIABLE_PROPOSAL_SENSITIVE",
 	/** A proposal to set a value carries none, or one to delete carries one. */
 	"VARIABLE_PROPOSAL_SHAPE",
 	/** No proposal of that id on this project. */
@@ -95,7 +94,7 @@ export const VARIABLE_REFUSAL_STATUSES = {
 	VARIABLE_SHARED_SECRET: 409,
 	VARIABLE_NOT_FOUND: 404,
 	VARIABLE_AGENT_PROPOSES: 403,
-	VARIABLE_VALUE_AGENT_REFUSED: 403,
+	VARIABLE_PROPOSAL_SENSITIVE: 403,
 	VARIABLE_PROTECTED_WITHHELD: 403,
 	VARIABLE_VAULT_NOT_CONFIGURED: 503,
 	VARIABLE_PROPOSAL_NOT_FOUND: 404,
@@ -135,7 +134,7 @@ export const updateVariableRequestSchema = z.strictObject({
 });
 export type UpdateVariableRequest = z.infer<typeof updateVariableRequestSchema>;
 
-/** `request`: an agent names a credential it needs and holds no value for; the approver grants it by giving the value (ISS-1635). */
+/** `request` names a credential, which is sensitive: it is refused VARIABLE_PROPOSAL_SENSITIVE (ISS-2359). */
 export const VARIABLE_PROPOSAL_ACTS = ["set", "delete", "request"] as const;
 export type VariableProposalAct = (typeof VARIABLE_PROPOSAL_ACTS)[number];
 
@@ -146,12 +145,7 @@ const variableAsk = z.strictObject({
 	id: z.string().trim().min(1).max(200),
 });
 
-const variablePlace = z.strictObject({
-	project: z.string().trim().min(1).max(200).optional(),
-	where: z.string().trim().min(1).max(300),
-});
-
-/** `POST /api/projects/:id/variables/proposals`: a change an issue or a person's ask needs, held until decided (BC-6). */
+/** `POST /api/projects/:id/variables/proposals`: a plain change an issue or a person's ask needs, held until decided (BC-6). */
 export const proposeVariableRequestSchema = z.strictObject({
 	issue: z.string().trim().min(1).max(200).optional(),
 	asked: variableAsk.optional(),
@@ -163,7 +157,6 @@ export const proposeVariableRequestSchema = z.strictObject({
 	protected: z.boolean().optional(),
 	value: value.optional(),
 	reason: z.string().trim().min(1).max(REASON_TEXT_MAX),
-	place: variablePlace.optional(),
 });
 export type ProposeVariableRequest = z.infer<typeof proposeVariableRequestSchema>;
 
@@ -173,9 +166,6 @@ export type VariableDecision = (typeof VARIABLE_DECISIONS)[number];
 export const decideVariableProposalRequestSchema = z.strictObject({
 	decision: z.enum(VARIABLE_DECISIONS),
 	reason: z.string().trim().max(REASON_TEXT_MAX).optional(),
-	/** Approving a `request` grants it: the value, with its type, is what the approver gives. */
-	value: value.optional(),
-	type: z.enum(VARIABLE_TYPES).optional(),
 });
 export type DecideVariableProposalRequest = z.infer<typeof decideVariableProposalRequestSchema>;
 
@@ -220,6 +210,8 @@ export interface VariableEventView {
 	environment: string | null;
 	actor: string | null;
 	agency: "human" | "agent" | null;
+	/** The credential (token id) the act was made with; null for a session or a one-time URL. */
+	credential: string | null;
 	oldFingerprint: string | null;
 	newFingerprint: string | null;
 	detail: Record<string, unknown>;
@@ -247,14 +239,9 @@ export interface VariableProposalView {
 	decisionReason: string | null;
 	createdAt: string;
 	decidedAt: string | null;
-	place: { projectId: string; where: string; handedAs: string | null } | null;
-	approveUrl: string | null;
 }
 
-export interface VariableProposalDecisionView extends VariableProposalView {
-	revealed?: { id: string; key: string; environment: string | null; value: string };
-	placeRefused?: string;
-}
+export type VariableProposalDecisionView = VariableProposalView;
 
 /** What a run receives for the environment it targets (BC-8). */
 export interface RunVariablesView {

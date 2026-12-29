@@ -2,7 +2,7 @@
  * A project's environment variables (REQ-80 r3, design `environment-variables` r3), against real
  * Postgres: a holder of env.manage adds, edits, deletes and reveals them, everyone else reads names
  * (BC-1, BC-2); each act is audited by fingerprint and never by value (BC-2); an agent credential
- * proposes and a person decides (BC-6); and a declared run receives the effective variables of the
+ * holding env.manage writes and reads like a person (ISS-2359), one without proposes a plain change (BC-6); and a declared run receives the effective variables of the
  * environment it targets, a protected one only where that environment is production-tier and its
  * work landed there, an unknown key refused by name (BC-8).
  *
@@ -325,18 +325,16 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
   });
 });
 
-describe('an agent proposes and a person decides (BC-6)', () => {
-  it('refuses an agent credential a direct write and a reveal, whatever it holds', async () => {
+describe('an agent proposes a plain change and a holder of env.manage decides (BC-6)', () => {
+  it('lets an agent credential holding env.manage write and reveal directly (ISS-2359)', async () => {
     const created = await ok<{ id: string }>(
       add(world.owner, { key: 'API_KEY', value: 'first-value' }),
     );
     const write = await add(world.agent, { key: 'OTHER', value: 'other-value' });
-    expect(write.status).toBe(403);
-    expect(codeOf(write.body)).toBe('TIER_ACT_EXCEEDS');
+    expect(write.status, JSON.stringify(write.body)).toBe(201);
     const reveal = await api(world.agent, 'POST', `${base()}/${created.id}/reveal`);
-    expect(reveal.status).toBe(403);
-    expect(codeOf(reveal.body)).toBe('VARIABLE_VALUE_AGENT_REFUSED');
-    expect(JSON.stringify(reveal.body)).not.toContain('first-value');
+    expect(reveal.status).toBe(200);
+    expect(reveal.body).toMatchObject({ key: 'API_KEY', value: 'first-value' });
   });
 
   it('holds a proposal with no effect until approved, then writes it naming proposer and approver', async () => {
@@ -362,11 +360,11 @@ describe('an agent proposes and a person decides (BC-6)', () => {
     );
     expect(JSON.stringify(listed)).not.toContain('stg-bucket');
 
-    const byAgent = await api(world.agent, 'POST', `${base()}/proposals/${proposal.id}/decision`, {
+    const byMember = await api(world.member, 'POST', `${base()}/proposals/${proposal.id}/decision`, {
       decision: 'approve',
-      reason: 'self approval',
+      reason: 'no env.manage',
     });
-    expect(codeOf(byAgent.body)).toBe('VARIABLE_AGENT_PROPOSES');
+    expect(byMember.status).toBe(403);
 
     await ok(
       api(world.owner, 'POST', `${base()}/proposals/${proposal.id}/decision`, {

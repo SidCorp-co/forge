@@ -55,9 +55,9 @@
     "by": "ISS-1251"
   },
   "DELETE /api/projects/:id/variables/:variable": {
-    "hash": "faca6771f264dd5d",
-    "on": "2026-12-21",
-    "by": "ISS-2034"
+    "hash": "123d76126a92fcf8",
+    "on": "2026-12-29",
+    "by": "ISS-2359"
   },
   "DELETE /api/projects/:id/workflows/:workflow/builds": {
     "hash": "edc4219d3e2a679a",
@@ -855,24 +855,24 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables": {
-    "hash": "17de788e84abd390",
+    "hash": "9bb8db2d41c933fe",
     "on": "2026-12-29",
-    "by": "ISS-2321"
+    "by": "ISS-2359"
   },
   "POST /api/projects/:id/variables/:variable/reveal": {
-    "hash": "d148e01abaae85c6",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "b88cfe5dc70b9588",
+    "on": "2026-12-29",
+    "by": "ISS-2359"
   },
   "POST /api/projects/:id/variables/proposals": {
-    "hash": "101c202bc81eba07",
+    "hash": "2f4677d051522426",
     "on": "2026-12-29",
-    "by": "ISS-2321"
+    "by": "ISS-2359"
   },
   "POST /api/projects/:id/variables/proposals/:proposal/decision": {
-    "hash": "5d812d490b9cf35d",
+    "hash": "3d0ccf0bb3afb5af",
     "on": "2026-12-29",
-    "by": "ISS-2321"
+    "by": "ISS-2359"
   },
   "POST /api/projects/:id/workflows/:workflow/builds": {
     "hash": "112e0db72320466f",
@@ -1155,14 +1155,14 @@
     "by": "ISS-1251"
   },
   "PUT /api/projects/:id/variables/:variable": {
-    "hash": "653e0c454e464a33",
-    "on": "2026-12-21",
-    "by": "ISS-2034"
+    "hash": "ecc63aac2cd0ded6",
+    "on": "2026-12-29",
+    "by": "ISS-2359"
   },
   "PUT /api/projects/:projectId/integrations/coolify/env/:key": {
-    "hash": "a79e2858e75f0825",
-    "on": "2026-12-18",
-    "by": "ISS-1547"
+    "hash": "ec3f6c5e34659363",
+    "on": "2026-12-29",
+    "by": "ISS-2359"
   },
   "PUT /api/questions/:id/plain": {
     "hash": "7cafe48d03f457a9",

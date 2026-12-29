@@ -160,13 +160,17 @@ describe('BC-2: a project admin reveals it, audited; a member is refused by name
     expect(n[0]?.n).toBe('0');
   });
 
-  it('refuses an agent credential at the reveal door, whatever it holds: it reads at the acting door', async () => {
+  it('answers an agent credential holding env.manage at the reveal door, logged with its credential (ISS-2359)', async () => {
     await stored();
     const v = await theVariable();
     const res = await api(w.agent, 'POST', `${base()}/${v.id}/reveal`);
-    expect(res.status).toBe(403);
-    expect(codeOf(res.body)).toBe('VARIABLE_VALUE_AGENT_REFUSED');
-    expect(JSON.stringify(res.body)).not.toContain(VALUE);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ value: VALUE });
+    const read = await rows<{ token: string | null }>(
+      sql`SELECT actor_token_id::text AS token FROM project_variable_events WHERE act = 'revealed'`,
+    );
+    expect(read).toHaveLength(1);
+    expect(read[0]?.token).not.toBeNull();
   });
 });
 
@@ -222,7 +226,7 @@ describe('BC-5: the old routes answer naming the new door', () => {
 });
 
 describe('BC-2: GET .../reveal is the same audited door', () => {
-  it('answers an admin, records the read, and refuses a member and an agent by name', async () => {
+  it('answers an admin and an agent key holding env.manage, records each read, and refuses a member by name', async () => {
     await stored();
     const v = await theVariable();
     const at = `${base()}/${v.id}/reveal`;
@@ -232,12 +236,11 @@ describe('BC-2: GET .../reveal is the same audited door', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(codeOf((await api(w.member, 'GET', at)).body)).toBe('PERMISSION_FORBIDDEN');
     const agent = await api(w.agent, 'GET', at);
-    expect(codeOf(agent.body)).toBe('VARIABLE_VALUE_AGENT_REFUSED');
-    expect(JSON.stringify(agent.body)).toContain('/acting-secrets/');
+    expect(agent.status, JSON.stringify(agent.body)).toBe(200);
     const n = await rows<{ n: string }>(
       sql`SELECT count(*)::text AS n FROM project_variable_events WHERE act = 'revealed'`,
     );
-    expect(n[0]?.n).toBe('1');
+    expect(n[0]?.n).toBe('2');
   });
 });
 

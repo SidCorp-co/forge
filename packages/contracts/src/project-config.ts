@@ -43,7 +43,6 @@ const PURE_REFUSAL_CODES = [
 	"PERMISSION_PROFILE_UNDEFINED",
 	"TOOL_PATTERN_INVALID",
 	"APPROVER_POLICY_RETIRED",
-	"POLICY_FIELD_OWNER_SET",
 	"TIERS_ACTIVATED_THROUGH_THEIR_DOOR",
 	/** `requirements.readinessGate` is written; the ready checklist replaced it (REQ-34 r2). */
 	"READINESS_GATE_RETIRED",

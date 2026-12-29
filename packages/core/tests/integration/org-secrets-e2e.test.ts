@@ -207,10 +207,8 @@ describe('who reads it, and what is recorded', () => {
     );
   });
 
-  it('c9: an agent reads it only through the acting declaration, as the master it names', async () => {
+  it('c9: an agent reads it through the acting declaration, as the master it names', async () => {
     await shared();
-    const { id } = await sharedRow(world.a);
-    await refusedAs(reveal(world.a, id, world.agent), 403, 'VARIABLE_VALUE_AGENT_REFUSED');
     await ensureMasterSession({ deviceId: world.box, projectId: world.a, name: 'master' });
     await refusedAs(acting(world.a), 404, 'ACTING_SECRET_NOT_DECLARED');
     await declareActing(world.a, ['runs']);

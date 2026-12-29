@@ -135,8 +135,6 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:order`,
   'the room message or case a person asked for a credential in, named on a variable proposal; an id, never a credential (ISS-2321)': words`
     field:json:asked`,
-  'the project and the place a proposed variable is used in, a slug and a description; the value rides in `value`, never here (ISS-2321)': words`
-    field:json:place`,
   'the first characters of a token an org admin looks up, too short to authenticate and refused past what is stored (ISS-2095)': words`
     field:json:prefix`,
   'the calendar day a master token-meter read is asked for, never a credential (ISS-2094)': words`

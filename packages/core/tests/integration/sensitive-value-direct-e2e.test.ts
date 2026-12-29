@@ -1,14 +1,18 @@
-// ISS-2321 c19 (FB-1749): an owner-set policy field lets the master write a secret with no approval.
-// @direct-test-of packages/core/src/project-config/policy-owner-fields.ts
+// ISS-2359 (FB-1769): a sensitive value takes no approval step; the right is the approval and the log the audit.
 // @direct-test-of packages/core/src/project-config/variables-service.ts
-// @direct-test-of packages/core/src/project-config/routes.ts
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @direct-test-of packages/core/src/project-config/variables-read.ts
+// @direct-test-of packages/core/src/project-config/variables-proposals.ts
+// @direct-test-of packages/core/src/project-config/policy-schema.ts
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 7).toString('base64');
 });
 
 import { mintPat } from '../../src/credentials/pat.js';
+import { db } from '../../src/db/client.js';
+import { projectVariableProposals } from '../../src/db/schema-project-variables.js';
+import { logger } from '../../src/lib/logger.js';
 import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
 import { api, userToken } from '../helpers/api.js';
@@ -16,10 +20,12 @@ import {
   addProjectMember,
   bindTestRunner,
   createTestDevice,
+  createTestIssue,
   createTestProject,
   createTestUser,
   truncateAll,
 } from '../helpers/factories.js';
+import { underStrict } from '../helpers/project-controls.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { setTierPolicy } from '../helpers/tier-policy.js';
 
@@ -128,63 +134,163 @@ async function masterOf(projectId: string, role: 'member' | 'admin' = 'member') 
   return { id: agent.id, token };
 }
 
-describe("an owner's policy lets the master write a secret with no approval (c19, FB-1749)", () => {
-  const policyWith = async (token: string, variables: Record<string, unknown> | undefined) => {
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+type Event = {
+  act: string;
+  key: string;
+  environment: string | null;
+  actor: string | null;
+  credential: string | null;
+  at: string;
+};
+
+const events = async () =>
+  (await ok<{ events: Event[] }>(api(world.owner, 'GET', `${base()}/events`))).events;
+
+const proposalsOf = async () =>
+  (await ok<{ proposals: unknown[] }>(api(world.owner, 'GET', `${base()}/proposals`))).proposals;
+
+const planted = {
+  key: 'SENDER_PASSWORD',
+  value: 'planted-sender-password-for-the-direct-write',
+  environment: 'production',
+  type: 'secret',
+};
+
+describe('a credential holding env.manage writes a sensitive value directly (c1)', () => {
+  it('stores an agent key’s secret on production at once, with no proposal, approval or approveUrl', async () => {
+    const created = await add(world.agent, planted);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body).not.toHaveProperty('approveUrl');
+    expect(created.body).toMatchObject({ key: planted.key, environment: 'production', value: null });
+    expect(await proposalsOf()).toHaveLength(0);
+  });
+
+  it('stores the project master’s secret on any environment it declares, with no owner opt-in', async () => {
+    const master = await masterOf(world.projectId);
+    const created = await add(master.token, { ...planted, key: 'MAILER_TOKEN' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const plain = await add(master.token, { ...planted, key: 'PLAIN_ONE', type: 'plain' });
+    expect(codeOf(plain.body)).toBe('TIER_ACT_EXCEEDS');
+  });
+
+  it('refuses a caller without the right by name, and writes nothing', async () => {
+    const byMember = await add(world.member, planted);
+    expect(byMember.status).toBe(403);
+    expect(JSON.stringify(byMember.body)).toContain('env.manage');
+    const master = await masterOf(world.projectId);
+    const strict = await underStrict(world.projectId, world.ownerId, () =>
+      add(master.token, planted),
+    );
+    expect(strict.status).toBe(403);
+    expect(JSON.stringify(strict.body)).toContain('env.manage');
+    const listed = await ok<{ variables: { key: string }[] }>(api(world.owner, 'GET', base()));
+    expect(listed.variables.map((v) => v.key)).not.toContain(planted.key);
+  });
+});
+
+describe('a credential holding the right reads it directly, and the log is the audit (c2, c4)', () => {
+  it('reveals to an agent key, logging the write and the read with who, which credential, which variable and when', async () => {
+    const info = vi.spyOn(logger, 'info');
+    const created = await ok<{ id: string }>(add(world.agent, planted));
+    const read = await api(world.agent, 'POST', `${base()}/${created.id}/reveal`);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect(read.body).toMatchObject({ key: planted.key, value: planted.value });
+    const log = await events();
+    for (const act of ['created', 'revealed']) {
+      const row = log.find((e) => e.act === act && e.key === planted.key);
+      expect(row, `${act} in ${JSON.stringify(log)}`).toMatchObject({
+        environment: 'production',
+        actor: world.ownerId,
+        credential: expect.any(String),
+      });
+      expect(Number.isNaN(Date.parse(row?.at ?? ''))).toBe(false);
+    }
+    expect(JSON.stringify(log)).not.toContain(planted.value);
+    expect(JSON.stringify(info.mock.calls)).not.toContain(planted.value);
+  });
+
+  it('keeps the value out of the issue note and the write’s answer', async () => {
+    const issue = await createTestIssue(world.projectId, world.ownerId, 7, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    const created = await add(world.agent, { ...planted, issue: issue.key });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(JSON.stringify(created.body)).not.toContain(planted.value);
+    const thread = JSON.stringify(await ok(api(world.owner, 'GET', `/api/issues/${issue.id}/comments`)));
+    expect(thread).toContain(`Variable ${planted.key} added on environment production`);
+    expect(thread).not.toContain(planted.value);
+  });
+});
+
+describe('the proposal path and the owner opt-in for sensitive values are retired (c3)', () => {
+  const proposal = (body: Record<string, unknown>) =>
+    api(world.member, 'POST', `${base()}/proposals`, {
+      issue: 'ISS-8',
+      environment: 'production',
+      reason: 'the mailer needs it',
+      ...body,
+    });
+
+  beforeEach(async () => {
+    await createTestIssue(world.projectId, world.ownerId, 8, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+  });
+
+  it('refuses a proposed secret, a request and a delete of a held secret by name, and still takes a plain one', async () => {
+    await ok(add(world.owner, { ...planted, key: 'HELD_SECRET' }));
+    for (const body of [
+      { act: 'set', key: 'NEW_SECRET', type: 'secret', value: planted.value },
+      { act: 'request', key: 'NEEDED_TOKEN' },
+      { act: 'delete', key: 'HELD_SECRET' },
+    ]) {
+      const res = await proposal(body);
+      expect(codeOf(res.body), JSON.stringify(res.body)).toBe('VARIABLE_PROPOSAL_SENSITIVE');
+    }
+    const placed = await proposal({
+      act: 'set',
+      key: 'CACHE_TTL',
+      type: 'plain',
+      value: '300',
+      place: { where: 'the mailer settings' },
+    });
+    expect(placed.status).toBe(422);
+    const plain = await proposal({ act: 'set', key: 'CACHE_TTL', type: 'plain', value: '300' });
+    expect(plain.status, JSON.stringify(plain.body)).toBe(201);
+  });
+
+  it('only rejects a sensitive proposal left from before', async () => {
+    const [left] = await db
+      .insert(projectVariableProposals)
+      .values({
+        projectId: world.projectId,
+        act: 'request',
+        key: 'LEFT_TOKEN',
+        environment: 'production',
+        reason: 'asked before the ruling',
+      })
+      .returning();
+    const decide = (decision: string) =>
+      api(world.owner, 'POST', `${base()}/proposals/${left?.id}/decision`, { decision });
+    expect(codeOf((await decide('approve')).body)).toBe('VARIABLE_PROPOSAL_SENSITIVE');
+    expect((await decide('reject')).status).toBe(200);
+  });
+
+  it('refuses the retired masterWritesSecrets field on the policy', async () => {
     const held = await ok<{ revision: number; document: Record<string, unknown> }>(
       api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
     );
-    const { variables: _old, ...rest } = held.document;
-    return api(token, 'PUT', `/api/projects/${world.projectId}/policy`, {
+    const res = await api(world.owner, 'PUT', `/api/projects/${world.projectId}/policy`, {
       baseRevision: held.revision,
-      document: variables ? { ...rest, variables } : rest,
+      document: { ...held.document, variables: { masterWritesSecrets: true } },
     });
-  };
-  const secret = {
-    key: 'SENDER_PASSWORD',
-    value: 'policy-planted-sender-value',
-    environment: 'production',
-    type: 'secret',
-  };
-
-  it('stores the secret at once, recorded as the master with the policy that let it', async () => {
-    await ok(policyWith(world.owner, { masterWritesSecrets: true }));
-    const master = await masterOf(world.projectId);
-    const created = await add(master.token, secret);
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const { events } = await ok<{
-      events: { act: string; actor: string; agency: string; detail: Record<string, unknown> }[];
-    }>(api(world.owner, 'GET', `${base()}/events`));
-    const act = events.find((e) => e.act === 'created' && e.actor === master.id);
-    expect(act).toMatchObject({
-      agency: 'agent',
-      detail: { allowedBy: 'policy.variables.masterWritesSecrets' },
-    });
-    expect(JSON.stringify(events)).not.toContain(secret.value);
-  });
-
-  it('still refuses a plain value past the tier, and every write with the field unset', async () => {
-    await ok(policyWith(world.owner, { masterWritesSecrets: true }));
-    const master = await masterOf(world.projectId);
-    const plain = await add(master.token, {
-      ...secret,
-      key: 'PLAIN_ONE',
-      type: 'plain',
-      value: 'plain',
-    });
-    expect(codeOf(plain.body)).toBe('TIER_ACT_EXCEEDS');
-    await ok(policyWith(world.owner, undefined));
-    const unset = await add(master.token, secret);
-    expect(codeOf(unset.body)).toBe('TIER_ACT_EXCEEDS');
-  });
-
-  it('refuses the master setting the field for itself, by name, even holding project.admin', async () => {
-    const master = await masterOf(world.projectId, 'admin');
-    const res = await policyWith(master.token, { masterWritesSecrets: true });
     expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(res.body)).toContain('POLICY_FIELD_OWNER_SET');
-    const held = await ok<{ document: Record<string, unknown> }>(
-      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
-    );
-    expect(held.document.variables).toBeUndefined();
+    expect(JSON.stringify(res.body)).toContain('variables');
   });
 });

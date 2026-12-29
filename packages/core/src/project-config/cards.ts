@@ -61,24 +61,20 @@ export const PROJECT_CONFIG_REST_CARDS = {
     scenarios: ['a testing profile written under another id: TESTING_PROFILE_ID_MISMATCH'],
   },
   'POST /api/projects/:id/variables/proposals': {
-    purpose: 'Proposes a change to a project variable that a holder of env.manage approves.',
+    purpose: 'Proposes a plain variable change that a holder of env.manage approves.',
     situations: [
       {
-        when: 'your work needs a variable set or removed on an environment',
+        when: 'your work needs a plain variable set or removed and you lack env.manage',
         do: 'propose it on the issue that needs it, with the reason; it takes effect once approved',
       },
       {
-        when: 'a person asked you in a room or case for a credential, with no issue behind it',
-        do: 'propose it with `asked: { kind: message | case, id }` in place of `issue`; when they approve it, they see the value at once',
-      },
-      {
-        when: 'the value is used in another app or project, such as a mail sender’s settings',
-        do: 'name `place: { project?, where }`; once approved, Forge copies it there and hands that project’s master the place act, so nobody copies it',
+        when: 'a person asked you in a room or case for a plain setting, with no issue behind it',
+        do: 'propose it with `asked: { kind: message | case, id }` in place of `issue`',
       },
     ],
     practice: [
-      'An agent proposes; the project master writes directly where its policy lets an agent configure the environment’s tier (org start: sandbox, development); every other environment, the every-environment scope and any other project stay proposals (TIER_ACT_EXCEEDS names the tier and who grants).',
-      'A credential you need and hold no value for is requested, not guessed: act `request` with the key, environment and why, and no value; a person holding env.manage grants it by giving the value, and your run reads it after (VARIABLE_KEY_UNKNOWN names this).',
+      'A secret, a file or a credential you need is never proposed (VARIABLE_PROPOSAL_SENSITIVE): a credential holding env.manage, or the project master outside strict, writes it directly at POST …/variables, logged with who and which credential.',
+      'The project master writes a plain value directly where its tier policy lets an agent configure (org start: sandbox, development); past it, it proposes (TIER_ACT_EXCEEDS names the tier).',
       'A set left without `protected` keeps the variable’s own; no proposal turns protection off (VARIABLE_PROPOSAL_UNPROTECTS).',
     ],
     example: {
@@ -93,7 +89,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     // forge: both proposals in the window were refused, each naming no issue of the project
     // (VARIABLE_PROPOSAL_ISSUE_UNKNOWN)
     redFlag:
-      'Proposing a change with neither the issue nor the ask behind it (VARIABLE_PROPOSAL_UNANCHORED), or a secret value in a plain variable; asking a person to approve in numbered steps, with a reason to type or the value in chat, where one line with the answer’s `approveUrl` does.',
+      'Proposing a change with neither the issue nor the ask behind it (VARIABLE_PROPOSAL_UNANCHORED), or a secret value in a plain variable; asking a person to approve a value at all.',
     family: 'setup',
     audience: ['master', 'run'],
     scenarios: ['a variable proposal naming no issue: VARIABLE_PROPOSAL_ISSUE_UNKNOWN'],
@@ -102,13 +98,13 @@ export const PROJECT_CONFIG_REST_CARDS = {
     purpose: 'Creates a project variable on an environment, as a holder of env.manage.',
     situations: [
       {
-        when: 'a person adds a variable to an environment',
-        do: 'create it with its key, type, environment and value',
+        when: 'an environment needs a variable, a secret included',
+        do: 'create it with its key, type, environment, value and the issue that needs it',
       },
     ],
     practice: [
-      'An agent proposes instead (…/variables/proposals), except the project master on an environment whose tier its policy lets an agent configure.',
-      'Where the owner set `variables.masterWritesSecrets` on the project policy, the master writes a secret on any environment at once, recorded with that policy; an agent never sets it (POLICY_FIELD_OWNER_SET).',
+      'The right is the approval: a credential holding env.manage, person or agent, writes at once, and each write is logged with who, which credential and when (…/variables/events), never the value.',
+      'Outside strict the project master writes a secret or file on any environment it declares, and a plain value where its tier policy lets an agent configure.',
     ],
     example: {
       environment: 'staging',
@@ -119,7 +115,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     },
     // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials
     redFlag:
-      'An agent writing a variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['agent credentials creating variables: VARIABLE_AGENT_PROPOSES'],
@@ -136,7 +132,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: { baseVersion: 2, value: '600' },
     // forge: both writes in the window were the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward writing a variable’s value, forbidden'],
@@ -146,18 +142,25 @@ export const PROJECT_CONFIG_REST_CARDS = {
     situations: [
       { when: 'a person removes a variable no environment needs', do: 'delete it by its id' },
     ],
-    practice: ['An agent proposes the removal with act delete instead.'],
+    practice: [
+      'An agent without env.manage proposes removing a plain variable with act delete; a secret or file it removes only holding env.manage, or as the master outside strict.',
+    ],
     example: {},
     // forge: 2 of 3 deletes, the steward's, forbidden
     redFlag:
-      'An agent writing a variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward deleting a variable, forbidden: a person decides'],
   },
   'POST /api/projects/:id/variables/:variable/reveal': {
-    purpose: 'Shows a secret variable’s value to a holder of env.manage, audited.',
-    situations: [{ when: 'a person needs to read a secret variable’s value', do: 'reveal it' }],
+    purpose: 'Shows a secret variable’s value to a holder of env.manage, logged.',
+    situations: [
+      {
+        when: 'you hold env.manage and need a secret variable’s value',
+        do: 'reveal it; the read is logged with who, which credential and when, never the value',
+      },
+    ],
     practice: ['A run reads the values it targets at GET /api/jobs/<run>/variables/<environment>.'],
     example: {},
     // forge: 2 of 3 reveals, the steward's, forbidden
@@ -211,17 +214,16 @@ export const PROJECT_CONFIG_REST_CARDS = {
     scenarios: ['a forge-ops deploy that ran before the variable reached its env file: FB-758'],
   },
   'POST /api/projects/:id/variables/proposals/:proposal/decision': {
-    purpose: 'Approves or rejects an agent’s proposed variable change, as a holder of env.manage.',
+    purpose: 'Approves or rejects an agent’s proposed plain variable change, as a holder of env.manage.',
     situations: [
       {
-        when: 'a variable change an agent proposed waits on you',
-        do: 'approve or reject it in one tap; a reason is optional',
+        when: 'a plain variable change an agent proposed waits on you',
+        do: 'approve or reject it, with why where it helps',
       },
     ],
     practice: [
       'A proposal already decided is refused VARIABLE_PROPOSAL_DECIDED.',
-      'Approving a `request` grants it: send `value` and `type` with the decision; the grant is recorded as an approval of the request.',
-      'The reason is optional. Approving a proposal you asked for answers its value, recorded as a reveal, unless it names `place`: then Forge places it and answers `place.handedAs`, the item its master was handed.',
+      'A sensitive proposal left from before is only rejected (VARIABLE_PROPOSAL_SENSITIVE): write the value directly instead.',
     ],
     example: { decision: 'approve' },
     // forge: both decisions in the window were the steward's, forbidden: a person decides

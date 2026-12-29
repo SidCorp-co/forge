@@ -1,5 +1,7 @@
 // @direct-test-of packages/core/src/guides/
 // @direct-test-of packages/core/drizzle/migrations/0902_the_release_flow_guide_shows_the_version_a_batch_cuts.sql
+// @direct-test-of packages/core/drizzle/migrations/0904_a_sensitive_value_takes_no_approval_step.sql
+// @direct-test-of packages/core/src/project-config/cards.ts
 // What a reader holding only REST learns from the guides core serves with no credential: how to
 // judge an issue (ISS-612), and the whole shape of a design write and its trace (ISS-579). Each
 // guide is read as the public route serves it, so a guide left out of the registry goes red here.
@@ -8,6 +10,7 @@ import { WORKFLOW_LIMITS, WORKFLOW_V2_SCHEMA_ID } from '@forge/contracts/workflo
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { servedWhole } from '../../tests/helpers/room-agent-guide.fixture.js';
+import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { supportBrief } from '../support/prompt.js';
@@ -263,6 +266,29 @@ describe('a door is taught on its card, and every page that names it renders tha
     const transition = (await one('POST /api/issues/:id/transition')).replace(/\s+/g, ' ');
     expect(transition).toContain('comes back withheld');
     expect(transition).toContain('a ruling on the act, naming the act and the environment');
+  });
+
+  // ISS-2359 (FB-1769): a sensitive value takes no approval step, so nothing teaches asking for one
+  it('teaches writing a sensitive value directly, never asking a person to approve one', async () => {
+    const card = async (door: string) =>
+      (await guideRoutes.request(`/guides/doors.md?door=${encodeURIComponent(door)}`)).text();
+    const retired = /approveUrl|masterWritesSecrets|one tap|`place`|act `request`/;
+    for (const door of [
+      'POST /api/projects/:id/variables',
+      'POST /api/projects/:id/variables/proposals',
+      'POST /api/projects/:id/variables/proposals/:proposal/decision',
+    ]) {
+      expect(await card(door), door).not.toMatch(retired);
+    }
+    expect(await card('POST /api/projects/:id/variables/proposals')).toContain(
+      'VARIABLE_PROPOSAL_SENSITIVE',
+    );
+    const seeded = seededTeaching();
+    for (const slug of ['guide-forge-master-access', 'guide-room-agent-secrets-and-channel']) {
+      const body = seeded.get(slug)?.body ?? '';
+      expect(body, slug).not.toMatch(/approveUrl|approved in one tap|you propose and a holder/);
+      expect(body, slug).toContain('no approval step');
+    }
   });
 
   it('refuses a door it does not serve by name, saying how a door is named', async () => {

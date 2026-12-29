@@ -83,8 +83,8 @@ export const projectVariables = pgTable(
 );
 
 /**
- * A change an agent proposed on an issue (REQ-80 BC-6): it takes effect only when a holder of
- * env.manage approves it. A proposed value is held in the same store as a variable's, under its own
+ * A plain change an agent proposed on an issue (REQ-80 BC-6): it takes effect only when a holder of
+ * env.manage approves it; a sensitive value is never proposed (ISS-2359). A proposed value is held in the same store as a variable's, under its own
  * `secret_name`, and destroyed when the proposal is decided.
  */
 export const projectVariableProposals = pgTable(
@@ -110,11 +110,6 @@ export const projectVariableProposals = pgTable(
     proposedBy: uuid('proposed_by').references(() => users.id, { onDelete: 'set null' }),
     decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
     decisionReason: text('decision_reason'),
-    placeProjectId: uuid('place_project_id').references(() => projects.id, {
-      onDelete: 'set null',
-    }),
-    placeWhere: text('place_where'),
-    placeHandedAs: text('place_handed_as'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },

@@ -51,7 +51,7 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     source: `${USE}: 5 creates, 3 forbidden to agent credentials`,
     situation: 'An environment needs a new variable',
     bad: 'the steward and a master created it directly',
-    good: 'a person creates it; an agent proposes it instead',
+    good: 'a holder of env.manage creates it; an agent without it proposes a plain one instead',
     teaches: [/refused VARIABLE_AGENT_PROPOSES and proposes instead/i],
   },
   {

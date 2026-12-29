@@ -66,7 +66,6 @@ export const policyDocumentSchema = z.strictObject({
   memory: z
     .strictObject({ noteWindowDays: z.number().int().min(1).max(MEMORY_NOTE_WINDOW_DAYS_MAX) })
     .optional(),
-  variables: z.strictObject({ masterWritesSecrets: z.boolean() }).optional(),
 });
 
 export type PolicyDocument = z.infer<typeof policyDocumentSchema>;

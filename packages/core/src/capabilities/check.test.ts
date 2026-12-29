@@ -322,12 +322,13 @@ describe('an ask to read a secret value names who may reveal it (ISS-2289 c43, I
     variables: [{ key: 'SENTRY_AUTH_TOKEN', environment: 'production' }],
   };
 
-  it('names a person with env.manage, the audited reveal door, and that an agent credential may not', () => {
+  it('names a credential holding env.manage, person or agent, and the audited reveal door', () => {
     const a = answerOf(PROJECT, 'read the value of the Sentry secret', epod, 'master');
-    expect(a.say).toContain('a person holding env.manage');
+    expect(a.say).toContain('a credential holding env.manage');
     expect(a.say).toContain(`POST /api/projects/${PROJECT}/variables/<variable>/reveal`);
     expect(a.say).toContain('audited');
-    expect(a.say).toContain('an agent credential is refused it (VARIABLE_VALUE_AGENT_REFUSED)');
+    expect(a.say).toContain("a person's or an agent's");
+    expect(a.say).not.toContain('VARIABLE_VALUE_AGENT_REFUSED');
   });
 
   it('says nothing of the reveal to an ask for a key that is no value read', () => {

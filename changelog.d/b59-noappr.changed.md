@@ -1,0 +1,1 @@
+A sensitive value takes no approval step: a credential holding env.manage, or the project's master outside strict, writes and reveals it directly, each act logged with who, credential and when. Proposing, placing and the owner opt-in are retired. (ISS-2359)

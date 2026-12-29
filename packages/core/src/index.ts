@@ -23,8 +23,10 @@ import {
 import { demoMemberId } from './auth/index.js';
 import { runOnceBackfills, startDeferredBackfills } from './boot-backfills.js';
 import { provideCapabilityHoldings } from './capability-ports.js';
+import { askingCaseOf } from './cases/index.js';
 import { CHAT_PROVIDED_TOOLS } from './chat-tools.js';
 import { insertComment } from './comments/index.js';
+import { askingMessageOf } from './conversations/index.js';
 import { logUnprovenPatPeppers } from './credentials/pat.js';
 import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
 import { provideCredentialsPorts } from './credentials/ports.js';
@@ -189,7 +191,6 @@ import { registerSupportRooms } from './support/index.js';
 import { provideSupportPorts } from './support-ports.js';
 import { provideTierPorts, TIER_READS } from './tier-ports.js';
 import { coreTimers } from './timer-registry.js';
-import { variableProposalPorts } from './variable-proposal-ports.js';
 import { servedWebBuild } from './web-host/index.js';
 import { readServing } from './whats-new/index.js';
 import { registerWidgetConversationAdapter, widgetCors } from './widget/index.js';
@@ -290,7 +291,8 @@ provideProjectConfigPorts({
     );
   },
   ...declaredRunSecretPorts,
-  ...variableProposalPorts,
+  askOf: (projectId, ask) =>
+    ask.kind === 'case' ? askingCaseOf(projectId, ask.id) : askingMessageOf(projectId, ask.id),
 });
 // the chat toolset composed below describes the registered queries, so they are registered first
 registerReportQueries();

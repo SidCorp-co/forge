@@ -1,7 +1,7 @@
 // A project's environment variables (REQ-80, design `environment-variables` r3): listed with
-// secrets masked (BC-1), changed only by a holder of env.manage and audited by fingerprint (BC-2),
-// proposed by agents and decided by a holder (BC-6). Values go into the one secret store and leave it
-// only on an explicit reveal by a person, or at the run door (`variables-run-door.ts`).
+// secrets masked (BC-1), changed by a credential holding env.manage, person or agent, and audited by
+// fingerprint with who and which credential (BC-2). A sensitive value takes no approval step
+// (ISS-2359): it leaves the one store only on a logged reveal or at the run door (`variables-run-door.ts`).
 
 import { randomUUID } from 'node:crypto';
 import {
@@ -32,7 +32,6 @@ import {
   requireDeclaredOn,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
-import { MASTER_WRITES_SECRETS, writerOfSecret } from './policy-owner-fields.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
@@ -87,15 +86,17 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
   };
 }
 
-/** Where a write lands: an environment scope, or a variable not found (its own refusal follows). */
-export type WriteTarget = { environment: string | null } | { absent: true };
+/** Where a write lands: an environment scope and whether its value is sensitive, or a variable not found. */
+export type WriteTarget = { environment: string | null; sensitive: boolean } | { absent: true };
+
+export const isSensitive = (type: VariableType) => MASKED_VARIABLE_TYPES.includes(type);
 
 /**
- * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
- * the project's own master on an environment whose tier the project's policy lets an agent configure
- * (its tier policy, ISS-2034; the org's starting policy lets it on sandbox and development, REQ-129
- * BC-1). The master is read off the credential (`isMasterCredential`) and holds nothing under a strict
- * project; its write is audited as an agent's by the same door.
+ * A credential holding env.manage writes directly, a person's or an agent's (ISS-2359: the right is
+ * the approval, and the write is logged with who and which credential). Outside strict, the project's
+ * own master writes a sensitive value on any environment it declares, and a plain one where the tier
+ * policy lets an agent configure it (ISS-2034); past that tier a plain change is proposed (BC-6). A
+ * sensitive value is never proposed: without the right it is refused naming env.manage.
  */
 export async function requireWriter(
   caller: Caller,
@@ -103,6 +104,10 @@ export async function requireWriter(
   target?: WriteTarget,
 ): Promise<void> {
   const projectId = caller.access.projectId;
+  if (holds(caller.access, ENV_MANAGE)) {
+    await requireDeclaredOn(projectId, caller.userId, ENV_MANAGE, act);
+    return;
+  }
   if (target && caller.agency === 'agent' && isMasterCredential(caller.access, 'agent')) {
     const profile = await readGateProfile(projectId);
     if (actsAsMaster(caller.access, { agency: 'agent', profile })) {
@@ -115,6 +120,7 @@ export async function requireWriter(
           '/environment',
         );
       }
+      if (target.sensitive) return;
       const decision = await tierDecisionOf(
         projectId,
         { kind: 'environment', name: target.environment },
@@ -125,18 +131,18 @@ export async function requireWriter(
         decision,
         `a holder of ${ENV_MANAGE}`,
         decision.reach === 'approval'
-          ? `Propose it on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`
+          ? `Propose this plain change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it. A secret or file value you write here directly.`
           : undefined,
       );
     }
   }
-  await requireDeclaredOn(projectId, caller.userId, ENV_MANAGE, act);
-  if (caller.agency === 'agent') {
+  if (caller.agency === 'agent' && target && !('absent' in target) && !target.sensitive) {
     throw refuse(
       'VARIABLE_AGENT_PROPOSES',
-      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, except the project's master on an environment of its own project whose tier the project's policy lets an agent configure, or a secret where its owner set ${MASTER_WRITES_SECRETS}. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      `${act} needs ${ENV_MANAGE}, which this agent credential does not hold: propose the plain change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
+  await requireDeclaredOn(projectId, caller.userId, ENV_MANAGE, act);
 }
 
 export function requireVault(): void {
@@ -226,8 +232,7 @@ export async function readVariables(projectId: string, userId: string) {
   const caller = await callerOf(projectId, userId);
   await requireDeclaredOn(projectId, userId, 'project.read', 'reading the project’s variables');
   const rows = await listAllValues(projectId);
-  const seesPlain =
-    caller.agency === 'human' && holds(caller.access, ENV_MANAGE) && isVaultConfigured();
+  const seesPlain = holds(caller.access, ENV_MANAGE) && isVaultConfigured();
   const shown = seesPlain ? rows.filter((r) => r.type === 'plain') : [];
   const values = await valuesOf(
     projectId,
@@ -244,9 +249,9 @@ export async function readVariables(projectId: string, userId: string) {
       ])),
     ],
     environments: await declaredEnvironments(projectId),
-    canManage: holds(caller.access, ENV_MANAGE) && caller.agency === 'human',
+    canManage: holds(caller.access, ENV_MANAGE),
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `a sensitive value (type secret or file, and every project secret, listed with its ref) is never listed: a person holding ${ENV_MANAGE} reveals one with GET /api/projects/${projectId}/variables/<variable>/reveal; a named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. The project's own master writes the variables of an environment whose tier its policy lets an agent configure (the org's starting policy: sandbox and development) directly with POST /api/projects/${projectId}/variables { key, value, environment, type, protected, issue: <the issue that needs it> } (PUT and DELETE take issue too), and the write is noted on that issue by core; any other agent, or a master on another environment, proposes a change at POST /api/projects/${projectId}/variables/proposals. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
+    says: `a sensitive value (type secret or file, and every project secret, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret or file value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, type, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
   };
 }
 
@@ -317,7 +322,10 @@ export async function createVariable(
   req: CreateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  const allowedBy = await writerOfSecret(caller, req.type, req.environment);
+  await requireWriter(caller, 'adding a variable', {
+    environment: req.environment,
+    sensitive: isSensitive(req.type),
+  });
   requireVault();
   const { issue: issueRef, ...input } = req;
   throwAll(writeRefusals(input, await declaredEnvironments(projectId)));
@@ -334,7 +342,7 @@ export async function createVariable(
       const written = await setIn(tx, projectId, caller, input, {
         create: 'created',
         update: 'updated',
-        detail: { ...(issueId ? { issue: issueId } : {}), ...(allowedBy ? { allowedBy } : {}) },
+        ...(issueId ? { detail: { issue: issueId } } : {}),
       });
       await noteOnIssue(tx, caller, issueId, 'added', written, written.fingerprint);
       return written;
@@ -369,9 +377,13 @@ function staleOrNot(row: VariableRow, baseVersion: number): void {
   }
 }
 
-async function targetOf(projectId: string, id: string): Promise<WriteTarget> {
+async function targetOf(projectId: string, id: string, type?: VariableType): Promise<WriteTarget> {
   const row = await variableById(db, projectId, id, false);
-  return row ? { environment: row.environment } : { absent: true };
+  if (!row) return { absent: true };
+  return {
+    environment: row.environment,
+    sensitive: isSensitive(row.type) || (type !== undefined && isSensitive(type)),
+  };
 }
 
 /** `PUT /api/projects/:id/variables/:variable`: value, type or protection, against the version read (BC-2). */
@@ -382,7 +394,7 @@ export async function changeVariable(
   req: UpdateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'changing a variable', await targetOf(projectId, id));
+  await requireWriter(caller, 'changing a variable', await targetOf(projectId, id, req.type));
   requireVault();
   const environments = await declaredEnvironments(projectId);
   const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
@@ -496,6 +508,7 @@ export async function readVariableEvents(
       key: e.key,
       environment: e.environment,
       actor: e.actorId,
+      credential: e.actorTokenId,
       agency: e.agency === 'human' || e.agency === 'agent' ? e.agency : null,
       oldFingerprint: e.oldFingerprint,
       newFingerprint: e.newFingerprint,

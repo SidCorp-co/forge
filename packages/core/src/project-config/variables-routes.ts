@@ -65,10 +65,10 @@ const proposalParam = zValidator(
 const READ = requiresOnParam('project.read', 'id');
 const WRITE = requiresOnParam('project.write', 'id');
 const MANAGE = requiresOnParam(ENV_MANAGE, 'id');
-/** A direct write: a holder of env.manage, or the project's master on an environment whose tier its policy lets an agent configure (`requireWriter`). */
+/** A direct write: a holder of env.manage, person or agent, or the project's master outside strict (`requireWriter`). */
 const WRITER = requiresByRule(
   'project-config/variables-service.ts:requireWriter',
-  `env.manage, or the project's own master on an environment whose tier the project's policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name`,
+  `env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name`,
   { permission: 'project.write', param: 'id' },
 );
 
@@ -130,7 +130,7 @@ variableRoutes.post(
   WRITE,
   strictBody(
     proposeVariableRequestSchema,
-    "{ issue?, asked?: { kind: message | case, id }, act: set | delete | request, key, environment, type?, protected?, value?, reason, place?: { project?, where } } proposes a change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both",
+    "{ issue?, asked?: { kind: message | case, id }, act: set | delete, key, environment, type?, protected?, value?, reason } proposes a plain change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both. A secret or file value is never proposed: a holder of env.manage writes it at POST /api/projects/:id/variables",
   ),
   async (c) =>
     c.json(
@@ -145,14 +145,11 @@ variableRoutes.post(
   MANAGE,
   strictBody(
     decideVariableProposalRequestSchema,
-    '{ decision: approve | reject, reason? } decides a proposed variable change (REQ-80 BC-6); approving one you asked for answers its value, audited as a reveal',
+    '{ decision: approve | reject, reason? } decides a proposed plain variable change (REQ-80 BC-6); a sensitive one still waiting is only rejected',
   ),
   async (c) => {
     const { id, proposal } = c.req.valid('param');
-    c.header('Cache-Control', 'no-store');
-    return c.json(
-      await decideVariableProposal(id, c.get('userId'), proposal, c.req.valid('json'), fromOf(c)),
-    );
+    return c.json(await decideVariableProposal(id, c.get('userId'), proposal, c.req.valid('json')));
   },
 );
 

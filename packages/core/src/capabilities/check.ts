@@ -31,7 +31,7 @@ const INTAKE = /\b(intake|report[- ]?(scope|key|token)|report scope)\b/i;
 const VALUE_READ = /\b(values?|reveal(ed|ing)?|plain ?text|decrypt(ed)?)\b/i;
 
 function valueReaderLine(projectId: string): string {
-  return ` Who may read a value: a person holding env.manage reveals a Variables value at POST /api/projects/${projectId}/variables/<variable>/reveal, and each reveal is audited (who, when, from where); an agent credential is refused it (VARIABLE_VALUE_AGENT_REFUSED) whatever it holds, so a run reads its environment's variables through its run door and anything else is asked of such a person.`;
+  return ` Who may read a value: a credential holding env.manage, a person's or an agent's, reveals a Variables value at POST /api/projects/${projectId}/variables/<variable>/reveal with no approval step, and each reveal is audited (who, which credential, when, from where), never the value; a run reads its environment's variables through its run door.`;
 }
 /** A want for a one-time sign-in code, which no test account's password or stored key stands for. */
 const ONE_TIME =

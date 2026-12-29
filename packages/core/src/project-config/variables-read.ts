@@ -11,7 +11,6 @@ import {
   heldOrRefuse,
   heldValue,
   RUN_DOOR,
-  refuse,
   requireVault,
 } from './variables-service.js';
 import { healFingerprint, insertEvents, UNRECORDED } from './variables-store.js';
@@ -25,13 +24,13 @@ async function readValueFor(
 ) {
   const caller = await callerOf(projectId, userId);
   const what = act === 'copied' ? 'copying a variable' : 'revealing a variable';
-  await requireDeclaredOn(projectId, userId, ENV_MANAGE, what);
-  if (caller.agency === 'agent') {
-    throw refuse(
-      'VARIABLE_VALUE_AGENT_REFUSED',
-      `an agent credential reads no variable value outside a run, whatever it holds: a run reads the variables of the environment it targets at ${RUN_DOOR}, and the project's master or a declared run reads a secret the project declares for acting at GET /api/projects/${projectId}/acting-secrets/<scope>/<name> (a testing profile's secret at GET /api/jobs/<run id>/testing-profiles/<profile>/secrets). Nothing was answered.`,
-    );
-  }
+  // the right is the approval (ISS-2359): a person's or an agent's credential holding it reads, logged
+  await requireDeclaredOn(
+    projectId,
+    userId,
+    ENV_MANAGE,
+    `${what} (a run reads the variables of the environment it targets at ${RUN_DOOR})`,
+  );
   requireVault();
   const read = await db.transaction(async (tx) => {
     const shared = await declaredSharedById(projectId, id, tx);
@@ -62,7 +61,18 @@ async function readValueFor(
     return { id: held.id, key: held.key, environment: held.environment, value };
   });
   const { id: variableId, key, environment } = read;
-  logger.info({ projectId, variableId, key, environment, act }, 'variable value read by a person');
+  logger.info(
+    {
+      projectId,
+      variableId,
+      key,
+      environment,
+      act,
+      agency: caller.agency,
+      credential: caller.tokenId,
+    },
+    'variable value read',
+  );
   return read;
 }
 

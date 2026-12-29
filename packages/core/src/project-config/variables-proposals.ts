@@ -1,6 +1,7 @@
-// Changes agents propose to a project's environment variables (REQ-80 BC-6): held against the issue
-// that needs them, the proposed value in the one store and shown only by fingerprint, taking effect
-// only when a person holding env.manage approves, and judged again then as a direct write.
+// Plain changes agents without env.manage propose to a project's environment variables (REQ-80 BC-6):
+// held against the issue that needs them, shown only by fingerprint, taking effect only when a holder
+// of env.manage approves, and judged again then as a direct write. A sensitive value is never proposed
+// or approved: a credential holding the right writes it directly (ISS-2359).
 
 import { randomUUID } from 'node:crypto';
 import type {
@@ -14,8 +15,6 @@ import { db, type Tx } from '../db/client.js';
 import { encryptSecret, fingerprintSecret } from '../integrations/index.js';
 import { requireDeclaredOn } from '../permissions/index.js';
 import { anchorOf } from './variables-issue.js';
-import { copyToPlace, handPlace, placeProjectOf, placeView, slugOf } from './variables-place.js';
-import { revealVariable } from './variables-read.js';
 import { type DeclaredEnvironment, proposedProtection, writeRefusals } from './variables-rules.js';
 import {
   type Caller,
@@ -23,6 +22,7 @@ import {
   declaredEnvironments,
   decrypted,
   eventOf,
+  isSensitive,
   refuse,
   requireVault,
   requireWriter,
@@ -44,7 +44,7 @@ import {
   variableAt,
 } from './variables-store.js';
 
-function proposalView(p: ProposalRow, slug: string | null): VariableProposalView {
+function proposalView(p: ProposalRow): VariableProposalView {
   return {
     id: p.id,
     issueId: p.issueId,
@@ -62,8 +62,23 @@ function proposalView(p: ProposalRow, slug: string | null): VariableProposalView
     decisionReason: p.decisionReason,
     createdAt: p.createdAt.toISOString(),
     decidedAt: p.decidedAt?.toISOString() ?? null,
-    ...placeView(p, slug),
   };
+}
+
+const sensitiveSays = (projectId: string, key: string) =>
+  `${key} is sensitive, and a sensitive value is never proposed or approved (ISS-2359): a credential holding env.manage, or the project's own master outside strict, writes it directly with POST /api/projects/${projectId}/variables (PUT /api/projects/${projectId}/variables/<variable> to change it), logged with who, which credential and when. Without that right, hand the act to the project's master; where nobody holds the value, a person gives it through the Secrets page. Nothing was proposed.`;
+
+/** A request names a credential, a secret or file set carries one, and a held sensitive variable stays one. */
+function refuseSensitive(
+  projectId: string,
+  key: string,
+  act: string,
+  type: VariableType | null | undefined,
+  held: { type: VariableType } | undefined,
+): void {
+  if (act === 'request' || (type && isSensitive(type)) || (held && isSensitive(held.type))) {
+    throw refuse('VARIABLE_PROPOSAL_SENSITIVE', sensitiveSays(projectId, key), '/act');
+  }
 }
 
 /** `POST /api/projects/:id/variables/proposals`: a change an issue needs, held until decided (BC-6). */
@@ -88,44 +103,17 @@ export async function proposeVariable(
       '/value',
     );
   }
-  if (req.act === 'request' && (req.value !== undefined || req.type !== undefined)) {
-    throw refuse(
-      'VARIABLE_PROPOSAL_SHAPE',
-      'a request names a credential you need and holds no value for: it carries no value and no type, the person granting it gives both. To offer a value you hold, propose act `set`.',
-      '/value',
-    );
-  }
+  refuseSensitive(projectId, req.key, req.act, req.type, undefined);
   if (req.value !== undefined) requireVault();
   const { issueId, asked } = await anchorOf(projectId, req);
-  const placeProjectId = req.place ? await placeProjectOf(projectId, req.place.project) : null;
   const environments = req.act !== 'delete' ? await declaredEnvironments(projectId) : [];
   const row = await db.transaction(async (tx) => {
     const held = await variableAt(tx, projectId, req.key, req.environment);
+    refuseSensitive(projectId, req.key, req.act, req.type, held ?? undefined);
     if (req.act === 'delete' && !held) {
       throw refuse(
         'VARIABLE_NOT_FOUND',
         `this project holds no ${req.key} scoped to ${req.environment ?? 'every environment'}, so there is nothing to delete.`,
-        '/key',
-      );
-    }
-    if (req.act === 'request') {
-      throwAll(
-        writeRefusals(
-          {
-            key: req.key,
-            environment: req.environment,
-            type: 'plain',
-            protected: false,
-            value: undefined,
-          },
-          environments,
-        ).filter((r) => r.path === '/environment'),
-      );
-    }
-    if (req.act === 'request' && held) {
-      throw refuse(
-        'VARIABLE_EXISTS',
-        `this project already holds ${req.key} scoped to ${req.environment ?? 'every environment'}; nothing to request. A run reads it from its variables door.`,
         '/key',
       );
     }
@@ -168,8 +156,6 @@ export async function proposeVariable(
       fingerprint,
       reason: req.reason,
       proposedBy: userId,
-      placeProjectId,
-      placeWhere: req.place?.where ?? null,
     });
     await insertEvents(tx, [
       eventOf(caller, proposal, 'proposed', {
@@ -179,34 +165,31 @@ export async function proposeVariable(
           issue: issueId,
           ...(asked ? { asked: { kind: asked.kind, id: asked.id } } : {}),
           proposedAct: req.act,
-          ...(req.place ? { place: { project: placeProjectId, where: req.place.where } } : {}),
         },
       }),
     ]);
     return proposal;
   });
-  return proposalView(row, await slugOf(projectId));
+  return proposalView(row);
 }
 
 export async function readVariableProposals(projectId: string, userId: string) {
   await requireDeclaredOn(projectId, userId, 'project.read', 'reading variable proposals');
-  const slug = await slugOf(projectId);
-  return { proposals: (await listProposals(projectId)).map((p) => proposalView(p, slug)) };
+  return { proposals: (await listProposals(projectId)).map(proposalView) };
 }
 
-/** `POST /api/projects/:id/variables/proposals/:proposal/decision` (BC-6); the asker approving reads the value back through the reveal door. */
+/** `POST /api/projects/:id/variables/proposals/:proposal/decision` (BC-6); a sensitive one is only rejected. */
 export async function decideVariableProposal(
   projectId: string,
   userId: string,
   id: string,
   req: DecideVariableProposalRequest,
-  from: string,
 ): Promise<VariableProposalDecisionView> {
   const caller = await callerOf(projectId, userId);
   await requireWriter(caller, 'deciding a variable proposal');
   const reason = req.reason ? req.reason : null;
   const environments = await declaredEnvironments(projectId);
-  const { row, placed } = await db.transaction(async (tx) => {
+  const row = await db.transaction(async (tx) => {
     const proposal = await proposalById(tx, projectId, id);
     if (!proposal)
       throw refuse('VARIABLE_PROPOSAL_NOT_FOUND', `this project holds no variable proposal ${id}.`);
@@ -222,19 +205,10 @@ export async function decideVariableProposal(
       proposedBy: proposal.proposedBy,
       reason,
     };
-    let placed: string | null = null;
-    if (proposal.act === 'request' && req.decision === 'approve') {
-      placed = await grantIn(tx, projectId, caller, proposal, environments, detail, req);
-      if (req.value !== undefined) await copyToPlace(tx, proposal, userId, req.value);
-    } else if (req.decision === 'approve') {
-      if (req.value !== undefined || req.type !== undefined) {
-        throw refuse(
-          'VARIABLE_PROPOSAL_SHAPE',
-          `proposal ${id} is a ${proposal.act}, whose value was proposed with it: only approving a request carries a value.`,
-          '/value',
-        );
-      }
-      placed = await approveIn(tx, projectId, caller, proposal, environments, detail, userId);
+    if (req.decision === 'approve') {
+      const held = await variableAt(tx, projectId, proposal.key, proposal.environment);
+      refuseSensitive(projectId, proposal.key, proposal.act, proposal.type, held ?? undefined);
+      await approveIn(tx, projectId, caller, proposal, environments, detail);
     }
     if (req.decision === 'reject') {
       await insertEvents(tx, [
@@ -242,73 +216,13 @@ export async function decideVariableProposal(
       ]);
     }
     if (proposal.secretName) await dropValue(tx, projectId, proposal.secretName);
-    const row = await closeProposal(tx, id, {
+    return closeProposal(tx, id, {
       status: req.decision === 'approve' ? 'approved' : 'rejected',
       decidedBy: userId,
       reason,
     });
-    return { row, placed };
   });
-  const slug = await slugOf(projectId);
-  if (placed && row.placeProjectId) {
-    const handed = await handPlace(row, { userId, agency: caller.agency });
-    return {
-      ...proposalView(handed.row, slug),
-      ...(handed.refused ? { placeRefused: handed.refused } : {}),
-    };
-  }
-  const view = proposalView(row, slug);
-  if (!placed || row.askedBy !== userId || caller.agency !== 'human') return view;
-  const {
-    id: variableId,
-    key,
-    environment,
-    value,
-  } = await revealVariable(projectId, userId, placed, from);
-  return { ...view, revealed: { id: variableId, key, environment, value } };
-}
-
-/** Approving a request is the grant: the approver gives the value, recorded as an approval of the request (ISS-1635). */
-async function grantIn(
-  tx: Tx,
-  projectId: string,
-  caller: Caller,
-  proposal: ProposalRow,
-  environments: readonly DeclaredEnvironment[],
-  detail: Record<string, unknown>,
-  req: DecideVariableProposalRequest,
-): Promise<string> {
-  if (req.value === undefined || req.type === undefined) {
-    throw refuse(
-      'VARIABLE_PROPOSAL_SHAPE',
-      `proposal ${proposal.id} requests ${proposal.key}: granting it carries the value and its type; to refuse it, reject.`,
-      '/value',
-    );
-  }
-  requireVault();
-  const held = await variableAt(tx, projectId, proposal.key, proposal.environment);
-  if (held) {
-    throw refuse(
-      'VARIABLE_EXISTS',
-      `${proposal.key} is held now at that scope; reject the request, a run reads it.`,
-      '/decision',
-    );
-  }
-  const tier = environments.find((e) => e.name === proposal.environment)?.tier;
-  const input = {
-    key: proposal.key,
-    environment: proposal.environment,
-    type: req.type,
-    protected: tier === 'production',
-    value: req.value,
-  };
-  throwAll(writeRefusals(input, environments));
-  const placed = await setIn(tx, projectId, caller, input, {
-    create: 'approved',
-    update: 'approved',
-    detail: { ...detail, proposedAct: 'request' },
-  });
-  return placed.id;
+  return proposalView(row);
 }
 
 async function approveIn(
@@ -318,8 +232,7 @@ async function approveIn(
   proposal: ProposalRow,
   environments: readonly DeclaredEnvironment[],
   detail: Record<string, unknown>,
-  userId: string,
-): Promise<string | null> {
+): Promise<void> {
   if (proposal.act === 'delete') {
     const held = await variableAt(tx, projectId, proposal.key, proposal.environment);
     if (!held) {
@@ -336,7 +249,7 @@ async function approveIn(
         detail: { ...detail, proposedAct: 'delete' },
       }),
     ]);
-    return null;
+    return;
   }
   requireVault();
   const enc = proposal.secretName
@@ -361,11 +274,9 @@ async function approveIn(
   };
   // the project document may have changed since the proposal: it is judged again as a direct write
   throwAll(writeRefusals(input, environments));
-  const placed = await setIn(tx, projectId, caller, input, {
+  await setIn(tx, projectId, caller, input, {
     create: 'approved',
     update: 'approved',
     detail: { ...detail, proposedAct: 'set' },
   });
-  await copyToPlace(tx, proposal, userId, value);
-  return placed.id;
 }

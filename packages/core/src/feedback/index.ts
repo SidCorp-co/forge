@@ -79,13 +79,7 @@ export { sweepDeclinedFeedback } from './retention.js';
 export { joinRoundToSpecFeedback, linkIssueToFeedback } from './round-link.js';
 export { proposedTriageRefusal } from './rules.js';
 export { liveIntakeKeysOf } from './server-keys.js';
-export {
-  createFeedback,
-  fileFeedback,
-  lockFeedback,
-  reopenFeedback,
-  verifyFeedback,
-} from './service.js';
+export { createFeedback, lockFeedback, reopenFeedback, verifyFeedback } from './service.js';
 export { fileSignalFeedback, joinSignalFeedback, type SignalFiling } from './signal-filing.js';
 export {
   feedbackCarriedBy,
