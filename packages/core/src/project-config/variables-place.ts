@@ -1,7 +1,5 @@
-// Where an approved value is used (ISS-2321 c17, FB-1747): a proposal names the project and the place,
-// and once a person approves it Forge carries the value there, never the person. Another project's
-// copy is written into that project's store under the approver's own grant on it, and its master is
-// handed the act of placing it as a feedback item naming the key and the place, never the value.
+// An approved value goes where it is used through Forge (ISS-2321 c17): another project's copy under the
+// approver's own grant there, and the place act handed to that project's master, never the value.
 
 import { SELF_JOB } from '@forge/contracts/project-config';
 import type { VariableProposalView } from '@forge/contracts/variables';
@@ -24,7 +22,6 @@ import type { ProposalRow } from './variables-store.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The project `ref` names in this project's organization, by slug or uuid; this project where left out. */
 export async function placeProjectOf(projectId: string, ref: string | undefined): Promise<string> {
   if (ref === undefined) return projectId;
   const [own] = await db
@@ -50,10 +47,6 @@ export async function placeProjectOf(projectId: string, ref: string | undefined)
   return found.id;
 }
 
-/**
- * Inside the approval: another project's copy of the value, written under the approver's own grant
- * on that project and judged there as a direct write; nothing where the place is this project.
- */
 export async function copyToPlace(
   tx: Tx,
   proposal: ProposalRow,
@@ -79,10 +72,6 @@ export async function copyToPlace(
   });
 }
 
-/**
- * After the approval: the place act handed to the using project's master, kept on the proposal by
- * the key it was filed under; a refused filing is answered by name, the approval standing.
- */
 export async function handPlace(
   proposal: ProposalRow,
   actor: { userId: string; agency: 'human' | 'agent' },
@@ -115,7 +104,6 @@ export async function handPlace(
   return { row: row ?? proposal };
 }
 
-/** The project's slug, for the approve link a person is sent. */
 export async function slugOf(projectId: string): Promise<string | null> {
   const [row] = await db
     .select({ slug: projects.slug })
