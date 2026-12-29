@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OwedCacheDeps } from './owed-cache.js';
 import type { OwedComposed } from './owed-compose.js';
 
 vi.mock('./owed-compose.js', () => ({
@@ -280,7 +281,7 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
   beforeEach(resetOwedCache);
 
   const settled = () => new Promise((r) => setTimeout(r, 40));
-  const world = (compose: ReturnType<typeof vi.fn>) => {
+  const world = (compose: OwedCacheDeps['compose']) => {
     const clock = { t: 10_000, wroteAt: Number.POSITIVE_INFINITY };
     const writtenBetween = vi.fn(
       async (_p: string, since: Date, until: Date) =>
@@ -304,7 +305,10 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
   };
 
   it('composes once behind a burst of writes with no read, and the read after it composes nothing', async () => {
-    const compose = vi.fn().mockResolvedValueOnce(composed(1)).mockResolvedValueOnce(composed(2));
+    const compose = vi
+      .fn<OwedCacheDeps['compose']>()
+      .mockResolvedValueOnce(composed(1))
+      .mockResolvedValueOnce(composed(2));
     const { clock, d, write } = world(compose);
     await readOwedKept('d', 'p', undefined, d);
     write();
@@ -321,7 +325,7 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
   it('a read during the write-started recompose joins it and answers the newer composition', async () => {
     let land: (c: OwedComposed) => void = () => {};
     const compose = vi
-      .fn()
+      .fn<OwedCacheDeps['compose']>()
       .mockResolvedValueOnce(composed(1))
       .mockImplementationOnce(() => new Promise<OwedComposed>((r) => (land = r)));
     const { clock, d, write } = world(compose);
