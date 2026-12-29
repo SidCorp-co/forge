@@ -9,6 +9,23 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1175] - 2026-12-29
+
+Releases cut the right version, lighter landing checks, and quicker handling of secrets
+
+### Added
+
+- **An owner can let the master store secrets without approval.** With `variables.masterWritesSecrets` set on the project policy, the project's master writes a secret at once, recorded with that policy; an agent cannot set it (ISS-2321).
+
+### Changed
+
+- **A landing check no longer runs every test importing a touched barrel.** Through a file that only re-exports, it selects the tests taking a re-export that changed or whose source changed, about a third fewer integration files (ISS-2353).
+
+### Fixed
+
+- **Approving a sensitive value is one tap.** No reason box; a proposal naming where its value is used has Forge copy it there and hand that project's master the placing, so nobody copies it (ISS-2321).
+- **A release batch cuts the version it means.** Fixes alone step a patch, a cut may name `bump` or `version`, the answer says why, and a cut from the run releasing its roster queues no second job (ISS-2352).
+
 ## [0.4.0-dev.1173] - 2026-12-29
 
 Judges read back what they recorded, and masters' promises and outages are told right

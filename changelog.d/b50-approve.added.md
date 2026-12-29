@@ -1,1 +1,0 @@
-**An owner can let the master store secrets without approval.** With `variables.masterWritesSecrets` set on the project policy, the project's master writes a secret at once, recorded with that policy; an agent cannot set it (ISS-2321).

@@ -1,1 +1,0 @@
-**A release batch cuts the version it means.** Fixes alone step a patch, a cut may name `bump` or `version`, the answer says why, and a cut from the run releasing its roster queues no second job (ISS-2352).
