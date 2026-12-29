@@ -68,7 +68,6 @@ export function draftFacts(input: {
   keyPrefixes: readonly string[];
   pictures?: readonly ReplayVisual[] | undefined;
   voice?: PictureVoice;
-  /** A master's post: its picture flag names the exact calls with this project, room and thread. */
   post?: PicturePost;
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;

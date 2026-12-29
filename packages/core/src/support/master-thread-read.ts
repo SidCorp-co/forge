@@ -57,7 +57,6 @@ export interface ThreadPost {
   images?: RecordedImage[];
   imagesOmitted?: number;
   files?: { name: string; mime: string; size?: number }[];
-  /** The pictures a master's post carried, by the name the room sees (ISS-2318). */
   attached?: string[];
 }
 
@@ -107,7 +106,6 @@ function claimOf(row: Row): Answerer | null {
   };
 }
 
-/** The names of the pictures a master's post recorded as posted with it. */
 function attachedOf(input: unknown): string[] {
   const raw = field(input, 'attachments');
   if (!Array.isArray(raw)) return [];

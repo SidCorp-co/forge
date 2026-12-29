@@ -138,17 +138,14 @@ export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 /** Who posts: a room agent holds a room session's tools, a project master posts through REST and a Forge Box. */
 export type PictureVoice = 'agent' | 'master';
 
-/** Where a master's post goes, so its picture flag names the exact calls with this project, room and thread. */
 export interface PicturePost {
   projectId: string;
   rid?: string | undefined;
   thread?: string | undefined;
 }
 
-/** The file a master's picture is shot into and attached from, relative to its checkout. */
 export const MASTER_SHOT = 'shot.png';
 
-/** The post that carries the picture: the same call the master makes, with the picture named in `attachments`. */
 export function masterAttachCall(post?: PicturePost): string {
   const body = JSON.stringify({
     rid: post?.rid ?? '<room>',
@@ -374,7 +371,6 @@ export interface ShapeDay {
   met: number;
   share: number;
   broke: Partial<Record<ShapeRule, number>>;
-  /** Posts about a screen, a flow or a stated choice (`owed`), and how many of them went out with a picture (`carried`). */
   pictures: { owed: number; carried: number };
 }
 
@@ -384,7 +380,6 @@ const PICTURE_RULES: ReadonlySet<ShapeRule> = new Set([
   'ROOM_REPLY_CHOICE_NO_PICTURE',
 ]);
 
-/** Whether a post names a screen, walks a flow or states a choice, so a picture is owed whatever it carried. */
 export const owesPicture = (text: string): boolean =>
   shapeFindingsIn(text, REPLY_MAX_LINES, []).some((f) => PICTURE_RULES.has(f.rule));
 
