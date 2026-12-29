@@ -215,10 +215,10 @@ describe('ISS-2329 the roster judgement records under its run by the same rule',
     const res = await api(box, 'GET', `/api/projects/${projectId}/runs/standing/${run}`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const body = res.body as Doc;
-    expect(Object.keys(body).slice(0, 2), 'writes is read first, never cut off below the run').toEqual([
-      'generatedAt',
-      'writes',
-    ]);
+    expect(
+      Object.keys(body).slice(0, 2),
+      'writes is read first, never cut off below the run',
+    ).toEqual(['generatedAt', 'writes']);
     expect(
       (body.writes.verdicts as Doc[]).map((v) => [v.id, v.issue, v.criterion, v.verdict]),
     ).toEqual([
