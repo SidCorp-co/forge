@@ -2,9 +2,10 @@
 // masters of a project (ISS-1639), handed in with the rest of its ports by `execution-ports.ts`.
 
 import { provideMasterFailurePorts } from './devices/index.js';
+import { outageBoardOf } from './masters/index.js';
 import { rewordNotifications } from './notifications/index.js';
 import { emitPipelineWedge, resolvePipelineWedge, rewordedWedge } from './pipeline/index.js';
-import { handOwnerNotice } from './support/index.js';
+import { handOwnerNotice, lapseOwnerNotice } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 
 const ports = {
@@ -35,6 +36,9 @@ const ports = {
     lines: readonly string[];
     ask: string;
   }) => handOwnerNotice({ ...notice, kind: 'master-outage' }),
+  lapseChannel: (notice: { projectId: string; key: string }) =>
+    lapseOwnerNotice({ ...notice, kind: 'master-outage', why: 'the master is serving again' }),
+  boardOf: outageBoardOf,
   untellOwner: resolvePipelineWedge,
   rewordOwner: (notice: { entityId: string; title: string; summary: string; nextStep: string }) => {
     const { resolutionKey, ...words } = rewordedWedge(notice.entityId, notice);

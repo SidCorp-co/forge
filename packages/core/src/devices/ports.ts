@@ -146,6 +146,10 @@ export interface MasterFailurePorts {
     lines: readonly string[];
     ask: string;
   }): Promise<unknown>;
+  /** The channel notice `key` named no longer stands, so it lapses unanswered (FB-1727). */
+  lapseChannel(notice: { projectId: string; key: string }): Promise<unknown>;
+  /** Whether an issue a master may take waits past the holds Forge watches for it, and whether such a hold stands (FB-1735). */
+  boardOf(projectId: string): Promise<{ waiting: boolean; quietlyHeld: boolean }>;
   /** The failure `entityId` named ended: its notice reads resolved. */
   untellOwner(entityId: string): Promise<unknown>;
   rewordOwner(notice: {

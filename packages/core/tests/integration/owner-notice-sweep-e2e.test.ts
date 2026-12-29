@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/owner-notice.ts
 // @direct-test-of packages/core/src/support/late-promise.ts
+// @direct-test-of packages/core/src/support/thread-answer.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,13 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { handOwnerNotice, ownerBellOf, retryLatePromises } from '../../src/support/index.js';
+import {
+  handOwnerNotice,
+  lapseOwnerNotice,
+  ownerBellOf,
+  retryLatePromises,
+} from '../../src/support/index.js';
+import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
 import { createTestUser, rows } from '../helpers/factories.js';
 import { AgentWorld } from '../helpers/support-agent-world.js';
@@ -135,6 +142,25 @@ describe('an operations room its master voices', () => {
          AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' AND external_id LIKE 'check:%'
          AND input ->> 'note' LIKE '%silent 25 h%' AND output ? 'voiced'`);
     expect(row?.voiced).not.toBeNull();
+  });
+
+  it('ISS-2283 FB-1727: an outage notice lapses unanswered when the master serves again, so nobody settles it by hand', async () => {
+    const outage = {
+      projectId: w.projectId,
+      kind: 'master-outage',
+      key: 'master-outage:fb-1727',
+      lines: ['The master is off.'],
+      ask: 'tell',
+    };
+    expect(await handOwnerNotice(outage)).toBe(true);
+    const owed = async () =>
+      (await roomMessagesOwed(w.projectId)).filter((m) => m.thread.startsWith('check:master-outage-'))
+        .length;
+    expect(await owed()).toBe(1);
+    const lapse = { projectId: w.projectId, kind: 'master-outage', key: outage.key, why: 'serving' };
+    expect(await lapseOwnerNotice(lapse)).toBe(true);
+    expect(await lapseOwnerNotice(lapse), 'a notice lapses once').toBe(false);
+    expect(await owed()).toBe(0);
   });
 
   it('restores the binding', async () => {

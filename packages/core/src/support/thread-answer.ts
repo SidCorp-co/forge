@@ -4,7 +4,7 @@
 // copy, so a release-check report read as the owner's answer on the day, and a reply in another
 // thread naming the request left it on the owed line.
 
-import { and, desc, eq, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 
@@ -44,7 +44,8 @@ export const closesCarriedNote: SQL =
   or(
     answersThread,
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, 'answer_question')),
-    and(eq(supportActions.kind, 'check_result'), eq(supportActions.actorKind, 'session')),
+    // a check's one result: the session's, or core's where the notice lapsed (owner-notice.ts:lapseOwnerNotice)
+    and(eq(supportActions.kind, 'check_result'), inArray(supportActions.actorKind, ['session', 'core'])),
     and(
       eq(supportActions.kind, 'operation'),
       eq(supportActions.actorKind, 'session'),

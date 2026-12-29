@@ -50,9 +50,40 @@ describe('ISS-2259: when a master that is not serving is an outage', () => {
       null,
     ],
     [
-      'an idle retirement with no work is deliberate',
-      { goneMinutes: 600, claimable: false, lastStatus: 'completed' },
+      'an idle retirement core chose, with no work, is deliberate',
+      {
+        goneMinutes: 600,
+        claimable: false,
+        lastStatus: 'completed',
+        lastDetail: 'idle, children done',
+      },
       null,
+    ],
+    [
+      'c46: a pane that went with nothing owed is an outage after an hour',
+      {
+        goneMinutes: 61,
+        claimable: false,
+        lastStatus: 'completed',
+        lastDetail: 'terminal session vanished',
+      },
+      'master_gone',
+    ],
+    [
+      'FB-1735: one that ended over a board only Forge-watched holds keep is not',
+      {
+        goneMinutes: 125,
+        claimable: false,
+        lastStatus: 'completed',
+        lastDetail: 'terminal session vanished',
+        quietlyHeld: true,
+      },
+      null,
+    ],
+    [
+      'a hold does not cover a master that failed',
+      { goneMinutes: 61, claimable: false, lastStatus: 'failed', quietlyHeld: true },
+      'master_gone',
     ],
     [
       'a retirement with work waiting is not deliberate',

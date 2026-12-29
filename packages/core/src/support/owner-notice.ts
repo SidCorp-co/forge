@@ -124,6 +124,44 @@ async function recordUnrouted(
   });
 }
 
+/**
+ * The firing `key` handed lapses where nobody answered it yet: its one result is core's, empty, so no agent is left
+ * settling a notice whose lines no longer stand (FB-1727). True where it lapsed now.
+ */
+export async function lapseOwnerNotice(notice: {
+  projectId: string;
+  kind: string;
+  key: string;
+  why: string;
+}): Promise<boolean> {
+  const [project] = await db
+    .select({ slug: projects.slug })
+    .from(projects)
+    .where(eq(projects.id, notice.projectId))
+    .limit(1);
+  if (!project) return false;
+  const firing = createHash('sha1').update(notice.key).digest('hex').slice(0, 12);
+  const thread = checkThreadOf(noticeCheckOf(notice.kind, project.slug), firing);
+  const handed = await db
+    .select({ roomId: supportActions.roomId, projectId: supportActions.projectId })
+    .from(supportActions)
+    .where(and(eq(supportActions.kind, 'message_in'), eq(supportActions.thread, thread)));
+  let lapsed = false;
+  for (const h of handed) {
+    const row = await insertAction({
+      roomId: h.roomId,
+      projectId: h.projectId,
+      conversationId: null,
+      thread,
+      kind: 'check_result',
+      actorKind: 'core',
+      input: { finding: null, lapsed: notice.why },
+    });
+    lapsed ||= row !== null;
+  }
+  return lapsed;
+}
+
 /** True where the firing was handed now; false where it was handed before, or has nowhere to go. */
 export async function handOwnerNotice(
   notice: OwnerNotice,

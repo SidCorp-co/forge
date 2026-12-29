@@ -6,10 +6,11 @@
  * @direct-test-of packages/core/src/idle-master-sweep.ts
  * @direct-test-of packages/core/src/masters/owed-idle.ts
  * @direct-test-of packages/core/src/masters/owed.ts
+ * @direct-test-of packages/core/src/devices/master-outage.ts
  */
 
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
@@ -339,5 +340,44 @@ describe('a board held to a date a finished pass read is quiet (FB-1548 c1)', ()
     expect(await idleSentence(), 'a withdrawn hold names its issue again').toContain('ISS-1 first');
     expect(await mine(129), 'the hold is withdrawn: the master is woken').toBeGreaterThan(0);
     expect(await mine(130), 'once').toBe(0);
+  });
+});
+
+describe('a master that ended over a board its own read holds keep is no outage (ISS-2283, FB-1735)', () => {
+  it('raises no outage at 61 or 125 minutes over a hold a finished pass read, and one once the hold lapses', async () => {
+    const { sweepMasterOutages } = await import('../../src/devices/index.js');
+    const { outageBoardOf } = await import('../../src/masters/index.js');
+    const { ids, p } = await idleProject(1);
+    expect(await outageBoardOf(p)).toEqual({ waiting: true, quietlyHeld: false });
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    await hold(String(ids[0]), `${tomorrow}T02:45Z`);
+    await passReadsTheBoard(p);
+    expect(await outageBoardOf(p)).toEqual({ waiting: false, quietlyHeld: true });
+    // flexcore 2026-12-29: the pass ended, its pane went, and nothing but the hold stands
+    const { transitionSessions } = await import('../../src/agent-sessions/index.js');
+    const { agentSessions } = await import('../../src/db/schema.js');
+    await transitionSessions(db, {
+      to: 'completed',
+      set: { failureDetail: 'terminal session vanished', updatedAt: new Date() },
+      where: and(eq(agentSessions.projectId, p), eq(agentSessions.kind, 'master')),
+      actor: { type: 'system' },
+      source: 'idle-master-sweep-e2e',
+    });
+    const opened = async (minutes: number) => {
+      await sweepMasterOutages(new Date(Date.now() + minutes * 60_000));
+      return (
+        (await db.execute(
+          sql`SELECT count(*)::int AS n FROM master_outages WHERE project_id = ${p}`,
+        )) as unknown as { n: number }[]
+      )[0]?.n;
+    };
+    expect(await opened(16), 'a held board read as work waiting on an absent master').toBe(0);
+    expect(await opened(61)).toBe(0);
+    expect(await opened(125)).toBe(0);
+    await db.execute(sql`UPDATE activity_log
+      SET payload = replace(payload::text, ${tomorrow}, '2026-01-01')::jsonb
+      WHERE issue_id = ${ids[0]}`);
+    expect(await outageBoardOf(p)).toEqual({ waiting: true, quietlyHeld: false });
+    expect(await opened(126), 'the hold has passed and no master serves').toBe(1);
   });
 });

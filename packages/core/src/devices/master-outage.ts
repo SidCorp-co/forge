@@ -5,7 +5,6 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
-import { readAdmissibleForProjects } from './admissible.js';
 import { masterFailurePorts } from './ports.js';
 
 /** The agent-session statuses that end a session, as an SQL list. */
@@ -39,15 +38,24 @@ export function placementTriggerOf(a: {
   return null;
 }
 
+/** The reason a box closes a master core retired as idle with (runner `master/obey.rs:retire`). */
+export const RETIRED_IDLE_DETAIL = 'idle, children done';
+
 export function absenceTriggerOf(a: {
   goneMinutes: number;
   claimable: boolean;
   lastStatus: string;
+  lastDetail?: string | null;
+  quietlyHeld?: boolean;
 }): OutageTrigger | null {
   if (a.claimable && a.goneMinutes >= OUTAGE_NO_MASTER_WITH_WORK_MINUTES)
     return 'no_master_with_work';
-  const retired = a.lastStatus === 'completed' && !a.claimable;
-  if (!retired && a.goneMinutes >= OUTAGE_GONE_MINUTES) return 'master_gone';
+  // c46: an exit is an outage with nothing owed; a retirement core chose, or a board only Forge's holds keep, is not (FB-1735)
+  const idle =
+    a.lastStatus === 'completed' &&
+    !a.claimable &&
+    (a.lastDetail === RETIRED_IDLE_DETAIL || a.quietlyHeld === true);
+  if (!idle && a.goneMinutes >= OUTAGE_GONE_MINUTES) return 'master_gone';
   return null;
 }
 
@@ -118,6 +126,18 @@ async function projectNameOf(projectId: string): Promise<string> {
   return p?.name ?? 'a project';
 }
 
+/** A live master session not parked at a dialog: what `recoverMasterOutages` reads as serving. */
+async function servingMaster(projectId: string, now: Date): Promise<boolean> {
+  const [live] = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      SELECT s.id FROM agent_sessions s
+       WHERE s.project_id = ${projectId} AND s.kind = ${MASTER_SESSION_KIND}
+         AND s.status NOT IN (${TERMINAL_SESSION_STATUSES})
+         AND (${PARKED(now.toISOString())}) IS NOT TRUE LIMIT 1`),
+  );
+  return live !== undefined;
+}
+
 export async function raiseMasterOutage(args: {
   projectId: string;
   trigger: OutageTrigger;
@@ -126,6 +146,12 @@ export async function raiseMasterOutage(args: {
   words?: OutageWords;
   now?: Date;
 }): Promise<boolean> {
+  // FB-1727: a box still naming a failed start opens nothing while a master serves; recovery would close it at once
+  if (
+    args.trigger !== 'parked_at_dialog' &&
+    (await servingMaster(args.projectId, args.now ?? new Date()))
+  )
+    return false;
   const now = (args.now ?? new Date()).toISOString();
   const [row] = rowsOf<{
     id: string;
@@ -185,8 +211,7 @@ export async function raiseMasterOutage(args: {
 }
 
 async function claimableOf(projectId: string): Promise<boolean> {
-  const { totals } = await readAdmissibleForProjects([projectId], 1);
-  return (totals.get(projectId) ?? 0) > 0;
+  return (await masterFailurePorts().boardOf(projectId)).waiting;
 }
 
 export async function judgeFailingPlacement(args: {
@@ -245,10 +270,13 @@ export async function sweepMasterOutages(
   for (const g of gone) {
     try {
       const goneMinutes = (now.getTime() - new Date(g.last_at).getTime()) / 60_000;
+      const board = await masterFailurePorts().boardOf(g.project_id);
       const trigger = absenceTriggerOf({
         goneMinutes,
-        claimable: await claimableOf(g.project_id),
+        claimable: board.waiting,
         lastStatus: g.last_status,
+        lastDetail: g.last_detail,
+        quietlyHeld: board.quietlyHeld,
       });
       if (!trigger) continue;
       const told = await raiseMasterOutage({
@@ -327,6 +355,7 @@ export async function recoverMasterOutages(now: Date = new Date()): Promise<numb
     try {
       const ports = masterFailurePorts();
       await ports.untellOwner(o.entity_id);
+      await ports.lapseChannel({ projectId: o.project_id, key: `master-outage:${o.id}` });
       const project = await projectNameOf(o.project_id);
       await ports.tellChannel({
         projectId: o.project_id,

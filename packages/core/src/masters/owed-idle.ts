@@ -22,14 +22,14 @@ function idleTopOf(admissible: readonly Admissible[]): Admissible | undefined {
   return takeable.find((a) => !a.hold) ?? takeable[0];
 }
 
-export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<string, Admissible>> {
+async function heldRowsOf(projectIds: readonly string[]): Promise<Map<string, Admissible[]>> {
   const ports = mastersPorts();
   const standings = new Map(
     await Promise.all(projectIds.map(async (p) => [p, await watchedStandings(ports, p)] as const)),
   );
   const limit = 1 + Math.max(0, ...[...standings.values()].map((s) => s.heldIssues.size));
   const { items } = await readAdmissibleForProjects(projectIds, limit);
-  const tops = new Map<string, Admissible>();
+  const byProject = new Map<string, Admissible[]>();
   for (const p of projectIds) {
     const s = standings.get(p);
     const rows: Admissible[] = items
@@ -38,10 +38,26 @@ export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<str
         const hold = s?.heldIssues.has(i.issueId) ? s.holds.get(i.issueId) : undefined;
         return hold ? { ...i, hold } : i;
       });
+    byProject.set(p, rows);
+  }
+  return byProject;
+}
+
+export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<string, Admissible>> {
+  const tops = new Map<string, Admissible>();
+  for (const [p, rows] of await heldRowsOf(projectIds)) {
     const top = idleTopOf(rows);
     if (top) tops.set(p, top);
   }
   return tops;
+}
+
+/** The outage sweep's read of a board (FB-1735): a row the nudge would name waits; a hold Forge watches keeps the rest. */
+export async function outageBoardOf(
+  projectId: string,
+): Promise<{ waiting: boolean; quietlyHeld: boolean }> {
+  const rows = (await heldRowsOf([projectId])).get(projectId) ?? [];
+  return { waiting: idleTopOf(rows) !== undefined, quietlyHeld: rows.some(heldQuiet) };
 }
 
 function heldWhole(key: string, hold: IssueHold): string {

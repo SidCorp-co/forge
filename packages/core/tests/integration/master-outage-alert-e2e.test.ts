@@ -13,7 +13,7 @@ import { api } from '../helpers/api.js';
 import { bindTestRunner, createTestDevice, rows } from '../helpers/factories.js';
 import { seedLandedWorld, world } from '../helpers/landed-world.js';
 
-const work = vi.hoisted(() => ({ claimable: false }));
+const work = vi.hoisted(() => ({ claimable: false, quietlyHeld: false }));
 vi.mock('../../src/devices/admissible.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/devices/admissible.js')>()),
   readAdmissibleForProjects: async (ids: readonly string[]) => ({
@@ -28,12 +28,15 @@ const told = {
   channel: [] as string[],
   resolved: [] as string[],
   reworded: [] as string[],
+  lapsed: [] as string[],
   open: new Set<string>(),
 };
 const MIN = 60_000;
 
 beforeEach(() => {
   work.claimable = false;
+  work.quietlyHeld = false;
+  told.lapsed = [];
   told.operator = [];
   told.channel = [];
   told.resolved = [];
@@ -48,6 +51,10 @@ beforeEach(() => {
     tellChannel: async (n) => {
       told.channel.push(n.key);
     },
+    lapseChannel: async (n) => {
+      told.lapsed.push(n.key);
+    },
+    boardOf: async () => ({ waiting: work.claimable, quietlyHeld: work.quietlyHeld }),
     untellOwner: async (id) => {
       told.resolved.push(id);
       told.open.delete(id);
@@ -91,14 +98,14 @@ const beat = (token: string, failingList: unknown[], stoppedList: unknown[] = []
     masterPlacements: { stopped: stoppedList, failing: failingList },
   });
 
-const liveMaster = async (status: string, updatedAt: Date) => {
+const liveMaster = async (status: string, updatedAt: Date, detail: string | null = null) => {
   await rows(sql`
     INSERT INTO pipeline_runs (id, project_id, kind, status, created_at, metadata)
     VALUES ('00000000-0000-4000-8000-0000000000a1', ${world.projectId}, 'system', 'running', now(), '{}'::jsonb)
     ON CONFLICT DO NOTHING`);
   await rows(sql`
-    INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, created_at, updated_at)
-    VALUES (${world.projectId}, '00000000-0000-4000-8000-0000000000a1', 'master', ${status},
+    INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, failure_detail, created_at, updated_at)
+    VALUES (${world.projectId}, '00000000-0000-4000-8000-0000000000a1', 'master', ${status}, ${detail},
             ${updatedAt.toISOString()}, ${updatedAt.toISOString()})`);
 };
 
@@ -166,8 +173,47 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     await seedLandedWorld();
     await boxToken();
     const now = new Date();
-    await liveMaster('completed', new Date(now.getTime() - 300 * MIN));
+    await liveMaster('completed', new Date(now.getTime() - 300 * MIN), 'idle, children done');
     expect((await sweepMasterOutages(now)).raised).toBe(0);
+  });
+
+  it('ISS-2283 c46: a master that exited with nothing owed and was not re-placed alerts once after an hour', async () => {
+    await seedLandedWorld();
+    await boxToken();
+    const now = new Date();
+    await liveMaster('completed', new Date(now.getTime() - 59 * MIN), 'terminal session vanished');
+    expect((await sweepMasterOutages(now)).raised).toBe(0);
+    expect((await sweepMasterOutages(new Date(now.getTime() + 2 * MIN))).raised).toBe(1);
+    expect((await sweepMasterOutages(new Date(now.getTime() + 3 * MIN))).raised).toBe(0);
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('terminal session vanished');
+    expect(told.channel).toHaveLength(1);
+  });
+
+  it('ISS-2283 FB-1735: a master that ended over a board only Forge-watched holds keep is no outage at 61 or 125 minutes', async () => {
+    await seedLandedWorld();
+    await boxToken();
+    work.quietlyHeld = true;
+    const now = new Date();
+    await liveMaster('completed', now, 'terminal session vanished');
+    expect((await sweepMasterOutages(new Date(now.getTime() + 61 * MIN))).raised).toBe(0);
+    expect((await sweepMasterOutages(new Date(now.getTime() + 125 * MIN))).raised).toBe(0);
+    expect(told.operator).toEqual([]);
+    expect(told.channel).toEqual([]);
+    // the hold lapses and its row waits again: the master is owed, and absent, so it is an outage once
+    work.quietlyHeld = false;
+    work.claimable = true;
+    expect((await sweepMasterOutages(new Date(now.getTime() + 126 * MIN))).raised).toBe(1);
+  });
+
+  it('ISS-2283 FB-1727: a box still naming a failed start opens no outage while a master serves', async () => {
+    await seedLandedWorld();
+    const token = await boxToken();
+    await liveMaster('running', new Date());
+    await beat(token, [failing({ attempts: 3 })]);
+    expect(told.operator).toEqual([]);
+    expect(told.channel).toEqual([]);
+    expect(await outages()).toEqual([]);
   });
 
   it('c3: when the master is placed again exactly one recovery line follows', async () => {
@@ -183,6 +229,8 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     expect(told.channel).toHaveLength(2);
     expect(told.channel[1]).toMatch(/^master-outage-recovered:/);
     expect(told.resolved).toHaveLength(1);
+    // FB-1727: the outage's own notice lapses, so the master placed again does not settle it by hand
+    expect(told.lapsed).toEqual([told.channel[0]]);
     expect((await outages())[0]?.recovered_at).not.toBeNull();
   });
 

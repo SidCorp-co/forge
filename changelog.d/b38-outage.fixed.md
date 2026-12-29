@@ -1,0 +1,3 @@
+**A master's outage is told once, and only when it is one.** No outage opens while a master is serving, the outage's own notice lapses when the master is placed again, a master that went with nothing owed alerts after an hour, and a master that ended over issues held on what Forge itself watches (a date, a question, a variable, a release) is neither an outage nor placed again for them (ISS-2283).
+
+**A master's post naming a request within 10 minutes is its reaction.** A promise counts as the reaction, never the result, and the pass line names that post instead of a reaction door a master does not have (ISS-2283).
