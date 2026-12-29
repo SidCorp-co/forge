@@ -203,27 +203,52 @@ export async function recordRoomDecision(
 
 /** The decisions recorded for a target (the read behind `roomDecisionsOf`, and the push a voiced master is woken with). */
 export async function decisionsOfTarget(t: Target): Promise<RoomDecision[]> {
-  const feedbackIds =
-    t.kind === 'feedback'
-      ? [t.id]
-      : (
-          await db
-            .select({ id: feedbackRouteIssues.feedbackId })
-            .from(feedbackRouteIssues)
-            .where(eq(feedbackRouteIssues.issueId, t.id))
-        ).map((r) => r.id);
+  return (await decisionsOfTargets([t])).get(t.id) ?? [];
+}
+
+/**
+ * The decisions recorded for each target, by its record's id, oldest first; for an issue, those of the
+ * feedback routed to it as well. Read once for all of them, so the owed read's heard threads cost the
+ * statements of one (ISS-2304).
+ */
+export async function decisionsOfTargets(
+  targets: readonly Target[],
+): Promise<Map<string, RoomDecision[]>> {
+  const out = new Map<string, RoomDecision[]>();
+  if (targets.length === 0) return out;
+  const issueIds = [...new Set(targets.filter((t) => t.kind === 'issue').map((t) => t.id))];
+  const routed = issueIds.length
+    ? await db
+        .select({ id: feedbackRouteIssues.feedbackId, issueId: feedbackRouteIssues.issueId })
+        .from(feedbackRouteIssues)
+        .where(inArray(feedbackRouteIssues.issueId, issueIds))
+    : [];
+  const feedbackOf = (t: Target) =>
+    t.kind === 'feedback' ? [t.id] : routed.filter((r) => r.issueId === t.id).map((r) => r.id);
+  const feedbackIds = [...new Set(targets.flatMap(feedbackOf))];
   const rows = await db
     .select()
     .from(supportRoomDecisions)
     .where(
       or(
-        t.kind === 'issue' ? eq(supportRoomDecisions.issueId, t.id) : undefined,
+        issueIds.length ? inArray(supportRoomDecisions.issueId, issueIds) : undefined,
         feedbackIds.length ? inArray(supportRoomDecisions.feedbackId, feedbackIds) : undefined,
       ),
     )
     .orderBy(asc(supportRoomDecisions.createdAt));
-  const superseded = new Set(rows.map((r) => r.supersedesId).filter((x): x is string => !!x));
-  return rows.map((r) => view(r, superseded));
+  for (const t of targets) {
+    const fb = new Set(feedbackOf(t));
+    const own = rows.filter(
+      (r) =>
+        (t.kind === 'issue' && r.issueId === t.id) || (r.feedbackId !== null && fb.has(r.feedbackId)),
+    );
+    const superseded = new Set(own.map((r) => r.supersedesId).filter((x): x is string => !!x));
+    out.set(
+      t.id,
+      own.map((r) => view(r, superseded)),
+    );
+  }
+  return out;
 }
 
 /**

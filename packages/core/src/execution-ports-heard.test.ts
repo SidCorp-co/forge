@@ -12,9 +12,12 @@ vi.mock('./support/index.js', () => ({
   },
   recordStatusDue: async () => undefined,
   openAsksOutsideOwed: async () => [],
-  pushedContextOf: async () => {
-    state.pushed += 1;
-    return { posts: [], linked: [], decisions: [] };
+  pushedAt: (rid: string, thread: string) => `${rid}\u0000${thread}`,
+  pushedContextsOf: async (_p: string, at: { rid: string; thread: string }[]) => {
+    state.pushed += at.length;
+    return new Map(
+      at.map((a) => [`${a.rid}\u0000${a.thread}`, { posts: [], linked: [], decisions: [] }]),
+    );
   },
 }));
 

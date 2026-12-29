@@ -6,7 +6,7 @@
 // across every binding's record of the group, each text screened as a master's post is.
 
 import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client.js';
@@ -172,13 +172,29 @@ export async function threadPosts(
   thread: string,
   shown: number = POSTS_SHOWN,
 ): Promise<ThreadPost[]> {
+  return (await threadPostsEach(room, [thread], shown)).get(thread) ?? [];
+}
+
+/**
+ * Each of `threads`' newest posts in one room, oldest first: every read made once for all of them, so
+ * the owed read's heard threads cost the statements of one (ISS-2304).
+ */
+export async function threadPostsEach(
+  room: RoomRow,
+  threads: readonly string[],
+  shown: number = POSTS_SHOWN,
+): Promise<Map<string, ThreadPost[]>> {
+  const asked = [...new Set(threads)];
+  if (asked.length === 0) return new Map();
   const holders = await roomsOnRid(room.rid);
   const rooms = holders.some((r) => r.id === room.id) ? holders : [room, ...holders];
   const projectOf = new Map(rooms.map((r) => [r.id, r.projectId]));
-  const records = await db
+  // each thread's newest RECORDS_READ, ranked within its thread
+  const ranked = db
     .select({
       id: supportActions.id,
       roomId: supportActions.roomId,
+      thread: supportActions.thread,
       kind: supportActions.kind,
       tool: supportActions.tool,
       actorKind: supportActions.actorKind,
@@ -188,6 +204,9 @@ export async function threadPosts(
       externalId: supportActions.externalId,
       conversationId: supportActions.conversationId,
       at: supportActions.createdAt,
+      rank: sql<number>`row_number() OVER (PARTITION BY ${supportActions.thread} ORDER BY ${supportActions.createdAt} DESC)`.as(
+        'rank',
+      ),
     })
     .from(supportActions)
     .where(
@@ -196,35 +215,44 @@ export async function threadPosts(
           supportActions.roomId,
           rooms.map((r) => r.id),
         ),
-        eq(supportActions.thread, thread),
+        inArray(supportActions.thread, asked),
         inArray(supportActions.kind, ['message_in', 'reply', 'routed', 'announced', 'refused']),
       ),
     )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(RECORDS_READ);
+    .as('ranked');
+  const all = await db
+    .select()
+    .from(ranked)
+    .where(lte(ranked.rank, RECORDS_READ))
+    .orderBy(desc(ranked.at));
+  const placed = await placedProjectsOf(
+    all.filter((r) => r.kind === 'message_in' && r.actorKind === 'member'),
+  );
   // oldest first; a post with a message id already shown is the same message: a member line each
   // binding recorded, or a bot post a later one replaced in place (`one-voice.ts`)
-  const byMessage = new Map<string, number>();
-  const posts: RawPost[] = [];
-  const placed = await placedProjectsOf(
-    records.filter((r) => r.kind === 'message_in' && r.actorKind === 'member'),
-  );
-  for (const r of records.reverse()) {
-    const post = postOf({
-      ...r,
-      roomProject: projectOf.get(r.roomId) ?? room.projectId,
-      ...(placed.get(r.id) ? { placedOn: placed.get(r.id) } : {}),
-    });
-    if (!post) continue;
-    const held = r.externalId ? byMessage.get(r.externalId) : undefined;
-    if (held !== undefined) {
-      if (post.by !== 'member') posts[held] = { ...post, at: posts[held]?.at ?? post.at };
-      continue;
+  const newestOf = new Map<string, RawPost[]>();
+  for (const thread of asked) {
+    const records = all.filter((r) => r.thread === thread);
+    const byMessage = new Map<string, number>();
+    const posts: RawPost[] = [];
+    for (const r of records.reverse()) {
+      const post = postOf({
+        ...r,
+        roomProject: projectOf.get(r.roomId) ?? room.projectId,
+        ...(placed.get(r.id) ? { placedOn: placed.get(r.id) } : {}),
+      });
+      if (!post) continue;
+      const held = r.externalId ? byMessage.get(r.externalId) : undefined;
+      if (held !== undefined) {
+        if (post.by !== 'member') posts[held] = { ...post, at: posts[held]?.at ?? post.at };
+        continue;
+      }
+      if (r.externalId) byMessage.set(r.externalId, posts.length);
+      posts.push(post);
     }
-    if (r.externalId) byMessage.set(r.externalId, posts.length);
-    posts.push(post);
+    newestOf.set(thread, posts.slice(-shown));
   }
-  const newest = posts.slice(-shown);
+  const newest = [...newestOf.values()].flat();
   const ids = [
     ...new Set(
       newest.flatMap((p) =>
@@ -237,22 +265,31 @@ export async function threadPosts(
   const projects = ids.length ? await forgeReads().projectsByIds(ids) : [];
   const slugOf = (id: string) => projects.find((p) => p.id === id)?.slug ?? id;
   const treeOf = await treeFactsOf(newest.flatMap((p) => (p.treeAt ? [p.treeAt] : [])));
-  return Promise.all(
-    newest.map(async ({ projectId, treeAt, claim, ...p }) => {
-      const tree = treeAt ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`) : undefined;
-      return {
-        ...p,
-        ...(tree ? { tree } : {}),
-        ...(claim
-          ? {
-              claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
-            }
-          : {}),
-        ...(projectId ? { project: slugOf(projectId) } : {}),
-        text: await scrubUnlessVoiced(room, p.text),
-      };
-    }),
-  );
+  const out = new Map<string, ThreadPost[]>();
+  for (const [thread, own] of newestOf) {
+    out.set(
+      thread,
+      await Promise.all(
+        own.map(async ({ projectId, treeAt, claim, ...p }) => {
+            const tree = treeAt
+              ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`)
+              : undefined;
+            return {
+              ...p,
+              ...(tree ? { tree } : {}),
+              ...(claim
+                ? {
+                    claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
+                  }
+                : {}),
+              ...(projectId ? { project: slugOf(projectId) } : {}),
+              text: await scrubUnlessVoiced(room, p.text),
+            };
+          }),
+      ),
+    );
+  }
+  return out;
 }
 
 /**

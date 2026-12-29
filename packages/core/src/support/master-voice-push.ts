@@ -2,14 +2,19 @@
 // "does a master gather enough context before it replies?"). The context door is a pull and a master may
 // skip it; this is the push: the thread's turns since the master's last post (never fewer than
 // PUSHED_FLOOR), the open records the thread is linked to with their files and when each was attached, and the
-// decisions recorded for those records. It reuses the door's own reads (`threadPosts`, `linkedTo`,
-// `decisionsOfTarget`), refuses nothing and gates no post: the master writes after reading what it was handed.
+// decisions recorded for those records. It reuses the door's own reads, made once for every heard thread
+// (`threadPostsEach`, `linkedToEach`, `decisionsOfTargets`), refuses nothing and gates no post: the master
+// writes after reading what it was handed.
 
-import { targetOf } from './carry-files.js';
-import { clip, linkedTo } from './master-context-thread.js';
-import { type ThreadPost, TREE_DOOR, threadPosts } from './master-thread-read.js';
+import { feedbackKey } from '@forge/contracts/feedback';
+import { and, eq, inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { feedback } from '../db/schema-feedback.js';
+import type { Target } from './carry-files.js';
+import { clip, type LinkedRecord, linkedToEach } from './master-context-thread.js';
+import { type ThreadPost, TREE_DOOR, threadPostsEach } from './master-thread-read.js';
 import { type PushedTree, pushedTreeOf } from './pushed-tree.js';
-import { decisionsOfTarget, type RoomDecision } from './room-decisions.js';
+import { decisionsOfTargets, type RoomDecision } from './room-decisions.js';
 import { roomsOnRid } from './store.js';
 
 /** Turns pushed at least, even where the master posted later than all of them. */
@@ -53,15 +58,36 @@ export function turnsPushed(posts: readonly ThreadPost[]): ThreadPost[] {
   return posts.slice(from);
 }
 
-async function decisionsOfItem(
+/**
+ * The records each linked item opens, as `carry-files.ts:targetOf` resolves its key in this project: a
+ * feedback by its number here, an issue by the id its key was read from (`issueKeysAndTitles` reads
+ * this project's alone).
+ */
+async function targetsOfItems(
   projectId: string,
-  item: string,
-): Promise<PushedContext['decisions']> {
-  const target = await targetOf(projectId, item);
-  if (!target.ok) return [];
-  return (await decisionsOfTarget(target.value))
-    .filter((x: RoomDecision) => x.current)
-    .map((d) => ({ item, key: d.key, value: d.value, by: d.by, at: d.at }));
+  items: readonly LinkedRecord[],
+): Promise<Map<string, Target>> {
+  const seqs = [
+    ...new Set(
+      items.filter((i) => i.kind === 'feedback').map((i) => Number(i.key.replace(/\D+/g, ''))),
+    ),
+  ];
+  const fbRows = seqs.length
+    ? await db
+        .select({ id: feedback.id, seq: feedback.fbSeq })
+        .from(feedback)
+        .where(and(eq(feedback.projectId, projectId), inArray(feedback.fbSeq, seqs)))
+    : [];
+  const out = new Map<string, Target>();
+  for (const item of items) {
+    if (item.kind === 'issue') {
+      out.set(item.key, { kind: 'issue', id: item.id, key: item.key });
+      continue;
+    }
+    const row = fbRows.find((r) => feedbackKey(r.seq) === item.key);
+    if (row) out.set(item.key, { kind: 'feedback', id: row.id, key: item.key });
+  }
+  return out;
 }
 
 export async function pushedContextOf(
@@ -69,41 +95,83 @@ export async function pushedContextOf(
   rid: string,
   thread: string,
 ): Promise<PushedContext> {
-  const holders = await roomsOnRid(rid);
-  const room = holders.find((r) => r.projectId === projectId) ?? holders[0];
-  if (!room) return { posts: [], linked: [], decisions: [] };
-  const linkedRead = linkedTo(projectId, holders, thread);
-  linkedRead.catch(() => undefined);
-  const posts = turnsPushed(await threadPosts(room, thread, PUSHED_WINDOW));
-  const [tree, linked, decided] = await Promise.all([
-    pushedTreeOf(posts),
-    linkedRead,
-    linkedRead.then((items) =>
-      Promise.all(items.map((item) => decisionsOfItem(projectId, item.key))),
-    ),
-  ]);
-  const decisions: PushedContext['decisions'] = decided.flat();
-  return {
-    ...(posts.some((p) => p.tree) ? { treeDoor: TREE_DOOR } : {}),
-    ...(tree ? { tree } : {}),
-    posts: posts.map((p) => ({
-      by: p.by,
-      ...(p.name ? { name: p.name } : {}),
-      ...(p.project ? { project: p.project } : {}),
-      at: p.at,
-      text: clip(p.text, TURN_CLIP),
-      ...(p.tree ? { tree: p.tree } : {}),
-      ...(p.claimedBy ? { claimedBy: p.claimedBy } : {}),
-      ...(p.images?.length && p.message ? { message: p.message, images: p.images } : {}),
-      ...(p.imagesOmitted ? { imagesOmitted: p.imagesOmitted } : {}),
-    })),
-    linked: linked.map((l) => ({
-      key: l.key,
-      title: l.title,
-      kind: l.kind,
-      status: l.status,
-      files: l.files.map((f) => ({ id: f.id, name: f.name, attachedAt: f.attachedAt })),
-    })),
-    decisions,
-  };
+  return (
+    (await pushedContextsOf(projectId, [{ rid, thread }])).get(pushedAt(rid, thread)) ?? {
+      posts: [],
+      linked: [],
+      decisions: [],
+    }
+  );
+}
+
+/** Where a pushed context is kept in `pushedContextsOf`'s answer. */
+export const pushedAt = (rid: string, thread: string) => `${rid}\u0000${thread}`;
+
+/**
+ * What each heard thread pushes (`pushedContextOf`), by `pushedAt`: every read made once for the
+ * threads of a room, so the owed read's listed threads cost the statements of one (ISS-2304).
+ */
+export async function pushedContextsOf(
+  projectId: string,
+  at: readonly { rid: string; thread: string }[],
+): Promise<Map<string, PushedContext>> {
+  const out = new Map<string, PushedContext>();
+  const byRid = new Map<string, string[]>();
+  for (const a of at) byRid.set(a.rid, [...new Set([...(byRid.get(a.rid) ?? []), a.thread])]);
+  await Promise.all(
+    [...byRid].map(async ([rid, threads]) => {
+      const holders = await roomsOnRid(rid);
+      const room = holders.find((r) => r.projectId === projectId) ?? holders[0];
+      if (!room) return;
+      const linkedRead = linkedToEach(projectId, holders, threads);
+      linkedRead.catch(() => undefined);
+      const postsOf = await threadPostsEach(room, threads, PUSHED_WINDOW);
+      const pushedOf = new Map(threads.map((t) => [t, turnsPushed(postsOf.get(t) ?? [])]));
+      const [trees, linkedOf] = await Promise.all([
+        Promise.all(threads.map((t) => pushedTreeOf(pushedOf.get(t) ?? []))),
+        linkedRead,
+      ]);
+      const items = [...linkedOf.values()].flat();
+      const targets = await targetsOfItems(projectId, items);
+      const decided = await decisionsOfTargets([
+        ...new Map([...targets.values()].map((t) => [t.id, t])).values(),
+      ]);
+      threads.forEach((thread, i) => {
+        const posts = pushedOf.get(thread) ?? [];
+        const tree = trees[i];
+        const linked = linkedOf.get(thread) ?? [];
+        const decisions: PushedContext['decisions'] = linked.flatMap((item) => {
+          const target = targets.get(item.key);
+          if (!target) return [];
+          return (decided.get(target.id) ?? [])
+            .filter((x: RoomDecision) => x.current)
+            .map((d) => ({ item: item.key, key: d.key, value: d.value, by: d.by, at: d.at }));
+        });
+        out.set(pushedAt(rid, thread), {
+          ...(posts.some((p) => p.tree) ? { treeDoor: TREE_DOOR } : {}),
+          ...(tree ? { tree } : {}),
+          posts: posts.map((p) => ({
+            by: p.by,
+            ...(p.name ? { name: p.name } : {}),
+            ...(p.project ? { project: p.project } : {}),
+            at: p.at,
+            text: clip(p.text, TURN_CLIP),
+            ...(p.tree ? { tree: p.tree } : {}),
+            ...(p.claimedBy ? { claimedBy: p.claimedBy } : {}),
+            ...(p.images?.length && p.message ? { message: p.message, images: p.images } : {}),
+            ...(p.imagesOmitted ? { imagesOmitted: p.imagesOmitted } : {}),
+          })),
+          linked: linked.map((l) => ({
+            key: l.key,
+            title: l.title,
+            kind: l.kind,
+            status: l.status,
+            files: l.files.map((f) => ({ id: f.id, name: f.name, attachedAt: f.attachedAt })),
+          })),
+          decisions,
+        });
+      });
+    }),
+  );
+  return out;
 }

@@ -18,10 +18,14 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { newQueryTiming, withQueryTiming } from '../../src/db/query-timing.js';
+import { withReadMemo } from '../../src/db/read-memo.js';
+import { heardWithContext } from '../../src/execution-ports-heard.js';
 import { ASKED_TOOL } from '../../src/support/master-voice-asked.js';
+import { ownerWaitsPastADay } from '../../src/support/owner-wait-day.js';
 import { OWNER_WAIT_TOOL } from '../../src/support/owner-wait-surface.js';
 import { api } from '../helpers/api.js';
-import { rows } from '../helpers/factories.js';
+import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
 import { statementDepths } from '../helpers/statement-depth.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -108,5 +112,67 @@ describe("the room parts of a master's owed read", () => {
               'msg-slip', now() - interval '3 hours')`);
     const steps = await partSteps('owed-request-slips');
     expect(steps, `the request slips took ${steps} steps`).toBeLessThanOrEqual(REQUEST_SLIPS_STEPS);
+  });
+});
+
+/** The statements one read sends, composed in its own read memo as the owed read composes it. */
+async function statementsOf(read: () => Promise<unknown>): Promise<number> {
+  const timing = newQueryTiming();
+  await withQueryTiming(timing, () => withReadMemo(read));
+  if (process.env.B33_DUMP) {
+    const out: string[] = [`# ${timing.queries}`];
+    for (const [name, leg] of timing.legs) for (const [t, n] of leg.sent) out.push(`${name} x${n} ${t.replace(/\s+/g, ' ').slice(0, 220)}`);
+    for (const [t, n] of timing.sent) out.push(`- x${n} ${t.replace(/\s+/g, ' ').slice(0, 220)}`);
+    (await import('node:fs')).appendFileSync(process.env.B33_DUMP, `${out.join('\n')}\n`);
+  }
+  return timing.queries;
+}
+
+// ISS-2304 round 15: a part read once per person or per thread grows with the project; each is one set read
+const PEOPLE = 6;
+const THREADS = 8;
+
+describe('the owner waits and the heard threads, read as sets', () => {
+  it('reads every person who may owe a wait in the statements of one', async () => {
+    const caseId = await w.ownerCase('Ship the refund page');
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'th-case', 'reply', 'core', ${OWNER_WAIT_TOOL},
+              jsonb_build_object('wait', 'case:' || ${caseId}::text, 'for', ${w.projectId}::text),
+              now() - interval '2 days')`);
+    const one = await statementsOf(() => ownerWaitsPastADay(w.projectId));
+    for (let i = 0; i < PEOPLE; i++) {
+      const u = await createTestUser({ verified: true });
+      await addProjectMember(w.projectId, u.id, 'member');
+    }
+    const many = await statementsOf(() => ownerWaitsPastADay(w.projectId));
+    expect(many, `${many} statements with ${PEOPLE} more members, ${one} with the owner alone`).toBe(one);
+  });
+
+  it('reads every listed thread and its linked records in the statements of one', async () => {
+    const seed = async (from: number, to: number) => {
+      await db.execute(sql`
+        INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
+        SELECT ${roomId}::uuid, ${w.projectId}::uuid, 'th-heard-' || g, 'message_in', 'member', 'u-' || g, 'Lan ' || g,
+               jsonb_build_object('text', 'Where is order ' || g || '?'),
+               jsonb_build_object('voiced', jsonb_build_object('projects', jsonb_build_array(${w.projectId}::text))),
+               'msg-heard-' || g, now() - g * interval '1 minute'
+          FROM generate_series(${from}::int, ${to}::int) g`);
+      await db.execute(sql`
+        WITH fb AS (
+          INSERT INTO feedback (project_id, fb_seq, kind, title, body, where_seen, reported_by, reporter_agency)
+          SELECT ${w.projectId}::uuid, 900 + g, 'bug', 'Order ' || g || ' is late', 'heard in th-heard-' || g, 'The order desk', ${w.ownerId}::uuid, 'human'
+            FROM generate_series(${from}::int, ${to}::int) g
+          RETURNING id, body
+        )
+        INSERT INTO support_feedback_links (feedback_id, room_id, project_id, thread, last_phase)
+        SELECT fb.id, ${roomId}::uuid, ${w.projectId}::uuid, substring(fb.body FROM 'th-heard-[0-9]+'), 'new'
+          FROM fb`);
+    };
+    await seed(1, 1);
+    const one = await statementsOf(() => heardWithContext(w.projectId));
+    await seed(2, THREADS);
+    const many = await statementsOf(() => heardWithContext(w.projectId));
+    expect(many, `${many} statements for ${THREADS} heard threads, ${one} for one`).toBe(one);
   });
 });

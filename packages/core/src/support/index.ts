@@ -80,7 +80,7 @@ export {
   moveCheckNoticesToTheirProjects,
 } from './master-voice-notes.js';
 export { roomMessagesOwed } from './master-voice-owed.js';
-export { pushedContextOf } from './master-voice-push.js';
+export { pushedAt, pushedContextOf, pushedContextsOf } from './master-voice-push.js';
 export { escalateStaleNotes } from './master-voice-stale.js';
 export { OVERDUE_AFTER_MS, recordStatusDue, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
 export { roomWriterUserId } from './ops-asker.js';

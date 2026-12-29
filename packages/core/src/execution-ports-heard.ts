@@ -6,14 +6,14 @@ import {
   askedOf,
   OVERDUE_AFTER_MS,
   openAsksOutsideOwed,
-  pushedContextOf,
+  pushedAt,
+  pushedContextsOf,
   recordStatusDue,
   roomMessagesOwed,
   STATUS_DUE_AFTER_MS,
 } from './support/index.js';
 
 export async function heardWithContext(projectId: string, signal?: AbortSignal) {
-  const pushed = new Map<string, ReturnType<typeof pushedContextOf>>();
   const out: RoomAskOwed[] = [];
   const owed = await roomMessagesOwed(projectId, new Date(), signal);
   signal?.throwIfAborted();
@@ -34,19 +34,16 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
   await recordStatusDue(
     owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy && !m.undeliverable),
   );
-  for (const m of owed) {
-    const at = `${m.rid}\u0000${m.thread}`;
-    if (listed.has(m.id) && !pushed.has(at)) {
-      const read = pushedContextOf(projectId, m.rid, m.thread);
-      read.catch(() => undefined);
-      pushed.set(at, read);
-    }
-  }
+  // every listed thread's context read once for all of them (ISS-2304)
+  const pushed = pushedContextsOf(
+    projectId,
+    owed.filter((m) => listed.has(m.id)).map((m) => ({ rid: m.rid, thread: m.thread })),
+  );
+  pushed.catch(() => undefined);
   for (const m of owed) {
     signal?.throwIfAborted();
-    const at = `${m.rid}\u0000${m.thread}`;
     const asked = askedOfOwed.get(m.id);
-    const pushedHere = listed.has(m.id) ? await pushed.get(at) : undefined;
+    const pushedHere = listed.has(m.id) ? (await pushed).get(pushedAt(m.rid, m.thread)) : undefined;
     out.push({
       id: m.id,
       rid: m.rid,
