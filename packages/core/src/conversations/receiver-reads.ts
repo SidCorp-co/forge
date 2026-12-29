@@ -6,13 +6,8 @@ import type {
 } from '@forge/contracts/conversation-tree';
 import { TREE_NODE_STATES } from '@forge/contracts/conversation-tree';
 import { db } from '../db/client.js';
-import {
-  readBranch,
-  readEffectiveDecisions,
-  readEveryNode,
-  readOpenAsks,
-  roomStanding,
-} from './tree-read.js';
+import { readEffectiveDecisions, readEveryNode, readOpenAsks } from './tree-read.js';
+import { branchAt, placedBranchesEach } from './tree-read-each.js';
 import { channelOf } from './tree-shared.js';
 
 const ENDED: ReadonlySet<string> = new Set(['decided', 'closed', 'dropped']);
@@ -98,25 +93,17 @@ export async function messageReadsOf(
   conversationId: string,
   message: string,
 ): Promise<MessageReads | null> {
-  const [reads = null] = await messagesReadsOf(conversationId, [message]);
-  return reads;
+  const reads = await messagesReadsEach([{ conversation: conversationId, message }]);
+  return reads.get(branchAt(conversationId, message)) ?? null;
 }
 
-export async function messagesReadsOf(
-  conversationId: string,
-  messages: readonly string[],
-): Promise<(MessageReads | null)[]> {
-  if (messages.length === 0) return [];
-  const channel = await channelOf(db, conversationId);
-  if (!channel) return messages.map(() => null);
-  const standing = roomStanding(channel);
-  standing.catch(() => undefined);
-  return Promise.all(
-    messages.map(async (message) => {
-      const read = await readBranch(channel, { message }, { standing });
-      if (!read.ok || !read.value.message?.placed) return null;
-      return readsOf(conversationId, read.value);
-    }),
+/** What each asked message's tree reads, keyed by `branchAt(conversation, message)`: the rooms of many threads in the statements of one (ISS-2304). */
+export async function messagesReadsEach(
+  asked: readonly { conversation: string; message: string }[],
+): Promise<Map<string, MessageReads>> {
+  const branches = await placedBranchesEach(asked);
+  return new Map(
+    [...branches].map(([at, b]) => [at, readsOf(at.slice(0, at.indexOf('\u0000')), b)]),
   );
 }
 

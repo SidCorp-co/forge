@@ -8,6 +8,8 @@
 // @direct-test-of packages/core/src/support/owner-wait-day.ts
 // @direct-test-of packages/core/src/support/request-slips.ts
 // @direct-test-of packages/core/src/support/master-voice-person.ts
+// @direct-test-of packages/core/src/support/pushed-tree.ts
+// @direct-test-of packages/core/src/conversations/receiver-reads.ts
 // ISS-2304 r11: each step of the owed read answers behind every part beside it, so a room part sends side by side what rests on one answer.
 
 import { sql } from 'drizzle-orm';
@@ -171,5 +173,57 @@ describe('the owner waits and the heard threads, read as sets', () => {
     await seed(2, THREADS);
     const many = await statementsOf(() => heardWithContext(w.projectId));
     expect(many, `${many} statements for ${THREADS} heard threads, ${one} for one`).toBe(one);
+  });
+
+  // ISS-2304 round 16: each heard thread is its own conversation, and its placed messages' trees were read a conversation at a time
+  it('reads the placed trees of every listed thread in the statements of one', async () => {
+    await db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
+    const seed = async (from: number, to: number) => {
+      for (let g = from; g <= to; g++) {
+        const [c] = await rows<{ id: string }>(
+          sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', ${`placed-${g}-${Date.now()}`}, 'group') RETURNING id`,
+        );
+        const [m] = await rows<{ id: string }>(
+          sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_key)
+              VALUES (${c?.id}::uuid, 1, 'user', ${`Where is order ${g}?`}, ${`msg-placed-${g}`}, ${`u-${g}`}) RETURNING id`,
+        );
+        const [root] = await rows<{ id: string }>(
+          sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id, project_id)
+              VALUES (${c?.id}::uuid, 'fact', 'open', ${`Order ${g}`}, 'group', ${m?.id}::uuid, ${w.projectId}::uuid) RETURNING id`,
+        );
+        const [ask] = await rows<{ id: string }>(
+          sql`INSERT INTO conversation_nodes (conversation_id, kind, state, statement, visibility, born_message_id, project_id, parent_id)
+              VALUES (${c?.id}::uuid, 'question', 'open', ${`Where is order ${g}?`}, 'group', ${m?.id}::uuid, ${w.projectId}::uuid, ${root?.id}::uuid) RETURNING id`,
+        );
+        await db.execute(
+          sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
+              VALUES (${c?.id}::uuid, ${m?.id}::uuid, 1, 0, 'open', ${ask?.id}::uuid, 'x')`,
+        );
+        await db.execute(sql`
+          INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
+          VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${c?.id}::uuid, ${`th-placed-${g}`}, 'message_in', 'member', ${`u-${g}`}, ${`Lan ${g}`},
+                  jsonb_build_object('text', ${`Where is order ${g}?`}::text),
+                  jsonb_build_object('voiced', jsonb_build_object('projects', jsonb_build_array(${w.projectId}::text))),
+                  ${`msg-placed-${g}`}, now() - ${g} * interval '1 minute')`);
+      }
+    };
+    await seed(1, 1);
+    const read = async () => {
+      let trees = 0;
+      const statements = await statementsOf(async () => {
+        const heard = await heardWithContext(w.projectId);
+        trees = JSON.stringify(heard).split('"path":[{').length - 1;
+      });
+      return { statements, trees };
+    };
+    const one = await read();
+    expect(one.trees, 'the one thread reads its placed message on its tree').toBe(1);
+    await seed(2, THREADS);
+    const many = await read();
+    expect(many.trees, 'every thread reads its placed message on its tree').toBe(THREADS);
+    expect(
+      many.statements,
+      `${many.statements} statements for ${THREADS} threads with placed trees, ${one.statements} for one`,
+    ).toBe(one.statements);
   });
 });

@@ -12,7 +12,7 @@ import type { Target } from './carry-files.js';
 import { type LinkedRecord, linkedToEach } from './master-context-linked.js';
 import { clip } from './master-context-thread.js';
 import { type ThreadPost, TREE_DOOR, threadPostsEach } from './master-thread-read.js';
-import { type PushedTree, pushedTreeOf } from './pushed-tree.js';
+import { type PushedTree, pushedTreesOf } from './pushed-tree.js';
 import { decisionsOfTargets, type RoomDecision } from './room-decisions.js';
 import { roomsOnRid } from './store.js';
 
@@ -119,7 +119,7 @@ export async function pushedContextsOf(
       const postsOf = await threadPostsEach(room, threads, PUSHED_WINDOW);
       const pushedOf = new Map(threads.map((t) => [t, turnsPushed(postsOf.get(t) ?? [])]));
       const [trees, linkedOf] = await Promise.all([
-        Promise.all(threads.map((t) => pushedTreeOf(pushedOf.get(t) ?? []))),
+        pushedTreesOf(threads.map((t) => pushedOf.get(t) ?? [])),
         linkedRead,
       ]);
       const items = [...linkedOf.values()].flat();
