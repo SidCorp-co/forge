@@ -815,9 +815,9 @@
     "by": "ISS-2095"
   },
   "POST /api/projects/:id/support/master-settles": {
-    "hash": "c650b628dcb57564",
-    "on": "2026-12-28",
-    "by": "ISS-2288"
+    "hash": "affe696b662a2f2e",
+    "on": "2026-12-29",
+    "by": "ISS-2282"
   },
   "POST /api/projects/:id/support/master-tells": {
     "hash": "fcea7685a3b92587",

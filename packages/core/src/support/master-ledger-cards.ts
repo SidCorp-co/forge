@@ -52,6 +52,12 @@ export const MASTER_LEDGER_REST_CARDS = {
           'a message not owed to your project in that thread (another project’s, one placed on no project, one already settled) is refused SUPPORT_MASTER_SETTLE_NOT_OWED, an `answer` the thread’s record does not hold SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN, and nothing is settled',
       },
       {
+        when: 'your owed list names a wait on the owner handed to his thread, and a master (yours or another project’s) already put it to him in another room or thread, which the wait’s own record (its question, or a decision on its issue) cites by chat message id',
+        do: 'settle it the same way with `answer` that cited message id; nothing is posted and the owner is not asked again',
+        watch:
+          'a cited message Forge does not hold as a master’s post, or a post the wait’s record does not cite, is refused SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN naming why; an ask Forge never saw is recorded on the issue instead',
+      },
+      {
         when: 'your owed list names a check notice core recorded (thread `check:<name>:<firing>`) whose content your own post already told, in any thread of the room',
         do: 'settle it the same way with that `thread` as the list names it and `answer` the chat message id of your post that told it, whichever thread it is in; nothing is posted again',
         watch:
@@ -88,6 +94,7 @@ export const MASTER_LEDGER_REST_CARDS = {
     scenarios: [
       '51 owed messages in #sidchat-ai already answered, settled only by posting (FB-1355)',
       'two late-reaction messages read as owed a result, though neither was (FB-1639)',
+      'an owner wait asked in Forge-Dev, outside his thread, refused as unknown when settled by that post (FB-1762)',
     ],
   },
 } satisfies Record<string, CapabilityCardBody>;

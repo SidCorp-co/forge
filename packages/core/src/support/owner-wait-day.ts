@@ -99,7 +99,6 @@ export async function ownerWaitsPastADay(
       ),
     );
   const askedAll = await ownerAskedOf(
-    projectId,
     told.map(({ w, s }) => ({ wait: w, at: { rid: s.rid, thread: s.thread } })),
   );
   return told.map(({ w, since, s }, i) => {

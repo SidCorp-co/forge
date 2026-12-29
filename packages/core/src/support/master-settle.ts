@@ -11,9 +11,11 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
 import { noticeStandingRefusal } from './notice-standing.js';
 import { no, type Outcome } from './outcome.js';
+import { waitRecordCitesPost } from './owner-wait-asked.js';
+import { OWNER_WAIT_TOOL } from './owner-wait-surface.js';
 import { isCheckThread } from './rules.js';
 import { insertAction } from './store.js';
-import { MASTER_SETTLE } from './thread-answer.js';
+import { MASTER_POST, MASTER_SETTLE } from './thread-answer.js';
 
 type Actor = { userId: string; projectId: string };
 const NOTHING = 'Nothing was settled and nothing was posted.';
@@ -52,6 +54,44 @@ async function chatMessageHeldInThread(
   return row ?? null;
 }
 
+/**
+ * c53: where `answer` is no message of the thread, it still answers when each named message is a told wait on
+ * the owner whose own record cites `answer` and Forge holds `answer` as a master's post, in any room or thread.
+ */
+async function citedAskOutsideThread(
+  named: readonly string[],
+  answer: string,
+): Promise<{ at: Date } | { refusal: string }> {
+  const rows = await db
+    .select({
+      id: supportActions.id,
+      tool: supportActions.tool,
+      wait: sql<string | null>`${supportActions.input}->>'wait'`,
+      note: sql<string | null>`${supportActions.input}->>'note'`,
+    })
+    .from(supportActions)
+    .where(inArray(supportActions.id, [...named]));
+  for (const id of named) {
+    const row = rows.find((r) => r.id === id);
+    if (row?.tool !== OWNER_WAIT_TOOL || !row.wait) return { refusal: 'no_wait' };
+    const cites = await waitRecordCitesPost({ id: row.wait, ask: row.note ?? '' }, answer);
+    if (cites !== 'cited')
+      return {
+        refusal:
+          cites === 'no_post'
+            ? 'no_post'
+            : `message ${answer} is a master's post, but the record of wait ${row.wait} (its question, or a decision on its issue) does not cite it`,
+      };
+  }
+  const [post] = await db
+    .select({ at: supportActions.createdAt })
+    .from(supportActions)
+    .where(and(eq(supportActions.tool, MASTER_POST), eq(supportActions.externalId, answer)))
+    .orderBy(asc(supportActions.createdAt))
+    .limit(1);
+  return post ? { at: post.at } : { refusal: 'no_post' };
+}
+
 export async function settleOwed(
   actor: Actor,
   input: SupportMasterSettleRequest,
@@ -69,12 +109,16 @@ export async function settleOwed(
       `${notOwed.join(', ')} ${notOwed.length === 1 ? 'is' : 'are'} not owed to your project in thread ${input.thread} of room ${input.rid}: another project's message, one the receiver placed on no project, one already settled, or one of another thread. Settle only ids your owed line lists for this thread${owed.length ? ` (owed here now: ${owed.map((m) => m.id).join(', ')})` : ' (none is owed here now)'}. ${NOTHING}`,
     );
   }
-  const told = await chatMessageHeldInThread(input.rid, input.thread, input.answer);
+  const inThread = await chatMessageHeldInThread(input.rid, input.thread, input.answer);
+  const cited = inThread ? null : await citedAskOutsideThread(named, input.answer);
+  const told = inThread ?? (cited && 'at' in cited ? cited : null);
   if (!told) {
+    const why =
+      cited && 'refusal' in cited && cited.refusal.includes(' ') ? `${cited.refusal}; ` : '';
     return no(
       'SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN',
       '/answer',
-      `the record holds no message ${input.answer} ${isCheckThread(input.thread) ? 'in any thread' : `in thread ${input.thread}`} of room ${input.rid}: name the chat message id of the post that ${isCheckThread(input.thread) ? "told the check notice, in whichever thread of the room it is (your post's reply names it as `messageId`)" : "answered them, in that thread (the thread reader lists each line's id: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=<room>)"}. ${NOTHING}`,
+      `${why}the record holds no message ${input.answer} ${isCheckThread(input.thread) ? 'in any thread' : `in thread ${input.thread}`} of room ${input.rid}: name the chat message id of the post that ${isCheckThread(input.thread) ? "told the check notice, in whichever thread of the room it is (your post's reply names it as `messageId`)" : "answered them, in that thread (the thread reader lists each line's id: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=<room>)"}. A wait on the owner handed to you is settled by a master's post in another room or thread only where the wait's own record (its question, or a decision on its issue) cites that post's message id. ${NOTHING}`,
     );
   }
   const standing = isCheckThread(input.thread)

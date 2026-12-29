@@ -1,5 +1,6 @@
 // ISS-2282 c47: an ask of a wait is on record in the owner's thread where a master post there names its question
-// in `asks`, or the wait's record cites a master post there by its chat message id; any other cited id is no ask.
+// in `asks`, or the wait's record cites a master post there by its chat message id. c53 widens the citation: a
+// master post of any project in another room or thread is the ask too, shown by its time, room and id alone.
 
 import { questionDecisionId } from '@forge/contracts/needs-you-decisions';
 import { and, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
@@ -9,12 +10,14 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
 import { questionAsksOf } from '../questions/index.js';
-import { MASTER_POST, postProjectOf } from './thread-answer.js';
+import { MASTER_POST } from './thread-answer.js';
 
 export interface OwnerAsked {
   at: string;
   messageId: string;
   replied: boolean;
+  /** The room of an ask made outside the owner's thread (c53); absent for one made in it. */
+  elsewhere?: { rid: string };
 }
 
 const questionIdOf = (waitId: string): string | null => {
@@ -112,7 +115,6 @@ async function lastMemberMessages(
 const threadKey = (t: { rid: string; thread: string | null }) => `${t.rid}\u0000${t.thread ?? ''}`;
 
 export async function ownerAskedOf(
-  projectId: string,
   asks: readonly { wait: { id: string; ask: string }; at: { rid: string; thread: string } }[],
 ): Promise<(OwnerAsked | null)[]> {
   if (asks.length === 0) return [];
@@ -133,43 +135,59 @@ export async function ownerAskedOf(
           .from(supportActions)
           .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
           .where(
-            and(
-              eq(supportActions.tool, MASTER_POST),
-              inArray(supportActions.externalId, allCited),
-              inArray(supportRooms.rid, [...new Set(asks.map((a) => a.at.rid))]),
-              sql`${postProjectOf} = ${projectId}`,
-            ),
+            and(eq(supportActions.tool, MASTER_POST), inArray(supportActions.externalId, allCited)),
           ),
   ]);
+  type Found = { at: Date; messageId: string; where: { rid: string; thread: string } };
   const firsts = asks.map(({ at }, i) => {
-    const found: { at: Date; messageId: string }[] = [];
+    const found: Found[] = [];
     for (const q of records[i]?.questions ?? []) {
       const asked = named.get(q);
       if (asked && asked.rid === at.rid && asked.thread === at.thread)
-        found.push({ at: new Date(asked.at), messageId: asked.messageId });
+        found.push({ at: new Date(asked.at), messageId: asked.messageId, where: at });
     }
     const mine = new Set(cited[i]);
     for (const p of posts)
-      if (p.messageId && mine.has(p.messageId) && p.rid === at.rid && p.thread === at.thread)
-        found.push({ at: p.at, messageId: p.messageId });
+      if (p.messageId && mine.has(p.messageId))
+        found.push({
+          at: p.at,
+          messageId: p.messageId,
+          where: { rid: p.rid, thread: p.thread ?? p.messageId },
+        });
     return found.sort((a, b) => a.at.getTime() - b.at.getTime())[0] ?? null;
   });
-  const last = await lastMemberMessages(asks.filter((_, i) => firsts[i]).map((a) => a.at));
+  const last = await lastMemberMessages(firsts.flatMap((f) => (f ? [f.where] : [])));
   return firsts.map((first, i) => {
     if (!first) return null;
     const { at } = asks[i] as (typeof asks)[number];
+    const here = first.where.rid === at.rid && first.where.thread === at.thread;
     return {
       at: first.at.toISOString(),
       messageId: first.messageId,
-      replied: (last.get(threadKey(at)) ?? -1n) > BigInt(first.at.getTime()) * 1000n,
+      replied: (last.get(threadKey(first.where)) ?? -1n) > BigInt(first.at.getTime()) * 1000n,
+      ...(here ? {} : { elsewhere: { rid: first.where.rid } }),
     };
   });
 }
 
+/** Whether `answer` is a master post the told wait's own record cites, so a settle naming it holds (c53). */
+export async function waitRecordCitesPost(
+  wait: { id: string; ask: string },
+  answer: string,
+): Promise<'cited' | 'not_cited' | 'no_post'> {
+  const [post] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(and(eq(supportActions.tool, MASTER_POST), eq(supportActions.externalId, answer)))
+    .limit(1);
+  if (!post) return 'no_post';
+  const [record] = await recordsOfWaits([wait]);
+  return citedChatIds((record?.words ?? []).join('\n')).includes(answer) ? 'cited' : 'not_cited';
+}
+
 export async function ownerAskedIn(
-  projectId: string,
   wait: { id: string; ask: string },
   at: { rid: string; thread: string },
 ): Promise<OwnerAsked | null> {
-  return (await ownerAskedOf(projectId, [{ wait, at }]))[0] ?? null;
+  return (await ownerAskedOf([{ wait, at }]))[0] ?? null;
 }

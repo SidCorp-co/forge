@@ -31,6 +31,13 @@ export const OWNER_WAIT_TOOL = 'owner_wait_surface';
 
 /** The facts the technical thread's agent is handed for one wait on the owner, and whether he was asked there. */
 export function surfaceNote(wait: Wait, now: Date, asked: OwnerAsked | null = null): string {
+  if (asked?.elsewhere) {
+    return [
+      `A wait on the owner has stood a while. He was asked it already, outside this thread: at ${asked.at}, in room ${asked.elsewhere.rid}, by message ${asked.messageId}, ${asked.replied ? 'and he has written in that thread since' : 'and no answer came there yet'}.`,
+      waitLine(wait, 1, now),
+      `Do not ask him again. Where his answer is on record, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message; otherwise it stays held on him: settle this hand-over with no post, naming message ${asked.messageId} as its \`answer\` (support.master_settle). ${ALREADY_ANSWERED}`,
+    ].join('\n');
+  }
   if (asked) {
     return [
       `A wait on the owner has stood a while. He was asked it in this thread already: at ${asked.at}, by message ${asked.messageId}, ${asked.replied ? 'and he has written in this thread since: read whether that answers it' : 'and no answer came yet'}.`,
@@ -126,11 +133,7 @@ async function surfaceProject(
       actorKind: 'core',
       tool: OWNER_WAIT_TOOL,
       input: {
-        note: surfaceNote(
-          wait,
-          now,
-          await ownerAskedIn(project.id, wait, { rid: room.rid, thread }),
-        ),
+        note: surfaceNote(wait, now, await ownerAskedIn(wait, { rid: room.rid, thread })),
         wait: wait.id,
         round: wait.round,
         ...(room.projectId === project.id ? {} : { for: project.id }),

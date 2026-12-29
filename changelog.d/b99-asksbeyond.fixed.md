@@ -1,1 +1,1 @@
-- An issue whose person was asked elsewhere reads as asked once its decision cites the case message that records the ask (`case <id> message <n>`), in a case its project has a seat in (ISS-2282).
+- A wait whose person was asked outside its room reads as asked once its record cites the case message, or a master's post in another room or thread, that holds the ask (ISS-2282).

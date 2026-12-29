@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
+import { citedPostAsksOf } from './cited-post-ask.js';
 import { type QuestionFacts, questionFactsOf } from './open-facts.js';
 
 export interface PersonOwedQuestion {
@@ -29,6 +30,9 @@ export async function questionsOwedToPerson(projectId: string): Promise<PersonOw
     projectId,
     rows.map((r) => r.id),
   );
+  const cited = await citedPostAsksOf(
+    rows.filter((r) => facts.get(r.id) && !facts.get(r.id)?.asked).map((r) => r.id),
+  );
   const keys = new Map<string, string>();
   if (rows.some((r) => r.issueId)) {
     const found = (await db.execute(sql`
@@ -40,6 +44,10 @@ export async function questionsOwedToPerson(projectId: string): Promise<PersonOw
   }
   return rows.flatMap((r) => {
     const f = facts.get(r.id);
-    return f ? [{ id: r.id, on: r.issueId ? (keys.get(r.issueId) ?? null) : null, facts: f }] : [];
+    if (!f) return [];
+    const asked = f.asked ?? cited.get(r.id) ?? null;
+    return [
+      { id: r.id, on: r.issueId ? (keys.get(r.issueId) ?? null) : null, facts: { ...f, asked } },
+    ];
   });
 }
