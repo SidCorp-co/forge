@@ -124,7 +124,6 @@ export async function readCarried(projectId: string, now: Date = new Date()): Pr
 
 const EVER = new Date(0);
 
-// ISS-2343: held by its newest decision since it entered its status, on events Forge reads none of which happened
 async function heldOnEvents(
   projectId: string,
   rows: readonly { id: string; entered_at: Date | string | null }[],
