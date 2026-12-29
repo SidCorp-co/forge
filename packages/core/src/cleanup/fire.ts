@@ -61,6 +61,7 @@ export async function cleanupFirePlan(args: {
             }
           : null,
         evidence: d.evidence.map((e) => ({ evidence: e.evidence, by: named(e.by), at: e.at })),
+        repeatOf: d.repeatOf,
       })),
       landed,
     }),

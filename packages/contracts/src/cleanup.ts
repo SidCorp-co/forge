@@ -123,10 +123,11 @@ export const recordDebtsRequestSchema = z.strictObject({
 export type RecordDebtsRequest = z.infer<typeof recordDebtsRequestSchema>;
 
 /**
- * What the debts door says about an item it recorded and the writer should not miss: `RED_RATED_HIGH`,
- * a red the writer rated high, which holds its issue and is fixed there (BC-3, ISS-1251), and
- * `DEBT_WHERE_OVERLAPS`, an item whose `where` names a file an open debt of the project already
- * names, one per such debt (ISS-1371). Both are recorded all the same; neither is a refusal.
+ * What the debts door says about an item it recorded and the writer should not miss, the overlaps
+ * first: `DEBT_WHERE_OVERLAPS`, an item whose `where` names a place an open debt of the project
+ * already names, one per such debt, oldest first, with the call that carries the repeat onto it
+ * (ISS-1371, ISS-2345), and `RED_RATED_HIGH`, a red the writer rated high, which holds its issue and
+ * is fixed there (BC-3, ISS-1251). Both are recorded all the same; neither is a refusal.
  */
 export interface DebtWarning {
 	code: "RED_RATED_HIGH" | "DEBT_WHERE_OVERLAPS";
@@ -135,6 +136,8 @@ export interface DebtWarning {
 	detail: string;
 	/** The open debt an overlap names, for `DEBT_WHERE_OVERLAPS`. */
 	debt?: { id: string; kind: DebtKind; where: string };
+	/** The debt this write recorded that repeats it, for `DEBT_WHERE_OVERLAPS` (ISS-2345). */
+	repeat?: string;
 }
 
 /**
@@ -150,11 +153,22 @@ export type CarryDebtRequest = z.infer<typeof carryDebtRequestSchema>;
 
 /**
  * `POST /api/projects/:id/debts/:debt/evidence` (ISS-839): what someone found about an open debt, kept
- * on it in their name, which every later cleanup brief and ledger read carries.
+ * on it in their name, which every later cleanup brief and ledger read carries. `repeat` names an
+ * open debt that repeats it (ISS-2345): that debt's words are kept on this one as evidence and the
+ * repeat closes, carried onto it, so one debt stays open.
  */
-export const debtEvidenceRequestSchema = z.strictObject({
-	evidence: text("evidence", LIMITS.detail),
-});
+export const debtEvidenceRequestSchema = z
+	.strictObject({
+		evidence: text("evidence", LIMITS.detail).optional(),
+		repeat: z
+			.uuid("repeat is the id of the open debt that repeats this one")
+			.optional(),
+	})
+	.refine((b) => b.evidence !== undefined || b.repeat !== undefined, {
+		path: ["evidence"],
+		message:
+			"name what you found in `evidence`, or the debt that repeats this one in `repeat`",
+	});
 export type DebtEvidenceRequest = z.infer<typeof debtEvidenceRequestSchema>;
 
 /** One piece of evidence on a debt: what it says, who gave it, when. */
@@ -243,7 +257,10 @@ export interface DebtView {
 	impact: Impact;
 	recordedBy: string | null;
 	recordedAt: string;
-	cleared: { reportId: string; how: string; at: string } | null;
+	/** How it left the ledger: by a cleanup report, or carried onto the debt it repeats (null report). */
+	cleared: { reportId: string | null; how: string; at: string } | null;
+	/** The older open debt its where overlapped when it was filed, for the Audit (ISS-2345). */
+	repeatOf: string | null;
 	/** The priced amnesty it is carried under (BC-10), or null. */
 	carried: (CarryDebtRequest & { by: string | null; at: string }) | null;
 	/** What was found about it, oldest first (ISS-839). */

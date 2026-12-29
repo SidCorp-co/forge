@@ -140,19 +140,19 @@ cleanupProjectRoutes.post(
   requiresOnParam('project.write'),
   strictBody(
     debtEvidenceRequestSchema,
-    '{ evidence } keeps what you found about an open debt on it, in your name, for every later cleanup brief (ISS-839)',
+    '{ evidence?, repeat? } keeps what you found about an open debt on it, in your name, for every later cleanup brief (ISS-839); `repeat` names the open debt that repeats it, whose words become evidence here as it closes (ISS-2345)',
   ),
   async (c) => {
     const { projectId, debt } = c.req.valid('param');
-    return c.json(
-      await addDebtEvidence({
-        projectId,
-        debtId: debt,
-        request: c.req.valid('json'),
-        userId: c.get('userId'),
-      }),
-      201,
-    );
+    const request = c.req.valid('json');
+    const kept = await addDebtEvidence({
+      projectId,
+      debtId: debt,
+      request,
+      userId: c.get('userId'),
+    });
+    // a carry settles a repeat already recorded; evidence alone is a new record
+    return c.json(kept, request.repeat ? 200 : 201);
   },
 );
 

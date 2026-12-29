@@ -50,20 +50,34 @@ export function debtWarnings(items: readonly DebtItem[]): DebtWarning[] {
 const FILE_IN_PATH = /\w\.[A-Za-z][A-Za-z0-9]{0,7}$/;
 const BARE_FILE = /^[\w.-]*\w\.[A-Za-z][A-Za-z0-9]{1,7}$/;
 
-/** A path naming a place: a file, or one three segments deep, never `and/or` or a package root. */
-const namesPlace = (t: string) =>
-  t.includes('/')
-    ? FILE_IN_PATH.test(t) || t.split('/').filter(Boolean).length >= 3
-    : BARE_FILE.test(t);
+/**
+ * A path naming a place: a file, one three segments deep, or a folder written under a hidden one
+ * (`.claude/worktrees`, ISS-2345); never `and/or` or a package root.
+ */
+const namesPlace = (t: string) => {
+  if (!t.includes('/')) return BARE_FILE.test(t);
+  const segments = t.split('/').filter(Boolean);
+  return (
+    FILE_IN_PATH.test(t) ||
+    segments.length >= 3 ||
+    (segments.length === 2 && segments.some((s) => /^\.\w/.test(s)))
+  );
+};
+
+/** `dir/{a,b}` written out as `dir/ dir/a dir/b`, so a brace list names its folder and each entry. */
+const expandBraces = (where: string) =>
+  where.replace(/(\S*?)\{([^{}]*)\}/g, (_, head: string, list: string) =>
+    [head, ...list.split(/\s*,\s*/).map((e) => `${head}${e}`)].join(' '),
+  );
 
 /**
- * The file paths a debt's `where` names (ISS-1371): each token naming a file (`x.ts`, `a/b/x.mjs`) or
- * a path three segments deep, with its `:symbol` or line anchor, `#L` fragment, leading `./` and
- * trailing `/` dropped. Prose, versions, ids and a bare package root such as `packages/web-v2` name
- * no path.
+ * The file paths a debt's `where` names (ISS-1371): each token naming a file (`x.ts`, `a/b/x.mjs`), a
+ * path three segments deep, or a folder under a hidden one, with its `:symbol` or line anchor, `#L`
+ * fragment, leading `./` and trailing `/` dropped, and a brace list written out (ISS-2345). Prose,
+ * versions, ids and a bare package root such as `packages/web-v2` name no path.
  */
 export function wherePaths(where: string): string[] {
-  const paths = where
+  const paths = expandBraces(where)
     .split(/[\s,;()[\]{}<>"'`]+/)
     .map((t) =>
       t
@@ -78,8 +92,9 @@ export function wherePaths(where: string): string[] {
 
 /**
  * Two paths name one file where they are equal, or where the longer ends in the shorter at a `/` and
- * the shorter holds a `/` itself (`support/x.ts` is `packages/core/src/support/x.ts`; a bare `index.ts`
- * is only itself).
+ * the shorter holds a `/` itself (`support/x.ts` is `packages/core/src/support/x.ts`, a checkout's
+ * `.claude/worktrees` is `/home/dev/forge/projects/orvio/.claude/worktrees`; a bare `index.ts` is only
+ * itself).
  */
 function samePath(a: string, b: string): boolean {
   if (a === b) return true;
@@ -87,32 +102,86 @@ function samePath(a: string, b: string): boolean {
   return short.includes('/') && long.endsWith(`/${short}`);
 }
 
+/** The folder a path sits directly in, where that folder still names a place, else null. */
+function folderOf(path: string): string | null {
+  const at = path.lastIndexOf('/');
+  const folder = at > 0 ? path.slice(0, at) : '';
+  return folder && namesPlace(folder) ? folder : null;
+}
+
 /**
- * A warning per open debt whose `where` shares a file path with an item's (ISS-1371): the item is
- * recorded all the same, and no door withdraws it, so the answer names the open debt for the writer
- * to judge. Read against the debt open before the write, so an item never names itself.
+ * Where two paths overlap: they name one place, or one sits directly in the folder the other names
+ * (`.claude/worktrees/rel-0.119.0-owner` in `.claude/worktrees`, ISS-2345). Two siblings never do.
+ */
+function overlaps(a: string, b: string): boolean {
+  if (samePath(a, b)) return true;
+  const fa = folderOf(a);
+  const fb = folderOf(b);
+  return (fa !== null && samePath(fa, b)) || (fb !== null && samePath(fb, a));
+}
+
+/** The first path of `mine` overlapping one of `theirs`, or undefined. */
+function sharedPath(mine: readonly string[], theirs: readonly string[]): string | undefined {
+  return mine.find((p) => theirs.some((q) => overlaps(p, q)));
+}
+
+/** The exact call that carries a repeat onto the open debt it repeats (ISS-2345). */
+export function carryRepeatCall(projectId: string, openId: string, repeatId: string): string {
+  return `POST /api/projects/${projectId}/debts/${openId}/evidence {"repeat":"${repeatId}"}`;
+}
+
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+/**
+ * A warning per open debt whose `where` overlaps an item's (ISS-1371), oldest open debt first: the
+ * item is recorded all the same and never refused, so the answer names the repeat, the open debt
+ * and the one call that carries the repeat onto it (ISS-2345). Read against the debt open before
+ * the write, so an item never names itself; `recorded` is each item's new id, in the write's order.
  */
 export function overlapWarnings(
   items: readonly DebtItem[],
   open: readonly Pick<OpenDebt, 'id' | 'kind' | 'where'>[],
+  recorded: { projectId: string; ids: readonly string[] },
 ): DebtWarning[] {
   const openPaths = open.map((d) => ({ d, paths: wherePaths(d.where) }));
   return items.flatMap((item, i) => {
     const mine = wherePaths(item.where);
+    const repeat = recorded.ids[i] ?? `item ${i}`;
     return openPaths.flatMap(({ d, paths }) => {
-      const shared = mine.find((p) => paths.some((q) => samePath(p, q)));
+      const shared = sharedPath(mine, paths);
       return shared === undefined
         ? []
         : [
             {
               code: 'DEBT_WHERE_OVERLAPS' as const,
               path: `/items/${i}/where`,
-              detail: `\`${shared}\` is also named by open debt ${d.id} (${d.kind}: ${d.where}). This item is recorded all the same, and no door withdraws it: where it is the same defect, name both ids on the issue you are working so the Audit clears them together; where it is another defect at that path, leave it`,
+              detail: `Debt ${repeat} repeats open debt ${d.id} at \`${clip(shared, 80)}\`. Same defect: carry it onto the open one with ${carryRepeatCall(recorded.projectId, d.id, repeat)}; its words become evidence there and it closes. Another defect at that path: leave both. It is recorded either way, never refused (open debt: ${d.kind}, ${clip(d.where, 120)})`,
               debt: { id: d.id, kind: d.kind, where: d.where },
+              repeat,
             },
           ];
     });
   });
+}
+
+/**
+ * The open debt each open debt repeats, as the Audit reads it (ISS-2345): the oldest debt opened
+ * before it whose `where` overlaps its own, which was open when it was filed and so named in its
+ * `DEBT_WHERE_OVERLAPS` warning. `open` is read oldest first; a debt repeating none is absent.
+ */
+export function repeatsAmong(
+  open: readonly { id: string; where: string }[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const seen: { id: string; paths: string[] }[] = [];
+  for (const d of open) {
+    const mine = wherePaths(d.where);
+    const first = seen.find((s) => sharedPath(mine, s.paths) !== undefined);
+    if (first) out.set(d.id, first.id);
+    seen.push({ id: d.id, paths: mine });
+  }
+  return out;
 }
 
 /** An open debt as a report is checked against it: its id and where it is, for the refusal's words. */
@@ -221,16 +290,26 @@ export interface BriefDebt {
   carried: { trades: string; costs: string; endsWhen: string; by: string | null } | null;
   /** What was found about it since, oldest first, each in its giver's name (ISS-839). */
   evidence: readonly { evidence: string; by: string | null; at: string }[];
+  /** The older open debt its where overlapped when it was filed (`repeatsAmong`, ISS-2345). */
+  repeatOf?: string | null;
 }
 
 const whoGave = (by: string | null) => by ?? 'someone no longer on Forge';
 
-/** One open debt as the brief lists it: the line, its detail, its amnesty and its evidence. */
-function briefDebt(d: BriefDebt): string {
+/**
+ * One open debt as the brief lists it: the line, a repeat's mark, its detail, its amnesty and its
+ * evidence.
+ */
+function briefDebt(projectId: string, d: BriefDebt): string {
   const lines = [
     `- ${d.id} [${d.kind}${d.check ? ` ${d.check}` : ''}, ${d.rating}] ${d.where}${d.issueKey ? ` (seen on ${d.issueKey})` : ''}`,
-    `  detail: ${d.detail}`,
   ];
+  if (d.repeatOf) {
+    lines.push(
+      `  REPEAT of ${d.repeatOf}: filed after the overlap warning named that open debt. Same defect: ${carryRepeatCall(projectId, d.repeatOf, d.id)}`,
+    );
+  }
+  lines.push(`  detail: ${d.detail}`);
   if (d.carried) {
     lines.push(
       `  CARRIED, a priced amnesty by ${whoGave(d.carried.by)}: trades ${d.carried.trades}; costs ${d.carried.costs}; ends when ${d.carried.endsWhen}`,
@@ -284,7 +363,9 @@ export function cleanupBrief(args: {
     args.landed.kind === 'landed'
       ? landedWords(args.landed)
       : `Nothing to review: ${landedWords(args.landed)}.`;
-  const debts = args.debts.length ? args.debts.map(briefDebt).join('\n') : '- none recorded';
+  const debts = args.debts.length
+    ? args.debts.map((d) => briefDebt(projectId, d)).join('\n')
+    : '- none recorded';
   return [
     "You are this project's cleanup run (REQ-79), started by its cleanup window: the Audit stage of Product → Delivery → Release → Audit, a job of its own. You run on a slot of your own and never take a delivery run's; leave delivery work to the delivery runs.",
     '',
@@ -299,7 +380,7 @@ export function cleanupBrief(args: {
       `${projectId}/debts { items: [{ kind, check?, where, detail, impact: { type, rating, reason } }] }.`,
     `3. Report once, last: POST /api/projects/${projectId}/cleanup-reports { fire: "${fireId}", base: { branch, sha: <the full 40-hex sha of the head you leave, pushed to that branch> }, result: green | red, ci?: <run url>, cleared: [{ debt, how }], remains: [{ debt, why }] }. Core reads base.sha on the project's source host and refuses one that branch does not hold (CLEANUP_BASE_NOT_ON_BRANCH); a report you must correct is filed again with the same fire, and the later one supersedes it.`,
     'Every open debt is named once, cleared with how or remaining with why. Weigh the evidence given on a debt before you work it; what you find yourself, keep on it: POST /api/projects/' +
-      `${projectId}/debts/<debt>/evidence { evidence }.`,
+      `${projectId}/debts/<debt>/evidence { evidence }. A debt marked REPEAT that is the same defect as the one it names is carried onto it by the call on its line: its words become evidence there and it leaves the ledger. A defect an open debt already holds goes onto it as evidence, never as a new debt.`,
     'The result is not yours to judge (REQ-79 BC-10): it is green exactly when every debt you leave in remains is CARRIED above, and red when you leave one that is not. Core refuses any other result (CLEANUP_RESULT_DISAGREES). A carried debt still remains until it is cleared, and never makes a report red; carrying a debt is not yours either.',
     '',
     'This run is headless: once your turn ends nothing wakes it, and no notification of a CI run, a background task or a message ever reaches it. So never end your turn waiting on anything; your turn ends only after the report is posted.',

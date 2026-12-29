@@ -21,7 +21,7 @@ import {
   deliveryDebts,
 } from '../db/schema-cleanup.js';
 import { issueDisplayIds } from '../issues/index.js';
-import type { LastReport, OpenDebt, RatedIssue } from './rules.js';
+import { type LastReport, type OpenDebt, type RatedIssue, repeatsAmong } from './rules.js';
 
 export async function insertImpact(
   tx: Tx,
@@ -207,6 +207,59 @@ export async function insertEvidence(args: {
   });
 }
 
+/**
+ * Carry the open debt `repeatId` onto the open debt `debtId` it repeats (ISS-2345): the repeat's words,
+ * and any `evidence` given with it, are kept on `debtId` in the name of who carried it, and the repeat
+ * leaves the ledger, cleared with how and no report. Answers which of the two is not an open debt of
+ * the project, or null once carried.
+ */
+export async function carryRepeat(args: {
+  projectId: string;
+  debtId: string;
+  repeatId: string;
+  evidence: string | undefined;
+  by: string;
+}): Promise<'debt' | 'repeat' | null> {
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        id: deliveryDebts.id,
+        kind: deliveryDebts.kind,
+        check: deliveryDebts.checkName,
+        where: deliveryDebts.location,
+        detail: deliveryDebts.detail,
+        at: deliveryDebts.createdAt,
+      })
+      .from(deliveryDebts)
+      .where(
+        and(
+          inArray(deliveryDebts.id, [args.debtId, args.repeatId]),
+          eq(deliveryDebts.projectId, args.projectId),
+          isNull(deliveryDebts.clearedAt),
+        ),
+      )
+      .orderBy(asc(deliveryDebts.id))
+      .for('update');
+    if (!rows.some((r) => r.id === args.debtId)) return 'debt';
+    const repeat = rows.find((r) => r.id === args.repeatId);
+    if (!repeat) return 'repeat';
+    const words = `Repeat ${repeat.id}, filed ${repeat.at.toISOString().slice(0, 10)} [${repeat.kind}${repeat.check ? ` ${repeat.check}` : ''}] at ${repeat.where}: ${repeat.detail}`;
+    await tx.insert(deliveryDebtEvidence).values(
+      [words, ...(args.evidence ? [args.evidence] : [])].map((evidence) => ({
+        debtId: args.debtId,
+        projectId: args.projectId,
+        evidence,
+        recordedBy: args.by,
+      })),
+    );
+    await tx
+      .update(deliveryDebts)
+      .set({ clearedHow: `carried onto ${args.debtId} as a repeat`, clearedAt: sql`now()` })
+      .where(eq(deliveryDebts.id, args.repeatId));
+    return null;
+  });
+}
+
 /** Each debt's evidence, oldest first, among `debtIds`. */
 async function evidenceOf(debtIds: readonly string[]): Promise<Map<string, DebtEvidenceView[]>> {
   const out = new Map<string, DebtEvidenceView[]>();
@@ -257,6 +310,7 @@ export async function readDebts(
   const ids = [...open, ...cleared].flatMap((r) => (r.issueId ? [r.issueId] : []));
   const keys = ids.length ? await issueDisplayIds([...new Set(ids)]) : new Map<string, string>();
   const evidence = await evidenceOf([...open, ...cleared].map((r) => r.id));
+  const repeats = repeatsAmong([...open].reverse().map((r) => ({ id: r.id, where: r.location })));
   const view = (r: typeof deliveryDebts.$inferSelect): DebtView => ({
     id: r.id,
     issueId: r.issueId,
@@ -270,8 +324,9 @@ export async function readDebts(
     recordedAt: r.createdAt.toISOString(),
     cleared:
       r.clearedAt && r.clearedHow
-        ? { reportId: r.clearedReportId ?? '', how: r.clearedHow, at: r.clearedAt.toISOString() }
+        ? { reportId: r.clearedReportId, how: r.clearedHow, at: r.clearedAt.toISOString() }
         : null,
+    repeatOf: r.clearedAt ? null : (repeats.get(r.id) ?? null),
     carried:
       r.carriedAt && r.carriedTrades && r.carriedCosts && r.carriedEndsWhen
         ? {

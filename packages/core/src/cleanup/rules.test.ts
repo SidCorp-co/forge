@@ -7,6 +7,7 @@ import {
   cleanupBrief,
   debtWarnings,
   overlapWarnings,
+  repeatsAmong,
   reportOwed,
   reportRefusals,
   wherePaths,
@@ -24,6 +25,9 @@ const report = (over: Partial<CleanupReportRequest> = {}): CleanupReportRequest 
   remains: [],
   ...over,
 });
+const N0 = '0a0a0a0a-0000-4000-8000-000000000000';
+const N1 = '1b1b1b1b-0000-4000-8000-000000000001';
+const recorded = (...ids: string[]) => ({ projectId: 'p1', ids });
 const open = [
   {
     id: D1,
@@ -65,13 +69,14 @@ describe('debt an agent records (REQ-79 BC-3)', () => {
   });
 });
 
+const item = (where: string) => ({
+  kind: 'debt' as const,
+  where,
+  detail: 'drifts',
+  impact: impact('low'),
+});
+
 describe('a debt whose where names a file an open debt names (ISS-1371)', () => {
-  const item = (where: string) => ({
-    kind: 'debt' as const,
-    where,
-    detail: 'drifts',
-    impact: impact('low'),
-  });
 
   it('reads files and deep paths out of a where, dropping anchors, never prose, versions or a package root', () => {
     expect(
@@ -90,6 +95,7 @@ describe('a debt whose where names a file an open debt names (ISS-1371)', () => 
     const warned = overlapWarnings(
       [item('scripts/other.mjs'), item('packages/core/src/a.ts:readA and scripts/gate.mjs')],
       open,
+      recorded(N0, N1),
     );
     expect(warned.map((w) => [w.code, w.path, w.debt])).toEqual([
       [
@@ -103,21 +109,85 @@ describe('a debt whose where names a file an open debt names (ISS-1371)', () => 
         { id: D2, kind: 'debt', where: 'scripts/gate.mjs' },
       ],
     ]);
-    expect(warned[0]?.detail).toContain(D1);
-    expect(warned[0]?.detail).toContain('Audit clears them together');
+    expect(warned.map((w) => w.repeat)).toEqual([N1, N1]);
   });
 
   it('matches a shorter path ending the longer at a slash, and a bare file name only itself', () => {
-    expect(overlapWarnings([item('core/src/a.ts')], open).map((w) => w.debt?.id)).toEqual([D1]);
-    expect(overlapWarnings([item('a.ts')], open)).toEqual([]);
-    expect(overlapWarnings([item('packages/core/src/ab.ts')], open)).toEqual([]);
+    const one = (where: string) => overlapWarnings([item(where)], open, recorded(N0));
+    expect(one('core/src/a.ts').map((w) => w.debt?.id)).toEqual([D1]);
+    expect(one('a.ts')).toEqual([]);
+    expect(one('packages/core/src/ab.ts')).toEqual([]);
   });
 
   it('warns on nothing where no file is shared, or nothing is open', () => {
-    expect(overlapWarnings([item('packages/core'), item('the release page hero')], open)).toEqual(
-      [],
+    expect(
+      overlapWarnings([item('packages/core'), item('the release page hero')], open, recorded(N0, N1)),
+    ).toEqual([]);
+    expect(overlapWarnings([item('packages/core/src/a.ts')], [], recorded(N0))).toEqual([]);
+  });
+
+  // ISS-2345 (FB-1731): the warning arrived after the repeat was recorded and named no way to undo it,
+  // so the next pass filed again; it now opens on the repeat and the open debt, then the one call
+  it('opens on the repeat and the open debt, then gives the exact call that carries it there', () => {
+    const [w] = overlapWarnings([item('core/src/a.ts')], open, { projectId: 'p1', ids: [N0] });
+    expect(w?.detail.startsWith(`Debt ${N0} repeats open debt ${D1} at \`core/src/a.ts\``)).toBe(
+      true,
     );
-    expect(overlapWarnings([item('packages/core/src/a.ts')], [])).toEqual([]);
+    expect(w?.detail).toContain(`POST /api/projects/p1/debts/${D1}/evidence {"repeat":"${N0}"}`);
+    expect(w?.detail).toContain('never refused');
+  });
+});
+
+// ISS-2345 (FB-1731): orvio's master passes filed its leftover worktrees as debt eleven times, 24/12 to
+// 29/12, each as recorded (debts 1d8aec97 … 95d52f0a); the five written as `.claude/worktrees` drew no
+// warning, since a two-segment path named no place and a brace list was never read as its folder
+describe("orvio's eleven leftover-worktree debts, replayed in order (ISS-2345)", () => {
+  const ORVIO = '/home/dev/forge/projects/orvio/.claude/worktrees';
+  const ELEVEN = [
+    `${ORVIO}: iss-101, iss-126, iss-184-retail-roles, rel-iss223, iss-210, iss-222, iss-270`,
+    `${ORVIO}: iss-101, iss-126, iss-184-retail-roles, rel-0.87.0, rel-iss223 (commits not on origin/main), iss-222 (8 uncommitted files)`,
+    `${ORVIO}: iss-101, iss-126, iss-184-retail-roles, iss-222 (8 dirty files), judge-mail (1 dirty), rel-0.103.1 (2 dirty), rel-0.87.0, rel-iss223`,
+    '.claude/worktrees/ (iss-101, iss-126, iss-184-retail-roles, iss-222, judge-mail, rel-0.103.1, rel-0.87.0, rel-iss223)',
+    '.claude/worktrees/{iss-101,iss-126,iss-184-retail-roles,iss-222,judge-mail,rel-0.103.1,rel-0.87.0,rel-iss223}',
+    `${ORVIO} (sid-xeon-1-dev)`,
+    '.claude/worktrees (iss-101, iss-126, iss-184-retail-roles, iss-222, rel-0.103.1, rel-0.87.0, rel-iss223)',
+    `${ORVIO} (sid-xeon-1)`,
+    '.claude/worktrees/ of the orvio checkout on sid-xeon-1: iss-101, iss-126, iss-184-retail-roles, iss-222, rel-0.103.1',
+    '.claude/worktrees/rel-0.119.0-owner (detached at e4d8fbd6) in the orvio checkout on sid-xeon-1',
+    '.claude/worktrees/{iss-101,iss-126,iss-184-retail-roles,iss-222,rel-0.103.1}',
+  ];
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const filed = ELEVEN.map((where, n) => ({ id: id(n), kind: 'debt' as const, where }));
+  const warnedOn = (where: string, before: typeof filed) =>
+    overlapWarnings([item(where)], before, recorded(N0)).map((w) => w.debt?.id);
+
+  it('warns each of the ten repeats of the open debt first filed, whatever form its folder takes', () => {
+    const missed = ELEVEN.flatMap((where, n) =>
+      n > 0 && warnedOn(where, filed.slice(0, n))[0] !== id(0) ? [n + 1] : [],
+    );
+    expect(missed).toEqual([]);
+    expect(warnedOn(ELEVEN[0] ?? '', [])).toEqual([]);
+  });
+
+  it('marks the ten for the Audit as repeats of the first', () => {
+    const repeats = repeatsAmong(filed);
+    expect([...repeats.keys()]).toEqual(filed.slice(1).map((d) => d.id));
+    expect(new Set(repeats.values())).toEqual(new Set([id(0)]));
+  });
+
+  it('warns on no other folder, a sibling under the same hidden one, or plain and/or', () => {
+    for (const where of [
+      '.claude/skills/forge-master',
+      `${ORVIO.replace('/.claude/worktrees', '')}/platform/app/admin`,
+      '.claude/settings.json',
+      'kept and/or dropped worktrees on the box',
+      'worktrees iss-101 and iss-126',
+    ]) {
+      expect([where, warnedOn(where, filed)]).toEqual([where, []]);
+    }
+    expect(repeatsAmong([{ id: id(0), where: ORVIO }, { id: D1, where: 'and/or' }])).toEqual(
+      new Map(),
+    );
   });
 });
 
@@ -215,6 +285,33 @@ describe("a cleanup run's brief (REQ-79 BC-7)", () => {
     expect(brief).toContain('"f1"');
     expect(brief).toContain('/api/projects/p1/cleanup-reports');
     expect(brief).toContain("never take a delivery run's");
+  });
+
+  // ISS-2345: the Audit read a second filing after the warning as one more debt to clear
+  it('marks a repeat with the debt it repeats and the call that carries it there', () => {
+    const debt = (id: string, repeatOf: string | null) => ({
+      id,
+      kind: 'debt',
+      check: null,
+      where: '.claude/worktrees/',
+      rating: 'low',
+      issueKey: null,
+      detail: 'leftover worktrees',
+      carried: null,
+      evidence: [],
+      repeatOf,
+    });
+    const brief = cleanupBrief({
+      projectId: 'p1',
+      fireId: 'f1',
+      debts: [debt(D2, D1), debt(D1, null)],
+      landed: NOTHING_LANDED,
+    });
+    expect(brief).toContain(
+      `- ${D2} [debt, low] .claude/worktrees/\n  REPEAT of ${D1}: filed after the overlap warning named that open debt. Same defect: POST /api/projects/p1/debts/${D1}/evidence {"repeat":"${D2}"}`,
+    );
+    expect(brief.match(/REPEAT of/g)).toHaveLength(1);
+    expect(brief).toContain('A defect an open debt already holds goes onto it as evidence');
   });
 
   // ISS-814: fire b4557dc7 ended its turn "I'll be notified when it finishes" and never reported

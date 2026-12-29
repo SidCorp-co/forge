@@ -40,6 +40,7 @@ import {
   windowOffWords,
 } from './rules.js';
 import {
+  carryRepeat,
   currentRatings,
   insertDebts,
   insertEvidence,
@@ -118,7 +119,9 @@ export async function readImpacts(args: {
 
 /**
  * Debt an agent saw and leaves for the cleanup lane (BC-3), on a project delivering fast. It is
- * recorded whether or not a window is on, and the answer says plainly where none is (ISS-1049).
+ * recorded whether or not a window is on, and the answer says plainly where none is (ISS-1049). Its
+ * warnings follow the new ids, the overlaps first, so a reader who keeps only the head of the answer
+ * still sees which open debt an item repeats (ISS-2345).
  */
 export async function recordDebts(args: {
   projectId: string;
@@ -126,9 +129,9 @@ export async function recordDebts(args: {
   userId: string;
 }): Promise<{
   debts: string[];
+  warnings: DebtWarning[];
   window: CleanupWindow | null;
   windowOff: string | null;
-  warnings: DebtWarning[];
 }> {
   const { projectId, request, userId } = args;
   // the project's owner turned fast delivery off: that is the project's policy, not the writer's choice
@@ -158,9 +161,12 @@ export async function recordDebts(args: {
   const window = await readCleanupWindow(projectId);
   return {
     debts,
+    warnings: [
+      ...overlapWarnings(request.items, open, { projectId, ids: debts }),
+      ...debtWarnings(request.items),
+    ],
     window,
     windowOff: windowOffWords(projectId, window),
-    warnings: [...debtWarnings(request.items), ...overlapWarnings(request.items, open)],
   };
 }
 
@@ -186,23 +192,42 @@ export async function carryDebt(args: {
   return { debt: debtId, carried: carry !== null };
 }
 
+const notOpen = (projectId: string, debtId: string, path: string) =>
+  refuse(
+    'CLEANUP_DEBT_UNKNOWN',
+    `debt ${debtId} is not open on this project: it was never recorded here, or a cleanup report or a carry already cleared it, and evidence is kept on open debt only. Read the ledger (GET /api/projects/${projectId}/debts). Nothing was recorded`,
+    path,
+  );
+
 /**
  * Keep evidence on an open debt (ISS-839): what someone found about it, in their name, which every
  * later cleanup brief and ledger read carries beside the debt. A writer's act: whoever saw it says it.
+ * With `repeat`, the open debt that repeats it is carried onto it (ISS-2345): the repeat's words become
+ * evidence here and it closes, so one debt stays open; the writer judged it the same defect.
  */
 export async function addDebtEvidence(args: {
   projectId: string;
   debtId: string;
   request: DebtEvidenceRequest;
   userId: string;
-}): Promise<{ debt: string; evidence: true }> {
+}): Promise<{ debt: string; evidence: true; carried?: string }> {
   const { projectId, debtId, request, userId } = args;
-  if (!(await insertEvidence({ projectId, debtId, evidence: request.evidence, by: userId }))) {
-    throw refuse(
-      'CLEANUP_DEBT_UNKNOWN',
-      `debt ${debtId} is not open on this project: it was never recorded here, or a cleanup report already cleared it, and evidence is kept on open debt only. Read the ledger (GET /api/projects/${projectId}/debts). Nothing was recorded`,
-      '/debt',
-    );
+  const { evidence, repeat } = request;
+  if (repeat !== undefined) {
+    if (repeat.toLowerCase() === debtId.toLowerCase()) {
+      throw refuse(
+        'CLEANUP_REFUSED',
+        `debt ${debtId} is named as its own repeat: \`repeat\` is the newer debt that repeats this one, as the DEBT_WHERE_OVERLAPS warning names it. Nothing was recorded`,
+        '/repeat',
+      );
+    }
+    const missing = await carryRepeat({ projectId, debtId, repeatId: repeat, evidence, by: userId });
+    if (missing === 'debt') throw notOpen(projectId, debtId, '/debt');
+    if (missing === 'repeat') throw notOpen(projectId, repeat, '/repeat');
+    return { debt: debtId, evidence: true, carried: repeat };
+  }
+  if (!(await insertEvidence({ projectId, debtId, evidence: evidence ?? '', by: userId }))) {
+    throw notOpen(projectId, debtId, '/debt');
   }
   return { debt: debtId, evidence: true };
 }
