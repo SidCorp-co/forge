@@ -56,7 +56,7 @@ export function rulingRefusalForMaster(
     ruling: input.ruling ?? { act: '<the act, in their words>', environment: '<environment>' },
   });
   const call = `POST /api/projects/${projectId}/support/master-rulings { "rid": "<the room you voice>", ${fields.slice(1)}`;
-  const lead = `a master voicing the room records ${input.act} with its own door, citing the same message: ${call}.`;
+  const lead = `In a room your binding converted, record ${input.act} at your own door, citing the same message: ${call}.`;
   return new RefusalError(
     err.refusals.map((r) =>
       r.code === 'SUPPORT_NOT_THE_ROOM_SESSION' ? { ...r, detail: `${lead} ${r.detail}` } : r,

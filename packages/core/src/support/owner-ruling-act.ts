@@ -35,7 +35,7 @@ export function rulingReasonOf(
 ): OpsOutcome<string> {
   const who = said.author ? `@${said.author}` : `account ${said.authorKey}`;
   const lead = input.reason ? `${input.reason.trim()}. ` : '';
-  const recorder = byMaster ? ", recorded by the project's master, which voices that room" : '';
+  const recorder = byMaster ? ', recorded by master-rulings for the voiced room' : '';
   const cite = `${who} asked for it in the room, message ${input.message} in thread ${input.thread} of group ${rid}${recorder}`;
   const room_ = FORGE_RECORD_FIELD_BUDGET - [...`${lead}${cite}`].length;
   if (room_ < 0) {

@@ -10,6 +10,7 @@ import { webBaseUrl } from '../lib/web-base-url.js';
 import { recordLinkOn } from '../messaging/internal-codes.js';
 import { MASTER_FIX_REST_CARDS } from './master-fix-cards.js';
 import { MASTER_LEDGER_REST_CARDS } from './master-ledger-cards.js';
+import { MASTER_VOICED_RECORD_REST_CARDS } from './master-voiced-record-cards.js';
 import { OWNER_ASK_REST_CARDS } from './owner-ask-cards.js';
 import { ROOM_INCIDENT_REST_CARDS } from './room-incident-cards.js';
 
@@ -125,61 +126,6 @@ export const SUPPORT_REST_CARDS = {
     family: 'rooms',
     audience: ['master'],
     scenarios: ['a role a member was told to hold, asked of them again: BC-10'],
-  },
-  'POST /api/projects/:id/support/master-release-decisions': {
-    purpose:
-      'Records a declared decider’s go or hold on a release said in a room you voice, citing their own message; the release moves as a session’s record moves it.',
-    situations: [
-      {
-        when: 'a decider the project declares says go, approved or hold on a release in a room you voice, and no room session is there to record it',
-        do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, the whole `version` and `decision` (`approve` or `return`); your reply then reports what the answer says moved',
-        watch:
-          'a message not a member’s own in that room is refused SUPPORT_RELEASE_DECISION_NOT_HIS_MESSAGE, an undeclared speaker SUPPORT_DECIDER_NOT_DECLARED, a room you do not voice SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED; nothing is recorded then',
-      },
-    ],
-    practice: ['The record names you as recorder and quotes their message as its source.'],
-    example: {
-      rid: 'GENERAL',
-      thread: 'a1b2c3',
-      message: 'd4e5f6',
-      project: 'forge',
-      version: '0.80.0',
-      decision: 'approve',
-    },
-    redFlag:
-      'Asking the orchestrator to approve a release on a decider’s go said in a room you voice.',
-    family: 'rooms',
-    audience: ['master'],
-    scenarios: ['a decider’s go said in a room its master voices, recorded by no door: ISS-2199'],
-  },
-  'POST /api/projects/:id/support/master-rulings': {
-    purpose:
-      'Records a ruling said in a room you voice as the speaker’s own on the issue, citing their message; a production ruling lets the issue’s run read protected keys.',
-    situations: [
-      {
-        when: 'in a room you voice, a project admin says a run may do a production act (use a protected key on production), or the owner says an act on another environment may be done, and no room session is there to record it',
-        do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, `act` (`issue.rule_production` for a production-tier environment, `issue.rule` for any other), `item` the open issue and `ruling` { act in their words, environment }; your reply then says what the answer recorded',
-        watch:
-          'the room act’s checks hold: a message not theirs SUPPORT_FORGE_ACT_NOT_HIS_MESSAGE, a writer not the grant’s owner SUPPORT_FORGE_ACT_NOT_THE_OWNER, no project.admin (project.write for issue.rule) PERMISSION_FORBIDDEN, a room you do not voice SUPPORT_RULING_ROOM_NOT_VOICED, production sent as issue.rule SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION; nothing is recorded',
-      },
-    ],
-    practice: [
-      'The ruling is theirs, written as a person’s; its why and the room’s record name you as recorder. Never ask them again or send them to the issue page.',
-    ],
-    example: {
-      rid: 'GENERAL',
-      thread: 'a1b2c3',
-      message: 'd4e5f6',
-      project: 'forge',
-      act: 'issue.rule_production',
-      item: 'ISS-75',
-      ruling: { act: 'Use the mail relay password for the node rollout', environment: 'production' },
-    },
-    redFlag:
-      'Calling support.owner_forge_act from your own session, or asking an admin again for a ruling they already typed in a room you voice.',
-    family: 'rooms',
-    audience: ['master'],
-    scenarios: ['an admin’s typed ruling in a room its master voices, recorded by no door: ISS-2354'],
   },
   'POST /api/projects/:id/support/master-notes': {
     purpose:
@@ -524,6 +470,7 @@ export const SUPPORT_REST_CARDS = {
   },
   ...MASTER_FIX_REST_CARDS,
   ...MASTER_LEDGER_REST_CARDS,
+  ...MASTER_VOICED_RECORD_REST_CARDS,
   ...OWNER_ASK_REST_CARDS,
   ...ROOM_INCIDENT_REST_CARDS,
 } satisfies Record<string, CapabilityCardBody>;

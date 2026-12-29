@@ -315,7 +315,7 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
     expect(fields).toMatchObject({ decision: ACT, production: 'production' });
     expect(fields.why).toContain(message);
     expect(fields.why).toContain('run dùng mật khẩu relay trên production');
-    expect(fields.why).toContain("recorded by the project's master");
+    expect(fields.why).toContain('recorded by master-rulings');
     const [audit] = await rows<{
       actor_kind: string;
       actor_label: string | null;

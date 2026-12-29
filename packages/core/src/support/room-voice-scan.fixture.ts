@@ -17,7 +17,7 @@ const IMPORTS_THE_RULE = /from '(?:\.\.\/support|\.)\/room-voice\.js'/;
 
 /** A name or a code is not a sentence: an act (`support.record`), a door (`master-posts`), an error code. */
 const NAMES =
-  /forge-ops|support\.[a-z_]+|master-(?:posts?|asks?|tells?|draft-checks|promises|settles|owed)\w*|forge_\w+|[A-Z][A-Z0-9]+_[A-Z0-9_]+/g;
+  /forge-ops|support\.[a-z_]+|master-(?:posts?|asks?|tells?|draft-checks|promises|settles|owed|rulings)\w*|forge_\w+|[A-Z][A-Z0-9]+_[A-Z0-9_]+/g;
 
 export interface Allowed {
   /** The file (relative to `src/`) the entry covers, or any file where absent. */
@@ -94,31 +94,6 @@ export const ALLOWED: readonly Allowed[] = [
       "records a declared decider's go or hold on a release, said in a room it voices, with POST /api/projects/:id/support/master-release-decisions { rid, thread, message, project, version, decision }",
     reason:
       "a refusal or next step read by the master at a room act it cannot make (ISS-2199): it names the master's own door for a release decision, no sentence a room reader reads",
-  },
-  {
-    file: 'support/access.ts',
-    phrase:
-      "records a project admin's ruling for a production act (or, for any other environment, the owner's ruling), said in a room it voices, with POST /api/projects/:id/support/master-rulings { rid, thread, message, project, act: issue.rule_production | issue.rule, item, ruling: { act, environment } }",
-    reason:
-      "a refusal read by the master at a room act it cannot make (ISS-2354): it names the master's own door for a ruling, no sentence a room reader reads",
-  },
-  {
-    file: 'support/master-ruling.ts',
-    phrase: 'a master voicing the room records',
-    reason:
-      "the lead of the session act's refusal to a master (ISS-2354): read by the master that called it, naming its own door, no sentence a room reader reads",
-  },
-  {
-    file: 'support/master-ruling.ts',
-    phrase: '/support/master-rulings { "rid": "<the room you voice>"',
-    reason:
-      "the call a master makes, in the session act's refusal to it (ISS-2354): read by the master, no sentence a room reader reads",
-  },
-  {
-    file: 'support/owner-ruling-act.ts',
-    phrase: "recorded by the project's master, which voices that room",
-    reason:
-      "a ruling's `why` on its issue (ISS-2354): it says who recorded the speaker's word, read on the issue page and by a run, never posted in a room",
   },
   {
     file: 'support/access.ts',
@@ -324,6 +299,10 @@ export const ALLOWED: readonly Allowed[] = [
   {
     file: 'support/master-fix-cards.ts',
     reason: 'the cards of the master fix-act doors; they teach the master, a room never reads them',
+  },
+  {
+    file: 'support/master-voiced-record-cards.ts',
+    reason: 'the cards of the master record doors; they teach the master, a room never reads them',
   },
   {
     file: 'support/rest-cards.ts',

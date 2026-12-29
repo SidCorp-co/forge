@@ -398,7 +398,11 @@ async function act(
   }
   const cited = { message: input.message, thread: input.thread, rid: room.rid };
   const at = { projectId: project.value.id, userId: asker.userId };
-  const made = await speakerScope(asker, project.value.id, master)(() =>
+  const made = await speakerScope(
+    asker,
+    project.value.id,
+    master,
+  )(() =>
     ITEM_ACT.has(input.act)
       ? itemAct(input, reason, at)
       : input.act === 'issue.merge'
