@@ -131,10 +131,6 @@ export async function patchProjectRunner(
   return row ?? null;
 }
 
-/**
- * Unbind runners, and narrow the credential of each box they bound to what it still reaches, in one
- * transaction (ISS-2361).
- */
 export async function unbindRunners(where: SQL): Promise<void> {
   await db.transaction(async (tx) => {
     const gone = await tx.delete(runners).where(where).returning({ deviceId: runners.deviceId });

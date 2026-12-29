@@ -250,7 +250,6 @@ export async function regrantLiveTokens(
   return regranted;
 }
 
-/** A fence as a token row stores it: one project bound, or a list (an empty one reaches nothing). */
 export interface StoredFence {
   boundProjectId: string | null;
   projectIds: string[] | null;
@@ -261,10 +260,6 @@ const sameReach = (a: readonly string[] | null, b: readonly string[] | null): bo
     ? a === b
     : a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
-/**
- * The agents holding a live box credential (`device:<id>` on that box), on one box or on every box.
- * A person's box credential is fenced to what that person chose and is never re-fenced.
- */
 export async function liveBoxCredentialHolders(tx: Tx, deviceId?: string): Promise<string[]> {
   const rows = await tx
     .select({
@@ -288,14 +283,6 @@ export async function liveBoxCredentialHolders(tx: Tx, deviceId?: string): Promi
   ];
 }
 
-/**
- * Bring an agent's live credentials whose fence core derives in line with it, as
- * {@link regrantLiveTokens} brings their grants (ISS-2361): its box credential on each box and the
- * credential its org gave it (`agent:`), each to the fence `fenceOf` answers for it (the box's for a
- * box credential, null for the agent's own). Every other token of the agent (a checkout's, a turn's)
- * keeps the fence it was minted with, and a person's tokens are never touched. Each move is kept in
- * `token_fence_changes`, by core (no user). Answers how many tokens moved.
- */
 export async function refenceLiveTokens(
   tx: Tx,
   userId: string,

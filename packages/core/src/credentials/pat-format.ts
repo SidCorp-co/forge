@@ -39,14 +39,9 @@ const DEVICE_TOKEN_NAME_PREFIX = 'device:';
 
 export const deviceTokenNameFor = (deviceId: string) => `${DEVICE_TOKEN_NAME_PREFIX}${deviceId}`;
 
-/** Whether a token of this name on this box is the box's own credential (`device:<id>`), not a checkout's. */
 export const isDeviceTokenOf = (name: string, deviceId: string | null): boolean =>
   deviceId !== null && name === deviceTokenNameFor(deviceId);
 
-/**
- * The name of the credential an org admin gives an agent account (`orgs/agent-accounts.ts`), fenced
- * to the agent's memberships like its box's; a name taken may carry a suffix after it.
- */
 export const AGENT_TOKEN_NAME_PREFIX = 'agent:';
 
 export const agentTokenNameFor = (handle: string) => `${AGENT_TOKEN_NAME_PREFIX}${handle}`;

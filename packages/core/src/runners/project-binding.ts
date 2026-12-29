@@ -157,7 +157,6 @@ export async function bindDeviceRunner(input: {
       source: 'runner-bind',
       returning: ['id'],
     });
-    // the box's credential reaches the project it is now bound to, in the bind (ISS-2361)
     await refenceBoxCredentials(tx, input.device.id);
     if (row.deviceId) {
       await emitEvent(tx, 'runner.provisionRequested', {

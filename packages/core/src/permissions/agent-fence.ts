@@ -65,16 +65,10 @@ export async function agentCredentialFence(
   return fenceFor(ids);
 }
 
-/** What a box credential the agent holds reaches: its memberships and every project the box is bound to. */
 async function boxReach(members: readonly string[], deviceId: string, tx: Tx): Promise<string[]> {
   return [...members, ...(await permissionsPort('deviceProjectIds')(deviceId, tx))];
 }
 
-/**
- * The fence the box credential an agent holds must carry right now: the agent's memberships and
- * every project the box is bound to as a runner, so a project bound after pairing is reached by the
- * box's job panes (ISS-2361). Refuses where that is nothing.
- */
 export async function boxCredentialFence(
   agentUserId: string,
   deviceId: string,
@@ -85,13 +79,6 @@ export async function boxCredentialFence(
   return fenceFor(ids);
 }
 
-/**
- * Bring every live credential of an agent whose fence core derives in line with its memberships
- * and its boxes' bindings, under its fence lock, after one changed (ISS-2361): its box credential on
- * each box to {@link boxCredentialFence}, its org credential to its memberships. A fence that comes
- * to nothing reaches nothing; the token stands, and a later bind or membership widens it again. A
- * person's tokens are left as they are.
- */
 export async function refenceAgentCredentials(tx: Tx, userId: string): Promise<number> {
   await lockXact(tx, 'agentFence', userId);
   const members = await membershipProjectIds(userId, tx);
@@ -100,7 +87,6 @@ export async function refenceAgentCredentials(tx: Tx, userId: string): Promise<n
   );
 }
 
-/** Re-fence the box credential of the agent holding this box, after the box was bound or unbound. */
 export async function refenceBoxCredentials(tx: Tx, deviceId: string): Promise<number> {
   let moved = 0;
   for (const holder of await liveBoxCredentialHolders(tx, deviceId)) {

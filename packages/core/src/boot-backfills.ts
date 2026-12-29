@@ -136,7 +136,6 @@ export async function runOnceBackfills(): Promise<void> {
       { notes: staleNotes.length },
       'boot: carried notes past the owed bound were put to the owner in their projects technical threads',
     );
-  // ISS-2361: box credentials fenced at pairing reach the projects their box was bound to since, once
   const boxFence = await runBoxFenceBackfillOnce();
   if (boxFence) {
     for (const r of boxFence.refusals)

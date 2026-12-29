@@ -58,7 +58,6 @@ async function insertRunnerRow(input: NewRunner) {
       })
       .returning();
     if (!row) throw new Error('runners: insert returned no row');
-    // the box's credential reaches the project it is now bound to, in the bind (ISS-2361)
     await refenceBoxCredentials(tx, input.deviceId);
     return row;
   });

@@ -28,10 +28,7 @@ export async function issueDeviceCredential(args: {
   deviceId: string;
   /** The principal the box acts as — a person, or an agent (ISS-932). */
   holderUserId: string;
-  /**
-   * An agent holder fences the box to that agent's projects and the box's bindings, not to none
-   * (ISS-1093); a bind, an unbind or a membership change re-fences it after (ISS-2361).
-   */
+  /** An agent holder fences the box to its projects and the box's bindings (ISS-1093, ISS-2361). */
   holderIsAgent?: boolean;
   /** The epoch of whoever authorised the pairing: see `mintPat`. */
   grantEpoch?: number;

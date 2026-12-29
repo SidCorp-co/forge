@@ -1,11 +1,4 @@
-/**
- * ISS-2361: a box credential an agent holds was fenced to the agent's memberships at pairing only,
- * so a project bound to the box after it was refused PAT_PROJECT_OUTSIDE_FENCE in every job pane
- * (galewshot's first release, FB-819). The fence now follows the box's bindings and the holder's
- * memberships: a bind widens it in the bind's transaction, an unbind or a membership leaving
- * narrows it, a membership change re-fences it, and a one-off at boot re-fences credentials fenced
- * before a bind could. A person's box credential is never touched.
- */
+// ISS-2361 (FB-819): a box credential an agent holds follows its box's bindings and the agent's memberships.
 
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -45,7 +38,6 @@ beforeEach(async () => {
   ownerId = (await createTestUser({ verified: true })).id;
   orgId = await seedOrg(ownerId);
   agentId = (await createTestUser({ kind: 'agent' })).id;
-  // an org admin holds a role on every project of the org, so only the fence decides what it reaches
   await db.execute(
     sql`INSERT INTO organization_members (org_id, user_id, role) VALUES (${orgId}, ${agentId}, 'admin')`,
   );
@@ -62,7 +54,6 @@ beforeEach(async () => {
   });
 });
 
-/** What a job pane on the box hears asking for the project: its status, and the refusal code where refused. */
 async function paneCall(projectId: string, token = boxToken) {
   const res = await api(token, 'GET', `/api/projects/${projectId}/runners`);
   const code = (res.body.error as { code?: string } | undefined)?.code ?? res.body.code;
@@ -186,7 +177,6 @@ describe('a box credential follows the projects its box is bound to (ISS-2361)',
 describe('the one-off re-fences box credentials bound before the fix (ISS-2361 c4)', () => {
   it('a binding made before the fix is reached after the backfill, with no re-bind or re-login', async () => {
     await db.execute(sql`DELETE FROM backfill_markers WHERE key = 'box-credential-fence-from-bindings'`);
-    // a binding written as the old bind wrote it: the row alone, the credential left as minted
     await bindTestRunner(fresh, deviceId);
     expect(await paneCall(fresh)).toMatchObject({ status: 403, code: 'PAT_PROJECT_OUTSIDE_FENCE' });
 

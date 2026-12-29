@@ -3,8 +3,7 @@
  * are kernel-owned data (`modules.json`: permissions owns `projectMembers` and
  * `organizationMembers`), so the check in `can.ts` reads only its own tables and every module that
  * adds, changes or drops a membership calls these. Who may do so is the caller's `can()`; nothing
- * here decides it. An agent's credentials are re-fenced to the memberships it ends with, in the
- * same transaction (`agent-fence.ts:refenceAgentCredentials`).
+ * here decides it.
  */
 
 import type { ProjectPermission } from '@forge/contracts/permissions';
@@ -58,7 +57,6 @@ export async function addProjectMembers(
   return written;
 }
 
-/** An agent's credentials follow its memberships in the transaction that changed them (ISS-2361). */
 async function refenceMembers(tx: Tx, userIds: readonly string[]): Promise<void> {
   for (const userId of new Set(userIds)) await refenceAgentCredentials(tx, userId);
 }
