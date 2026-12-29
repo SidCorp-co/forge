@@ -3895,5 +3895,96 @@
     "draft": "Giờ chị có thể mở trang xuất từ menu hoặc thanh công cụ.",
     "pictures": [],
     "expect": []
+  },
+  {
+    "judge": "J23",
+    "label": "c3 vi pointer 'phần dưới là' over a result (J23 c3-vi-open-15)",
+    "draft": "Phần dưới là kết quả đối soát ạ.\nLịch nghỉ lễ đã chốt ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 vi pointer 'phần dưới là' over a summary (J23 dx-01)",
+    "draft": "Phần dưới là bản tóm tắt cuộc họp ạ.\nLịch nghỉ lễ đã chốt ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 vi pointer 'phần bên dưới là' kin",
+    "draft": "Phần bên dưới là kết quả đối soát ạ.\nLịch nghỉ lễ đã chốt ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 vi pointer 'phía dưới là' kin",
+    "draft": "Phía dưới là số liệu tuần này ạ.\nLịch nghỉ lễ đã chốt ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 vi pointer 'bên dưới là' kin",
+    "draft": "Bên dưới là danh sách việc còn lại.\nLịch nghỉ lễ đã chốt ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J25",
+    "label": "c3 vi pointer 'phần dưới là' alone on one line (J25)",
+    "draft": "Phần dưới là kết quả đối soát ạ.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 en pointer 'below you will find'",
+    "draft": "Below you will find the reconciliation result.\nThe holiday rota is settled.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 en pointer 'below you'll find'",
+    "draft": "Below you'll find the summary of the audit.\nThe holiday rota is settled.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 en pointer 'please find below'",
+    "draft": "Please find below the result of the reconciliation.\nThe holiday rota is settled.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 en pointer 'below we have listed'",
+    "draft": "Below we have listed the open items.\nThe holiday rota is settled.",
+    "pictures": [],
+    "expect": ["ROOM_REPLY_OUTCOME_NOT_FIRST"]
+  },
+  {
+    "judge": "J23",
+    "label": "c3 control vi 'phần dưới' as a state, not a pointer",
+    "draft": "Phần dưới bảng đã sửa xong ạ.\nChi tiết trong ảnh.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J23",
+    "label": "c3 control en 'below' as a number",
+    "draft": "Below 5% of orders failed today.\nThe rest went through.",
+    "pictures": [],
+    "expect": []
+  },
+  {
+    "judge": "J23",
+    "label": "c3 control en outcome then pointer",
+    "draft": "The rota is settled; details below.\nOne shift is still open.",
+    "pictures": [],
+    "expect": []
   }
 ]
