@@ -200,13 +200,18 @@ export const NO_ACTOR_HOLD: ReleaseHold = {
 };
 
 // Owed by the release path where it clears itself, or the agent where an ended run owes its abort
-// (ISS-961); every other refusal names a declaration or a fleet a person has to change.
+// (ISS-961) or a held head its shipped-in record; every other refusal names a declaration or a
+// fleet a person has to change.
 const AGENT_OWED: Readonly<Record<string, string>> = {
   BATCH_IN_FLIGHT: 'the release already in flight to finish',
   RELEASE_HELD_BY_ENDED_RUN: 'the abort of the ended release run named here',
   CLAIM_CONFLICT: 'the next sweep, after the claim another writer took is settled',
   RELEASE_GATE_CHECK_PENDING:
     "the project's declared gate check to finish; the next sweep reads it again",
+  RELEASE_HEAD_ALREADY_TAGGED:
+    'its agent to record the release already carrying its work, or to land the work it waits on',
+  RELEASE_HEAD_ALREADY_SHIPPED:
+    'its agent to record the release already carrying its work, or to land the work it waits on',
 };
 
 /**

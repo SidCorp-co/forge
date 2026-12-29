@@ -32,12 +32,17 @@ interface ScheduledCutOutcome {
   runId?: string;
 }
 
-const BLOCKERS: ReadonlySet<string> = new Set(RELEASE_BLOCKER_CODES);
+/** The blockers, and the head refusals a cut meets where production already holds its head (ISS-1616, ISS-1629). */
+const SWEEP_EXPECTED_REFUSALS: ReadonlySet<string> = new Set([
+  ...RELEASE_BLOCKER_CODES,
+  'RELEASE_HEAD_ALREADY_TAGGED',
+  'RELEASE_HEAD_ALREADY_SHIPPED',
+]);
 
-/** A refusal led by a release blocker skips the tick; any other failure fails it. */
+/** A refusal led by an expected code skips the tick, held by that code; any other failure fails it. */
 function blockerCodeOf(err: unknown): string | null {
   const head = err instanceof RefusalError ? err.refusals[0]?.code : undefined;
-  return head && BLOCKERS.has(head) ? head : null;
+  return head && SWEEP_EXPECTED_REFUSALS.has(head) ? head : null;
 }
 
 function reasonsOf(err: unknown): string[] {
