@@ -31,16 +31,18 @@ const BASE = 'b0'.repeat(20);
 const R1 = 'a1'.repeat(20);
 const R2 = 'a2'.repeat(20);
 const LATER = 'a939c3f0'.repeat(5);
-/** A landing on a branch off the base that none of the above descends from. */
+/** A landing on a branch off the base that none of the above descends from, and one above it. */
 const SIDE = 'c5'.repeat(20);
+const SIDE2 = 'c6'.repeat(20);
 
-/** What each commit holds, itself included: base <- R1 <- R2 <- LATER, and base <- SIDE. */
+/** What each commit holds, itself included: base <- R1 <- R2 <- LATER, and base <- SIDE <- SIDE2. */
 const HOLDS: Record<string, readonly string[]> = {
   [BASE]: [BASE],
   [R1]: [BASE, R1],
   [R2]: [BASE, R1, R2],
   [LATER]: [BASE, R1, R2, LATER],
   [SIDE]: [BASE, SIDE],
+  [SIDE2]: [BASE, SIDE, SIDE2],
 };
 
 const ancestry = vi.hoisted(() => ({ silent: null as string | null }));
@@ -215,7 +217,7 @@ const batchRuns = async () =>
     )
   )[0]?.n;
 
-describe('the cut refuses a roster leaving out a gate landing beneath its newest landing (ISS-2368)', () => {
+describe('the cut refuses a roster leaving out a gate landing beneath one of its landings (ISS-2368)', () => {
   it('refuses at the cut, before any run or claim, naming the left-out issue, its landing and the roster carrying it', async () => {
     const parent = await landed(R1, 30);
     const child = await landed(R2, 20);
@@ -231,6 +233,40 @@ describe('the cut refuses a roster leaving out a gate landing beneath its newest
     expect(await batchRuns()).toBe(1);
     expect((await fx.stored(child)).claim).toBeNull();
     expect((await fx.stored(parent)).claim).toBeNull();
+  });
+
+  it('refuses a roster leaving out the middle of three landings in a line whose top merge was recorded first', async () => {
+    const top = await landed(LATER, 30);
+    const middle = await landed(R2, 20);
+    const bottom = await landed(R1, 10);
+
+    const r = await call('POST', '/release-batches', { issueIds: [bottom, top] });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const refusal = JSON.stringify(r.body);
+    expect(refusal).toContain('RELEASE_CUT_LEAVES_OUT_LANDED');
+    expect(refusal).toContain(`${await keyOf(middle)} (landed at a2a2a2a)`);
+    expect(refusal).toContain(`${await keyOf(top)}'s landing (a939c3f)`);
+    expect(refusal).toContain(
+      `issueIds [${await keyOf(bottom)}, ${await keyOf(top)}, ${await keyOf(middle)}]`,
+    );
+    expect(await batchRuns()).toBe(1);
+  });
+
+  it('refuses a landing left out beneath a listed landing no other listed landing is under', async () => {
+    const sideParent = await landed(SIDE, 40);
+    const sideTop = await landed(SIDE2, 30);
+    const roster = [await landed(R1, 20), await landed(R2, 10)];
+
+    const r = await call('POST', '/release-batches', { issueIds: [...roster, sideTop] });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const refusal = JSON.stringify(r.body);
+    expect(refusal).toContain('RELEASE_CUT_LEAVES_OUT_LANDED');
+    expect(refusal).toContain(`${await keyOf(sideParent)} (landed at c5c5c5c)`);
+    expect(refusal).toContain(`${await keyOf(sideTop)}'s landing (c6c6c6c)`);
+    expect(refusal).not.toContain(`${await keyOf(roster[1] ?? '')}'s landing`);
+    expect(await batchRuns()).toBe(1);
   });
 
   it('cuts a roster naming every landing beneath its newest, with nothing left unchecked', async () => {
@@ -253,7 +289,7 @@ describe('the cut refuses a roster leaving out a gate landing beneath its newest
     expect(r.body.rangeUnchecked).toBeUndefined();
   });
 
-  it('answers that the range could not be checked where the newest roster landing names no commit', async () => {
+  it('answers that the range could not be checked where the only roster landing names no commit', async () => {
     await landed(R1, 30);
     const bare = await fx.insertIssue();
 

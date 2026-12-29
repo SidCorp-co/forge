@@ -1,0 +1,1 @@
+**A release cut is checked against its roster's topmost landing in the commit graph, not its last-recorded merge.** A landing left out beneath any listed top is refused at the cut, whatever order the merges were recorded in.
