@@ -54,10 +54,6 @@ async function chatMessageHeldInThread(
   return row ?? null;
 }
 
-/**
- * c53: where `answer` is no message of the thread, it still answers when each named message is a told wait on
- * the owner whose own record cites `answer` and Forge holds `answer` as a master's post, in any room or thread.
- */
 async function citedAskOutsideThread(
   named: readonly string[],
   answer: string,

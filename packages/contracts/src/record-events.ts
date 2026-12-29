@@ -127,12 +127,6 @@ export const DECISION_RECORD_FIELDS = [
 	"asked-at",
 ] as const;
 
-/**
- * The three named parts of an ask made outside the bound room that no chat or case message records
- * (ISS-2282 c52): who asked, where, and when. Given together on a decision they say its person was
- * asked, as the word of whoever wrote it; one given without the others is refused
- * `EVENT_ASK_INCOMPLETE`, naming each missing part.
- */
 export const ASK_RECORD_FIELDS = ["asked-by", "asked-where", "asked-at"] as const satisfies readonly (typeof DECISION_RECORD_FIELDS)[number][];
 
 /**

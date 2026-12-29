@@ -307,7 +307,6 @@ describe('c53 (FB-1762): an ask put to him outside his thread, by the master of 
         sql`SELECT r.rid FROM support_rooms r JOIN support_actions a ON a.room_id = r.id WHERE a.id = ${row}::uuid`,
       )
     )[0]?.rid ?? '';
-  // the owner's thread of a master-voiced room, as on forge-dev: the hand-over is owed to the project's master
   const voiced = (row: string) =>
     rows(
       sql`UPDATE support_actions SET output = COALESCE(output, '{}'::jsonb) || jsonb_build_object('voiced', jsonb_build_object('projects', jsonb_build_array(${w.projectId}::text))) WHERE id = ${row}::uuid`,
@@ -342,7 +341,6 @@ describe('c53 (FB-1762): an ask put to him outside his thread, by the master of 
     await surfaceOwnerWaits(new Date());
     const row = await handOver('Approve the SSO cut-over');
     if (!row) throw new Error('the wait was not surfaced');
-    // red before: only a post of this project in this thread counted, so no ask was on record
     expect(row.note).toContain('He was asked it already, outside this thread: at ');
     expect(row.note).toContain(`by message ${OTHER}`);
     expect(row.note).toContain('Do not ask him again');

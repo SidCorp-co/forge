@@ -29,10 +29,6 @@ export interface ReasonedDecision {
    * waits on the act it was recorded on, however long (ISS-1037). Null for no `until` or a date.
    */
   condition: string | null;
-  /**
-   * An ask made outside the bound room, recorded as its three named parts (ISS-2282 c52): the writer's
-   * word, never a message Forge saw. Absent unless all three are given.
-   */
   askedOutside?: { by: string; where: string; at: string };
 }
 

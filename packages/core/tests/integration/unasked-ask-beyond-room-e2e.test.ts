@@ -1,11 +1,5 @@
 /**
- * ISS-2282 c51 (FB-1721): an ask another seat made (another project's agent, or a person by direct
- * message) and a case message records reads as asked once the issue's decision cites that message as
- * `case <id> message <n>`, but only where the message exists in a case the issue's project has a seat
- * in. Planted with sid-sso ISS-41, whose decision cited case 853a8d5a message 3 and still alarmed.
- * c52 (FB-1751): an ask no case message records is recorded on the decision as its three named parts,
- * `asked-by`, `asked-where` and `asked-at`; a record missing one is refused naming it.
- *
+ * ISS-2282 c51, c52: an ask outside the bound room reads as asked once the decision cites its case message or names who asked, where and when.
  * @direct-test-of packages/core/src/issues/unasked-person-wait.ts
  * @direct-test-of packages/core/src/issues/case-ask-cited.ts
  * @direct-test-of packages/core/src/issues/record-events/write.ts
@@ -93,7 +87,6 @@ describe('c51: a decision citing the case message that records the ask', () => {
       short,
       `the owner was asked by direct message, case ${caseId.slice(0, 8)} message 3`,
     );
-    // red before: only a chat message id counted, so this alarmed the owner at 12 hours
     expect(await listed(seated, short)).toEqual([]);
     const full = await issueOf('seated');
     await decide(
@@ -152,7 +145,6 @@ describe('c52: an ask outside the bound room recorded with who, where and when',
     const parted = await issueOf('seated');
     const r = await record(parted, PARTS);
     expect(r.status, JSON.stringify(r.body)).toBe(201);
-    // red before: the decision's words alone were read, and it was listed at 12 hours
     expect(await listed(seated, parted)).toEqual([]);
     const words = await issueOf('seated');
     expect((await record(words, [])).status).toBe(201);

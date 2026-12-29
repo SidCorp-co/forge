@@ -1,6 +1,3 @@
-// ISS-2282 c53 (FB-1762): a question whose own record (its rounds, or a decision on its issue) cites a chat
-// message Forge holds as a master's post, of any project, in any room or thread, was asked at that post.
-
 import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
@@ -9,7 +6,7 @@ import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
 import type { QuestionAsked } from './open-facts.js';
 
-// support's tool name (`thread-answer.ts`), read here as written: support imports this module
+// support's tool name, read as written (ISS-2282 c53): support imports this module
 const MASTER_POST = 'master_post';
 
 export async function citedPostAsksOf(

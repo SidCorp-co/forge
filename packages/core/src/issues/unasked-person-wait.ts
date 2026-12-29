@@ -71,7 +71,6 @@ export function unaskedWaitOf(input: {
   now: Date;
   /** When the row entered its status: the hours it reports are read from here, the stage from the decision. */
   statusSince?: Date;
-  /** The decision cites a case message held in a case of the row's project (c51). */
   caseAskCited?: boolean;
 }): { who: string; hours: number; stage: 'master' | 'owner' } | null {
   const { latest, questions, people, now } = input;

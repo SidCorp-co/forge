@@ -63,7 +63,6 @@ async function assertAfterRelease(input: ScreenedRecordEventInput, executor: Tx)
   }
 }
 
-/** An ask recorded outside the bound room (ISS-2282 c52) gives who, where and when together, each named, or none. */
 function assertAskParts(input: ScreenedRecordEventInput): void {
   if (input.kind !== 'decision') return;
   const given = (key: string) => input.fields.some((f) => f.key === key && f.value.trim() !== '');

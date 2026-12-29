@@ -1,6 +1,5 @@
-// ISS-2282 c47: an ask of a wait is on record in the owner's thread where a master post there names its question
-// in `asks`, or the wait's record cites a master post there by its chat message id. c53 widens the citation: a
-// master post of any project in another room or thread is the ask too, shown by its time, room and id alone.
+// ISS-2282 c47, c53: an ask of a wait is a master post in the owner's thread naming its question in `asks`, or
+// any master's post, in any room or thread, the wait's record cites by its chat message id.
 
 import { questionDecisionId } from '@forge/contracts/needs-you-decisions';
 import { and, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
@@ -16,7 +15,6 @@ export interface OwnerAsked {
   at: string;
   messageId: string;
   replied: boolean;
-  /** The room of an ask made outside the owner's thread (c53); absent for one made in it. */
   elsewhere?: { rid: string };
 }
 
@@ -170,7 +168,6 @@ export async function ownerAskedOf(
   });
 }
 
-/** Whether `answer` is a master post the told wait's own record cites, so a settle naming it holds (c53). */
 export async function waitRecordCitesPost(
   wait: { id: string; ask: string },
   answer: string,

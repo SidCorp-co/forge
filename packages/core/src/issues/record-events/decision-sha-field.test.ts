@@ -29,7 +29,6 @@ const write = (fields: { key: string; value: string }[]) =>
 const OPEN_FIELDS = DECISION_RECORD_FIELDS.filter(
   (k) => k !== 'judged-after-release' && k !== 'until',
 );
-// an ask part is written with its two siblings (ISS-2282 c52)
 const fieldsWith = (key: string, value: string) =>
   (ASK_RECORD_FIELDS as readonly string[]).includes(key)
     ? ASK_RECORD_FIELDS.map((k) => ({ key: k, value: k === key ? value : 'x' }))
