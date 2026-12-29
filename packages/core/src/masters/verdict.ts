@@ -12,6 +12,13 @@ import { heldRuns, paneNeedsReplacing } from './pane-spent.js';
 import type { PassesQuiet } from './pass-read.js';
 import { retireBecause } from './retire-because.js';
 
+/** The digest of a verdict answered before the owed work was composed (`owed-cache.ts:pendingWork`). */
+export const PENDING_DIGEST = 'pending';
+
+// FB-1725: a count the composer has not answered yet is no evidence of work, so it neither places a pane nor nudges one.
+const composing = (facts: MasterJudged): boolean =>
+  facts.nudge.digest === PENDING_DIGEST && !facts.work.poolWaits;
+
 export interface OwedWait {
   on: string;
   act: string;
@@ -342,6 +349,7 @@ export function nudgeDue(facts: MasterJudged, passOpen: boolean): { due: boolean
       ? due(true, say('masters.verdict.nudgeLimitPassed'))
       : due(false, say('masters.verdict.nudgeLimitInside'));
   }
+  if (composing(facts)) return due(false, say('masters.verdict.nudgeComposing'));
   const quiet = quietHeld(facts);
   if (quiet?.reason === 'quiet_interval') return due(false, quiet.says);
   if (last.digest !== digest) {
@@ -365,6 +373,13 @@ function placeVerdict(facts: MasterJudged, model: MasterPassModel): MasterVerdic
       act: 'withhold',
       reason: 'nothing_owed',
       ...because(say('masters.verdict.nothingClaimable')),
+    };
+  }
+  if (composing(facts)) {
+    return {
+      act: 'withhold',
+      reason: 'owed_composing',
+      ...because(say('masters.verdict.owedComposing')),
     };
   }
   const quiet = quietHeld(facts);

@@ -233,6 +233,7 @@ export const MASTER_WITHHOLD_REASONS = [
 	"stood_down",
 	"no_terminal",
 	"nothing_owed",
+	"owed_composing",
 	"conversation_elsewhere",
 	"conversation_unaskable",
 	"project_archived",

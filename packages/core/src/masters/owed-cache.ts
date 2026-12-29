@@ -9,6 +9,7 @@ import type { OwedComposed } from './owed-compose.js';
 import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
 import { owedWrittenBetween } from './owed-written.js';
 import { mastersPorts } from './ports.js';
+import { PENDING_DIGEST } from './verdict.js';
 
 export const OWED_FRESH_MS = 30_000;
 export const OWED_STALE_MS = 15 * 60_000;
@@ -103,7 +104,7 @@ async function writtenSince(
   });
 }
 
-export const PENDING_DIGEST = 'pending';
+export { PENDING_DIGEST };
 
 export function pendingWork(projectId: string): MasterRead {
   const line = ` Core is still composing what this project owes you, so its count is not known yet: read it at \`forge-runner api projects/${projectId}/masters/owed\`.`;
@@ -180,9 +181,21 @@ export async function readMasterWorkForVerdict(
   });
   const composed = await Promise.race([pending, budget]);
   clearTimeout(timer);
-  return composed
-    ? workOf(composed.composed, projectId, lastDigest, whole)
-    : pendingWork(projectId);
+  if (composed) return workOf(composed.composed, projectId, lastDigest, whole);
+  // FB-1725: a keep past its window that no decision outdated is the last reading, and a count where pending has none
+  const last = kept.get(keyOf(deviceId, projectId));
+  if (
+    last &&
+    !(await writtenSince(deps.decidedBetween, projectId, last.from, deps.now() - OWED_FRESH_MS))
+  ) {
+    return workOf(
+      await asNow(deps, deviceId, projectId, last.composed),
+      projectId,
+      lastDigest,
+      whole,
+    );
+  }
+  return pendingWork(projectId);
 }
 
 export interface OwedKeptRead {

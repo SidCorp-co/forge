@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./carried.js', () => ({ withHandover: async (work: unknown) => work }));
 
 import type { MasterFacts } from '@forge/contracts/master-verdict';
+import { watchHolds } from './hold-watch.js';
 import type { Admissible, Owed } from './owed.js';
+import { pendingWork } from './owed-cache.js';
 import { judgedWorkOf, workOf } from './owed-compose.js';
 import { type FinishedPass, passesQuiet, quietOf, withInterval } from './pass-read.js';
 import { judged, masterVerdict } from './verdict.js';
@@ -36,9 +38,14 @@ async function sweep(
   owed: Partial<Owed>,
   passes: FinishedPass[],
   read: Record<string, readonly string[]>,
-  extra: { admissible?: Admissible[]; poolWaits?: boolean; pane?: 'absent' | 'alive' } = {},
+  extra: {
+    admissible?: Admissible[];
+    poolWaits?: boolean;
+    pane?: 'absent' | 'alive';
+    pending?: boolean;
+  } = {},
 ) {
-  const r = await workOf(
+  const composed = await workOf(
     {
       admissibleNow: extra.admissible ?? [],
       owedNow: { ...owedNone, ...owed },
@@ -50,6 +57,7 @@ async function sweep(
     null,
     false,
   );
+  const r = extra.pending ? pendingWork('p') : composed;
   const quiet = await passesQuiet(
     'p',
     { lines: r.lines, quiet: r.quietLines ?? new Set(), at: now },
@@ -71,7 +79,8 @@ async function sweep(
     nudge: { last: { digest: 'old', agoSeconds: 900 }, since: 'ran' },
   } as unknown as MasterFacts;
   const record = { runnerStatus: 'online', exclusive: false, passOpen: false, archivedAt: null };
-  const verdict = masterVerdict(judged(facts, judgedWorkOf(r, quiet)), record);
+  const judgedWork = judgedWorkOf(r, extra.pending ? undefined : quiet);
+  const verdict = masterVerdict(judged(facts, { ...judgedWork, digest: r.work.digest }), record);
   return { read: r, quiet, verdict };
 }
 
@@ -191,5 +200,52 @@ describe('ISS-2223 c2: three no-action passes in a row lengthen the interval, an
     const woken = await sweep(owed, passes, read);
     expect(woken.quiet.personWaits).toBe(true);
     expect(woken.verdict).toMatchObject({ act: 'place' });
+  });
+});
+
+describe('ISS-2343 c1: a board held whole on a condition Forge reads places and nudges no master until it lapses', () => {
+  const condition = 'question 583e9932 answered or variable SID_SSO_CLIENT_ID set';
+  const row = {
+    ...{ issueId: 'i21', issueKey: 'ISS-21', status: 'open', priority: 'high' },
+    ...{ relations: [], pullRequests: [], passedOver: false },
+  } as unknown as Admissible;
+  const standings = {
+    heldIssues: new Set(['i21']),
+    holds: new Map([
+      ['i21', { decision: 'Keep', why: 'waits on SSO', until: null, condition, by: null }],
+    ]),
+  };
+  const lineOf = (variable: 'set' | 'not set') => {
+    const watched = watchHolds(
+      standings,
+      [],
+      [
+        { what: 'question 583e9932', state: 'open', open: true },
+        { what: 'variable SID_SSO_CLIENT_ID', state: variable, open: variable === 'not set' },
+      ],
+    );
+    const hold = watched.holds.get('i21');
+    return [hold ? { ...row, hold } : row];
+  };
+
+  it('composed or still composing, the held board places no pane and nudges none', async () => {
+    const held = { admissible: lineOf('not set') };
+    expect((await sweep({}, [], {}, held)).verdict).toMatchObject({ reason: 'nothing_owed' });
+    const placing = await sweep({}, [], {}, { ...held, pending: true });
+    expect(placing.verdict).toMatchObject({ act: 'withhold', reason: 'owed_composing' });
+    const nudging = await sweep({}, [], {}, { ...held, pending: true, pane: 'alive' });
+    expect(nudging.verdict).toMatchObject({ act: 'keep', nudge: false });
+  });
+
+  it('the variable set lapses the hold and places one; pool work still places one while composing', async () => {
+    const lapsed = await sweep({}, [], {}, { admissible: lineOf('set') });
+    expect(lapsed.verdict).toMatchObject({ act: 'place' });
+    const pool = await sweep(
+      {},
+      [],
+      {},
+      { admissible: lineOf('not set'), pending: true, poolWaits: true },
+    );
+    expect(pool.verdict).toMatchObject({ act: 'place' });
   });
 });

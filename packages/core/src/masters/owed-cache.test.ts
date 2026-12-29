@@ -20,8 +20,14 @@ vi.mock('./owed-compose.js', () => ({
 }));
 vi.mock('../db/read-memo.js', () => ({ withReadMemo: (fn: () => unknown) => fn() }));
 
-const { OWED_FRESH_MS, PENDING_DIGEST, readMasterWorkForVerdict, readOwedKept, resetOwedCache } =
-  await import('./owed-cache.js');
+const {
+  OWED_FRESH_MS,
+  OWED_STALE_MS,
+  PENDING_DIGEST,
+  readMasterWorkForVerdict,
+  readOwedKept,
+  resetOwedCache,
+} = await import('./owed-cache.js');
 
 const composed = (n: number): OwedComposed =>
   ({
@@ -237,5 +243,34 @@ describe('the owed read answers from the keep under the verdict rule, with no la
     land(composed(3));
     expect((await read).composed.admissibleNow).toHaveLength(9);
     expect(compose).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ISS-2343 (FB-1725): a sweep past the keep's 15 minutes whose composer missed the budget answered pending, and pending placed a held board's master.
+describe('a keep past its window answers a composer that missed the budget (ISS-2343)', () => {
+  beforeEach(async () => {
+    resetOwedCache();
+    const { workOf } = await import('./owed-compose.js');
+    vi.mocked(workOf).mockImplementation(
+      async (c) => ({ work: { admissible: c.admissibleNow.length, digest: 'real' } }) as never,
+    );
+  });
+
+  it('serves the old keep where no decision came since, and pending where one did', async () => {
+    let clock = 1_000;
+    let decided = false;
+    const compose = vi
+      .fn()
+      .mockResolvedValueOnce(composed(0))
+      .mockImplementation(() => new Promise<OwedComposed>(() => {}));
+    const decidedBetween = vi.fn(async () => decided);
+    const deps = { compose, now: () => clock, budgetMs: 20, decidedBetween, ...current };
+    await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    clock += OWED_STALE_MS + 90_000;
+    const old = await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    expect(old.work).toMatchObject({ admissible: 0, digest: 'real' });
+    decided = true;
+    const after = await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    expect(after.work.digest).toBe(PENDING_DIGEST);
   });
 });

@@ -5,7 +5,9 @@
  * longer admissible and so no line of the brief named, and a message addressed to the old session that
  * it never applied. Both are read from the records here and named at the head of the new session's
  * brief, before the order for the pass. Nothing is written, nothing is counted as owed and no wake
- * moves: the line is a hand-over, not a new duty (VISION: kernel-hard-policy-soft).
+ * moves: the line is a hand-over, not a new duty (VISION: kernel-hard-policy-soft). An urgent issue
+ * its own decision holds on a condition Forge reads that has not happened is counted, never named:
+ * nothing is carried on while it stands, and the wake comes when it happens (ISS-2343).
  */
 
 import type { MasterWork } from '@forge/contracts/master-verdict';
@@ -13,9 +15,12 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { URGENT_PRIORITIES } from '../devices/index.js';
-import { activeIssuePrefix } from '../issues/index.js';
+import { activeIssuePrefix, reasonedDecisionsOn } from '../issues/index.js';
+import { heldByDecision } from '../lib/held-by-decision.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { agrees } from '../lib/plural.js';
+import { waitsOnEvent, watchEvents } from './hold-watch.js';
+import { type IssueHold, mastersPorts } from './ports.js';
 
 /** How many of each a brief names by itself; the rest are counted, never dropped in silence. */
 const NAMED = 5;
@@ -42,6 +47,8 @@ export interface CarriedMessage {
 
 export interface Carried {
   urgent: CarriedUrgent[];
+  /** The urgent issues under way left out: each held by its own decision on a condition Forge reads that has not happened. */
+  held: number;
   messages: CarriedMessage[];
 }
 
@@ -59,7 +66,9 @@ export async function readCarried(projectId: string, now: Date = new Date()): Pr
   );
   const [issues, inbox] = await Promise.all([
     db.execute(sql`
-      SELECT i.id, i.iss_seq, i.status, i.priority, i.updated_at
+      SELECT i.id, i.iss_seq, i.status, i.priority, i.updated_at,
+             (SELECT max(k.created_at) FROM kernel_transitions k
+               WHERE k.entity = 'issue' AND k.entity_id = i.id AND k.to_status = i.status) AS entered_at
         FROM issues i
        WHERE i.project_id = ${projectId}::uuid
          AND i.status IN ('in_progress', 'awaiting_release')
@@ -86,10 +95,16 @@ export async function readCarried(projectId: string, now: Date = new Date()): Pr
     status: string;
     priority: string;
     updated_at: Date | string;
+    entered_at: Date | string | null;
   }>(issues);
-  const prefix = issueRows.length > 0 ? await activeIssuePrefix(projectId) : null;
+  const [prefix, held] = await Promise.all([
+    issueRows.length > 0 ? activeIssuePrefix(projectId) : null,
+    heldOnEvents(projectId, issueRows, now),
+  ]);
+  const under = issueRows.filter((r) => !held.has(r.id));
   return {
-    urgent: issueRows.map((r) => ({
+    held: issueRows.length - under.length,
+    urgent: under.map((r) => ({
       issueId: r.id,
       key: formatIssueRef(prefix, r.iss_seq),
       status: r.status,
@@ -110,6 +125,46 @@ export async function readCarried(projectId: string, now: Date = new Date()): Pr
   };
 }
 
+const EVER = new Date(0);
+
+/**
+ * The issues whose newest decision, recorded since they entered their status, holds them on a condition
+ * naming what Forge reads (`hold-watch.ts:watchEvents`) none of which has happened yet. A dated hold, or
+ * one Forge cannot read, is still carried: no wake comes for it by itself.
+ */
+async function heldOnEvents(
+  projectId: string,
+  rows: readonly { id: string; entered_at: Date | string | null }[],
+  now: Date,
+): Promise<Set<string>> {
+  if (rows.length === 0) return new Set();
+  const newest = new Map<string, Awaited<ReturnType<typeof reasonedDecisionsOn>>[number]>();
+  for (const d of await reasonedDecisionsOn(rows.map((r) => r.id))) {
+    if (!newest.has(d.issueId)) newest.set(d.issueId, d);
+  }
+  const holds = new Map<string, IssueHold>();
+  for (const r of rows) {
+    const d = newest.get(r.id);
+    const since = r.entered_at ? new Date(r.entered_at) : EVER;
+    if (!d?.condition || d.until || !heldByDecision(d, since, now)) continue;
+    holds.set(r.id, {
+      decision: d.decision,
+      why: d.why,
+      until: null,
+      condition: d.condition,
+      by: null,
+    });
+  }
+  if (holds.size === 0) return new Set();
+  const watched = await watchEvents(mastersPorts(), projectId, {
+    heldIssues: new Set(holds.keys()),
+    holds,
+  });
+  return new Set(
+    [...watched.heldIssues].filter((id) => waitsOnEvent({ hold: watched.holds.get(id) })),
+  );
+}
+
 const clip = (s: string) => (s.length > BODY_MAX ? `${s.slice(0, BODY_MAX)}…` : s);
 
 /**
@@ -124,6 +179,9 @@ export function carriedLine(c: Carried): string {
       .map((u) => `${u.key} ${u.issueId} (${u.priority}, ${u.status}, moved ${u.since})`);
     const more = c.urgent.length > NAMED ? `, and ${c.urgent.length - NAMED} more` : '';
     line += ` FIRST, before anything else below: ${c.urgent.length} urgent issue${agrees(c.urgent.length, ' is', 's are')} already under way from the session before you (${named.join('; ')}${more}). Read each one's comments and latest decision (\`forge-runner api issues/<id>/comments\`, \`forge-runner api issues/<id>/events\`) and carry ${agrees(c.urgent.length, 'it', 'them')} on, or record why you do not, before you take other work.`;
+  }
+  if (c.held > 0) {
+    line += ` ${c.held} ${c.urgent.length > 0 ? 'more ' : ''}urgent issue${agrees(c.held, ' is', 's are')} under way but held, not listed: ${agrees(c.held, 'its', "each one's")} own decision waits on what Forge reads, and you are woken when that happens.`;
   }
   if (c.messages.length > 0) {
     const said = c.messages.slice(-NAMED).map((m) => `[${m.at}] ${JSON.stringify(clip(m.body))}`);

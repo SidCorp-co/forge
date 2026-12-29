@@ -149,7 +149,7 @@ async function readWatched(ports: Reads, projectId: string, holds: ReadonlyMap<s
   ]);
   return { releases: releases ?? [], events: happened ?? [] };
 }
-async function watchEvents<S extends Held>(ports: Reads, projectId: string, standings: S) {
+export async function watchEvents<S extends Held>(ports: Reads, projectId: string, standings: S) {
   const read = await readWatched(ports, projectId, standings.holds);
   return read ? watchHolds(standings, read.releases, read.events) : standings;
 }

@@ -3245,6 +3245,12 @@ export const SAID = {
 	"masters.verdict.nothingClaimable": {
 		en: "it has nothing claimable and no pane of its own running",
 	},
+	"masters.verdict.owedComposing": {
+		en: "what it owes is still composing, and no count is evidence of work: the next sweep reads it",
+	},
+	"masters.verdict.nudgeComposing": {
+		en: "what it owes is still composing: the next sweep reads it",
+	},
 	"masters.verdict.conversationElsewhere": {
 		en: "its pane exited: a background process still runs its conversation",
 	},
