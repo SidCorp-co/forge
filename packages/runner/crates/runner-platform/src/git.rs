@@ -15,24 +15,33 @@ pub async fn git(dir: &Path, args: &[&str]) -> Option<Output> {
         GIT_READ_WITHIN,
     )
     .await
+    .ok()?
     .ok()
 }
+
+/// A child that outran the bound [`output_bounded`] gave it, and was killed with its group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Outran;
 
 /// Run `cmd` for `within` at most, answering its output. The child leads a process group of its
 /// own, and a child that outruns the bound is killed WITH its group and reaped: `kill_on_drop`
 /// alone ends git and leaves the credential helper git started (`forge-runner git-credential`,
 /// `glab`) running for days, every one of them standing in the runner's service cgroup (ISS-2257).
-/// The kill is said.
+/// The kill is said. The answer has the shape of `tokio::time::timeout(within, cmd.output())`, so a
+/// caller tells the bound from a spawn failure as before.
 pub async fn output_bounded(
     cmd: &mut Command,
     within: std::time::Duration,
-) -> std::io::Result<Output> {
+) -> Result<std::io::Result<Output>, Outran> {
     #[cfg(unix)]
     cmd.process_group(0);
     cmd.stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let child = cmd.spawn()?;
+    let child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => return Ok(Err(e)),
+    };
     let pid = child.id();
     match tokio::time::timeout(within, child.wait_with_output()).await {
         Ok(out) => {
@@ -41,7 +50,7 @@ pub async fn output_bounded(
             if let Some(pid) = pid {
                 kill_group(pid);
             }
-            out
+            Ok(out)
         }
         Err(_) => {
             #[cfg(unix)]
@@ -51,10 +60,7 @@ pub async fn output_bounded(
             tracing::warn!(
                 "[git] a child outran its {within:?} bound and was killed with its group (pid {pid:?})"
             );
-            Err(std::io::Error::new(
-                std::io::ErrorKind::TimedOut,
-                format!("did not end within {within:?}"),
-            ))
+            Err(Outran)
         }
     }
 }
@@ -69,8 +75,9 @@ fn kill_group(pid: u32) {
 /// Make `cmd`, a git child, one that can never wait on a person: stdin closed,
 /// no terminal prompt, no askpass program (an empty `GIT_ASKPASS` also stops
 /// git falling back to `SSH_ASKPASS`), Git Credential Manager told not to open
-/// a dialog, and the child killed when its caller's future is dropped, so a
-/// timeout around it leaves no git behind. A credential git needs and has not
+/// a dialog, and the child killed when its caller's future is dropped. A timeout
+/// around it still leaves the credential helper git started: bound a call that
+/// reaches a remote with [`output_bounded`]. A credential git needs and has not
 /// got is then a refusal it prints at once, never a prompt nobody answers.
 pub fn non_interactive(cmd: &mut Command) -> &mut Command {
     cmd.stdin(Stdio::null())
@@ -120,22 +127,18 @@ pub fn strip_userinfo(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::strip_userinfo;
-
     #[cfg(unix)]
-    #[tokio::test]
-    async fn a_helper_that_never_exits_is_killed_with_its_group() {
-        let dir = std::env::temp_dir().join(format!("forge-credkill-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let pidfile = dir.join("helper.pid");
-        // `git` stands in as sh: it starts a helper that outlives it, and waits on it for ever
-        let mut cmd = tokio::process::Command::new("sh");
-        cmd.arg("-c")
-            .arg(format!("sleep 300 & echo $! > {}; wait", pidfile.display()));
-        let err = super::output_bounded(&mut cmd, std::time::Duration::from_millis(600))
+    use super::{Command, Path};
+
+    /// `cmd`, bounded, outruns its bound, and the helper whose pid `cmd` wrote to `pidfile` is
+    /// gone with it.
+    #[cfg(unix)]
+    async fn assert_helper_killed_with(cmd: &mut tokio::process::Command, pidfile: &Path) {
+        let err = super::output_bounded(cmd, std::time::Duration::from_millis(600))
             .await
             .unwrap_err();
-        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
-        let helper: i32 = std::fs::read_to_string(&pidfile)
+        assert_eq!(err, super::Outran);
+        let helper: i32 = std::fs::read_to_string(pidfile)
             .unwrap()
             .trim()
             .parse()
@@ -143,7 +146,7 @@ mod tests {
         let mut gone = false;
         for _ in 0..50 {
             // a killed child is a zombie until its parent reaps it: the group's init does
-            gone = !std::path::Path::new(&format!("/proc/{helper}/cmdline")).exists()
+            gone = !Path::new(&format!("/proc/{helper}/cmdline")).exists()
                 || std::fs::read_to_string(format!("/proc/{helper}/stat"))
                     .map_or(true, |s| s.contains(") Z "));
             if gone {
@@ -151,8 +154,44 @@ mod tests {
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
-        let _ = std::fs::remove_dir_all(&dir);
         assert!(gone, "the helper {helper} outlived its caller's bound");
+    }
+
+    #[cfg(unix)]
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("forge-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_helper_that_never_exits_is_killed_with_its_group() {
+        let dir = scratch("credkill");
+        let pidfile = dir.join("helper.pid");
+        // `git` stands in as sh: it starts a helper that outlives it, and waits on it for ever
+        let mut cmd = tokio::process::Command::new("sh");
+        cmd.arg("-c")
+            .arg(format!("sleep 300 & echo $! > {}; wait", pidfile.display()));
+        assert_helper_killed_with(&mut cmd, &pidfile).await;
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_git_call_to_a_remote_that_never_answers_leaves_no_helper() {
+        let dir = scratch("remotekill");
+        let pidfile = dir.join("helper.pid");
+        // the transport git starts for the remote never answers, as a stuck credential helper does
+        let ssh = format!("sh -c 'sleep 300 & echo $! > {}; wait'", pidfile.display());
+        let mut cmd = Command::new("git");
+        super::non_interactive(
+            cmd.args(["-c", &format!("core.sshCommand={ssh}")])
+                .args(["ls-remote", "ssh://forge.invalid/repo.git"])
+                .current_dir(&dir),
+        );
+        assert_helper_killed_with(&mut cmd, &pidfile).await;
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

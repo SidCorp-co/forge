@@ -542,7 +542,7 @@ async fn provision_git(
         cmd.arg("-C").arg(d);
     }
     runner_platform::git::non_interactive(cmd.args(git_cfg).args(args));
-    let out = match tokio::time::timeout(GIT_BUDGET, cmd.output()).await {
+    let out = match runner_platform::git::output_bounded(&mut cmd, GIT_BUDGET).await {
         Err(_) => {
             return Err(format!(
                 "git {shown} did not finish within {} minutes and was stopped — the remote is unreachable or asked for a credential this box cannot give without a prompt",

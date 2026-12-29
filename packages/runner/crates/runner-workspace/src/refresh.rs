@@ -208,8 +208,7 @@ pub async fn refresh(repo_path: &Path, base_branch: Option<&str>) -> WorkspaceGi
             .arg(repo_path)
             .args(["fetch", "origin", &base]),
     );
-    let fetch = fetch.output();
-    match tokio::time::timeout(FETCH_TIMEOUT, fetch).await {
+    match runner_platform::git::output_bounded(&mut fetch, FETCH_TIMEOUT).await {
         Err(_) => {
             state.detail = Some(format!(
                 "fetch timed out after {}s",

@@ -121,7 +121,7 @@ async fn fetch(repo: &Path, origin: &str) -> Result<(), String> {
     runner_platform::git::non_interactive(
         cmd.arg("-C").arg(repo).args(["fetch", "--quiet", "origin"]),
     );
-    match tokio::time::timeout(FETCH_TIMEOUT, cmd.output()).await {
+    match runner_platform::git::output_bounded(&mut cmd, FETCH_TIMEOUT).await {
         Err(_) => Err(format!(
             "`git fetch origin` in {} ({origin}) did not finish within {}s",
             repo.display(),

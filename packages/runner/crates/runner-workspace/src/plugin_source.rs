@@ -221,7 +221,7 @@ async fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut cmd = tokio::process::Command::new("git");
     cmd.arg("-C").arg(dir).args(args);
     runner_platform::git::non_interactive(&mut cmd);
-    let out = tokio::time::timeout(GIT_TIMEOUT, cmd.output())
+    let out = runner_platform::git::output_bounded(&mut cmd, GIT_TIMEOUT)
         .await
         .map_err(|_| format!("git {} timed out", args.join(" ")))?
         .map_err(|e| format!("git {}: {e}", args.join(" ")))?;

@@ -47,9 +47,11 @@ impl std::fmt::Display for Publication {
 }
 
 pub async fn publication_of(worktree: &Path, cred: &RepoCred) -> Publication {
-    let fetched = tokio::time::timeout(
+    let fetched = git_over_network(
+        worktree,
+        &["fetch", "--prune", "--quiet", "--all"],
+        cred,
         FETCH_BUDGET,
-        git_over_network(worktree, &["fetch", "--prune", "--quiet", "--all"], cred),
     );
     match fetched.await {
         Ok(Some(out)) if out.status.success() => {}
@@ -276,16 +278,19 @@ pub async fn keep_at(worktree: &Path, run_id: &str) -> std::result::Result<Strin
 }
 
 /// A git call that reaches a remote, and therefore names the credential it
-/// offers rather than taking whatever the child resolves.
+/// offers rather than taking whatever the child resolves; `None` where it could not be spawned.
 async fn git_over_network(
     dir: &Path,
     args: &[&str],
     cred: &RepoCred,
-) -> Option<std::process::Output> {
+    within: Duration,
+) -> Result<Option<std::process::Output>, runner_platform::git::Outran> {
     let mut cmd = Command::new("git");
     runner_platform::git::non_interactive(cmd.args(args).current_dir(dir));
     cred.apply(&mut cmd);
-    cmd.output().await.ok()
+    Ok(runner_platform::git::output_bounded(&mut cmd, within)
+        .await?
+        .ok())
 }
 
 fn stdout_trim(out: &std::process::Output) -> String {
@@ -412,7 +417,7 @@ async fn fetch_base(worktree: &Path, base: &str) -> Result<(), String> {
     let refspec = format!("+refs/heads/{branch}:refs/remotes/{remote}/{branch}");
     let cred = RepoCred::of(worktree).await;
     let args = ["fetch", "--quiet", "--no-tags", &remote, &refspec];
-    let fetched = tokio::time::timeout(BASE_FETCH_BUDGET, git_over_network(worktree, &args, &cred));
+    let fetched = git_over_network(worktree, &args, &cred, BASE_FETCH_BUDGET);
     match fetched.await {
         Ok(Some(out)) if out.status.success() => Ok(()),
         Ok(Some(out)) => Err(format!(

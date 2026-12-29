@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use crate::chat_checkout::{branch_refusal, git};
+use crate::chat_checkout::{branch_refusal, git, git_remote};
 
 /// What core asked this box to build.
 pub struct BuildRequest<'a> {
@@ -84,7 +84,7 @@ pub async fn push(req: &BuildRequest<'_>) -> Result<Built, String> {
                 .into(),
         );
     };
-    git(wc, &["fetch", "origin", req.base]).await?;
+    git_remote(wc, &["fetch", "origin", req.base]).await?;
     on_branch(wc, req.base, req.branch).await?;
     git(wc, &["add", "-A"]).await?;
     let staged = git(wc, &["diff", "--cached", "--name-only"]).await?;
@@ -112,7 +112,7 @@ pub async fn push(req: &BuildRequest<'_>) -> Result<Built, String> {
         }
     }
     let refspec = format!("refs/heads/{0}:refs/heads/{0}", req.branch);
-    git(wc, &["push", "origin", &refspec]).await?;
+    git_remote(wc, &["push", "origin", &refspec]).await?;
     let sha = git(wc, &["rev-parse", "HEAD"]).await?;
     let files = git(
         wc,

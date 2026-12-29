@@ -355,7 +355,7 @@ async fn git(dir: Option<&Path>, args: &[&str]) -> Result<String, String> {
         cmd.arg("-C").arg(d);
     }
     runner_platform::git::non_interactive(cmd.args(args));
-    let out = tokio::time::timeout(COMMAND_TIMEOUT, cmd.output())
+    let out = runner_platform::git::output_bounded(&mut cmd, COMMAND_TIMEOUT)
         .await
         .map_err(|_| format!("git {} timed out", args.join(" ")))?
         .map_err(|e| e.to_string())?;

@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use runner_platform::git::non_interactive;
+use runner_platform::git::{non_interactive, output_bounded, GIT_READ_WITHIN};
 use tokio::process::Command;
 
 use serde::Deserialize;
@@ -327,12 +327,14 @@ pub(crate) async fn ensure_working_copy(
             )
         })?;
     }
-    git(repo, &["fetch", "origin", base]).await.map_err(|e| {
-        format!(
-            "{TAG} origin/{base} could not be fetched into {}: {e}",
-            repo.display()
-        )
-    })?;
+    git_remote(repo, &["fetch", "origin", base])
+        .await
+        .map_err(|e| {
+            format!(
+                "{TAG} origin/{base} could not be fetched into {}: {e}",
+                repo.display()
+            )
+        })?;
     let remote = format!("origin/{base}");
     let at = path.to_string_lossy().into_owned();
     git(repo, &["worktree", "add", "--detach", &at, &remote])
@@ -369,12 +371,14 @@ pub(crate) async fn ensure_own_clone(
             )
         })?;
     }
-    git(repo, &["fetch", "origin", base]).await.map_err(|e| {
-        format!(
-            "{TAG} origin/{base} could not be fetched into {}: {e}",
-            repo.display()
-        )
-    })?;
+    git_remote(repo, &["fetch", "origin", base])
+        .await
+        .map_err(|e| {
+            format!(
+                "{TAG} origin/{base} could not be fetched into {}: {e}",
+                repo.display()
+            )
+        })?;
     // as configured, not as `url.*.insteadOf` rewrites it: the clone is told the URL the checkout
     // names, so a relayed https origin keeps the host its credential helper is scoped to
     let origin = git(repo, &["config", "--get", "remote.origin.url"])
@@ -434,12 +438,36 @@ fn carry_credential_helper(clone: &Path, origin: &str) -> Result<(), String> {
 
 /// Run git in `dir`, non-interactively; the trimmed stdout, or the stderr of a failure.
 pub(crate) async fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let mut cmd = Command::new("git");
-    non_interactive(cmd.arg("-C").arg(dir).args(args));
-    let out = cmd
+    let out = git_cmd(dir, args)
         .output()
         .await
         .map_err(|e| format!("git could not run: {e}"))?;
+    said(args, out)
+}
+
+/// [`git`] for a call that reaches a remote: it and the credential helper it started are killed
+/// once it outruns [`GIT_READ_WITHIN`].
+pub(crate) async fn git_remote(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let out = output_bounded(&mut git_cmd(dir, args), GIT_READ_WITHIN)
+        .await
+        .map_err(|_| {
+            format!(
+                "git {} did not finish within {}s",
+                args.first().copied().unwrap_or(""),
+                GIT_READ_WITHIN.as_secs()
+            )
+        })?
+        .map_err(|e| format!("git could not run: {e}"))?;
+    said(args, out)
+}
+
+fn git_cmd(dir: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new("git");
+    non_interactive(cmd.arg("-C").arg(dir).args(args));
+    cmd
+}
+
+fn said(args: &[&str], out: std::process::Output) -> Result<String, String> {
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
     } else {

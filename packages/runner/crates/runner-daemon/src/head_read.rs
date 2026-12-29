@@ -182,7 +182,7 @@ pub(crate) async fn read_head(repo: &Path, branch: &str) -> Result<(String, Stri
         "--",
         &wanted,
     ]));
-    let out = match tokio::time::timeout(LS_REMOTE_TIMEOUT, ls.output()).await {
+    let out = match runner_platform::git::output_bounded(&mut ls, LS_REMOTE_TIMEOUT).await {
         Err(_) => {
             return Err(format!(
                 "`git ls-remote origin` in {} ({origin}) did not answer within {}s",
