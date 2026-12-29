@@ -214,8 +214,9 @@ export async function sharedFor(
   /** Whether to read what a project's own release page says beyond the cheap facts: the head a draft's cut would carry and the promotions merged (ISS-1645, ISS-1731); the cross-project reads skip it. */
   withHeld = false,
   /** The issues and runs whose facts are read, where reads of other parts weigh more than these: the same ids, so each fact is one statement (ISS-2304). */
-  roster: ReleaseRoster = rosterOfParts(parts, attemptRunIds),
+  roster: ReleaseRoster | Promise<ReleaseRoster> = rosterOfParts(parts, attemptRunIds),
 ): Promise<Shared> {
+  const rosterRead = Promise.resolve(roster);
   const [
     facts,
     approvers,
@@ -229,12 +230,12 @@ export async function sharedFor(
     sites,
     held,
   ] = await Promise.all([
-    loadReleaseFacts(projectId, roster.issueIds, roster.runIds),
+    rosterRead.then((r) => loadReleaseFacts(projectId, r.issueIds, r.runIds)),
     releaseDecidersOf(projectId),
     holderNames('project.admin', projectId),
     readContentLanguage(projectId),
     resolveReleaseChannels(projectId),
-    readChangeRequestLinks(projectId, roster.issueIds),
+    rosterRead.then((r) => readChangeRequestLinks(projectId, r.issueIds)),
     changeRequestStates(parts.flatMap((p) => (p.mergeSteps ?? []).map((s) => s.pullRequestId))),
     readProjectDocument(projectId),
     deploysFromOf(projectId),

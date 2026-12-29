@@ -77,9 +77,9 @@ export async function listReleasesInPlay(
   projectId: string,
   viewer: ViewerFacts | null,
 ): Promise<Pick<ReleaseListResponse, 'releases'>> {
-  const held = await heldRosters(projectId);
+  const held = await heldChoice(projectId, 'inPlay');
   const { releases } = held
-    ? await summariseListed(projectId, viewer, held.inPlay, false, held.roster)
+    ? await summariseListed(projectId, viewer, held.chosen, false, held.roster)
     : await summariseChosen(projectId, viewer, inPlayOf);
   return { releases };
 }
@@ -156,9 +156,10 @@ const attemptsOfChosen = ({ parts, groupOf }: Chosen): string[] =>
  * one statement where the two parts each sent their own (ISS-2304).
  */
 interface OwedRosters {
-  inPlay: Chosen;
-  judged: Chosen;
-  roster: ReleaseRoster;
+  inPlay: Promise<Chosen>;
+  judged: Promise<Chosen>;
+  /** Awaited by the facts alone, so what a part reads beside them is never asked a step later. */
+  roster: Promise<ReleaseRoster>;
 }
 
 const owedRostersKey = (projectId: string) => `owedReleaseRosters:${projectId}`;
@@ -169,30 +170,29 @@ export async function offerOwedReleaseRosters(
   now: Date = new Date(),
 ): Promise<void> {
   if (!inReadMemo()) return;
-  const offered = offerRead<OwedRosters>(owedRostersKey(projectId), async () => {
-    const [inPlay, judged] = await Promise.all([
-      chooseListed(projectId, inPlayOf),
-      chooseWentOut(projectId, (out) => judgedOf(out, now)),
-    ]);
-    const both = [
-      rosterOfParts(inPlay.parts, attemptsOfChosen(inPlay)),
-      rosterOfParts(judged.parts, attemptsOfChosen(judged)),
-    ];
+  const inPlay = chooseListed(projectId, inPlayOf);
+  const judged = chooseWentOut(projectId, (out) => judgedOf(out, now));
+  const roster = Promise.all([inPlay, judged]).then((chosen) => {
+    const both = chosen.map((c) => rosterOfParts(c.parts, attemptsOfChosen(c)));
     return {
-      inPlay,
-      judged,
-      roster: {
-        issueIds: [...new Set(both.flatMap((r) => r.issueIds))],
-        runIds: [...new Set(both.flatMap((r) => r.runIds))],
-      },
+      issueIds: [...new Set(both.flatMap((r) => r.issueIds))],
+      runIds: [...new Set(both.flatMap((r) => r.runIds))],
     };
   });
-  // a reader reads alone where it failed, and throws its own failure there
-  await offered.catch(() => undefined);
+  await offerRead<OwedRosters>(owedRostersKey(projectId), async () => ({ inPlay, judged, roster }));
+  // a reader reads alone where its choice failed, and throws its own failure there
+  await roster.catch(() => undefined);
 }
 
-const heldRosters = async (projectId: string): Promise<OwedRosters | undefined> =>
-  heldRead<OwedRosters>(owedRostersKey(projectId))?.catch(() => undefined);
+/** The held choice, or none where this read offered none or it failed. */
+async function heldChoice(
+  projectId: string,
+  which: 'inPlay' | 'judged',
+): Promise<{ chosen: Chosen; roster: Promise<ReleaseRoster> } | undefined> {
+  const held = await heldRead<OwedRosters>(owedRostersKey(projectId));
+  const chosen = await held?.[which].catch(() => undefined);
+  return held && chosen ? { chosen, roster: held.roster } : undefined;
+}
 
 /**
  * The releases `choose` picks, summarised: every release is placed, and only the chosen are weighed,
@@ -213,7 +213,7 @@ async function summariseListed(
   viewer: ViewerFacts | null,
   { parts, groupOf, current, required, draft }: Chosen,
   withHeld: boolean,
-  roster?: ReleaseRoster,
+  roster?: Promise<ReleaseRoster>,
 ): Promise<{ releases: ReleaseSummary[]; current: string | null; required: boolean }> {
   // what the attempts name is asked beside the facts, and the cuts filled once those name the cutters
   const cuts = readCuts(projectId, parts, groupOf);
@@ -254,7 +254,7 @@ async function summariseOut(
   projectId: string,
   viewer: ViewerFacts | null,
   chosen: Chosen,
-  roster?: ReleaseRoster,
+  roster?: Promise<ReleaseRoster>,
 ): Promise<{ releases: ReleaseSummary[]; current: string | null; parts: Part[] }> {
   const { parts, groupOf, current, required } = chosen;
   const shared = await sharedFor(
@@ -314,9 +314,9 @@ export async function shippedForJudging(
   projectId: string,
   now: Date = new Date(),
 ): Promise<ShippedForJudging[]> {
-  const held = await heldRosters(projectId);
+  const held = await heldChoice(projectId, 'judged');
   const { releases, parts } = held
-    ? await summariseOut(projectId, null, held.judged, held.roster)
+    ? await summariseOut(projectId, null, held.chosen, held.roster)
     : await summariseWentOut(projectId, null, (out) => judgedOf(out, now));
   const judged = await rosterJudgedAt(
     projectId,
