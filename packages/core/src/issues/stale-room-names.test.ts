@@ -102,7 +102,11 @@ describe('a dated decision naming the owner by his handle holds its issue (c110,
 
   it('reads the handle, the short name and the name without accents as that person', () => {
     expect(owner).toEqual(expect.arrayContaining(['chuongld', 'Chuong', 'Le Duc Chuong']));
-    for (const why of ['waits on chuongld for the push', 'waits on Chuong to confirm', 'Chuong must sign'])
+    for (const why of [
+      'waits on chuongld for the push',
+      'waits on Chuong to confirm',
+      'Chuong must sign',
+    ])
       expect([why, namesWhatItWaitsOn({ condition: null, decision: null, why }, owner)]).toEqual([
         why,
         true,
@@ -117,7 +121,11 @@ describe('a dated decision naming the owner by his handle holds its issue (c110,
   });
 
   it('still lists a decision that names nobody, however the owner is named', () => {
-    const nobody = { ...iss2337, decision: 'Waits on no person: read on the next release.', why: 'Only a release shows it' };
+    const nobody = {
+      ...iss2337,
+      decision: 'Waits on no person: read on the next release.',
+      why: 'Only a release shows it',
+    };
     expect(namesWhatItWaitsOn(nobody, owner)).toBe(false);
   });
 });
