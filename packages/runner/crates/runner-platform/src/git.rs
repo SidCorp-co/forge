@@ -27,8 +27,7 @@ pub struct Outran;
 /// own, and a child that outruns the bound is killed WITH its group and reaped: `kill_on_drop`
 /// alone ends git and leaves the credential helper git started (`forge-runner git-credential`,
 /// `glab`) running for days, every one of them standing in the runner's service cgroup (ISS-2257).
-/// The kill is said. The answer has the shape of `tokio::time::timeout(within, cmd.output())`, so a
-/// caller tells the bound from a spawn failure as before.
+/// The kill is said; the answer has the shape of `tokio::time::timeout(within, cmd.output())`.
 pub async fn output_bounded(
     cmd: &mut Command,
     within: std::time::Duration,
@@ -130,8 +129,6 @@ mod tests {
     #[cfg(unix)]
     use super::{Command, Path};
 
-    /// `cmd`, bounded, outruns its bound, and the helper whose pid `cmd` wrote to `pidfile` is
-    /// gone with it.
     #[cfg(unix)]
     async fn assert_helper_killed_with(cmd: &mut tokio::process::Command, pidfile: &Path) {
         let err = super::output_bounded(cmd, std::time::Duration::from_millis(600))
@@ -182,7 +179,6 @@ mod tests {
     async fn a_git_call_to_a_remote_that_never_answers_leaves_no_helper() {
         let dir = scratch("remotekill");
         let pidfile = dir.join("helper.pid");
-        // the transport git starts for the remote never answers, as a stuck credential helper does
         let ssh = format!("sh -c 'sleep 300 & echo $! > {}; wait'", pidfile.display());
         let mut cmd = Command::new("git");
         super::non_interactive(

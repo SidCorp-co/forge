@@ -445,8 +445,6 @@ pub(crate) async fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
     said(args, out)
 }
 
-/// [`git`] for a call that reaches a remote: it and the credential helper it started are killed
-/// once it outruns [`GIT_READ_WITHIN`].
 pub(crate) async fn git_remote(dir: &Path, args: &[&str]) -> Result<String, String> {
     let out = output_bounded(&mut git_cmd(dir, args), GIT_READ_WITHIN)
         .await

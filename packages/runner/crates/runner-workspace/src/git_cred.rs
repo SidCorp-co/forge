@@ -3,6 +3,9 @@
 
 use runner_platform::error::Result;
 
+#[cfg(test)]
+pub(crate) static TEST_ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Host of an `https://` git URL, which is the scope a credential config entry
 /// takes. `None` for any other transport.
 pub fn https_host(url: &str) -> Option<String> {
@@ -296,7 +299,7 @@ mod tests {
 
     #[test]
     fn a_checkouts_helper_names_the_config_of_the_runner_that_wrote_it() {
-        let _env = crate::TEST_ENV.lock().unwrap_or_else(|p| p.into_inner());
+        let _env = TEST_ENV.lock().unwrap_or_else(|p| p.into_inner());
         let dir = std::env::temp_dir().join(format!("forge-helper-dir-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let git = |args: &[&str]| {

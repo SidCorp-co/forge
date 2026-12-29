@@ -470,7 +470,6 @@ export class SessionBox {
     for (const i of running?.injected ?? []) await i.work;
     this.running.delete(sessionId);
     this.turnSeq += 1;
-    // core ending the session under the turn is no fault, as the runner reads it (agent_sessions.rs:SESSION_ENDED_CODES)
     const patch = async (body: unknown): Promise<'ended' | 'ok'> => {
       const res = await fetch(`${this.base}/api/agent-sessions/${sessionId}`, {
         method: 'PATCH',

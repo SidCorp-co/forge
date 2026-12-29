@@ -260,7 +260,9 @@ fn a_config_file_that_is_not_json_is_refused_not_replaced() {
 /// the environment, and `config.toml` is read afresh each time.
 #[test]
 fn an_edit_to_the_runners_config_reaches_the_next_placement_without_a_restart() {
-    let _one = crate::TEST_ENV.lock().unwrap_or_else(|p| p.into_inner());
+    let _one = crate::git_cred::TEST_ENV
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
     let s = Scratch::new();
     let home = seeded(&s);
     let runner_dir = s.0.join("runner");

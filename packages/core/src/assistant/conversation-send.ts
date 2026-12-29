@@ -152,7 +152,6 @@ export async function acceptWebConversationMessage(args: WebSendArgs): Promise<W
     };
   }
   if (collected.kind === 'already-collected' && key) {
-    // the append itself skips a key the room holds (ISS-2327), so the earlier send is answered here
     const earlier = await earlierUnderKey(db, args.room.id, key, 2 ** 31 - 1);
     if (earlier) {
       const { id: messageId, seq, content } = earlier;

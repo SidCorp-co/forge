@@ -204,7 +204,6 @@ describe('a project thread with the Forge bot over MCP (REQ-91)', () => {
     expect(seen.length).toBe(before + 1);
   });
 
-  // ISS-2111: a turn that could not answer is owed one more, so it reads failed once that one fails too
   it('reads a failed turn as queued while its one more try is owed, then failed, with its reason', async () => {
     const thread = await openThread();
     failing = 2;

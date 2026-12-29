@@ -199,9 +199,8 @@ export const NO_ACTOR_HOLD: ReleaseHold = {
   waitingFor: 'an owner on the project',
 };
 
-// Owed by the release path where it clears itself, or the agent where an ended run owes its abort
-// (ISS-961) or a held head its shipped-in record; every other refusal names a declaration or a
-// fleet a person has to change.
+// Owed by the release path that clears itself, or the agent owing an abort (ISS-961) or a shipped-in
+// record; every other refusal names a declaration or a fleet a person has to change.
 const AGENT_OWED: Readonly<Record<string, string>> = {
   BATCH_IN_FLIGHT: 'the release already in flight to finish',
   RELEASE_HELD_BY_ENDED_RUN: 'the abort of the ended release run named here',

@@ -377,10 +377,7 @@ export async function projectWaitOf(projectId: string): Promise<Wait | null> {
   return null;
 }
 
-/**
- * What a row waits on where it is a person, an answer owed or a pause rather than a run, a master or a
- * blocker. A parked row is one however its standing reads: no run takes it, even where the master owes the ask.
- */
+/** What a row waits on where it is a person, an answer owed or a pause rather than a run, a master or a blocker. */
 export function waitOf(row: IssueStandingRow): Wait | null {
   const { attentionGroup, waitingOn } = row.standing;
   if (

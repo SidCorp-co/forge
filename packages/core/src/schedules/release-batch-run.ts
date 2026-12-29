@@ -32,7 +32,6 @@ interface ScheduledCutOutcome {
   runId?: string;
 }
 
-/** The blockers, and the head refusals a cut meets where production already holds its head (ISS-1616, ISS-1629). */
 const SWEEP_EXPECTED_REFUSALS: ReadonlySet<string> = new Set([
   ...RELEASE_BLOCKER_CODES,
   'RELEASE_HEAD_ALREADY_TAGGED',

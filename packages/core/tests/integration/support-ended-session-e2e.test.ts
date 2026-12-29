@@ -121,7 +121,6 @@ describe('ISS-1101: a session whose turn failed', () => {
       .toBe('running');
     const cancelled = await api(w.owner, 'POST', `/api/agent-sessions/${held}/cancel`);
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
-    // a person's cancel reads cancelled, not failed (ISS-2284)
     expect(await statusOf(held)).toMatchObject({
       status: 'cancelled',
       failure_reason: 'user_cancelled',
