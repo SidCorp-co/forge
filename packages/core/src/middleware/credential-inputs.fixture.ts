@@ -249,7 +249,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:observedSteps field:json:plan field:json:plain field:json:prompt field:json:reason
     field:json:releaseNotes field:json:soul field:json:summary field:json:text
     field:json:textContent field:json:title field:json:tldr field:json:flow field:json:why field:json:whereSeen field:json:product field:json:submitKey
-    field:json:recommendation
+    field:json:recommendation field:json:deliveredIn
     field:json:raw field:json:localGuide field:json:skillMd field:json:decision field:json:recheckWhen
     field:json:suggestion field:json:evidence field:json:emoji field:json:name field:json:role
     field:json:displayName field:json:runName field:json:shortName field:json:request field:json:account
