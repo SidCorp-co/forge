@@ -164,18 +164,19 @@ export function postSettlesFailed(
  * come (ISS-2288 c11). A session reply or a reply naming it from another thread settles by time. The caller passes
  * only rows that answer a thread.
  */
-export function postSettlesOwed(
-  post: PostRead,
-  message: {
-    id: string;
-    createdAt: Date;
-    handedAt?: Date | undefined;
-    projects?: readonly string[];
-  },
-): boolean {
+export function postSettlesOwed(post: PostRead, message: OwedMessage): boolean {
+  return postAcknowledges(post, message) && !(settlesNamedOnly(post.tool) && post.promised);
+}
+
+type OwedMessage = { id: string; createdAt: Date; handedAt?: Date | undefined };
+
+/**
+ * Whether `post` acknowledges a message (ISS-2327 c3): `postSettlesOwed`'s rule with a promise counting, since a
+ * master who names the message and takes the work has acknowledged it though its result is still owed.
+ */
+export function postAcknowledges(post: PostRead, message: OwedMessage): boolean {
   if (!answersMessage(post.at, message)) return false;
-  if (!settlesNamedOnly(post.tool)) return true;
-  return !post.promised && post.answers.includes(message.id);
+  return !settlesNamedOnly(post.tool) || post.answers.includes(message.id);
 }
 
 export const postAnswersOf: SQL = sql`COALESCE(${supportActions.input}->'answers', '[]'::jsonb)`;

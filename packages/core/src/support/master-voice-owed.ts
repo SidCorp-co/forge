@@ -13,6 +13,7 @@ import {
   answersOfRow,
   answersThread,
   closesCarriedNote,
+  postAcknowledges,
   postAnswersOf,
   postProjectOf,
   postPromisedOf,
@@ -119,7 +120,7 @@ export const roomMessagesOwed = async (
   projectId: string,
   now: Date = new Date(),
   signal?: AbortSignal,
-) => {
+): Promise<(HeardMessage & { sinceMs: number })[]> => {
   // owed to a project is where the receiver PLACED it (the tree), else where the row was voiced (ISS-2193, ISS-2227)
   const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
   // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227);
@@ -141,13 +142,14 @@ export const roomMessagesOwed = async (
           sql`(jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`,
         );
   signal?.throwIfAborted();
-  return owedRead(
+  const owed = await owedRead(
     sql`(${placedOnIt} OR (${claimedElsewhere}) OR (${takenOver}))`,
     now,
     projectId,
     ownThreads,
     signal,
   );
+  return owed.map(({ acknowledged: _acknowledged, ...m }) => m);
 };
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
@@ -215,13 +217,26 @@ function answersAfter(rids: string[], since: Date | undefined) {
   );
 }
 
+// a post naming the message acknowledges it from any thread, and a promise counts (ISS-2327 c3)
+const acknowledgedBy = (
+  answers: Awaited<ReturnType<typeof answersAfter>>,
+  r: Parameters<typeof messageOf>[0] & { rid: string; thread: string },
+) =>
+  answers.some(
+    (a) =>
+      a.rid === r.rid &&
+      a.post &&
+      (a.thread === r.thread || answersOfRow(a.named).includes(r.id)) &&
+      postAcknowledges(postReadOf(a), messageOf(r)),
+  );
+
 async function owedRead(
   scope: SQL,
   now: Date,
   forProject?: string,
   ownThreads: readonly { rid: string; thread: string }[] = [],
   signal?: AbortSignal,
-): Promise<(HeardMessage & { sinceMs: number })[]> {
+): Promise<(HeardMessage & { sinceMs: number; acknowledged: boolean })[]> {
   const rows = await db
     .select({
       id: supportActions.id,
@@ -331,6 +346,7 @@ async function owedRead(
         answered: core
           ? answers.some((a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt)
           : settlers(r).length > 0,
+        acknowledged: !core && acknowledgedBy(answers, r),
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };
     })

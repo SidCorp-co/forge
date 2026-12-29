@@ -205,6 +205,47 @@ describe('a member message nobody answers', () => {
     expect(chat.lines).toHaveLength(lines);
   });
 
+  it('planted: never alerts for one a master answered by name with a promise to report back', async () => {
+    const id = await chat.say(chat.bob, 'Đơn 43 lỗi thanh toán ạ');
+    await expect.poll(async () => (await recorded(id)).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
+    const post = await api(w.owner, 'POST', `/api/projects/${w.projectId}/support/master-posts`, {
+      rid: chat.rid,
+      thread: id,
+      text: 'Em nhận rồi ạ, em kiểm tra và báo lại anh trong hôm nay.',
+      answers: [(await recorded(id))[0]?.id],
+      promise: { what: 'report back on order 43', dueInHours: 4 },
+    });
+    expect(post.status, JSON.stringify(post.body)).toBe(201);
+    await writtenAgo(id, 6 * 60_000);
+    await warmColdRooms();
+    expect(await bellsNaming(id)).toHaveLength(0);
+  });
+
+  it('planted: a message its writer edits alerts once, its clock kept from the first version', async () => {
+    const id = await chat.say(chat.bob, 'Shop không vào được trang đơn');
+    await expect.poll(async () => (await recorded(id)).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
+    await chat.edited(id, chat.bob, 'Shop không vào được trang đơn hàng ạ', Date.now());
+    await expect.poll(async () => (await recorded(id)).length, { timeout: 15_000 }).toBe(1);
+    const edits = () =>
+      rows<{ id: string }>(
+        sql`SELECT id FROM support_actions WHERE input->>'editOf' = ${id} AND kind = 'message_in'`,
+      );
+    await expect.poll(async () => (await edits()).length, { timeout: 15_000 }).toBe(1);
+    await untilReceived();
+    await writtenAgo(id, 7 * 60_000);
+    await db.execute(
+      sql`UPDATE support_actions SET created_at = ${sqlTimestamp(new Date(Date.now() - 6 * 60_000))}
+           WHERE id = ${(await edits())[0]?.id}::uuid`,
+    );
+    await warmColdRooms();
+    await warmColdRooms();
+    const told = await bellsNaming(id);
+    expect(told).toHaveLength(1);
+    expect(told[0]?.body).toContain('for 7 min');
+  });
+
   it('never alerts for an acknowledged one', async () => {
     const id = await chat.say(chat.bob, 'Cảm ơn nhé');
     await expect.poll(async () => (await recorded(id)).length, { timeout: 15_000 }).toBe(1);

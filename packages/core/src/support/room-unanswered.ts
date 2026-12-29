@@ -11,7 +11,7 @@ import { placedAsExchange } from './placed-exchange.js';
 import { REACT_TOOL } from './react-act.js';
 import { raiseRoomAlarm } from './room-alarm.js';
 import { insertAction, roomById } from './store.js';
-import { settlesThread } from './thread-answer.js';
+import { answersOfRow, postAnswersOf, settlesThread } from './thread-answer.js';
 
 // A master stood down, absent or silent is named: nobody else says why the room waits (ISS-2327).
 export const UNANSWERED_ALARM_MS = 5 * 60_000;
@@ -25,7 +25,8 @@ interface Waiting {
   projectId: string;
   rid: string;
   thread: string;
-  messageId: string | null;
+  /** The chat message id: an edit's record carries the id of the message it corrects (`input.editOf`). */
+  messageId: string;
   author: string | null;
   masters: unknown;
   createdAt: Date;
@@ -46,15 +47,18 @@ export async function alarmUnanswered(now: Date = new Date()): Promise<number> {
   return alarmed;
 }
 
+// one chat message, every version of it: its first record keys the alarm and starts the clock (ISS-2327 c3)
 async function unansweredSince(now: Date): Promise<Waiting[]> {
-  const rows: Waiting[] = await db
+  const horizon = new Date(now.getTime() - UNANSWERED_HORIZON_MS);
+  const rows = await db
     .select({
       id: supportActions.id,
       roomId: supportActions.roomId,
       projectId: supportActions.projectId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
-      messageId: supportActions.externalId,
+      messageId: sql<string>`COALESCE(${supportActions.input}->>'editOf', ${supportActions.externalId}, ${supportActions.id}::text)`,
+      edit: sql<boolean>`${supportActions.input} ? 'editOf'`,
       author: supportActions.actorLabel,
       masters: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
       createdAt: supportActions.createdAt,
@@ -65,57 +69,106 @@ async function unansweredSince(now: Date): Promise<Waiting[]> {
       and(
         eq(supportActions.kind, 'message_in'),
         eq(supportActions.actorKind, 'member'),
-        lte(supportActions.createdAt, new Date(now.getTime() - UNANSWERED_ALARM_MS)),
-        gt(supportActions.createdAt, new Date(now.getTime() - UNANSWERED_HORIZON_MS)),
+        gt(supportActions.createdAt, horizon),
         sql`COALESCE((${supportActions.output}->'voiced'->>'notYours')::boolean, false) = false`,
         sql`${supportActions.input}->>'bot' IS NULL AND ${supportActions.input}->>'context' IS NULL`,
         sql`NOT ${placedAsExchange}`,
       ),
     )
     .orderBy(asc(supportActions.createdAt));
-  if (rows.length === 0) return [];
+  const due = new Date(now.getTime() - UNANSWERED_ALARM_MS);
+  const messages = [...versionsByMessage(rows).values()].filter(
+    (v) => (v[0] as Waiting).createdAt <= due,
+  );
+  if (messages.length === 0) return [];
+  const versions = messages.flat();
   const settled = await db
     .select({
       rid: supportRooms.rid,
       thread: supportActions.thread,
       tool: supportActions.tool,
       messageId: supportActions.externalId,
+      named: sql<unknown>`${postAnswersOf}`,
       at: supportActions.createdAt,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        inArray(supportRooms.rid, [...new Set(rows.map((r) => r.rid))]),
-        gt(supportActions.createdAt, rows[0]?.createdAt as Date),
+        inArray(supportRooms.rid, [...new Set(versions.map((r) => r.rid))]),
+        gt(supportActions.createdAt, (versions[0] as Waiting).createdAt),
         or(
           settlesThread,
           and(eq(supportActions.kind, 'operation'), eq(supportActions.tool, REACT_TOOL)),
         ),
       ),
     );
-  const owed = await stillOwed(rows.filter(voiced), now);
-  return rows.filter(
-    (m) =>
-      (!voiced(m) || owed.has(m.id)) &&
-      !settled.some(
-        (a) =>
-          a.rid === m.rid &&
-          a.at > m.createdAt &&
-          (a.tool === REACT_TOOL
-            ? a.messageId === m.messageId
-            : !voiced(m) && a.thread === m.thread),
+  const owed = await stillOwed(versions.filter(voiced), now);
+  const waits = (v: Waiting) =>
+    !settled.some(
+      (a) =>
+        a.rid === v.rid &&
+        a.at > v.createdAt &&
+        (a.tool === REACT_TOOL
+          ? a.messageId === v.messageId
+          : !voiced(v) && (a.thread === v.thread || answersOfRow(a.named).includes(v.id))),
+    ) &&
+    (!voiced(v) || owed.get(v.id) === false);
+  const unheld = await firstSeenBefore(
+    messages.filter((v) => v.every((r) => r.edit)),
+    horizon,
+  );
+  return messages
+    .filter((v) => v.every(waits) && !unheld.has((v[0] as Waiting).id))
+    .map((v) => v[0] as Waiting);
+}
+
+function versionsByMessage<R extends Waiting & { edit: boolean }>(
+  rows: readonly R[],
+): Map<string, R[]> {
+  const byMessage = new Map<string, R[]>();
+  for (const r of rows) {
+    const key = `${r.rid}\u0000${r.messageId}`;
+    byMessage.set(key, [...(byMessage.get(key) ?? []), r]);
+  }
+  return byMessage;
+}
+
+// an edit whose message was first written before the horizon is past its alarm already
+async function firstSeenBefore(
+  editsOnly: readonly (Waiting & { edit: boolean })[][],
+  horizon: Date,
+): Promise<Set<string>> {
+  const firsts = editsOnly.map((v) => v[0] as Waiting);
+  if (firsts.length === 0) return new Set();
+  const earlier = await db
+    .select({ roomId: supportActions.roomId, messageId: supportActions.externalId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.kind, 'message_in'),
+        inArray(supportActions.roomId, [...new Set(firsts.map((f) => f.roomId))]),
+        inArray(
+          supportActions.externalId,
+          firsts.map((f) => f.messageId),
+        ),
+        lte(supportActions.createdAt, horizon),
       ),
+    );
+  return new Set(
+    firsts
+      .filter((f) => earlier.some((e) => e.roomId === f.roomId && e.messageId === f.messageId))
+      .map((f) => f.id),
   );
 }
 
 const voiced = (m: Waiting) => Array.isArray(m.masters) && m.masters.length > 0;
 
-// a voiced room's owed list says what is answered, settled or retracted: no alarm beside it differs
-async function stillOwed(rows: readonly Waiting[], now: Date): Promise<Set<string>> {
-  const owed = new Set<string>();
+// a voiced room's owed list says what is answered, settled, acknowledged or retracted: no alarm beside it differs
+async function stillOwed(rows: readonly Waiting[], now: Date): Promise<Map<string, boolean>> {
+  const owed = new Map<string, boolean>();
   for (const roomId of new Set(rows.map((r) => r.roomId))) {
-    for (const m of await roomMessagesOwedOn(roomId, now)) owed.add(m.id);
+    for (const m of await roomMessagesOwedOn(roomId, now)) owed.set(m.id, m.acknowledged);
   }
   return owed;
 }
@@ -129,7 +182,7 @@ async function alarmOne(m: Waiting, now: Date): Promise<void> {
     if (why) absent.push(`${slugs.get(projectId) ?? projectId}: ${why}`);
   }
   const minutes = Math.floor((now.getTime() - m.createdAt.getTime()) / 60_000);
-  const fact = `A message in Rocket.Chat room ${m.rid} has had no answer and no acknowledgement for ${minutes} min: message ${m.messageId ?? m.id} by ${m.author ?? 'a member'}, thread ${m.thread}.`;
+  const fact = `A message in Rocket.Chat room ${m.rid} has had no answer and no acknowledgement for ${minutes} min: message ${m.messageId} by ${m.author ?? 'a member'}, thread ${m.thread}.`;
   await claimAndWake(m, masters);
   const room = await roomById(m.roomId);
   await raiseRoomAlarm({
