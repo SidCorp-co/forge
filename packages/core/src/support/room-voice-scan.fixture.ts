@@ -98,6 +98,31 @@ export const ALLOWED: readonly Allowed[] = [
   {
     file: 'support/access.ts',
     phrase:
+      "records a project admin's ruling for a production act (or, for any other environment, the owner's ruling), said in a room it voices, with POST /api/projects/:id/support/master-rulings { rid, thread, message, project, act: issue.rule_production | issue.rule, item, ruling: { act, environment } }",
+    reason:
+      "a refusal read by the master at a room act it cannot make (ISS-2354): it names the master's own door for a ruling, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-ruling.ts',
+    phrase: 'a master voicing the room records',
+    reason:
+      "the lead of the session act's refusal to a master (ISS-2354): read by the master that called it, naming its own door, no sentence a room reader reads",
+  },
+  {
+    file: 'support/master-ruling.ts',
+    phrase: '/support/master-rulings { "rid": "<the room you voice>"',
+    reason:
+      "the call a master makes, in the session act's refusal to it (ISS-2354): read by the master, no sentence a room reader reads",
+  },
+  {
+    file: 'support/owner-ruling-act.ts',
+    phrase: "recorded by the project's master, which voices that room",
+    reason:
+      "a ruling's `why` on its issue (ISS-2354): it says who recorded the speaker's word, read on the issue page and by a run, never posted in a room",
+  },
+  {
+    file: 'support/access.ts',
+    phrase:
       'asks for a credential in a room it voices, with no person carrying it, with POST /api/projects/:id/support/master-secret-links { rid, thread, why, kind, the slot, presign? }',
     reason:
       "a refusal or next step read by the master at the master-secret-links door (ISS-2095): it names the master's own door for a credential, no sentence a room reader reads",
