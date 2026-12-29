@@ -151,6 +151,14 @@ export async function acceptWebConversationMessage(args: WebSendArgs): Promise<W
       content: err.earlier.content,
     };
   }
+  if (collected.kind === 'already-collected' && key) {
+    // the append itself skips a key the room holds (ISS-2327), so the earlier send is answered here
+    const earlier = await earlierUnderKey(db, args.room.id, key, 2 ** 31 - 1);
+    if (earlier) {
+      const { id: messageId, seq, content } = earlier;
+      return { kind: 'duplicate', conversationId: args.room.id, messageId, seq, content };
+    }
+  }
   if (collected.kind !== 'collected') {
     throw new Error(
       `web conversations: conversation ${args.room.id} could not be placed as a venue, so the message was not taken in`,
