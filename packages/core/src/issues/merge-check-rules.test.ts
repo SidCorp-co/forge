@@ -1,12 +1,15 @@
+// @direct-test-of packages/core/src/issues/merge-check-cards.ts
 import { randomUUID } from 'node:crypto';
 import { FAST_LANE_MERGE_CHECKS } from '@forge/contracts/fast-lane';
 import {
   MERGE_CHECK_KINDS,
   type MergeCheckReport,
+  mergeCheckReportSchema,
   REQUIRED_MERGE_CHECKS,
   type RequiredMergeCheck,
 } from '@forge/contracts/merge-check';
 import { describe, expect, it } from 'vitest';
+import { ISSUE_REST_CARDS } from './cards.js';
 import { checkRefusal, probeRefusals, recordFields, warningsOf } from './merge-check-rules.js';
 
 type Doc = Partial<MergeCheckReport['checks'][number]>;
@@ -53,6 +56,12 @@ describe('which report a merge may rely on', () => {
     const out = checkRefusal(report(checks));
     expect(out?.code).toBe('MERGE_CHECK_INCOMPLETE');
     expect(out?.detail).toContain('`verify`');
+  });
+
+  it('names each missing check with the kind it is recorded under, so a hand-written report can add it', () => {
+    const out = checkRefusal(report([run('typecheck')]), true);
+    expect(out?.detail).toContain('`rebased-on-base` (kind `base`)');
+    expect(out?.detail).toContain('`direct-tests` (kind `tests`)');
   });
 
   it('refuses a required check filed under another kind, naming the check and its kind', () => {
@@ -412,5 +421,34 @@ describe('a report on the fast lane (REQ-39 BC-7)', () => {
       'absent (script predates patch ids)',
     );
     expect(warningsOf(old)[0]).toContain('PATCH_ID_ABSENT');
+  });
+});
+
+// ISS-2367 (FB-1782): the card's example named its one check `pnpm tc:changed`: MERGE_CHECK_INCOMPLETE
+describe("the merge-check card's hand-written report", () => {
+  const card = ISSUE_REST_CARDS['POST /api/issues/:id/merge-check'];
+  const parsed = () => mergeCheckReportSchema.parse(card.example);
+  const taught = [...card.situations.map((x) => `${x.when} ${x.do}`), ...card.practice].join(' ');
+
+  it('is a report the door takes, which a project delivering fast (every default) lets through', () => {
+    expect(checkRefusal(parsed(), true)).toBeNull();
+    expect(warningsOf(parsed())).toEqual([]);
+  });
+
+  it('teaches every check a merge needs by its exact name and kind', () => {
+    for (const name of REQUIRED_MERGE_CHECKS) {
+      expect(taught).toContain(`\`${name}\` (kind \`${MERGE_CHECK_KINDS[name]}\``);
+    }
+  });
+
+  it('with fast delivery off, the example and the checks the card adds for it let a merge through', () => {
+    const example = parsed();
+    const added = REQUIRED_MERGE_CHECKS.filter((n) => !example.checks.some((c) => c.name === n));
+    expect(added.length).toBeGreaterThan(0);
+    const whole = {
+      ...example,
+      checks: [...example.checks, ...added.map((n) => run(n, { result: 'none' }))],
+    };
+    expect(checkRefusal(whole, false)).toBeNull();
   });
 });

@@ -64,6 +64,27 @@ describe('a fast-lane merge check stands only for the change a person approved (
     expect(out?.detail).toContain('serves no live previews');
   });
 
+  // ISS-2367 (FB-1782): galewshot has no preview and was asked for a preview's patch id
+  it('asks no patch id where nothing was approved, naming the lane to send instead', () => {
+    for (const over of [
+      { settings: null },
+      { approval: { approved: null } },
+      { approval: { unread: 'this core serves no live previews' } },
+    ]) {
+      const out = at({ ...over, report: { ...report([WEB]), patchId: undefined } });
+      expect(out?.detail).toContain('send the report without `lane`');
+      expect(out?.detail).not.toContain('patchId');
+    }
+  });
+
+  it('asks the patch id of a report without one only where a preview was approved, naming its patch', () => {
+    const out = at({ report: { ...report([WEB]), patchId: undefined } });
+    expect(out?.code).toBe('FAST_LANE_PATCH_ID_MISSING');
+    expect(out?.path).toBe('/patchId');
+    expect(out?.detail).toContain(PATCH);
+    expect(out?.detail).toContain('git patch-id --stable');
+  });
+
   it('refuses a change whose patch moved after approval, naming both patches', () => {
     const out = at({ report: report([WEB], 'd'.repeat(40)) });
     expect(out?.code).toBe('FAST_LANE_CHANGED_SINCE_APPROVAL');

@@ -6,6 +6,7 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { FORGE_RECORD_FIELD_BUDGET } from '../messaging/forge-record.js';
+import { MERGE_CHECK_CARDS } from './merge-check-cards.js';
 import { SETTLE_CARDS } from './settle-cards.js';
 
 const SHA = 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee';
@@ -84,36 +85,6 @@ export const ISSUE_REST_CARDS = {
     family: 'issue-work',
     audience: ['run', 'master'],
     scenarios: ['verdicts held to the end, a short sha named: VERDICT_COMMIT_NOT_FULL'],
-  },
-  'POST /api/issues/:id/merge-check': {
-    purpose: 'Records the merge check run on the change rebased onto its base, before it lands.',
-    situations: [
-      {
-        when: 'a batch’s gate passed over the change rebased onto the latest base',
-        do: 'post its report whole on each issue the batch lands, before you mark them',
-      },
-      {
-        when: 'a mark is refused MERGE_CHECK_MISSING',
-        do: 'run the merge check at the commit you mark and post its report, then mark again',
-      },
-    ],
-    practice: [
-      'Land the commit you checked: a rebase after the check is a new check.',
-      'Send the report the script wrote, not a hand-made one; its checks are recorded with it.',
-    ],
-    example: {
-      base: { branch: 'dev', sha: SHA },
-      head: SHA,
-      mode: 'pre-merge',
-      touched: [{ path: 'packages/core/src/issues/cards.ts', change: 'added' }],
-      checks: [TYPECHECK],
-    },
-    // MERGE_BEHIND_BASE: reports from a branch behind its base were refused; ISS-472 saw reports
-    // posted before the shape they used was served
-    redFlag: 'Rebasing again after the check and landing the new head on the old report.',
-    family: 'issue-landing',
-    audience: ['master', 'run'],
-    scenarios: ['a report from a branch behind its base: MERGE_BEHIND_BASE'],
   },
   'PATCH /api/issues/:id': {
     purpose: 'Changes an issue’s own fields: its plan, notes, labels, criteria text or work step.',
@@ -375,6 +346,7 @@ export const ISSUE_REST_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['a core act withdrawn as if it were a decision: EVENT_WITHDRAW_CORE_ACT'],
   },
+  ...MERGE_CHECK_CARDS,
   ...SETTLE_CARDS,
   'POST /api/issues/:id/patterns': {
     purpose: 'Names the pattern a change builds to, from the project’s catalog or as a new one.',

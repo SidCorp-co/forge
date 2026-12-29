@@ -15,11 +15,14 @@
  * @direct-test-of packages/core/src/issues/merge-routes.ts
  * @direct-test-of packages/contracts/src/merge-check.ts
  * @direct-test-of packages/core/src/issues/record-events/store.ts
+ * @direct-test-of packages/core/src/issues/merge-check-cards.ts
+ * @direct-test-of packages/core/src/fast-lane/rules.ts
  */
 
 import { REQUIRED_MERGE_CHECKS, type RequiredMergeCheck } from '@forge/contracts/merge-check';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ISSUE_REST_CARDS } from '../../src/issues/cards.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -359,5 +362,29 @@ describe('the mark asks for a passing check where one is owed', () => {
     const issue = await issueIn(undeclared);
     const res = await mark(issue, HEAD);
     expect([res.status, res.body.action]).toEqual([200, 'merged']);
+  });
+});
+
+describe('a project with no merge-check script writes the report by hand (ISS-2367)', () => {
+  const card = ISSUE_REST_CARDS['POST /api/issues/:id/merge-check'];
+
+  it("records the card's example sent word for word, on a project that declares the check", async () => {
+    const issue = await issueIn(declared);
+    const res = await check(issue, card.example);
+    expect([res.status, codes(res)]).toEqual([201, []]);
+    expect(res.body.warnings).toEqual([]);
+    expect(await verifications(issue)).toHaveLength(1);
+  });
+
+  it('asks no patch id of a fast-lane report where no preview was approved, and records the lane it names', async () => {
+    const issue = await issueIn(declared);
+    const { patchId: _none, ...fast }: Doc = { ...card.example, lane: 'fast' };
+    const refused = await check(issue, fast);
+    expect([refused.status, codes(refused)]).toEqual([422, ['FAST_LANE_UNDECLARED']]);
+    const said = refused.body.error.refusals[0].detail as string;
+    expect(said).not.toContain('patchId');
+    expect(said).toContain('send the report without `lane`');
+    const { lane: _lane, ...advised } = fast;
+    expect((await check(issue, advised)).status).toBe(201);
   });
 });

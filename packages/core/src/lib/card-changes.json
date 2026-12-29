@@ -310,9 +310,9 @@
     "by": "ISS-1992"
   },
   "POST /api/issues/:id/merge-check": {
-    "hash": "b0adebc07484b37d",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "63af4a1fb4035fa2",
+    "on": "2026-12-29",
+    "by": "ISS-2367"
   },
   "POST /api/issues/:id/merge-pull-request": {
     "hash": "7b266865ac9b5d8e",

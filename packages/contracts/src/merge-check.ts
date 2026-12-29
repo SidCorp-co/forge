@@ -2,8 +2,8 @@
 // the report a project's merge check writes (`scripts/merge-check.mjs` in this repository), which
 // `POST /api/issues/:id/merge-check` records on the issue and the merge mark then asks for. A report
 // on the fast lane (REQ-39 BC-7, `./fast-lane.ts`) needs only `FAST_LANE_MERGE_CHECKS`. Every report
-// names the patch id of what it checked: core holds a fast one to the patch id the approved preview
-// served, and a reporter's confirm is matched to it on either lane (REQ-41 BC-20). A full-lane report
+// names the patch id of what it checked: the fast lane's rule holds a fast one to the patch id the
+// approved preview served, and a reporter's confirm is matched to it on either lane (REQ-41 BC-20). A full-lane report
 // from a script that predates patch ids is still taken, recorded with `PATCH_ID_ABSENT`.
 
 import { z } from "zod";
@@ -348,9 +348,9 @@ export const mergeCheckReportSchema = z
 		/** The lane the change takes; absent is the full lane, as every report written before the fast one. */
 		lane: z.enum(LANES).optional(),
 		/**
-		 * `git patch-id --stable` of `base..head` (`git diff --binary`). Required on the fast lane (core
-		 * holds it to the approved preview's); sent on the full lane too, where a reporter's confirm is
-		 * matched to it (REQ-41 BC-20). A full-lane report without one is a priced amnesty: it is recorded
+		 * `git patch-id --stable` of `base..head` (`git diff --binary`). The fast lane's rule asks it once
+		 * an approved preview served one (ISS-2367); sent on the full lane too, where a reporter's confirm
+		 * is matched to it (REQ-41 BC-20). A full-lane report without one is a priced amnesty: it is recorded
 		 * with `PATCH_ID_ABSENT` and the response says so (scripts/README.md, merge-check row).
 		 */
 		patchId: z
@@ -439,15 +439,10 @@ export const mergeCheckReportSchema = z
 			}
 		}
 		bindingsRan(r.probes ?? [], r.checks, ["probes"], ctx);
-	})
-	.refine((r) => r.lane !== "fast" || r.patchId !== undefined, {
-		path: ["patchId"],
-		message:
-			"a fast-lane report names the patch id of what it checked (`git diff --binary <base> <head> | git patch-id --stable`): core holds it to the patch id the approved preview served",
 	});
 export type MergeCheckReport = z.infer<typeof mergeCheckReportSchema>;
 
-export const MERGE_CHECK_SHAPE = `{ base: { branch, sha }, head, mode: pre-merge | landed, touched: [{ path, change }], checks: [${CHECK_RUN_SHAPE}], probes?: [{ criterion, probe: <kept probe id>, check: <id of the probes check that ran it> }], standing?: [{ criterion, verdict: <its latest verdict's id, a pass, short or fail at a commit the base carries> }], issues?: [{ issue: <issue id>, probes: [as probes], standing?: [as standing] }] (a batch's report, in place of the top-level probes and standing), reruns?: [{ check: <id of a red integration-tests check>, file, verdict: base-red | flaky | branch-red, runs: [{ at: head | base, sha, result: pass | fail | absent | error, command, startedAt, durationMs, note?, failed?: [<test name>] }] }], lane?: fast | full, patchId?: <40 hex, required on the fast lane>, impact?: { type, rating: low | medium | high, reason }, debts?: [{ kind: red | debt | simplify, check?, where, detail, impact }] }`;
+export const MERGE_CHECK_SHAPE = `{ base: { branch, sha }, head, mode: pre-merge | landed, touched: [{ path, change }], checks: [${CHECK_RUN_SHAPE}], probes?: [{ criterion, probe: <kept probe id>, check: <id of the probes check that ran it> }], standing?: [{ criterion, verdict: <its latest verdict's id, a pass, short or fail at a commit the base carries> }], issues?: [{ issue: <issue id>, probes: [as probes], standing?: [as standing] }] (a batch's report, in place of the top-level probes and standing), reruns?: [{ check: <id of a red integration-tests check>, file, verdict: base-red | flaky | branch-red, runs: [{ at: head | base, sha, result: pass | fail | absent | error, command, startedAt, durationMs, note?, failed?: [<test name>] }] }], lane?: fast | full, patchId?: <40 hex: git diff --binary <base> <head> | git patch-id --stable; the fast lane holds it to the approved preview's>, impact?: { type, rating: low | medium | high, reason }, debts?: [{ kind: red | debt | simplify, check?, where, detail, impact }] }`;
 
 /** A kept probe of a criterion the change claims that the report did not run, a claimed observable criterion keeping none, or a standing reading core does not hold. */
 export const MERGE_PROBE_MISSING = "MERGE_PROBE_MISSING" as const;

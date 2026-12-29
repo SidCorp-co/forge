@@ -70,7 +70,7 @@ export async function recordStampPaths(
   if (wrote || !held || held.commit.toLowerCase() === paths.commit.toLowerCase()) return;
   throw refuse(
     'MARK_ALREADY_STANDS',
-    `this issue's mark already holds the paths read at ${held.commit}, and the first reading stands, so the paths read at ${paths.commit} were not recorded and nothing changed. To change them, ${CLEAR_THE_MARK}, then mark again naming the commit that landed.`,
+    `this issue's mark already holds the paths read at ${held.commit}, and the first reading stands, so the paths read at ${paths.commit} were not recorded and nothing changed. To name the follow-up landing ${paths.commit} on the mark, ${CLEAR_THE_MARK}, then at once \`POST /api/issues/:id/merge\` with \`commit\` ${paths.commit} and the \`changedPaths\` read at it: the issue keeps its status (one at awaiting_release stays there), and where the project asks a merge check, a passing one must cover ${paths.commit}.`,
     '/changedPaths',
   );
 }

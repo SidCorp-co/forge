@@ -134,6 +134,7 @@ describe("the fast lane's checks and refusals (BC-7)", () => {
 			FAST_LANE_NOT_ELIGIBLE: 422,
 			FAST_LANE_NOT_APPROVED: 409,
 			FAST_LANE_CHANGED_SINCE_APPROVAL: 409,
+			FAST_LANE_PATCH_ID_MISSING: 422,
 			FAST_LANE_UNDECLARED: 422,
 			FAST_LANE_UNVERIFIED: 503,
 		});
@@ -184,12 +185,14 @@ describe("a merge check report on the fast lane (BC-7)", () => {
 		expect(requiredMergeChecksOf(undefined)).toEqual(REQUIRED_MERGE_CHECKS);
 	});
 
-	it("requires the patch id on the fast lane; a full report may omit it (priced amnesty)", () => {
+	// ISS-2367: the shape asks no patch id of either lane; the fast lane's own rule asks it only
+	// where an approved preview served one, and names the lane to send where none can
+	it("takes a report without a patch id on either lane; a malformed one is refused", () => {
 		expect(paths({ lane: "fast" })).toEqual([]);
 		expect(paths({ lane: "full" })).toEqual([]);
 		expect(paths({ patchId: undefined })).toEqual([]);
 		expect(paths({ lane: "full", patchId: undefined })).toEqual([]);
-		expect(paths({ lane: "fast", patchId: undefined })).toEqual(["patchId"]);
+		expect(paths({ lane: "fast", patchId: undefined })).toEqual([]);
 		expect(paths({ patchId: "C".repeat(40) })).toEqual(["patchId"]);
 	});
 

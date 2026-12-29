@@ -75,7 +75,7 @@ export function checkRefusal(report: MergeCheckReport, fastDelivery = false): Ch
     return {
       code: 'MERGE_CHECK_INCOMPLETE',
       path: '/checks',
-      detail: `the report runs no ${missing.map((n) => `\`${n}\``).join(', ')} check, and ${who} ${needed.map((n) => `\`${n}\``).join(', ')}; a selection that held nothing to run reports its check with result \`none\`. Nothing was recorded`,
+      detail: `the report runs no ${missing.map((n) => `\`${n}\``).join(', ')} check, and ${who} ${needed.map((n) => `\`${n}\``).join(', ')}; send each under that exact name and its kind, ${missing.map((n) => `\`${n}\` (kind \`${MERGE_CHECK_KINDS[n]}\`)`).join(', ')}; a selection that held nothing to run reports its check with result \`none\`. A project with no merge-check script writes these checks by hand, as the card of POST /api/issues/:id/merge-check shows. Nothing was recorded`,
     };
   }
   const misfiled = report.checks.flatMap((c) =>
@@ -396,7 +396,7 @@ export function warningsOf(report: MergeCheckReport): string[] {
   return report.patchId
     ? []
     : [
-        `PATCH_ID_ABSENT: this full-lane report names no patchId, so it was recorded as "${PATCH_ID_ABSENT}" and a feedback reporter's confirm cannot be matched to this change: they will be asked again. Update the checkout's scripts/merge-check.mjs (merge the base into the branch) to send it`,
+        `PATCH_ID_ABSENT: this full-lane report names no patchId, so it was recorded as "${PATCH_ID_ABSENT}" and a feedback reporter's confirm cannot be matched to this change: they will be asked again. Update the checkout's scripts/merge-check.mjs (merge the base into the branch) to send it, or, writing the report by hand, add \`patchId\`: \`git diff --binary <base> <head> | git patch-id --stable\``,
       ];
 }
 

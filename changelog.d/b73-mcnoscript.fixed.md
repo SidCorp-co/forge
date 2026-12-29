@@ -1,0 +1,1 @@
+**A project with no merge-check script can record its gate.** The card teaches the hand-written report with every required check; a fast-lane report asks a patch id only after a preview approval; a follow-up commit refusal names its calls.

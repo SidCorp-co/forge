@@ -51,9 +51,9 @@ const NO_DECLARATION =
   'the project document declares no `fastLane` (`paths`, `deployTargets`), so every change takes the full lane';
 
 /**
- * Why a fast-lane merge check may not stand for this issue, or null: the project declares no fast
- * lane, no preview of the issue was approved, the change checked is not the change approved (its
- * patch id differs), or a file it touches is not fast. The first fault answers.
+ * Why a fast-lane merge check may not stand for this issue, or null: no fast lane declared, no
+ * approved preview (the refusal naming the lane to send, never a patch id: ISS-2367), no patch id or
+ * another than the approved one, or a file that is not fast. The first fault answers.
  */
 export function fastMergeRefusal(args: {
   issueRef: string;
@@ -62,7 +62,8 @@ export function fastMergeRefusal(args: {
   approval: { approved: ApprovedPreview | null } | { unread: string };
 }): FastLaneRefusal | null {
   const { issueRef, report, settings, approval } = args;
-  const fullCheck = 'run the full merge check (without `--lane fast`). Nothing was recorded';
+  const fullCheck =
+    'send the report without `lane` (the full lane, `--lane fast` dropped from the script): it needs the checks every merge on this project needs. Nothing was recorded';
   if (!settings) return undeclared('/lane', `${NO_DECLARATION}: ${fullCheck}`);
   if ('unread' in approval || approval.approved === null) {
     const why = 'unread' in approval ? approval.unread : `${issueRef} has no approved live preview`;
@@ -73,6 +74,13 @@ export function fastMergeRefusal(args: {
     };
   }
   const { approved } = approval;
+  if (report.patchId === undefined) {
+    return {
+      code: 'FAST_LANE_PATCH_ID_MISSING',
+      path: '/patchId',
+      detail: `the preview approved at ${approved.approvedAt} served patch ${approved.patchId}, and this report names no \`patchId\` to hold to it: send the patch id of what it checked at ${report.head.slice(0, 12)} (\`git diff --binary <base> <head> | git patch-id --stable\`), or ${fullCheck}`,
+    };
+  }
   if (report.patchId !== approved.patchId) {
     return {
       code: 'FAST_LANE_CHANGED_SINCE_APPROVAL',

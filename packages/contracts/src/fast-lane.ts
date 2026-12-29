@@ -172,6 +172,7 @@ export const FAST_LANE_REFUSAL_CODES = [
 	"FAST_LANE_NOT_APPROVED",
 	/** The change merged is not the change approved: its patch id differs from the approved one. */
 	"FAST_LANE_CHANGED_SINCE_APPROVAL",
+	"FAST_LANE_PATCH_ID_MISSING",
 	/** The project declares no fast lane, or no deploy target for it. */
 	"FAST_LANE_UNDECLARED",
 	/**

@@ -21,6 +21,7 @@
  *
  * ISS-1340 (FB-750): the guide teaches the route for code that lands in another project.
  *
+ * @direct-test-of packages/core/src/issues/mark-writes.ts
  * @direct-test-of packages/core/src/issues/merge-marker.ts
  * @direct-test-of packages/core/src/issues/merge-record.ts
  * @direct-test-of packages/core/src/issues/merge-gate.ts
@@ -81,12 +82,12 @@ afterAll(async () => {
 });
 
 let seq = 900;
-async function issue(projectId: string): Promise<string> {
+async function issue(projectId: string, status = 'in_progress'): Promise<string> {
   const id = randomUUID();
   seq += 1;
   await rows(sql`
     INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id)
-    VALUES (${id}, ${projectId}, ${seq}, ${`mark ${seq}`}, 'in_progress', ${ownerId})`);
+    VALUES (${id}, ${projectId}, ${seq}, ${`mark ${seq}`}, ${status}, ${ownerId})`);
   return id;
 }
 
@@ -242,6 +243,33 @@ describe('a re-mark refused MARK_ALREADY_STANDS names the route that clears the 
     );
     expect(refused.code).toBe('MARK_ALREADY_STANDS');
     expect(refused.detail).toContain(DELETE_ROUTE);
+  });
+
+  it('names the calls that add a follow-up landing at awaiting_release, and those calls record it there', async () => {
+    const id = await issue(gitProject, 'awaiting_release');
+    await recordBranch(id, 'fix/mark-follow-up');
+    const paths = (commit: string) => ({
+      commit,
+      changes: [{ path: 'src/galewshot/app.py', change: 'changed' }],
+    });
+    ok(
+      await box('POST', `/api/issues/${id}/merge`, {
+        target: 'dev',
+        commit: WHOLE,
+        changedPaths: paths(WHOLE),
+      }),
+    );
+    const followUp = { target: 'dev', commit: OTHER, changedPaths: paths(OTHER) };
+    const refused = refusalOf(await box('POST', `/api/issues/${id}/merge`, followUp));
+    expect(refused.code).toBe('MARK_ALREADY_STANDS');
+    expect(refused.detail).toContain(`follow-up landing ${OTHER}`);
+    expect(refused.detail).toContain('`POST /api/issues/:id/merge` with `commit`');
+    ok(await box('DELETE', `/api/issues/${id}/merge`, { reason: `follow-up landing ${OTHER}` }));
+    expect(ok(await box('POST', `/api/issues/${id}/merge`, followUp)).action).toBe('merged');
+    const [row] = await rows<{ status: string; commit: string }>(sql`
+      SELECT status, merged_paths ->> 'commit' AS commit FROM issues WHERE id = ${id}`);
+    expect(row).toEqual({ status: 'awaiting_release', commit: OTHER });
+    expect((await currentMarkClaims([id])).get(id)).toBe(OTHER);
   });
 
   it('names it where the artifacts sent are not the ones that stand', () => {

@@ -296,8 +296,8 @@ describe('a merge check on the fast lane (BC-7)', () => {
     approve(issue);
     const { patchId: _dropped, ...noPatch } = fastReport();
     const shape = await check(issue, noPatch);
-    expect(shape.status).toBe(400);
-    expect(JSON.stringify(shape.body)).toContain('patchId');
+    expect([shape.status, codes(shape)]).toEqual([422, ['FAST_LANE_PATCH_ID_MISSING']]);
+    expect(detail(shape)).toContain(PATCH);
     const { lane: _lane, ...full } = fastReport();
     const res = await check(issue, full);
     expect([res.status, codes(res)]).toEqual([422, ['MERGE_CHECK_INCOMPLETE']]);
