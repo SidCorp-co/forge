@@ -1,1 +1,0 @@
-**A requirement revision is proposed in one call.** The suggestions guide and card show a worked revision body, a payload refusal names every fault, and feedback triage says to retarget an item before routing it as a revision (ISS-2349).

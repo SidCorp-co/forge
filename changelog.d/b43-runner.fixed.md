@@ -1,1 +1,0 @@
-**Every master placement try says how it ended.** The runner logs one `placement failed:` line naming the cause on every failed try, including a start that printed nothing or whose session never appeared (ISS-2283).

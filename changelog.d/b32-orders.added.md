@@ -1,1 +1,0 @@
-**The approvers of a waiting server order are told it waits.** They are told within a minute and again at 30 minutes; a master's case can seat the approver, and it closes once the order is decided (ISS-2347).

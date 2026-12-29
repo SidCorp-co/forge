@@ -1,1 +1,0 @@
-**A master's owed read weighs its releases once and reads every heard thread's tree together.** Release acts and live checks share one roster, placed trees are one read, and the project's rooms are read once per read (ISS-2304).

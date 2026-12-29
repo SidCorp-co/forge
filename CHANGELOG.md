@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1173] - 2026-12-29
+
+Judges read back what they recorded, and masters' promises and outages are told right
+
+### Added
+
+- **The approvers of a waiting server order are told it waits.** They are told within a minute and again at 30 minutes; a master's case can seat the approver, and it closes once the order is decided (ISS-2347).
+
+### Fixed
+
+- **A master's owed read no longer grows with its people and heard threads.** Each person's access and each heard thread's posts, links and decisions are read once for all, so more members or messages add no statements (ISS-2304).
+- **Room posts are measured and pictured better.** The room-reply check catches more screen and flow posts and says how to attach the picture; the release replay shows question shape and reply length before and after, as numbers (ISS-2318).
+- **A status change with a long reason is recorded.** A release record closes each issue with a short reason naming its version, and a close the database refuses is named by code, never by its query (ISS-2348).
+- **An idle master over held work is not an outage.** Issues held on a date, question, variable or release Forge watches no longer raise an outage or place the master again (ISS-2283).
+- **A master's post naming a request within 10 minutes is its reaction.** A promise counts, and the pass line names that post instead of a reaction door masters lack (ISS-2283).
+- **A master's outage is told once.** No outage opens while a master is serving, its notice lapses when the master is back, and a master gone an hour with nothing owed is told (ISS-2283).
+- **A master's owed read weighs its releases once and reads every heard thread's tree together.** Release acts and live checks share one roster, placed trees are one read, and the project's rooms are read once per read (ISS-2304).
+- **A master sees its earlier unanswered ask before asking again.** The draft check shows that ask in full and flags a repeat, refusing nothing; commands handed over for approval read as steps wanting a picture (ISS-2318).
+- **Every master placement try says how it ended.** The runner logs one `placement failed:` line naming the cause on every failed try, including a start that printed nothing or whose session never appeared (ISS-2283).
+- **A promise can wait on an issue.** A master's promise to tell someone when an issue closes or ships comes due the moment that happens, not days later; one naming an issue without the wait is warned (ISS-2288).
+- **A requirement revision is proposed in one call.** The suggestions guide and card show a worked revision body, a payload refusal names every fault, and feedback triage says to retarget an item before routing it as a revision (ISS-2349).
+- **A judging run reads its own writes back, and a report naming an unheld verdict is flagged.** `runs/standing/<run>` answers its verdicts and attachments, the qa guide has a judge read them first, and a close lists unheld verdict ids (ISS-2351).
+
 ## [0.4.0-dev.1172] - 2026-12-29
 
 Quicker owed reads for masters, steadier room-reply checks, and repeated debts carried onto one

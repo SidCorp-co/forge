@@ -1,1 +1,0 @@
-**A master sees its earlier unanswered ask before asking again.** The draft check shows that ask in full and flags a repeat, refusing nothing; commands handed over for approval read as steps wanting a picture (ISS-2318).

@@ -1,1 +1,0 @@
-**Room posts are measured and pictured better.** The room-reply check catches more screen and flow posts and says how to attach the picture; the release replay shows question shape and reply length before and after, as numbers (ISS-2318).

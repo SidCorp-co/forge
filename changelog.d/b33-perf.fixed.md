@@ -1,1 +1,0 @@
-**A master's owed read no longer grows with its people and heard threads.** Each person's access and each heard thread's posts, links and decisions are read once for all, so more members or messages add no statements (ISS-2304).
