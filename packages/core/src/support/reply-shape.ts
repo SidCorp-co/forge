@@ -135,32 +135,52 @@ function replyShapeShown(lines: readonly string[], several: boolean): boolean {
 
 export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 
+/** Who posts: a room agent holds a room session's tools, a project master posts through REST and a Forge Box. */
+export type PictureVoice = 'agent' | 'master';
+
+const MASTER_DRAWING =
+  'attach it as an image in `attachments` (an upload id); a master holds no render door yet, so else link a page that shows it';
+
+const PICTURE_HOW: Record<PictureVoice, { screen: string; flow: string; choice: string }> = {
+  agent: {
+    screen: 'take it from a look (`support.look` with `mark`) and post it in `shots`',
+    flow: 'draw the steps as an image (`support.render`) and post it in `shots`',
+    choice:
+      'put its options in rows as an image (`support.render`) and post it in `shots`, or ask it as one block',
+  },
+  master: {
+    screen:
+      'mark the spot on a Forge Box page (`forge-runner box mark <box> --selector <css>`), take `forge-runner box act <box> -- screenshot <file in your checkout>` and name it in `attachments` as `{ "target": "checkout", "path": "<file>" }`',
+    flow: `draw the steps and ${MASTER_DRAWING}`,
+    choice: `put its options in rows and ${MASTER_DRAWING}, or ask it as one block`,
+  },
+};
+
 function pictureFindingsIn(
   text: string,
   asks: { any: boolean; block: boolean },
   pictures: readonly ReplayVisual[],
+  voice: PictureVoice,
 ): ShapeFinding[] {
   const said = wordsOnly(text);
+  const how = PICTURE_HOW[voice];
   const found: ShapeFinding[] = [];
   if (!asks.block && screenIn(said) && !pictures.includes('marked_screenshot')) {
     found.push({
       rule: 'ROOM_REPLY_SCREEN_NO_PICTURE',
-      problem:
-        'it points at a screen with no marked screenshot: take it from a look (`support.look` with `mark`) and attach it',
+      problem: `it points at a screen with no marked screenshot: ${how.screen}`,
     });
   }
   if (pictures.some((p) => p === 'diagram' || p === 'table')) return found;
   if (flowIn(said)) {
     found.push({
       rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
-      problem:
-        'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
+      problem: `it walks a flow with no diagram or table: ${how.flow}`,
     });
   } else if (!asks.any && choiceIn(said)) {
     found.push({
       rule: 'ROOM_REPLY_CHOICE_NO_PICTURE',
-      problem:
-        'it lays out a choice in a sentence with no table: put its options in rows as an image (`support.render`) and attach it, or ask it as one block',
+      problem: `it lays out a choice in a sentence with no table: ${how.choice}`,
     });
   }
   return found;
@@ -196,6 +216,7 @@ export function shapeFindingsIn(
   text: string,
   maxLines: number = REPLY_MAX_LINES,
   pictures?: readonly ReplayVisual[],
+  voice: PictureVoice = 'agent',
 ): ShapeFinding[] {
   const found: ShapeFinding[] = [];
   const lines = linesOf(text);
@@ -277,7 +298,8 @@ export function shapeFindingsIn(
     });
   }
   if (pictures) {
-    found.push(...pictureFindingsIn(text, { any: asks, block: options.length >= 2 }, pictures));
+    const reading = { any: asks, block: options.length >= 2 };
+    found.push(...pictureFindingsIn(text, reading, pictures, voice));
   }
   return found;
 }

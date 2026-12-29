@@ -175,3 +175,30 @@ describe('a draft is read by the released check the post runs (ISS-2287, FB-1324
     expect(m.claim).toHaveBeenCalledWith('p', { text: 'The fix is released.' }, '');
   });
 });
+
+describe('the picture flag says how the one who asked makes the picture (ISS-2318 c4)', () => {
+  const screen = 'The refund button sits top right of the order.\nOpen the order to see it.';
+  const flow = 'Once paid, the order is packed; after that it ships.';
+  const flagsOf = async (draft: string) => {
+    const r = await masterDraftCheck(actor, { draft, rid: 'OPS' });
+    if (!r.ok) throw new Error(r.refusals[0]?.code);
+    return r.value.flags.join('\n');
+  };
+
+  it("a master's screen flag names the Forge Box mark, its screenshot and the post's attachments", async () => {
+    const flags = await flagsOf(screen);
+    expect(flags).toContain('(ROOM_REPLY_SCREEN_NO_PICTURE)');
+    expect(flags).toMatch(/forge-runner box mark/);
+    expect(flags).toMatch(/screenshot/);
+    expect(flags).toMatch(/`attachments`.*"target": "checkout"/);
+    expect(flags).not.toMatch(/support\.look/);
+  });
+
+  it("a master's flow flag names attaching an image and says no door renders one for a master", async () => {
+    const flags = await flagsOf(flow);
+    expect(flags).toContain('(ROOM_REPLY_FLOW_NO_PICTURE)');
+    expect(flags).toMatch(/`attachments`/);
+    expect(flags).toMatch(/no render door/);
+    expect(flags).not.toMatch(/support\.render/);
+  });
+});

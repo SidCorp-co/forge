@@ -314,3 +314,33 @@ describe('a Vietnamese flow or choice is named as its English twin, and a page n
     expect(picture(text)).toEqual([]);
   });
 });
+
+describe('the room-reply guide teaches each poster how to make and attach a picture (ISS-2318 c4)', () => {
+  it('a room agent: a marked look and a render, posted in shots', async () => {
+    const body = (await getGuide('room-reply'))?.body ?? '';
+    expect(body).toMatch(/`support\.look` with `mark`.*`shots`/);
+    expect(body).toMatch(/`support\.render`.*`shots`/);
+  });
+
+  it('a master: a marked Forge Box screenshot attached from its checkout, and no render door yet', async () => {
+    const body = (await getGuide('room-reply'))?.body ?? '';
+    expect(body).toContain('forge-runner box mark');
+    expect(body).toContain('-- screenshot');
+    expect(body).toContain('{ "target": "checkout", "path"');
+    expect(body).toMatch(/master holds no render door/);
+  });
+
+  it("the agent's own draft check keeps naming its session tools", () => {
+    const flags = draftFacts({
+      text: J11.screen,
+      operations: false,
+      previous: null,
+      now: new Date(),
+      roles: [],
+      keyPrefixes: [],
+      pictures: [],
+    }).flags.join();
+    expect(flags).toMatch(/support\.look/);
+    expect(flags).not.toMatch(/forge-runner box/);
+  });
+});
