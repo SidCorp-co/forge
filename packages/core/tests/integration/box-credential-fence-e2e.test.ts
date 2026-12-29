@@ -176,7 +176,9 @@ describe('a box credential follows the projects its box is bound to (ISS-2361)',
 
 describe('the one-off re-fences box credentials bound before the fix (ISS-2361 c4)', () => {
   it('a binding made before the fix is reached after the backfill, with no re-bind or re-login', async () => {
-    await db.execute(sql`DELETE FROM backfill_markers WHERE key = 'box-credential-fence-from-bindings'`);
+    await db.execute(
+      sql`DELETE FROM backfill_markers WHERE key = 'box-credential-fence-from-bindings'`,
+    );
     await bindTestRunner(fresh, deviceId);
     expect(await paneCall(fresh)).toMatchObject({ status: 403, code: 'PAT_PROJECT_OUTSIDE_FENCE' });
 
@@ -188,7 +190,9 @@ describe('the one-off re-fences box credentials bound before the fix (ISS-2361 c
   });
 
   it('a holder with nothing to move leaves the fence as it was and is counted, not refused', async () => {
-    await db.execute(sql`DELETE FROM backfill_markers WHERE key = 'box-credential-fence-from-bindings'`);
+    await db.execute(
+      sql`DELETE FROM backfill_markers WHERE key = 'box-credential-fence-from-bindings'`,
+    );
     const other = (await createTestUser({ kind: 'agent' })).id;
     await addProjectMember(neither, other, 'member');
     await issueDeviceCredential({

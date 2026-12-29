@@ -1,15 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import {
-  liveBoxCredentialHolders,
-  refenceLiveTokens,
-  regrantLiveTokens,
-} from '../credentials/pat.js';
+import { regrantLiveTokens } from '../credentials/pat.js';
 import {
   PAT_FULL_NARROWING_PERMISSIONS,
   PAT_PERMISSION_ALL,
   type StatedPatGrant,
 } from '../credentials/pat-permissions.js';
+import { liveBoxCredentialHolders, refenceLiveTokens } from '../credentials/token-refence.js';
 import { db, type Tx } from '../db/client.js';
 import { projectMembers } from '../db/schema.js';
 import { lockXact } from '../lib/advisory-lock.js';

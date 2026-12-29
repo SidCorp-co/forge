@@ -4,7 +4,7 @@
 // re-bind and no re-login. Gated by its `backfill_markers` row; a holder it could not re-fence is
 // reported and leaves the marker unset, so the next boot retries.
 
-import { liveBoxCredentialHolders } from '../credentials/pat.js';
+import { liveBoxCredentialHolders } from '../credentials/token-refence.js';
 import { backfillMarkedIn, markBackfillIn } from '../db/backfill-markers.js';
 import { db } from '../db/client.js';
 import { refenceAgentCredentials } from './agent-fence.js';

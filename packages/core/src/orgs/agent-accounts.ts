@@ -14,8 +14,8 @@ import { HTTPException } from 'hono/http-exception';
 import { insertAgentAccount, setUserDisplayName } from '../auth/index.js';
 import { isAgentHandle } from '../credentials/agent-account.js';
 import { mintPat, revokeLiveTokens } from '../credentials/pat.js';
-import { patIsLive } from '../credentials/pat-live.js';
 import { agentTokenNameFor } from '../credentials/pat-format.js';
+import { patIsLive } from '../credentials/pat-live.js';
 import { db, type Tx } from '../db/client.js';
 import {
   organizationMembers,
