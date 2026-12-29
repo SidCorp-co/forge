@@ -1,4 +1,6 @@
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { questionDecisionId } from '@forge/contracts/needs-you-decisions';
+import { and, desc, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
@@ -132,12 +134,65 @@ export async function askableQuestion(
   return q.status === 'open' ? 'open' : 'not_open';
 }
 
+// support's tool names (`owner-wait-surface.ts`, `thread-answer.ts`), read here as written: support imports this module
+const OWNER_WAIT_TOOL = 'owner_wait_surface';
+const MASTER_POST = 'master_post';
+const MASTER_SETTLE = 'master_settle';
+
+/**
+ * ISS-2282 c50: a question's wait told in a thread is put to its person by the master post that names that row in
+ * `answers`, or by the master post a settle of the row names; the question reads asked at that post.
+ */
+async function raisedWaitsOf(questionIds: readonly string[]) {
+  const wait = alias(supportActions, 'told_wait');
+  const raise = alias(supportActions, 'wait_raise');
+  const post = alias(supportActions, 'asking_post');
+  const waitOf = sql<string>`split_part(${wait.input}->>'wait', '#', 1)`;
+  const rows = await db
+    .select({
+      wait: waitOf,
+      rid: supportRooms.rid,
+      thread: post.thread,
+      at: post.createdAt,
+      messageId: post.externalId,
+    })
+    .from(wait)
+    .innerJoin(
+      raise,
+      and(
+        sql`COALESCE(${raise.input}->'answers', '[]'::jsonb) ? ${wait.id}::text`,
+        gt(raise.createdAt, wait.createdAt),
+        or(
+          and(eq(raise.tool, MASTER_POST), isNotNull(raise.externalId)),
+          and(eq(raise.tool, MASTER_SETTLE), sql`${raise.output}->'reopened' IS NULL`),
+        ),
+      ),
+    )
+    .innerJoin(
+      post,
+      and(
+        eq(post.tool, MASTER_POST),
+        sql`${post.externalId} = CASE WHEN ${raise.tool} = ${MASTER_SETTLE} THEN ${raise.input}->>'answer' ELSE ${raise.externalId} END`,
+        sql`COALESCE(${post.input}->>'for', ${post.projectId}::text) = COALESCE(${wait.input}->>'for', ${wait.projectId}::text)`,
+      ),
+    )
+    .innerJoin(supportRooms, eq(supportRooms.id, post.roomId))
+    .where(
+      and(eq(wait.tool, OWNER_WAIT_TOOL), inArray(waitOf, questionIds.map(questionDecisionId))),
+    );
+  const byWait = new Map(questionIds.map((id) => [questionDecisionId(id), id]));
+  return rows.flatMap((r) => {
+    const of = byWait.get(r.wait);
+    return of ? [{ ...r, of }] : [];
+  });
+}
+
 export async function questionAsksOf(
   questionIds: readonly string[],
 ): Promise<Map<string, QuestionAsked>> {
   const out = new Map<string, QuestionAsked>();
   if (questionIds.length === 0) return out;
-  const marks = await db
+  const named = await db
     .select({
       of: sql<string>`${supportActions.input}->>'of'`,
       roomId: supportActions.roomId,
@@ -155,6 +210,9 @@ export async function questionAsksOf(
       ),
     )
     .orderBy(supportActions.createdAt);
+  const marks = [...named, ...(await raisedWaitsOf(questionIds))].sort(
+    (a, b) => a.at.getTime() - b.at.getTime(),
+  );
   for (const m of marks) {
     if (out.has(m.of) || !m.messageId) continue;
     const [reply] = await db
