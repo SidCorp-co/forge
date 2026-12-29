@@ -89,7 +89,6 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
 /** Where a write lands: an environment scope, or a variable not found (its own refusal follows). */
 export type WriteTarget = { environment: string | null; secret?: boolean } | { absent: true };
 
-/** The project policy field that lets its master write a secret with no approval (FB-1749). */
 export const MASTER_WRITES_SECRETS = 'policy.variables.masterWritesSecrets';
 
 /**

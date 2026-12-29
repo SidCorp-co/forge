@@ -66,7 +66,6 @@ export const policyDocumentSchema = z.strictObject({
   memory: z
     .strictObject({ noteWindowDays: z.number().int().min(1).max(MEMORY_NOTE_WINDOW_DAYS_MAX) })
     .optional(),
-  // owner-set (FB-1749): a secret the project's own master writes is stored with no person's approval
   variables: z.strictObject({ masterWritesSecrets: z.boolean() }).optional(),
 });
 
