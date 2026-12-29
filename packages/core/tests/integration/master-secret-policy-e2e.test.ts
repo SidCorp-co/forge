@@ -1,6 +1,5 @@
 /**
- * ISS-2321 c19 (FB-1749): an owner-set project policy field lets the project's master write a secret with no
- * person's approval, recorded with that policy; unset, the master proposes; an agent never sets the field.
+ * ISS-2321 c19 (FB-1749): an owner-set policy field lets the master write a secret with no approval.
  *
  * @direct-test-of packages/core/src/project-config/policy-owner-fields.ts
  * @direct-test-of packages/core/src/project-config/variables-service.ts
@@ -33,7 +32,6 @@ const world = {
   projectId: '',
   box: '',
   boxToken: '',
-  /** The box's credential bound to this project: an agent's, as a master's pane holds it. */
   agent: '',
   owner: '',
   member: '',
@@ -116,7 +114,6 @@ beforeEach(async () => {
 const setTiers = (policy: Record<string, unknown>) =>
   setTierPolicy(world.owner, world.projectId, policy);
 
-/** A project's own agent account (a member, so it holds project.write) under a box's workspace credential. */
 async function masterOf(projectId: string, role: 'member' | 'admin' = 'member') {
   const agent = await createTestUser({ kind: 'agent' });
   await addProjectMember(projectId, agent.id, role);
