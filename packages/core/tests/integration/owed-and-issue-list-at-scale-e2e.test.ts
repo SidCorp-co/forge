@@ -173,10 +173,10 @@ const OWED_COLD_STATEMENTS = 258;
 const OWED_STATEMENTS = 258;
 const LIST_STATEMENTS = 54;
 const OWED_STEPS = 28;
-// before the counting read answered builders' verdicts alone: owed 17,257 rows warm, standings 13,212 (r17)
-const OWED_ROWS = 16500;
+// owed and standings rows warm before builders' verdicts alone 17,257 and 13,212 (r17), before the standing's own facts 16,033 and 11,612 (r18)
+const OWED_ROWS = 14200;
 const STANDINGS_STATEMENTS = 74;
-const STANDINGS_ROWS = 12000;
+const STANDINGS_ROWS = 10100;
 
 const rowsOf = (timing: string) =>
   Number(/db;dur=[\d.]+;desc="\d+ quer\w+, (\d+) rows/.exec(timing)?.[1] ?? NaN);

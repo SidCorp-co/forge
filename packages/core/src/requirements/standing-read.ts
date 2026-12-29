@@ -43,10 +43,12 @@ import { besideFactsOf } from './standing-beside.js';
 import type { RequirementViewer } from './standing-draft.js';
 import {
   acceptanceDecisionsOf,
+  closedAtAsked,
+  closedAtOf,
   issueCriteriaOf,
-  issueTimesOf,
   latestContractPinsOf,
   latestPinsOf,
+  replannableOf,
   requirementStatusesOf,
   unapprovedDesignsOf,
 } from './standing-facts.js';
@@ -152,7 +154,6 @@ function groupedBy() {
   };
 }
 
-/** `criteria`'s entries on `issueIds`, in the order `criteria` holds them, read through `byIssue`. */
 /** Where each issue's criteria stand in `list`, by issue id. */
 function criteriaIndexOf(list: readonly { issueId: string }[]): Map<string, number[]> {
   const at = new Map<string, number[]>();
@@ -233,7 +234,7 @@ function standingIssueOf(
   f: {
     naming: IssueNaming;
     releaseApproval: boolean;
-    times: Awaited<ReturnType<typeof issueTimesOf>>;
+    closedAt: ReadonlyMap<string, Date>;
     changedTraced: Map<string, { code: string; revision: number }[]>;
     issueWaits: Awaited<ReturnType<typeof issueWaitsOf>>;
   },
@@ -246,8 +247,7 @@ function standingIssueOf(
     status: i.status,
     tone: issueStatusToneOn(i.status as IssueStatus, f.releaseApproval),
     updatedAt: i.updatedAt,
-    closedAt: i.status === 'closed' ? (f.times.closedAt.get(i.id) ?? null) : null,
-    startedAt: f.times.startedAt.get(i.id) ?? null,
+    closedAt: i.status === 'closed' ? (f.closedAt.get(i.id) ?? null) : null,
     changedSincePlan: changedSincePlan({
       ...i,
       currentRevision,
@@ -340,7 +340,7 @@ export async function standingsOf(
     people,
     issueCriteria,
     feedbackLinks,
-    times,
+    closedAt,
     changedTraced,
     work,
     own,
@@ -351,8 +351,8 @@ export async function standingsOf(
     peopleOf([...revisions.map((r) => r.authorId), ...rows.map((r) => r.ownerId)]),
     criteriaRead,
     feedbackLinksOf(projectId, ids),
-    issueTimesOf(linked),
-    changedTracedOf(db, linkedIds),
+    closedAtOf(closedAtAsked(rows, linked)),
+    changedTracedOf(db, replannableOf(linked)),
     workFactsOf(projectId, rows, linked, viewer, now),
     ownRead,
     issueNamingOf(projectId, prefix, linked),
@@ -370,7 +370,7 @@ export async function standingsOf(
         standingIssueOf(i, row.currentRevision, {
           naming,
           releaseApproval: gates.releaseApproval,
-          times,
+          closedAt,
           changedTraced,
           issueWaits,
         }),

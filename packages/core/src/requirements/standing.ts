@@ -79,7 +79,6 @@ export interface StandingIssue {
   tone: IssueStatusTone;
   updatedAt: Date;
   closedAt: Date | null;
-  startedAt?: Date | null;
   changedSincePlan: boolean;
   plannedRevision?: number | null;
   parkedOn: ParkedWait | null;

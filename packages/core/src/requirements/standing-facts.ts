@@ -276,31 +276,33 @@ async function dropPastConditions(
   }
 }
 
-/** When each linked issue last closed (closed ones only) and first moved past draft and open. */
-export async function issueTimesOf(linked: readonly { id: string; status: string }[]) {
-  const [closedAt, startedAt] = await Promise.all([
-    closedAtOf(linked.filter((i) => i.status === 'closed').map((i) => i.id)),
-    startedAtOf(linked.map((i) => i.id)),
-  ]);
-  return { closedAt, startedAt };
+// close times are read only by `standing-proof.ts:carriedByLinked` (no planned revision) and `standing-tasks.ts:checkTaskOf` (delivered)
+export function closedAtAsked(
+  rows: readonly { id: string; status: string }[],
+  linked: readonly {
+    requirementId: string | null;
+    id: string;
+    status: string;
+    plannedRevision: number | null;
+  }[],
+): string[] {
+  const delivered = new Set(rows.filter((r) => r.status === 'delivered').map((r) => r.id));
+  return linked
+    .filter(
+      (i) =>
+        i.status === 'closed' &&
+        (i.plannedRevision === null ||
+          (i.requirementId !== null && delivered.has(i.requirementId))),
+    )
+    .map((i) => i.id);
 }
 
-/** When each issue first moved past draft and open: the work on it started. */
-function startedAtOf(issueIds: readonly string[]): Promise<Map<string, Date>> {
-  return memoizedPerId('startedAt', issueIds, startedAtRead);
-}
-
-async function startedAtRead(issueIds: readonly string[]): Promise<Map<string, Date>> {
-  if (issueIds.length === 0) return new Map();
-  const rows = (await db.execute(sql`
-    SELECT entity_id, min(created_at) AS at
-      FROM kernel_transitions
-     WHERE entity = 'issue'
-       AND to_status NOT IN ('draft', 'open')
-       AND entity_id = ANY(${uuidArray(issueIds)})
-     GROUP BY entity_id`)) as unknown as Array<{ entity_id: string; at: Date | string }>;
-  return new Map([...rows].map((r) => [r.entity_id, new Date(r.at)]));
-}
+export const replannableOf = (
+  linked: readonly { id: string; status: string; plan: string | null }[],
+): string[] =>
+  linked
+    .filter((i) => i.status !== 'closed' && i.status !== 'dropped' && Boolean(i.plan?.trim()))
+    .map((i) => i.id);
 
 /** When each closed issue last moved to closed, from its kernel transitions. */
 export function closedAtOf(issueIds: readonly string[]): Promise<Map<string, Date>> {

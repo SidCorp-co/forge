@@ -122,13 +122,12 @@ describe('how long a requirement has stood in its state', () => {
   });
 
   it('in delivery, it counts from the move into delivery, not from when an issue started', () => {
-    const started = (n: number, iso: string): StandingIssue => ({
+    const started = (n: number): StandingIssue => ({
       ...issue(n, 'in_progress', false),
       updatedAt: edited,
-      startedAt: at(iso),
     });
     const s = deriveStanding({
-      ...input([started(1, '2026-09-15T00:00:00Z'), started(2, '2026-09-12T00:00:00Z')]),
+      ...input([started(1), started(2)]),
       status: 'in_delivery',
       statusSince: since,
     });
@@ -138,7 +137,7 @@ describe('how long a requirement has stood in its state', () => {
 
   it('a status move after the work started is where it counts from', () => {
     const s = deriveStanding({
-      ...input([{ ...issue(1, 'in_progress', false), startedAt: at('2026-09-12T00:00:00Z') }]),
+      ...input([issue(1, 'in_progress', false)]),
       statusSince: at('2026-09-20T00:00:00Z'),
     });
     expect(s.stateSince).toBe('2026-09-20T00:00:00.000Z');
