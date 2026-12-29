@@ -46,7 +46,8 @@ let lonely = '';
 function answer(method: string, path: string, body: Doc): [number, unknown] {
   if (method === 'GET' && path === '/api/v1/servers') return [200, servers];
   if (method === 'GET' && path === '/api/v1/projects') return [200, []];
-  if (method === 'POST' && path === '/api/v1/projects') return [201, { uuid: 'cproj0000000000000000d' }];
+  if (method === 'POST' && path === '/api/v1/projects')
+    return [201, { uuid: 'cproj0000000000000000d' }];
   if (method === 'POST' && /^\/api\/v1\/applications\/(public|dockerimage)$/.test(path)) {
     apps.push({ uuid: NEW_APP, name: String(body.name) });
     return [201, { uuid: NEW_APP, domains: 'http://galewshot.test' }];
@@ -124,8 +125,9 @@ beforeAll(async () => {
   otherMasterToken = await placedMasterToken(masterUser.id, other.id);
 
   const lonelyOwner = await createTestUser({ verified: true });
-  const [ln] = await rows<{ name: string }>(sql`SELECT name FROM users WHERE id = ${lonelyOwner.id}`);
-  lonelyOwnerName = ln?.name ?? '';
+  const { userNames } = await import('../../src/lib/people.js');
+  lonelyOwnerName = (await userNames([lonelyOwner.id])).get(lonelyOwner.id) ?? '';
+  if (!lonelyOwnerName) throw new Error('the lonely owner has no name to be named by');
   const lonelyProject = await createTestProject(lonelyOwner.id);
   lonely = lonelyProject.id;
   await addProjectMember(lonely, lonelyOwner.id, 'admin');

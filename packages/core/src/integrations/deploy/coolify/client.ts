@@ -38,7 +38,10 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/applications\/[^/]+\/logs\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'read' },
   { match: /^(POST|PATCH|DELETE) \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'write' },
-  { match: /^POST \/api\/v1\/applications\/(public|private-github-app|dockerimage)$/, ability: 'write' },
+  {
+    match: /^POST \/api\/v1\/applications\/(public|private-github-app|dockerimage)$/,
+    ability: 'write',
+  },
   { match: /^GET \/api\/v1\/applications\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/servers\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/projects\b/, ability: 'read' },

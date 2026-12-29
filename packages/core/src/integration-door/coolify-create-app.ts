@@ -93,10 +93,7 @@ const clientOf = (connection: IntegrationConnectionRow): CoolifyClient | null =>
 };
 
 /** The refusal for an organisation that holds no server, naming who adds one and how. */
-async function noServerHeld(
-  orgId: string,
-  why: string,
-): Promise<ReturnType<typeof refuseCoolify>> {
+async function noServerHeld(orgId: string, why: string): Promise<ReturnType<typeof refuseCoolify>> {
   const people = await peopleOf(await orgAdminIds(orgId));
   const admins = [...people.values()]
     .filter((p) => p.kind !== 'agent')
@@ -160,11 +157,7 @@ async function coolifyProjectFor(client: CoolifyClient, slug: string, body: Body
   return named ? named.uuid : (await client.createProject(slug)).uuid;
 }
 
-function createBody(
-  body: Body,
-  projectUuid: string,
-  serverUuid: string,
-): CoolifyApplicationCreate {
+function createBody(body: Body, projectUuid: string, serverUuid: string): CoolifyApplicationCreate {
   const base = {
     project_uuid: projectUuid,
     server_uuid: serverUuid,
@@ -243,7 +236,7 @@ export async function createCoolifyApplication(input: {
   if (!outcome.ok) {
     throw refuseCoolify(
       'COOLIFY_APPLICATION_NOT_BOUND',
-      `Coolify created application ${uuid} on server ${held.server.name}, and Forge could not bind it: ${outcome.refusals.map((r) => `${r.code} ${r.detail}`).join('; ')}. Bind it once that is fixed, or remove it in Coolify`,
+      `Coolify created application ${uuid} on server ${held.server.name}, and Forge could not bind it: ${outcome.refusals.map((r) => `${r.code} ${r.detail.replace(/\.+$/, '')}`).join('; ')}. Bind it once that is fixed, or remove it in Coolify`,
     );
   }
   return {

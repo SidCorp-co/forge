@@ -934,10 +934,20 @@
     "on": "2026-12-29",
     "by": "ISS-2345"
   },
+  "POST /api/projects/:projectId/integrations/coolify/applications": {
+    "hash": "523f6b06a3b7bf75",
+    "on": "2026-12-29",
+    "by": "ISS-2362"
+  },
   "POST /api/projects/:projectId/integrations/coolify/cancel": {
     "hash": "00d172c13f32f124",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "POST /api/projects/:projectId/integrations/coolify/create-application": {
+    "hash": "19d832757933090d",
+    "on": "2026-12-29",
+    "by": "ISS-2362"
   },
   "POST /api/projects/:projectId/integrations/coolify/deploy": {
     "hash": "493eada8cd4e7885",
