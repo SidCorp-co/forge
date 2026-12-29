@@ -112,3 +112,43 @@ describe('a wait on the master a decision holds reads held, not queued (ISS-1751
     expect(s.waitingOn.rule).not.toContain('a decision holds it');
   });
 });
+
+describe('a live dated decision holds the row through a later on_hold park (ISS-2283 c113)', () => {
+  const heldAt = new Date('2026-12-29T13:37:38Z');
+  const parked = new Date('2026-12-29T22:04:27Z');
+  const at = new Date('2026-12-29T22:05:46Z');
+  const onHold = (decision: NonNullable<IssueStandingInput['decision']>, when = at) =>
+    deriveIssueStanding(
+      answeredPark({
+        status: 'on_hold',
+        answered: null,
+        waitingKind: null,
+        park: { reason: 'Waits on chuongld for the key; re-read on the 31st', byAgent: true },
+        statusSince: parked,
+        decision,
+        now: when,
+      }),
+    );
+  const until = new Date('2026-12-31T12:00:00Z');
+
+  it('reads held by the decision, not owed to the master, until its date', () => {
+    const s = onHold({ at: heldAt, why: 'waits on chuongld', until, condition: null });
+    expect(s.attentionGroup).toBe('paused');
+    expect(s.waitingOn.rule).toContain('a decision holds it until 2026-12-31');
+  });
+
+  it('reads owed to the master again once the date passes', () => {
+    const s = onHold(
+      { at: heldAt, why: 'waits on chuongld', until, condition: null },
+      new Date('2026-12-31T13:00:00Z'),
+    );
+    expect(s.waitingOn.kind).toBe('master');
+    expect(s.waitingOn.rule).not.toContain('a decision holds it');
+  });
+
+  it('a decision with neither date nor condition still leaves it on the master', () => {
+    const s = onHold({ at: heldAt, why: 'noted', until: null, condition: null });
+    expect(s.waitingOn.kind).toBe('master');
+    expect(s.waitingOn.rule).not.toContain('a decision holds it');
+  });
+});

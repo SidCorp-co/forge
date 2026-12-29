@@ -23,6 +23,7 @@ import { wait } from './standing-wait.js';
 import { landedWait } from './strand-rules.js';
 
 const SETTLED: readonly string[] = ISSUE_RESOLVED_STATUSES;
+const DATED_HOLD_OUTLASTS_PARK = new Date(0);
 const named = (name: string) => say('standing.who.named', { name });
 
 /** A landed blocker waits on a judge only where the project's policy declares one (ISS-1068). */
@@ -136,7 +137,9 @@ export function withheldTurn(withheld: IssueWithheld, admins: readonly string[])
  */
 export function heldTurn(turn: Turn, input: IssueStandingInput, since: Date): Turn {
   if (turn.group === 'done' || !waitNamesMaster(turn.waitingOn)) return turn;
-  const held = heldByDecision(input.decision ?? null, since, input.now);
+  const from =
+    input.status === 'on_hold' && input.decision?.until ? DATED_HOLD_OUTLASTS_PARK : since;
+  const held = heldByDecision(input.decision ?? null, from, input.now);
   if (!held) return turn;
   const w = turn.waitingOn;
   const rule = say('requirements.rule.heldByDecision', {

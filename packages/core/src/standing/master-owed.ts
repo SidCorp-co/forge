@@ -195,9 +195,10 @@ async function heldIds(
   items: readonly ItemStanding[],
   now: Date,
 ): Promise<{ held: Set<string>; holds: Map<string, IssueHold> }> {
-  const held = new Set(
+  const heldByStanding = new Set(
     items.filter((i) => i.waitingOn.says.rule.key === HELD_RULE).map((i) => i.subject.id),
   );
+  const held = new Set(heldByStanding);
   const holds = new Map<string, IssueHold>();
   const kinds = ['issue', 'feedback', 'workflow'] as const;
   const issueIds = items.filter((i) => i.subject.kind === 'issue').map((i) => i.subject.id);
@@ -219,7 +220,7 @@ async function heldIds(
     for (const i of ofKind) {
       const all = decided.get(i.subject.id) ?? [];
       const d = all[0] ?? null;
-      const since = new Date(i.since);
+      const since = heldByStanding.has(i.subject.id) ? EVER : new Date(i.since);
       const ownMove = ownMoves.get(i.subject.id) ?? null;
       const hold = itemHeld(kind, d, since, now, ownMove);
       if (!d || !hold) continue;
