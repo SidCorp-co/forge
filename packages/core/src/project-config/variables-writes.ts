@@ -1,6 +1,4 @@
-// What the caller of the variables list may write, per environment and through which door (ISS-2374):
-// `canManage` answers env.manage alone, and a master that may store a secret read it as "cannot store".
-// The answer follows `variables-service.ts:requireWriter` case by case, so the list and the write agree.
+// ISS-2374: what the list's caller may write, as `variables-service.ts:requireWriter` decides it.
 
 import { ENV_MANAGE } from '@forge/contracts/variables';
 import { actsAsMaster, holds, masterActRefusal } from '../permissions/index.js';
@@ -20,7 +18,6 @@ export interface CallerWrites {
 const listed = (names: readonly (string | null)[]) =>
   names.map((n) => (n === null ? 'every environment' : `\`${n}\``)).join(', ');
 
-/** The caller's writes, and the one sentence that says them, built from the same fields. */
 export async function callerWrites(
   caller: Caller,
   declared: readonly string[],

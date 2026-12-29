@@ -120,8 +120,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       value: '<the test seller password>',
       issue: 'ISS-4',
     },
-    // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials; galewshot,
-    // 2026-12-29: a master read canManage:false and asked for a grant it did not need (ISS-2374)
+    // forge 2026-10-17..11-16: 3 of 5 creates forbidden to agents; galewshot 2026-12-29: ISS-2374
     redFlag:
       'Asking a person for env.manage to store a secret without reading `writes`; an agent without env.manage writing a plain variable past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
