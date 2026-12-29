@@ -9,6 +9,23 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1177] - 2026-12-29
+
+Run secrets stay masked, sensitive values write directly, and room messages wake the master
+
+### Changed
+
+- **A sensitive value needs no approval.** A credential holding env.manage, or the master outside strict, writes and reveals it directly, logged with who, credential and when; the Coolify env door also places a `secret://` ref (ISS-2359).
+
+### Fixed
+
+- **A project bound to a runner box is reached by its job panes at once.** Binding or unbinding a box, or a membership change, re-fences the box credential an agent holds; earlier binds take effect on deploy.
+- **A person's message in a room a master voices now wakes that master on the next sweep.** It no longer waits behind a stale reading of the master's work, even after many idle passes.
+
+### Security
+
+- **A secret a run was handed no longer rests in a box act.** Its value reads as its name in act records, snapshots, the act feed and run reports, and a project admin can redact a stored act field.
+
 ## [0.4.0-dev.1176] - 2026-12-29
 
 Landing checks run only the tests that import what a change touched

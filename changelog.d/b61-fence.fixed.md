@@ -1,1 +1,0 @@
-**A project bound to a runner box is reached by its job panes at once.** Binding or unbinding a box, or a membership change, re-fences the box credential an agent holds; earlier binds take effect on deploy.

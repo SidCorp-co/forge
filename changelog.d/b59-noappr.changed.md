@@ -1,1 +1,0 @@
-**A sensitive value needs no approval.** A credential holding env.manage, or the master outside strict, writes and reveals it directly, logged with who, credential and when; the Coolify env door also places a `secret://` ref (ISS-2359).
