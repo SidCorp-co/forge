@@ -1,11 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-/**
- * A bounded share of the query pool: work nobody waits on (a composition kept behind an answer)
- * sends at most `limit` statements at once, so a request's own reads find a free connection
- * instead of queueing behind its hundreds (ISS-2304 r14). Lifted, the share sends as it likes:
- * a person now waits on that work.
- */
+// work nobody waits on sends at most `limit` pool statements at once, so a request's reads are not queued behind it, until lifted (ISS-2304 r14)
 export interface PoolShare {
   limit: number;
   inFlight: number;
@@ -35,7 +30,6 @@ function drain(share: PoolShare): void {
   }
 }
 
-/** Holds a pool statement sent inside a share until the share has room for it. */
 export function gateStatement<Q extends LazyStatement>(query: Q): Q {
   const share = shares.getStore();
   if (!share) return query;

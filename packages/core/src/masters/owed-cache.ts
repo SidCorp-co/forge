@@ -237,7 +237,6 @@ export async function readOwedKept(
 
 const behindShares = new Map<string, PoolShare>();
 
-// a composition nobody waits on holds at most OWED_BEHIND_CONNECTIONS of the pool, until a reader joins it
 function composeBehind(key: string, compose: () => Promise<OwedComposed>): Promise<OwedComposed> {
   const share = poolShare(OWED_BEHIND_CONNECTIONS);
   behindShares.set(key, share);
