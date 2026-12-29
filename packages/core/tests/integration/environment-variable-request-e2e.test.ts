@@ -1,8 +1,6 @@
 /**
- * An agent that needs a credential it holds no value for (REQ-122 BC-8). ISS-1635 had it request the
- * key by name and the person give the value on approving; ISS-2359 (owner ruling 80312341) retired
- * that step, so the request is refused by name, pointing at the direct write, and the person gives
- * the value with one write, audited as that write.
+ * A credential an agent holds no value for (REQ-122 BC-8): since ISS-2359 its request is refused by
+ * name, and the person gives the value with one direct write, audited as that write.
  *
  * @direct-test-of packages/core/src/project-config/variables-proposals.ts
  */

@@ -282,8 +282,7 @@ describe("a person's ruling for a production act opens its protected variables (
 });
 
 // ISS-1429 reopen (REQ-80 BC-12): a set proposal left without `protected` was stored and applied
-// unprotected, so approving the change an agent was sent to propose turned protection off. A secret
-// is never proposed since ISS-2359, so the rule is held on the plain variables a proposal still sets.
+// unprotected, so approving it turned protection off; held on plain variables, as ISS-2359 bars secrets
 describe('no proposal turns a variable’s protection off (BC-12)', () => {
   const base = () => `/api/projects/${world.projectId}/variables`;
   const propose = (body: Record<string, unknown>) =>

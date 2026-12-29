@@ -202,8 +202,6 @@ describe('approving needs no reason (c9)', () => {
   });
 });
 
-// ISS-2321 c10 asked the asker be shown the secret on approving it; ISS-2359 retired that step, so
-// the asker reads the value the master wrote, and the read is the audit
 describe('the asker reads a secret the master wrote directly, audited as a reveal (ISS-2359)', () => {
   it('stores the master’s secret with no proposal, and answers the asker’s reveal, logged with who and from where', async () => {
     const created = await api(w.master, 'POST', base(), {
