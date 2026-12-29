@@ -25,6 +25,7 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const prod = `prod-k8s-${tag}`;
 const plain = `plain-k8s-${tag}`;
+const solo = `solo-k8s-${tag}`;
 const ARGV = ['php', 'artisan', 'migrate', '--force'];
 const MIN = 60_000;
 
@@ -101,6 +102,7 @@ beforeAll(async () => {
   for (const [name, approverIds] of [
     [prod, [ownerId, rotoId]],
     [plain, []],
+    [solo, [ownerId]],
   ] as const) {
     const res = await api(owner, 'POST', servers(), {
       name,
@@ -207,6 +209,30 @@ describe('a master opens a case to the approver of a waiting order (BC-3)', () =
       waitOn: { role: 'master' },
     });
     expect(said.status, JSON.stringify(said.body)).toBe(200);
+  });
+
+  it('refuses the approver seat to a servers.approve holder outside the machine’s set', async () => {
+    const opened = await openCase(agent, {
+      order: await order(solo),
+      waitOn: { role: 'approver' },
+    });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    const caseId = String(opened.body.id);
+    expect((await bell(rotoId)).map((n) => n.title)).not.toContainEqual(
+      expect.stringContaining(`order on ${solo}`),
+    );
+    const outside = await api(roto, 'POST', `/api/cases/${caseId}/messages`, {
+      as: 'approver',
+      body: 'I approve it.',
+    });
+    expect(outside.status).toBe(403);
+    expect(refusal(outside.body)).toContain('approver set');
+    const named = await api(owner, 'POST', `/api/cases/${caseId}/messages`, {
+      as: 'approver',
+      body: 'Approving after the backup.',
+      waitOn: { role: 'master' },
+    });
+    expect(named.status, JSON.stringify(named.body)).toBe(200);
   });
 
   it('closes the case when the order is approved, refused or withdrawn', async () => {
