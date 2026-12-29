@@ -19,6 +19,7 @@ export const OWED_STALE_MS = 15 * 60_000;
 export const OWED_BUDGET_MS = 3_000;
 export const OWED_WRITE_SETTLE_MS = 1_000;
 export const OWED_BEHIND_CONNECTIONS = 3;
+export const OWED_BEHIND_AT_ONCE = 1;
 
 interface Kept {
   at: number;
@@ -41,12 +42,14 @@ type WrittenBetween = OwedCacheDeps['writtenBetween'];
 
 const kept = new Map<string, Kept>();
 const composing = new Map<string, Promise<Kept>>();
+const composingFrom = new Map<string, number>();
 
 const keyOf = (deviceId: string, projectId: string) => `${deviceId}:${projectId}`;
 
 export function resetOwedCache(): void {
   kept.clear();
   composing.clear();
+  composingFrom.clear();
   forgetOwedWrites();
 }
 
@@ -55,32 +58,44 @@ function refresh(
   deviceId: string,
   projectId: string,
   behind = false,
+  fresh = false,
 ): Promise<Kept> {
   const key = keyOf(deviceId, projectId);
-  const running = composing.get(key);
+  const running = fresh ? undefined : composing.get(key);
   if (running) {
     if (!behind) liftBehind(key);
     return running;
   }
-  const from = deps.now();
-  const compose = () => deps.compose(deviceId, projectId);
+  let from = deps.now();
+  let run: Promise<Kept> | undefined;
+  let begun = false;
+  const compose = () => {
+    from = deps.now();
+    begun = true;
+    if (run && composing.get(key) === run) composingFrom.set(key, from);
+    return deps.compose(deviceId, projectId);
+  };
   const started = behind
     ? composeBehind(key, () => withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose)))
     : compose();
-  const run = started.then((composed): Kept => {
-    const fresh = { at: deps.now(), from, composed };
-    kept.set(key, fresh);
-    return fresh;
+  run = started.then((composed): Kept => {
+    const done = { at: deps.now(), from, composed };
+    if ((kept.get(key)?.from ?? Number.NEGATIVE_INFINITY) <= from) kept.set(key, done);
+    return done;
   });
   composing.set(key, run);
-  run
+  if (begun) composingFrom.set(key, from);
+  const ours = run;
+  ours
     .catch((err: unknown) => {
       logger.warn({ err, projectId }, 'owed-cache: composing the owed work failed');
     })
     .finally(() => {
-      if (composing.get(key) === run) composing.delete(key);
+      if (composing.get(key) !== ours) return;
+      composing.delete(key);
+      composingFrom.delete(key);
     });
-  return run;
+  return ours;
 }
 
 // one rule for both readers: no older than OWED_STALE_MS, no counted write since it began (up to lagMs ago), refreshed behind once past OWED_FRESH_MS
@@ -228,29 +243,87 @@ export async function readOwedKept(
     return { composed, composedAt: new Date(held.from) };
   }
   const asked = deps.now();
-  let got = await refresh(deps, deviceId, projectId);
+  // a composition begun before a write is not waited on only to compose again after it (ISS-2304 c2)
+  const begun = composingFrom.get(keyOf(deviceId, projectId));
+  const stale =
+    begun !== undefined && (await writtenSince(deps.writtenBetween, projectId, begun, asked));
+  let got = await refresh(deps, deviceId, projectId, false, stale);
   if (got.from < asked && (await writtenSince(deps.writtenBetween, projectId, got.from, asked)))
     got = await refresh(deps, deviceId, projectId);
   signal?.throwIfAborted();
   return { composed: got.composed, composedAt: new Date(got.from) };
 }
 
-const behindShares = new Map<string, PoolShare>();
+// the process composes behind for one box and project at a time, its statements under OWED_BEHIND_CONNECTIONS; one a reader joins goes at once, unbounded, out of turn (ISS-2304 c2)
+interface BehindTurn {
+  go: () => void;
+  share: PoolShare | null;
+  inTurn: boolean;
+  lifted: boolean;
+}
+
+const behindTurns = new Map<string, BehindTurn>();
+const behindQueue: BehindTurn[] = [];
+let behindRunning = 0;
 
 function composeBehind(key: string, compose: () => Promise<OwedComposed>): Promise<OwedComposed> {
-  const share = poolShare(OWED_BEHIND_CONNECTIONS);
-  behindShares.set(key, share);
-  const run = withPoolShare(share, compose);
-  void run.then(
-    () => behindShares.get(key) === share && behindShares.delete(key),
-    () => behindShares.get(key) === share && behindShares.delete(key),
-  );
-  return run;
+  return new Promise<OwedComposed>((resolve, reject) => {
+    const turn: BehindTurn = {
+      share: null,
+      inTurn: false,
+      lifted: false,
+      go: () =>
+        outsideAnyRequest(() => {
+          if (!turn.lifted) {
+            turn.inTurn = true;
+            behindRunning += 1;
+            turn.share = poolShare(OWED_BEHIND_CONNECTIONS);
+          }
+          let run: Promise<OwedComposed>;
+          try {
+            run = turn.share ? withPoolShare(turn.share, compose) : compose();
+          } catch (err) {
+            run = Promise.reject(err);
+          }
+          run.then(resolve, reject).finally(() => {
+            if (behindTurns.get(key) === turn) behindTurns.delete(key);
+            endTurn(turn);
+          });
+        }),
+    };
+    behindTurns.set(key, turn);
+    behindQueue.push(turn);
+    nextBehind();
+  });
+}
+
+function endTurn(turn: BehindTurn): void {
+  if (!turn.inTurn) return;
+  turn.inTurn = false;
+  behindRunning -= 1;
+  nextBehind();
+}
+
+function nextBehind(): void {
+  while (behindRunning < OWED_BEHIND_AT_ONCE) {
+    const next = behindQueue.shift();
+    if (!next) return;
+    next.go();
+  }
 }
 
 function liftBehind(key: string): void {
-  const share = behindShares.get(key);
-  if (share) liftPoolShare(share);
+  const turn = behindTurns.get(key);
+  if (!turn || turn.lifted) return;
+  turn.lifted = true;
+  const queued = behindQueue.indexOf(turn);
+  if (queued >= 0) {
+    behindQueue.splice(queued, 1);
+    turn.go();
+    return;
+  }
+  if (turn.share) liftPoolShare(turn.share);
+  endTurn(turn);
 }
 
 const readAt = new Map<string, number>();
@@ -260,6 +333,10 @@ let watching = false;
 const outsideAnyRequest = AsyncLocalStorage.snapshot();
 
 function forgetOwedWrites(): void {
+  for (const turn of behindTurns.values()) turn.inTurn = false;
+  behindTurns.clear();
+  behindQueue.length = 0;
+  behindRunning = 0;
   readAt.clear();
   writeComposed.clear();
   clearTimeout(settling);

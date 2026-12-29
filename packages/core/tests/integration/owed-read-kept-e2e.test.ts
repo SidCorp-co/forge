@@ -9,6 +9,7 @@ import { recordAction } from '@forge/contracts/record-events';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { readMasterWorkForVerdict, resetOwedCache } from '../../src/masters/owed-cache.js';
 import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { bindTestRunner, createTestDevice, createTestUser } from '../helpers/factories.js';
 import { seedAtScale } from '../helpers/scale-world.js';
@@ -21,6 +22,9 @@ let projectId: string;
 let app: Awaited<typeof import('../../src/index.js')>['app'];
 
 const KEPT_STATEMENTS = 20;
+// the boxes other masters read this project from, each kept and composed again behind a write
+const OTHER_BOXES = 10;
+const boxes: string[] = [];
 
 async function owed() {
   const started = performance.now();
@@ -53,19 +57,20 @@ beforeAll(async () => {
   ownerId = (await createTestUser({ verified: true })).id;
   token = await signUserToken(ownerId);
   projectId = await seedAtScale(ownerId, {
-    requirements: 20,
+    requirements: 88,
     criteriaPerRequirement: 3,
-    issues: 200,
+    issues: 1100,
     criteriaPerIssue: 2,
     verdictsPerCriterion: 1,
     releases: 20,
     feedback: 30,
     activityPerIssue: 2,
-    open: 80,
+    open: 400,
     live: true,
     states: true,
   });
   await bindTestRunner(projectId, await createTestDevice(ownerId));
+  for (let i = 0; i < OTHER_BOXES; i++) boxes.push(await createTestDevice(ownerId));
 }, 600_000);
 
 afterAll(closeWorld);
@@ -96,5 +101,30 @@ describe('the owed read from the kept composition', () => {
       expect(Date.parse(read.body.composedAt)).toBeGreaterThan(decidedAt);
       if (wait > 1_000) expect(read.statements).toBeLessThanOrEqual(KEPT_STATEMENTS);
     }
+  }, 300_000);
+});
+
+describe('the owed read in the minutes after a restart and a burst of writes (ISS-2304 c2, ISS-2344 c3)', () => {
+  it('answers a cold read under 2 s and a warm read under 1 s while every kept box composes again behind the burst', async () => {
+    resetOwedCache();
+    const cold = await owed();
+    await Promise.all(boxes.map((b) => readMasterWorkForVerdict(b, projectId, null, false)));
+    await new Promise((r) => setTimeout(r, 3_000));
+    const reads: number[] = [];
+    for (let burst = 0; burst < 3; burst++) {
+      for (let w = 0; w < 6; w++) {
+        await decide();
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      await new Promise((r) => setTimeout(r, 1_200));
+      reads.push((await owed()).ms);
+    }
+    await new Promise((r) => setTimeout(r, 8_000));
+    const warm = await owed();
+    expect(cold.ms).toBeLessThan(2_000);
+    expect(Math.max(...reads), `reads behind the bursts: ${reads.join(', ')} ms`).toBeLessThan(
+      2_000,
+    );
+    expect(warm.ms).toBeLessThan(1_000);
   }, 300_000);
 });

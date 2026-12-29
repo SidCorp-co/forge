@@ -246,6 +246,32 @@ describe('the owed read answers from the keep under the verdict rule, with no la
     expect((await read).composed.admissibleNow).toHaveLength(9);
     expect(compose).toHaveBeenCalledTimes(2);
   });
+
+  it('composes afresh at once rather than wait out a composition begun before a write, and keeps the newer (c2)', async () => {
+    const clock = { t: 10_000 };
+    let land: (c: OwedComposed) => void = () => {};
+    const compose = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<OwedComposed>((r) => (land = r)))
+      .mockResolvedValueOnce(composed(9));
+    const wroteAt = 11_000;
+    const writtenBetween = vi.fn(
+      async (_p: string, since: Date, until: Date) =>
+        wroteAt > since.getTime() && wroteAt <= until.getTime(),
+    );
+    const d = deps({ clock, compose, writtenBetween });
+    void readMasterWorkForVerdict('d', 'p', null, false, d);
+    await new Promise((r) => setTimeout(r, 0));
+    clock.t += 2_000;
+    const read = await readOwedKept('d', 'p', undefined, d);
+    expect(read.composed.admissibleNow).toHaveLength(9);
+    land(composed(3));
+    await new Promise((r) => setTimeout(r, 0));
+    clock.t += 1_000;
+    const after = await readOwedKept('d', 'p', undefined, d);
+    expect(after.composed.admissibleNow).toHaveLength(9);
+    expect(compose).toHaveBeenCalledTimes(2);
+  });
 });
 
 // ISS-2343 (FB-1725): a sweep past the keep's 15 minutes whose composer missed the budget answered pending, and pending placed a held board's master.
@@ -339,6 +365,45 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
     land(composed(6));
     expect((await read).composed.admissibleNow).toHaveLength(6);
     expect(compose).toHaveBeenCalledTimes(2);
+  });
+
+  it('composes behind for one box at a time, and a reader of a box still waiting its turn starts it at once (c2)', async () => {
+    const lands = new Map<string, (c: OwedComposed) => void>();
+    let busy = 0;
+    let most = 0;
+    const started: string[] = [];
+    const compose = vi.fn<OwedCacheDeps['compose']>(async (deviceId) => {
+      if (!lands.has(deviceId)) return composed(1);
+      busy += 1;
+      most = Math.max(most, busy);
+      started.push(deviceId);
+      return new Promise<OwedComposed>((r) =>
+        lands.set(deviceId, (c) => {
+          busy -= 1;
+          r(c);
+        }),
+      );
+    });
+    const { clock, d, write } = world(compose);
+    const boxes = ['a', 'b', 'c'];
+    for (const b of boxes) await readOwedKept(b, 'p', undefined, d);
+    for (const b of boxes) lands.set(b, () => {});
+    write();
+    await settled();
+    expect(started).toEqual(['a']);
+    clock.t += 100;
+    const read = readOwedKept('c', 'p', undefined, d);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(started).toEqual(['a', 'c']);
+    lands.get('c')?.(composed(7));
+    expect((await read).composed.admissibleNow).toHaveLength(7);
+    lands.get('a')?.(composed(2));
+    await settled();
+    expect(started).toEqual(['a', 'c', 'b']);
+    lands.get('b')?.(composed(2));
+    await settled();
+    expect(most).toBe(2);
+    expect(compose).toHaveBeenCalledTimes(6);
   });
 
   it('composes nothing behind a write for a composition no reader asked for within the stale window', async () => {
