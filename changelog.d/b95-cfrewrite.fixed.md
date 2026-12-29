@@ -1,0 +1,1 @@
+**Stored pages download exactly as uploaded.** An HTML file no longer comes back with its email addresses hidden or scripts added: it is sent as plain text without the security header that made the site edge rewrite it.

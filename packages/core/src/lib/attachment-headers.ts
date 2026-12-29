@@ -91,11 +91,16 @@ export function storedFileContentType(set: string | null): string | null {
   return set && EDGE_REWRITTEN.test(set) ? set.replace(EDGE_REWRITTEN, 'text/plain') : set;
 }
 
-/** A stored file's bytes, 206 for a byte range; Cloudflare rewrites HTML even under no-transform, so it goes as text/plain (ISS-2358). */
+/** A stored file's bytes, 206 for a byte range; Cloudflare rewrites HTML even under no-transform, and a text/plain answer carrying a CSP, so HTML goes as text/plain under nosniff with no CSP (ISS-2358). */
 export function sendBytes(c: Context, bytes: Uint8Array): Response {
   c.header('Cache-Control', storedFileCacheControl(c.res.headers.get('cache-control')));
-  const type = storedFileContentType(c.res.headers.get('content-type'));
+  const set = c.res.headers.get('content-type');
+  const type = storedFileContentType(set);
   if (type) c.header('Content-Type', type);
+  if (type !== set) {
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Content-Security-Policy', undefined);
+  }
   c.header('Accept-Ranges', 'bytes');
   const range = byteRange(c.req.header('range'), bytes.length);
   if (range === 'unsatisfiable') {

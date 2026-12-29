@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { sendBytes, sendStoredAttachment, storedFileCacheControl } from './attachment-headers.js';
 
-// Cloudflare rewrites stored HTML even under no-transform; sendBytes sets it and sends HTML as text/plain (ISS-2358)
+// Cloudflare rewrites stored HTML even under no-transform, and a text/plain answer carrying a CSP; sendBytes sends HTML as text/plain under nosniff with no CSP (ISS-2358)
 
 const SRC = join(import.meta.dirname, '..');
 const html = { path: 'a/b.html', mime: 'text/html', name: 'b.html' };
@@ -47,6 +47,34 @@ describe('a stored file answers with no-transform', () => {
     expect(res.headers.get('content-type')).toBe('text/plain');
     expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
     expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="b\.html"/);
+  });
+
+  it.each(['/plain', '/ticket'])(
+    '%s sends stored HTML with no Content-Security-Policy, kept inert by nosniff',
+    async (path) => {
+      const res = await app.request(path);
+      expect(res.headers.get('content-type')).toBe('text/plain');
+      expect(res.headers.get('content-security-policy')).toBeNull();
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('content-disposition')).toMatch(/^attachment;/);
+    },
+  );
+
+  it('keeps nosniff on stored HTML a route typed by hand, and the sandbox on an SVG', async () => {
+    const byHand = new Hono().get('/', (c) => {
+      c.header('Content-Type', 'text/html');
+      c.header('Content-Security-Policy', "default-src 'none'; sandbox");
+      return sendBytes(c, bytes);
+    });
+    const res = await byHand.request('/');
+    expect(res.headers.get('content-security-policy')).toBeNull();
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+
+    const svg = { path: 'a/b.svg', mime: 'image/svg+xml', name: 'b.svg' };
+    const image = await new Hono().get('/', (c) => sendStoredAttachment(c, svg, read)).request('/');
+    expect(image.headers.get('content-type')).toBe('image/svg+xml');
+    expect(image.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+    expect(image.headers.get('content-disposition')).toMatch(/^attachment;/);
   });
 
   it('keeps a charset and leaves other types as they are', async () => {
