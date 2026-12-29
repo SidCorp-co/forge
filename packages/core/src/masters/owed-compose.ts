@@ -74,6 +74,15 @@ async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId
   return [...owed, ...lapsed];
 }
 
+/** What the rooms this master voices say on every pass and never count: incidents, and rooms bound unproven (ISS-2373). */
+async function roomsSaid(projectId: string) {
+  const [roomIncidents, unprovenRooms] = await Promise.all([
+    readRoomIncidents(projectId),
+    readUnprovenRooms(projectId),
+  ]);
+  return { roomIncidents, unprovenRooms };
+}
+
 export async function composeOwed(
   deviceId: string,
   projectId: string,
@@ -150,8 +159,7 @@ export async function composeOwed(
     ),
     ownerWaits: part('owner-waits', async () => (await ports.ownerWaitsOwed?.(projectId)) ?? []),
     productDebt: part('product-debt', async () => (await ports.productDebtOwed?.(projectId)) ?? []),
-    roomIncidents: part('room-incidents', () => readRoomIncidents(projectId)),
-    unprovenRooms: part('unproven-rooms', () => readUnprovenRooms(projectId)),
+    roomsSaid: part('rooms-said', () => roomsSaid(projectId)),
     staleWork: part('stale-work', async () => (await ports.staleWorkOwed?.(projectId)) ?? []),
     unaskedWaits: part(
       'unasked-waits',
@@ -219,8 +227,7 @@ export async function composeOwed(
     ownerWaitsToRaise: p.ownerWaits.filter((o) => !o.raisedAt),
     ownerWaitsHeld: p.ownerWaits.filter((o) => o.raisedAt),
     idle: await part('idle', () => idleOwed(projectId, admissibleNow)),
-    roomIncidents: p.roomIncidents,
-    unprovenRooms: p.unprovenRooms,
+    ...p.roomsSaid,
     staleWork: p.staleWork,
     unaskedWaits: p.unaskedWaits,
     personQuestions: p.personQuestions,

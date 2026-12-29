@@ -168,8 +168,9 @@ describe('one act sets a room up and proves it (ISS-2327)', () => {
     // c2: unproven on the room and in the master's brief, with the step that proves it
     const causesOf = async () => {
       const rooms = await api(w.owner, 'GET', `/api/projects/${w.projectId}/support/rooms`);
-      const room = (rooms.body.rooms as { rid: string; health: { causes: { code: string }[] } }[])
-        .find((r) => r.rid === chat.rid2);
+      const room = (
+        rooms.body.rooms as { rid: string; health: { causes: { code: string }[] } }[]
+      ).find((r) => r.rid === chat.rid2);
       return room?.health.causes.map((c) => c.code) ?? [];
     };
     expect(await causesOf()).toContain('ROOM_UNPROVEN');

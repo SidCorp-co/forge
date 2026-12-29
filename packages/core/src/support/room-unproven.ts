@@ -1,11 +1,9 @@
 // A bound room still unproven (ISS-2373): read as such on the room and in its master's brief, with the
 // one step that proves it, never silently taken for working.
 
-import type { UnprovenRoomOwed } from '../masters/index.js';
-import {
-  listActiveBindingsForProjectProvider,
-} from '../integrations/index.js';
+import { listActiveBindingsForProjectProvider } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
+import type { UnprovenRoomOwed } from '../masters/index.js';
 import { proofOf } from './room-probe.js';
 import { roomOfBinding } from './store.js';
 
