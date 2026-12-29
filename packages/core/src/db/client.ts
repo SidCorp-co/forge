@@ -1,7 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { CONNECTION_NAMES, connectionBudget } from '../lib/connection-budget.js';
+import {
+  CONNECTION_NAMES,
+  connectionBudget,
+  NO_PARALLEL_WORKERS,
+} from '../lib/connection-budget.js';
 import { env } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
 import { timeQueries, watchStatements } from './query-timing.js';
@@ -81,6 +85,7 @@ export function queryClientOptions() {
     max: connectionBudget(env.DATABASE_CONNECTIONS).queries,
     connection: {
       application_name: CONNECTION_NAMES.queries,
+      ...NO_PARALLEL_WORKERS,
       statement_timeout: env.DATABASE_STATEMENT_TIMEOUT_MS,
       idle_in_transaction_session_timeout: env.DATABASE_IDLE_IN_TX_TIMEOUT_MS,
       // Postgres compiles a statement it costs above `jit_above_cost` before running it, and a read

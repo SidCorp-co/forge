@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
+import { NO_PARALLEL_WORKERS } from '../lib/connection-budget.js';
 import type { ReembedSkip, ReembedTableStatus } from '../lib/reembed-status.js';
 import { RefusalError } from '../lib/refusal.js';
 import { db } from './client.js';
@@ -122,19 +123,16 @@ export async function tablesNotAt(sql: postgres.Sql, dim: number): Promise<strin
 }
 
 /**
- * The job's own database session: one connection, and `max_parallel_workers_per_gather = 0` so
- * none of its queries asks Postgres for a parallel-query shared-memory segment. The default 64 MB
- * `/dev/shm` of a container refuses a 64 MB parallel-hash segment ("could not resize shared memory
- * segment ... No space left on device"), which the first re-embed on dev hit. `lock_timeout` bounds
- * the swap's wait for the lock the application's own writes hold.
+ * The job's own database session: one connection, asking for no parallel workers as every core
+ * connection does (the first re-embed on dev hit the 64 MB `/dev/shm` with a parallel-hash
+ * segment). `lock_timeout` bounds the swap's wait for the lock the application's own writes hold.
  */
 export function reembedSession(databaseUrl: string): postgres.Sql {
   return postgres(databaseUrl, {
     max: 1,
     onnotice: () => undefined,
-    // a string: the driver drops a numeric 0 from the startup parameters
     connection: {
-      max_parallel_workers_per_gather: '0',
+      ...NO_PARALLEL_WORKERS,
       lock_timeout: SWAP_LOCK_TIMEOUT_MS,
     },
   });

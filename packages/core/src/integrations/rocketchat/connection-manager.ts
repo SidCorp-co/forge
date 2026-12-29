@@ -16,7 +16,7 @@ import pg from 'pg';
 import { db } from '../../db/client.js';
 import { integrationConnections } from '../../db/schema.js';
 import { sessionLockHeld, tryLockSession, unlockSession } from '../../lib/advisory-lock.js';
-import { CONNECTION_NAMES } from '../../lib/connection-budget.js';
+import { CONNECTION_NAMES, NO_PARALLEL_WORKERS_OPTIONS } from '../../lib/connection-budget.js';
 import { env } from '../../lib/env.js';
 import { reportFailure } from '../../lib/error-tracking.js';
 import { logger } from '../../lib/logger.js';
@@ -44,6 +44,12 @@ const RELOAD_CHANNEL = 'forge_rocketchat_reload';
 /** How long after its session connection is lost (or fails to open) the manager opens it again. */
 const SESSION_RETRY_MS = 5000;
 const DDP_REFRESH_INTERVAL_MS = 10 * 60_000;
+export const sessionClientOptions = (): pg.ClientConfig => ({
+  connectionString: env.DATABASE_URL,
+  application_name: CONNECTION_NAMES.session,
+  options: NO_PARALLEL_WORKERS_OPTIONS,
+});
+
 const capitalize = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 export interface ActiveConnection {
@@ -447,10 +453,7 @@ class RocketChatConnectionManager {
   }
 
   private async openSession(): Promise<pg.Client> {
-    const client = new pg.Client({
-      connectionString: env.DATABASE_URL,
-      application_name: CONNECTION_NAMES.session,
-    });
+    const client = new pg.Client(sessionClientOptions());
     client.on('error', (err) => {
       logger.warn({ err }, 'rocketchat: session connection lost');
       void this.sessionLost(client);

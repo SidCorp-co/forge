@@ -1,5 +1,9 @@
 import { type CommandResponse, type ConstructorOptions, PgBoss, type Queue } from 'pg-boss';
-import { CONNECTION_NAMES, connectionBudget } from '../lib/connection-budget.js';
+import {
+  CONNECTION_NAMES,
+  connectionBudget,
+  NO_PARALLEL_WORKERS_OPTIONS,
+} from '../lib/connection-budget.js';
 import { env } from '../lib/env.js';
 import { onBossError } from './boss-errors.js';
 import { carryOverV10Jobs } from './v10-carry-over.js';
@@ -24,6 +28,7 @@ export function bossOptions(): ConstructorOptions {
     schema: BOSS_SCHEMA,
     max: connectionBudget(env.DATABASE_CONNECTIONS).queue,
     application_name: CONNECTION_NAMES.queue,
+    options: NO_PARALLEL_WORKERS_OPTIONS,
   };
 }
 

@@ -4,7 +4,11 @@ import { HTTPException } from 'hono/http-exception';
 import pg from 'pg';
 import { RateLimiterPostgres, RateLimiterRes } from 'rate-limiter-flexible';
 import { RATE_LIMIT_POINTS_TABLE } from '../db/schema-rate-limits.js';
-import { CONNECTION_NAMES, connectionBudget } from '../lib/connection-budget.js';
+import {
+  CONNECTION_NAMES,
+  connectionBudget,
+  NO_PARALLEL_WORKERS_OPTIONS,
+} from '../lib/connection-budget.js';
 import { env } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
 import type { RateLimitRule } from '../lib/rate-limits.js';
@@ -16,6 +20,7 @@ export function storePoolOptions(): pg.PoolConfig {
     connectionString: env.DATABASE_URL,
     max: connectionBudget(env.DATABASE_CONNECTIONS).rateLimit,
     application_name: CONNECTION_NAMES.rateLimit,
+    options: NO_PARALLEL_WORKERS_OPTIONS,
     connectionTimeoutMillis: STORE_CONNECT_WAIT_MS,
     statement_timeout: env.DATABASE_STATEMENT_TIMEOUT_MS,
   };

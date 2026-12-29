@@ -57,3 +57,7 @@ export const CONNECTION_NAMES = {
   rateLimit: 'forge-core-rate-limit',
   session: 'forge-core-session',
 } as const satisfies Record<Exclude<keyof ConnectionBudget, 'total'>, string>;
+
+export const NO_PARALLEL_WORKERS = { max_parallel_workers_per_gather: '0' } as const;
+
+export const NO_PARALLEL_WORKERS_OPTIONS = '-c max_parallel_workers_per_gather=0';
