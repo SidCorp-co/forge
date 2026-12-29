@@ -6,8 +6,8 @@
  * variable left protected. Every other run is refused naming the ruling it lacks and who gives it:
  * none written, a member's or an agent's, another environment, a closed or dropped issue, another
  * issue's, a withdrawn one; and no refusal tells it to have protection turned off. Nor does a
- * variable proposal: one leaving `protected` out keeps a protected variable protected, and one asking
- * it off is refused.
+ * proposal of a plain variable: one leaving `protected` out keeps a protected variable protected, and
+ * one asking it off is refused.
  *
  * @direct-test-of packages/core/src/project-config/variables-run-door.ts
  * @direct-test-of packages/core/src/issues/record-events/production-rulings.ts
@@ -44,6 +44,7 @@ import {
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const STRIPE = 'sk_live_protected_Pr0duction_key';
+const SUPPLIER = 'https://pgprints.example/production';
 
 const world = {
   ownerId: '',
@@ -281,7 +282,8 @@ describe("a person's ruling for a production act opens its protected variables (
 });
 
 // ISS-1429 reopen (REQ-80 BC-12): a set proposal left without `protected` was stored and applied
-// unprotected, so approving the change an agent was sent to propose turned protection off
+// unprotected, so approving the change an agent was sent to propose turned protection off. A secret
+// is never proposed since ISS-2359, so the rule is held on the plain variables a proposal still sets.
 describe('no proposal turns a variable’s protection off (BC-12)', () => {
   const base = () => `/api/projects/${world.projectId}/variables`;
   const propose = (body: Record<string, unknown>) =>
@@ -289,8 +291,8 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
       issue: 'ISS-14',
       act: 'set',
       environment: 'production',
-      type: 'secret',
-      reason: 'ISS-14 rotates the production keys',
+      type: 'plain',
+      reason: 'ISS-14 moves the production supplier',
       ...body,
     });
   const approve = (id: string) =>
@@ -312,8 +314,9 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
     });
     await ok(
       add(world.owner, {
-        key: 'STRIPE_KEY',
-        value: STRIPE,
+        key: 'SUPPLIER_URL',
+        type: 'plain',
+        value: SUPPLIER,
         environment: 'production',
         protected: true,
       }),
@@ -322,17 +325,17 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
 
   it('keeps a protected variable protected where the proposal leaves `protected` out, stored and applied', async () => {
     const kept = await ok<{ id: string; protected: boolean | null }>(
-      propose({ key: 'STRIPE_KEY', value: 'sk_live_rotated_Pr0duction_key' }),
+      propose({ key: 'SUPPLIER_URL', value: 'https://pgprints.example/rotated' }),
     );
     expect(kept.protected).toBe(true);
     await ok(approve(kept.id));
-    expect(await variable('STRIPE_KEY')).toMatchObject({ protected: true, version: 2 });
+    expect(await variable('SUPPLIER_URL')).toMatchObject({ protected: true, version: 2 });
   });
 
   it('refuses a proposal asking protection off by name, pointing at the ruling, and stores nothing', async () => {
     const off = await propose({
-      key: 'STRIPE_KEY',
-      value: 'sk_live_third_Pr0duction_key',
+      key: 'SUPPLIER_URL',
+      value: 'https://pgprints.example/third',
       protected: false,
     });
     expect(off.status).toBe(422);
@@ -343,17 +346,18 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
       api(world.owner, 'GET', `${base()}/proposals`),
     );
     expect(listed.proposals).toEqual([]);
-    expect(await variable('STRIPE_KEY')).toMatchObject({ protected: true, version: 1 });
+    expect(await variable('SUPPLIER_URL')).toMatchObject({ protected: true, version: 1 });
   });
 
   it('refuses approving a proposal made unprotected on a key a person protected since', async () => {
     const late = await ok<{ id: string }>(
-      propose({ key: 'WEBHOOK_SECRET', value: 'whsec_later_Pr0duction_value', protected: false }),
+      propose({ key: 'SUPPLIER_REGION', value: 'eu-west-later', protected: false }),
     );
     await ok(
       add(world.owner, {
-        key: 'WEBHOOK_SECRET',
-        value: 'whsec_first_Pr0duction_value',
+        key: 'SUPPLIER_REGION',
+        type: 'plain',
+        value: 'eu-west-first',
         environment: 'production',
         protected: true,
       }),
@@ -361,21 +365,21 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
     const refused = await approve(late.id);
     expect(refused.status).toBe(422);
     expect(codeOf(refused.body)).toBe('VARIABLE_PROPOSAL_UNPROTECTS');
-    expect(await variable('WEBHOOK_SECRET')).toMatchObject({ protected: true, version: 1 });
+    expect(await variable('SUPPLIER_REGION')).toMatchObject({ protected: true, version: 1 });
   });
 
   it('leaves a new key unprotected by default, and a holder of env.manage changing the flag directly (BC-2)', async () => {
     const fresh = await ok<{ id: string; protected: boolean | null }>(
-      propose({ key: 'WEBHOOK_SECRET', value: 'whsec_new_Pr0duction_value' }),
+      propose({ key: 'SUPPLIER_REGION', value: 'eu-west-new' }),
     );
     expect(fresh.protected).toBe(false);
     await ok(approve(fresh.id));
-    expect(await variable('WEBHOOK_SECRET')).toMatchObject({ protected: false });
+    expect(await variable('SUPPLIER_REGION')).toMatchObject({ protected: false });
 
-    const stripe = await variable('STRIPE_KEY');
+    const supplier = await variable('SUPPLIER_URL');
     await ok(
-      api(world.owner, 'PUT', `${base()}/${stripe?.id}`, { baseVersion: 1, protected: false }),
+      api(world.owner, 'PUT', `${base()}/${supplier?.id}`, { baseVersion: 1, protected: false }),
     );
-    expect(await variable('STRIPE_KEY')).toMatchObject({ protected: false, version: 2 });
+    expect(await variable('SUPPLIER_URL')).toMatchObject({ protected: false, version: 2 });
   });
 });

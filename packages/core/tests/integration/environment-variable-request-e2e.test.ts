@@ -1,6 +1,8 @@
 /**
- * An agent that needs a credential it holds no value for requests it by name, and the person
- * granting it gives the value on approving (REQ-122 BC-8, ISS-1635); the grant is audited.
+ * An agent that needs a credential it holds no value for (REQ-122 BC-8). ISS-1635 had it request the
+ * key by name and the person give the value on approving; ISS-2359 (owner ruling 80312341) retired
+ * that step, so the request is refused by name, pointing at the direct write, and the person gives
+ * the value with one write, audited as that write.
  *
  * @direct-test-of packages/core/src/project-config/variables-proposals.ts
  */
@@ -69,8 +71,8 @@ beforeEach(async () => {
   });
 });
 
-describe('a credential is requested by name and granted by a person (BC-8)', () => {
-  it('grants a credential an agent requested by name: no value from the agent, the value from the approver, the grant audited', async () => {
+describe('a credential an agent holds no value for is given by a direct write (BC-8, ISS-2359)', () => {
+  it('refuses the request by name, holding nothing, and the person’s direct write is the one audited act', async () => {
     await createTestIssue(world.projectId, world.ownerId, 13, {
       status: 'in_progress',
       createdAt: new Date(),
@@ -82,27 +84,21 @@ describe('a credential is requested by name and granted by a person (BC-8)', () 
       environment: 'stg',
       reason: 'ISS-13 signs in at stg to walk its criteria',
     };
-    const withValue = await api(world.agent, 'POST', `${base()}/proposals`, {
-      ...asked,
-      type: 'secret',
-      value: 'guessed',
-    });
-    expect(codeOf(withValue.body)).toBe('VARIABLE_PROPOSAL_SHAPE');
-    const request = await ok<{ id: string; fingerprint: string | null }>(
-      api(world.agent, 'POST', `${base()}/proposals`, asked),
+    const request = await api(world.agent, 'POST', `${base()}/proposals`, asked);
+    expect(request.status, JSON.stringify(request.body)).toBe(403);
+    expect(codeOf(request.body)).toBe('VARIABLE_PROPOSAL_SENSITIVE');
+    expect(JSON.stringify(request.body)).toContain('a person gives it through the Secrets page');
+    const listed = await ok<{ proposals: unknown[] }>(
+      api(world.owner, 'GET', `${base()}/proposals`),
     );
-    expect(request.fingerprint).toBeNull();
-    const bare = await api(world.owner, 'POST', `${base()}/proposals/${request.id}/decision`, {
-      decision: 'approve',
-      reason: 'ok',
-    });
-    expect(codeOf(bare.body)).toBe('VARIABLE_PROPOSAL_SHAPE');
+    expect(listed.proposals).toEqual([]);
     await ok(
-      api(world.owner, 'POST', `${base()}/proposals/${request.id}/decision`, {
-        decision: 'approve',
-        reason: 'the stg test login',
+      api(world.owner, 'POST', base(), {
+        key: 'TEST_LOGIN',
+        environment: 'stg',
         type: 'secret',
-        value: 'granted-login',
+        protected: false,
+        value: 'granted-stg-test-login',
       }),
     );
     const after = await ok<{ variables: { key: string; environment: string; type: string }[] }>(
@@ -112,11 +108,9 @@ describe('a credential is requested by name and granted by a person (BC-8)', () 
       environment: 'stg',
       type: 'secret',
     });
-    const audit = await rows<{ act: string }>(
-      sql`SELECT act FROM project_variable_events WHERE key = 'TEST_LOGIN' ORDER BY at, id`,
+    const audit = await rows<{ act: string; actor_id: string | null }>(
+      sql`SELECT act, actor_id FROM project_variable_events WHERE key = 'TEST_LOGIN' ORDER BY at, id`,
     );
-    expect(audit.map((e) => e.act)).toEqual(['proposed', 'approved']);
-    const again = await api(world.agent, 'POST', `${base()}/proposals`, asked);
-    expect(codeOf(again.body)).toBe('VARIABLE_EXISTS');
+    expect(audit).toEqual([{ act: 'created', actor_id: world.ownerId }]);
   });
 });

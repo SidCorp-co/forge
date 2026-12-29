@@ -1,4 +1,6 @@
-// ISS-2321 c9-c11: a proposal stands on a person's ask, needs no decision reason, and shows its asker the value.
+// ISS-2321 c9-c11: a plain proposal stands on a person's ask and needs no decision reason. A sensitive
+// value is never proposed since ISS-2359 (owner ruling 80312341): the master writes it directly, and
+// the asker reads it through the reveal door, audited with who and from where.
 // @direct-test-of packages/core/src/project-config/variables-proposals.ts
 // @direct-test-of packages/core/src/project-config/variables-issue.ts
 // @direct-test-of packages/core/src/project-config/variables-routes.ts
@@ -32,7 +34,8 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 
-const PLANTED = 'planted-asked-credential-7Qm2';
+const PLANTED = 'planted-asked-mailbox-address-7Qm2';
+const SECRET = 'planted-asked-credential-7Qm2';
 
 const w = {
   projectId: '',
@@ -97,11 +100,11 @@ async function caseAskedBy(authorId: string) {
 const propose = (body: Record<string, unknown>) =>
   api(w.master, 'POST', `${base()}/proposals`, {
     act: 'set',
-    key: 'SMTP_PASSWORD',
+    key: 'SMTP_FROM',
     environment: null,
-    type: 'secret',
+    type: 'plain',
     value: PLANTED,
-    reason: 'the owner asked for a new mailbox and its password',
+    reason: 'the owner asked for a new mailbox to send from',
     ...body,
   });
 
@@ -173,7 +176,7 @@ describe('a proposal stands on the ask a person made, with no issue (c11, FB-169
   });
 });
 
-describe('approving needs no reason, and the asker sees the value in the same act (c9, c10)', () => {
+describe('approving needs no reason (c9)', () => {
   it('approves with the reason left out, keeping none', async () => {
     await roomMessage(w.projectId, w.adminId, 'rc-msg-2');
     const proposed = await propose({ asked: { kind: 'message', id: 'rc-msg-2' } });
@@ -187,28 +190,6 @@ describe('approving needs no reason, and the asker sees the value in the same ac
     expect(JSON.stringify(res.body)).not.toContain(PLANTED);
   });
 
-  it('answers the asker approving it with the value, audited as a reveal with who and from where', async () => {
-    await roomMessage(w.projectId, w.ownerId, 'rc-msg-3');
-    const proposed = await propose({ asked: { kind: 'message', id: 'rc-msg-3' } });
-    const id = (proposed.body as { id: string }).id;
-    const res = await api(w.owner, 'POST', `${base()}/proposals/${id}/decision`, {
-      decision: 'approve',
-      reason: '',
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body).toMatchObject({
-      status: 'approved',
-      revealed: { key: 'SMTP_PASSWORD', environment: null, value: PLANTED },
-    });
-    const events = (await api(w.owner, 'GET', `${base()}/events`)).body as {
-      events: { act: string; key: string; actor: string | null; detail: Record<string, unknown> }[];
-    };
-    const reveal = events.events.find((e) => e.act === 'revealed' && e.key === 'SMTP_PASSWORD');
-    expect(reveal?.actor).toBe(w.ownerId);
-    expect(typeof reveal?.detail.from).toBe('string');
-    expect(JSON.stringify(events)).not.toContain(PLANTED);
-  });
-
   it('rejects with no reason too', async () => {
     await roomMessage(w.projectId, w.ownerId, 'rc-msg-4');
     const proposed = await propose({ asked: { kind: 'message', id: 'rc-msg-4' } });
@@ -218,5 +199,34 @@ describe('approving needs no reason, and the asker sees the value in the same ac
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).not.toHaveProperty('revealed');
+  });
+});
+
+// ISS-2321 c10 asked the asker be shown the secret on approving it; ISS-2359 retired that step, so
+// the asker reads the value the master wrote, and the read is the audit
+describe('the asker reads a secret the master wrote directly, audited as a reveal (ISS-2359)', () => {
+  it('stores the master’s secret with no proposal, and answers the asker’s reveal, logged with who and from where', async () => {
+    const created = await api(w.master, 'POST', base(), {
+      key: 'SMTP_PASSWORD',
+      environment: null,
+      type: 'secret',
+      protected: false,
+      value: SECRET,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(JSON.stringify(created.body)).not.toContain(SECRET);
+    const listed = await api(w.owner, 'GET', `${base()}/proposals`);
+    expect((listed.body as { proposals: unknown[] }).proposals).toHaveLength(0);
+    const id = (created.body as { id: string }).id;
+    const res = await api(w.owner, 'POST', `${base()}/${id}/reveal`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ key: 'SMTP_PASSWORD', environment: null, value: SECRET });
+    const events = (await api(w.owner, 'GET', `${base()}/events`)).body as {
+      events: { act: string; key: string; actor: string | null; detail: Record<string, unknown> }[];
+    };
+    const reveal = events.events.find((e) => e.act === 'revealed' && e.key === 'SMTP_PASSWORD');
+    expect(reveal?.actor).toBe(w.ownerId);
+    expect(typeof reveal?.detail.from).toBe('string');
+    expect(JSON.stringify(events)).not.toContain(SECRET);
   });
 });
