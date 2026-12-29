@@ -3,13 +3,13 @@
 // @direct-test-of packages/core/src/cleanup/cards.ts
 // @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
 // @direct-test-of packages/core/src/guides/catalog.ts
+// @direct-test-of packages/core/drizzle/migrations/0893_the_master_intake_page_teaches_carrying_a_repeat_onto_the_open_debt.sql
 
 // FB-1609: a refused debts write showed only the accepted shape, and nothing said what a red is.
 
 import { recordDebtsRequestSchema } from '@forge/contracts/cleanup';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { guideRoutes } from '../guides/routes.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -90,18 +90,35 @@ describe('the debts card shows what a red is, with one the door accepts (FB-1609
 });
 
 describe('the master guide teaches carrying a repeat onto the open debt, not filing it again (ISS-2345, FB-1731)', () => {
-  it('renders the evidence door with the sighting added to the open debt and the repeat carried by the warning’s call', () => {
-    const flat = (text: string) => text.split(/\s+/).join(' ');
-    const guide = guideAsRead('forge-master');
-    if (!guide) throw new Error('no forge-master guide');
-    const master = flat(guideWithCards(guide));
+  const flat = (text: string) => text.split(/\s+/).join(' ');
+  const read = async (path: string) => flat(await (await guideRoutes.request(path)).text());
+
+  it('says it on the intake page, which lists the evidence door for a debt the ledger holds', async () => {
+    const page = await read('/guides/forge-master-intake.md');
     for (const taught of [
-      'what an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again',
-      'add what you saw now as evidence on the open debt instead of filing it again',
-      'make the call the warning gives, `{ repeat: <new id> }` on the open debt',
+      'What an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again',
+      'carried onto the open debt by the exact call the warning gives',
+      '`POST /api/projects/:projectId/debts/:debt/evidence`: when you are about to record a defect the open ledger already holds',
     ]) {
-      expect(master, taught).toContain(flat(taught));
+      expect(page, taught).toContain(flat(taught));
     }
-    expect(master).not.toContain('named on the issue for the Audit to clear together');
+  });
+
+  it('teaches the carry on the evidence and debts cards', async () => {
+    const card = (door: string) => read(`/guides/doors.md?door=${encodeURIComponent(door)}`);
+    const evidence = await card('POST /api/projects/:projectId/debts/:debt/evidence');
+    expect(evidence).toContain(
+      'add what you saw now as evidence on the open debt instead of filing it again',
+    );
+    expect(evidence).toContain(
+      'make the call the warning gives, `{ repeat: <new id> }` on the open debt',
+    );
+    const debts = await card('POST /api/projects/:projectId/debts');
+    expect(debts).toContain(
+      flat(
+        'what an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again',
+      ),
+    );
+    expect(debts).not.toContain('named on the issue for the Audit to clear together');
   });
 });

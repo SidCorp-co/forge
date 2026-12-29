@@ -334,7 +334,7 @@ describe('evidence kept on a debt, where the cleanup run reads it (ISS-839)', ()
     expect(codes(await evidence(debt, { evidence: SEEN }))).toEqual(['CLEANUP_DEBT_UNKNOWN']);
     const other = await deployDebt();
     expect((await evidence(other, { evidence: '' })).status).toBe(400);
-    expect((await evidence(other, {})).status).toBe(400);
+    expect(codes(await evidence(other, {}))).toEqual(['CLEANUP_REFUSED']);
     expect((await evidence(other, { evidence: SEEN, by: 'someone' })).status).toBe(400);
     expect((await ledger()).body.open.find((d: Doc) => d.id === other)?.evidence).toEqual([]);
   });

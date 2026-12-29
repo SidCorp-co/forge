@@ -88,16 +88,16 @@ export const CLEANUP_REST_CARDS = {
     purpose: 'Keeps what you learned about an open debt on it, or carries a repeat of it onto it.',
     situations: [
       {
-        when: 'you looked into an open debt and found its cause, scope or a reason it cannot clear yet',
-        do: 'add it as evidence on that debt, so the next window starts from it',
-      },
-      {
         when: 'you are about to record a defect the open ledger already holds, as a pass sees the same leftover again',
         do: 'add what you saw now as evidence on the open debt instead of filing it again',
       },
       {
         when: 'a DEBT_WHERE_OVERLAPS warning says a debt you just recorded repeats an open one, and it is the same defect',
         do: 'make the call the warning gives, `{ repeat: <new id> }` on the open debt: the repeat’s words become evidence there and it closes',
+      },
+      {
+        when: 'you looked into an open debt and found its cause, scope or a reason it cannot clear yet',
+        do: 'add it as evidence on that debt, so the next window starts from it',
       },
     ],
     practice: [
