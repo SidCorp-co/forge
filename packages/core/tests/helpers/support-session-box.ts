@@ -470,14 +470,17 @@ export class SessionBox {
     for (const i of running?.injected ?? []) await i.work;
     this.running.delete(sessionId);
     this.turnSeq += 1;
-    const patch = async (body: unknown) => {
+    // core ending the session under the turn is no fault, as the runner reads it (agent_sessions.rs:SESSION_ENDED_CODES)
+    const patch = async (body: unknown): Promise<'ended' | 'ok'> => {
       const res = await fetch(`${this.base}/api/agent-sessions/${sessionId}`, {
         method: 'PATCH',
         headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!res.ok)
-        throw new Error(`the box could not end the turn: ${res.status} ${await res.text()}`);
+      if (res.ok) return 'ok';
+      const said = await res.text();
+      if (/"code":"SESSION_(CANCELLED|TERMINATED)"/.test(said)) return 'ended';
+      throw new Error(`the box could not end the turn: ${res.status} ${said}`);
     };
     if (this.turnEnd === 'failed') {
       await patch(
@@ -490,7 +493,7 @@ export class SessionBox {
         turn: this.turnSeq,
       });
     }
-    await patch({ runtimeState: 'awaiting_input' });
+    if ((await patch({ runtimeState: 'awaiting_input' })) === 'ended') return;
     await patch({ status: 'completed', claudeSessionId });
   }
 
