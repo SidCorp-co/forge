@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import type { SupportSecretLinkRequest } from '@forge/contracts/support';
 import { containsSecret } from '@forge/observability';
 import { webBaseUrl } from '../lib/web-base-url.js';
-import { RULING_ON_PAGE, RULING_ROOM_ACT } from '../project-config/index.js';
+import { RULING_MASTER_DOOR, RULING_ON_PAGE, RULING_ROOM_ACT } from '../project-config/index.js';
 import { askerOf } from './channel.js';
 import { namedProject, type ScopedProject } from './ops-scope.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
@@ -68,12 +68,22 @@ const OPENS_FOR: Record<SupportSecretLinkRequest['kind'], (slug: string) => stri
   integration: () => 'a person signed in to Forge who manages that connection',
 };
 
-/** What the room is told with a slot's link: who reads it, where it goes, and what never to ask. */
-export function slotSays(write: boolean, held: boolean, readBy: string | undefined): string {
+/**
+ * What the room is told with a slot's link: who reads it, where it goes, and what never to ask. A
+ * ruling said here is recorded by whoever voices the room (ISS-2354): its own session's act, or the
+ * master's door where the master asked for the link.
+ */
+export function slotSays(
+  write: boolean,
+  held: boolean,
+  readBy: string | undefined,
+  voice: 'session' | 'master' = 'session',
+): string {
+  const record = voice === 'master' ? RULING_MASTER_DOOR : RULING_ROOM_ACT;
   return [
     ...(readBy
       ? [
-          `${readBy}. Any other use reads it as withheld: say so to the person it is for, and that a person holding project.admin gives a ruling once, in plain words, naming the act and the environment. A project admin gives it on the issue's page (${RULING_ON_PAGE}), or here: record their word as theirs with ${RULING_ROOM_ACT}.`,
+          `${readBy}. Any other use reads it as withheld: say so to the person it is for, and that a person holding project.admin gives a ruling once, in plain words, naming the act and the environment. A project admin gives it on the issue's page (${RULING_ON_PAGE}), or here: record their word as theirs with ${record}.`,
         ]
       : []),
     held
@@ -147,7 +157,12 @@ export async function secretLink(
         : {}),
       opensFor: OPENS_FOR[slot.value.kind](project.value.slug),
       ...(slot.value.createdProtected ? { readBy: slot.value.createdProtected } : {}),
-      says: slotSays(token !== null, slot.value.held, slot.value.createdProtected),
+      says: slotSays(
+        token !== null,
+        slot.value.held,
+        slot.value.createdProtected,
+        master ? 'master' : 'session',
+      ),
     },
   };
 }

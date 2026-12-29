@@ -297,6 +297,16 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     teaches: [/record it at once/i, /whole `version`/i],
   },
   {
+    name: 'an admin’s typed ruling in a room its master voices, recorded by no door: ISS-2354',
+    card: 'POST /api/projects/:id/support/master-rulings',
+    source:
+      'FB-1750 (sidcorp-mail master, 2026-12-29): a project admin typed ok for a production act in a voiced room; support.owner_forge_act refused the master SUPPORT_NOT_THE_ROOM_SESSION and the protected key stayed withheld',
+    situation: 'A project admin says a run may use a protected key on production, in a room the master voices',
+    bad: 'the master tried the room session’s act, was refused, and was left to ask the admin again or send them to the issue page',
+    good: 'record it with the voiced room, the admin’s own message, the open issue and the ruling; the run then reads the key',
+    teaches: [/record it at once/i, /issue\.rule_production/],
+  },
+  {
     name: 'what a room told a master kept in a memory no later turn read: BC-10',
     card: 'POST /api/projects/:id/support/master-notes',
     source:

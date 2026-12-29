@@ -31,10 +31,12 @@ export function rulingReasonOf(
   input: SupportForgeActRequest,
   said: { author: string | null; authorKey: string },
   quotedText: string,
+  byMaster = false,
 ): OpsOutcome<string> {
   const who = said.author ? `@${said.author}` : `account ${said.authorKey}`;
   const lead = input.reason ? `${input.reason.trim()}. ` : '';
-  const cite = `${who} asked for it in the room, message ${input.message} in thread ${input.thread} of group ${rid}`;
+  const recorder = byMaster ? ", recorded by the project's master, which voices that room" : '';
+  const cite = `${who} asked for it in the room, message ${input.message} in thread ${input.thread} of group ${rid}${recorder}`;
   const room_ = FORGE_RECORD_FIELD_BUDGET - [...`${lead}${cite}`].length;
   if (room_ < 0) {
     return no(

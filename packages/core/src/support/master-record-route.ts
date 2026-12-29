@@ -1,5 +1,6 @@
 // The routes of the master's record doors (`master-record.ts`): a member's role and a note, written by the
-// project's master into a group's channel record (ISS-1885, REQ-128 BC-10).
+// project's master into a group's channel record (ISS-1885, REQ-128 BC-10), and a decider's release
+// decision and a speaker's ruling, said in a room it voices (ISS-2199, ISS-2354).
 
 import { chatUsernameSchema } from '@forge/contracts/support';
 import {
@@ -8,6 +9,7 @@ import {
   channelRolesSchema,
   channelRuleTextSchema,
   supportMasterReleaseDecisionRequestSchema,
+  supportMasterRulingRequestSchema,
 } from '@forge/contracts/support-channel';
 import type { Hono } from 'hono';
 import { z } from 'zod';
@@ -17,6 +19,7 @@ import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js'
 import { requiresOnParam } from '../permissions/index.js';
 import { noteAsMaster, recordMemberAsMaster } from './master-record.js';
 import { decideReleaseAsMaster } from './master-release-decision.js';
+import { ruleAsMaster } from './master-ruling.js';
 
 const RID = z
   .string()
@@ -87,6 +90,23 @@ export function mountMasterRecordRoutes(routes: Hono<{ Variables: AuthVars }>): 
     ),
     async (c) => {
       const out = await decideReleaseAsMaster(
+        { userId: c.get('userId'), projectId: c.req.valid('param').id },
+        c.req.valid('json'),
+      );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value, 201);
+    },
+  );
+  routes.post(
+    '/:id/support/master-rulings',
+    param,
+    requiresOnParam('project.write', 'id'),
+    strictBody(
+      supportMasterRulingRequestSchema,
+      "{ rid: the voiced room, thread, message: the speaker's own message, project, act: issue.rule_production | issue.rule, item: the issue, ruling: { act, environment }, reason? }",
+    ),
+    async (c) => {
+      const out = await ruleAsMaster(
         { userId: c.get('userId'), projectId: c.req.valid('param').id },
         c.req.valid('json'),
       );

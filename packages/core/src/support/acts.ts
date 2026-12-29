@@ -69,6 +69,7 @@ import { ownerAct } from './owner-act.js';
 import { attachApproval } from './owner-approves.js';
 import { askOwner } from './owner-ask.js';
 import { ownerConsent } from './owner-consent.js';
+import { rulingRefusalForMaster } from './master-ruling.js';
 import { ownerForgeAct } from './owner-forge-act.js';
 import { settleOwnerWait } from './owner-settle.js';
 import { startOwnerSignIn } from './owner-sign-in.js';
@@ -295,8 +296,8 @@ async function roomOfCaller(
   try {
     return { room: await sessionCaller(caller, hintOf(input, rid)) };
   } catch (err) {
-    if (input.action !== 'check_result' || !isRefusal(err, 'SUPPORT_NOT_THE_ROOM_SESSION'))
-      throw err;
+    if (!isRefusal(err, 'SUPPORT_NOT_THE_ROOM_SESSION')) throw err;
+    if (input.action !== 'check_result') throw rulingRefusalForMaster(err, caller.projectId, input);
     const held = await masterCheckRoom(caller, input.check);
     if (held) return { room: held, master: caller };
     throw err;

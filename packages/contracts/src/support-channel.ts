@@ -574,6 +574,42 @@ export type SupportForgeActRequest = z.infer<
 	typeof supportForgeActRequestSchema
 >;
 
+/** The two ruling acts as the master of a room it voices records them, citing the speaker's message (ISS-2354). */
+export const SUPPORT_MASTER_RULING_ACTS = [
+	"issue.rule_production",
+	"issue.rule",
+] as const;
+
+export const supportMasterRulingRequestSchema = supportForgeActRequestSchema
+	.pick({
+		thread: true,
+		message: true,
+		project: true,
+		item: true,
+		reason: true,
+	})
+	.extend({
+		rid: z
+			.string()
+			.trim()
+			.min(1)
+			.max(200)
+			.describe("the room it voices that holds the speaker's message"),
+		act: z
+			.enum(SUPPORT_MASTER_RULING_ACTS)
+			.describe(
+				"issue.rule_production for a production-tier environment, issue.rule for any other",
+			),
+		ruling: supportForgeActRequestSchema.shape.ruling
+			.unwrap()
+			.describe(
+				"{ act: what is to be done, in their words; environment: the project's environment it is done on }",
+			),
+	});
+export type SupportMasterRulingRequest = z.infer<
+	typeof supportMasterRulingRequestSchema
+>;
+
 /** A question asked again, with its one answer (BC-36). */
 /** A common issue's question and its one answer, as the session notes it and as a person adds it. */
 const commonIssueQuestionSchema = z.string().trim().min(3).max(300);

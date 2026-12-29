@@ -794,6 +794,11 @@
     "on": "2026-12-25",
     "by": "ISS-2199"
   },
+  "POST /api/projects/:id/support/master-rulings": {
+    "hash": "d29b91aa1093f675",
+    "on": "2026-12-29",
+    "by": "ISS-2354"
+  },
   "POST /api/projects/:id/support/master-secret-links": {
     "hash": "0a9e6da2c251e8b8",
     "on": "2026-12-27",

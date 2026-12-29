@@ -22,6 +22,7 @@
 import { ITEM_ACT_NAMES, type ItemAct } from '@forge/contracts/item-acts';
 import { SUPPORT_FORGE_ACTS, type SupportForgeActRequest } from '@forge/contracts/support-channel';
 import { makeItemAct, planItemAct } from '../assistant/index.js';
+import { currentPatScope, outsideTokenScope } from '../credentials/pat-scope.js';
 import { applyMergeMarker, listIssues, settleReleaseOnMark } from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { actorFor, permissionRefusalFor, projectResource } from '../permissions/index.js';
@@ -143,6 +144,16 @@ const ruledBy = (asker: Asker, input: SupportForgeActRequest) => ({
   message: input.message,
   thread: input.thread,
 });
+
+/**
+ * Where the act runs as the speaker: under the turn's token acting for them, or, where a master
+ * records it (ISS-2354), under the master's token acting for them, and on a caller holding no token
+ * (a person's session) by the speaker's own role alone, never by the caller's.
+ */
+const speakerScope =
+  (asker: Asker, projectId: string, master: { userId: string } | undefined) =>
+  <T>(fn: () => Promise<T>): Promise<T> =>
+    master && !currentPatScope() ? outsideTokenScope(fn) : asAsker(asker, projectId, fn);
 
 /** The acts an item's page offers, made through `item-act-doors.ts`. */
 const ITEM_ACT = new Set<string>(ITEM_ACT_NAMES);
@@ -359,7 +370,11 @@ async function writeDocument(
   };
 }
 
-async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOutcome<unknown>> {
+async function act(
+  room: RoomRow,
+  input: SupportForgeActRequest,
+  master: { userId: string } | undefined,
+): Promise<OpsOutcome<unknown>> {
   const shape = shapeRefusal(input);
   if (shape) return shape;
   // a speaker the project declares by chat identity accepts a requirement revision as theirs (ISS-1436)
@@ -382,13 +397,13 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
   }
   let reason = reasonOf(room, input, said);
   if (input.act === 'issue.rule_production' || input.act === 'issue.rule') {
-    const ruled = rulingReasonOf(room.rid, input, said, quoted(said.text));
+    const ruled = rulingReasonOf(room.rid, input, said, quoted(said.text), master !== undefined);
     if (!ruled.ok) return ruled;
     reason = ruled.value;
   }
   const cited = { message: input.message, thread: input.thread, rid: room.rid };
   const at = { projectId: project.value.id, userId: asker.userId };
-  const made = await asAsker(asker, project.value.id, () =>
+  const made = await speakerScope(asker, project.value.id, master)(() =>
     ITEM_ACT.has(input.act)
       ? itemAct(input, reason, at)
       : input.act === 'issue.merge'
@@ -423,6 +438,7 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
       key: made.value.key,
       project: project.value.slug,
       madeBy: asker.label ?? asker.key,
+      ...(master ? { recordedBy: 'master' } : {}),
       recorded: made.value.recorded,
       ...('changed' in made.value ? { changed: made.value.changed } : {}),
       ...('schedule' in made.value ? { schedule: made.value.schedule } : {}),
@@ -433,15 +449,17 @@ async function act(room: RoomRow, input: SupportForgeActRequest): Promise<OpsOut
 /**
  * Make the owner's Forge act from his own message (ISS-1243 item 24): as him, through the act's own
  * door, or refused by name with nothing done. Either way the act is on the room's record beside his
- * message, as his.
+ * message, as his. `master` is the project's master recording it in a room it voices (ISS-2354): the
+ * same checks run, and the record names the master as recorder.
  */
 export async function ownerForgeAct(
   room: RoomRow,
   input: SupportForgeActRequest,
+  master?: { userId: string },
 ): Promise<OpsOutcome<unknown>> {
   let out: OpsOutcome<unknown>;
   try {
-    out = await act(room, input);
+    out = await act(room, input, master);
   } catch (err) {
     if (!isRefusal(err)) throw err;
     out = { ok: false, refusals: [...err.refusals] };
@@ -452,9 +470,12 @@ export async function ownerForgeAct(
     conversationId: null,
     thread: input.thread,
     kind: out.ok ? 'operation' : 'refused',
-    actorKind: 'session',
+    actorKind: master ? 'core' : 'session',
+    ...(master ? { actorLabel: 'master' } : {}),
     tool: 'owner_forge_act',
-    input: { ...input, citedBy: 'session' },
+    input: master
+      ? { ...input, citedBy: 'master', by: master.userId, voice: 'master' }
+      : { ...input, citedBy: 'session' },
     output: out.ok ? out.value : { refusals: out.refusals },
   });
   return out;

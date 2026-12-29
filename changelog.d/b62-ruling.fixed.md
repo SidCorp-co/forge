@@ -1,0 +1,1 @@
+**A master voicing a room now records an admin's typed ruling.** Its own door takes the production or non-production ruling from the speaker's message under the room act's checks, and a withheld variable names that door.

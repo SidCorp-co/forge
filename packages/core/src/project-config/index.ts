@@ -149,6 +149,11 @@ export {
   machineValues,
   recordMachineDelivery,
 } from './variables-machine-door.js';
-export { protectedReaders, RULING_ON_PAGE, RULING_ROOM_ACT } from './variables-rules.js';
+export {
+  protectedReaders,
+  RULING_MASTER_DOOR,
+  RULING_ON_PAGE,
+  RULING_ROOM_ACT,
+} from './variables-rules.js';
 export { declaredEnvironments } from './variables-service.js';
 export { slotKeyOf } from './variables-store.js';
