@@ -36,6 +36,10 @@ const EVENT: Record<HeldEventKind, (condition: string) => string[]> = {
     /(?:\bbranch\s+)?([A-Za-z0-9][\w./-]*)\s+moves\s+from\s+([0-9a-f]{7,40})\b/gi,
     (m) => `${m[1]}@${(m[2] ?? '').toLowerCase()}`,
   ),
+  issue: refs(
+    /\bissue\s+([A-Za-z][A-Za-z0-9]{1,5}-\d{1,10})\s+(closed|live|released)\b/gi,
+    (m) => `${(m[1] ?? '').toUpperCase()} ${m[2]?.toLowerCase() === 'closed' ? 'closed' : 'live'}`,
+  ),
 };
 const KINDS = Object.keys(EVENT) as HeldEventKind[];
 const noEvents = (): HeldEvents => ({
@@ -45,6 +49,7 @@ const noEvents = (): HeldEvents => ({
   secret: [],
   merge: [],
   branch: [],
+  issue: [],
 });
 
 export function eventsNamed(condition: string | null): HeldEvents {

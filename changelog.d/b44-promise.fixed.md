@@ -1,0 +1,1 @@
+**A promise can wait on an issue.** A master's promise to tell someone when an issue closes or ships comes due the moment that happens, not days later; one naming an issue without the wait is warned (ISS-2288).

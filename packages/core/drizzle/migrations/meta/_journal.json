@@ -5594,6 +5594,13 @@
       "when": 1860624000000,
       "tag": "0898_the_suggestion_guides_teach_a_revision_body_and_retargeting_first",
       "breakpoints": true
+    },
+    {
+      "idx": 886,
+      "version": "7",
+      "when": 1860883200000,
+      "tag": "0899_the_master_rooms_guide_teaches_a_promise_waiting_on_an_issue",
+      "breakpoints": true
     }
   ]
 }

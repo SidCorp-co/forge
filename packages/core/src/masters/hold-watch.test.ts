@@ -203,9 +203,10 @@ describe('FB-1543: a hold names the question, case or variable it waits on, and 
       secret: [],
       merge: [],
       branch: [],
+      issue: [],
     });
     expect(eventsNamed('the owner answers')).toEqual({
-      ...{ question: [], case: [], variable: [], secret: [], merge: [], branch: [] },
+      ...{ question: [], case: [], variable: [], secret: [], merge: [], branch: [], issue: [] },
     });
   });
 

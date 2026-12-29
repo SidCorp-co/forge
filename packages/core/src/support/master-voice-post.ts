@@ -18,7 +18,9 @@ import {
   askNotInVoicedThreadRefusal,
   closesRefusal,
   forgetPromise,
+  type PromiseWarning,
   promiseWaitRefusal,
+  promiseWaitWarning,
   recordPromise,
 } from './master-promise.js';
 import { masterVoiceOf } from './master-voice.js';
@@ -95,6 +97,7 @@ export async function postInVoicedThread(
     messageId: string | null;
     thread: string;
     promise?: string;
+    warnings?: PromiseWarning[];
     incidents?: string[];
     attachments?: PostedImage[];
   }>
@@ -153,6 +156,9 @@ export async function postInVoicedThread(
     externalId: posted.messageId,
   });
   if (shown.failure) return shown.failure;
+  const warning = promise
+    ? await promiseWaitWarning(actor.projectId, promise, input.promise)
+    : null;
   return {
     ok: true,
     value: {
@@ -161,6 +167,7 @@ export async function postInVoicedThread(
       thread: input.thread,
       ...(shown.posted.length > 0 ? { attachments: shown.posted } : {}),
       ...(promise ? { promise } : {}),
+      ...(warning ? { warnings: [warning] } : {}),
       ...(slot?.ok ? { ask: slot.value.askId } : {}),
       ...(await incidentsOf(room, posted.messageId, input.thread, input.text)),
     },

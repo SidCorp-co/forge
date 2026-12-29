@@ -33,7 +33,14 @@ export interface ReleaseWatched {
   open: boolean;
 }
 
-export type HeldEventKind = 'question' | 'case' | 'variable' | 'secret' | 'merge' | 'branch';
+export type HeldEventKind =
+  | 'question'
+  | 'case'
+  | 'variable'
+  | 'secret'
+  | 'merge'
+  | 'branch'
+  | 'issue';
 export type HeldEvents = Record<HeldEventKind, string[]>;
 
 export interface EventWatched {

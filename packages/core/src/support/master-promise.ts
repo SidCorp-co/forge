@@ -8,6 +8,7 @@ import type {
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { activeIssuePrefix, heldIssuePrefixes } from '../issues/index.js';
 import { PROMISE_WAIT_FORMS, promiseWaitReadable } from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
@@ -40,6 +41,39 @@ export const promiseWaitRefusal = (
         path,
         `Forge reads nothing to wait on in "${waitsOn}": name ${PROMISE_WAIT_FORMS}. Nothing was changed.`,
       );
+
+export interface PromiseWarning {
+  code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING';
+  path: '/promise/waitsOn';
+  detail: string;
+}
+
+const KEY_IN_TEXT = /(?<![A-Za-z0-9-])([A-Za-z][A-Za-z0-9]{1,5})-(\d{1,10})(?![0-9])/g;
+
+export async function promiseWaitWarning(
+  projectId: string,
+  promiseId: string,
+  promise: SupportMasterPostRequest['promise'],
+): Promise<PromiseWarning | null> {
+  if (!promise || promise.waitsOn) return null;
+  const named = [...promise.what.matchAll(KEY_IN_TEXT)];
+  if (named.length === 0) return null;
+  const held = new Set(
+    [
+      'ISS',
+      (await activeIssuePrefix(projectId)) ?? 'ISS',
+      ...(await heldIssuePrefixes(projectId)),
+    ].map((p) => p.toUpperCase()),
+  );
+  const m = named.find((k) => held.has((k[1] ?? '').toUpperCase()));
+  if (!m) return null;
+  const key = `${(m[1] ?? '').toUpperCase()}-${m[2]}`;
+  return {
+    code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING',
+    path: '/promise/waitsOn',
+    detail: `promise ${promiseId} names ${key} but waits on nothing, so it comes due only at its time, even after ${key} ships. It is recorded as sent; to have it due the moment ${key} ships, make it wait: \`POST /api/projects/${projectId}/support/master-promises/${promiseId}\` with \`{"waitsOn":"issue ${key} live","reason":"…"}\` (or \`issue ${key} closed\`), and give \`waitsOn\` on the next such promise.`,
+  };
+}
 
 type Names = Pick<SupportMasterPostRequest, 'promise' | 'closes'>;
 

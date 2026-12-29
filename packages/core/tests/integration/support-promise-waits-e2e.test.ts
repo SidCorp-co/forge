@@ -26,7 +26,14 @@ import { db } from '../../src/db/client.js';
 import { casesOwedPorts } from '../../src/execution-ports-cases.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
-import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestIssue,
+  createTestProject,
+  createTestRelease,
+  rows,
+  seedIssueStatus,
+} from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
@@ -34,6 +41,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-promise-read.ts
 // @direct-test-of packages/core/src/support/master-ledger-routes.ts
 // @direct-test-of packages/core/src/execution-ports-cases.ts
+// @direct-test-of packages/core/src/masters/held-events-read.ts
 // ISS-2283 c116, c117 (FB-1682): a room promise waits on what Forge reads, and a master reads every open promise.
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 180_000 });
@@ -193,5 +201,59 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
         waitsOn: 'merge request 351 merged',
       }),
     ]);
+  });
+});
+
+describe('FB-1739: a promise waiting on an issue is owed the moment that issue closes or ships', () => {
+  it('the 12-24 shape: told when ISS-n is live, due in two days; owed at once when its release records it', async () => {
+    const { id: issue, key } = await createTestIssue(project, w.ownerId, 9323, {
+      status: 'in_progress',
+      createdAt: new Date(Date.now() - 72 * HOUR),
+      mergedAt: new Date(Date.now() - HOUR),
+    });
+    const id = await promise({ what: `post to the room when ${key} is live`, dueInH: 48 });
+    const moved = await api(w.owner, 'POST', door(id), {
+      waitsOn: `issue ${key} live`,
+      reason: 'the person waits on the release',
+    });
+    // red before: Forge read no issue in a wait, so these words were refused SUPPORT_PROMISE_WAIT_UNREAD
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    expect(await dueIds(), 'still being built: owed to nobody').not.toContain(id);
+
+    await seedIssueStatus(issue, 'closed');
+    expect(await dueIds(), 'closed, but no release records it yet').not.toContain(id);
+    await createTestRelease(project, '0.54.0', [issue], new Date());
+    const due = (await promisesOwed()).find((p) => p.id === id);
+    expect(due?.question).toContain(
+      `what it waited on happened: issue ${key} live (released in 0.54.0)`,
+    );
+  });
+
+  it('`issue <key> closed` is owed at the close, and a key the project does not hold comes due by its time, said', async () => {
+    const { id: issue, key } = await createTestIssue(project, w.ownerId, 9324, {
+      status: 'in_progress',
+      createdAt: new Date(Date.now() - 72 * HOUR),
+      mergedAt: new Date(Date.now() - HOUR),
+    });
+    const id = await promise({ what: `tell the room when ${key} closes`, dueInH: 48 });
+    expect(
+      (
+        await api(w.owner, 'POST', door(id), {
+          waitsOn: `issue ${key} closed`,
+          reason: 'the person waits on the close',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await dueIds()).not.toContain(id);
+    await seedIssueStatus(issue, 'closed');
+    expect(await dueIds()).toContain(id);
+
+    const none = await promise({ what: 'tell the room about ISS-99999', dueInH: -1 });
+    await api(w.owner, 'POST', door(none), {
+      waitsOn: 'issue ISS-99999 closed',
+      reason: 'the person waits on the close',
+    });
+    const late = (await promisesOwed()).find((p) => p.id === none);
+    expect(late?.question).toContain('no issue ISS-99999 in this project');
   });
 });

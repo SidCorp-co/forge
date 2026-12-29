@@ -14,8 +14,8 @@ export const MASTER_LEDGER_REST_CARDS = {
           'only the project a promise is charged to moves it: another’s is refused SUPPORT_PROMISE_NOT_YOURS naming whose it is, a `to` outside your organisation SUPPORT_PROMISE_TARGET_UNKNOWN, one already kept or released SUPPORT_PROMISE_CLOSED',
       },
       {
-        when: 'it waits on somebody else’s act (a merge only the owner makes, a release, a person’s answer)',
-        do: 'give `waitsOn` in a hold’s words (`merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
+        when: 'it waits on somebody else’s act (an issue to close or ship, a merge only the owner makes, a release, a person’s answer)',
+        do: 'give `waitsOn` in a hold’s words (`issue <key> closed`, `issue <key> live` once a release records it, `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
         watch:
           'words naming nothing Forge reads are refused SUPPORT_PROMISE_WAIT_UNREAD with the forms; `to` and `waitsOn` in one move SUPPORT_PROMISE_MOVE_ONE; where Forge cannot reach the repository the brief says so, and the promise comes due by its time alone',
       },
@@ -26,6 +26,7 @@ export const MASTER_LEDGER_REST_CARDS = {
     ],
     practice: [
       'Keep a promise you can do: post its result naming it in `closes`. Move or release only what is not yours to keep, or no longer owed.',
+      'A promise to tell a person when an issue ships waits on `issue <key> live`: it comes due the moment the release records it, not days later at its time.',
     ],
     example: {
       to: 'gwork',
@@ -37,6 +38,7 @@ export const MASTER_LEDGER_REST_CARDS = {
     audience: ['master'],
     scenarios: [
       'a promise made for gwork’s thread charged to forge, which could not move it (ISS-2121)',
+      'a promise to tell a person when ISS-323 was live, due at its time five days after it shipped (FB-1739)',
     ],
   },
   'POST /api/projects/:id/support/master-settles': {

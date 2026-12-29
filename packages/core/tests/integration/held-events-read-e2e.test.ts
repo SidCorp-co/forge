@@ -39,6 +39,7 @@ describe('heldEventsOf (FB-1543)', () => {
       secret: [],
       merge: [],
       branch: [],
+      issue: [],
     };
     const before = new Date('2026-12-26T16:00:00Z');
     expect(await heldEventsOf(projectId, named, before)).toEqual([
@@ -72,7 +73,15 @@ describe('heldEventsOf (FB-1543)', () => {
     expect(
       await heldEventsOf(
         projectId,
-        { question: ['deadbeef'], case: [], variable: [], secret: [], merge: ['7'], branch: [] },
+        {
+          question: ['deadbeef'],
+          case: [],
+          variable: [],
+          secret: [],
+          merge: ['7'],
+          branch: [],
+          issue: [],
+        },
         before,
       ),
     ).toEqual([]);
@@ -81,7 +90,7 @@ describe('heldEventsOf (FB-1543)', () => {
   it('FB-1623, FB-1628: reads a secret by scope and name, and a variable in the environment named', async () => {
     const { heldEventsOf } = await import('../../src/masters/held-events-read.js');
     const named = {
-      ...{ question: [], case: [], merge: [], branch: [] },
+      ...{ question: [], case: [], merge: [], branch: [], issue: [] },
       secret: ['ops/flexcore-ghcr-read'],
       variable: ['SID_SSO_CLIENT_ID in production', 'SID_SSO_CLIENT_ID in staging'],
     };

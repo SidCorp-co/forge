@@ -120,3 +120,40 @@ describe('a promise a master makes in a voiced thread', () => {
     expect(refusalCodes(opening.body)).toContain('SUPPORT_PROMISE_NOT_VOICED');
   });
 });
+
+describe('FB-1739: a promise naming an issue is made to wait on it', () => {
+  it('a promise naming an issue key with no `waitsOn` is recorded, and the answer warns and teaches the field', async () => {
+    const t = await chat.say(chat.bob, 'Bao giờ bản sửa lên?');
+    const made = await post({
+      thread: t,
+      rid: chat.rid,
+      text: 'Khi bản sửa lên em báo anh.',
+      promise: { what: 'post to the room when ISS-323 is live', dueInHours: 72 },
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const body = made.body as { promise?: string; warnings?: { code: string; detail: string }[] };
+    expect(body.warnings?.map((x) => x.code)).toEqual(['SUPPORT_PROMISE_WAITS_ON_NOTHING']);
+    expect(body.warnings?.[0]?.detail).toContain('"waitsOn":"issue ISS-323 live"');
+    const [row] = await rows<{ waits: string | null }>(
+      sql`SELECT input->>'waitsOn' AS waits FROM support_actions WHERE id = ${body.promise ?? ''}::uuid`,
+    );
+    expect(row?.waits, 'warned, never guessed').toBeNull();
+  });
+
+  it('records the wait it names, with no warning', async () => {
+    const t = await chat.say(chat.bob, 'Báo em khi xong nhé.');
+    const made = await post({
+      thread: t,
+      rid: chat.rid,
+      text: 'Xong em báo.',
+      promise: { what: 'tell the room when ISS-323 is live', waitsOn: 'issue ISS-323 live' },
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const body = made.body as { promise?: string; warnings?: unknown };
+    expect(body.warnings).toBeUndefined();
+    const [row] = await rows<{ waits: string | null }>(
+      sql`SELECT input->>'waitsOn' AS waits FROM support_actions WHERE id = ${body.promise ?? ''}::uuid`,
+    );
+    expect(row?.waits).toBe('issue ISS-323 live');
+  });
+});

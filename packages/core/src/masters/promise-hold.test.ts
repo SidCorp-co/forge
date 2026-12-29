@@ -56,3 +56,46 @@ describe('a room promise waits on what Forge reads (ISS-2283 c116, FB-1682)', ()
     expect(promiseWaitReadable('question 0b1c2d3e answered')).toBe(true);
   });
 });
+
+describe('a promise told when an issue closes or ships waits on that issue (FB-1739)', () => {
+  const issue = (ref: string, state: string, open: boolean, unread?: string) => ({
+    what: `issue ${ref}`,
+    state,
+    open,
+    ...(unread ? { unread } : {}),
+  });
+
+  it('reads `issue <key> closed` and `issue <key> live` (or released) as waits', () => {
+    expect(promiseWaitReadable('issue ISS-323 live')).toBe(true);
+    expect(promiseWaitReadable('issue EPOD-12 closed')).toBe(true);
+    expect(
+      promiseWaitsRead(['issue iss-323 released or issue ISS-4 closed']).events?.issue,
+    ).toEqual(['ISS-323 live', 'ISS-4 closed']);
+    expect(promiseWaitReadable('when ISS-323 ships')).toBe(false);
+  });
+
+  it('is due the moment its release records it, two days before its time, saying so', () => {
+    const waits = 'issue ISS-323 live';
+    expect(promiseWaitDue(waits, false, [], [issue('ISS-323 live', 'in_progress', true)]).due).toBe(
+      false,
+    );
+    const seen = promiseWaitDue(
+      waits,
+      false,
+      [],
+      [issue('ISS-323 live', 'released in 0.54.0', false)],
+    );
+    expect(seen).toEqual({
+      due: true,
+      said: 'what it waited on happened: issue ISS-323 live (released in 0.54.0)',
+    });
+  });
+
+  it('comes due by its time alone, saying why, where the project holds no such issue', () => {
+    const none = [issue('ISS-9 closed', 'unknown', true, 'no issue ISS-9 in this project')];
+    expect(promiseWaitDue('issue ISS-9 closed', false, [], none).due).toBe(false);
+    expect(promiseWaitDue('issue ISS-9 closed', true, [], none).said).toContain(
+      'no issue ISS-9 in this project',
+    );
+  });
+});

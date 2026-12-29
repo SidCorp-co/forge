@@ -15,6 +15,16 @@ export const ROOM_LEDGER_SCENARIOS: readonly CardScenario[] = [
     teaches: [/move it with `to`/i, /SUPPORT_PROMISE_NOT_YOURS/],
   },
   {
+    name: 'a promise to tell a person when ISS-323 was live, due at its time five days after it shipped (FB-1739)',
+    card: 'POST /api/projects/:id/support/master-promises/:promise',
+    source:
+      'FB-1739, adminhub-api 2026-12-29: promise ae501a20 had no wait and was due 12-31; ISS-323 shipped in 0.54.0 on 12-24',
+    situation: 'You promise to tell a person when an issue is live',
+    bad: 'the promise waited on nothing, so no brief named it until its time, and the person waited five days',
+    good: 'make it wait on `issue <key> live`: it comes due the moment the release records the issue',
+    teaches: [/`issue <key> live`/, /comes due the moment the release records it/i],
+  },
+  {
     name: '51 owed messages in #sidchat-ai already answered, settled only by posting (FB-1355)',
     card: 'POST /api/projects/:id/support/master-settles',
     source:

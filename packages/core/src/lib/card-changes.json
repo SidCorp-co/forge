@@ -780,14 +780,14 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "58a206add88997a1",
-    "on": "2026-12-28",
+    "hash": "a832bbc6162da124",
+    "on": "2026-12-29",
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-promises/:promise": {
-    "hash": "180030a0510deb0d",
+    "hash": "8f9907c28f8a62e6",
     "on": "2026-12-29",
-    "by": "ISS-2283"
+    "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-release-decisions": {
     "hash": "b5c9b059db078900",

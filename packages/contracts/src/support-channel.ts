@@ -14,8 +14,8 @@ import {
 	supportCheckThreadSchema,
 	supportProjectSlugSchema,
 	supportRoomConfigSchema,
-	supportThreadIdSchema,
 	supportSecretLinkRequestSchema,
+	supportThreadIdSchema,
 } from "./support.js";
 import { operationsRoomConfigSchema } from "./support-operations.js";
 
@@ -690,7 +690,7 @@ export const promiseWaitsOnSchema = z
 	.min(3)
 	.max(300)
 	.describe(
-		"what the promise waits on, in a hold's words: `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
+		"what the promise waits on, in a hold's words: `issue <key> closed` or `issue <key> live` (a release records it), `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
 	);
 
 export const supportMasterPostRequestSchema = z.strictObject({

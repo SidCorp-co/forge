@@ -11,6 +11,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest.sql
 // @direct-test-of packages/core/drizzle/migrations/0878_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again.sql
 // @direct-test-of packages/core/drizzle/migrations/0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read.sql
+// @direct-test-of packages/core/drizzle/migrations/0899_the_master_rooms_guide_teaches_a_promise_waiting_on_an_issue.sql
 
 import { randomUUID } from 'node:crypto';
 import { TIER_POLICY_SLUG } from '@forge/contracts/tiers';
@@ -40,6 +41,7 @@ const CHECKOUT_PICTURE =
   '0823_the_master_rooms_guide_teaches_a_checkout_picture_posted_by_its_path';
 const ASK_RECORDED = '0878_the_master_rooms_guide_teaches_recording_an_ask_so_it_is_not_put_again';
 const OWED_LIST = '0882_the_master_rooms_guide_names_the_owed_list_and_the_thread_read';
+const ISSUE_WAIT = '0899_the_master_rooms_guide_teaches_a_promise_waiting_on_an_issue';
 const WHICH_SESSION = '0853_the_agent_setup_guide_says_which_sessions_reach_the_project_over_rest';
 const TIERS = { allows: { staging: { configure: true } } };
 
@@ -367,6 +369,32 @@ describe('0882: the master rooms guide names the owed list and the thread read',
     expect(Buffer.byteLength(after[guide]?.body ?? '')).toBeLessThanOrEqual(16_384);
     expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
     expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
+  });
+});
+
+describe('0898: the master rooms guide teaches a promise waiting on an issue (FB-1739)', () => {
+  standingBefore(ISSUE_WAIT);
+  const guide = 'guide-forge-master-rooms';
+
+  it('names `waitsOn` on a promise told when an issue ships, within the page budget, changing no other text', async () => {
+    const before = await platform();
+    expect(before[guide]?.body).not.toContain('issue ISS-12 live');
+    await m.migrate();
+    const after = await platform();
+    expect(after[guide]?.body).toContain('`promise: { what, dueInHours, waitsOn }`');
+    expect(after[guide]?.body).toContain('`waitsOn: "issue ISS-12 live"`, or `closed`');
+    expect(after[guide]?.body).toContain('`GET projects/<projectId>/support/master-owed`');
+    expect(Buffer.byteLength(after[guide]?.body ?? '')).toBeLessThanOrEqual(16_384);
+    expect(after[guide]?.version).toBe((before[guide]?.version ?? 0) + 1);
+    expect({ ...after, [guide]: null }).toEqual({ ...before, [guide]: null });
+  });
+
+  it('leaves a guide an administrator has since written as theirs', async () => {
+    const before = await platform();
+    const theirs = { ...(before[guide] as Entry), body: 'ours', version: 9 };
+    await setPlatform({ ...before, [guide]: theirs });
+    await m.migrate();
+    expect((await platform())[guide]).toEqual(theirs);
   });
 });
 
