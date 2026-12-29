@@ -380,14 +380,14 @@ describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed a
       ],
     });
 
-  it('is quiet at 12 hours once a decision cites the master post of the ask; an ask not found still alarms', async () => {
+  it('is quiet at 12 hours once a decision cites the ask, a master post or a DM another seat sent (c127)', async () => {
     const held = await createTestIssue(w.projectId, w.ownerId, 226, {
       status: 'in_progress',
-      createdAt: new Date(),
+      createdAt: new Date(Date.now() - 30 * 3_600_000),
     });
     const hold = await decide(held.id, 'hold', 'held for the owner to approve the deploy');
     expect(hold.status, JSON.stringify(hold.body)).toBe(201);
-    expect(await listed(held.id)).toMatchObject([{ stage: 'owner', who: 'the owner' }]);
+    expect(await listed(held.id)).toMatchObject([{ stage: 'owner', who: 'the owner', hours: 43 }]);
     const posted = await post({
       rid: chat.rid,
       text: 'Anh duyệt deploy bản sửa đăng nhập giúp em nhé?',
@@ -404,19 +404,19 @@ describe('ISS-2282 c34: a hold whose decision names the chat ask is not listed a
     expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
     expect(await listed(held.id)).toEqual([]);
 
-    const unfound = await createTestIssue(w.projectId, w.ownerId, 227, {
+    const dm = await createTestIssue(w.projectId, w.ownerId, 227, {
       status: 'in_progress',
       createdAt: new Date(),
     });
     expect(
       (
         await decide(
-          unfound.id,
+          dm.id,
           'hold until the owner approves the deploy',
-          'asked in chat by message Qq1Qq1Qq1Qq1Qq1Qq; no answer yet',
+          'asked in chat by message MQvQGpzDHPsfKy6RL (roto, DM room 6b1e0fde334c5b59ceb7a94d); no answer yet',
         )
       ).status,
     ).toBe(201);
-    expect(await listed(unfound.id)).toMatchObject([{ stage: 'owner' }]);
+    expect(await listed(dm.id)).toEqual([]);
   });
 });
