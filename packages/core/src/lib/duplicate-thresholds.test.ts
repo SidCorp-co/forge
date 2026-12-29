@@ -17,6 +17,7 @@ const corpus = JSON.parse(
     knowledgeNearestOtherCosine: number[];
   };
   measuredBgeM3: {
+    duplicateFullCosine: number[];
     memoryPairCosine: { a: string; b: string; sameSource: boolean; cosine: number }[];
     knowledgeNearestOtherCosine: number[];
   };
@@ -61,6 +62,7 @@ describe('duplicateThresholdsFor (ISS-1988)', () => {
   it('keeps 0.85 for the hosted models and refuses a model nobody calibrated, naming it', () => {
     expect(duplicateThresholdsFor('text-embedding-3-small')).toEqual({
       memory: 0.85,
+      memoryIdentical: 0.95,
       knowledge: 0.85,
     });
     expect(() => duplicateThresholdsFor('sentence-transformers/all-MiniLM-L6-v2')).toThrow(
@@ -79,6 +81,16 @@ describe('duplicateThresholdsFor under BAAI/bge-m3 (ISS-1988, measured 2026-12-2
     expect(same.length).toBeGreaterThan(50);
     expect(Math.max(...same.map((p) => p.cosine))).toBeLessThan(t);
     expect(t).toBeLessThan(duplicateThresholdsFor(E5).memory);
+  });
+
+  it('joins a write to another entry only on near-identical text: the field pair at 0.75 and every reworded duplicate stay apart (ISS-2363)', () => {
+    for (const model of [BGE, E5, 'text-embedding-3-small']) {
+      const t = duplicateThresholdsFor(model);
+      expect(t.memoryIdentical).toBeGreaterThan(t.memory);
+    }
+    const identical = duplicateThresholdsFor(BGE).memoryIdentical;
+    expect(0.76).toBeLessThan(identical);
+    expect(Math.max(...corpus.measuredBgeM3.duplicateFullCosine)).toBeLessThan(identical);
   });
 
   it('refuses a knowledge write as held for at most two in a hundred entries, where 0.80 refused twelve', () => {

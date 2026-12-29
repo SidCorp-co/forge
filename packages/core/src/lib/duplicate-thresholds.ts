@@ -6,8 +6,15 @@ import { embeddingFamilyOf } from './search-fusion.js';
  * set per model family (like `lib/search-fusion.ts:semanticFloorsFor`), never one number for all.
  */
 export interface DuplicateThresholds {
-  /** Two curated memories of one source hold one subject (write lands on it, recall folds them). */
+  /** A curated memory reads close to another of its source: a write is warned of it, a model's extracted fact is not written beside it. */
   memory: number;
+  /**
+   * Two curated memories of one source hold near-identical text (ISS-2363): a write under a new ref
+   * lands on the entry holding it, and recall folds them. Above `memory`, because a model's cosine
+   * cannot tell a reworded subject from a related one (bge-m3 put two distinct field rows at 0.75), so
+   * only near-identical text is joined without `updates` naming the entry.
+   */
+  memoryIdentical: number;
   /** A knowledge entry under a new slug holds the subject of a live entry (`KNOWLEDGE_SUBJECT_HELD`). */
   knowledge: number;
 }
@@ -33,9 +40,9 @@ export interface DuplicateThresholds {
  *   0.90 and none at 0.95. 0.90 refuses only that pair as held.
  */
 const THRESHOLDS: Record<ReturnType<typeof embeddingFamilyOf>, DuplicateThresholds> = {
-  hosted: { memory: 0.85, knowledge: 0.85 },
-  e5: { memory: 0.89, knowledge: 0.945 },
-  'bge-m3': { memory: 0.75, knowledge: 0.9 },
+  hosted: { memory: 0.85, memoryIdentical: 0.95, knowledge: 0.85 },
+  e5: { memory: 0.89, memoryIdentical: 0.97, knowledge: 0.945 },
+  'bge-m3': { memory: 0.75, memoryIdentical: 0.95, knowledge: 0.9 },
 };
 
 /** The thresholds for `model`; a model nobody calibrated is refused by name (`embeddingFamilyOf`). */

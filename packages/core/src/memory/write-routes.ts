@@ -38,7 +38,9 @@ memoryWriteRoutes.post(
     const userId = c.get('userId');
     await requireDeclaredOn(body.projectId, userId, 'project.write');
 
-    return c.json(await runMemoryWrite(body, { writtenBy: userId }), 201);
+    const result = await runMemoryWrite(body, { writtenBy: userId });
+    // a dry run wrote nothing, so it is no 201 Created
+    return 'dryRun' in result ? c.json(result, 200) : c.json(result, 201);
   },
 );
 

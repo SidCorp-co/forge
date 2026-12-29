@@ -1,10 +1,15 @@
-import { MEMORY_AUTHORED_SOURCES, type MemoryRefusalCode } from '@forge/contracts/memory';
+import {
+  MEMORY_AUTHORED_SOURCES,
+  MEMORY_REVISIONS_SHOWN,
+  type MemoryRefusalCode,
+} from '@forge/contracts/memory';
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { memories, memorySources } from '../db/schema.js';
 import { refuser } from '../lib/refusal.js';
 import { memoryOfLiveIssue } from './live-issue.js';
+import { runMemoryRevisions } from './revisions-service.js';
 
 /**
  * Direct (non-semantic) memory query, behind REST `GET /api/memory`. Filters
@@ -115,7 +120,17 @@ const refuse = refuser<MemoryRefusalCode>('MEMORY_REFUSED');
  *
  * Does NOT check authorization — callers MUST verify project membership before invoking.
  */
-export async function runMemoryGetOne(projectId: string, memoryId: string): Promise<MemoryRow> {
+/** One entry, with the bodies later writes replaced, newest first (ISS-2363). */
+interface MemoryRowWithRevisions extends MemoryRow {
+  revisions: { id: string; text: string; replacedAt: Date }[];
+  /** How many revisions the entry has in all; `revisions` shows the newest `MEMORY_REVISIONS_SHOWN`. */
+  revisionCount: number;
+}
+
+export async function runMemoryGetOne(
+  projectId: string,
+  memoryId: string,
+): Promise<MemoryRowWithRevisions> {
   const [row] = await db
     .select({
       id: memories.id,
@@ -139,5 +154,15 @@ export async function runMemoryGetOne(projectId: string, memoryId: string): Prom
       '/memoryId',
     );
   }
-  return row;
+  const kept = await runMemoryRevisions({
+    projectId,
+    memoryId,
+    limit: MEMORY_REVISIONS_SHOWN,
+    offset: 0,
+  });
+  return {
+    ...row,
+    revisions: kept.rows.map((r) => ({ id: r.id, text: r.textContent, replacedAt: r.replacedAt })),
+    revisionCount: kept.total,
+  };
 }

@@ -45,13 +45,15 @@ export interface CurationWarning {
 	 * CURATION_OWED: an answer left out. ENDING_UNOBSERVED: an `endsWhen` naming nothing core can see
 	 * happen (ISS-1156). CODE_BLOCK_LONG: a memory stored with a long fenced code block (ISS-1251).
 	 * SOURCE_ANCHOR_MISSING: a source and re-check condition that name no path, route, config key or
-	 * rule, so no change can mark the entry stale (ISS-1543, REQ-117 BC-8).
+	 * rule, so no change can mark the entry stale (ISS-1543, REQ-117 BC-8). NEAR_ENTRY: a memory
+	 * written as a new entry beside one that reads close but not near-identical (ISS-2363).
 	 */
 	code:
 		| "CURATION_OWED"
 		| "ENDING_UNOBSERVED"
 		| "CODE_BLOCK_LONG"
-		| "SOURCE_ANCHOR_MISSING";
+		| "SOURCE_ANCHOR_MISSING"
+		| "NEAR_ENTRY";
 	/** The field left out, as a JSON pointer into the write. */
 	path: string;
 	detail: string;
