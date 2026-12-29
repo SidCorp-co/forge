@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/drizzle/migrations/0811_the_master_guide_main_page_says_an_access_goes_to_its_seat_before_a_person.sql
 // @direct-test-of packages/core/drizzle/migrations/0904_a_sensitive_value_takes_no_approval_step.sql
+// @direct-test-of packages/core/drizzle/migrations/0910_the_master_access_guide_reads_writes_before_asking_for_a_grant.sql
 // @direct-test-of packages/core/src/masters/pass-order.ts
 // ISS-1830 (REQ-129): a bot or master lacking an access tries the seat holding it before telling a person "cannot".
 import { describe, expect, it } from 'vitest';
@@ -36,6 +37,9 @@ describe('an access you lack is tried through its seat, and the raise names the 
     expect(p).toContain('POST projects/<projectId>/variables');
     expect(p).toContain('issue: "ISS-n"');
     expect(p).toContain('notes it on that issue');
+    expect(p).toContain(
+      'Before you ask anyone for a grant to store a value, a test login say, read `writes` on that list',
+    );
     expect(p.indexOf('you write the variable yourself')).toBeLessThan(
       p.indexOf('propose it at `projects/<projectId>/variables/proposals`'),
     );

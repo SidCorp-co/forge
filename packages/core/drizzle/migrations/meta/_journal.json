@@ -5671,6 +5671,13 @@
       "when": 1861833600000,
       "tag": "0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too",
       "breakpoints": true
+    },
+    {
+      "idx": 897,
+      "version": "7",
+      "when": 1861920000000,
+      "tag": "0910_the_master_access_guide_reads_writes_before_asking_for_a_grant",
+      "breakpoints": true
     }
   ]
 }
