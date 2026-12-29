@@ -416,17 +416,16 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     situations: [
       {
         when: 'A technical defect of your own that stands alone: against an existing expectation, debt, code to simplify, contract typing (a missing index, an untyped route)',
-        do: 'debt for the Audit, `projects/<id>/debts -X POST` with its evidence; what an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again, and a `DEBT_WHERE_OVERLAPS` warning names the call that carries a repeat onto the open debt (`{ repeat: <new id> }`); an issue of its own (kind as `category`, module as primary label, `Found in:`) only for priority, a handoff or independent tracking (`what-is-an-issue`, *Where what you find goes*)',
+        do: 'debt for the Audit, `projects/<id>/debts -X POST` with its evidence; a `DEBT_WHERE_OVERLAPS` warning names the call that carries a repeat onto the open debt (`debts/<open>/evidence`); an issue of its own (kind as `category`, module as primary label, `Found in:`) only for priority, a handoff or independent tracking (`what-is-an-issue`, *Where what you find goes*)',
         watch: 'cleanup done inside the fix; a defect only mentioned in a comment',
       },
     ],
     practice: [
-      'Read the open ledger first, then name where, what and its impact.',
+      'Name where, what and its impact.',
       'A `red` is a check, suite or CI job that ended red and names it in `check`; a defect found by reading code is `debt`.',
       "A red you rate high stays the issue's to fix: it is recorded, and its RED_RATED_HIGH warning says so.",
     ],
-    redFlag:
-      'A red rated high left as debt while the issue that met it lands, or a debt filed again each pass.',
+    redFlag: 'A red rated high left as debt while the issue that met it lands.',
     example: {
       items: [
         {

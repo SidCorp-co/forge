@@ -116,7 +116,7 @@ describe('the master guide teaches carrying a repeat onto the open debt, not fil
     const debts = await card('POST /api/projects/:projectId/debts');
     expect(debts).toContain(
       flat(
-        'what an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again',
+        'a `DEBT_WHERE_OVERLAPS` warning names the call that carries a repeat onto the open debt (`debts/<open>/evidence`)',
       ),
     );
     expect(debts).not.toContain('named on the issue for the Audit to clear together');

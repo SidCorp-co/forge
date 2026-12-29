@@ -74,7 +74,7 @@
     },
     "packages/core/src/prompt/facts/affordance-cards.ts": {
       "literals": 7,
-      "bytes": 2308
+      "bytes": 2296
     },
     "packages/core/src/prompt/facts/drive-rules.ts": {
       "literals": 5,
