@@ -1,5 +1,7 @@
-// Three integers. A new release raises MINOR and PATCH stays 0. Nine
-// digits per component is the `int4` bound `db/column-checks.ts` mirrors inside Postgres.
+// Three integers: MINOR steps with PATCH back to 0, or PATCH alone for fixes (ISS-2352). Nine digits
+// per component is the `int4` bound `db/column-checks.ts` mirrors inside Postgres.
+
+import type { ReleaseBump } from '@forge/contracts/releases';
 
 interface PrereleaseTag {
   label: string;
@@ -72,10 +74,12 @@ export function compareReleaseVersions(a: ReleaseVersion, b: ReleaseVersion): nu
 export function nextReleaseVersion(
   highest: ReleaseVersion | null,
   line: PrereleaseLine | null = null,
+  bump: ReleaseBump = 'minor',
 ): ReleaseVersion {
   if (line) return nextOnLine(highest, line);
   if (!highest) return FIRST_RELEASE_VERSION;
   if (highest.pre) return releaseCore(highest);
+  if (bump === 'patch') return { ...releaseCore(highest), patch: highest.patch + 1 };
   return { major: highest.major, minor: highest.minor + 1, patch: 0 };
 }
 

@@ -213,8 +213,11 @@ describe('a re-cut below a version claimed since', () => {
 describe('a roster that is not the same set is a new release', () => {
   it('takes a new version when an issue is added or dropped, and leaves the earlier one claimed', () => {
     const first = run({ version: '0.3.0', metadata: NOTHING_LEFT });
-    expect(decideVersion([first], ['a', 'b'], null)).toEqual({ kind: 'first', version: '0.4.0' });
-    expect(decideVersion([first], ['a', 'b', 'c', 'd'], null)).toEqual({
+    expect(decideVersion([first], ['a', 'b'], null)).toMatchObject({
+      kind: 'first',
+      version: '0.4.0',
+    });
+    expect(decideVersion([first], ['a', 'b', 'c', 'd'], null)).toMatchObject({
       kind: 'first',
       version: '0.4.0',
     });
@@ -226,7 +229,7 @@ describe('a roster that is not the same set is a new release', () => {
 
   it('starts after the highest version ever attempted, not the highest shipped', () => {
     const aborted = run({ version: '0.7.0', roster: ['x'], metadata: NOTHING_LEFT });
-    expect(decideVersion([shipped('0.2.0'), aborted], ['y'], null)).toEqual({
+    expect(decideVersion([shipped('0.2.0'), aborted], ['y'], null)).toMatchObject({
       kind: 'first',
       version: '0.8.0',
     });
@@ -234,7 +237,10 @@ describe('a roster that is not the same set is a new release', () => {
 
   it('an ended run with no release job was refused at the door and claims nothing', () => {
     const refused = run({ version: '0.3.0', hasJob: false, reachedBox: false });
-    expect(decideVersion([refused], ['z'], null)).toEqual({ kind: 'first', version: '0.1.0' });
+    expect(decideVersion([refused], ['z'], null)).toMatchObject({
+      kind: 'first',
+      version: '0.1.0',
+    });
   });
 });
 
@@ -378,6 +384,71 @@ describe('a release Forge tagged that ended without shipping', () => {
     expect(decideVersion([unstarted], ['a'], null)).toMatchObject({
       kind: 'first',
       version: '0.1.0',
+    });
+  });
+});
+
+describe('the step a new release takes past the highest claimed', () => {
+  const FIX = { bump: 'patch' as const, why: 'every issue in the roster is a fix: ISS-377 (bug)' };
+  const FEATURE = {
+    bump: 'minor' as const,
+    why: 'the roster carries more than fixes: ISS-9 (feature)',
+  };
+
+  it('is a patch for a roster of fixes alone, and says so (orvio 0.120.4 → 0.120.5)', () => {
+    const before = shipped('0.120.4');
+    const cut = decideVersion([before], ['iss-377'], null, FIX);
+    expect(cut).toMatchObject({
+      kind: 'first',
+      version: '0.120.5',
+      chose: { step: 'patch', why: FIX.why },
+    });
+  });
+
+  it('is a minor for a roster carrying more than fixes, and says which issue', () => {
+    const cut = decideVersion([shipped('0.120.4')], ['iss-9'], null, FEATURE);
+    expect(cut).toMatchObject({
+      kind: 'first',
+      version: '0.121.0',
+      chose: { step: 'minor', why: FEATURE.why },
+    });
+  });
+
+  it('steps a re-cut moved off its version by the roster too', () => {
+    const first = run({
+      version: '0.120.5',
+      roster: ['iss-377'],
+      metadata: said([{ kind: 'tag', name: 'v0.120.5' }]),
+    });
+    const cut = decideVersion([shipped('0.120.4'), first], ['iss-377'], null, FIX);
+    expect(cut).toMatchObject({ kind: 'bumped', version: '0.120.6', chose: { step: 'patch' } });
+  });
+
+  it('takes no bump on a first release, past a prerelease or on a declared line, and says what decided it', () => {
+    expect(decideVersion([], ['iss-1'], null, FIX)).toMatchObject({
+      version: '0.1.0',
+      chose: { step: 'first' },
+    });
+    expect(decideVersion([shipped('0.5.0-rc.2')], ['iss-1'], null, FIX)).toMatchObject({
+      version: '0.5.0',
+      chose: { step: 'core' },
+    });
+    const line = { of: { major: 0, minor: 4, patch: 0 }, label: 'dev' };
+    expect(decideVersion([shipped('0.4.0-dev.7')], ['iss-1'], line, FIX)).toMatchObject({
+      version: '0.4.0-dev.8',
+      chose: { step: 'line' },
+    });
+  });
+
+  it('records the choice on the run, and a reused re-cut says it wore its version again', () => {
+    const cut = decideVersion([shipped('0.120.4')], ['iss-377'], null, FIX);
+    if (cut.kind !== 'first') throw new Error(`expected a first cut, read ${cut.kind}`);
+    expect(cutRecordOf(cut).chose).toEqual({ step: 'patch', why: FIX.why });
+    const failed = run({ version: '0.120.5', roster: ['iss-377'], metadata: NOTHING_LEFT });
+    expect(decideVersion([shipped('0.120.4'), failed], ['iss-377'], null, FIX)).toMatchObject({
+      kind: 'reused',
+      version: '0.120.5',
+      chose: { step: 'reused' },
     });
   });
 });

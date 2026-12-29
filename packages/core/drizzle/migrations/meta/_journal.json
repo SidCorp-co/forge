@@ -5615,6 +5615,13 @@
       "when": 1861142400000,
       "tag": "0901_a_variable_proposal_names_where_its_value_is_placed",
       "breakpoints": true
+    },
+    {
+      "idx": 889,
+      "version": "7",
+      "when": 1861228800000,
+      "tag": "0902_the_release_flow_guide_shows_the_version_a_batch_cuts",
+      "breakpoints": true
     }
   ]
 }

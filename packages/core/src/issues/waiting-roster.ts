@@ -15,6 +15,7 @@ export interface WaitingRow {
   claimed: boolean;
   landed: boolean;
   notesOwed: boolean;
+  category: string | null;
 }
 
 /** Read once a request for every reader; asked a row at a time, which rosters hold each closed issue was the costliest read of a master's owed work (ISS-2304). */
@@ -31,6 +32,7 @@ async function readWaiting(projectIds: readonly string[]): Promise<WaitingRow[]>
     claimed: sql<boolean>`(${issues.releaseBatchRunId} IS NOT NULL)`,
     landed: sql<boolean>`(${issues.mergedAt} IS NOT NULL)`,
     notesOwed: sql<boolean>`(${issues.releaseNotes} IS NULL OR ${issues.releaseNotes} = 'null'::jsonb)`,
+    category: issues.category,
   };
   const rows = await flatRows(
     fields,

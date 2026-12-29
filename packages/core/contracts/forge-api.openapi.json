@@ -81686,6 +81686,13 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "bump": {
+                    "enum": [
+                      "patch",
+                      "minor"
+                    ],
+                    "type": "string"
+                  },
                   "changeRequests": {
                     "items": {
                       "exclusiveMinimum": 0,

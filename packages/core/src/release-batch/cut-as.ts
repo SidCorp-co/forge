@@ -3,6 +3,7 @@
 // through the release that closes it. The REST route and a chat acting on the person's word
 // (REQ-69 BC-3) both meet this one rule before `create.ts:createReleaseBatch`.
 
+import type { CallerSeat } from '../credentials/pat-scope.js';
 import { loadProjectAccess, type ProjectAccess } from '../lib/authz.js';
 import { holds, masterActRefusal, requireMasterAct } from '../permissions/index.js';
 import { readGateProfile } from '../project-config/index.js';
@@ -15,9 +16,10 @@ export async function requireReleaseActAs(
   userId: string,
   agency: 'human' | 'agent',
   act: string,
+  seat?: CallerSeat,
 ): Promise<void> {
   const access = await loadProjectAccess(projectId, userId);
-  const ask = { agency, profile: await readGateProfile(projectId) };
+  const ask = { agency, profile: await readGateProfile(projectId), ...(seat ? { seat } : {}) };
   requireMasterAct(access, 'project.admin', ask, act);
 }
 

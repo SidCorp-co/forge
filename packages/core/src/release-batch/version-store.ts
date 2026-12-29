@@ -1,8 +1,12 @@
 // A version names a RELEASE, not an attempt: re-cuts of a roster wear it again until it ships, unless something outside Forge already carries it (tag, commit, artifact, notice).
 
+import { TECHNICAL_ISSUE_KINDS } from '@forge/contracts/issue-vocabulary';
+import type { ReleaseBump, ReleaseVersionChoice } from '@forge/contracts/releases';
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
+import { activeIssuePrefix, waitingRows } from '../issues/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
+import { formatIssueRef } from '../lib/issue-ref.js';
 import {
   isReleaseSourceRun,
   type ReleaseReadRun,
@@ -29,6 +33,7 @@ import {
   type LineageRun,
   lineageOf,
   predecessorOf,
+  type RosterBump,
   type VersionCutRecord,
   type VersionDecision,
 } from './version-rule.js';
@@ -110,15 +115,76 @@ export async function releaseLineOf(projectId: string): Promise<PrereleaseLine |
   return declared && of ? { of, label: declared.label } : null;
 }
 
+const FIX_KINDS: ReadonlySet<string> = new Set(TECHNICAL_ISSUE_KINDS);
+const NAMED_AT_MOST = 5;
+
+interface IssueKind {
+  iss_seq: number | null;
+  category: string | null;
+}
+
+async function issueKindsOf(
+  executor: Pick<Tx, 'execute'>,
+  projectId: string,
+  roster: readonly string[],
+): Promise<Map<string, IssueKind>> {
+  const read = async (ids: readonly string[]) => {
+    const found = (await executor.execute(sql`
+      SELECT id::text AS id, iss_seq, category FROM issues
+       WHERE id IN (${sql.join(
+         ids.map((id) => sql`${id}::uuid`),
+         sql`, `,
+       )})
+    `)) as unknown as Array<IssueKind & { id: string }>;
+    return new Map(found.map(({ id, ...kind }) => [id.toLowerCase(), kind]));
+  };
+  const ids = roster.map((id) => id.toLowerCase());
+  if (executor !== db) return read(ids);
+  const kinds = new Map<string, IssueKind>();
+  for (const r of await waitingRows(projectId)) {
+    const id = r.id.toLowerCase();
+    if (ids.includes(id)) kinds.set(id, { iss_seq: r.issSeq, category: r.category });
+  }
+  const rest = ids.filter((id) => !kinds.has(id));
+  if (rest.length > 0) for (const [id, k] of await read(rest)) kinds.set(id, k);
+  return kinds;
+}
+
+export async function rosterBumpOf(
+  executor: Pick<Tx, 'execute'>,
+  projectId: string,
+  roster: readonly string[],
+  given: ReleaseBump | null = null,
+): Promise<RosterBump> {
+  if (given) return { bump: given, why: `the cut named a ${given} step` };
+  if (roster.length === 0) return { bump: 'minor', why: 'the roster is empty' };
+  const [kinds, prefix] = await Promise.all([
+    issueKindsOf(executor, projectId, roster),
+    activeIssuePrefix(projectId),
+  ]);
+  const rows = [...kinds.values()].sort((x, y) => (x.iss_seq ?? 0) - (y.iss_seq ?? 0));
+  const said = (r: { iss_seq: number | null; category: string | null }) =>
+    `${r.iss_seq === null ? 'an issue' : formatIssueRef(prefix, r.iss_seq)} (${r.category ?? 'no kind'})`;
+  const named = (list: typeof rows) =>
+    list.slice(0, NAMED_AT_MOST).map(said).join(', ') +
+    (list.length > NAMED_AT_MOST ? ` and ${list.length - NAMED_AT_MOST} more` : '');
+  const other = rows.filter((r) => r.category === null || !FIX_KINDS.has(r.category));
+  if (rows.length > 0 && other.length === 0) {
+    return { bump: 'patch', why: `every issue in the roster is a fix: ${named(rows)}` };
+  }
+  return { bump: 'minor', why: `the roster carries more than fixes: ${named(other)}` };
+}
+
 export async function decideRosterVersion(
   projectId: string,
   roster: readonly string[],
 ): Promise<VersionDecision> {
-  const [runs, line] = await Promise.all([
+  const [runs, line, bump] = await Promise.all([
     readLineageRuns(db, projectId),
     releaseLineOf(projectId),
+    rosterBumpOf(db, projectId, roster),
   ]);
-  return decideVersion(runs, roster, line);
+  return decideVersion(runs, roster, line, bump);
 }
 
 export interface StampedRelease {
@@ -233,28 +299,40 @@ interface CutReleaseVersionArgs {
   projectId: string;
   issueIds: readonly string[];
   given?: string | null;
+  bump?: ReleaseBump | null;
 }
 
+const GIVEN_CHOICE: ReleaseVersionChoice = { step: 'given', why: 'the cut named this version' };
+
 export async function cutReleaseVersion(tx: Tx, args: CutReleaseVersionArgs): Promise<string> {
+  return (await cutReleaseVersionChosen(tx, args)).version;
+}
+
+export async function cutReleaseVersionChosen(
+  tx: Tx,
+  args: CutReleaseVersionArgs,
+): Promise<{ version: string; chose: ReleaseVersionChoice }> {
   const { runId, projectId, issueIds } = args;
   await lockProjectVersions(tx, projectId);
 
-  const [runs, line] = await Promise.all([
+  const [runs, line, bump] = await Promise.all([
     readLineageRuns(tx, projectId, runId),
     releaseLineOf(projectId),
+    rosterBumpOf(tx, projectId, issueIds, args.bump ?? null),
   ]);
-  const decision = decideVersion(runs, issueIds, line);
+  const decision = decideVersion(runs, issueIds, line, bump);
   const given = args.given ?? null;
   if (given !== null && !(decision.kind === 'reused' && decision.version === given)) {
     await refuseUnwearable(tx, { runId, projectId, version: given, at: 'cut', runs });
     const pred = predecessorOf(runs, issueIds, null, null);
-    return wearGiven(tx, {
+    const version = await wearGiven(tx, {
       runId,
       projectId,
       version: given,
       recutOf: pred,
       attempt: pred ? chainOf(runs, pred).length + 1 : 1,
     });
+    return { version, chose: GIVEN_CHOICE };
   }
   if (decision.kind !== 'first' && decision.kind !== 'reused' && decision.kind !== 'bumped') {
     refuseDecision(projectId, decision, runs);
@@ -262,7 +340,7 @@ export async function cutReleaseVersion(tx: Tx, args: CutReleaseVersionArgs): Pr
   const { version } = decision;
   if (!(await stampReleaseVersion(runId, version, tx))) throw versionConflict(projectId, version);
   await writeRunMetadata(runId, { merge: { versionCut: cutRecordOf(decision) }, touch: false }, tx);
-  return version;
+  return { version, chose: decision.chose };
 }
 
 export function givenReleaseVersion(text: string): string | null {
@@ -345,6 +423,7 @@ async function wearGiven(
   if (!(await stampReleaseVersion(runId, version, tx))) throw versionConflict(projectId, version);
   const given: VersionCutRecord = {
     decided: 'given',
+    chose: GIVEN_CHOICE,
     recutOf: recutOf?.id ?? null,
     from: recutOf?.version ?? null,
     attempt: args.attempt,

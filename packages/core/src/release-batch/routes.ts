@@ -6,6 +6,7 @@ import {
   ReleaseRangeReportSchema,
 } from '@forge/contracts/release-page';
 import { RELEASE_HOLD_OWERS, RELEASE_ROSTER_LIMIT } from '@forge/contracts/releases';
+import { RUN_CONTEXT_RUN_HEADER } from '@forge/contracts/run-context';
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { loadProjectAccess } from '../lib/authz.js';
@@ -16,7 +17,6 @@ import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclaredHeld, requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import { assertAttemptHoldsRun } from './attempt-holds.js';
 import { carriedSchema, declareCarried } from './carried.js';
-import { createReleaseBatch } from './create.js';
 import { requireReleaseActAs } from './cut-as.js';
 import { CUTS_BY_MASTER_ACT } from './declarations.js';
 import { abortReleaseBatch } from './finish.js';
@@ -38,6 +38,7 @@ import { attachShippedCommit } from './shipped-commit.js';
 import { recordShippedIn } from './shipped-in.js';
 import { correctShippedIn } from './shipped-in-correct.js';
 import { rangeBaseOf, rangeReads, recordRange } from './shipped-range.js';
+import { bumpSchema, refuseVersionWithBump, startBatch } from './start-caller.js';
 import { readReleaseRunState } from './state.js';
 import { releaseVersionRoutes } from './version-routes.js';
 
@@ -83,10 +84,12 @@ const createBodySchema = z
      * project claimed. Absent, the version rule decides (ISS-1034).
      */
     version: z.string().optional(),
+    bump: bumpSchema,
     cleanupRun: z.uuid().optional(),
   })
   .strict()
   .superRefine((body, ctx) => {
+    refuseVersionWithBump(body, ctx);
     if (body.name === undefined && body.summary === undefined) return;
     const naming = ReleaseNamingSchema.safeParse({ name: body.name, summary: body.summary });
     for (const issue of naming.success ? [] : naming.error.issues)
@@ -118,13 +121,15 @@ releaseBatchRoutes.post(
   async (c) => {
     const { projectId } = c.req.valid('param');
     const { name, summary, ...cut } = c.req.valid('json');
-    const userId = c.get('userId');
-
-    await requireReleaseAct(c, projectId, 'cutting a release');
-
     const naming = name !== undefined && summary !== undefined ? { name, summary } : null;
-    const result = await createReleaseBatch({ ...cut, projectId, userId, naming });
-    return c.json(result, 201);
+    const headers = {
+      job: c.req.header(JOB_ACT_HEADER),
+      run: c.req.header(RUN_CONTEXT_RUN_HEADER),
+      deviceId: c.get('patDeviceId') ?? null,
+    };
+    const cutBy = { userId: c.get('userId'), agency: restActor(c).agency, headers };
+    const { status, body } = await startBatch({ ...cut, projectId, naming }, cutBy);
+    return c.json(body, status);
   },
 );
 

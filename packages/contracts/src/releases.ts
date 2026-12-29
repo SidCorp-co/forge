@@ -258,6 +258,14 @@ export const RELEASE_VERSION_DECISIONS = [
 ] as const;
 export type ReleaseVersionDecision = (typeof RELEASE_VERSION_DECISIONS)[number];
 
+export const RELEASE_BUMPS = ["patch", "minor"] as const;
+export type ReleaseBump = (typeof RELEASE_BUMPS)[number];
+
+export interface ReleaseVersionChoice {
+	step: ReleaseBump | "first" | "line" | "core" | "reused" | "given";
+	why: string;
+}
+
 export interface ReleaseVersionRule {
 	decided: ReleaseVersionDecision;
 	/** The version the attempt before this one wore; null on a first cut and where unrecorded. */

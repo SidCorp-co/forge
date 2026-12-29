@@ -22,7 +22,9 @@ column already stored beside the version.
 The version is three integers, and the middle one is a plain counter.
 
 - **MINOR increments once per release.** This is the release number.
-- **PATCH is `0`.** A failed release is followed by the next MINOR; there is no re-cut.
+- **PATCH is `0`.** A failed release is followed by the next MINOR; there is no re-cut. Amended by ISS-2352: a
+  release whose roster is fixes alone steps PATCH and keeps MINOR, and a cut may name the step (`patch` or
+  `minor`) itself (`packages/core/src/release-batch/version-store.ts:rosterBumpOf`).
 - **MAJOR is a product era.** No release moves it: `nextReleaseVersion` keeps `major` unchanged on
   every branch it takes. It moves only by a deliberate human decision recorded in a later ADR.
   `0` is the current era.

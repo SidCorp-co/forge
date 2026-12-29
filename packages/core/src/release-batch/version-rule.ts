@@ -10,8 +10,10 @@
 // by name rather than guessed.
 
 import type {
+  ReleaseBump,
   ReleaseVersionCarrier,
   ReleaseVersionCarrierKind,
+  ReleaseVersionChoice,
   ReleaseVersionDecision,
 } from '@forge/contracts/releases';
 import { RELEASE_VERSION_CARRIER_KINDS } from '@forge/contracts/releases';
@@ -207,12 +209,26 @@ export function lineageOf(runs: readonly LineageRun[]): Lineage {
   return { headOf, attemptsOf };
 }
 
+export interface RosterBump {
+  bump: ReleaseBump;
+  why: string;
+}
+
+const UNREAD_BUMP: RosterBump = { bump: 'minor', why: 'no roster was read for a smaller step' };
+
 export type VersionDecision =
-  | { kind: 'first'; version: string }
-  | { kind: 'reused'; version: string; recutOf: LineageRun; attempt: number }
+  | { kind: 'first'; version: string; chose: ReleaseVersionChoice }
+  | {
+      kind: 'reused';
+      version: string;
+      recutOf: LineageRun;
+      attempt: number;
+      chose: ReleaseVersionChoice;
+    }
   | {
       kind: 'bumped';
       version: string;
+      chose: ReleaseVersionChoice;
       recutOf: LineageRun;
       attempt: number;
       carriers: ReleaseVersionCarrier[];
@@ -237,17 +253,40 @@ export function highestClaimed(runs: readonly LineageRun[]): ReleaseVersion | nu
   return highest;
 }
 
+const lineName = (line: PrereleaseLine) => `${formatReleaseVersion(line.of)}-${line.label}`;
+
+function choiceOf(
+  highest: ReleaseVersion | null,
+  line: PrereleaseLine | null,
+  bump: RosterBump,
+): ReleaseVersionChoice {
+  if (line) {
+    return { step: 'line', why: `the prerelease line ${lineName(line)} numbers every cut` };
+  }
+  if (!highest) return { step: 'first', why: 'the first release of this project' };
+  if (highest.pre) {
+    return {
+      step: 'core',
+      why: `${formatReleaseVersion(highest)} previewed this release, so the next plain release is its own`,
+    };
+  }
+  return { step: bump.bump, why: bump.why };
+}
+
 function freshVersion(
   runs: readonly LineageRun[],
   line: PrereleaseLine | null,
-): { ok: true; version: string } | { ok: false; decision: VersionDecision } {
+  bump: RosterBump,
+):
+  | { ok: true; version: string; chose: ReleaseVersionChoice }
+  | { ok: false; decision: VersionDecision } {
   const highest = highestClaimed(runs);
-  const next = nextReleaseVersion(highest, line);
+  const next = nextReleaseVersion(highest, line, bump.bump);
   if (!isStorableReleaseVersion(next)) return { ok: false, decision: { kind: 'exhausted', next } };
   if (highest && compareReleaseVersions(next, highest) <= 0) {
     return { ok: false, decision: { kind: 'behind', next, highest } };
   }
-  return { ok: true, version: formatReleaseVersion(next) };
+  return { ok: true, version: formatReleaseVersion(next), chose: choiceOf(highest, line, bump) };
 }
 
 /** Whether `version` is one the declared line would hand out: its core and label, or no line and no label. */
@@ -262,8 +301,6 @@ function onLine(version: string, line: PrereleaseLine | null): boolean {
     v.patch === line.of.patch
   );
 }
-
-const lineName = (line: PrereleaseLine) => `${formatReleaseVersion(line.of)}-${line.label}`;
 
 /** `highest`, spelled, where it is above `version`: a version an attempt claimed since it was cut. */
 function aboveOf(version: string, highest: ReleaseVersion | null): string | null {
@@ -283,11 +320,14 @@ export function decideVersion(
   runs: readonly LineageRun[],
   roster: readonly string[],
   line: PrereleaseLine | null,
+  bump: RosterBump = UNREAD_BUMP,
 ): VersionDecision {
   const pred = predecessorOf(runs, roster, null, null);
   if (!pred) {
-    const fresh = freshVersion(runs, line);
-    return fresh.ok ? { kind: 'first', version: fresh.version } : fresh.decision;
+    const fresh = freshVersion(runs, line, bump);
+    return fresh.ok
+      ? { kind: 'first', version: fresh.version, chose: fresh.chose }
+      : fresh.decision;
   }
   const { headOf, attemptsOf } = lineageOf(runs);
   const chain = attemptsOf.get(headOf.get(pred.id)?.id ?? pred.id) ?? [pred];
@@ -307,11 +347,12 @@ export function decideVersion(
   const taken = runs.find((r) => r.version === pred.version && !inChain.has(r.id) && attempted(r));
   const overtakenBy = aboveOf(pred.version, highestClaimed(runs));
   if (carriers.length > 0 || moved || taken || overtakenBy) {
-    const fresh = freshVersion(runs, line);
+    const fresh = freshVersion(runs, line, bump);
     if (!fresh.ok) return fresh.decision;
     return {
       kind: 'bumped',
       version: fresh.version,
+      chose: fresh.chose,
       recutOf: pred,
       attempt,
       carriers,
@@ -321,7 +362,13 @@ export function decideVersion(
     };
   }
   if (silent) return { kind: 'undecided', version: pred.version, recutOf: pred, silent, attempt };
-  return { kind: 'reused', version: pred.version, recutOf: pred, attempt };
+  return {
+    kind: 'reused',
+    version: pred.version,
+    recutOf: pred,
+    attempt,
+    chose: { step: 'reused', why: `a re-cut of run ${pred.id} wears its version again` },
+  };
 }
 
 /** What a cut records on its run of the rule it was given: the page reads it back word for word. */
@@ -335,6 +382,7 @@ export interface VersionCutRecord {
   takenBy: string | null;
   /** The higher version an attempt had claimed since `from`, which moved this cut above it. */
   overtakenBy: string | null;
+  chose?: ReleaseVersionChoice;
 }
 
 export function cutRecordOf(
@@ -350,10 +398,12 @@ export function cutRecordOf(
       line: null,
       takenBy: null,
       overtakenBy: null,
+      chose: d.chose,
     };
   }
   return {
     decided: d.kind,
+    chose: d.chose,
     recutOf: d.recutOf.id,
     from: d.recutOf.version,
     attempt: d.attempt,

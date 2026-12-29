@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/src/guides/
+// @direct-test-of packages/core/drizzle/migrations/0902_the_release_flow_guide_shows_the_version_a_batch_cuts.sql
 // What a reader holding only REST learns from the guides core serves with no credential: how to
 // judge an issue (ISS-612), and the whole shape of a design write and its trace (ISS-579). Each
 // guide is read as the public route serves it, so a guide left out of the registry goes red here.
@@ -345,5 +346,18 @@ describe('the release-flow method is served to a reader with no credential (ISS-
     expect(flow).toContain('Declare yourself before anything else.');
     expect(flow).toContain('Where it hands over');
     expect(flow).toContain('The account');
+  });
+});
+
+describe('the release-flow guide shows how a batch starts and the version it cuts (ISS-2352 c3)', () => {
+  it('shows the version argument and says a release run never starts a second batch for its roster', async () => {
+    const flow = (await served('release-flow')).replace(/\s+/gu, ' ');
+    expect(flow).toContain(
+      'forge release-batch start <ISS-nn>... [--version V | --bump patch|minor]',
+    );
+    expect(flow).toContain('every issue a fix');
+    expect(flow).toContain("The answer's `versionChoice` says which step it took and why");
+    expect(flow).toContain('A release run never starts a second batch for its own roster.');
+    expect(flow).toContain('with `FORGE_RUN` set to the run id your brief names');
   });
 });

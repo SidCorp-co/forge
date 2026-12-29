@@ -2,7 +2,12 @@
 // step, enqueues one release_batch job. Finish and abort end the run (finish.ts, abort.ts).
 
 import type { ReleaseNaming } from '@forge/contracts/release-notes';
-import { RELEASE_ROSTER_LIMIT, type ReleaseCutAs } from '@forge/contracts/releases';
+import {
+  RELEASE_ROSTER_LIMIT,
+  type ReleaseBump,
+  type ReleaseCutAs,
+  type ReleaseVersionChoice,
+} from '@forge/contracts/releases';
 import { and, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type IssueStatus, issues } from '../db/schema.js';
@@ -43,9 +48,9 @@ import { blockerRefusal, reasonOf, refuseRelease } from './refuse.js';
 import { recoverStrandedReleasing } from './releasing-recovery.js';
 import { readRunnerAutoreleaseLine } from './runner-autorelease.js';
 import { RELEASE_UNSTARTED_DEADLINE_MS } from './unstarted-recovery.js';
-import { cutReleaseVersion, givenVersionOrRefuse } from './version-store.js';
+import { cutReleaseVersionChosen, givenVersionOrRefuse } from './version-store.js';
 
-interface CreateReleaseBatchArgs {
+export interface CreateReleaseBatchArgs {
   projectId: string;
   issueIds: string[];
   userId: string;
@@ -61,8 +66,14 @@ interface CreateReleaseBatchArgs {
   /** The version the release wears, as the agent names it (`v1.15.0` or `1.15.0`); absent, the
    *  version rule decides (ISS-1034). */
   version?: string | undefined;
+  bump?: ReleaseBump | undefined;
+  workedBy?: Extract<ReleaseWorkedBy, { kind: 'run' }> | undefined;
   cleanupRun?: string | undefined;
 }
+
+export type ReleaseWorkedBy =
+  | { kind: 'run'; runId: string; sessionId: string }
+  | { kind: 'job'; jobId: string };
 
 export interface CreateReleaseBatchResult {
   runId: string;
@@ -72,6 +83,9 @@ export interface CreateReleaseBatchResult {
   gateStatus: IssueStatus;
   /** The version this release cut. Its identity from the instant its row existed. */
   version: string;
+  versionChoice: ReleaseVersionChoice;
+  workedBy?: ReleaseWorkedBy;
+  alreadyWorking?: true;
   /** When this batch must have an owner, or it is cancelled and its roster handed back; null where
    *  it runs no job and waits on its approval instead. */
   ownerDeadlineAt: string | null;
@@ -172,17 +186,19 @@ export async function openClaimedRun(args: {
   cutAs?: ReleaseCutAs | undefined;
   /** The version the agent named, in the stored shape; null lets the rule decide. */
   version: string | null;
+  bump?: ReleaseBump | undefined;
 }) {
   const { projectId, issueIds } = args;
   const metadata = { ...args.metadata, cutAs: args.cutAs ?? 'person' };
   const runSpec: OneShotRunSpec = { projectId, kind: 'system', metadata };
-  const { run, version } = await db.transaction(async (tx) => {
+  const { run, version, chose } = await db.transaction(async (tx) => {
     const row = await insertOneShotRun(tx, runSpec);
-    const cut = await cutReleaseVersion(tx, {
+    const { version: cut, chose } = await cutReleaseVersionChosen(tx, {
       runId: row.id,
       projectId,
       issueIds,
       given: args.version,
+      bump: args.bump ?? null,
     });
     await carryNaming(tx, {
       projectId,
@@ -194,7 +210,7 @@ export async function openClaimedRun(args: {
     });
     // every cut is named (REQ-40 BC-14): one nobody named is drafted off this event, never left bare
     await emitEvent(tx, 'release.cut', { projectId, runId: row.id, version: cut });
-    return { run: row, version: cut };
+    return { run: row, version: cut, chose };
   });
   const claimed = await claimRoster(projectId, issueIds, run.id);
   // a closed issue the release carries has no work left to step through: its status stays `closed`
@@ -202,7 +218,7 @@ export async function openClaimedRun(args: {
     claimed.filter((r) => r.status !== 'closed').map((r) => r.id),
     run.id,
   );
-  return { run, version };
+  return { run, version, chose };
 }
 
 /** Whether a box eligible to release carries the declared label; the pool takes it otherwise. */
@@ -309,7 +325,8 @@ export async function createReleaseBatch(
     .from(issues)
     .where(inArray(issues.id, issueIds));
 
-  const { run, version } = await openClaimedRun({
+  const workedBy = args.workedBy;
+  const { run, version, chose } = await openClaimedRun({
     projectId,
     issueIds,
     metadata: {
@@ -321,13 +338,28 @@ export async function createReleaseBatch(
       verification: RECORDED_VERIFICATION,
       releaseRunner: { label: plan.releaseRunnerLabel, preferenceMet },
       ...(providerLiveGateOff.length ? { providerLiveGateOff } : {}),
+      ...(workedBy ? { workedBy } : {}),
       ...carriedMetadata,
     },
     naming: args.naming ?? null,
     userId,
     cutAs: args.cutAs,
     version: args.version ?? null,
+    bump: args.bump,
   });
+  if (workedBy) {
+    return {
+      runId: run.id,
+      jobId: null,
+      issueIds,
+      gateStatus,
+      version,
+      versionChoice: chose,
+      workedBy,
+      ownerDeadlineAt: null,
+      verification: RECORDED_VERIFICATION,
+    };
+  }
 
   const batchPrefix = await activeIssuePrefix(projectId);
   const marked = await markedCommitsOf(issueIds);
@@ -364,6 +396,7 @@ export async function createReleaseBatch(
     issueIds,
     gateStatus,
     version,
+    versionChoice: chose,
     ownerDeadlineAt: new Date(Date.now() + RELEASE_UNSTARTED_DEADLINE_MS).toISOString(),
     verification: RECORDED_VERIFICATION,
   };
@@ -395,7 +428,7 @@ async function cutChangeRequestRelease(
   const last = steps.at(-1);
   const evidenceCommit = last?.headSha ?? alreadyLanded[0]?.commit;
   if (!evidenceCommit) throw blockerRefusal('RELEASE_CHANGE_REQUEST_MISSING', { issueIds });
-  const { run, version } = await openClaimedRun({
+  const { run, version, chose } = await openClaimedRun({
     projectId,
     issueIds,
     metadata: {
@@ -413,6 +446,7 @@ async function cutChangeRequestRelease(
     userId,
     cutAs: args.cutAs,
     version: args.version ?? null,
+    bump: args.bump,
   });
   const order = steps.map((s) => label(s)).join(', ');
   const n = alreadyLanded.length;
@@ -442,6 +476,7 @@ async function cutChangeRequestRelease(
     issueIds,
     gateStatus: RELEASE_GATE_STATUS,
     version,
+    versionChoice: chose,
     ownerDeadlineAt: null,
     verification: 'merged',
     changeRequests: steps.map((s) => ({

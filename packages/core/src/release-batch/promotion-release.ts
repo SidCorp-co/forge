@@ -5,7 +5,11 @@
 // Nothing here asks the host which issues a request carries: the agent states it (owner ruling 2026-10-29).
 
 import type { ReleaseNaming } from '@forge/contracts/release-notes';
-import type { ReleasePromotion } from '@forge/contracts/releases';
+import type {
+  ReleaseBump,
+  ReleasePromotion,
+  ReleaseVersionChoice,
+} from '@forge/contracts/releases';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
@@ -49,7 +53,8 @@ type OpenRun = (args: {
   naming: ReleaseNaming | null;
   userId: string;
   version: string | null;
-}) => Promise<{ run: { id: string }; version: string }>;
+  bump?: ReleaseBump | undefined;
+}) => Promise<{ run: { id: string }; version: string; chose: ReleaseVersionChoice }>;
 
 /** What a promotion release keeps on its run beside its one merge step. */
 interface PromotionMetadata extends Across {
@@ -74,6 +79,7 @@ export async function cutPromotionRelease(
     named?: NamedPromotionRead | null;
     /** The version the agent named at the cut, in the stored shape (ISS-1034). */
     version?: string | undefined;
+    bump?: ReleaseBump | undefined;
   },
   decl: PromotionDeclaration,
   openClaimedRun: OpenRun,
@@ -112,7 +118,7 @@ export async function cutPromotionRelease(
     issueIds,
   };
   const promotion: PromotionMetadata = { ...decl.promotion, pullRequestId: request.id };
-  const { run, version } = await openClaimedRun({
+  const { run, version, chose } = await openClaimedRun({
     projectId,
     issueIds,
     metadata: {
@@ -129,6 +135,7 @@ export async function cutPromotionRelease(
     naming: args.naming ?? null,
     userId,
     version: args.version ?? null,
+    bump: args.bump,
   });
   // a promotion already merged when the release is cut is seen merged now: its tag is owed on the
   // merge before anything is deployed from it (REQ-63 BC-13); one still open owes it when it merges
@@ -153,6 +160,7 @@ export async function cutPromotionRelease(
     issueIds,
     gateStatus: RELEASE_GATE_STATUS,
     version,
+    versionChoice: chose,
     ownerDeadlineAt: null,
     verification: RECORDED_VERIFICATION,
     changeRequests: [{ number: request.number, label: me, headSha: request.headSha }],
