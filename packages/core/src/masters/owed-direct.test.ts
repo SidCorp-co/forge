@@ -122,8 +122,9 @@ describe('masterWork under direct mode: the pass is told to build, not to dispat
     for (const nudge of [direct.nudge, dispatch.nudge]) {
       expect(nudge).toContain('In a room your project binds you are the voice');
       expect(nudge).toContain(
-        '`forge-runner api projects/<projectId>/support/master-posts -X POST` with `{ text, rid, thread, answers? }`',
+        '`forge-runner api projects/<projectId>/support/master-posts -X POST` with `{ text, rid, thread, answers?, attachments? }`',
       );
+      expect(nudge).toContain('`[{"target":"checkout","path":"shot.png"}]`');
       expect(nudge).toContain('the context door');
       expect(nudge).not.toContain('master-tells');
       expect(nudge).not.toContain('hand its bot');
