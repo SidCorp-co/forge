@@ -12,10 +12,8 @@ import { heldRuns, paneNeedsReplacing } from './pane-spent.js';
 import type { PassesQuiet } from './pass-read.js';
 import { retireBecause } from './retire-because.js';
 
-/** The digest of a verdict answered before the owed work was composed (`owed-cache.ts:pendingWork`). */
 export const PENDING_DIGEST = 'pending';
 
-// FB-1725: a count the composer has not answered yet is no evidence of work, so it neither places a pane nor nudges one.
 const composing = (facts: MasterJudged): boolean =>
   facts.nudge.digest === PENDING_DIGEST && !facts.work.poolWaits;
 

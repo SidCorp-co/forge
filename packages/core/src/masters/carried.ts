@@ -5,9 +5,7 @@
  * longer admissible and so no line of the brief named, and a message addressed to the old session that
  * it never applied. Both are read from the records here and named at the head of the new session's
  * brief, before the order for the pass. Nothing is written, nothing is counted as owed and no wake
- * moves: the line is a hand-over, not a new duty (VISION: kernel-hard-policy-soft). An urgent issue
- * its own decision holds on a condition Forge reads that has not happened is counted, never named:
- * nothing is carried on while it stands, and the wake comes when it happens (ISS-2343).
+ * moves: the line is a hand-over, not a new duty (VISION: kernel-hard-policy-soft).
  */
 
 import type { MasterWork } from '@forge/contracts/master-verdict';
@@ -47,7 +45,6 @@ export interface CarriedMessage {
 
 export interface Carried {
   urgent: CarriedUrgent[];
-  /** The urgent issues under way left out: each held by its own decision on a condition Forge reads that has not happened. */
   held: number;
   messages: CarriedMessage[];
 }
@@ -127,11 +124,7 @@ export async function readCarried(projectId: string, now: Date = new Date()): Pr
 
 const EVER = new Date(0);
 
-/**
- * The issues whose newest decision, recorded since they entered their status, holds them on a condition
- * naming what Forge reads (`hold-watch.ts:watchEvents`) none of which has happened yet. A dated hold, or
- * one Forge cannot read, is still carried: no wake comes for it by itself.
- */
+// ISS-2343: held by its newest decision since it entered its status, on events Forge reads none of which happened
 async function heldOnEvents(
   projectId: string,
   rows: readonly { id: string; entered_at: Date | string | null }[],

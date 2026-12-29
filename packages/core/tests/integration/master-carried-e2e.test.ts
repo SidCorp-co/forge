@@ -1,7 +1,6 @@
 /**
  * ISS-1777: a fresh master session's brief opens on what the session before it was carrying: the
- * project's urgent work already under way and the messages the old pane never applied. ISS-2343: an
- * urgent issue its own decision holds on a condition Forge reads that has not happened is counted, not named.
+ * project's urgent work already under way and the messages the old pane never applied.
  *
  * @direct-test-of packages/core/src/masters/carried.ts
  * @direct-test-of packages/core/src/masters/owed.ts
@@ -100,7 +99,7 @@ describe('what the master before this one was carrying', () => {
     expect(work.nudge.indexOf('FIRST')).toBeLessThan(work.nudge.indexOf('admissible issue'));
   });
 
-  it('counts the urgent issue held on a condition Forge reads, names it once the condition happens', async () => {
+  it('ISS-2343: counts the urgent issue held on a condition Forge reads, names it once the condition happens', async () => {
     const c = await readCarried(projectId);
     expect(c.urgent.map((u) => u.issueId)).toEqual([hotfix.id]);
     expect(c.held).toBe(1);
