@@ -139,7 +139,7 @@ export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 export type PictureVoice = 'agent' | 'master';
 
 const MASTER_DRAWING =
-  'attach it as an image in `attachments` (an upload id); a master holds no render door yet, so else link a page that shows it';
+  'attach it as an image in `attachments` (an upload id); no render door serves your posts yet, so else link a page that shows it';
 
 const PICTURE_HOW: Record<PictureVoice, { screen: string; flow: string; choice: string }> = {
   agent: {
