@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { heardStatement, onTableWrite, tablesWrittenBy } from './table-writes.js';
 
 describe('a listener hears the tables a statement writes (ISS-2304 r14)', () => {
-  it('reads drizzle and raw sql writes, never a row lock, an upsert update or a read', () => {
+  it('reads drizzle and raw sql writes and deletes, never a row lock, an upsert update or a read', () => {
     expect(tablesWrittenBy('insert into "activity_log" ("issue_id") values ($1)')).toEqual([
       'activity_log',
     ]);
@@ -15,6 +15,10 @@ describe('a listener hears the tables a statement writes (ISS-2304 r14)', () => 
     expect(tablesWrittenBy('select * from "issues" where id = $1 for update of issues')).toEqual(
       [],
     );
+    expect(tablesWrittenBy('delete from "comments" where "id" = $1')).toEqual(['comments']);
+    expect(tablesWrittenBy('DELETE FROM support_actions s WHERE s.id = $1')).toEqual([
+      'support_actions',
+    ]);
     expect(tablesWrittenBy('select 1 from support_actions')).toEqual([]);
   });
 
