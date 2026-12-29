@@ -91,13 +91,9 @@ export async function pushedContextOf(
   rid: string,
   thread: string,
 ): Promise<PushedContext> {
-  return (
-    (await pushedContextsOf(projectId, [{ rid, thread }])).get(pushedAt(rid, thread)) ?? {
-      posts: [],
-      linked: [],
-      decisions: [],
-    }
-  );
+  const pushed = (await pushedContextsOf(projectId, [{ rid, thread }])).get(pushedAt(rid, thread));
+  if (!pushed) throw new Error(`the pushed context of thread ${thread} in ${rid} was not read`);
+  return pushed;
 }
 
 export const pushedAt = (rid: string, thread: string) => `${rid}\u0000${thread}`;
@@ -113,7 +109,10 @@ export async function pushedContextsOf(
     [...byRid].map(async ([rid, threads]) => {
       const holders = await roomsOnRid(rid);
       const room = holders.find((r) => r.projectId === projectId) ?? holders[0];
-      if (!room) return;
+      if (!room) {
+        for (const t of threads) out.set(pushedAt(rid, t), { posts: [], linked: [], decisions: [] });
+        return;
+      }
       const linkedRead = linkedToEach(projectId, holders, threads);
       linkedRead.catch(() => undefined);
       const postsOf = await threadPostsEach(room, threads, PUSHED_WINDOW);
