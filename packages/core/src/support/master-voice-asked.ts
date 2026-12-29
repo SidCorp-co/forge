@@ -84,6 +84,50 @@ export async function asksRefusal(
   };
 }
 
+/** A master post as its record holds it: where it went and when, for the ask it put. */
+export interface AskingPost {
+  roomId: string;
+  thread: string;
+  conversationId: string | null;
+  createdAt: Date;
+}
+
+/**
+ * The one fact that open question `questionId` was put by master post `messageId`, stamped at the post's
+ * own time: written by a post naming it in `asks` and by the asks door for a post that named nothing
+ * (`master-post-asks.ts`, ISS-2282 c49). Answers the record, or null where it already stood.
+ */
+export async function recordQuestionAskedBy(
+  projectId: string,
+  questionId: string,
+  messageId: string,
+  post: AskingPost,
+): Promise<{ at: Date } | null> {
+  const externalId = `question-asked:${questionId}:${messageId}`;
+  const [held] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(eq(supportActions.externalId, externalId), eq(supportActions.tool, QUESTION_ASKED_TOOL)),
+    )
+    .limit(1);
+  if (held) return null;
+  const row = await insertAction({
+    roomId: post.roomId,
+    projectId,
+    conversationId: post.conversationId,
+    thread: post.thread,
+    kind: 'routed',
+    actorKind: 'core',
+    tool: QUESTION_ASKED_TOOL,
+    input: { of: questionId },
+    output: { messageId },
+    externalId,
+    createdAt: post.createdAt,
+  });
+  return row ? { at: row.createdAt } : null;
+}
+
 async function recordQuestionAsked(
   projectId: string,
   questionId: string,
@@ -94,23 +138,12 @@ async function recordQuestionAsked(
       roomId: supportActions.roomId,
       thread: supportActions.thread,
       conversationId: supportActions.conversationId,
+      createdAt: supportActions.createdAt,
     })
     .from(supportActions)
     .where(and(eq(supportActions.externalId, messageId), eq(supportActions.tool, MASTER_POST)))
     .limit(1);
-  if (!post) return;
-  await insertAction({
-    roomId: post.roomId,
-    projectId,
-    conversationId: post.conversationId,
-    thread: post.thread,
-    kind: 'routed',
-    actorKind: 'core',
-    tool: QUESTION_ASKED_TOOL,
-    input: { of: questionId },
-    output: { messageId },
-    externalId: `question-asked:${questionId}:${messageId}`,
-  });
+  if (post) await recordQuestionAskedBy(projectId, questionId, messageId, post);
 }
 
 export async function isOwnThreadOf(asks: string, thread: string | undefined): Promise<boolean> {

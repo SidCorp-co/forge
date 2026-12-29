@@ -300,6 +300,28 @@ export const SUPPORT_REST_CARDS = {
     audience: ['master'],
     scenarios: ['a room post deleted by a chat id no master post held: SUPPORT_POST_UNKNOWN'],
   },
+  'POST /api/projects/:id/support/master-posts/:messageId/asks': {
+    purpose:
+      'Records an earlier post of yours as the ask of an open question it put without naming it in `asks`.',
+    situations: [
+      {
+        when: 'your brief lists an open question as one no post has put, and a post of yours already put it to the person (before the question was filed, too)',
+        do: 'send the question’s id as `asks` under that post’s messageId: it is recorded as asked at the post’s time, thread and message, and the brief lists it once, as asked',
+        watch:
+          'a message that is no master post is refused SUPPORT_POST_UNKNOWN, another project’s post SUPPORT_POST_NOT_YOURS, another project’s question SUPPORT_ASKS_OTHER_PROJECT, a question no longer open SUPPORT_ASKS_UNKNOWN',
+      },
+    ],
+    practice: [
+      'Read the thread first: record only the post that put this question; one already recorded answers `already`.',
+    ],
+    example: { asks: '30bd12ad-5b7d-4c1e-9a3f-2d8e4b6c7a10' },
+    // FB-1723 (sid-sso ISS-35) and FB-1788 (epod): an ask posted before its question, listed never asked
+    redFlag:
+      'Asking the person again, or voiding the question, because an earlier post that asked it named nothing in `asks`.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: ['a question asked by a post made before it was filed, listed never asked (FB-1723)'],
+  },
   'POST /api/projects/:id/support/master-tells': {
     purpose:
       'Hands a room’s bot plain facts for a thread; the bot tells the room in its own words and language.',

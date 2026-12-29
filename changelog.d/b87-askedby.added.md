@@ -1,0 +1,1 @@
+- A master records an earlier post of its own as the ask of an open question it put without naming it in `asks`, by that post's message id; the brief then lists the question once, as asked (ISS-2282).

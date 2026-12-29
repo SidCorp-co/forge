@@ -832,6 +832,22 @@ export type SupportMasterPostEditRequest = z.infer<
 	typeof supportMasterPostEditRequestSchema
 >;
 
+/**
+ * `POST /api/projects/:id/support/master-posts/:messageId/asks` (ISS-2282 c49): the open question of this project
+ * an earlier master post already put to its person without naming it in `asks`, made before the question was
+ * filed included. Core records the same ask `asks` records, at the post's time and thread.
+ */
+export const supportMasterPostAsksRequestSchema = z.strictObject({
+	asks: z
+		.uuid()
+		.describe(
+			"the open question of your project this post already put to its person: the brief then lists it asked, by this message, never to put again",
+		),
+});
+export type SupportMasterPostAsksRequest = z.infer<
+	typeof supportMasterPostAsksRequestSchema
+>;
+
 export const supportMasterPromiseMoveRequestSchema = z.strictObject({
 	to: z.string().trim().min(1).max(100).optional(),
 	waitsOn: promiseWaitsOnSchema.optional(),

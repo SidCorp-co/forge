@@ -48,6 +48,7 @@ import { mountActionsRoute } from './actions-route.js';
 import { mountChannelRoutes } from './channel-routes.js';
 import { mountMasterReadRoutes } from './master-context.js';
 import { masterPostAnswer } from './master-post-answer.js';
+import { mountMasterPostAsksRoute } from './master-post-asks.js';
 import { mountMasterPostEditRoutes } from './master-post-edit.js';
 import { masterDoorsSeat } from './master-seat.js';
 import { ownerGitCredential } from './owner-git.js';
@@ -473,6 +474,8 @@ supportRoutes.post(
 
 // the master edits or deletes its own post within the window (ISS-1238)
 mountMasterPostEditRoutes(supportRoutes);
+// an earlier post recorded as the ask of an open question it put without naming it (ISS-2282 c49)
+mountMasterPostAsksRoute(supportRoutes);
 mountMasterReadRoutes(supportRoutes);
 mountChannelRoutes(supportRoutes);
 mountTurnRecordRoutes(supportRoutes);

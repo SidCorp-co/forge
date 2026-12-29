@@ -69,6 +69,17 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/only an answer of someone the proposal’s `waitsOn` names counts/i],
   },
   {
+    name: 'a question asked by a post made before it was filed, listed never asked (FB-1723)',
+    card: 'POST /api/projects/:id/support/master-posts/:messageId/asks',
+    source:
+      'FB-1723, sid-sso ISS-35: the owner asked by post 329oq8zDna3BdwZm6 on 2026-12-26, question f8003212 filed on 2026-12-27',
+    situation:
+      'The brief lists an open question as one no post has put, and the master’s earlier post already asked it',
+    bad: 'the master could only ask the owner again or void the question',
+    good: 'record that post as its ask by the post’s messageId, naming the question in `asks`',
+    teaches: [/under that post’s messageId/i, /before the question was filed/i],
+  },
+  {
     name: 'a room post deleted by a chat id no master post held: SUPPORT_POST_UNKNOWN',
     card: 'DELETE /api/projects/:id/support/master-posts/:messageId',
     source: `${USE}: its one call refused SUPPORT_POST_UNKNOWN`,

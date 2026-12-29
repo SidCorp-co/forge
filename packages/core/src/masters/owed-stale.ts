@@ -26,6 +26,7 @@ export function staleWorkLine(stale: readonly StaleWorkOwed[] | undefined): stri
 
 const SERIOUS_ASK = `forge-runner api questions -X POST -d '{"issueId":"<id>","prompt":"<the question, naming the person>","serious":true,"options":[{"id":"a","label":"<one way>","authority":"writer","bindsTo":"project","executedBy":"agent"},{"id":"b","label":"<another>","authority":"writer","bindsTo":"project","executedBy":"agent"}],"recommendedOptionId":"a"}'`;
 const ROOM_ASK = `forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"rid":"<the room>","text":"<the question>"}'`;
+const POST_ASKED = `forge-runner api projects/<projectId>/support/master-posts/<messageId>/asks -X POST -d '{"asks":"<its id>"}'`;
 const RECORD_ASK = `forge-runner api issues/<id>/events -X POST -d '{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"hold until <who> answers"},{"key":"why","value":"asked in chat by message <its message id>; no answer yet"}]}'`;
 
 export function unaskedWaitLine(waits: readonly UnaskedWaitOwed[] | undefined): string {
@@ -79,7 +80,7 @@ export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | u
   const askLine =
     toAsk.length === 0
       ? ''
-      : ` ${toAsk.length} open question${agrees(toAsk.length, ' waits', 's wait')} on a person and no post has put ${agrees(toAsk.length, 'it', 'them')} to them (${named.join('; ')}${more > 0 ? `; and ${more} more, oldest first in \`forge-runner api questions?projectId=<projectId>&status=open\`` : ''}): core posts none of them. Read each (\`forge-runner api questions/<id>\`): put only a genuine owner decision to the owner yourself, once, in the room's language, in one block through the room bot (guide \`room-reply\`) and in the owner's daytime, naming the question in that post's \`asks\` (\`"asks":"<its id>"\`) so it is recorded as asked and listed so; where the record already answers it, it repeats another open one, or it is no decision of theirs, answer it or void it with the reason (\`forge-runner api questions/<id>/void -X POST\`) instead of asking again.`;
+      : ` ${toAsk.length} open question${agrees(toAsk.length, ' waits', 's wait')} on a person and no post has put ${agrees(toAsk.length, 'it', 'them')} to them (${named.join('; ')}${more > 0 ? `; and ${more} more, oldest first in \`forge-runner api questions?projectId=<projectId>&status=open\`` : ''}): core posts none of them. Read each (\`forge-runner api questions/<id>\`): put only a genuine owner decision to the owner yourself, once, in the room's language, in one block through the room bot (guide \`room-reply\`) and in the owner's daytime, naming the question in that post's \`asks\` (\`"asks":"<its id>"\`) so it is recorded as asked and listed so; one an earlier post of yours already put without naming it, made before the question was filed included, is recorded by that post's message id, never asked again: \`${POST_ASKED}\`; where the record already answers it, it repeats another open one, or it is no decision of theirs, answer it or void it with the reason (\`forge-runner api questions/<id>/void -X POST\`) instead of asking again.`;
   const shownAsked = asked.slice(0, PERSON_QUESTIONS_LISTED_MAX).map(factsOf);
   const askedLine =
     asked.length === 0

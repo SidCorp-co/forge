@@ -71,6 +71,15 @@ describe('personQuestionsLine lists a question a post already put as asked (ISS-
   });
 });
 
+describe('personQuestionsLine names the door that records an earlier post as the ask (ISS-2282 c49)', () => {
+  it('teaches recording the post by its message id instead of asking again', () => {
+    const line = personQuestionsLine([q('f8003212')]);
+    expect(line).toContain('support/master-posts/<messageId>/asks -X POST');
+    expect(line).toContain('made before the question was filed included');
+    expect(line).toContain('never asked again');
+  });
+});
+
 describe('unaskedWaitLine teaches recording an ask made in chat (ISS-2282 c34)', () => {
   it('names a decision on the issue citing the post’s message id, at the events door', () => {
     const line = unaskedWaitLine([

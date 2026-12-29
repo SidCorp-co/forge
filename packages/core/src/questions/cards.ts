@@ -110,6 +110,10 @@ export const QUESTION_REST_CARDS = {
         when: 'a question you asked was settled another way, or its issue moved on without it',
         do: 'void it with the reason, so it leaves the person’s list',
       },
+      {
+        when: 'a post of yours already put the question to its person but named nothing in `asks`, made before the question was filed included',
+        do: 'keep it open and record that post as its ask: `POST /api/projects/:id/support/master-posts/:messageId/asks` with `{ asks: <question id> }`; the brief then lists it asked, not to put again',
+      },
     ],
     practice: ['Void only your own or your project’s question; an answered one is history.'],
     example: { reason: 'Settled by REQ-12 r3, which the owner agreed on 2026-11-07.' },

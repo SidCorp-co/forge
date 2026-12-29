@@ -789,6 +789,11 @@
     "on": "2026-12-29",
     "by": "ISS-2288"
   },
+  "POST /api/projects/:id/support/master-posts/:messageId/asks": {
+    "hash": "938c2e2f520476ad",
+    "on": "2026-12-29",
+    "by": "ISS-2282"
+  },
   "POST /api/projects/:id/support/master-promises/:promise": {
     "hash": "8f9907c28f8a62e6",
     "on": "2026-12-29",
@@ -1070,9 +1075,9 @@
     "by": "ISS-1993"
   },
   "POST /api/questions/:id/void": {
-    "hash": "fa5e2776d03dac18",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "088182cde306994f",
+    "on": "2026-12-29",
+    "by": "ISS-2282"
   },
   "POST /api/runners": {
     "hash": "72baf139741ee2e5",
