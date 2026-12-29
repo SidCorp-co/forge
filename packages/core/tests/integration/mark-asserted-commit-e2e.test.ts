@@ -272,6 +272,39 @@ describe('a re-mark refused MARK_ALREADY_STANDS names the route that clears the 
     expect((await currentMarkClaims([id])).get(id)).toBe(OTHER);
   });
 
+  it('refuses the follow-up named by its commit alone as the with-files form is, naming the same calls (ISS-2367)', async () => {
+    const id = await issue(gitProject, 'awaiting_release');
+    await recordBranch(id, 'fix/mark-follow-up-bare');
+    const paths = (commit: string) => ({
+      commit,
+      changes: [{ path: 'src/galewshot/app.py', change: 'changed' }],
+    });
+    ok(
+      await box('POST', `/api/issues/${id}/merge`, {
+        target: 'dev',
+        commit: WHOLE,
+        changedPaths: paths(WHOLE),
+      }),
+    );
+    const refused = refusalOf(
+      await box('POST', `/api/issues/${id}/merge`, { target: 'dev', commit: OTHER }),
+    );
+    expect(refused.code).toBe('MARK_ALREADY_STANDS');
+    expect(refused.path).toBe('/commit');
+    expect(refused.detail).toContain(`follow-up landing ${OTHER}`);
+    expect(refused.detail).toContain(DELETE_ROUTE);
+    expect(refused.detail).toContain('`POST /api/issues/:id/merge` with `commit`');
+    expect((await currentMarkClaims([id])).get(id)).toBe(WHOLE);
+    const same = { target: 'dev', commit: WHOLE };
+    expect(ok(await box('POST', `/api/issues/${id}/merge`, same)).action).toBe('already_merged');
+    ok(await box('DELETE', `/api/issues/${id}/merge`, { reason: `follow-up landing ${OTHER}` }));
+    const followUp = { target: 'dev', commit: OTHER, changedPaths: paths(OTHER) };
+    expect(ok(await box('POST', `/api/issues/${id}/merge`, followUp)).action).toBe('merged');
+    const [row] = await rows<{ status: string }>(sql`SELECT status FROM issues WHERE id = ${id}`);
+    expect(row?.status).toBe('awaiting_release');
+    expect((await currentMarkClaims([id])).get(id)).toBe(OTHER);
+  });
+
   it('names it where the artifacts sent are not the ones that stand', () => {
     const held = [{ surface: 'storefront', ref: 'theme/a', change: 'modified' }] as never;
     const sent = [{ surface: 'storefront', ref: 'theme/b', change: 'modified' }] as never;
@@ -336,10 +369,10 @@ describe('a mark carrying evidence amends an evidence-free one in place (ISS-134
       await box('POST', `/api/issues/${id}/merge`, { artifacts: ARTIFACTS }),
     );
     expect(artifacts.code).toBe('MARK_ALREADY_STANDS');
-    const again = ok(
+    const again = refusalOf(
       await box('POST', `/api/issues/${id}/merge`, { target: 'dev', commit: OTHER }),
     );
-    expect(again.action).toBe('already_merged');
+    expect(again.code).toBe('MARK_ALREADY_STANDS');
     expect((await currentMarkClaims([id])).get(id)).toBe(WHOLE);
   });
 });

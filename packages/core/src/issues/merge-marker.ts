@@ -33,7 +33,7 @@ import { type Forwarded, forwardStamp, holdsTheMark, laterLandingOf } from './ma
 import { refuseUncheckedMerge, resolveRecordedCommit, withCarriers } from './mark-preconditions.js';
 import { callerRunOf, type MarkSaid, type MarkSaidBy, saidOf } from './mark-said.js';
 import { markTrailLabel, NOT_STAMPED, recordMarkTrail, unmarkTrailOf } from './mark-trail.js';
-import { clearMark, recordStampPaths, stampRepositoryCommit } from './mark-writes.js';
+import { clearMark, dropsNoClaim, recordStampPaths, stampRepositoryCommit } from './mark-writes.js';
 import { identifiedMergeForIssue } from './merge-identity.js';
 import { designOnlyStamp, type MergeMarkKind, mergeMarkKindOf } from './merge-mark-kind.js';
 import { recordMergeTarget } from './merge-paths.js';
@@ -304,6 +304,7 @@ async function stampMark(
   if (standingArtifacts) {
     throw refuse(standingArtifacts.code, standingArtifacts.detail, '/artifacts');
   }
+  await dropsNoClaim(tx, args, stamp.result, Boolean(observed ?? fromRepository));
   if (read.paths) await recordStampPaths(tx, issueId, read.paths, args.actor.hookActor);
   if (args.target) await recordMergeTarget(tx, issueId, args.target);
   return {

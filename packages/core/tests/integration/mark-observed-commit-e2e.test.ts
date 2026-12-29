@@ -272,15 +272,18 @@ describe('a later observed commit amends an asserted mark in place (ISS-1445)', 
     }
   });
 
-  it('changes nothing where the later mark is itself only asserted', async () => {
+  it('refuses a later mark that is itself only asserted by name, naming the correction door (ISS-2367)', async () => {
     await world_();
     const { id } = await assertedAndClosed(45);
     messages.set(OWN, 'fix(ui): ISS-44 — another issue’s fix');
 
     const res = await mark(box, id, OWN);
 
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    expect(res.body.action).toBe('already_merged');
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    const detail = JSON.stringify(res.body);
+    expect(detail).toContain('MARK_ALREADY_STANDS');
+    expect(detail).toContain(`claims commit ${RELEASE}`);
+    expect(detail).toContain('POST /api/issues/:id/merge/correction');
     expect((await issueRow(id))?.merged_commit_sha).toBeNull();
   });
 

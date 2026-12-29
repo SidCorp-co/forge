@@ -155,7 +155,12 @@ no landing, no artifact, no paths a box read, and no commit claimed on its trail
 records stand, so who said what stays read (ISS-1345, FB-755: `{}` sent to read the shape kept the
 evidence out). The columns alone cannot tell `{}` from a mark at a commit the repository did not
 vouch for, since no column holds an asserted claim, so the trail is read: a mark whose commit claim
-stands there is never written over by another.
+stands there is never written over by another. Another commit no host or repository vouched for,
+named over it or over a mark claiming none, is refused `MARK_ALREADY_STANDS` on `/commit`
+(`packages/core/src/issues/landing-evidence.ts:standingClaimRefusal`), naming the clear and re-mark
+that add a follow-up landing, or on a closed issue the correction door; the same commit re-sent is
+answered `already_merged`. A `200` that dropped the commit while saying it was recorded as the call's
+claim is what this replaced (ISS-2367).
 
 On a project that releases through change requests the landing is the host's merge
 (`packages/core/src/issues/host-mark.ts:hostMergeOfMark`). One that holds the marked commit moves the mark forward by the same

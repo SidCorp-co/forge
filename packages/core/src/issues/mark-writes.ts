@@ -11,7 +11,12 @@ import { refuser } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import type { Actor } from './activity.js';
 import type { CommitLanding } from './commit-landing.js';
-import { CLEAR_THE_MARK, type markReadPaths, standingObservedRefusal } from './landing-evidence.js';
+import {
+  CLEAR_THE_MARK,
+  type markReadPaths,
+  standingClaimRefusal,
+  standingObservedRefusal,
+} from './landing-evidence.js';
 import type { AmendedAsserted } from './mark-detail.js';
 import { currentMarkClaims } from './mark-trail.js';
 import { recordReadPaths } from './merge-paths.js';
@@ -57,6 +62,20 @@ export async function stampRepositoryCommit(
   // the claim the amended mark made: its trail record, the newest until this mark writes its own
   const claimed = (await currentMarkClaims([issueId], tx)).get(issueId) ?? null;
   return { result, amendedAsserted: { ...result.amended, claimed } };
+}
+
+export async function dropsNoClaim(
+  tx: Tx,
+  args: { issue: { id: string }; commit?: string | undefined },
+  result: MergeRecord,
+  vouched: boolean,
+): Promise<void> {
+  if (!args.commit || vouched || result.wrote || result.commitSha) return;
+  const issueId = args.issue.id;
+  const held = (await currentMarkClaims([issueId], tx)).get(issueId) ?? null;
+  const closed = (await findIssueById(issueId))?.status === 'closed';
+  const claim = standingClaimRefusal({ sent: args.commit, held, closed });
+  if (claim) throw refuse(claim.code, claim.detail, '/commit');
 }
 
 /** The box's reading of the landing commit, or the refusal where the row already holds another's. */

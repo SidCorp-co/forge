@@ -272,6 +272,27 @@ export function standingObservedRefusal(args: {
   };
 }
 
+export function standingClaimRefusal(args: {
+  sent: string;
+  held: string | null;
+  closed: boolean;
+}): { code: 'MARK_ALREADY_STANDS'; detail: string } | null {
+  const sent = args.sent.trim().toLowerCase();
+  if (args.held?.toLowerCase() === sent) return null;
+  const stands = args.held
+    ? `this issue's mark already claims commit ${args.held}`
+    : "this issue's mark already stands and claims no commit";
+  const dropped = `${stands}, and the first mark stands, so commit ${sent} was not recorded and nothing changed.`;
+  const way = args.closed
+    ? `This issue is closed: to replace its landing with ${sent}, \`POST /api/issues/:id/merge/correction\` ` +
+      'with the `commit` and a `reason`, which replaces it in place.'
+    : `To name the follow-up landing ${sent} on the mark, ${CLEAR_THE_MARK}, then at once ` +
+      `\`POST /api/issues/:id/merge\` with \`commit\` ${sent}, and the \`changedPaths\` read at it where ` +
+      'the box can read them: the issue keeps its status (one at awaiting_release stays there), and ' +
+      `where the project asks a merge check, a passing one must cover ${sent}.`;
+  return { code: 'MARK_ALREADY_STANDS', detail: `${dropped} ${way}` };
+}
+
 /** Artifacts the stamp did not record because a mark already stands, or `null` where it did. */
 export function standingArtifactsRefusal(args: {
   sent: readonly LandingArtifact[] | null;
