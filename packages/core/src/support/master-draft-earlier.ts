@@ -1,20 +1,19 @@
-// What the master already posted in the thread, from core's record, said before it posts again (FB-1313).
+// What the master already posted in the thread, from core's record, said before it posts again (FB-1313), an ask
+// still unanswered shown whole and a draft asking it again flagged (FB-1737).
 
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reportFailure } from '../lib/error-tracking.js';
+import { openAskShown, openAsksOf, type PostedLine, repeatedAskFlag } from './master-draft-repeat.js';
 
 export const EARLIER_SHOWN = 5;
 const LINES_READ = 100;
 const FIRST_WORDS = 12;
 
-export interface ThreadLine {
-  tool: string | null;
-  projectId: string;
-  forProject: string | null;
-  at: Date;
-  text: string | null;
+export interface EarlierRead {
+  note: string;
+  flags: string[];
 }
 
 const firstWords = (text: string): string => {
@@ -22,21 +21,45 @@ const firstWords = (text: string): string => {
   return words.length > FIRST_WORDS ? `${words.slice(0, FIRST_WORDS).join(' ')}…` : words.join(' ');
 };
 
-export function earlierNoteOf(projectId: string, lines: readonly ThreadLine[]): string {
+export function earlierNoteOf(
+  projectId: string,
+  lines: readonly PostedLine[],
+  draft = '',
+): EarlierRead {
   if (lines.length === 0) {
-    return 'Core’s record holds no line of this thread, so what was said there could not be read here: this check cannot tell whether you posted it already.';
+    return {
+      note: 'Core’s record holds no line of this thread, so what was said there could not be read here: this check cannot tell whether you posted it already.',
+      flags: [],
+    };
   }
   const own = lines.filter(
     (l) => l.tool === 'master_post' && (l.forProject ?? l.projectId) === projectId && l.text,
   );
-  if (own.length === 0) return '';
+  if (own.length === 0) return { note: '', flags: [] };
+  const open = openAsksOf(projectId, lines);
   const shown = own
     .slice(0, EARLIER_SHOWN)
     .map((l) => `at ${l.at.toISOString()} "${firstWords(l.text as string)}"`);
-  return `You posted in this thread already (newest first): ${shown.join('; ')}. Say nothing those said: edit one, or post only what is new.`;
+  const waiting = open
+    .slice(0, EARLIER_SHOWN)
+    .map((a) => `at ${a.at.toISOString()} "${openAskShown(a)}"`);
+  const flag = repeatedAskFlag(draft, open);
+  return {
+    note: `You posted in this thread already (newest first): ${shown.join('; ')}. Say nothing those said: edit one, or post only what is new.${
+      waiting.length > 0
+        ? ` Still unanswered by whom it asked: ${waiting.join('; ')}. Wait for that answer, or follow up on that post; never ask it again.`
+        : ''
+    }`,
+    flags: flag ? [flag] : [],
+  };
 }
 
-export async function earlierNote(projectId: string, rid: string, thread: string): Promise<string> {
+export async function earlierNote(
+  projectId: string,
+  rid: string,
+  thread: string,
+  draft = '',
+): Promise<EarlierRead> {
   try {
     const rows = await db
       .select({
@@ -45,6 +68,9 @@ export async function earlierNote(projectId: string, rid: string, thread: string
         forProject: sql<string | null>`${supportActions.input}->>'for'`,
         at: supportActions.createdAt,
         text: sql<string | null>`${supportActions.input}->>'text'`,
+        kind: supportActions.kind,
+        actorKind: supportActions.actorKind,
+        label: supportActions.actorLabel,
       })
       .from(supportActions)
       .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -57,9 +83,12 @@ export async function earlierNote(projectId: string, rid: string, thread: string
       )
       .orderBy(desc(supportActions.createdAt))
       .limit(LINES_READ);
-    return earlierNoteOf(projectId, rows);
+    return earlierNoteOf(projectId, rows, draft);
   } catch (err) {
     reportFailure(err, { tags: { door: 'support.master-draft-checks', read: 'thread-lines' } });
-    return 'The lines of this thread could not be read, so this check cannot tell whether you posted it already.';
+    return {
+      note: 'The lines of this thread could not be read, so this check cannot tell whether you posted it already.',
+      flags: [],
+    };
   }
 }

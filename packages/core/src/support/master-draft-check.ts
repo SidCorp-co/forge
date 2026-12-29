@@ -58,9 +58,13 @@ export async function masterDraftCheck(
           (r) => `${r.code}: posting these words is refused: ${r.detail.trim()}`,
         )
       : [];
+  const earlier =
+    room && input.thread
+      ? await earlierNote(actor.projectId, room.room.rid, input.thread, input.draft)
+      : { note: '', flags: [] };
   const facts = {
     ...shape,
-    flags: [...shape.flags, ...personWordsIn(input.draft), ...claimed],
+    flags: [...shape.flags, ...personWordsIn(input.draft), ...claimed, ...earlier.flags],
   };
   const answered =
     room && input.thread ? await answeredInThread(room.room.rid, input.thread, input.draft) : [];
@@ -75,10 +79,8 @@ export async function masterDraftCheck(
     room && input.thread
       ? await untrackedInThread(actor.projectId, room.room.rid, input.thread)
       : [];
-  const earlier =
-    room && input.thread ? await earlierNote(actor.projectId, room.room.rid, input.thread) : '';
   const found = [
-    earlier,
+    earlier.note,
     told,
     untrackedTakeNote(takes),
     foundNote(answered, decided),

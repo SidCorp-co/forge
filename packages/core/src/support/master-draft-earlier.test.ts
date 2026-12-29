@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/master-draft-earlier.ts
 // @direct-test-of packages/core/src/support/master-draft-check.ts
+// @direct-test-of packages/core/src/support/master-draft-repeat.ts
 // The draft check names the master's own earlier posts and says when it could not read the thread (FB-1313).
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,11 @@ vi.mock('./master-draft-notice.js', () => ({
   noticeMissingNote: () => '',
 }));
 vi.mock('./master-post-matter.js', () => ({ toldNote: async () => '' }));
+vi.mock('./master-draft-answered.js', async (original) => ({
+  ...(await original<typeof import('./master-draft-answered.js')>()),
+  answeredInThread: async () => [],
+  decidedAboutDraft: async () => [],
+}));
 vi.mock('./untracked-take.js', () => ({
   untrackedInThread: async () => [],
   untrackedTakeNote: () => '',
@@ -45,8 +51,13 @@ const line = (over: object) => ({
   forProject: null,
   at: new Date('2026-12-24T09:46:00Z'),
   text: 'The export is fixed and live for every store that asked for it last week, try again.',
+  kind: 'tool_call',
+  actorKind: 'agent',
+  label: null,
   ...over,
 });
+const said = (label: string, at: string, text = 'ok') =>
+  line({ tool: null, kind: 'message_in', actorKind: 'member', label, at: new Date(at), text });
 
 beforeEach(() => {
   m.rows.mockReset();
@@ -72,5 +83,64 @@ describe('the draft check shows what the master already posted in the thread (IS
   ])('says in plain words that the lines could not be read: %s', async (_, plant) => {
     plant();
     expect((await check())?.note).toContain('could not be read');
+  });
+});
+
+// FB-1737, the 12-29 shape: the ask sat on line 3 of an earlier post, past the cut, and was asked again.
+const askedAt = new Date('2026-12-29T03:02:00Z');
+const earlierAsk = line({
+  at: askedAt,
+  text: [
+    'The import fix is on dev and the job reran clean.',
+    'Two server commands remain before stores see it.',
+    '@ops-lead please approve these 2 commands: pnpm db:migrate and pnpm cache:warm.',
+    'I run them the minute you say yes.',
+  ].join('\n'),
+});
+const sameAsk = '@ops-lead please approve the 2 commands, pnpm db:migrate and pnpm cache:warm?';
+const REPEAT = 'ROOM_REPLY_REPEATED_ASK';
+const repeatFlags = (out: Awaited<ReturnType<typeof check>>) =>
+  (out?.flags ?? []).filter((f) => f.startsWith(REPEAT));
+
+describe('an earlier ask still unanswered is shown, and a draft asking it again is flagged (FB-1737)', () => {
+  it('shows the ask on line 3 of the unanswered post and flags the same ask to the same person', async () => {
+    m.rows.mockResolvedValue([earlierAsk]);
+    const out = await check(sameAsk);
+    expect(out).not.toBeNull();
+    expect(out?.note).toContain('please approve these 2 commands: pnpm db:migrate and pnpm cache:warm');
+    expect(out?.note).toContain('Nothing is refused');
+    const [flag] = repeatFlags(out);
+    expect(flag).toContain('@ops-lead');
+    expect(flag).toContain('2026-12-29T03:02:00.000Z');
+    expect(flag).toMatch(/wait|follow up/u);
+  });
+
+  it('a later message of someone else does not answer it', async () => {
+    m.rows.mockResolvedValue([said('store-owner', '2026-12-29T03:10:00Z'), earlierAsk]);
+    expect(repeatFlags(await check(sameAsk))).toHaveLength(1);
+  });
+
+  it('flags nothing once the person asked answered after the ask, and shows it unanswered no more', async () => {
+    m.rows.mockResolvedValue([said('Ops-Lead', '2026-12-29T03:20:00Z', 'yes, run both'), earlierAsk]);
+    const out = await check(sameAsk);
+    expect(repeatFlags(out)).toEqual([]);
+    expect(out?.note).not.toContain('pnpm cache:warm');
+  });
+
+  it('flags nothing when the same ask goes to another person', async () => {
+    m.rows.mockResolvedValue([earlierAsk]);
+    expect(repeatFlags(await check(sameAsk.replace('@ops-lead', '@store-owner')))).toEqual([]);
+  });
+
+  it('flags nothing when the same person is asked about another thing, and still shows the open ask', async () => {
+    m.rows.mockResolvedValue([earlierAsk]);
+    const out = await check('@ops-lead can you check the invoice export for store 12?');
+    expect(repeatFlags(out)).toEqual([]);
+    expect(out?.note).toContain('pnpm cache:warm');
+  });
+
+  it('flags nothing for a draft that only reports', async () => {
+    m.rows.mockResolvedValue([earlierAsk]);
+    expect(repeatFlags(await check('Both commands ran: pnpm db:migrate and pnpm cache:warm are done.'))).toEqual([]);
   });
 });
