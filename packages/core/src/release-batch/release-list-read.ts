@@ -124,10 +124,6 @@ async function chooseListed(
   return { parts, groupOf: placed.groupOf, current, required, draft };
 }
 
-/**
- * The releases `pick` takes of those that went out, newest first: every run is placed from the keys
- * its place reads, and only the picked are read whole (ISS-1070).
- */
 async function chooseWentOut(
   projectId: string,
   pick: (wentOut: Part[]) => Part[],
@@ -150,21 +146,15 @@ async function chooseWentOut(
 const attemptsOfChosen = ({ parts, groupOf }: Chosen): string[] =>
   parts.flatMap((p) => groupOf(p).map((r) => r.id));
 
-/**
- * The releases in play and those owing a live verdict, chosen once for the master's owed read, whose
- * release acts and live checks then read their facts over one roster: the same ids, so each fact is
- * one statement where the two parts each sent their own (ISS-2304).
- */
 interface OwedRosters {
   inPlay: Promise<Chosen>;
   judged: Promise<Chosen>;
-  /** Awaited by the facts alone, so what a part reads beside them is never asked a step later. */
   roster: Promise<ReleaseRoster>;
 }
 
 const owedRostersKey = (projectId: string) => `owedReleaseRosters:${projectId}`;
 
-/** Offers the rosters to the rest of this read (`db/read-memo.ts:offerRead`), settled once they are read; outside a read's memo it offers nothing. */
+/** The owed read's releases in play and owing a live verdict, chosen once and read over one roster (ISS-2304). */
 export async function offerOwedReleaseRosters(
   projectId: string,
   now: Date = new Date(),
@@ -180,11 +170,9 @@ export async function offerOwedReleaseRosters(
     };
   });
   await offerRead<OwedRosters>(owedRostersKey(projectId), async () => ({ inPlay, judged, roster }));
-  // a reader reads alone where its choice failed, and throws its own failure there
   await roster.catch(() => undefined);
 }
 
-/** The held choice, or none where this read offered none or it failed. */
 async function heldChoice(
   projectId: string,
   which: 'inPlay' | 'judged',
@@ -194,11 +182,6 @@ async function heldChoice(
   return held && chosen ? { chosen, roster: held.roster } : undefined;
 }
 
-/**
- * The releases `choose` picks, summarised: every release is placed, and only the chosen are weighed,
- * the draft's gates and approval among them, so a read that shows a few never pays for the whole
- * list (ISS-1070).
- */
 async function summariseChosen(
   projectId: string,
   viewer: ViewerFacts | null,

@@ -1,7 +1,4 @@
-// One placed message's branch and its room's standing asks and decisions (`tree-read.ts:readBranch`,
-// `roomStanding`), read for the messages of many rooms at once: each step one statement whatever the
-// number of rooms, filtered per room after it by the same rule each room's own read applies before
-// it (ISS-2304 round 16).
+// `tree-read.ts:readBranch` and `roomStanding` for the messages of many rooms, one statement a step (ISS-2304).
 
 import type {
   TreeAskView,
@@ -100,7 +97,6 @@ async function standingsOf(rooms: readonly Room[]) {
   return { asks, decisions };
 }
 
-/** Each placed node's main branch (its path from the root) and its open details, by node id. */
 async function branchesOf(
   nodeIds: readonly string[],
 ): Promise<Map<string, { path: TreeNodeView[]; details: TreeNodeView[] }>> {
@@ -136,10 +132,7 @@ async function branchesOf(
   );
 }
 
-/**
- * The branch of each asked inbound message the tree holds a placement of, with its room's standing
- * asks and decisions, keyed by `branchAt`; a message not inbound to its room, or not placed, has none.
- */
+/** Each asked message's branch by `branchAt`; one not inbound to its room, or not placed, has none. */
 export async function placedBranchesEach(
   asked: readonly { conversation: string; message: string }[],
 ): Promise<Map<string, PlacedBranch>> {

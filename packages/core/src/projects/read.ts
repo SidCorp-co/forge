@@ -76,7 +76,6 @@ export async function projectName(projectId: string): Promise<string | null> {
 
 /** Id, slug, name and active issue prefix of every project in this project's organization, itself included. */
 export async function orgSiblingProjects(projectId: string) {
-  // read once a read, however many parts ask (ISS-2304)
   return memoizedRead(`orgSiblingProjects:${projectId}`, () => {
     const org = db
       .select({ orgId: projects.orgId })

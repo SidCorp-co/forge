@@ -188,7 +188,6 @@ export async function productionOf(
   };
 }
 
-/** The issues a release read weighs and the runs whose cutters it names. */
 export interface ReleaseRoster {
   issueIds: readonly string[];
   runIds: readonly string[];
@@ -213,7 +212,6 @@ export async function sharedFor(
   attemptRunIds: readonly string[] = [],
   /** Whether to read what a project's own release page says beyond the cheap facts: the head a draft's cut would carry and the promotions merged (ISS-1645, ISS-1731); the cross-project reads skip it. */
   withHeld = false,
-  /** The issues and runs whose facts are read, where reads of other parts weigh more than these: the same ids, so each fact is one statement (ISS-2304). */
   roster: ReleaseRoster | Promise<ReleaseRoster> = rosterOfParts(parts, attemptRunIds),
 ): Promise<Shared> {
   const rosterRead = Promise.resolve(roster);

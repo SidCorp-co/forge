@@ -79,7 +79,6 @@ export async function composeOwed(
   signal?: AbortSignal,
 ): Promise<OwedComposed> {
   const ports = mastersPorts();
-  // the release acts and the live checks read their facts over the rosters this offers (ISS-2304)
   void part('release-rosters', async () => ports.offerReleaseRosters?.(projectId));
   const standingsRead = part('standings', () => watchedStandings(ports, projectId));
   const contentLanguageRead = part('content-language', () => ports.contentLanguageOf(projectId));

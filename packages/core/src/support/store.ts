@@ -93,7 +93,6 @@ export async function roomsOnRid(rid: string): Promise<RoomRow[]> {
   );
 }
 
-/** Every room of `projectId`, oldest first: read once a read, however many parts ask (ISS-2304). */
 export async function roomsOfProject(projectId: string): Promise<RoomRow[]> {
   return memoizedRead(`roomsOfProject:${projectId}`, () =>
     db

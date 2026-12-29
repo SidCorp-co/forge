@@ -97,7 +97,6 @@ export async function messageReadsOf(
   return reads.get(branchAt(conversationId, message)) ?? null;
 }
 
-/** What each asked message's tree reads, keyed by `branchAt(conversation, message)`: the rooms of many threads in the statements of one (ISS-2304). */
 export async function messagesReadsEach(
   asked: readonly { conversation: string; message: string }[],
 ): Promise<Map<string, MessageReads>> {

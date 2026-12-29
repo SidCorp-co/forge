@@ -274,8 +274,6 @@ describe('the board list and the owed read at forge-dev size', () => {
   it('reads the release facts over one roster, the release acts and the live checks sharing it (ISS-2304 r16)', async () => {
     const m = await measured(`/api/projects/${projectId}/masters/owed`);
     expect(m.status, m.text.slice(0, 600)).toBe(200);
-    // each roster issue's row, criteria and change requests: one statement each, where the release
-    // acts' releases in play and the live checks' shipped releases each sent their own
     const facts = m.sent.filter(
       (t) =>
         t.includes('"merged_paths" from "issues"') ||

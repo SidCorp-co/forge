@@ -199,7 +199,6 @@ describe('the owner waits and the heard threads, read as sets', () => {
           sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
               VALUES (${c?.id}::uuid, ${m?.id}::uuid, 1, 0, 'open', ${ask?.id}::uuid, 'x')`,
         );
-        // each room speaks for the project and holds an ask of its own, no other room's to read
         await db.execute(sql`
           INSERT INTO conversation_participants (conversation_id, kind, user_id, project_id)
           VALUES (${c?.id}::uuid, 'handle', ${w.ownerId}::uuid, ${w.projectId}::uuid)`);
