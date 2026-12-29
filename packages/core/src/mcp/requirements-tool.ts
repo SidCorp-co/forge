@@ -188,7 +188,7 @@ const DESCRIPTION = [
   'list {state?}: every requirement with its state, whom it waits on, criteria proven of total, and progress.',
   'get {requirement}: one in full — its latest revision (spec, criteria with codes), revisions, questions standing on it, its linked designs and each criterion’s trace onto them, issues, releases, linked feedback, progress. NOT_FOUND when the project holds no such key.',
   'progress {requirement}: the progress block alone.',
-  'similar {text}: the requirements nearest a wish; call it before create, and revise the one that covers it instead. provider_not_configured or withheld_by_policy does not mean none is similar.',
+  'similar {text}: the requirements nearest a wish; call it before create, and revise the one that covers it instead. Over REST: POST /api/projects/:id/requirements/similar {text}, the same answer. provider_not_configured or withheld_by_policy does not mean none is similar.',
   'create {title, criteria?, reason?, spec?, tldr?, kind?, picture?, designs?, writtenLang?}: a NEW draft requirement at revision 1, as POST /api/projects/:id/requirements writes it; with no reason its author is asked why. REQUIREMENT_DESIGN_UNKNOWN names a design the project lacks.',
   'revise {requirement, criteria, baseRevision | revision, title?, reason?, spec?, tldr?, changeSummary?, kind?, picture?}: a new draft revision on the head — use it to change an agreed requirement, its title included (title, applied when a person accepts it; there is no other rename). Write the WHOLE criteria list: each criterion that stays keeps its code, a new one has none. REQUIREMENT_REVISION_OPEN: a revision is open. A draft is rewritten by passing revision: n; a proposed one is frozen until a holder of requirements.approve returns or accepts it, which this tool does not, so tell the person. REQUIREMENT_REVISION_STALE: the head moved, get it again.',
   'propose {requirement, revision}: put a draft revision before the people who agree it.',
@@ -220,8 +220,8 @@ const GRANT = {
 
 // What each action needs, as its REST twin declares it on :id (requirements/routes.ts,
 // revision-routes.ts); the project is the projectId argument, else the slug header or the token's
-// one project, so the handler resolves it and each service checks with requireDeclaredOn. similar
-// has no twin and its service checks nothing, so its handler checks project.read itself. answer
+// one project, so the handler resolves it and each service checks with requireDeclaredOn. similar's
+// service checks nothing, so its handler checks project.read itself, as its twin's gate does. answer
 // stays on the amnesty: readRequirementAs and the question-not-on-this-requirement NOT_FOUND come
 // before the project.write its twin declares, which a resolved declaration would check first
 const THE_PROJECT =

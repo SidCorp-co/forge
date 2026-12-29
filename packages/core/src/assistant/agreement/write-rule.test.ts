@@ -190,7 +190,11 @@ describe('the list is one list, each entry with its reason, and a REST route and
 const ALLOWED: readonly { why: string; rest: readonly string[]; tools: readonly string[] }[] = [
   {
     why: 'a search: a read sent as a POST, which writes nothing',
-    rest: ['POST /api/memory/search', 'POST /api/projects/:id/knowledge/search'],
+    rest: [
+      'POST /api/memory/search',
+      'POST /api/projects/:id/knowledge/search',
+      'POST /api/projects/:id/requirements/similar',
+    ],
     tools: [],
   },
   {

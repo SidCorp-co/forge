@@ -71,6 +71,7 @@ export const CARDS = {
       },
     ],
     practice: [
+      'With only `forge-runner api`, call POST /api/projects/:id/requirements/similar {text}: the same answer.',
       'provider_not_configured or withheld_by_policy does not mean none is similar: read the list.',
       'A hit can be a dropped requirement, which takes no revision: get it before revising.',
     ],

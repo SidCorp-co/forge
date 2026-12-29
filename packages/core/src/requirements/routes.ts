@@ -16,7 +16,9 @@ import {
   repinRequirementRequestSchema,
   requirementAreasRequestSchema,
   requirementPlacementRequestSchema,
+  SIMILAR_REQUIREMENTS_SHAPE,
   START_DELIVERY_SHAPE,
+  similarRequirementsRequestSchema,
   UNDEFER_REQUIREMENT_SHAPE,
   undeferRequirementRequestSchema,
 } from '@forge/contracts/requirements';
@@ -36,6 +38,7 @@ import { requestContract } from './contract-request.js';
 import { readRequirementDecisionsAs } from './decisions-read.js';
 import { deferRequirement, undeferRequirement } from './deferral.js';
 import { draftRequirement } from './draft-linked.js';
+import { similarRequirements } from './embeddings.js';
 import { requirementLinkRoutes } from './link-routes.js';
 import { setRequirementOwner } from './owner.js';
 import {
@@ -170,6 +173,18 @@ requirementRoutes.post(
     if (!outcome.ok) return refused(c, outcome.refusals, 'REQUIREMENT_REFUSED');
     return c.json(outcome.request, 201);
   },
+);
+
+// forge_requirements' similar (ISS-2372); before `/:req`, which would read `similar` as a key
+requirementRoutes.post(
+  '/:id/requirements/similar',
+  projectParam,
+  requiresOnParam('project.read', 'id'),
+  strictBody(similarRequirementsRequestSchema, SIMILAR_REQUIREMENTS_SHAPE),
+  async (c) =>
+    c.json(
+      await similarRequirements(c.req.valid('param').id, c.req.valid('json').text, 'conversation'),
+    ),
 );
 
 requirementRoutes.get(

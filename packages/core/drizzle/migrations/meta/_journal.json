@@ -5664,6 +5664,13 @@
       "when": 1861747200000,
       "tag": "0908_the_master_rooms_guide_teaches_recording_an_earlier_post_as_a_questions_ask",
       "breakpoints": true
+    },
+    {
+      "idx": 896,
+      "version": "7",
+      "when": 1861833600000,
+      "tag": "0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too",
+      "breakpoints": true
     }
   ]
 }

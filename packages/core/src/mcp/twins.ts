@@ -100,6 +100,7 @@ export const REST_TWINS: Readonly<Record<string, readonly string[]>> = {
   'feedback.door': ['POST /api/forge/feedback/doors'],
   // (the batch's contracts:generate); the catalog refuses a twin the contract does not list
   'requirements.create': ['POST /api/projects/:id/requirements'],
+  'requirements.similar': ['POST /api/projects/:id/requirements/similar'],
   'requirements.revise': [
     'POST /api/projects/:id/requirements/:req/revisions',
     'PUT /api/projects/:id/requirements/:req/revisions/:n',

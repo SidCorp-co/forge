@@ -637,6 +637,12 @@ export const acceptRevisionRequestSchema = z.strictObject({
 export const ACCEPT_REVISION_SHAPE =
 	"{ reason } — why it is accepted and on whose authority, kept on the revision and on the re-baseline it writes";
 
+export const similarRequirementsRequestSchema = z.strictObject({
+	text: z.string().trim().min(3).max(8_000),
+});
+export const SIMILAR_REQUIREMENTS_SHAPE =
+	"{ text } — the wish to compare with the project's requirements, 3 to 8000 characters";
+
 export const deferRequirementRequestSchema = z.strictObject({
 	reason: z.string().max(REASON_TEXT_MAX),
 	targetPhase: z.string().trim().min(1).max(200).nullable().optional(),

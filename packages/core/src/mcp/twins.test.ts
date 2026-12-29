@@ -100,3 +100,14 @@ describe("a room session's REST acts are folded into forge_support's acts (ISS-1
     expect(catalog.viaTwin(call)).toBe(true);
   });
 });
+
+describe('requirements.similar over REST (ISS-2372)', () => {
+  it('counts the route on the action, whose card names it for a run holding only forge-runner api', () => {
+    const call = { tool: 'rest', action: 'POST /api/projects/p-1/requirements/similar' };
+    const catalog = servedDoorCatalog();
+    const door = catalog.doorOf(call);
+    expect(door?.id).toBe('requirements.similar');
+    expect(catalog.viaTwin(call)).toBe(true);
+    expect(door?.card?.practice.join(' ')).toContain('POST /api/projects/:id/requirements/similar');
+  });
+});

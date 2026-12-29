@@ -9,6 +9,8 @@
 export const READS_SENT_AS_POST = [
   'POST /api/memory/search',
   'POST /api/projects/:id/knowledge/search',
+  // forge_requirements' similar over REST (ISS-2372): a wish compared, nothing written
+  'POST /api/projects/:id/requirements/similar',
 ] as const;
 
 const SHAPES = READS_SENT_AS_POST.map((call) => call.slice('POST '.length).split('/'));

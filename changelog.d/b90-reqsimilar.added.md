@@ -1,0 +1,1 @@
+**Finding the requirement that covers a wish now works over REST.** `POST /api/projects/:id/requirements/similar` answers what the requirements.similar action answers, under a read grant, so a box run holding only `forge-runner api` finds it before drafting.

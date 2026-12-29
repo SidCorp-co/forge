@@ -1,7 +1,8 @@
 // @direct-test-of packages/core/drizzle/migrations/0860_the_product_debt_guide_names_its_list_and_a_mistaken_build_link_is_removed.sql
 // @direct-test-of packages/core/drizzle/migrations/0884_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged.sql
 // @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
-// ISS-2336, ISS-2325, ISS-2335, ISS-2289: what the product debt section and the design guides teach.
+// @direct-test-of packages/core/drizzle/migrations/0910_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
+// ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 
@@ -30,6 +31,14 @@ describe('the product debt section of the room agent guide', () => {
       'On any other open issue, a draft included, it declares a run over it in a role that does not build',
     );
     expect(p).toContain('names that run as `run` in the call, then closes the run');
+  });
+  it('finds the covering requirement with requirements.similar, over REST too (ISS-2372 c2)', () => {
+    expect(p).toContain(
+      'requirements.similar { projectId, text } (`POST /api/projects/:id/requirements/similar` `{ text }` over REST',
+    );
+    expect(p, 'the old step named no action a box run could call').not.toContain(
+      '(forge_find requirements)',
+    );
   });
   it('clears a mistaken build link by removing it, never by a revision', () => {
     expect(p).toContain(
