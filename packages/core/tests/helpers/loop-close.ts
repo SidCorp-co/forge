@@ -80,7 +80,12 @@ export async function vouchedByPassingCriterion(input: {
       issue: `ISS-${seq}`,
     }),
   );
-  await okay(api(token, 'POST', `/api/issues/${issueId}/criteria/traces`, { codes: ['BC-1'] }));
+  await okay(
+    api(token, 'POST', `/api/issues/${issueId}/criteria/traces`, {
+      codes: ['BC-1'],
+      deliveredIn: 'packages/app/src/reminders.ts:remind',
+    }),
+  );
   await okay(
     api(token, 'POST', `/api/issues/${issueId}/verdicts`, {
       criterion: 1,
