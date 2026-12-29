@@ -18,7 +18,8 @@ import { heldOnReadableEvents } from './held-events-port.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
 import { holdsOpenHumanQuestion, projectHasLiveMaster } from './ports.js';
-import { projectCallNamesOf, projectOwnerOf, projectPeopleOf } from './project-people.js';
+import { projectCallNamesOf } from './call-names.js';
+import { projectOwnerOf, projectPeopleOf } from './project-people.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 import { namesWhatItWaitsOn } from './wait-words.js';
 

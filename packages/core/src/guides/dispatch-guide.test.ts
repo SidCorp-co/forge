@@ -46,8 +46,7 @@ describe('the dispatch guide teaches direct mode outside strict, landing by the 
     expect(prose).not.toContain('Push it to the base branch when');
   });
 
-  // ISS-2283 c11 (ISS-2185 c3): the landing step says what a run's end means for its issue
-  it("says in the landing step that a finished run's end leaves its issue in_progress for the holder", () => {
+  it("says in the landing step that a finished run's end leaves its issue in_progress for the holder (ISS-2283 c11)", () => {
     const landing = prose.slice(prose.indexOf('Land the batch once'), prose.indexOf('Before any mark'));
     expect(landing).toContain(
       "A run's end is not its issue's: a run closed as finished gives back only its lease, and the issue stays at `in_progress` for you, its holder, to land, mark and move",

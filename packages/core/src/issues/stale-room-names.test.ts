@@ -1,11 +1,11 @@
 // @direct-test-of packages/core/src/issues/stale.ts
 // @direct-test-of packages/core/src/issues/room-name.ts
 // @direct-test-of packages/core/src/masters/owed-stale.ts
-// @direct-test-of packages/core/src/issues/project-people.ts
+// @direct-test-of packages/core/src/issues/call-names.ts
 // ISS-2283 c110 (FB-1647): SidChat's rows, each held by a dated decision naming a room's person, all listed silent.
 import { describe, expect, it } from 'vitest';
 import { staleWorkLine } from '../masters/owed-stale.js';
-import { namesGoneBy } from './project-people.js';
+import { namesGoneBy } from './call-names.js';
 import { heldByDecision, namesWhatItWaitsOn } from './stale.js';
 
 const now = new Date('2026-12-27T20:41:00Z');
