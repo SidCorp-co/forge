@@ -213,6 +213,13 @@ export async function addDebtEvidence(args: {
 }): Promise<{ debt: string; evidence: true; carried?: string }> {
   const { projectId, debtId, request, userId } = args;
   const { evidence, repeat } = request;
+  if (evidence === undefined && repeat === undefined) {
+    throw refuse(
+      'CLEANUP_REFUSED',
+      `name what you found about debt ${debtId} in \`evidence\`, or the open debt that repeats it in \`repeat\`. Nothing was recorded`,
+      '/evidence',
+    );
+  }
   if (repeat !== undefined) {
     if (repeat.toLowerCase() === debtId.toLowerCase()) {
       throw refuse(

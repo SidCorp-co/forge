@@ -285,7 +285,7 @@ describe('cleanup debt (BC-3, BC-1)', () => {
     const self = await api(token, 'POST', path ?? '', { repeat: original });
     expect(codes({ body: self.body as Doc })).toEqual(['CLEANUP_REFUSED']);
     const empty = await api(token, 'POST', path ?? '', {});
-    expect(empty.status).toBe(400);
+    expect([empty.status, codes({ body: empty.body as Doc })]).toEqual([422, ['CLEANUP_REFUSED']]);
   });
 
   // ISS-2345: a second filing after the warning, left uncarried, reads as a repeat on the Audit

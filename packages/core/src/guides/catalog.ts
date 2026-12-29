@@ -317,6 +317,7 @@ export const GUIDES: readonly GuideMeta[] = [
       'POST /api/issues/:id/merge',
       'POST /api/issues/:id/dependencies',
       'POST /api/projects/:projectId/debts',
+      'POST /api/projects/:projectId/debts/:debt/evidence',
       'POST /api/projects/:id/capabilities/check',
       'POST /api/projects/:id/channel/drafts',
       'POST /api/projects/:id/channel/handoffs',

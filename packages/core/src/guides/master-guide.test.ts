@@ -491,3 +491,18 @@ describe("the master's release page says the cut carries the release run (ISS-22
     expect(page.split(line as string)).toHaveLength(2);
   });
 });
+
+// ISS-2345 (FB-1731): orvio's master passes filed one leftover-worktree debt eleven times; the master
+// guide rendered the debts card, which taught only naming a duplicate on the issue for the Audit
+describe('the master guide teaches carrying a repeat onto the open debt (ISS-2345)', () => {
+  it('renders the evidence door with the sighting added to the open debt and the repeat carried by the warning’s call', () => {
+    for (const taught of [
+      'what an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again',
+      'add what you saw now as evidence on the open debt instead of filing it again',
+      'make the call the warning gives, `{ repeat: <new id> }` on the open debt',
+    ]) {
+      expect(MASTER, taught).toContain(flat(taught));
+    }
+    expect(MASTER).not.toContain('named on the issue for the Audit to clear together');
+  });
+});

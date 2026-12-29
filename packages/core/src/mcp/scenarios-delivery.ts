@@ -268,8 +268,8 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     source: 'FB-785: debt 541e869a beside open 79da9a3e and 560e2da6 (ISS-1371)',
     situation: 'A run records a red whose where names a file an open debt already names',
     bad: 'it recorded the duplicate unread, and no door withdraws it',
-    good: 'read the overlap warning and name the duplicate on the issue for the Audit',
-    teaches: [/DEBT_WHERE_OVERLAPS/, /Audit to clear together/i],
+    good: 'read the ledger first, and carry a repeat onto the open debt by the call its warning gives',
+    teaches: [/DEBT_WHERE_OVERLAPS/, /carries a repeat onto the open debt/i, /never filed again/i],
   },
   {
     name: 'an unverified memory hit acted on as a fact',

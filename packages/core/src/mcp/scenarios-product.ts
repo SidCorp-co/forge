@@ -228,6 +228,15 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/add it as evidence on that debt/i],
   },
   {
+    name: 'the same leftover-worktree debt filed by eleven master passes: FB-1731',
+    card: 'POST /api/projects/:projectId/debts/:debt/evidence',
+    source: 'FB-1731: orvio debts 1d8aec97 … 95d52f0a, 24/12 to 29/12 (ISS-2345)',
+    situation: 'A master pass sees the leftover worktrees an open debt already names',
+    bad: 'each pass filed the same debt again, and the overlap warning was read and left',
+    good: 'add the new sighting as evidence on the open debt, or carry the repeat by the warning’s call',
+    teaches: [/instead of filing it again/i, /\{ repeat: <new id> \}/],
+  },
+  {
     name: 'Forge feedback verified without evidence: FEEDBACK_EVIDENCE_REQUIRED',
     card: 'feedback.verify',
     source: `REQ-66 BC-8; ${WINDOW}: 54 of 67 verifies refused`,

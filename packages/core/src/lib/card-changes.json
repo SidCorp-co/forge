@@ -910,9 +910,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/debts": {
-    "hash": "f9e245168a8f3adc",
-    "on": "2026-12-27",
-    "by": "ISS-2285"
+    "hash": "e10308d3533edf29",
+    "on": "2026-12-29",
+    "by": "ISS-2345"
   },
   "POST /api/projects/:projectId/debts/:debt/carry": {
     "hash": "7d6d7832f59e14eb",
@@ -920,9 +920,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/debts/:debt/evidence": {
-    "hash": "762b6c2898a10efd",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "abb6eb4eb121485a",
+    "on": "2026-12-29",
+    "by": "ISS-2345"
   },
   "POST /api/projects/:projectId/integrations/coolify/cancel": {
     "hash": "00d172c13f32f124",

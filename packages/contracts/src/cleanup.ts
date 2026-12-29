@@ -157,18 +157,12 @@ export type CarryDebtRequest = z.infer<typeof carryDebtRequestSchema>;
  * open debt that repeats it (ISS-2345): that debt's words are kept on this one as evidence and the
  * repeat closes, carried onto it, so one debt stays open.
  */
-export const debtEvidenceRequestSchema = z
-	.strictObject({
-		evidence: text("evidence", LIMITS.detail).optional(),
-		repeat: z
-			.uuid("repeat is the id of the open debt that repeats this one")
-			.optional(),
-	})
-	.refine((b) => b.evidence !== undefined || b.repeat !== undefined, {
-		path: ["evidence"],
-		message:
-			"name what you found in `evidence`, or the debt that repeats this one in `repeat`",
-	});
+export const debtEvidenceRequestSchema = z.strictObject({
+	evidence: text("evidence", LIMITS.detail).optional(),
+	repeat: z
+		.uuid("repeat is the id of the open debt that repeats this one")
+		.optional(),
+});
 export type DebtEvidenceRequest = z.infer<typeof debtEvidenceRequestSchema>;
 
 /** One piece of evidence on a debt: what it says, who gave it, when. */
@@ -259,7 +253,7 @@ export interface DebtView {
 	recordedAt: string;
 	/** How it left the ledger: by a cleanup report, or carried onto the debt it repeats (null report). */
 	cleared: { reportId: string | null; how: string; at: string } | null;
-	/** The older open debt its where overlapped when it was filed, for the Audit (ISS-2345). */
+	/** The older open debt its where overlapped when it was filed, for the Audit; null once it left (ISS-2345). */
 	repeatOf: string | null;
 	/** The priced amnesty it is carried under (BC-10), or null. */
 	carried: (CarryDebtRequest & { by: string | null; at: string }) | null;
