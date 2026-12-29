@@ -1,0 +1,1 @@
+**The room-reply check reads real posts better.** "Phần dưới là …" now reads as a pointer, not an outcome; a screen or flow is caught by its menu path, pressed label or steps, and plain reports stay quiet (ISS-2318).
