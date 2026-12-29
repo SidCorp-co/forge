@@ -1,1 +1,1 @@
-- A master records an earlier post of its own as the ask of an open question it put without naming it in `asks`, by that post's message id; the brief then lists the question once, as asked (ISS-2282).
+**A question an earlier post already asked is recorded as asked.** A master names that post's message to record the ask, a post made before the question was filed too; the brief then lists it once, as asked (ISS-2282).
