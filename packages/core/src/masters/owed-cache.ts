@@ -1,6 +1,7 @@
 // The verdict (ISS-2207 c8) and the owed read (ISS-2304 r13) answer from a kept composition unless a counted write postdates it (ISS-2283 c113); once a reader asked, such a write starts composing it again (r14).
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { liftPoolShare, type PoolShare, poolShare, withPoolShare } from '../db/pool-share.js';
 import { newQueryTiming, withoutQueryTiming, withQueryTiming } from '../db/query-timing.js';
 import { withReadMemo } from '../db/read-memo.js';
 import { onTableWrite } from '../db/table-writes.js';
@@ -17,6 +18,7 @@ export const OWED_FRESH_MS = 30_000;
 export const OWED_STALE_MS = 15 * 60_000;
 export const OWED_BUDGET_MS = 3_000;
 export const OWED_WRITE_SETTLE_MS = 1_000;
+export const OWED_BEHIND_CONNECTIONS = 3;
 
 interface Kept {
   at: number;
@@ -56,11 +58,14 @@ function refresh(
 ): Promise<Kept> {
   const key = keyOf(deviceId, projectId);
   const running = composing.get(key);
-  if (running) return running;
+  if (running) {
+    if (!behind) liftBehind(key);
+    return running;
+  }
   const from = deps.now();
   const compose = () => deps.compose(deviceId, projectId);
   const started = behind
-    ? withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose))
+    ? composeBehind(key, () => withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose)))
     : compose();
   const run = started.then((composed): Kept => {
     const fresh = { at: deps.now(), from, composed };
@@ -228,6 +233,25 @@ export async function readOwedKept(
     got = await refresh(deps, deviceId, projectId);
   signal?.throwIfAborted();
   return { composed: got.composed, composedAt: new Date(got.from) };
+}
+
+const behindShares = new Map<string, PoolShare>();
+
+// a composition nobody waits on holds at most OWED_BEHIND_CONNECTIONS of the pool, until a reader joins it
+function composeBehind(key: string, compose: () => Promise<OwedComposed>): Promise<OwedComposed> {
+  const share = poolShare(OWED_BEHIND_CONNECTIONS);
+  behindShares.set(key, share);
+  const run = withPoolShare(share, compose);
+  void run.then(
+    () => behindShares.get(key) === share && behindShares.delete(key),
+    () => behindShares.get(key) === share && behindShares.delete(key),
+  );
+  return run;
+}
+
+function liftBehind(key: string): void {
+  const share = behindShares.get(key);
+  if (share) liftPoolShare(share);
 }
 
 const readAt = new Map<string, number>();

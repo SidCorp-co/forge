@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type postgres from 'postgres';
+import { gateStatement } from './pool-share.js';
 
 /**
  * What one request spent in the database: how many statements it sent, and the wall time during
@@ -294,13 +295,14 @@ export function watchStatements(watch: (text: string) => void): void {
   statementWatch = watch;
 }
 
-function timedUnsafe(unsafe: Unsafe): Unsafe {
+function timedUnsafe(unsafe: Unsafe, pooled = false): Unsafe {
   return ((...args: Parameters<Unsafe>) => {
     statementWatch?.(String(args[0]));
     const t = timings.getStore();
     if (t) refuseGone(t);
     const query = unsafe(...args) as unknown as LazyQuery;
-    if (!t) return query;
+    const sending = pooled ? gateStatement : <Q>(q: Q) => q;
+    if (!t) return sending(query);
     t.queries += 1;
     const leg = legs.getStore();
     if (leg?.of === t) leg.queries += 1;
@@ -327,7 +329,7 @@ function timedUnsafe(unsafe: Unsafe): Unsafe {
       }
       return handle.call(this);
     };
-    return query;
+    return sending(query);
   }) as unknown as Unsafe;
 }
 
@@ -351,7 +353,7 @@ function timedScope<S extends Scoped>(scope: S): S {
  */
 export function timeQueries(client: postgres.Sql): void {
   const scoped = client as unknown as Scoped & { begin: (...args: unknown[]) => Promise<unknown> };
-  scoped.unsafe = timedUnsafe(scoped.unsafe);
+  scoped.unsafe = timedUnsafe(scoped.unsafe, true);
   const begin = scoped.begin;
   scoped.begin = (...args: unknown[]) => {
     const last = args.length - 1;
