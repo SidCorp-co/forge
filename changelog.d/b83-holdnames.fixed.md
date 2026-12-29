@@ -1,0 +1,1 @@
+**A hold naming a person by chat handle or short name no longer reads as naming nobody.** The master's pass stops asking to re-record it, and the direct-mode guide says what a run's end means for its issue.

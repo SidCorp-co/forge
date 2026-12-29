@@ -44,6 +44,50 @@ export async function projectOwnerOf(
   return row ? { userId: row.userId, name: row.name?.trim() || row.email } : null;
 }
 
+/**
+ * Every name a person goes by in a decision's words (ISS-2283 c110): the display name and it written
+ * without accents, the email's local part as the room and chat call them ("chuongld"), and the first
+ * and last word of the display name as a short name. ISS-2321's "Waits on chuongld" named the owner,
+ * whose account carries a display name, and the brief listed it as naming nobody.
+ */
+export function namesGoneBy(p: { name: string | null; email: string }): string[] {
+  const name = p.name?.trim() ?? '';
+  const plainName = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D');
+  const words = plainName.split(/\s+/).filter((w) => /^\p{L}{3,}$/u.test(w));
+  const handle = p.email.split('@')[0] ?? '';
+  return [...new Set([name, plainName, handle, words[0] ?? '', words.at(-1) ?? ''])].filter(
+    (n) => n.length >= 3,
+  );
+}
+
+/** The names a decision may call a project's people by (owner included), and its agents' names apart. */
+export async function projectCallNamesOf(
+  projectId: string,
+  exec: DrizzleTx | typeof db = db,
+): Promise<{ people: string[]; agents: string[] }> {
+  const rows = await exec
+    .select({ name: users.displayName, email: users.email, kind: users.kind })
+    .from(projects)
+    .innerJoin(projectMembers, eq(projectMembers.projectId, projects.id))
+    .innerJoin(users, eq(users.id, projectMembers.userId))
+    .where(eq(projects.id, projectId));
+  const [owner] = await exec
+    .select({ name: users.displayName, email: users.email, kind: users.kind })
+    .from(projects)
+    .innerJoin(users, eq(users.id, projects.createdBy))
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  const all = owner ? [...rows, owner] : rows;
+  return {
+    people: [...new Set(all.filter((r) => r.kind !== 'agent').flatMap(namesGoneBy))],
+    agents: all.filter((r) => r.kind === 'agent').map((r) => r.name?.trim() || (r.email.split('@')[0] ?? '')),
+  };
+}
+
 export async function projectPeopleOf(
   projectId: string,
   exec: DrizzleTx | typeof db = db,

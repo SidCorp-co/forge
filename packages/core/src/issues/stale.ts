@@ -18,7 +18,7 @@ import { heldOnReadableEvents } from './held-events-port.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { holdWaitsOnAPerson } from './park-owed.js';
 import { holdsOpenHumanQuestion, projectHasLiveMaster } from './ports.js';
-import { projectMembersOf, projectOwnerOf, projectPeopleOf } from './project-people.js';
+import { projectCallNamesOf, projectOwnerOf, projectPeopleOf } from './project-people.js';
 import { reasonedDecisionsOn } from './record-events/decision-read.js';
 import { namesWhatItWaitsOn } from './wait-words.js';
 
@@ -167,19 +167,9 @@ async function decidedWaits(
   for (const id of heldByDecision(decisions, now)) {
     const project = projectOf.get(id);
     if (!project || people.has(project)) continue;
-    const [members, owner] = await Promise.all([
-      projectMembersOf(project),
-      projectOwnerOf(project),
-    ]);
-    const humans = members.filter((m) => m.kind !== 'agent');
-    agents.set(
-      project,
-      members.filter((m) => m.kind === 'agent').map((m) => m.name),
-    );
-    people.set(
-      project,
-      [...humans, ...(owner ? [owner] : [])].map((m) => m.name),
-    );
+    const names = await projectCallNamesOf(project);
+    agents.set(project, names.agents);
+    people.set(project, names.people);
   }
   const decided = heldByDecision(decisions, now, (d) =>
     namesWhatItWaitsOn(

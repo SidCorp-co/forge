@@ -1,6 +1,7 @@
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 // @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
 // @direct-test-of packages/core/drizzle/migrations/0850_a_batch_judge_is_declared_once_over_every_issue_it_judges.sql
+// @direct-test-of packages/core/drizzle/migrations/0907_the_direct_dispatch_page_says_what_a_runs_end_means_for_its_issue.sql
 import { readFileSync } from 'node:fs';
 import { RUN_NAME_MAX } from '@forge/contracts/run-work';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +44,15 @@ describe('the dispatch guide teaches direct mode outside strict, landing by the 
     expect(prose).toContain('POST /api/projects/:id/integrations/source/change-requests');
     expect(prose).toContain('Push to the base branch only where the project lands by push');
     expect(prose).not.toContain('Push it to the base branch when');
+  });
+
+  // ISS-2283 c11 (ISS-2185 c3): the landing step says what a run's end means for its issue
+  it("says in the landing step that a finished run's end leaves its issue in_progress for the holder", () => {
+    const landing = prose.slice(prose.indexOf('Land the batch once'), prose.indexOf('Before any mark'));
+    expect(landing).toContain(
+      "A run's end is not its issue's: a run closed as finished gives back only its lease, and the issue stays at `in_progress` for you, its holder, to land, mark and move",
+    );
+    expect(landing).toContain('a run that died or was stopped returns its issues to the status they were claimed from');
   });
 });
 
