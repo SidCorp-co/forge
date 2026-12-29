@@ -5,6 +5,8 @@
  * `release-is-the-agents-record`): the run wears that version, `metadata.versionCut` says it was
  * `given`, and the Releases list shows it as any other release. Forge reads nothing of production to
  * accept it, so the deployment record reader is planted to fail if anything calls it.
+ * @direct-test-of packages/core/src/release-batch/close-failure.ts
+ * @direct-test-of packages/core/src/release-batch/recorded.ts
  */
 
 import { randomBytes } from 'node:crypto';
