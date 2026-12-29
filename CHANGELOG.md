@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1176] - 2026-12-29
+
+Landing checks run only the tests that import what a change touched
+
+### Changed
+
+- **A landing check no longer runs every test importing a touched module.** It selects the tests taking a name the change reached, or the module whole; a change no name owns still selects every importer and says why (ISS-2357).
+
 ## [0.4.0-dev.1175] - 2026-12-29
 
 Releases cut the right version, lighter landing checks, and quicker handling of secrets
