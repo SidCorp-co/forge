@@ -217,7 +217,6 @@ function answersAfter(rids: string[], since: Date | undefined) {
   );
 }
 
-// a post naming the message acknowledges it from any thread, and a promise counts (ISS-2327 c3)
 const acknowledgedBy = (
   answers: Awaited<ReturnType<typeof answersAfter>>,
   r: Parameters<typeof messageOf>[0] & { rid: string; thread: string },

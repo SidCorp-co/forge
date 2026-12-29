@@ -160,9 +160,9 @@ export function postSettlesFailed(
 
 /**
  * Whether `post` settles a message on a master's owed list (ISS-2193 c2, c7): a master's post settles ONLY what it
- * names (`answers`), whichever project's master wrote it, unless it makes a `promise`, a status whose result is to
- * come (ISS-2288 c11). A session reply or a reply naming it from another thread settles by time. The caller passes
- * only rows that answer a thread.
+ * names (`answers`), unless it makes a `promise`, whose result is to come (ISS-2288 c11); a promise still acknowledges
+ * it (`postAcknowledges`, the unanswered alarm's rule, ISS-2327 c3). A session reply or a reply naming it from another
+ * thread settles by time. The caller passes only rows that answer a thread.
  */
 export function postSettlesOwed(post: PostRead, message: OwedMessage): boolean {
   return postAcknowledges(post, message) && !(settlesNamedOnly(post.tool) && post.promised);
@@ -170,10 +170,6 @@ export function postSettlesOwed(post: PostRead, message: OwedMessage): boolean {
 
 type OwedMessage = { id: string; createdAt: Date; handedAt?: Date | undefined };
 
-/**
- * Whether `post` acknowledges a message (ISS-2327 c3): `postSettlesOwed`'s rule with a promise counting, since a
- * master who names the message and takes the work has acknowledged it though its result is still owed.
- */
 export function postAcknowledges(post: PostRead, message: OwedMessage): boolean {
   if (!answersMessage(post.at, message)) return false;
   return !settlesNamedOnly(post.tool) || post.answers.includes(message.id);

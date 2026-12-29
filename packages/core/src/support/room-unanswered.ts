@@ -25,7 +25,6 @@ interface Waiting {
   projectId: string;
   rid: string;
   thread: string;
-  /** The chat message id: an edit's record carries the id of the message it corrects (`input.editOf`). */
   messageId: string;
   author: string | null;
   masters: unknown;
@@ -114,7 +113,7 @@ async function unansweredSince(now: Date): Promise<Waiting[]> {
           : !voiced(v) && (a.thread === v.thread || answersOfRow(a.named).includes(v.id))),
     ) &&
     (!voiced(v) || owed.get(v.id) === false);
-  const unheld = await firstSeenBefore(
+  const unheld = await firstWrittenBeforeHorizon(
     messages.filter((v) => v.every((r) => r.edit)),
     horizon,
   );
@@ -134,8 +133,7 @@ function versionsByMessage<R extends Waiting & { edit: boolean }>(
   return byMessage;
 }
 
-// an edit whose message was first written before the horizon is past its alarm already
-async function firstSeenBefore(
+async function firstWrittenBeforeHorizon(
   editsOnly: readonly (Waiting & { edit: boolean })[][],
   horizon: Date,
 ): Promise<Set<string>> {
