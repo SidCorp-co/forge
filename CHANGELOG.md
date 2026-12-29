@@ -9,6 +9,25 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1179] - 2026-12-29
+
+Masters stay asleep when nothing needs them, and can create a project's first deploy app
+
+### Added
+
+- **A project's master can have Forge create its Coolify application.** Forge makes it on a server the organisation holds and binds it; another project's master is refused, and no server held names who adds one.
+
+### Fixed
+
+- **A master voicing a room now records an admin's typed ruling.** Its own door takes the production or non-production ruling from the speaker's message under the room act's checks, and a withheld variable names that door.
+- **A row held on what Forge reads no longer wakes its master after 12 hours.** The stale clock skips it until the question, variable or release it waits on happens, then counts it at once (ISS-2343).
+- **Traces on closed issues.** A closed issue takes a requirement criterion no line traces only with where its shipped code delivers it; a wrong unjudged trace can be retracted; the trace ask offers recording it undelivered (ISS-2355).
+- **A judging run sees its writes at the top of its standing.** `runs/standing/<run>` answers `writes` first, listing verdicts from both the verdict door and a roster judgement, and the qa guide has a judge read that key whole (ISS-2364).
+- **A stored HTML file, a mockup first, now downloads exactly as it was saved.** Every stored-file answer says no-transform, so the proxy in front of Forge no longer hides its email addresses or adds scripts.
+- **A memory write no longer replaces a different subject that only reads close.** It writes a new entry, warning of the near one; a dry run shows where a write lands, and an entry read by id shows replaced text.
+- **A member post carrying only a file can now be carried onto an issue.** The master thread read lists its chat id, master-carries takes it or the tree message id, and an unknown id names the read.
+- **A project with no merge-check script can record its gate.** The card teaches the hand-written report with every required check; a fast-lane report asks a patch id only after a preview approval; a follow-up commit refusal names its calls.
+
 ## [0.4.0-dev.1177] - 2026-12-29
 
 Run secrets stay masked, sensitive values write directly, and room messages wake the master

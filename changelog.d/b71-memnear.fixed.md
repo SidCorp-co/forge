@@ -1,1 +1,0 @@
-**A memory write no longer replaces a different subject that only reads close.** It writes a new entry, warning of the near one; a dry run shows where a write lands, and an entry read by id shows replaced text.
