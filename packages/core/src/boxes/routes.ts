@@ -212,8 +212,6 @@ boxRoutes.post(
   },
 );
 
-// a project admin redacts one field of a stored act (ISS-2356): the value goes from the row and
-// every read of it, and the act records who, when and why
 boxRoutes.post(
   '/:id/acts/:actId/redact',
   zValidator(

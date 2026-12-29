@@ -467,8 +467,6 @@ export async function closeRunSession(input: {
       ),
     );
   if (!row) return null;
-  // the run's report: each value a run of the project was handed reads as its mask (ISS-2356),
-  // and the rest goes through the secret scrubber
   const named =
     input.detail !== undefined && row.projectId
       ? await devicesPorts().maskHandedSecrets(row.projectId, input.detail)

@@ -78,11 +78,10 @@ export const SESSION_SHOWN = '[session]';
  * An agent's command on a box. A refused act is recorded in the feed and changes nothing on the
  * box. A sent one is answered with its result once the device reports it, or `pending` after
  * `actWaitSeconds`, readable later in the feed. `shown` is the command as the feed records it, where
- * it differs from what the device runs: core's own act placing a session, with each value
- * `SESSION_SHOWN`; and any command holding a value Forge handed a run of the project, which reads
- * as its mask (ISS-2356). Such an act is handed to the box's open socket once its row commits, never as an
- * outbox event (ISS-1386): an event row and its queue jobs keep the frame's data until pruned, and a
- * session value rests in no stored row. No socket open to take it fails the act at once, naming why.
+ * it differs from what the device runs: a session's value as `SESSION_SHOWN`, a handed secret's as
+ * its mask (ISS-2356). Such an act goes to the box's open socket once its row commits, never as an
+ * outbox event (ISS-1386): an event row and its queue jobs keep the frame's data until pruned, and
+ * neither value rests in a stored row. No socket open to take it fails the act at once, naming why.
  */
 export async function agentAct(
   actor: BoxActor,
@@ -101,7 +100,6 @@ export async function agentAct(
       : null;
   const holder = first.heldBy ? ((await personName(first.heldBy)) ?? first.heldBy) : null;
   const actorKey = `agent:${runId ?? first.runId ?? 'unnamed'}`;
-  // a value Forge handed a run is typed for real and recorded by its name (ISS-2356)
   const handed = await handedSecretsOfProject(first.projectId);
   const recorded = maskHandedIn(shown ?? command, handed);
   const unwritten = JSON.stringify(recorded) !== JSON.stringify(command);
@@ -186,11 +184,7 @@ async function settled(actId: string) {
   }
 }
 
-/**
- * The device's `act` report completes the act and wakes its caller; a session act keeps no output,
- * and any other keeps its output with each value a run of the project was handed masked (ISS-2356):
- * a snapshot reads back what was typed into a field, whatever the field.
- */
+/** The device's `act` report completes the act and wakes its caller; a session act keeps no output. */
 export async function completeAct(
   row: Pick<BoxRow, 'id'> & Partial<Pick<BoxRow, 'projectId'>>,
   reported: { actId: string; exitCode: number; stdout: string; stderr: string; durationMs: number },

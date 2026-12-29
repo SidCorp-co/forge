@@ -32,13 +32,8 @@ import { type BoxWorld, boxWorld, healthy } from '../helpers/forge-box-world.js'
 // @direct-test-of packages/core/src/project-config/handed-secrets.ts
 // @direct-test-of packages/core/src/devices/run-session.ts
 // @direct-test-of packages/core/src/outbox/service.ts
-//
-// ISS-2356: a device judge typed a test password Forge handed its run into an app's Email field, and
-// the box's snapshot stored that field's value in the act record in plain text. Every value a run of
-// the project was handed now reads as `[secret <name>]` in the act's command, its output, the feed
-// and the run's report, before any of them is stored; and a project admin redacts a field already
-// stored. Planted red: on the code before, the typed password rests in box_acts and the outbox frame,
-// and no door redacts a stored field. Every planted value is descriptive, never real-shaped.
+// ISS-2356: a judge typed a handed test password into an Email field and the snapshot stored it.
+// Red before: the value rested in box_acts and the outbox frame, and no door redacted a field.
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -52,7 +47,6 @@ let memberSay: ReturnType<typeof requester>;
 let ownerId = '';
 const fields = new Map<string, string>();
 
-/** The app on the box: a fill puts a value in a field, a snapshot reads every field back. */
 function runOnBox(command: string[]): string {
   const [verb, ref = '', value = ''] = command;
   if (verb === 'fill') fields.set(ref, value);
@@ -123,7 +117,6 @@ const act = async (id: string, command: string[]) => {
   return r.json.act as Doc;
 };
 
-/** The record every door that hands a run a secret writes (`testing-secrets.ts:resolveTestingSecrets`). */
 async function handTheRun(ref: string): Promise<void> {
   await rows(sql`
     INSERT INTO project_variable_events (project_id, act, key, environment, detail)
@@ -167,7 +160,6 @@ describe('a value Forge handed a run is stored and shown only as its mask (ISS-2
     const typed = await act(id, ['fill', '@e3', PASSWORD]);
     expect(typed.command).toEqual(['fill', '@e3', MASK]);
     expect(typed.stderr).toBe(`typed ${MASK}`);
-    // the box got the real value: its snapshot reads it back, and the record holds the mask
     expect(fields.get('@e3')).toBe(PASSWORD);
     const shot = await act(id, ['snapshot']);
     expect(shot.stdout).toBe(`- textbox "Email" [ref=e3]: ${MASK}`);
@@ -204,7 +196,6 @@ describe('a value Forge handed a run is stored and shown only as its mask (ISS-2
 
   it('lets a project admin redact a stored field, recorded with who, when and why; a member is refused', async () => {
     const id = await runningBox();
-    // a value no run was handed is stored as typed, as every act was before masking began
     const typed = await act(id, ['fill', '@e5', UNHANDED]);
     const shot = await act(id, ['snapshot']);
     expect(String(shot.stdout)).toContain(UNHANDED);

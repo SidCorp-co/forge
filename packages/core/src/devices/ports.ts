@@ -29,7 +29,6 @@ interface DeviceNotice {
 }
 
 interface DevicesPorts {
-  /** `value` with every value a run of the project was handed read as its mask (ISS-2356). */
   maskHandedSecrets<T>(projectId: string, value: T): Promise<T>;
   /** The project's effective policy document, or null when it declares none. */
   readEffectivePolicy(projectId: string): Promise<{ document: unknown } | null>;

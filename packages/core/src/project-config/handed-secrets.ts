@@ -1,9 +1,4 @@
-// The secret values Forge handed a run of a project, by the name a mask shows in their place
-// (ISS-2356). Every door that hands a run a value records a `delivered` variable event naming it
-// (testing secrets, acting secrets, the variables a run reads); that record outlives a restart, so
-// the values are read again from the vault as it holds them now. A box act's record, feed and a
-// run's report are masked against them before they are stored or shown.
-
+// ISS-2356: the values every `delivered` event names, masked by name in box acts and run reports.
 import { parseSecretRef } from '@forge/contracts/project-config';
 import { MASKED_VARIABLE_TYPES, parseVariableRef } from '@forge/contracts/variables';
 import { SCRUB_MIN_SECRET_LENGTH, scrubSecretsDeep } from '@forge/observability';
@@ -16,7 +11,6 @@ import { drizzleConfigStore } from './store.js';
 import { decryptedValues } from './testing-secret-values.js';
 import { listVariables, valuesOf } from './variables-store.js';
 
-/** One value a run was handed, and the name its mask shows (`test/stg-employee`, a variable's key). */
 export interface HandedSecret {
   name: string;
   value: string;
@@ -31,10 +25,6 @@ function decrypted(enc: Buffer | undefined): string | null {
   }
 }
 
-/**
- * The value, and each credential part of a JSON value (`password`, `token`, as the secret scrubber
- * names a credential key), since a run types the part, never the whole document.
- */
 function partsOf(name: string, value: string): HandedSecret[] {
   const out: HandedSecret[] = [{ name, value }];
   let parsed: unknown;
@@ -59,7 +49,6 @@ function partsOf(name: string, value: string): HandedSecret[] {
   return out;
 }
 
-/** Every value a run of `projectId` was handed, each at least as long as the scrubber replaces. */
 export async function handedSecretsOfProject(projectId: string): Promise<HandedSecret[]> {
   if (!isVaultConfigured()) return [];
   const delivered = await db
@@ -106,13 +95,8 @@ export async function handedSecretsOfProject(projectId: string): Promise<HandedS
   return found.filter((s) => s.value.length >= SCRUB_MIN_SECRET_LENGTH);
 }
 
-/** What stands in a stored or shown text for a value a run was handed: its name, never the value. */
 export const handedSecretMask = (name: string) => `[secret ${name}]`;
 
-/**
- * `value` with every handed value in any string of it replaced by its mask, longest first so a
- * part never splits a whole; the JSON-escaped form too, for a value quoted inside a JSON text.
- */
 export function maskHandedIn<T>(value: T, secrets: readonly HandedSecret[]): T {
   if (secrets.length === 0) return value;
   const ordered = [...secrets].sort((a, b) => b.value.length - a.value.length);
@@ -137,7 +121,6 @@ export function maskHandedIn<T>(value: T, secrets: readonly HandedSecret[]): T {
   return walk(value) as T;
 }
 
-/** `value` masked against every value a run of `projectId` was handed. */
 export async function maskHandedSecrets<T>(projectId: string, value: T): Promise<T> {
   return maskHandedIn(value, await handedSecretsOfProject(projectId));
 }

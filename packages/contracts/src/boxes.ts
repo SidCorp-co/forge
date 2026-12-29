@@ -382,22 +382,17 @@ export interface BoxActRecord {
 	durationMs: number | null;
 	refusal: string | null;
 	warning: BoxActWarning | null;
-	/** Each field a project admin redacted, with who, when and why (ISS-2356); oldest first. */
 	redactions: BoxActRedaction[];
 	at: string;
 }
 
-/** The fields of a stored act a project admin may redact. */
 export const BOX_ACT_REDACTABLE_FIELDS = ["command", "stdout", "stderr"] as const;
 export type BoxActRedactableField = (typeof BOX_ACT_REDACTABLE_FIELDS)[number];
 
-/** What a redacted field reads in place of what it held. */
 export const BOX_ACT_REDACTED = "[redacted]";
 
-/** One redaction of a stored act's field: the value is gone, this record of it stays. */
 export interface BoxActRedaction {
 	field: BoxActRedactableField;
-	/** The project admin who redacted it. */
 	by: string;
 	at: string;
 	why: string;
@@ -482,7 +477,6 @@ export const boxActRequestSchema = z.strictObject({
 	runId: z.string().trim().min(1).max(120).optional(),
 });
 
-/** POST a redaction of one field of a stored act (ISS-2356): project admins only. */
 export const boxActRedactRequestSchema = z.strictObject({
 	field: z.enum(BOX_ACT_REDACTABLE_FIELDS),
 	why: z.string().trim().min(3).max(BOX_LIMITS.reason),
@@ -623,10 +617,6 @@ export const BOX_ROUTES = {
 	release: "/api/boxes/:id/release",
 	/** POST: an agent's act (`forge-runner box act`, MCP `forge_box`). GET: the feed, `?after=<seq>`. */
 	acts: "/api/boxes/:id/acts",
-	/**
-	 * POST `{ field, why }`: a project admin redacts one field of a stored act (ISS-2356), recorded
-	 * with who, when and why; the act answers with the field reading `BOX_ACT_REDACTED`.
-	 */
 	redact: "/api/boxes/:id/acts/:actId/redact",
 	/** POST: mark a criterion's span start or end. GET: the box's spans and their clips. */
 	spans: "/api/boxes/:id/spans",

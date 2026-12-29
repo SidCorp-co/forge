@@ -1,8 +1,4 @@
-// A project admin redacts one field of a stored box act (ISS-2356): an act stored before masking,
-// or one holding a value no run was handed, can hold a secret in plain text. The field's value is
-// overwritten in the row itself, so no read of the act holds it, and the act keeps who redacted
-// which field, when and why. A field already redacted is redacted again and recorded again.
-
+// ISS-2356: a project admin redacts one stored act field, recorded with who, when and why.
 import {
   BOX_ACT_REDACTED,
   type BoxActRecord,
@@ -19,7 +15,6 @@ import { lockedRow } from './acts.js';
 import { actRecord } from './read.js';
 import { rowOf } from './service.js';
 
-/** What the field reads once redacted: the command keeps its verb, so the feed still says what ran. */
 function blanked(
   field: BoxActRedactRequest['field'],
   command: string[],
@@ -56,7 +51,6 @@ export async function redactBoxAct(
       why: request.why,
     };
     const blank = blanked(request.field, act.command);
-    // the frame that carried the command to the device is kept with its queue jobs for retention
     if (blank.command) {
       await redactPushedFrames(tx, {
         event: 'box.act',

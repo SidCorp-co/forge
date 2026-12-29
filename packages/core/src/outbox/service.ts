@@ -108,11 +108,6 @@ export async function pruneOutbox(): Promise<{ deliveries: number; events: numbe
   return out;
 }
 
-/**
- * Overwrites one value of a device frame in every copy the outbox stores of it (ISS-2356): the
- * `device.pushed` event row whose frame's `key` is `id`, and each consumer queue's job carrying it,
- * so a redacted value rests in no frame kept for retention.
- */
 export async function redactPushedFrames(
   tx: Tx,
   args: { event: string; key: string; id: string; field: string; value: unknown },

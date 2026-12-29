@@ -140,11 +140,7 @@ export function actRecord(row: BoxActRow): BoxActRecord {
   };
 }
 
-/**
- * The feed after `after`, oldest first; `by` narrows it to the agent's acts or the person's input.
- * Each value a run of the box's project was handed reads as its mask, in an act stored before
- * masking began too (ISS-2356).
- */
+/** The feed after `after`, oldest first; `by` narrows it to the agent's acts or the person's input. */
 export async function boxActsAfter(
   boxId: string,
   after: number,
