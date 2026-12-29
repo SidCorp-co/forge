@@ -134,8 +134,8 @@ pub(crate) async fn place_pane(
 ) -> PaneState {
     let (masters, project_id) = (t.sw.shared.masters, t.runner.project_id.as_str());
     let (resolved, name) = (t.resolved, t.seen.pane_name.as_str());
-    if start_withheld(masters, project_id, &resolved.slug) {
-        return PaneState::Absent;
+    if let Some(why) = start_withheld(masters, project_id) {
+        return placement_failed(masters, project_id, &resolved.slug, why);
     }
     let asked = match &t.seen.servers {
         Some(read) => read.clone(),
@@ -143,10 +143,7 @@ pub(crate) async fn place_pane(
     };
     let prepared = match prepare_pane(project_id, resolved, &asked) {
         Ok(p) => p,
-        Err(why) => {
-            say_unplaced(masters, project_id, &resolved.slug, why);
-            return PaneState::Absent;
-        }
+        Err(why) => return placement_failed(masters, project_id, &resolved.slug, why),
     };
     let mut env = prepared.env;
     let standing = prepared.standing;
@@ -159,26 +156,17 @@ pub(crate) async fn place_pane(
         name,
     ) {
         Ok(token) => token,
-        Err(why) => {
-            say_unplaced(masters, project_id, &resolved.slug, why);
-            return PaneState::Absent;
-        }
+        Err(why) => return placement_failed(masters, project_id, &resolved.slug, why),
     };
     let resume = carry.conversation;
     let mcp_config = prepared.mcp_config.as_deref();
     let placed = match start_session(t, carry, &env, mcp_config).await {
         Ok(placed) => placed,
         Err(detail) => {
-            let detail = failed_start(masters, project_id, &resolved.slug, name, &detail);
-            unstarted(
-                masters,
-                project_id,
-                &resolved.slug,
-                ports.tokens,
-                (session, &token),
-                detail,
-            );
-            return PaneState::Absent;
+            let dir =
+                runner_platform::config::master_dir(&resolved.slug).map_err(|e| e.to_string());
+            let at = (project_id, resolved.slug.as_str(), name);
+            return start_refused(masters, at, ports.tokens, (session, &token), &detail, dir);
         }
     };
     let started = !matches!(placed, resident::Placed::AlreadyUp);
@@ -237,18 +225,43 @@ pub(crate) async fn place_pane(
 }
 
 /// A start that kept failing waits, then stops at its bound: never one a sweep (ISS-2234).
-fn start_withheld(masters: &Arc<Masters>, project_id: &str, slug: &str) -> bool {
+fn start_withheld(masters: &Arc<Masters>, project_id: &str) -> Option<Unplaced> {
     let gate = masters.spawn_gate(project_id, master_limit::now_unix());
-    let Some(detail) = withheld_detail(&gate) else {
-        return false;
-    };
-    say_unplaced(
-        masters,
-        project_id,
-        slug,
-        Unplaced::PaneUnstarted { detail },
-    );
-    true
+    withheld_detail(&gate).map(|detail| Unplaced::PaneUnstarted { detail })
+}
+
+/// The one line a failed placement try ends in, said on EVERY try (ISS-2283 c43). `say_unplaced`
+/// says a standing reason once per change, which is right for a project nobody tries to place and
+/// left sid-growth's tries silent after `pane declares forge` 164 times in 166. The registry still
+/// records the reason, for `master status` and what this box reports to core.
+fn placement_failed(
+    masters: &Arc<Masters>,
+    project_id: &str,
+    slug: &str,
+    why: Unplaced,
+) -> PaneState {
+    if why.is_error() {
+        tracing::error!("[master] {slug}: placement failed: {why}");
+    } else {
+        tracing::warn!("[master] {slug}: placement failed: {why}");
+    }
+    masters.note_unplaced(project_id, why);
+    PaneState::Absent
+}
+
+/// The start itself refused: counted, kept where `master status` reads it (`dir`), its minted
+/// capability taken back, and said.
+fn start_refused(
+    masters: &Arc<Masters>,
+    (project_id, slug, name): (&str, &str, &str),
+    tokens: Option<&session_tokens::SessionTokens>,
+    minted: (&master_api::MasterSession, &str),
+    detail: &str,
+    dir: std::result::Result<std::path::PathBuf, String>,
+) -> PaneState {
+    let detail = failed_start(masters, project_id, slug, name, detail, dir);
+    let why = unstarted(masters, project_id, tokens, minted, detail);
+    placement_failed(masters, project_id, slug, why)
 }
 
 /// Start or wake the master's background session, its brief composed for a
@@ -310,13 +323,8 @@ fn prepare_pane(
         &resolved.slug,
         runner_platform::config::config_dir().as_deref(),
     )
-    .map_err(|e| {
-        tracing::error!(
-            "[master] {}: could not install the forge-master skill into {}: {e} — not starting a master",
-            resolved.slug,
-            resolved.repo_path.display()
-        );
-        Unplaced::SkillMissing { detail: e }
+    .map_err(|e| Unplaced::SkillMissing {
+        detail: format!("{}: {e}", resolved.repo_path.display()),
     })?;
     install_hooks_logged(&resolved.repo_path, &resolved.slug);
     runner_workspace::trust::pre_trust_logged(&resolved.repo_path, &resolved.slug);
@@ -437,17 +445,16 @@ fn settle_mint(
     }
 }
 
-/// tmux did not start the pane: no pane holds the capability minted for it, so
-/// it is taken back rather than left in the map as proof of a pane that never
-/// started.
+/// The pane did not start: no pane holds the capability minted for it, so it is
+/// taken back rather than left in the map as proof of a pane that never
+/// started. A withdrawal that did not take is part of the try's one line.
 fn unstarted(
     masters: &Arc<Masters>,
     project_id: &str,
-    slug: &str,
     tokens: Option<&session_tokens::SessionTokens>,
     (session, token): (&master_api::MasterSession, &str),
     detail: String,
-) {
+) -> Unplaced {
     let withdrawn = withdraw_unplaced_mint(tokens, token);
     masters.note_unwithdrawn(
         project_id,
@@ -456,18 +463,14 @@ fn unstarted(
             .err()
             .map(|_| session.session_id.as_str()),
     );
-    if let Err(why) = withdrawn {
-        tracing::error!(
-            "[master] {slug}: the capability minted for {} could NOT be withdrawn: {why}",
+    let detail = match withdrawn {
+        Ok(()) => detail,
+        Err(why) => format!(
+            "{detail}; the capability minted for {} could NOT be withdrawn: {why}",
             session.session_id
-        );
-    }
-    say_unplaced(
-        masters,
-        project_id,
-        slug,
-        Unplaced::PaneUnstarted { detail },
-    );
+        ),
+    };
+    Unplaced::PaneUnstarted { detail }
 }
 
 /// A pane is up carrying this session's capability: the registry serves it,
@@ -647,3 +650,7 @@ mod placement_brief_tests {
         assert_eq!(quiet, "standing\n");
     }
 }
+
+#[cfg(test)]
+#[path = "place_tests.rs"]
+mod said_tests;

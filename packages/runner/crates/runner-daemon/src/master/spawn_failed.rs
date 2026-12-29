@@ -157,40 +157,38 @@ impl Masters {
     }
 }
 
-/// Record a failed start: kept where `master status` reads it, said at ERROR, and at the bound
-/// said once as an escalation. Returns what the sweep says is why no pane was placed.
+/// Record a failed start where `master status` reads it (`dir`), and answer the cause the try's
+/// one line names: kind, attempt, detail, and at the bound the escalation (ISS-2283 c43).
 pub(crate) fn failed_start(
     masters: &Arc<Masters>,
     project_id: &str,
     slug: &str,
     name: &str,
     detail: &str,
+    dir: Result<std::path::PathBuf, String>,
 ) -> String {
     let now = master_limit::now_unix();
     let f = masters.note_spawn_failed(project_id, slug, name, detail, now);
-    let dir = runner_platform::config::master_dir(slug).map_err(|e| e.to_string());
     keep_exit(
         slug,
         name,
         dir,
         &exit_record_at(name, f.attempts, f.exit(), now),
     );
-    tracing::error!(
-        "[master] {slug}: START FAILED {} of {SPAWN_ATTEMPTS_MAX} ({}): {detail}",
-        f.attempts,
-        f.kind
+    start_failure_cause(&f)
+}
+
+fn start_failure_cause(f: &SpawnFailure) -> String {
+    let cause = format!(
+        "start failed ({}, attempt {} of {SPAWN_ATTEMPTS_MAX}): {}",
+        f.kind, f.attempts, f.detail
     );
-    if f.stopped() {
-        tracing::error!(
-            "[master] ESCALATION {slug}: {name} could not be started on {} attempts in a row ({}), the first at unix {}; no further start is tried until this runner daemon is restarted. Last: {detail}",
-            f.attempts,
-            f.kind,
-            f.first_at
-        );
+    if !f.stopped() {
+        return cause;
     }
     format!(
-        "start failed ({}, attempt {}): {detail}",
-        f.kind, f.attempts
+        "{cause}; ESCALATION: {} could not be started on {} attempts in a row, the first at unix {}, and no further start is tried until this runner daemon is restarted",
+        f.name, f.attempts, f.first_at
     )
 }
 

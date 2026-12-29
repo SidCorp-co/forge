@@ -231,7 +231,8 @@ impl Started {
 
 /// Poll `read` until the roster lists `started` with a live process, or `within` passes: the
 /// failure names whether the session never appeared or appeared and ended, with the roster's
-/// own state for it, so a placement never ends without a cause (ISS-2259).
+/// own state for it, so a placement never ends without a cause (ISS-2259); the daemon's one line
+/// for the try says `placement failed:` in front of it (ISS-2283 c43).
 async fn await_live<F, Fut>(
     mut started: Started,
     within: Duration,
@@ -274,7 +275,7 @@ where
                 ),
                 (None, None) => format!("no session appeared in {}s", within.as_secs()),
             };
-            return Err(format!("[BG_SESSION_UNLISTED] placement failed: {why}"));
+            return Err(format!("[BG_SESSION_UNLISTED] {why}"));
         }
         tokio::time::sleep(step).await;
     }
@@ -293,6 +294,13 @@ pub fn started_from(said: &str, name: &str, resuming: bool) -> Result<Started, S
     let line = said
         .lines()
         .find_map(|l| l.trim().strip_prefix("backgrounded \u{b7} "));
+    if said.trim().is_empty() {
+        return Err(format!(
+            "[BG_SESSION_UNSTARTED] `claude --bg{}` for {name} exited 0 and printed nothing, so \
+             no session was started",
+            if resuming { " --resume" } else { "" }
+        ));
+    }
     let Some(line) = line else {
         return Err(format!(
             "[BG_SESSION_UNSTARTED] `claude --bg{}` for {name} did not say it backgrounded a \
@@ -527,11 +535,11 @@ pub(crate) async fn output(mut cmd: tokio::process::Command, verb: &str) -> Resu
         String::from_utf8_lossy(&out.stdout)
     );
     if !out.status.success() {
-        return Err(format!(
-            "`claude {verb}` exited {}: {}",
-            out.status,
-            said.trim()
-        ));
+        return Err(match said.trim() {
+            // the cause a start that fails silently can name is that it was silent (ISS-2283 c43)
+            "" => format!("`claude {verb}` exited {} and printed nothing", out.status),
+            said => format!("`claude {verb}` exited {}: {said}", out.status),
+        });
     }
     Ok(said)
 }
@@ -661,7 +669,7 @@ mod tests {
         })
         .await
         .unwrap_err();
-        assert!(err.contains("placement failed:"), "{err}");
+        assert!(err.starts_with("[BG_SESSION_UNLISTED] "), "{err}");
         assert!(err.contains("no process running it"), "{err}");
     }
 
@@ -672,9 +680,27 @@ mod tests {
         })
         .await
         .unwrap_err();
+        assert_eq!(err, "[BG_SESSION_UNLISTED] no session appeared in 0s");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_start_that_fails_printing_nothing_says_it_printed_nothing() {
+        let mut silent = tokio::process::Command::new("sh");
+        silent.args(["-c", "exit 1"]);
+        let err = output(silent, "--bg").await.unwrap_err();
+        assert_eq!(
+            err,
+            "`claude --bg` exited exit status: 1 and printed nothing"
+        );
+        let mut said = tokio::process::Command::new("sh");
+        said.args(["-c", "echo nope >&2; exit 1"]);
+        let err = output(said, "--bg").await.unwrap_err();
+        assert_eq!(err, "`claude --bg` exited exit status: 1: nope");
+        let e = started_from("", "forge-master-p", false).unwrap_err();
         assert!(
-            err.contains("placement failed: no session appeared in 0s"),
-            "{err}"
+            e.starts_with("[BG_SESSION_UNSTARTED]") && e.contains("printed nothing"),
+            "{e}"
         );
     }
 
