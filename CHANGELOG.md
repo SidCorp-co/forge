@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1182] - 2026-12-29
+
+Releases, renamed projects and room posts hold up better, and run secrets stay masked
+
+### Fixed
+
+- **A release cut that leaves out an issue landed beneath its newest landing is refused at once.** It names each left-out issue, its landing and the roster carrying them, instead of aborting after the release commit is pushed.
+- **A renamed project keeps its checkout on every runner box.** Credentials are keyed by project id; the next sweep moves bindings to the new slug and names a gone checkout; a master is told why a credential is missing.
+- **How verdicts count is read for builders' verdicts alone.** A judged verdict counts as it stands, so the standings, owed, Needs you and home reads no longer load one row per verdict to learn it (ISS-2304).
+- **A master's picture flag names the exact calls.** The draft check and post answer spell out how to shoot a screen or table in a Forge Box and attach it; the day measure counts pictures owed and carried (ISS-2318).
+- **A resident master pane that ends now records why.** An idle limit, its own end, an error, or a kill with who and why, read from its transcript and Claude Code's daemon log when `claude logs` fails (ISS-2284).
+- **A red already on the base no longer holds a release close.** An issue's own test reads its merge check net of the files that report classified base-red or flaky; a branch-red or unclassified red still holds, naming the file.
+
 ## [0.4.0-dev.1179] - 2026-12-29
 
 Masters stay asleep when nothing needs them, and can create a project's first deploy app

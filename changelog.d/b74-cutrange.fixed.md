@@ -1,1 +1,0 @@
-**A release cut that leaves out an issue landed beneath its newest landing is refused at once.** It names each left-out issue, its landing and the roster carrying them, instead of aborting after the release commit is pushed.

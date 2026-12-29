@@ -1,1 +1,0 @@
-**A master's picture flag names the exact calls.** The draft check and post answer spell out how to shoot a screen or table in a Forge Box and attach it; the day measure counts pictures owed and carried (ISS-2318).
