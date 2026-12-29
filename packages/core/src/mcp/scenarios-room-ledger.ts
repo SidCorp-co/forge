@@ -1,5 +1,4 @@
-// The scenarios of the doors a master keeps its room ledger with, posting nothing (`support/master-ledger-cards.ts`):
-// each the record that asked for the door, read as a master reads the card.
+// The room-ledger doors' scenarios (`support/master-ledger-cards.ts`), each the record that asked for the door.
 
 import type { CardScenario } from '../lessons/index.js';
 
