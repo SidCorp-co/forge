@@ -55,6 +55,7 @@ import {
   variableById,
 } from './variables-store.js';
 import { withValueDoors } from './variables-value-doors.js';
+import { callerWrites } from './variables-writes.js';
 
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
@@ -237,6 +238,11 @@ export async function readVariables(projectId: string, userId: string) {
     shown.map((r) => r.secretName),
   );
   const proposals = await listProposals(projectId);
+  const environments = await declaredEnvironments(projectId);
+  const { writes, says } = await callerWrites(
+    caller,
+    environments.map((e) => e.name),
+  );
   return {
     variables: [
       ...(await withValueDoors(projectId, [
@@ -246,10 +252,11 @@ export async function readVariables(projectId: string, userId: string) {
         ...(await sharedSecretViews(projectId)),
       ])),
     ],
-    environments: await declaredEnvironments(projectId),
+    environments,
     canManage: holds(caller.access, ENV_MANAGE),
+    writes,
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `a sensitive value (type secret or file, and every project secret, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret or file value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, type, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
+    says: `${says} \`writes\` is what you may write, per environment; \`canManage\` answers ${ENV_MANAGE} alone, never whether you can store a secret. A sensitive value (type secret or file, and every project secret, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret or file value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, type, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
   };
 }
 

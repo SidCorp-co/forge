@@ -1,0 +1,89 @@
+// What the caller of the variables list may write, per environment and through which door (ISS-2374):
+// `canManage` answers env.manage alone, and a master that may store a secret read it as "cannot store".
+// The answer follows `variables-service.ts:requireWriter` case by case, so the list and the write agree.
+
+import { ENV_MANAGE } from '@forge/contracts/variables';
+import { actsAsMaster, holds, masterActRefusal } from '../permissions/index.js';
+import { readGateProfile } from './gates.js';
+import { tierDecisionOf } from './tiers.js';
+import type { Caller } from './variables-service.js';
+
+type Reach = 'write' | 'propose' | 'none';
+
+export interface CallerWrites {
+  as: 'env.manage' | 'master' | null;
+  door: string;
+  environments: { environment: string | null; secret: Reach; plain: Reach }[];
+  lacks: { permission: typeof ENV_MANAGE; detail: string } | null;
+}
+
+const listed = (names: readonly (string | null)[]) =>
+  names.map((n) => (n === null ? 'every environment' : `\`${n}\``)).join(', ');
+
+/** The caller's writes, and the one sentence that says them, built from the same fields. */
+export async function callerWrites(
+  caller: Caller,
+  declared: readonly string[],
+): Promise<{ writes: CallerWrites; says: string }> {
+  const projectId = caller.access.projectId;
+  const door = `POST /api/projects/${projectId}/variables`;
+  const proposals = `POST /api/projects/${projectId}/variables/proposals`;
+  const scopes = [...declared, null];
+  if (holds(caller.access, ENV_MANAGE)) {
+    const environments = scopes.map((environment) => ({
+      environment,
+      secret: 'write' as const,
+      plain: 'write' as const,
+    }));
+    return {
+      writes: { as: 'env.manage', door, environments, lacks: null },
+      says: `You hold ${ENV_MANAGE}: you write any value, secret, file or plain, on ${listed(scopes)} at ${door}.`,
+    };
+  }
+  const profile = await readGateProfile(projectId);
+  const ask = { agency: caller.agency, profile } as const;
+  if (caller.agency === 'agent' && actsAsMaster(caller.access, ask)) {
+    const environments = await Promise.all(
+      scopes.map(async (environment) => {
+        const { reach } = await tierDecisionOf(
+          projectId,
+          { kind: 'environment', name: environment },
+          'configure',
+        );
+        const plain: Reach =
+          reach === 'allow' ? 'write' : reach === 'approval' ? 'propose' : 'none';
+        return { environment, secret: 'write' as const, plain };
+      }),
+    );
+    const byPlain = (r: Reach) =>
+      environments.filter((e) => e.plain === r).map((e) => e.environment);
+    const plainSaid = [
+      byPlain('write').length > 0 ? `write on ${listed(byPlain('write'))}` : '',
+      byPlain('propose').length > 0
+        ? `propose at ${proposals} on ${listed(byPlain('propose'))}`
+        : '',
+      byPlain('none').length > 0 ? `may not change on ${listed(byPlain('none'))}` : '',
+    ].filter(Boolean);
+    return {
+      writes: { as: 'master', door, environments, lacks: null },
+      says: `You are this project's master outside strict: you write a secret or file value on ${listed(scopes)} at ${door}, naming the issue that needs it, with no grant to ask for; a plain value you ${plainSaid.join('; ')}.`,
+    };
+  }
+  const plain: Reach = holds(caller.access, 'project.write') ? 'propose' : 'none';
+  const refusal = masterActRefusal(
+    caller.access,
+    ENV_MANAGE,
+    ask,
+    'writing a secret or file value',
+  );
+  const detail = `${refusal?.detail ?? `writing a secret or file value needs ${ENV_MANAGE}.`} A project admin grants it on your membership.`;
+  return {
+    writes: {
+      as: null,
+      door,
+      environments: scopes.map((environment) => ({ environment, secret: 'none', plain })),
+      lacks: { permission: ENV_MANAGE, detail },
+    },
+    says: `You cannot write a secret or file value here: ${detail}${plain === 'propose' ? ` A plain change you propose at ${proposals}.` : ''}`,
+  };
+}

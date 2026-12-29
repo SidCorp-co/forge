@@ -303,3 +303,61 @@ describe('the proposal path and the owner opt-in for sensitive values are retire
     expect(JSON.stringify(res.body)).toContain('variables');
   });
 });
+
+// ISS-2374: canManage answers env.manage alone, so a master that may store a secret read it as "cannot store".
+type Writes = {
+  as: 'env.manage' | 'master' | null;
+  door: string;
+  environments: { environment: string | null; secret: string; plain: string }[];
+  lacks: { permission: string; detail: string } | null;
+};
+type Listed = { canManage: boolean; writes: Writes; says: string };
+
+const listAs = (token: string) => ok<Listed>(api(token, 'GET', base()));
+const secretOn = (w: Writes, env: string | null) =>
+  w.environments.find((e) => e.environment === env)?.secret;
+
+describe('the list tells its caller what it can write, through which door (ISS-2374)', () => {
+  it('c1: the project master outside strict reads that it stores a secret on every declared environment, and the route takes it', async () => {
+    const master = await masterOf(world.projectId);
+    const listed = await listAs(master.token);
+    expect(listed.canManage).toBe(false);
+    expect(listed.writes).toMatchObject({ as: 'master', lacks: null, door: `POST ${base()}` });
+    for (const env of ['stg', 'production', 'dev', 'sandbox', 'live', null]) {
+      expect(secretOn(listed.writes, env), String(env)).toBe('write');
+    }
+    expect(listed.says).toContain('you write a secret or file value');
+    const created = await add(master.token, { ...planted, key: 'TEST_SELLER_PASSWORD' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+  });
+
+  it('c1: a holder of env.manage reads every value writable', async () => {
+    const listed = await listAs(world.agent);
+    expect(listed.writes.as).toBe('env.manage');
+    expect(
+      listed.writes.environments.every((e) => e.secret === 'write' && e.plain === 'write'),
+    ).toBe(true);
+  });
+
+  it('c2: a member reads it cannot store a secret, naming env.manage and who grants it, and the write is refused alike', async () => {
+    const listed = await listAs(world.member);
+    expect(listed.writes.as).toBe(null);
+    expect(listed.writes.environments.every((e) => e.secret === 'none')).toBe(true);
+    expect(listed.writes.lacks?.permission).toBe('env.manage');
+    expect(listed.writes.lacks?.detail).toMatch(/a project admin grants it/i);
+    expect(listed.says).toContain('You cannot write a secret or file value here');
+    expect((await add(world.member, planted)).status).toBe(403);
+  });
+
+  it('c2: the master of a strict project reads it cannot, naming strict, and the write is refused alike', async () => {
+    const master = await masterOf(world.projectId);
+    const { listed, write } = await underStrict(world.projectId, world.ownerId, async () => ({
+      listed: await listAs(master.token),
+      write: await add(master.token, planted),
+    }));
+    expect(listed.writes.as).toBe(null);
+    expect(listed.writes.environments.every((e) => e.secret === 'none')).toBe(true);
+    expect(listed.writes.lacks?.detail).toContain('strict');
+    expect(write.status).toBe(403);
+  });
+});
