@@ -1,14 +1,5 @@
 /**
- * ISS-2363 (FB-1776), against real Postgres under `BAAI/bge-m3`: a memory write with a new sourceRef
- * and no `updates` landed on a different subject at a cosine of 0.75 and replaced its text, so two
- * related-but-distinct facts became one overwrite. A write replaces another entry only where `updates`
- * names it or its text is near-identical; a near entry of another subject is a warning beside a new
- * entry. A dry run answers where a write would land without writing, and the replaced text is read on
- * the entry itself.
- *
- * The vectors are built by hand so every cosine is exact: the field pair at 0.76, a near-identical
- * rewrite at 0.97, a query matching both distinct entries at 0.85.
- *
+ * ISS-2363 under bge-m3: a write under a new ref replaces another entry only on near-identical text or `updates`.
  * @direct-test-of packages/core/src/memory/write-service.ts
  * @direct-test-of packages/core/src/memory/one-per-subject.ts
  * @direct-test-of packages/core/src/memory/get-service.ts
@@ -50,7 +41,6 @@ const RELAY_AGAIN = 'A release by hand goes through the relay box and never a di
 const QUERY = 'how releases and brands are done from the box';
 const LEGACY = 'A brand is created from the runner with its checkout credential';
 
-/** `n` unit vectors in the first dims of a `dim`-wide column whose pairwise cosines are `gram`. */
 function vectorsOf(gram: number[][], dim: number): number[][] {
   const n = gram.length;
   const l = gram.map(() => new Array<number>(n).fill(0));
@@ -71,7 +61,6 @@ beforeAll(async () => {
   const [{ dim } = { dim: 1536 }] = (await db.execute(
     sql`SELECT atttypmod AS dim FROM pg_attribute WHERE attrelid = 'memories'::regclass AND attname = 'embedding'`,
   )) as unknown as { dim: number }[];
-  // order: RELAY, BRAND, QUERY, RELAY_AGAIN, LEGACY
   const [relay, brand, query, again, legacy] = vectorsOf(
     [
       [1, 0.76, 0.85, 0.97, 0.75],
@@ -108,7 +97,12 @@ describe('ISS-2363: a near entry of another subject is a warning, never a replac
   let brandId = '';
 
   it('c2: a dry run answers that a near entry of another subject would get a new entry beside it, and writes nothing', async () => {
-    const first = await write({ source: 'note', sourceRef: 'release-by-hand-via-relay', textContent: RELAY, ...CURATED });
+    const first = await write({
+      source: 'note',
+      sourceRef: 'release-by-hand-via-relay',
+      textContent: RELAY,
+      ...CURATED,
+    });
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     relayId = first.body.id as string;
 
@@ -204,7 +198,6 @@ describe('ISS-2363: a near entry of another subject is a warning, never a replac
     expect(both.hits.map((h) => h.id).sort()).toEqual([brandId, relayId].sort());
     expect(both.hits.every((h) => !(h as { duplicates?: string[] }).duplicates)).toBe(true);
 
-    // a second entry holding the brand text near-identically, as written before a write joined them
     const [legacy] = (await db.execute(sql`
       INSERT INTO memories (project_id, source, source_ref, text_content, metadata, embedding, embedded_at, created_at, updated_at)
       VALUES (${w.projectId}, 'note', 'create-brand-legacy', ${LEGACY}, '{}'::jsonb, ${legacyVector}::vector, now(),

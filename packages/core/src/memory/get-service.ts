@@ -120,10 +120,8 @@ const refuse = refuser<MemoryRefusalCode>('MEMORY_REFUSED');
  *
  * Does NOT check authorization — callers MUST verify project membership before invoking.
  */
-/** One entry, with the bodies later writes replaced, newest first (ISS-2363). */
 interface MemoryRowWithRevisions extends MemoryRow {
   revisions: { id: string; text: string; replacedAt: Date }[];
-  /** How many revisions the entry has in all; `revisions` shows the newest `MEMORY_REVISIONS_SHOWN`. */
   revisionCount: number;
 }
 

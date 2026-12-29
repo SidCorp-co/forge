@@ -37,7 +37,6 @@ export const writeMemoryInputSchema = z
     metadata: z.record(z.string(), z.unknown()).optional(),
     /** The entry this write updates, by its id or its sourceRef (REQ-89 BC-1, BC-2). */
     updates: z.string().trim().min(1).max(512).optional(),
-    /** Answer where the write would land, refusals and warnings included, and write nothing (ISS-2363). */
     dryRun: z.boolean().optional(),
   })
   .extend(memoryCurationInputSchema.shape);
@@ -117,7 +116,7 @@ export interface MemoryReplaced {
 /**
  * Said on a write that landed on the entry already holding its subject rather than on the ref it
  * named (REQ-89 BC-2): the entry `updates` named, or the live entry of the same source whose text is
- * near-identical (`score`, cosine, over `memoryIdentical`). Its old text is kept as a revision (`replaced`).
+ * near-identical (`score`, cosine). Its old text is kept as a revision (`replaced`).
  */
 export interface MemoryLandedOn {
   id: string;
@@ -126,10 +125,6 @@ export interface MemoryLandedOn {
   reason: string;
 }
 
-/**
- * What a dry run answers (ISS-2363): whether the write would add a `new` entry or `replace` one, the
- * entry it would replace, and the warnings the write would carry; nothing is written.
- */
 export interface MemoryDryRunResult {
   dryRun: true;
   lands: 'new' | 'replace';
@@ -214,12 +209,10 @@ async function holdsRef(input: WriteMemoryInput): Promise<boolean> {
 }
 
 /**
- * Where a curated write lands (REQ-89 BC-2, ISS-2363): on the entry `updates` names; on its own ref
- * where the project holds it; else on the live entry of the same source holding near-identical text,
- * so a save of a held text updates that entry instead of adding a second. An entry that only reads
- * close (over `memory`, under `memoryIdentical`) may be another subject a model cannot tell apart, so
- * the write is a new entry and the near one is answered as a warning (`near`). The text's vector,
- * where it was embedded, is handed on so the write embeds it once.
+ * Where a curated write lands (REQ-89 BC-2): on the entry `updates` names; on its own ref where the
+ * project holds it; else on the live entry of the same source holding near-identical text. One that
+ * only reads close is another subject a cosine cannot tell apart (ISS-2363): a new entry, warned
+ * `near`. The text's vector, where it was embedded, is handed on so the write embeds it once.
  */
 async function landingOfCuratedWrite(input: WriteMemoryInput): Promise<{
   input: WriteMemoryInput;

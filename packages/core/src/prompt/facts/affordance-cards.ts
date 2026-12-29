@@ -45,7 +45,6 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     ],
     practice: [
       'Search first and update the entry already held, rather than writing a second one beside it.',
-      // ISS-2363: a write landed on a different subject at 0.75 and replaced it
       'Only near-identical text or `updates` replaces an entry; one that only reads close is written beside, warned NEAR_ENTRY.',
       '`dryRun: true` answers `lands` (new or replace) and `entry` and writes nothing; `GET /api/memory/<id>` shows replaced text in `revisions`.',
     ],
