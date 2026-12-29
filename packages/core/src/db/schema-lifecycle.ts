@@ -23,6 +23,7 @@ export const kernelTransitions = pgTable(
     /** The version of the machine that judged the move (`StatusMachine.version`); null on a row
      *  recorded before machines were versioned. */
     machineVersion: integer('machine_version'),
+    /** Free text of any length; never indexed, as a btree refuses an entry past about 2.7 KB (ISS-2348). */
     reason: text('reason'),
     actorType: text('actor_type', { enum: kernelTransitionActorTypes }).notNull(),
     actorAgency: text('actor_agency', { enum: actorAgencies }).notNull(),
@@ -45,7 +46,6 @@ export const kernelTransitions = pgTable(
   (t) => ({
     entityIdx: index('kernel_transitions_entity_idx').on(t.entity, t.entityId),
     createdAtIdx: index('kernel_transitions_created_at_idx').on(t.createdAt),
-    reasonIdx: index('kernel_transitions_reason_idx').on(t.reason),
     /** An issue's newest move into `closed`, which a release roster asks of each closed issue (0635, ISS-1070 r10). */
     issueClosedIdx: index('kernel_transitions_issue_closed_idx')
       .on(t.entityId, t.createdAt.desc(), t.id.desc())

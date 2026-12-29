@@ -12,7 +12,7 @@ import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { refuseLostReleaseClaim } from './claim-conflicts.js';
-import { FENCE_LOST, reasonOf, refusalCodeOf, type UnclosedIssue } from './refuse.js';
+import { FENCE_LOST, type UnclosedIssue, unclosedOf } from './refuse.js';
 
 export interface ClaimedRow {
   id: string;
@@ -76,7 +76,7 @@ export async function closeRoster(
         closed.push(issue.id);
       } else {
         logger.warn({ err, issueId: issue.id, runId }, 'release-batch: failed to close issue');
-        failed.push({ id: issue.id, reason: reasonOf(err), code: refusalCodeOf(err) });
+        failed.push(unclosedOf(issue.id, err));
       }
     }
   }

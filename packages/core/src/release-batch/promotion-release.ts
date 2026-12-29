@@ -326,7 +326,7 @@ export async function recordPromotionRelease(
   const { closed, failed } = await closeRecorded(issuesOf, {
     projectId,
     userId,
-    account,
+    version: run.version,
     note,
     runId: run.id,
   });

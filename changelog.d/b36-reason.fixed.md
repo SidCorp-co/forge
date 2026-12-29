@@ -1,0 +1,1 @@
+**A status change with a long reason is recorded.** A reason over about 2.7 KB no longer fails the move, and a release record closes each issue with a short reason naming its version, its account kept on the issue. A close the database refuses is named `RELEASE_CLOSE_WRITE_FAILED` with one line of why, never the query (ISS-2348).

@@ -33,7 +33,7 @@ import { carryNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { askProviderLiveGate, type GateOffRecord } from './provider-live.js';
 import { refuseRecordNoCriteria } from './record-no-criteria.js';
-import { reasonOf, refusalCodeOf, type UnclosedIssue } from './refuse.js';
+import { type UnclosedIssue, unclosedOf } from './refuse.js';
 import { admitSiteRecord, type SiteRecord } from './release-sites.js';
 import { oweReleaseTag } from './release-tag.js';
 import { holdResidue, markRefused, markResidue } from './residue.js';
@@ -120,6 +120,11 @@ function issueNote(args: {
   return `Released as ${args.version}${sha}, recorded by the agent that performed it.\n\n${args.account}${handle}`;
 }
 
+/** The close's own reason: the release it shipped in. The account is the notice's and the ledger's (ISS-2348). */
+export function recordedCloseReason(version: string): string {
+  return `Released as ${version}, recorded by the agent that performed it; its account is on the issue's notice.`;
+}
+
 /**
  * Each recorded issue told how it shipped, then closed; one that will not close is named. One already
  * `closed` (met in scope, no shipped release holding it, `waitingForReleaseSql`) is told and carried
@@ -130,12 +135,12 @@ export async function closeRecorded(
   ctx: {
     projectId: string;
     userId: string;
-    account: string;
+    version: string;
     note: string;
     runId: string;
   },
 ): Promise<{ closed: string[]; failed: UnclosedIssue[] }> {
-  const { projectId, userId, account, note, runId } = ctx;
+  const { projectId, userId, version, note, runId } = ctx;
   const closed: string[] = [];
   const failed: UnclosedIssue[] = [];
   await recordRoster(runId, roster);
@@ -161,7 +166,7 @@ export async function closeRecorded(
         { id: issue.id, projectId, status: RELEASE_GATE_STATUS, reopenCount: 0 },
         'closed',
         await accountActor(userId),
-        { reason: account },
+        { reason: recordedCloseReason(version) },
       );
       closed.push(issue.id);
     } catch (err) {
@@ -169,7 +174,7 @@ export async function closeRecorded(
         closed.push(issue.id);
       } else {
         logger.warn({ err, issueId: issue.id, runId }, 'release-record: could not close');
-        failed.push({ id: issue.id, reason: reasonOf(err), code: refusalCodeOf(err) });
+        failed.push(unclosedOf(issue.id, err));
       }
     }
   }
@@ -262,7 +267,7 @@ export async function recordPerformedRelease(
   const { closed, failed } = await closeRecorded(roster, {
     projectId,
     userId,
-    account,
+    version,
     note,
     runId: run.id,
   });

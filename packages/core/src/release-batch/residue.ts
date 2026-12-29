@@ -14,7 +14,7 @@ import { accountActor } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { writeReleaseHolds } from './hold.js';
 import type { RECORDED_VERIFICATION, RecordedIssue } from './recorded.js';
-import { reasonOf, refusalCodeOf, refuseRelease, type UnclosedIssue } from './refuse.js';
+import { refuseRelease, type UnclosedIssue, unclosedOf } from './refuse.js';
 import { readShippedInRow, type ShippingRelease, shipInto } from './shipped-in.js';
 import { openQuestionIdsOf, unclosedHold } from './unclosed-hold.js';
 
@@ -190,7 +190,7 @@ export async function closeResidue(
       });
       closed.push(row.id);
     } catch (err) {
-      failed.push({ id: row.id, reason: reasonOf(err), code: refusalCodeOf(err) });
+      failed.push(unclosedOf(row.id, err));
     }
   }
   await holdResidue(release.runId, release.version, failed);

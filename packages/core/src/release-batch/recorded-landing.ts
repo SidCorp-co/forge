@@ -211,7 +211,7 @@ export async function recordLanding(
   const { closed, failed } = await closeRecorded(roster, {
     projectId,
     userId,
-    account,
+    version,
     note,
     runId: run.id,
   });

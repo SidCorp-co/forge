@@ -5580,6 +5580,13 @@
       "when": 1860451200000,
       "tag": "0896_the_room_reply_guide_teaches_how_a_master_attaches_a_picture",
       "breakpoints": true
+    },
+    {
+      "idx": 884,
+      "version": "7",
+      "when": 1860537600000,
+      "tag": "0897_a_transition_reason_of_any_length_is_recorded",
+      "breakpoints": true
     }
   ]
 }
