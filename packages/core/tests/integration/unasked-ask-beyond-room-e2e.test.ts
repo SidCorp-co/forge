@@ -1,0 +1,128 @@
+/**
+ * ISS-2282 c51 (FB-1721): an ask another seat made (another project's agent, or a person by direct
+ * message) and a case message records reads as asked once the issue's decision cites that message as
+ * `case <id> message <n>`, but only where the message exists in a case the issue's project has a seat
+ * in. Planted with sid-sso ISS-41, whose decision cited case 853a8d5a message 3 and still alarmed.
+ *
+ * @direct-test-of packages/core/src/issues/unasked-person-wait.ts
+ * @direct-test-of packages/core/src/issues/case-ask-cited.ts
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { unaskedPersonWaitsOf } from '../../src/issues/unasked-person-wait.js';
+import { api, userToken } from '../helpers/api.js';
+import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
+import { createTestIssue, createTestProject, createTestUser } from '../helpers/factories.js';
+
+let home = '';
+let seated = '';
+let bystander = '';
+let caseId = '';
+const token = {} as Record<'home' | 'seated' | 'bystander', string>;
+const owners = {} as Record<'seated' | 'bystander', string>;
+let seq = 400;
+
+const later = () => new Date(Date.now() + 13 * 3_600_000);
+const listed = async (projectId: string, issueId: string) =>
+  (await unaskedPersonWaitsOf(projectId, later())).filter((u) => u.issueId === issueId);
+const decide = async (who: 'seated' | 'bystander', issueId: string, why: string) => {
+  const r = await api(token[who], 'POST', `/api/issues/${issueId}/events`, {
+    kind: 'decision',
+    contract: 1,
+    fields: [
+      { key: 'decision', value: 'hold until the owner answers' },
+      { key: 'why', value: why },
+    ],
+  });
+  expect(r.status, JSON.stringify(r.body)).toBe(201);
+};
+const issueOf = async (who: 'seated' | 'bystander') =>
+  (
+    await createTestIssue(who === 'seated' ? seated : bystander, owners[who], seq++, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    })
+  ).id;
+
+beforeAll(async () => {
+  testEnv();
+  await import('../../src/index.js');
+  await startQueue();
+  const homeOwner = await createTestUser({ verified: true });
+  const seatedOwner = await createTestUser({ verified: true });
+  const otherOwner = await createTestUser({ verified: true });
+  home = (await createTestProject(homeOwner.id)).id;
+  seated = (await createTestProject(seatedOwner.id)).id;
+  bystander = (await createTestProject(otherOwner.id)).id;
+  owners.seated = seatedOwner.id;
+  owners.bystander = otherOwner.id;
+  token.home = await userToken(homeOwner.id);
+  token.seated = await userToken(seatedOwner.id);
+  token.bystander = await userToken(otherOwner.id);
+  const opened = await api(token.home, 'POST', `/api/projects/${home}/cases`, {
+    title: 'the owner’s sign-in for the shared login',
+    as: 'master',
+    message: 'Can your owner confirm the sign-in works on his account?',
+    seats: [{ role: 'peer_master', projectId: seated }],
+  });
+  expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+  caseId = (opened.body as Doc).id as string;
+  for (const body of [
+    'I will ask him.',
+    'Asked the owner by direct message on 2026-12-28; waiting on his reply.',
+  ]) {
+    const said = await api(token.home, 'POST', `/api/cases/${caseId}/messages`, {
+      as: 'master',
+      body,
+    });
+    expect(said.status, JSON.stringify(said.body)).toBe(200);
+  }
+}, 120_000);
+
+afterAll(closeWorld);
+
+describe('c51: a decision citing the case message that records the ask', () => {
+  it('reads as asked by the case’s short id and message number, and by its full id', async () => {
+    const short = await issueOf('seated');
+    await decide(
+      'seated',
+      short,
+      `the owner was asked by direct message, case ${caseId.slice(0, 8)} message 3`,
+    );
+    // red before: only a chat message id counted, so this alarmed the owner at 12 hours
+    expect(await listed(seated, short)).toEqual([]);
+    const full = await issueOf('seated');
+    await decide(
+      'seated',
+      full,
+      `asked by roto, recorded in case ${caseId}, message #3; no answer yet`,
+    );
+    expect(await listed(seated, full)).toEqual([]);
+  });
+
+  it('still alarms on a message the case does not hold, an unknown case, or words alone', async () => {
+    for (const why of [
+      `the owner was asked, case ${caseId.slice(0, 8)} message 9`,
+      'the owner was asked, case 0badc0de message 3',
+      'the owner was already asked by direct message by roto; waiting on him',
+    ]) {
+      const id = await issueOf('seated');
+      await decide('seated', id, why);
+      expect(await listed(seated, id), why).toMatchObject([{ stage: 'owner', who: 'the owner' }]);
+    }
+  });
+
+  it('still alarms where the issue’s project has no seat in the cited case', async () => {
+    const id = await issueOf('bystander');
+    await decide('bystander', id, `the owner was asked, case ${caseId.slice(0, 8)} message 3`);
+    expect(await listed(bystander, id)).toMatchObject([{ stage: 'owner' }]);
+  });
+
+  it('a later decision that no longer cites the ask is read on its own words', async () => {
+    const id = await issueOf('seated');
+    await decide('seated', id, `the owner was asked, case ${caseId.slice(0, 8)} message 3`);
+    expect(await listed(seated, id)).toEqual([]);
+    await decide('seated', id, 'still held for the owner to approve the sign-in');
+    expect(await listed(seated, id)).toMatchObject([{ stage: 'owner' }]);
+  });
+});

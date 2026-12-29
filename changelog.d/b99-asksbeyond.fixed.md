@@ -1,0 +1,1 @@
+- An issue whose person was asked elsewhere reads as asked once its decision cites the case message that records the ask (`case <id> message <n>`), in a case its project has a seat in (ISS-2282).

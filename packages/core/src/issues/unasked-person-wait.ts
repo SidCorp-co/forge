@@ -5,6 +5,7 @@ import { agentQuestions } from '../db/schema-questions.js';
 import { citedChatIds } from '../lib/chat-ids.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
+import { citedCaseMessages, citesHeldCaseAsk } from './case-ask-cited.js';
 import { activeIssuePrefix } from './issue-prefix-read.js';
 import { personNamedBy } from './park-owed.js';
 import { projectPeopleOf } from './project-people.js';
@@ -70,10 +71,12 @@ export function unaskedWaitOf(input: {
   now: Date;
   /** When the row entered its status: the hours it reports are read from here, the stage from the decision. */
   statusSince?: Date;
+  /** The decision cites a case message held in a case of the row's project (c51). */
+  caseAskCited?: boolean;
 }): { who: string; hours: number; stage: 'master' | 'owner' } | null {
   const { latest, questions, people, now } = input;
   const words = wordsOf(latest);
-  if (citesAnAsk(words)) return null;
+  if (input.caseAskCited || citesAnAsk(words)) return null;
   if (
     !namesWhatItWaitsOn({ condition: null, decision: latest.decision, why: words.trim() }, people)
   ) {
@@ -149,8 +152,11 @@ export async function unaskedPersonWaitsOf(
       people.set(r.project_id, await projectPeopleOf(r.project_id));
       prefixes.set(r.project_id, await activeIssuePrefix(r.project_id));
     }
+    const words = wordsOf(d);
     const alarm = unaskedWaitOf({
       latest: d,
+      caseAskCited:
+        citedCaseMessages(words).length > 0 && (await citesHeldCaseAsk(r.project_id, words)),
       questions: asked.filter((q) => q.issueId === r.id),
       people: people.get(r.project_id) ?? [],
       now,

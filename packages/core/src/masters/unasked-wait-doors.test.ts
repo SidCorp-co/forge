@@ -15,6 +15,7 @@ const { owedBlockerOf } = await import('../questions/owed.js');
 const { checkAnswer } = await import('../questions/write.js');
 const { unaskedWaitOf } = await import('../issues/unasked-person-wait.js');
 const { unaskedWaitLine } = await import('./owed-stale.js');
+const { citedCaseMessages } = await import('../issues/case-ask-cited.js');
 
 const since = new Date('2026-12-28T10:20:00Z');
 const now = new Date('2026-12-28T12:23:00Z');
@@ -99,6 +100,23 @@ describe('the unasked-wait line gives only asks Forge takes, on each gate profil
       ).toBeNull();
     },
   );
+
+  it('the case-message ask it shows is a decision whose citation the rule reads (ISS-2282 c51)', () => {
+    const line = lineFor('standard');
+    const marker = "api issues/<id>/events -X POST -d '";
+    const second = line.indexOf(marker, line.indexOf(marker) + 1);
+    expect(second, 'a second recorded-ask form').toBeGreaterThan(0);
+    const raw = line.slice(second + marker.length);
+    const CASE = '853a8d5a-1b2c-4d3e-8f40-5a6b7c8d9e0f';
+    const decision = JSON.parse(
+      raw.slice(0, raw.indexOf("'")).replaceAll('<case id>', CASE).replaceAll('<n>', '3'),
+    ) as { kind: string; fields: { key: string; value: string }[] };
+    expect(decision.kind).toBe('decision');
+    for (const f of decision.fields)
+      expect(DECISION_RECORD_FIELDS as readonly string[]).toContain(f.key);
+    const why = decision.fields.find((f) => f.key === 'why')?.value ?? '';
+    expect(citedCaseMessages(why)).toEqual([{ caseRef: CASE, seq: 3 }]);
+  });
 
   it('on a strict project the serious question it shows passes the option and owing checks', async () => {
     profile.now = 'strict';
