@@ -159,7 +159,6 @@ export interface Owed {
   idle?: IdleOwed[];
   /** Incidents of the rooms this master voices: said, never counted (REQ-138). */
   roomIncidents?: RoomIncidentOwed[];
-  /** Bound rooms it voices that nothing has proven yet, each with the step that proves it (ISS-2373): said, never counted. */
   unprovenRooms?: UnprovenRoomOwed[];
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];

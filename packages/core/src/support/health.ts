@@ -220,7 +220,6 @@ export async function roomHealth(
         'MASTER_WAIT',
         `${wait.n} message(s) placed for a master have waited over ${MASTER_WAIT_MINUTES} min with no answer (the oldest ${wait.oldestMin} min); the master's owed list holds them`,
       );
-    // bound and never shown to reach the project: unproven, not working (ISS-2373)
     if (!(await proofOf(room))) add('ROOM_UNPROVEN', unprovenStep(name ?? room.rid));
     return { health: done(causes), name };
   }

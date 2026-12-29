@@ -61,10 +61,9 @@ export async function takeRoomProbe(input: {
   await db.update(supportActions).set({ output: heard }).where(eq(supportActions.id, row.id));
 }
 
-/** How a room was proven (ISS-2373): the bot's own test line, or the first member message routed into it. */
 export type RoomProof = { by: 'round_trip' | 'first_message'; provenAt: string };
 
-/** The room's proof, or null where nothing yet shows a message written in it reaches its project. */
+/** The room's proof (ISS-2373): the bot's acknowledged test line, else the first member message routed into it; null with neither. */
 export async function proofOf(room: RoomRow): Promise<RoomProof | null> {
   const [probe] = await db
     .select({ at: supportActions.createdAt })
@@ -78,7 +77,6 @@ export async function proofOf(room: RoomRow): Promise<RoomProof | null> {
     )
     .limit(1);
   if (probe) return { by: 'round_trip', provenAt: probe.at.toISOString() };
-  // a person's message recorded on this project's record of the room was received and routed to it
   const [first] = await db
     .select({ at: supportActions.createdAt })
     .from(supportActions)
