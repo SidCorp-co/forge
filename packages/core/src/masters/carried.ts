@@ -161,7 +161,10 @@ async function heldOnEvents(
     holds,
   });
   return new Set(
-    [...watched.heldIssues].filter((id) => waitsOnEvent({ hold: watched.holds.get(id) })),
+    [...watched.heldIssues].filter((id) => {
+      const hold = watched.holds.get(id);
+      return hold !== undefined && waitsOnEvent({ hold });
+    }),
   );
 }
 
