@@ -1,15 +1,11 @@
 // ISS-1547, ISS-2359 c5: a variable or a secret:// ref read server-side for an app, never logged.
 
 import { parseSecretRef } from '@forge/contracts/project-config';
-import { and, eq, like, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import {
-  NAMED_SECRET_KEY_PREFIX,
-  projectVariables,
-  VARIABLE_SECRET_SCOPE,
-} from '../db/schema-project-variables.js';
+import { projectVariables } from '../db/schema-project-variables.js';
 import { decrypted, heldValue, requireVault } from './variables-service.js';
-import { listVariables, valuesOf } from './variables-store.js';
+import { listVariables, namedSecretRefOf, valuesOf } from './variables-store.js';
 
 export type VariableForApp =
   | { ok: true; value: string; fingerprint: string; environment: string | null }
@@ -43,18 +39,18 @@ export async function readVariableForApp(input: {
 }
 
 async function readNamedSecretForApp(projectId: string, ref: string): Promise<VariableForApp> {
-  const named = await db
+  const [row] = await db
     .select()
     .from(projectVariables)
-    .where(
-      and(
-        eq(projectVariables.projectId, projectId),
-        ne(projectVariables.secretScope, VARIABLE_SECRET_SCOPE),
-        like(projectVariables.key, `${NAMED_SECRET_KEY_PREFIX}%`),
-      ),
-    );
-  const row = named.find((r) => r.key === ref);
-  if (!row) return { ok: false, reason: 'unknown', held: named.map((r) => r.key).sort() };
+    .where(and(eq(projectVariables.projectId, projectId), eq(projectVariables.key, ref)));
+  if (!row || namedSecretRefOf(row) === null) {
+    const all = await db
+      .select({ key: projectVariables.key, secretScope: projectVariables.secretScope })
+      .from(projectVariables)
+      .where(eq(projectVariables.projectId, projectId));
+    const held = all.filter((r) => namedSecretRefOf(r) !== null).map((r) => r.key);
+    return { ok: false, reason: 'unknown', held: held.sort() };
+  }
   requireVault();
   return {
     ok: true,

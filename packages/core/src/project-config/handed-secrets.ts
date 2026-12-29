@@ -4,7 +4,7 @@ import { MASKED_VARIABLE_TYPES, parseVariableRef } from '@forge/contracts/variab
 import { SCRUB_MIN_SECRET_LENGTH, scrubSecretsDeep } from '@forge/observability';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { projectVariableEvents } from '../db/schema-project-variables.js';
+import { NAMED_SECRET_KEY_PREFIX, projectVariableEvents } from '../db/schema-project-variables.js';
 import { decryptSecret, isVaultConfigured } from '../integrations/index.js';
 import { declaredSharedByName } from './org-secrets-store.js';
 import { drizzleConfigStore } from './store.js';
@@ -74,7 +74,7 @@ export async function handedSecretsOfProject(projectId: string): Promise<HandedS
       ? null
       : named && (await declaredSharedByName(projectId, named.scope, named.name));
     const value = decrypted(stored.get(ref) ?? shared?.valueEnc);
-    if (value !== null) found.push(...partsOf(ref.replace('secret://', ''), value));
+    if (value !== null) found.push(...partsOf(ref.replace(NAMED_SECRET_KEY_PREFIX, ''), value));
   }
   for (const d of delivered.filter((x) => parseVariableRef(x.key) !== null)) {
     const read = await decryptedValues(projectId, '', [d.key], d.environment);
