@@ -15,11 +15,13 @@
 // @direct-test-of packages/core/src/steward/asks.ts
 // @direct-test-of packages/core/src/db/query-timing.ts
 
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { currentQueryTiming } from '../../src/db/query-timing.js';
+import { withPageReads } from '../../src/db/observed-reads.js';
+import { currentQueryTiming, newQueryTiming, withQueryTiming } from '../../src/db/query-timing.js';
+import { withReadMemo } from '../../src/db/read-memo.js';
 import { fingerprintOf, shapeTextOf } from '../../src/db/statement-shapes.js';
 import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
 import { bindTestRunner, createTestDevice, createTestUser } from '../helpers/factories.js';
@@ -28,6 +30,7 @@ import { statementDepths } from '../helpers/statement-depth.js';
 
 let token: string;
 let projectId: string;
+let deviceId: string;
 let app: Awaited<typeof import('../../src/index.js')>['app'];
 
 type Unsafe = (
@@ -101,7 +104,7 @@ beforeAll(async () => {
     live: true,
     states: true,
   });
-  const deviceId = await createTestDevice(ownerId);
+  deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
   await db.execute(sql`ANALYZE`);
 }, 900_000);
@@ -118,6 +121,55 @@ const LIST =
 
 /** The most times one statement shape may be sent in a read: a shape sent once per row goes over it. */
 const SHAPE_REPEATS_MAX = 4;
+
+const PIN = new URL('../fixtures/owed-composed-at-scale.json', import.meta.url);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ISO = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g;
+const CLOCKED = new Set(['hours', 'ageMinutes', 'sinceMs', 'lastActivityAt', 'since', 'at']);
+
+// lists are pinned as sets: rows the seed writes at one instant tie on every order a part sorts by
+function pinned(value: unknown, keys: ReadonlyMap<string, string>, field = ''): unknown {
+  if (typeof value === 'string') {
+    if (UUID.test(value)) return keys.get(value) ?? '<id>';
+    return CLOCKED.has(field) ? '<clock>' : value.replace(ISO, '<clock>');
+  }
+  if (typeof value === 'number') return CLOCKED.has(field) ? '<clock>' : value;
+  if (Array.isArray(value))
+    return value
+      .map((v) => pinned(v, keys, field))
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  if (value && typeof value === 'object')
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => [k, pinned(v, keys, k)]),
+    );
+  return value;
+}
+
+describe('the owed work composed cold at forge-dev size', () => {
+  it('composes what the seeded project owes as pinned, whatever reads it is composed by (ISS-2304 c2)', async () => {
+    const { composeOwed } = await import('../../src/masters/owed-compose.js');
+    const timing = newQueryTiming();
+    const started = performance.now();
+    const { value: composed } = await withPageReads(() =>
+      withQueryTiming(timing, () => withReadMemo(() => composeOwed(deviceId, projectId))),
+    );
+    const ms = performance.now() - started;
+    if (process.env.OWED_SCALE_OUT)
+      appendFileSync(
+        process.env.OWED_SCALE_OUT,
+        `## cold composition: ${ms.toFixed(0)} ms, ${timing.queries} statements\n`,
+      );
+    const rows = (await db.execute(
+      sql`SELECT id, 'ISS-' || iss_seq AS key FROM issues WHERE project_id = ${projectId}`,
+    )) as unknown as { id: string; key: string }[];
+    const keys = new Map(rows.map((r) => [r.id, r.key]));
+    const said = pinned(composed, keys);
+    if (process.env.OWED_PIN_WRITE) writeFileSync(PIN, `${JSON.stringify(said, null, 2)}\n`);
+    expect(said).toEqual(JSON.parse(readFileSync(PIN, 'utf8')));
+  }, 600_000);
+});
 
 describe('the board list and the owed read at forge-dev size', () => {
   it('reads what a master owes in a bounded number of statements, none sent once per row', async () => {
