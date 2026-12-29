@@ -170,7 +170,7 @@ async function waitOwersRefusal(projectId: string, userId: string | null): Promi
  * decider's, ISS-1978) by any chat account they answer to on this server, else the owner the binding
  * names. A named person's question is never answered by the owner's message, nor the owner's by theirs.
  */
-async function citedByWhoOwes(
+export async function citedByWhoOwes(
   room: RoomRow,
   askedOf: string | null,
   projectId: string,

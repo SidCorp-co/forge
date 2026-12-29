@@ -503,7 +503,7 @@ describe('a decision read by the writer of the room message it names (ISS-2375)'
       source: 'owner ruling, ISS-2375',
       scope: 'the tour',
       recheckWhen: 'the owner names another decider',
-      metadata: { deciders: [{ member: 'carol', acts: ['accept'], ...decider }] },
+      metadata: { deciders: [{ member: 'carol', acts: ['release'], ...decider }] },
     });
 
   it('c1: settles a question put to an account with the decision its linked chat handle wrote, and refuses a stranger’s naming who may answer and how', async () => {

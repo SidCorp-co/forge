@@ -17,6 +17,7 @@ import { supportRoomDecisions } from '../db/schema-support-decisions.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { requirementIdIn } from '../requirements/index.js';
 import { type Target, targetOf } from './carry-files.js';
+import { writerRefusal } from './decision-writer.js';
 import { isDeclaredDecider } from './deciders.js';
 import { no, type Outcome } from './outcome.js';
 
@@ -313,12 +314,15 @@ export type CitedDecision =
       ok: false;
       why: 'unknown' | 'elsewhere' | 'superseded' | 'not_person' | 'not_about';
       decision?: RoomDecision;
+      /** For `not_person`: who may answer, and the step that settles it (`decision-writer.ts`). */
+      settles?: string;
     };
 
 /**
  * The decision `decisionId` read for a question's answer (ISS-1985): one of this project, recorded on the
- * item the question stands on (its issue, or its feedback, or the feedback routed to its issue), and the
- * value that still stands. Where it is none of those it names which, so the refusal can say so.
+ * item the question stands on (its issue, or its feedback, or the feedback routed to its issue), the
+ * value that still stands, and decided by a person by its `by` or by the writer of its room message
+ * (ISS-2375). Where it is none of those it names which, so the refusal can say so.
  */
 export async function citedRoomDecision(
   projectId: string,
@@ -328,6 +332,8 @@ export async function citedRoomDecision(
     issueId: string | null;
     feedbackIds: readonly string[];
     requirementIds?: readonly string[];
+    /** The person the question is put to, whose linked chat accounts settle it. */
+    askedOf?: string | null;
   },
 ): Promise<CitedDecision> {
   const [row] = await db
@@ -369,7 +375,8 @@ export async function citedRoomDecision(
   if (!here) return { ok: false, why: 'elsewhere', decision: shown };
   if (replaced) return { ok: false, why: 'superseded', decision: shown };
   if (!(await decidedByPerson(projectId, row.decidedBy))) {
-    return { ok: false, why: 'not_person', decision: shown };
+    const settles = await writerRefusal(projectId, shown, on.askedOf ?? null);
+    if (settles) return { ok: false, why: 'not_person', decision: shown, settles };
   }
   if (row.questionId !== on.questionId) return { ok: false, why: 'not_about', decision: shown };
   return { ok: true, decision: shown };

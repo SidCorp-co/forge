@@ -52,6 +52,8 @@ export type CitedDecision =
       ok: false;
       why: 'unknown' | 'elsewhere' | 'superseded' | 'not_person' | 'not_about';
       decision?: CitedDecisionRow | undefined;
+      /** For `not_person`: who may answer, and the step that settles it. */
+      settles?: string | undefined;
     };
 
 /**
@@ -117,6 +119,7 @@ interface QuestionPorts {
       issueId: string | null;
       feedbackIds: readonly string[];
       requirementIds?: readonly string[];
+      askedOf?: string | null;
     },
   ) => Promise<CitedDecision>;
   /** Records a model call core made itself, counted in the project's cost (a suggested answer's draft). */
