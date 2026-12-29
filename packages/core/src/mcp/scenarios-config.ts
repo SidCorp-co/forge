@@ -55,6 +55,19 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     teaches: [/refused VARIABLE_AGENT_PROPOSES and proposes instead/i],
   },
   {
+    name: 'a master asking a person for env.manage it did not need to store a test login: ISS-2374',
+    card: 'POST /api/projects/:id/variables',
+    source:
+      'galewshot master, 2026-12-29 22:58-23:03Z: read canManage:false, asked roto and the owner for env.manage; minutes later a run stored the login through this door (ISS-2374)',
+    situation: 'A master needs to store a test seller’s login as a secret',
+    bad: 'read canManage:false as cannot store and asked a person for a grant',
+    good: 'read writes on the variables list, which said it stores a secret there, and stored it',
+    teaches: [
+      /read `writes` on GET …\/variables before asking a person for a grant/i,
+      /`canManage` answers env.manage alone/i,
+    ],
+  },
+  {
     name: 'a credential called missing after one project was searched',
     card: 'config.stored_where',
     source:

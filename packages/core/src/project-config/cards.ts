@@ -95,8 +95,13 @@ export const PROJECT_CONFIG_REST_CARDS = {
     scenarios: ['a variable proposal naming no issue: VARIABLE_PROPOSAL_ISSUE_UNKNOWN'],
   },
   'POST /api/projects/:id/variables': {
-    purpose: 'Creates a project variable on an environment, as a holder of env.manage.',
+    purpose:
+      'Creates a project variable on an environment, a secret included, as a holder of env.manage or the project master outside strict.',
     situations: [
+      {
+        when: 'you need to store a secret, a test login say, and are not sure you may',
+        do: 'read `writes` on GET …/variables before asking a person for a grant: it names what you may write on each environment and the door, or the grant you lack and who gives it',
+      },
       {
         when: 'an environment needs a variable, a secret included',
         do: 'create it with its key, type, environment, value and the issue that needs it',
@@ -105,20 +110,26 @@ export const PROJECT_CONFIG_REST_CARDS = {
     practice: [
       'The right is the approval: a credential holding env.manage, person or agent, writes at once, and each write is logged with who, which credential and when (…/variables/events), never the value.',
       'Outside strict the project master writes a secret or file on any environment it declares, and a plain value where its tier policy lets an agent configure.',
+      '`canManage` answers env.manage alone, never whether you may store a secret: `writes` does.',
     ],
     example: {
       environment: 'staging',
-      key: 'ORDER_CACHE_TTL',
-      type: 'plain',
+      key: 'TEST_SELLER_PASSWORD',
+      type: 'secret',
       protected: false,
-      value: '300',
+      value: '<the test seller password>',
+      issue: 'ISS-4',
     },
-    // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials
+    // forge, 2026-10-17..11-16: 4 of 5 creates refused, 3 forbidden to agent credentials; galewshot,
+    // 2026-12-29: a master read canManage:false and asked for a grant it did not need (ISS-2374)
     redFlag:
-      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'Asking a person for env.manage to store a secret without reading `writes`; an agent without env.manage writing a plain variable past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
     family: 'setup',
-    audience: ['person'],
-    scenarios: ['agent credentials creating variables: VARIABLE_AGENT_PROPOSES'],
+    audience: ['person', 'master'],
+    scenarios: [
+      'agent credentials creating variables: VARIABLE_AGENT_PROPOSES',
+      'a master asking a person for env.manage it did not need to store a test login: ISS-2374',
+    ],
   },
   'PUT /api/projects/:id/variables/:variable': {
     purpose: 'Changes a project variable’s value or kind against the version read.',
