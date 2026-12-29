@@ -14,6 +14,7 @@
  * @direct-test-of packages/core/src/release-batch/shipped-range.ts
  * @direct-test-of packages/core/src/release-batch/range-kept.ts
  * @direct-test-of packages/core/src/release-batch/queries.ts
+ * @direct-test-of packages/core/src/release-batch/cut-range.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -204,5 +205,84 @@ describe('a head carrying a gate issue outside the roster is refused by name bef
 
     expect(r.status, JSON.stringify(r.body)).toBe(409);
     expect(JSON.stringify(r.body)).toContain(`${await keyOf(w.later)} (landed at a939c3f)`);
+  });
+});
+
+const batchRuns = async () =>
+  (
+    await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pipeline_runs WHERE project_id = ${projectId} AND metadata ->> 'source' = 'release-batch'`,
+    )
+  )[0]?.n;
+
+describe('the cut refuses a roster leaving out a gate landing beneath its newest landing (ISS-2368)', () => {
+  it('refuses at the cut, before any run or claim, naming the left-out issue, its landing and the roster carrying it', async () => {
+    const parent = await landed(R1, 30);
+    const child = await landed(R2, 20);
+
+    const r = await call('POST', '/release-batches', { issueIds: [child] });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(409);
+    const refusal = JSON.stringify(r.body);
+    expect(refusal).toContain('RELEASE_CUT_LEAVES_OUT_LANDED');
+    expect(refusal).toContain(`${await keyOf(parent)} (landed at a1a1a1a)`);
+    expect(refusal).toContain(`${await keyOf(child)}'s landing (a2a2a2a)`);
+    expect(refusal).toContain(`issueIds [${await keyOf(child)}, ${await keyOf(parent)}]`);
+    expect(await batchRuns()).toBe(1);
+    expect((await fx.stored(child)).claim).toBeNull();
+    expect((await fx.stored(parent)).claim).toBeNull();
+  });
+
+  it('cuts a roster naming every landing beneath its newest, with nothing left unchecked', async () => {
+    const roster = [await landed(R1, 30), await landed(R2, 20)];
+    await landed(SIDE, 5);
+
+    const r = await call('POST', '/release-batches', { issueIds: roster });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.rangeUnchecked).toBeUndefined();
+  });
+
+  it('cuts a roster whose only left-out landing sits above it, not beneath', async () => {
+    const parent = await landed(R1, 30);
+    await landed(R2, 20);
+
+    const r = await call('POST', '/release-batches', { issueIds: [parent] });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.rangeUnchecked).toBeUndefined();
+  });
+
+  it('answers that the range could not be checked where the newest roster landing names no commit', async () => {
+    await landed(R1, 30);
+    const bare = await fx.insertIssue();
+
+    const r = await call('POST', '/release-batches', { issueIds: [bare] });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const { says, issues } = r.body.rangeUnchecked as { says: string; issues: unknown[] };
+    expect(says).toContain(
+      `could not check whether its roster carries every landing beneath ${await keyOf(bare)}'s`,
+    );
+    expect(issues).toHaveLength(1);
+  });
+
+  it('answers that the range could not be checked where nobody reads the ancestry', async () => {
+    const parent = await landed(R1, 30);
+    const child = await landed(R2, 20);
+    ancestry.silent = 'no box holding the checkout answered';
+
+    const r = await call('POST', '/release-batches', { issueIds: [child] });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.rangeUnchecked).toMatchObject({
+      issues: [
+        {
+          issueKey: await keyOf(parent),
+          commit: R1,
+          why: 'nobody read its ancestry: no box holding the checkout answered',
+        },
+      ],
+    });
   });
 });

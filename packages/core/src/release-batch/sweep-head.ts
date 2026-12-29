@@ -18,8 +18,8 @@
 // carried, naming the held issue, its own hold and what clears it, written once while it stands.
 //
 // Where the head or an issue's ancestry cannot be read, the issue is `unchecked` with why, as the
-// range check keeps it, and the cut goes on: the range check reads it again at the run's report, and
-// only a reading that places the landing under the head refuses.
+// range check keeps it, and the cut goes on to the cut door's reading at the roster's newest landing
+// (`cut-range.ts`, ISS-2368) and the run's range report, where a landing placed under it refuses.
 
 import type { ReleaseHoldOwer, ReleaseHoldView } from '@forge/contracts/releases';
 import { RELEASE_ROSTER_LIMIT } from '@forge/contracts/releases';

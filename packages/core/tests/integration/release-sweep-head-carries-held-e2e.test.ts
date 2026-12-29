@@ -8,12 +8,13 @@
  * skipped criterion and landed under the head, the later earned; the sweep ticks twice. No cut is
  * taken, the wait is said once on the earned issue's hold naming the held one, its hold and what ends
  * it, and once the held criterion is earned the next tick cuts both. A held landing the head does not
- * carry holds nothing, and a head nobody could read is named and does not stop the cut. The
+ * carry holds nothing, and a head nobody could read leaves the cut door's own reading (ISS-2368). The
  * repository's history and its head are planted as the ancestry reader and the head door answer them.
  *
  * @direct-test-of packages/core/src/release-batch/sweep-head.ts
  * @direct-test-of packages/core/src/release-batch/release-sweep.ts
  * @direct-test-of packages/core/src/release-batch/range-outside.ts
+ * @direct-test-of packages/core/src/release-batch/cut-range.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -184,8 +185,22 @@ describe('the sweep reads what the head production builds carries before it cuts
     expect((await fx.holdOf(w.held))?.code).toBe('RELEASE_CRITERIA_UNEARNED');
   });
 
-  it('cuts where nobody could read the head: the range check reads it again at the report', async () => {
+  it('where nobody could read the head, the cut door refuses a roster whose landing carries the held one', async () => {
     const w = await agenfold();
+    head = { why: 'no box holding a checkout bound to this project is connected now' };
+
+    const result = await sweepAutomaticReleases();
+
+    expect(result).toMatchObject({ issuesCut: 0, projectsCut: 0 });
+    expect((await fx.stored(w.earned)).claim).toBeNull();
+    const refused = await fx.holdOf(w.earned);
+    expect(refused?.code).toBe('RELEASE_CUT_FAILED');
+    expect(refused?.reason).toContain(`landed beneath`);
+    expect(refused?.reason).toContain(`${w.heldKey} (landed at 636cffe)`);
+  });
+
+  it('cuts where nobody could read the head and the held landing is not beneath the roster', async () => {
+    const w = await agenfold(H.aside);
     head = { why: 'no box holding a checkout bound to this project is connected now' };
 
     const result = await sweepAutomaticReleases();

@@ -31,6 +31,7 @@ import { label, mergeOrderOf, openChangeRequestsOf } from './change-request-rost
 import { resolveReleasePlan } from './channel.js';
 import { claimRoster } from './claim-conflicts.js';
 import { cleanupCarriedOf, issuesWaiting } from './cleanup-cut.js';
+import { type CutRangeUnchecked, checkCutRange } from './cut-range.js';
 import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { assertHeadNotTagged } from './head-already-tagged.js';
@@ -94,6 +95,7 @@ export interface CreateReleaseBatchResult {
   verification: 'merged' | typeof RECORDED_VERIFICATION;
   /** The change requests the release merges, in its order; absent on a release that deploys. */
   changeRequests?: { number: number; label: string; headSha: string }[];
+  rangeUnchecked?: CutRangeUnchecked;
 }
 
 /** The batch door's admission, and a call naming no issue while issues wait refused by name. */
@@ -313,6 +315,7 @@ export async function createReleaseBatch(
   // the project's declared validation gate, read at the commit this release would put on production
   await assertDeclaredGate(projectId, gateAtProduction(decl), { wait: true });
   await assertHeadNotTagged(projectId, issueIds);
+  const answered = await checkCutRange(projectId, issueIds);
   const { defaultBranch, promotePlanned } = releaseBranches(decl.path);
   const deployPlanned = plan.channels.length > 0;
 
@@ -358,6 +361,7 @@ export async function createReleaseBatch(
       workedBy,
       ownerDeadlineAt: null,
       verification: RECORDED_VERIFICATION,
+      ...answered,
     };
   }
 
@@ -399,6 +403,7 @@ export async function createReleaseBatch(
     versionChoice: chose,
     ownerDeadlineAt: new Date(Date.now() + RELEASE_UNSTARTED_DEADLINE_MS).toISOString(),
     verification: RECORDED_VERIFICATION,
+    ...answered,
   };
 }
 

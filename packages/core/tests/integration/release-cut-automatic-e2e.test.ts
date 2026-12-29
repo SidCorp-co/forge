@@ -59,12 +59,14 @@ beforeEach(async () => {
   await declareCutoff(projectId, null);
 });
 
-/** A recording: an issue landed and moved to `awaiting_release`. */
+let landings = 0;
+
+/** A recording: an issue landed at a commit of its own and moved to `awaiting_release`. */
 async function recorded(): Promise<string> {
   const id = await fx.insertIssue('awaiting_release', undefined, true, ['it works']);
-  await db.execute(
-    sql`UPDATE issues SET merged_commit_sha = ${'ab12'.repeat(10)} WHERE id = ${id}`,
-  );
+  landings += 1;
+  const commit = `ab12${String(landings).padStart(36, '0')}`;
+  await db.execute(sql`UPDATE issues SET merged_commit_sha = ${commit} WHERE id = ${id}`);
   return id;
 }
 
