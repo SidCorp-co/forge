@@ -151,7 +151,6 @@ cleanupProjectRoutes.post(
       request,
       userId: c.get('userId'),
     });
-    // a carry settles a repeat already recorded; evidence alone is a new record
     return c.json(kept, request.repeat ? 200 : 201);
   },
 );

@@ -1,11 +1,15 @@
 // @direct-test-of packages/core/src/cleanup/routes.ts
 // @direct-test-of packages/core/src/middleware/zod-validator.ts
+// @direct-test-of packages/core/src/cleanup/cards.ts
+// @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
+// @direct-test-of packages/core/src/guides/catalog.ts
 
 // FB-1609: a refused debts write showed only the accepted shape, and nothing said what a red is.
 
 import { recordDebtsRequestSchema } from '@forge/contracts/cleanup';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
+import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { guideRoutes } from '../guides/routes.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
@@ -82,5 +86,22 @@ describe('the debts card shows what a red is, with one the door accepts (FB-1609
     expect(example.items.map((i) => i.kind)).toContain('red');
     expect(recordDebtsRequestSchema.safeParse(example).success).toBe(true);
     expect((await post(example)).status).toBe(200);
+  });
+});
+
+describe('the master guide teaches carrying a repeat onto the open debt, not filing it again (ISS-2345, FB-1731)', () => {
+  it('renders the evidence door with the sighting added to the open debt and the repeat carried by the warning’s call', () => {
+    const flat = (text: string) => text.split(/\s+/).join(' ');
+    const guide = guideAsRead('forge-master');
+    if (!guide) throw new Error('no forge-master guide');
+    const master = flat(guideWithCards(guide));
+    for (const taught of [
+      'what an open debt already holds goes onto it as evidence (`debts/<open>/evidence`), never filed again',
+      'add what you saw now as evidence on the open debt instead of filing it again',
+      'make the call the warning gives, `{ repeat: <new id> }` on the open debt',
+    ]) {
+      expect(master, taught).toContain(flat(taught));
+    }
+    expect(master).not.toContain('named on the issue for the Audit to clear together');
   });
 });

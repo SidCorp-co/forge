@@ -119,9 +119,7 @@ export async function readImpacts(args: {
 
 /**
  * Debt an agent saw and leaves for the cleanup lane (BC-3), on a project delivering fast. It is
- * recorded whether or not a window is on, and the answer says plainly where none is (ISS-1049). Its
- * warnings follow the new ids, the overlaps first, so a reader who keeps only the head of the answer
- * still sees which open debt an item repeats (ISS-2345).
+ * recorded whether or not a window is on, and the answer says plainly where none is (ISS-1049).
  */
 export async function recordDebts(args: {
   projectId: string;
@@ -200,10 +198,8 @@ const notOpen = (projectId: string, debtId: string, path: string) =>
   );
 
 /**
- * Keep evidence on an open debt (ISS-839): what someone found about it, in their name, which every
- * later cleanup brief and ledger read carries beside the debt. A writer's act: whoever saw it says it.
- * With `repeat`, the open debt that repeats it is carried onto it (ISS-2345): the repeat's words become
- * evidence here and it closes, so one debt stays open; the writer judged it the same defect.
+ * Keep evidence on an open debt in its giver's name (ISS-839), or carry the open debt `repeat` onto it,
+ * its words kept as evidence as it closes (ISS-2345). A writer's act: whoever saw it says it.
  */
 export async function addDebtEvidence(args: {
   projectId: string;
@@ -228,7 +224,13 @@ export async function addDebtEvidence(args: {
         '/repeat',
       );
     }
-    const missing = await carryRepeat({ projectId, debtId, repeatId: repeat, evidence, by: userId });
+    const missing = await carryRepeat({
+      projectId,
+      debtId,
+      repeatId: repeat,
+      evidence,
+      by: userId,
+    });
     if (missing === 'debt') throw notOpen(projectId, debtId, '/debt');
     if (missing === 'repeat') throw notOpen(projectId, repeat, '/repeat');
     return { debt: debtId, evidence: true, carried: repeat };

@@ -50,10 +50,7 @@ export function debtWarnings(items: readonly DebtItem[]): DebtWarning[] {
 const FILE_IN_PATH = /\w\.[A-Za-z][A-Za-z0-9]{0,7}$/;
 const BARE_FILE = /^[\w.-]*\w\.[A-Za-z][A-Za-z0-9]{1,7}$/;
 
-/**
- * A path naming a place: a file, one three segments deep, or a folder written under a hidden one
- * (`.claude/worktrees`, ISS-2345); never `and/or` or a package root.
- */
+/** A file, a path three deep or a folder under a hidden one (ISS-2345); never `and/or`. */
 const namesPlace = (t: string) => {
   if (!t.includes('/')) return BARE_FILE.test(t);
   const segments = t.split('/').filter(Boolean);
@@ -64,17 +61,14 @@ const namesPlace = (t: string) => {
   );
 };
 
-/** `dir/{a,b}` written out as `dir/ dir/a dir/b`, so a brace list names its folder and each entry. */
 const expandBraces = (where: string) =>
   where.replace(/(\S*?)\{([^{}]*)\}/g, (_, head: string, list: string) =>
     [head, ...list.split(/\s*,\s*/).map((e) => `${head}${e}`)].join(' '),
   );
 
 /**
- * The file paths a debt's `where` names (ISS-1371): each token naming a file (`x.ts`, `a/b/x.mjs`), a
- * path three segments deep, or a folder under a hidden one, with its `:symbol` or line anchor, `#L`
- * fragment, leading `./` and trailing `/` dropped, and a brace list written out (ISS-2345). Prose,
- * versions, ids and a bare package root such as `packages/web-v2` name no path.
+ * The places a debt's `where` names (ISS-1371, ISS-2345), brace lists written out, anchors, leading
+ * `./` and trailing `/` dropped; prose, versions, ids and a bare package root name none.
  */
 export function wherePaths(where: string): string[] {
   const paths = expandBraces(where)
@@ -90,29 +84,20 @@ export function wherePaths(where: string): string[] {
   return [...new Set(paths)];
 }
 
-/**
- * Two paths name one file where they are equal, or where the longer ends in the shorter at a `/` and
- * the shorter holds a `/` itself (`support/x.ts` is `packages/core/src/support/x.ts`, a checkout's
- * `.claude/worktrees` is `/home/dev/forge/projects/orvio/.claude/worktrees`; a bare `index.ts` is only
- * itself).
- */
+/** One place: equal, or the longer ends in the shorter at a `/` and the shorter holds a `/`. */
 function samePath(a: string, b: string): boolean {
   if (a === b) return true;
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   return short.includes('/') && long.endsWith(`/${short}`);
 }
 
-/** The folder a path sits directly in, where that folder still names a place, else null. */
 function folderOf(path: string): string | null {
   const at = path.lastIndexOf('/');
   const folder = at > 0 ? path.slice(0, at) : '';
   return folder && namesPlace(folder) ? folder : null;
 }
 
-/**
- * Where two paths overlap: they name one place, or one sits directly in the folder the other names
- * (`.claude/worktrees/rel-0.119.0-owner` in `.claude/worktrees`, ISS-2345). Two siblings never do.
- */
+/** One place, or one sits directly in the folder the other names; siblings never overlap. */
 function overlaps(a: string, b: string): boolean {
   if (samePath(a, b)) return true;
   const fa = folderOf(a);
@@ -120,12 +105,10 @@ function overlaps(a: string, b: string): boolean {
   return (fa !== null && samePath(fa, b)) || (fb !== null && samePath(fb, a));
 }
 
-/** The first path of `mine` overlapping one of `theirs`, or undefined. */
 function sharedPath(mine: readonly string[], theirs: readonly string[]): string | undefined {
   return mine.find((p) => theirs.some((q) => overlaps(p, q)));
 }
 
-/** The exact call that carries a repeat onto the open debt it repeats (ISS-2345). */
 export function carryRepeatCall(projectId: string, openId: string, repeatId: string): string {
   return `POST /api/projects/${projectId}/debts/${openId}/evidence {"repeat":"${repeatId}"}`;
 }
@@ -134,10 +117,8 @@ const clip = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
 /**
- * A warning per open debt whose `where` overlaps an item's (ISS-1371), oldest open debt first: the
- * item is recorded all the same and never refused, so the answer names the repeat, the open debt
- * and the one call that carries the repeat onto it (ISS-2345). Read against the debt open before
- * the write, so an item never names itself; `recorded` is each item's new id, in the write's order.
+ * A warning per open debt, oldest first, whose `where` overlaps an item's, read before the write; it
+ * names the repeat, the open debt and the call carrying one onto the other (ISS-1371, ISS-2345).
  */
 export function overlapWarnings(
   items: readonly DebtItem[],
@@ -165,14 +146,8 @@ export function overlapWarnings(
   });
 }
 
-/**
- * The open debt each open debt repeats, as the Audit reads it (ISS-2345): the oldest debt opened
- * before it whose `where` overlaps its own, which was open when it was filed and so named in its
- * `DEBT_WHERE_OVERLAPS` warning. `open` is read oldest first; a debt repeating none is absent.
- */
-export function repeatsAmong(
-  open: readonly { id: string; where: string }[],
-): Map<string, string> {
+/** Each open debt's oldest older overlap, which its warning named when filed (ISS-2345). */
+export function repeatsAmong(open: readonly { id: string; where: string }[]): Map<string, string> {
   const out = new Map<string, string>();
   const seen: { id: string; paths: string[] }[] = [];
   for (const d of open) {
@@ -290,16 +265,12 @@ export interface BriefDebt {
   carried: { trades: string; costs: string; endsWhen: string; by: string | null } | null;
   /** What was found about it since, oldest first, each in its giver's name (ISS-839). */
   evidence: readonly { evidence: string; by: string | null; at: string }[];
-  /** The older open debt its where overlapped when it was filed (`repeatsAmong`, ISS-2345). */
   repeatOf?: string | null;
 }
 
 const whoGave = (by: string | null) => by ?? 'someone no longer on Forge';
 
-/**
- * One open debt as the brief lists it: the line, a repeat's mark, its detail, its amnesty and its
- * evidence.
- */
+/** One open debt as the brief lists it: line, repeat mark, detail, amnesty and evidence. */
 function briefDebt(projectId: string, d: BriefDebt): string {
   const lines = [
     `- ${d.id} [${d.kind}${d.check ? ` ${d.check}` : ''}, ${d.rating}] ${d.where}${d.issueKey ? ` (seen on ${d.issueKey})` : ''}`,

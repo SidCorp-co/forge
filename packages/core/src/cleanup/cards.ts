@@ -85,8 +85,7 @@ export const CLEANUP_REST_CARDS = {
     scenarios: ['a person-only debt carried as admin, what it trades and what ends it'],
   },
   'POST /api/projects/:projectId/debts/:debt/evidence': {
-    purpose:
-      'Keeps what you learned about an open debt on it, or carries a repeat of it onto it.',
+    purpose: 'Keeps what you learned about an open debt on it, or carries a repeat of it onto it.',
     situations: [
       {
         when: 'you looked into an open debt and found its cause, scope or a reason it cannot clear yet',
@@ -109,7 +108,6 @@ export const CLEANUP_REST_CARDS = {
       evidence: 'The red is the jsdom upgrade: 4 suites time out at 5 s since 0.4.0-dev.690.',
     },
     // forge: 9 of 73 additions refused
-    // orvio: one leftover-worktree debt filed eleven times by master passes, 24/12 to 29/12 (FB-1731)
     redFlag:
       'Filing a new debt for what an open debt already holds, instead of adding evidence to it.',
     family: 'debt',

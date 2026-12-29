@@ -173,10 +173,7 @@ export async function setCarried(args: {
   return written.length > 0;
 }
 
-/**
- * Keep evidence on an open debt of the project, in the name of who gave it (ISS-839). Answers whether
- * an open debt was found to keep it on; a cleared or unknown one is not.
- */
+/** Keep evidence on an open debt in its giver's name (ISS-839); false where none is open. */
 export async function insertEvidence(args: {
   projectId: string;
   debtId: string;
@@ -207,12 +204,7 @@ export async function insertEvidence(args: {
   });
 }
 
-/**
- * Carry the open debt `repeatId` onto the open debt `debtId` it repeats (ISS-2345): the repeat's words,
- * and any `evidence` given with it, are kept on `debtId` in the name of who carried it, and the repeat
- * leaves the ledger, cleared with how and no report. Answers which of the two is not an open debt of
- * the project, or null once carried.
- */
+/** Carry open `repeatId` onto open `debtId` and clear it, else say which is not open (ISS-2345). */
 export async function carryRepeat(args: {
   projectId: string;
   debtId: string;
