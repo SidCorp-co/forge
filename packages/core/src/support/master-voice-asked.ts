@@ -84,7 +84,6 @@ export async function asksRefusal(
   };
 }
 
-/** A master post as its record holds it: where it went and when, for the ask it put. */
 export interface AskingPost {
   roomId: string;
   thread: string;
@@ -92,11 +91,6 @@ export interface AskingPost {
   createdAt: Date;
 }
 
-/**
- * The one fact that open question `questionId` was put by master post `messageId`, stamped at the post's
- * own time: written by a post naming it in `asks` and by the asks door for a post that named nothing
- * (`master-post-asks.ts`, ISS-2282 c49). Answers the record, or null where it already stood.
- */
 export async function recordQuestionAskedBy(
   projectId: string,
   questionId: string,

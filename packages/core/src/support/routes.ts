@@ -474,7 +474,6 @@ supportRoutes.post(
 
 // the master edits or deletes its own post within the window (ISS-1238)
 mountMasterPostEditRoutes(supportRoutes);
-// an earlier post recorded as the ask of an open question it put without naming it (ISS-2282 c49)
 mountMasterPostAsksRoute(supportRoutes);
 mountMasterReadRoutes(supportRoutes);
 mountChannelRoutes(supportRoutes);

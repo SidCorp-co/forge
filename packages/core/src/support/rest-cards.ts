@@ -315,7 +315,6 @@ export const SUPPORT_REST_CARDS = {
       'Read the thread first: record only the post that put this question; one already recorded answers `already`.',
     ],
     example: { asks: '30bd12ad-5b7d-4c1e-9a3f-2d8e4b6c7a10' },
-    // FB-1723 (sid-sso ISS-35) and FB-1788 (epod): an ask posted before its question, listed never asked
     redFlag:
       'Asking the person again, or voiding the question, because an earlier post that asked it named nothing in `asks`.',
     family: 'rooms',

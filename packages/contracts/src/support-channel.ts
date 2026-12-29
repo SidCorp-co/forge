@@ -832,11 +832,6 @@ export type SupportMasterPostEditRequest = z.infer<
 	typeof supportMasterPostEditRequestSchema
 >;
 
-/**
- * `POST /api/projects/:id/support/master-posts/:messageId/asks` (ISS-2282 c49): the open question of this project
- * an earlier master post already put to its person without naming it in `asks`, made before the question was
- * filed included. Core records the same ask `asks` records, at the post's time and thread.
- */
 export const supportMasterPostAsksRequestSchema = z.strictObject({
 	asks: z
 		.uuid()

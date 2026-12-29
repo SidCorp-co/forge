@@ -1,11 +1,5 @@
-// A master records that an earlier post of its own already put an open question to its person (ISS-2282
-// criterion 49, FB-1720, FB-1723): `asks` on a post records the ask only at post time, so a post that named
-// nothing, or one made before the question was filed, left the question listed as never asked, and the
-// brief's only ways out were asking again or voiding it. `POST /:id/support/master-posts/:messageId/asks`
-// stores the same fact a post naming the question in `asks` stores (`recordQuestionAskedBy`), at the post's
-// own time and thread, and the brief then lists the question once, as asked. Refused by name, recording
-// nothing: a message that is no master post, another project's master post, a question of another project,
-// and a question no longer open.
+// ISS-2282 c49 (FB-1723): a post that put an open question without naming it in `asks`, made before the question
+// was filed included, is recorded as its ask after the fact, the same fact `asks` stores at post time.
 
 import { supportMasterPostAsksRequestSchema } from '@forge/contracts/support-channel';
 import { asc, eq } from 'drizzle-orm';
@@ -29,13 +23,10 @@ export interface PostAsked {
   messageId: string;
   rid: string;
   thread: string;
-  /** When the post put it: the time the question now reads as asked. */
   at: string;
-  /** True where this ask was already on record; nothing new was written. */
   already: boolean;
 }
 
-/** Records master post `messageId` of project `projectId` as the ask of its open question `asks`. */
 export async function recordPostAsked(
   projectId: string,
   messageId: string,
@@ -117,7 +108,6 @@ const postParam = zValidator(
   invalid('invalid path: a project uuid and the chat message id a master post answered'),
 );
 
-/** `POST /:id/support/master-posts/:messageId/asks`: an earlier post of this project's master recorded as an open question's ask. */
 export function mountMasterPostAsksRoute(routes: Hono<{ Variables: AuthVars }>): void {
   routes.post(
     '/:id/support/master-posts/:messageId/asks',
