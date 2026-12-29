@@ -1,4 +1,4 @@
-// The verdict (ISS-2207 c8) and the owed read (ISS-2304 r13) answer from a kept composition unless a counted write postdates it (ISS-2283 c113).
+// The verdict (ISS-2207 c8) and the owed read (ISS-2304 r13) answer from a kept composition unless a counted write postdates it (ISS-2283 c113); once a reader asked, such a write starts composing it again (r14).
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { newQueryTiming, withoutQueryTiming, withQueryTiming } from '../db/query-timing.js';
@@ -24,7 +24,6 @@ interface Kept {
   composed: OwedComposed;
   deviceId: string;
   projectId: string;
-  /** Composed because a write landed (`owedWriteLanded`), not because a reader asked. */
   written: boolean;
 }
 
@@ -124,11 +123,6 @@ async function writtenSince(
   });
 }
 
-/**
- * A write `owedWrittenBetween` counts landed (ISS-2304 r14): once the writes settle, every kept
- * composition a reader asked for within OWED_STALE_MS that such a write postdates is composed again
- * behind, so the read after the write finds one newer than it, or joins the one being composed.
- */
 export function owedWriteLanded(deps: OwedCacheDeps = defaults): void {
   if (settling) return;
   settling = outsideAnyRequest(() =>
@@ -142,7 +136,6 @@ export function owedWriteLanded(deps: OwedCacheDeps = defaults): void {
   settling.unref?.();
 }
 
-// the first reader of a kept composition starts the watch, so a process nobody reads it in composes nothing behind a write
 function watchWrites(): void {
   if (watching) return;
   watching = true;

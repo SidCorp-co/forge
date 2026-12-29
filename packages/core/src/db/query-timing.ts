@@ -290,7 +290,6 @@ type LazyQuery = PromiseLike<unknown> & { executed?: boolean; handle: () => unkn
 
 let statementWatch: ((text: string) => void) | undefined;
 
-/** Hands every statement text the client sends to `watch`, timed or not (`db/table-writes.ts`). */
 export function watchStatements(watch: (text: string) => void): void {
   statementWatch = watch;
 }
