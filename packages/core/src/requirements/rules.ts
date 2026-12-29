@@ -171,13 +171,8 @@ export function contractLinkRefusal(input: {
   };
 }
 
-function noCurrentRevisionDetail(acceptAct: string | null): string {
-  const acts =
-    'the requirement has no current revision yet: propose its draft revision (`POST /api/projects/:id/requirements/:req/revisions/:n/propose`), then accept it with a reason (`POST /api/projects/:id/requirements/:req/revisions/:n/accept`), then agree it.';
-  return acceptAct
-    ? `${acts} The accept waits on a person here: ${acceptAct.replace(/,$/, '')}.`
-    : `${acts} This project's gate asks no person for either, so the master holds both acts.`;
-}
+const noCurrentRevisionDetail = (acceptAct: string | null): string =>
+  `the requirement has no current revision yet: propose its draft revision (\`POST /api/projects/:id/requirements/:req/revisions/:n/propose\`), then accept it with a reason (\`POST /api/projects/:id/requirements/:req/revisions/:n/accept\`), then agree it. ${acceptAct ? `The accept waits on a person here: ${acceptAct.replace(/,$/, '')}.` : "This project's gate asks no person for either, so the master holds both acts."}`;
 
 // An agree reads the current head and pins only current revisions: the named revision must
 // be the head (REQUIREMENT_REVISION_STALE), the head must be current (REQUIREMENT_REVISION_NOT_CURRENT),
