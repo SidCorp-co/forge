@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/issues/cards.ts
 // @direct-test-of packages/core/src/feedback/cards.ts
 // @direct-test-of packages/core/src/boxes/tool.ts
+// @direct-test-of packages/core/src/product-door/questions-tool.ts
 // ISS-2286: an example a card teaches is one its door takes, and describe asks no argument the door does not.
 
 import { readFileSync } from 'node:fs';
@@ -36,6 +37,60 @@ const judge = (schema: object, value: unknown): string | null => {
   const validate = ajv.compile(schema);
   return validate(value) ? null : ajv.errorsText(validate.errors);
 };
+
+/**
+ * Cards whose REST twin takes none of their MCP example's path keys (`projectId` and the like) and that
+ * carry no `restExample` yet: the twin's caller reads an example it refuses. Debt 5781f5af, owned by
+ * each card's door; an entry leaves as its card gains a `restExample`, and the test refuses a stale one.
+ */
+const MCP_EXAMPLE_ON_REST = new Set([
+  'bot.open',
+  'bot.send',
+  'cases.join',
+  'cases.open',
+  'cases.say',
+  'channel.draft',
+  'channel.edit',
+  'channel.hold',
+  'channel.release',
+  'channel.supersede',
+  'channel.withdraw',
+  'config.gates_write',
+  'design.design_decide',
+  'design.design_withdraw',
+  'design.mockup_accept',
+  'design.mockup_comment',
+  'design.mockup_propose',
+  'design.mockup_return',
+  'design.mockup_withdraw',
+  'design.suggestion_accept',
+  'design.suggestion_create',
+  'design.suggestion_reject',
+  'design.suggestion_revise',
+  'design.suggestion_withdraw',
+  'ecosystem.context',
+  'ecosystem.contract_version_decide',
+  'ecosystem.contract_version_publish',
+  'feedback.reopen',
+  'feedback.reply',
+  'feedback.verify',
+  'module.place',
+  'module.relate',
+  'project_feedback.attach',
+  'project_feedback.clarify',
+  'project_feedback.detach',
+  'references.add',
+  'references.propose',
+  'references.remove',
+  'references.update',
+  'releases.name',
+  'requirements.link_design',
+  'requirements.propose',
+  'requirements.revise',
+  'requirements.similar',
+  'requirements.trace_criterion',
+  'requirements.withdraw',
+]);
 
 const actions = actionCatalog(mcpTools({ principal: { userId: 'cards-test' } } as never));
 const entry = (id: string) => {
@@ -82,15 +137,16 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
     expect([...new Set(wrong)]).toEqual([]);
   });
 
-  it('a card names its REST twin an example that twin takes: every REST example, and every box card (ISS-2340)', () => {
+  it('a card names its REST twin an example that twin takes, its REST example or else its own (ISS-2340, ISS-2375)', () => {
     const api = JSON.parse(
       readFileSync(new URL('../../contracts/forge-api.openapi.json', import.meta.url), 'utf8'),
     );
     const wrong: string[] = [];
+    const owed = new Set<string>();
     let boxTwins = 0;
     for (const e of actions.values()) {
       const box = e.id.startsWith('box.');
-      const shown = e.card?.restExample ?? (box ? e.card?.example : undefined);
+      const shown = e.card?.restExample ?? e.card?.example;
       if (!shown) continue;
       for (const twin of REST_TWINS[e.id] ?? []) {
         const [method = '', path = ''] = twin.split(' ');
@@ -100,10 +156,13 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
         if (!body) continue;
         if (box) boxTwins += 1;
         const why = judge({ ...body, components: api.components }, filled(shown));
-        if (why) wrong.push(`${e.id} over ${twin}: ${why}`);
+        if (why && MCP_EXAMPLE_ON_REST.has(e.id)) owed.add(e.id);
+        else if (why) wrong.push(`${e.id} over ${twin}: ${why}`);
       }
     }
     expect(wrong).toEqual([]);
+    // an entry whose card its twin now takes leaves the list
+    expect([...MCP_EXAMPLE_ON_REST].filter((id) => !owed.has(id))).toEqual([]);
     expect(boxTwins, 'open, act, attach, sign_in, span, record, close and redact').toBe(8);
   });
 

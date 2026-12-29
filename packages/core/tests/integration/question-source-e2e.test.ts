@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/questions/answer-door.ts
 // @direct-test-of packages/core/src/support/room-decisions.ts
 // @direct-test-of packages/core/src/support/question-task.ts
+// @direct-test-of packages/core/src/support/decision-writer.ts
 /**
  * ISS-1985 (FB-1208): a question that is a person's (serious on a strict project) whose answer the
  * person already gave on the record in a room is settled by the item's master carrying that decision:
@@ -22,6 +23,7 @@ vi.hoisted(() => {
 import { mintPat } from '../../src/credentials/pat.js';
 import { createConnection } from '../../src/integrations/index.js';
 import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
+import { forgeQuestionsTool } from '../../src/product-door/questions-tool.js';
 import { askQuestion } from '../../src/questions/index.js';
 import { api } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -582,5 +584,42 @@ describe('a decision read by the writer of the room message it names (ISS-2375)'
     });
     const refused = await answer(tok.agent, q, { text: 'large', source: { decision: posing } });
     expect(refused.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
+  });
+});
+
+describe('the questions.answer card over REST (ISS-2375 c2)', () => {
+  it('sends its REST example to POST /api/questions/:id/answer and is taken, with no key refused', async () => {
+    const card = forgeQuestionsTool({} as never).cards?.answer;
+    const shown = { ...(card?.restExample as Json) };
+    expect(shown).not.toHaveProperty('projectId');
+    expect(shown).not.toHaveProperty('questionId');
+    const issue = await issueNew();
+    const q = randomUUID();
+    await askQuestion({
+      id: q,
+      projectId,
+      issueId: issue.id,
+      askedBy: ownerId,
+      prompt: 'Web app first?',
+      blockerKind: 'human',
+      answer: {
+        shape: 'choice',
+        recommendedOptionId: 'web',
+        options: ['web', 'mobile'].map((id) => ({
+          id,
+          label: `${id} first`,
+          authority: 'writer' as const,
+          bindsTo: 'project' as const,
+          executedBy: 'agent' as const,
+        })),
+      },
+    });
+    // an agent deciding what a person was asked carries the card's note as its reason
+    const res = await api(tok.agent, 'POST', `/api/questions/${q}/answer`, {
+      ...shown,
+      optionId: 'web',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await stored(q)).status).toBe('answered');
   });
 });
