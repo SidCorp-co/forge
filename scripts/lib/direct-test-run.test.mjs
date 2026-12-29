@@ -757,14 +757,23 @@ describe('a touched barrel selects the tests importing a re-export that changed,
     expect(unmocked.out.untested).toEqual([`${HUB}/index.ts`]);
   });
 
-  it('a removed re-export selects its importers, and a file that is no barrel selects every importer as before', () => {
+  it('a removed re-export selects its importers', () => {
     expect(selectAfter({ [`${HUB}/index.ts`]: "export { a } from './a.js';\n" }).selected).toEqual([
       'mocks-hub-e2e.test.ts',
       'via-b-e2e.test.ts',
     ]);
-    expect(
-      selectAfter({ [`${HUB}/plain.ts`]: 'export const p = 3;\nexport const q = 2;\n' }).selected,
-    ).toEqual(['plain-p-e2e.test.ts', 'plain-q-e2e.test.ts']);
+  });
+
+  it('a file that is no barrel selects the tests taking a name it changed, not a sibling (ISS-2357)', () => {
+    const { selected, out } = selectAfter({
+      [`${HUB}/plain.ts`]: 'export const p = 3;\nexport const q = 2;\n',
+    });
+    expect(selected, 'MODULE_SELECTS_EVERY_IMPORTER').toEqual(['plain-p-e2e.test.ts']);
+    const fallback = selectAfter({
+      [`${HUB}/plain.ts`]: 'export const p = 1;\nexport const q = 2;\nglobalThis.x = 1;\n',
+    });
+    expect(fallback.selected).toEqual(['plain-p-e2e.test.ts', 'plain-q-e2e.test.ts']);
+    expect(out.untested).toEqual([]);
   });
 });
 
@@ -794,5 +803,23 @@ describe('the two entrypoints run no test but through the run layer (REQ-36 BC-1
       commandsOf('merge-check.mjs').filter((c) => !c.startsWith('git ') && c !== 'pnpm verify'),
     ).toEqual([]);
     expect(commandsOf('merge-check.mjs')).toContain('pnpm verify');
+  });
+});
+
+describe('a selection hands vitest at least one file', () => {
+  it('refuses a collection with no file rather than letting vitest run the whole of it (ISS-2357 c4)', () => {
+    const collection = { name: '@forge/core', cwd: 'packages/core', config: 'vitest.config.ts' };
+    const exec = vi.fn();
+    expect(() =>
+      runSelection('/nowhere', {
+        unit: [{ collection, files: [] }],
+        integ: [],
+        crates: [],
+        integration: false,
+        known: new Set(),
+        exec,
+      }),
+    ).toThrow(/was handed to vitest with no file/);
+    expect(exec).not.toHaveBeenCalled();
   });
 });

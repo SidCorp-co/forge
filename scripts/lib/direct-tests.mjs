@@ -3,12 +3,14 @@
 // `scripts/merge-check.mjs` before a merge.
 //
 // A test is direct for a touched file when it IS that file, when one of its import specifiers or
-// `import.meta.glob` patterns resolves to it (one hop, never the import graph; for a touched barrel,
-// a file of re-exports alone, only a test taking a re-export changed against the base or whose source
-// is touched, ISS-2353), when it reads it by path (`test-reads.mjs`), or when it declares the file
+// `import.meta.glob` patterns resolves to it (one hop, never the import graph), when it reads it by
+// path (`test-reads.mjs`), or when it declares the file
 // with a `@direct-test-of <path>` line. Nothing widens past that: no share of the suite turns a
 // selection into the whole suite, and a touched file no test reaches is reported, never covered by
 // running more; a missed red widens by a declaration on the test that caught it (`rule-suite`).
+//
+// Given the base, an import selects only where it takes a name the change reaches (ISS-2353,
+// ISS-2357); every importer of a change no name owns is selected, the reason printed beside it.
 //
 // A directory declaration may say what in a file can change the test's answer, in
 // `@direct-test-when <regex>` lines beside it. The developer's run (`test-changed.mjs`) reads the
@@ -18,7 +20,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { gitOut, globToRegExp, stripComments } from './gate.mjs';
-import { testReader } from './test-reads.mjs';
+import { testReader, typescript } from './test-reads.mjs';
 
 /**
  * The workspace packages a test run from core's directory loads from their dist builds: core's
@@ -148,7 +150,6 @@ export function whenPatternsOf(path, text) {
   });
 }
 
-/** The specifiers a source text names, in order, each once. */
 export function specifiersOf(text) {
   const code = stripComments(text);
   const found = new Set();
@@ -260,7 +261,218 @@ export function barrelChange(headText, baseText, { sourceOf, sourceTouched }) {
   return changed;
 }
 
-export function barrelChanges(root, base, touched, known) {
+const MODULE_FILE = /\.(ts|tsx|mjs|js)$/;
+
+/** Tokens without comments, whitespace or a trailing comma: a reformat is not a change. */
+function tokensOf(ts, sf, node) {
+  const out = [];
+  const visit = (n) => {
+    if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    const kids = n.getChildren(sf);
+    if (kids.length === 0) {
+      if (n.end > n.pos) out.push(n.getText(sf));
+      return;
+    }
+    for (const kid of kids) visit(kid);
+  };
+  visit(node);
+  return out.filter((t, i) => !(t === ',' && /^[)\]}>]$/.test(out[i + 1] ?? ''))).join(' ');
+}
+
+function bindingNames(ts, name) {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((e) => (ts.isOmittedExpression(e) ? [] : bindingNames(ts, e.name)));
+}
+
+function runsOnLoad(ts, node) {
+  const DEFERRED = [
+    ts.SyntaxKind.FunctionDeclaration,
+    ts.SyntaxKind.FunctionExpression,
+    ts.SyntaxKind.ArrowFunction,
+    ts.SyntaxKind.MethodDeclaration,
+    ts.SyntaxKind.GetAccessor,
+    ts.SyntaxKind.SetAccessor,
+    ts.SyntaxKind.Constructor,
+  ];
+  const RUNS = [
+    ts.SyntaxKind.CallExpression,
+    ts.SyntaxKind.NewExpression,
+    ts.SyntaxKind.TaggedTemplateExpression,
+    ts.SyntaxKind.AwaitExpression,
+    ts.SyntaxKind.Decorator,
+    ts.SyntaxKind.ClassStaticBlockDeclaration,
+  ];
+  let runs = false;
+  const visit = (n) => {
+    if (ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
+    if (DEFERRED.includes(n.kind) && n !== node) return;
+    if (
+      ts.isPropertyDeclaration(n) &&
+      !n.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword)
+    ) {
+      return;
+    }
+    if (RUNS.includes(n.kind)) runs = true;
+    ts.forEachChild(n, visit);
+  };
+  if (ts.isFunctionDeclaration(node)) return false;
+  visit(node);
+  return runs;
+}
+
+function identifiersOf(ts, node) {
+  const found = new Set();
+  const visit = (n) => {
+    if (ts.isIdentifier(n)) found.add(n.text);
+    ts.forEachChild(n, visit);
+  };
+  visit(node);
+  return found;
+}
+
+const has = (node, kind) => node.modifiers?.some((m) => m.kind === kind) ?? false;
+
+export function moduleShape(path, text) {
+  const ts = typescript();
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  if (sf.parseDiagnostics?.length) return null;
+  const shape = {
+    decls: new Map(),
+    exports: new Map(),
+    bindings: new Map(),
+    imports: [],
+    defaults: [],
+    stars: [],
+    other: [],
+  };
+  const declare = (name, statement, type) => {
+    const d = shape.decls.get(name) ?? { tokens: [], refs: new Set(), runs: false, type };
+    d.tokens.push(tokensOf(ts, sf, statement));
+    for (const r of identifiersOf(ts, statement)) if (r !== name) d.refs.add(r);
+    d.runs ||= runsOnLoad(ts, statement);
+    shape.decls.set(name, d);
+  };
+  for (const st of sf.statements) {
+    const tokens = tokensOf(ts, sf, st);
+    if (ts.isImportDeclaration(st) || ts.isImportEqualsDeclaration(st)) {
+      shape.imports.push(tokens);
+      const clause = ts.isImportDeclaration(st) ? st.importClause : null;
+      const spec = ts.isImportDeclaration(st) ? st.moduleSpecifier.text : null;
+      if (clause?.name) shape.bindings.set(clause.name.text, { spec, imported: 'default' });
+      const named = clause?.namedBindings;
+      if (named && ts.isNamespaceImport(named)) {
+        shape.bindings.set(named.name.text, { spec, imported: '*' });
+      }
+      for (const el of named && ts.isNamedImports(named) ? named.elements : []) {
+        shape.bindings.set(el.name.text, { spec, imported: (el.propertyName ?? el.name).text });
+      }
+      continue;
+    }
+    if (ts.isExportAssignment(st)) {
+      shape.defaults.push(tokens);
+      declare('#default', st, false);
+      shape.exports.set('default', { key: 'local:#default', local: '#default' });
+      continue;
+    }
+    if (ts.isExportDeclaration(st)) {
+      const spec = st.moduleSpecifier?.text;
+      const clause = st.exportClause;
+      if (!clause) shape.stars.push(spec);
+      else if (ts.isNamespaceExport(clause)) {
+        shape.exports.set(clause.name.text, { key: `from:${spec}#*`, spec });
+      } else {
+        for (const el of clause.elements) {
+          const local = (el.propertyName ?? el.name).text;
+          shape.exports.set(
+            el.name.text,
+            spec ? { key: `from:${spec}#${local}`, spec } : { key: `local:${local}`, local },
+          );
+        }
+      }
+      continue;
+    }
+    const names = ts.isVariableStatement(st)
+      ? st.declarationList.declarations.flatMap((d) => bindingNames(ts, d.name))
+      : (ts.isFunctionDeclaration(st) ||
+            ts.isClassDeclaration(st) ||
+            ts.isInterfaceDeclaration(st) ||
+            ts.isTypeAliasDeclaration(st) ||
+            ts.isEnumDeclaration(st) ||
+            (ts.isModuleDeclaration(st) && ts.isIdentifier(st.name))) &&
+          st.name
+        ? [st.name.text]
+        : [];
+    if (names.length === 0 && !has(st, ts.SyntaxKind.DefaultKeyword)) {
+      shape.other.push({ tokens, refs: identifiersOf(ts, st) });
+      continue;
+    }
+    const type = ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st);
+    for (const name of names) declare(name, st, type);
+    if (has(st, ts.SyntaxKind.DefaultKeyword)) {
+      shape.defaults.push(tokens);
+      declare('#default', st, false);
+      shape.exports.set('default', { key: 'local:#default', local: '#default' });
+    } else if (has(st, ts.SyntaxKind.ExportKeyword)) {
+      for (const name of names) shape.exports.set(name, { key: `local:${name}`, local: name });
+    }
+  }
+  for (const [name, e] of shape.exports) {
+    const bound = e.local && shape.bindings.get(e.local);
+    if (bound)
+      shape.exports.set(name, { key: `from:${bound.spec}#${bound.imported}`, spec: bound.spec });
+  }
+  return shape;
+}
+
+// `{ names }`: exports whose tokens changed, use a changed name or were added, removed or
+// re-pointed (ISS-2357); `{ names: null, why }` where no name owns the change.
+export function moduleChange(path, headText, baseText, { sourceOf, sourceTouched }) {
+  const every = (why) => ({ names: null, why });
+  if (baseText === null) return every('the file is new');
+  const [was, now] = [moduleShape(path, baseText), moduleShape(path, headText)];
+  if (!now || !was) return every(`${now ? 'its base' : 'it'} does not parse`);
+  const same = (a, b) => a.join('\n') === b.join('\n');
+  if (!same(was.imports, now.imports)) return every('an import changed');
+  if (!same(was.defaults, now.defaults)) return every('its default export changed');
+  if (!same(was.stars, now.stars) || now.stars.some((s) => sourceTouched(sourceOf(s)))) {
+    return every('a star re-export moved or its source changed');
+  }
+  const otherTokens = (shape) => shape.other.map((o) => o.tokens);
+  if (!same(otherTokens(was), otherTokens(now))) return every('module-level code changed');
+  const decls = [...was.decls, ...now.decls];
+  const changed = new Set(
+    [...new Set([...was.decls.keys(), ...now.decls.keys()])].filter(
+      (name) => !same(was.decls.get(name)?.tokens ?? [], now.decls.get(name)?.tokens ?? []),
+    ),
+  );
+  for (const name of changed) {
+    if (!(now.decls.get(name) ?? was.decls.get(name)).type) continue;
+    const user = decls.find(([other, d]) => other !== name && d.refs.has(name));
+    if (user) return every(`type ${name} changed and ${user[0]} uses it`);
+  }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [name, d] of decls) {
+      if (!changed.has(name) && [...d.refs].some((r) => changed.has(r))) {
+        changed.add(name);
+        grew = true;
+      }
+    }
+  }
+  const runner = decls.find(([name, d]) => changed.has(name) && d.runs);
+  if (runner) return every(`${runner[0]} changed and runs code when the module loads`);
+  const user = now.other.find((o) => [...o.refs].some((r) => changed.has(r)));
+  if (user) return every('module-level code uses a changed name');
+  const names = new Set();
+  for (const name of new Set([...was.exports.keys(), ...now.exports.keys()])) {
+    const [a, b] = [was.exports.get(name), now.exports.get(name)];
+    if (a?.key !== b?.key) names.add(name);
+    else if (b.local ? changed.has(b.local) : sourceTouched(sourceOf(b.spec))) names.add(name);
+  }
+  return { names };
+}
+
+export function changedNames(root, base, touched, known) {
   const aliasesOf = aliasReader(root);
   const all = new Set(touched.map((t) => t.path));
   const read = (p) => (existsSync(join(root, p)) ? readFileSync(join(root, p), 'utf8') : null);
@@ -274,18 +486,24 @@ export function barrelChanges(root, base, touched, known) {
     const entries = text === null ? null : reExportsOf(text);
     return (entries ?? []).some((e) => sourceTouched(sourceOf(source)(e.spec), seen));
   };
-  const barrels = new Map();
+  const changes = new Map();
   for (const { path, change } of touched) {
-    if (change === 'removed' || !CODE_FILE.test(path)) continue;
+    if (change === 'removed' || !MODULE_FILE.test(path)) continue;
     const head = read(path);
-    if (head === null || reExportsOf(head) === null) continue;
-    const changed = barrelChange(head, gitOut(['show', `${base}:${path}`], root), {
-      sourceOf: sourceOf(path),
-      sourceTouched: (s) => sourceTouched(s),
-    });
-    if (changed !== undefined) barrels.set(path, changed);
+    if (head === null) continue;
+    const was = gitOut(['show', `${base}:${path}`], root);
+    const opts = { sourceOf: sourceOf(path), sourceTouched: (s) => sourceTouched(s) };
+    const barrel = reExportsOf(head) === null ? undefined : barrelChange(head, was, opts);
+    changes.set(
+      path,
+      barrel === undefined
+        ? moduleChange(path, head, was, opts)
+        : barrel === null
+          ? { names: null, why: 'a star re-export moved or its source changed' }
+          : { names: barrel },
+    );
   }
-  return barrels;
+  return changes;
 }
 
 /** Each `@direct-test-of` line of a source text as `{ path, line }`, line counted from 1. */
@@ -395,7 +613,6 @@ export function stripJsonComments(text) {
   return out;
 }
 
-/** tsconfig `paths` of a package: comments and trailing commas are allowed there. */
 export function tsPaths(root, pkgDir) {
   const file = join(root, pkgDir, 'tsconfig.json');
   if (!existsSync(file)) return [];
@@ -417,7 +634,6 @@ export function tsPaths(root, pkgDir) {
 
 const EXTENSIONS = ['', '.ts', '.tsx', '.mjs', '.js', '/index.ts', '/index.tsx'];
 
-/** The tracked or untracked file a bare path names, trying the extensions TypeScript would. */
 function resolveFile(known, path) {
   const stem = path.replace(/\.(js|mjs)$/, '');
   for (const candidate of [path, ...EXTENSIONS.map((ext) => `${stem}${ext}`)]) {
@@ -426,7 +642,6 @@ function resolveFile(known, path) {
   return null;
 }
 
-/** The package directory a repo path sits in (`packages/<name>`), or null outside one. */
 function packageOf(path) {
   const m = /^packages\/[^/]+/.exec(path);
   return m ? m[0] : null;
@@ -453,7 +668,6 @@ export function resolveSpecifier(from, specifier, { known, aliasesOf }) {
   return null;
 }
 
-/** Every file git knows here, tracked or untracked and not ignored. */
 export function knownFiles(root) {
   const tracked = gitOut(['ls-files'], root);
   const untracked = gitOut(['ls-files', '--others', '--exclude-standard'], root);
@@ -463,7 +677,6 @@ export function knownFiles(root) {
   return new Set(`${tracked}\n${untracked}`.split('\n').filter(Boolean));
 }
 
-/** The tsconfig `paths` aliases of a package directory, each package read once. */
 export function aliasReader(root) {
   const aliasCache = new Map();
   return (pkgDir) => {
@@ -522,7 +735,7 @@ export function indexTests(root, known) {
  * declared by its exact path, is selected. Without
  * it, every declaration selects as written. Runner files are selected by `runnerSelection`.
  */
-export function selectDirect(touched, tests, { textOf, barrels } = {}) {
+export function selectDirect(touched, tests, { textOf, changes } = {}) {
   const byCollection = new Map();
   const reached = new Set();
   const narrowed = [];
@@ -539,7 +752,7 @@ export function selectDirect(touched, tests, { textOf, barrels } = {}) {
   };
   const reaches = (test, t) => {
     if (!test.reaches.has(t)) return false;
-    const changed = barrels?.get(t);
+    const changed = changes?.get(t)?.names;
     const names = test.imports?.get(t);
     return !changed || !names || [...names].some((n) => changed.has(n));
   };
@@ -566,7 +779,11 @@ export function selectDirect(touched, tests, { textOf, barrels } = {}) {
       collection: test.collection,
       files: [],
     };
-    entry.files.push({ test: test.path, because });
+    const why = because.flatMap((t) => {
+      const reason = changes?.get(t)?.why;
+      return reason && test.reaches.has(t) ? [`every importer of ${t}: ${reason}`] : [];
+    });
+    entry.files.push({ test: test.path, because, ...(why.length ? { why } : {}) });
     byCollection.set(test.collection.name, entry);
   }
   const untested = touched.filter(

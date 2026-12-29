@@ -1,0 +1,1 @@
+**A landing check no longer runs every test importing a touched module.** It selects the tests taking a name the change reached, or the module whole; a change no name owns still selects every importer and says why (ISS-2357).

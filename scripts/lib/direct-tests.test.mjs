@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   barrelChange,
+  changedNames,
   declarationLinesOf,
   declarationsOf,
   fileModulesOf,
@@ -16,6 +17,7 @@ import {
   indexTests,
   knownFiles,
   listedTestNames,
+  moduleChange,
   modulePathOf,
   ownedTests,
   reExportsOf,
@@ -616,5 +618,143 @@ describe('a tsconfig is read as JSON with comments, and an unreadable one is ref
     } finally {
       rmSync(bad, { recursive: true, force: true });
     }
+  });
+});
+
+describe('an ordinary module selects only the tests taking a name its change reaches (ISS-2357)', () => {
+  const M = 'packages/core/src/m.ts';
+  const BASE = [
+    "import { dep } from './dep.js';",
+    'type Local = { n: number };',
+    'const helper = (x: number) => x + dep;',
+    'export function changed(n: number) {',
+    '  return helper(n);',
+    '}',
+    'export function sibling(n: number) {',
+    '  return n * 2;',
+    '}',
+    'export type Shape = { a: number };',
+    'export function usesShape(s: Shape) {',
+    '  return s.a;',
+    '}',
+    'export const KEY = "k";',
+    'export const BUILT = Object.freeze({ k: 1 });',
+    'export function local(l: Local) {',
+    '  return l.n;',
+    '}',
+    '',
+  ].join('\n');
+  const TAKERS = {
+    'packages/core/src/takes-changed.test.ts': "import { changed } from './m.js';\n",
+    'packages/core/src/takes-sibling.test.ts': "import { sibling, KEY } from './m.js';\n",
+    'packages/core/src/takes-shape.test.ts': "import { usesShape, type Shape } from './m.js';\n",
+    'packages/core/src/whole-ns.test.ts': "import * as m from './m.js';\n",
+    'packages/core/src/whole-mock.test.ts': "vi.mock('./m.js', () => ({}));\n",
+    'packages/core/src/whole-dynamic.test.ts': "const m = await import('./m.js');\n",
+    'packages/core/src/whole-side.test.ts': "import './m.js';\n",
+  };
+  const WHOLE = Object.keys(TAKERS).filter((t) => t.includes('/whole-'));
+  let repo = '';
+  let index = [];
+  let known = new Set();
+
+  beforeAll(() => {
+    repo = mkdtempSync(join(tmpdir(), 'module-change-'));
+    const files = {
+      'packages/core/tsconfig.json': TSCONFIG,
+      'packages/core/src/dep.ts': 'export const dep = 1;\n',
+      [M]: BASE,
+      ...TAKERS,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    }
+    const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.invalid' };
+    const git = (...args) =>
+      spawnSync('git', args, {
+        cwd: repo,
+        env: { ...env, GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.invalid' },
+      });
+    git('init', '-q');
+    git('add', ...Object.keys(files));
+    git('commit', '-q', '-m', 'base');
+    known = knownFiles(repo);
+    index = indexTests(repo, known);
+  });
+
+  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+  const pick = (head) => {
+    writeFileSync(join(repo, M), head);
+    const changes = changedNames(repo, 'HEAD', [{ path: M, change: 'changed' }], known);
+    const out = selectDirect([M], index, { changes });
+    const files = out.collections.flatMap((c) => c.files);
+    return {
+      names: changes.get(M).names,
+      why: changes.get(M).why,
+      run: files.map((f) => f.test).sort(),
+      reasons: files.flatMap((f) => f.why ?? []),
+      untested: out.untested,
+    };
+  };
+  const swap = (from, to) => BASE.replace(from, to);
+
+  it('a changed function selects its importer and the tests taking the module whole, never a test taking only a sibling', () => {
+    const got = pick(swap('return helper(n);', 'return helper(n) + 1;'));
+    expect(got.names).toEqual(new Set(['changed']));
+    expect(got.run).toEqual(['packages/core/src/takes-changed.test.ts', ...WHOLE].sort());
+    expect(got.reasons).toEqual([]);
+  });
+
+  it('a changed helper reaches the exported names using it; a reformat or a comment reaches none', () => {
+    expect(pick(swap('x + dep', 'x - dep')).names).toEqual(new Set(['changed']));
+    const reformatted = swap(
+      'export function sibling(n: number) {\n  return n * 2;\n}',
+      '/** doubled */\nexport function sibling(\n  n: number,\n) {\n  return n * 2;\n}',
+    );
+    const got = pick(reformatted);
+    expect(got.names).toEqual(new Set());
+    expect(got.run).toEqual([...WHOLE].sort());
+  });
+
+  it('a name added, removed or no longer exported is a changed name', () => {
+    expect(pick(`${BASE}export const ADDED = 2;\n`).names).toEqual(new Set(['ADDED']));
+    expect(pick(swap('export const KEY = "k";', 'const KEY = "k";')).names).toEqual(
+      new Set(['KEY']),
+    );
+    expect(pick(swap('export const KEY = "k";\n', '')).run).toContain(
+      'packages/core/src/takes-sibling.test.ts',
+    );
+  });
+
+  it('a change no name owns selects every importer and says why beside each', () => {
+    const cases = [
+      [`${BASE}console.log(KEY);\n`, 'module-level code changed'],
+      [swap("from './dep.js'", "from './dep.ts'"), 'an import changed'],
+      [`${BASE}export default 1;\n`, 'its default export changed'],
+      [swap('{ a: number }', '{ a: string }'), 'type Shape changed and usesShape uses it'],
+      [swap('{ n: number }', '{ n: string }'), 'type Local changed and local uses it'],
+      [swap('{ k: 1 }', '{ k: 2 }'), 'BUILT changed and runs code when the module loads'],
+      [swap('return n * 2;', 'return n * (2;'), 'it does not parse'],
+    ];
+    for (const [head, why] of cases) {
+      const got = pick(head);
+      expect(got.names, why).toBeNull();
+      expect(got.why).toBe(why);
+      expect(got.run).toEqual(Object.keys(TAKERS).sort());
+      expect(got.reasons).toContain(`every importer of ${M}: ${why}`);
+    }
+    const fresh = moduleChange(M, BASE, null, { sourceOf: (s) => s, sourceTouched: () => false });
+    expect(fresh).toEqual({ names: null, why: 'the file is new' });
+  });
+
+  it('a change whose names no test takes is reported, never widened, and selects no empty collection', () => {
+    const solo = index.filter((t) => !t.path.includes('/whole-'));
+    writeFileSync(join(repo, M), `${BASE}export const ADDED = 2;\n`);
+    const changes = changedNames(repo, 'HEAD', [{ path: M, change: 'changed' }], known);
+    const out = selectDirect([M], solo, { changes });
+    expect(out.collections).toEqual([]);
+    expect(out.untested).toEqual([M]);
   });
 });

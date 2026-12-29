@@ -10,7 +10,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { FRAGMENT_DIR } from './changelog-fragments.mjs';
 import {
-  barrelChanges,
+  changedNames,
   fileModulesOf,
   indexTests,
   knownFiles,
@@ -357,7 +357,9 @@ function runVitest(root, collections, name, exec, cache = null) {
     ];
     console.log(
       `\n${name}: ${collection.name}, ${missed.length} file(s)${reused.size ? ` (${reused.size} inherited)` : ''}:\n${missed
-        .map((f) => `  ${f.test}  ← ${f.because.join(', ')}`)
+        .map(
+          (f) => `  ${f.test}  ← ${f.because.join(', ')}${f.why ? ` (${f.why.join('; ')})` : ''}`,
+        )
         .join('\n')}`,
     );
     const r = exec(argv, join(root, collection.cwd));
@@ -572,11 +574,11 @@ export function runDirectTests(
       return null;
     }
   };
-  const barrels = base ? barrelChanges(root, base, touched, known) : undefined;
+  const changes = base ? changedNames(root, base, touched, known) : undefined;
   const { collections, untested, narrowed } = selectDirect(
     live,
     tests,
-    narrow ? { textOf, barrels } : { barrels },
+    narrow ? { textOf, changes } : { changes },
   );
   const unit = collections.filter((c) => !c.collection.integration);
   const integ = collections.filter((c) => c.collection.integration);

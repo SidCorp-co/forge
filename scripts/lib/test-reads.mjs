@@ -8,7 +8,7 @@ const MAY_READ = /readFile|readdir|new URL|import\.meta|__dirname|fixtures/;
 const IN_FIXTURES = /(^|\/)fixtures(\/|$)/;
 
 let compiler;
-function typescript() {
+export function typescript() {
   if (compiler) return compiler;
   try {
     compiler = createRequire(new URL('../../packages/core/package.json', import.meta.url))(
