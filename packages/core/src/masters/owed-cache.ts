@@ -257,7 +257,6 @@ const readAt = new Map<string, number>();
 const writeComposed = new Map<string, Kept>();
 let settling: ReturnType<typeof setTimeout> | undefined;
 let watching = false;
-// the writer's request, its read memo and its abort never reach the recompose a write starts
 const outsideAnyRequest = AsyncLocalStorage.snapshot();
 
 function forgetOwedWrites(): void {
