@@ -10,6 +10,7 @@ import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 import { declareControls } from '../helpers/project-controls.js';
+import { placedMasterToken } from '../helpers/support-master.js';
 
 let projectId = '';
 let ownerId = '';
@@ -28,7 +29,8 @@ beforeEach(async () => {
   owner = await userToken(ownerId);
   masterId = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, masterId, 'member');
-  master = await tokenFor(masterId, 'master');
+  // a master act is the placed master session's alone (ISS-2095)
+  master = await placedMasterToken(masterId, projectId);
   const memberId = (await createTestUser({ verified: true })).id;
   await addProjectMember(projectId, memberId, 'member');
   member = await tokenFor(memberId, 'cli');
