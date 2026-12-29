@@ -107,7 +107,9 @@ describe('an earlier ask still unanswered is shown, and a draft asking it again 
     m.rows.mockResolvedValue([earlierAsk]);
     const out = await check(sameAsk);
     expect(out).not.toBeNull();
-    expect(out?.note).toContain('please approve these 2 commands: pnpm db:migrate and pnpm cache:warm');
+    expect(out?.note).toContain(
+      'please approve these 2 commands: pnpm db:migrate and pnpm cache:warm',
+    );
     expect(out?.note).toContain('Nothing is refused');
     const [flag] = repeatFlags(out);
     expect(flag).toContain('@ops-lead');
@@ -121,7 +123,10 @@ describe('an earlier ask still unanswered is shown, and a draft asking it again 
   });
 
   it('flags nothing once the person asked answered after the ask, and shows it unanswered no more', async () => {
-    m.rows.mockResolvedValue([said('Ops-Lead', '2026-12-29T03:20:00Z', 'yes, run both'), earlierAsk]);
+    m.rows.mockResolvedValue([
+      said('Ops-Lead', '2026-12-29T03:20:00Z', 'yes, run both'),
+      earlierAsk,
+    ]);
     const out = await check(sameAsk);
     expect(repeatFlags(out)).toEqual([]);
     expect(out?.note).not.toContain('pnpm cache:warm');
@@ -141,6 +146,8 @@ describe('an earlier ask still unanswered is shown, and a draft asking it again 
 
   it('flags nothing for a draft that only reports', async () => {
     m.rows.mockResolvedValue([earlierAsk]);
-    expect(repeatFlags(await check('Both commands ran: pnpm db:migrate and pnpm cache:warm are done.'))).toEqual([]);
+    expect(
+      repeatFlags(await check('Both commands ran: pnpm db:migrate and pnpm cache:warm are done.')),
+    ).toEqual([]);
   });
 });

@@ -1,11 +1,15 @@
-// What the master already posted in the thread, from core's record, said before it posts again (FB-1313), an ask
-// still unanswered shown whole and a draft asking it again flagged (FB-1737).
+// What the master already posted in the thread, said before it posts again (FB-1313, FB-1737).
 
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reportFailure } from '../lib/error-tracking.js';
-import { openAskShown, openAsksOf, type PostedLine, repeatedAskFlag } from './master-draft-repeat.js';
+import {
+  openAskShown,
+  openAsksOf,
+  type PostedLine,
+  repeatedAskFlag,
+} from './master-draft-repeat.js';
 
 export const EARLIER_SHOWN = 5;
 const LINES_READ = 100;

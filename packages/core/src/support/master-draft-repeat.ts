@@ -1,5 +1,4 @@
-// An earlier ask of the master's that nobody it named has answered yet, and a draft that asks it again (FB-1737):
-// the ask sat on line 3 of an earlier post, past the first-words cut, and the same person was asked twice.
+// An ask on line 3 of an earlier post sat past the first-words cut, and the same person was asked twice (FB-1737).
 
 import { asksIn } from './reply-shape.js';
 
@@ -37,9 +36,7 @@ const mentionsIn = (text: string): string[] => [
 ];
 
 const wordsOf = (text: string): Set<string> =>
-  new Set(
-    (text.toLowerCase().normalize('NFC').match(WORD) ?? []).filter((w) => !COMMON.has(w)),
-  );
+  new Set((text.toLowerCase().normalize('NFC').match(WORD) ?? []).filter((w) => !COMMON.has(w)));
 
 const askLinesOf = (text: string): string[] =>
   text
@@ -47,7 +44,6 @@ const askLinesOf = (text: string): string[] =>
     .map((l) => l.trim())
     .filter((l) => l && asksIn(l));
 
-/** Own posts that ask and have no later word from a person they named, or from anyone when they named nobody. */
 export function openAsksOf(projectId: string, lines: readonly PostedLine[]): OpenAsk[] {
   const said = lines.filter((l) => l.kind === 'message_in' && l.actorKind === 'member');
   return lines
@@ -70,13 +66,11 @@ export function openAsksOf(projectId: string, lines: readonly PostedLine[]): Ope
     });
 }
 
-/** The post whole when it is short enough to read, else the lines that ask. */
 export const openAskShown = (a: OpenAsk): string =>
   a.text.length <= WHOLE_UP_TO || a.askLines.length === 0
     ? a.text.replace(/\s*\n\s*/gu, ' / ')
     : a.askLines.join(' / ');
 
-/** A named flag, never a refusal: the draft asks a person it already asked about the same thing, unanswered. */
 export function repeatedAskFlag(draft: string, open: readonly OpenAsk[]): string | null {
   if (!asksIn(draft)) return null;
   const asked = mentionsIn(draft);

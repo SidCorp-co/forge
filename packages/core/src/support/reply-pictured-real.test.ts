@@ -45,9 +45,7 @@ describe('real master posts, masked and labelled by hand, read for an owed pictu
     expect(s.quiet).toBeGreaterThanOrEqual(0.9);
   });
 
-  // Round 7 read the four held-out misses: two fenced command blocks asked for approval are caught by a rule the
-  // tuned fences already hold; 137 is a labelling question (tuned 165, the same ask, is plain) and 185 has no
-  // tuned evidence, so both stay missed. This third has been read now: its score is no longer an unseen measure.
+  // Read in round 7, so no longer unseen: 137 is labelled unlike tuned 165, 185 has no tuned evidence.
   it('the held-out third keeps its score: 8 of 10 caught, 44 of 48 quiet', () => {
     const s = score('held');
     expect([s.owed, s.plain]).toEqual([10, 48]);
