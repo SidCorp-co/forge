@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/questions/answer-source.ts
 // @direct-test-of packages/core/src/questions/answer-door.ts
 // @direct-test-of packages/core/src/support/room-decisions.ts
+// @direct-test-of packages/core/src/support/question-task.ts
 /**
  * ISS-1985 (FB-1208): a question that is a person's (serious on a strict project) whose answer the
  * person already gave on the record in a room is settled by the item's master carrying that decision:
@@ -11,8 +12,16 @@
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.hoisted(() => {
+  // a room's bot credential is sealed in the integration vault
+  process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
+});
+
 import { mintPat } from '../../src/credentials/pat.js';
+import { createConnection } from '../../src/integrations/index.js';
+import { namespaceFromServerUrl } from '../../src/integrations/rocketchat/namespace.js';
 import { askQuestion } from '../../src/questions/index.js';
 import { api } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -443,5 +452,135 @@ describe('a question that stands on no item (ISS-1985 c5)', () => {
     expect(JSON.stringify(cited.body)).not.toContain('another item');
     expect(JSON.stringify(cited.body)).toContain(`question: ${q2}`);
     expect((await stored(q2)).status).not.toBe('answered');
+  });
+});
+
+describe('a decision read by the writer of the room message it names (ISS-2375)', () => {
+  const SERVER = 'https://chat.galew.test';
+
+  /** A room of the project, bound over a Rocket.Chat bot whose credential the vault holds. */
+  async function room(): Promise<{ id: string; rid: string }> {
+    const connection = await createConnection({
+      ownerId,
+      provider: 'rocketchat',
+      config: { serverUrl: SERVER },
+      secrets: { authToken: 'bot-token', userId: 'u-bot' },
+    });
+    const rid = `GALEW${++seq}`;
+    const [binding] = await rows<{ id: string }>(sql`
+      INSERT INTO integration_bindings (project_id, connection_id, provider, role, config, label)
+      VALUES (${projectId}, ${connection.id}, 'rocketchat', 'service', ${JSON.stringify({ rids: [rid] })}::jsonb, 'support')
+      RETURNING id`);
+    const principal = (await createTestUser({ verified: true })).id;
+    const [held] = await rows<{ id: string }>(sql`
+      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+      VALUES (${projectId}, ${String(binding?.id)}, ${connection.id}, ${rid}, ${principal})
+      RETURNING id`);
+    return { id: String(held?.id), rid };
+  }
+
+  /** A member's message in the room, as the chat server signed it: their account id and username. */
+  async function said(at: { id: string; rid: string }, key: string, label: string) {
+    const message = `m${++seq}`;
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id)
+      VALUES (${at.id}, ${projectId}, 'main', 'message_in', 'member', ${key}, ${label}, ${JSON.stringify({ text: 'ok, làm đi' })}::jsonb, ${message})`);
+    return `${at.rid}/${message}`;
+  }
+
+  const linked = (key: string, userId: string) =>
+    rows(sql`
+      INSERT INTO assistant_speaker_links (source, external_namespace, external_id, user_id, confirmed_via)
+      VALUES ('rocketchat', ${namespaceFromServerUrl(SERVER)}, ${key}, ${userId}, 'channel_email_match')`);
+
+  /** One person declared a decider by a rule of the project: by chat identity, or by name only. */
+  const declare = (decider: Json) =>
+    api(tok.owner, 'PUT', `/api/projects/${projectId}/knowledge/carol-decides`, {
+      title: 'Carol decides the tour',
+      body: 'Owner ruling: carol decides how the tour reads.',
+      kind: 'rule',
+      confidence: 'verified',
+      source: 'owner ruling, ISS-2375',
+      scope: 'the tour',
+      recheckWhen: 'the owner names another decider',
+      metadata: { deciders: [{ member: 'carol', acts: ['accept'], ...decider }] },
+    });
+
+  it('c1: settles a question put to an account with the decision its linked chat handle wrote, and refuses a stranger’s naming who may answer and how', async () => {
+    const orchestrator = (await createTestUser({ verified: true })).id;
+    await addProjectMember(projectId, orchestrator, 'admin');
+    await rows(sql`UPDATE users SET display_name = 'orchestrator' WHERE id = ${orchestrator}`);
+    const at = await room();
+    await linked('u-roto', orchestrator);
+    /** A question put to the orchestrator account, on a new issue. */
+    const putToAccount = async () => {
+      const issue = await issueNew();
+      const q = randomUUID();
+      await askQuestion({
+        id: q,
+        projectId,
+        issueId: issue.id,
+        askedBy: ownerId,
+        askedOfUserId: orchestrator,
+        prompt: 'Ship FB-3 as it stands?',
+        blockerKind: 'human',
+        serious: true,
+        answer: { shape: 'free_text', needed: 'yes or no', recommended: 'yes' },
+      });
+      return { q, issue };
+    };
+    const asked = await putToAccount();
+    const roto = await decide(asked.issue.key, 'ship-fb3', {
+      by: 'roto',
+      message: await said(at, 'u-roto', 'roto'),
+      question: asked.q,
+    });
+    const res = await answer(tok.agent, asked.q, { text: 'yes', source: { decision: roto } });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await stored(asked.q)).status).toBe('answered');
+
+    const other = await putToAccount();
+    const stranger = await decide(other.issue.key, 'ship-fb3', {
+      by: 'mallory',
+      message: await said(at, 'u-mallory', 'mallory'),
+      question: other.q,
+    });
+    const refused = await answer(tok.agent, other.q, { text: 'yes', source: { decision: stranger } });
+    expect(refused.status).toBe(422);
+    expect(refused.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
+    const why = JSON.stringify(refused.body);
+    expect(why).toContain('@mallory');
+    expect(why).toContain('orchestrator');
+    expect(why).toContain(`/api/projects/${projectId}/speaker-links/named`);
+    expect(why).toContain('metadata.deciders[].speaker');
+    expect((await stored(other.q)).status).toBe('open');
+  });
+
+  it('c3: settles with the decision of one declared a decider by chat identity, read from the message’s writer, as by name only', async () => {
+    const at = await room();
+    for (const decider of [{ speaker: { source: 'rocketchat', externalId: 'u-carol' } }, {}]) {
+      const put = await declare(decider);
+      expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
+      const issue = await issueNew();
+      const q = await personsQuestion(issue.id);
+      const d = await decide(issue.key, 'tour', {
+        by: 'carol',
+        message: await said(at, 'u-carol', 'carol'),
+        question: q,
+      });
+      const res = await answer(tok.agent, q, { text: 'large', source: { decision: d } });
+      expect(res.status, `${JSON.stringify(decider)}: ${JSON.stringify(res.body)}`).toBe(200);
+    }
+    // another writer under carol's typed name is not the one the chat identity declares
+    await declare({ speaker: { source: 'rocketchat', externalId: 'u-carol' } });
+    const issue = await issueNew();
+    const q = await personsQuestion(issue.id);
+    const posing = await decide(issue.key, 'tour', {
+      by: 'carol',
+      message: await said(at, 'u-eve', 'eve'),
+      question: q,
+    });
+    const refused = await answer(tok.agent, q, { text: 'large', source: { decision: posing } });
+    expect(refused.body.code).toBe('QUESTION_SOURCE_NOT_PERSON');
   });
 });
