@@ -910,7 +910,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:projectId/debts": {
-    "hash": "e10308d3533edf29",
+    "hash": "859769160e121463",
     "on": "2026-12-29",
     "by": "ISS-2345"
   },
