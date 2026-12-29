@@ -337,7 +337,16 @@ fn prepare_pane(
         servers: Some(&declared.mcp_servers),
         lapsing: &[],
     });
-    let mcp_config = write_pane_mcp(&resolved.repo_path, &resolved.slug, declared)?;
+    let borrow = env
+        .iter()
+        .find(|(k, _)| k == runner_workspace::mcp::config::CLI_BORROW_VAR)
+        .map(|(_, v)| std::path::PathBuf::from(v));
+    let mcp_config = write_pane_mcp(
+        &resolved.repo_path,
+        &resolved.slug,
+        borrow.as_deref(),
+        declared,
+    )?;
     if let Some(path) = mcp_config.as_deref() {
         tracing::info!(
             "[master] {}: pane declares {} from {}",
@@ -358,10 +367,15 @@ fn prepare_pane(
 fn write_pane_mcp(
     repo: &std::path::Path,
     slug: &str,
+    borrow: Option<&std::path::Path>,
     declared: &mcp_servers::ProjectMcpServers,
 ) -> std::result::Result<Option<std::path::PathBuf>, Unplaced> {
-    let written =
-        runner_workspace::mcp::config::write_master_session(repo, slug, &declared.mcp_servers);
+    let written = runner_workspace::mcp::config::write_master_session(
+        repo,
+        slug,
+        borrow,
+        &declared.mcp_servers,
+    );
     let e = match written {
         Ok(path) => return Ok(path),
         Err(e) => e,
@@ -509,12 +523,17 @@ surface it reads",
             reach.verdict()
         ),
     }
-    let standing = standing_prompt(
+    let mut standing = standing_prompt(
         &resolved.slug,
         resolved.base_branch.as_deref(),
         resolved.master_policy.as_deref(),
         &reach,
     );
+    standing.push_str(&no_checkout_credential(
+        runner_platform::config::config_dir().as_deref(),
+        &t.runner.project_id,
+        &resolved.slug,
+    ));
     placement_brief(
         standing,
         carry
@@ -523,6 +542,28 @@ surface it reads",
         carry.lifted.map(stood_up_brief),
         carry.owed,
     )
+}
+
+/// What a master's brief says where its pane starts with no checkout credential: which binding
+/// and slug were looked for (ISS-2369), so a refusal of the box's stored PAT reaches the pane with
+/// its cause. Empty where the credential is found.
+pub(crate) fn no_checkout_credential(
+    dir: Option<&std::path::Path>,
+    project_id: &str,
+    slug: &str,
+) -> String {
+    let Some(dir) = dir else {
+        return format!(
+            "\n## This pane has no checkout credential\n\nThis box cannot resolve its own config \
+directory, where project {project_id}'s checkout credential sits, so this pane's `forge-runner api` \
+and `forge` CLI go out as the box's stored PAT, which reaches only the projects it was minted for. \
+Ask the box's operator to look at the runner's config directory.\n"
+        );
+    };
+    match runner_workspace::checkout_key::locate(dir, project_id, slug) {
+        Ok(_) => String::new(),
+        Err(looked) => looked.brief(),
+    }
 }
 
 /// Say what became of a placed master's brief (`None`: its launch prompt),
@@ -642,6 +683,40 @@ mod placement_brief_tests {
         assert!(brief.starts_with("standing\nresumed\n"), "{brief}");
         let quiet = placement_brief("standing\n".into(), None, None, "");
         assert_eq!(quiet, "standing\n");
+    }
+
+    /// galewshot's master pane, renamed from catalo, with no credential under either slug: its
+    /// brief names the binding and slug looked for, and says nothing once the credential is back.
+    #[test]
+    fn a_master_with_no_checkout_credential_is_told_which_binding_and_slug_were_looked_for() {
+        const ID: &str = "73a4de31-0000-4000-8000-000000000001";
+        let dir =
+            std::env::temp_dir().join(format!("forge-nocred-{}", uuid::Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("config.toml"),
+            format!("[bindings.catalo]\nrepo_path = \"/gone\"\nproject_id = \"{ID}\"\n"),
+        )
+        .unwrap();
+        let told = no_checkout_credential(Some(&dir), ID, "galewshot");
+        let found = runner_workspace::mcp::config::cli_borrow_path_in(&dir, ID);
+        std::fs::create_dir_all(found.parent().unwrap()).unwrap();
+        std::fs::write(&found, "{}").unwrap();
+        let quiet = no_checkout_credential(Some(&dir), ID, "galewshot");
+        let _ = std::fs::remove_dir_all(&dir);
+        for want in [
+            "no checkout credential",
+            "[bindings.catalo]",
+            "`galewshot`",
+            ID,
+        ] {
+            assert!(
+                told.contains(want),
+                "the master's brief names no {want}: {told:?}"
+            );
+        }
+        assert_eq!(quiet, "");
+        assert!(no_checkout_credential(None, ID, "galewshot").contains("no checkout credential"));
     }
 }
 

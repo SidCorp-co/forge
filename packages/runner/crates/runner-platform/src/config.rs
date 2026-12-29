@@ -448,7 +448,13 @@ impl Config {
 
     /// Load config, or a default if the file does not exist yet.
     pub fn load() -> Result<Self> {
-        let p = Self::path()?;
+        Self::load_in(&base_dir()?)
+    }
+
+    /// [`Config::load`] from the config directory `dir`, for a reader handed the daemon's
+    /// directory rather than resolving it from this process's environment.
+    pub fn load_in(dir: &std::path::Path) -> Result<Self> {
+        let p = dir.join("config.toml");
         if !p.exists() {
             return Ok(Self::default());
         }
@@ -544,7 +550,44 @@ impl Config {
     /// Write what this build changed into the file, keeping every key, section and comment it
     /// does not know ([`crate::config_edit`], ISS-1304). Atomic (`.tmp` + rename).
     pub fn save(&self) -> Result<()> {
-        crate::config_edit::write_lossless(&base_dir()?.join("config.toml"), self)
+        self.save_in(&base_dir()?)
+    }
+
+    /// [`Config::save`] into the config directory `dir`.
+    pub fn save_in(&self, dir: &std::path::Path) -> Result<()> {
+        crate::config_edit::write_lossless(&dir.join("config.toml"), self)
+    }
+
+    /// Every binding key carrying `project_id`, sorted. A checkout is keyed by its project's id:
+    /// the key is the slug it was bound under, which a rename leaves behind (ISS-2369).
+    pub fn binding_keys_of(&self, project_id: &str) -> Vec<String> {
+        let mut keys: Vec<String> = self
+            .bindings
+            .iter()
+            .filter(|(_, b)| b.project_id.as_deref() == Some(project_id))
+            .map(|(k, _)| k.clone())
+            .collect();
+        keys.sort();
+        keys
+    }
+
+    /// Bind `slug` to `binding`, removing every other key that carries the same project id, so a
+    /// project is bound once on this box whatever slug it was bound under before. Answers the keys
+    /// it removed.
+    pub fn bind_checkout(&mut self, slug: &str, binding: Binding) -> Vec<String> {
+        let stale: Vec<String> = binding
+            .project_id
+            .as_deref()
+            .map(|id| self.binding_keys_of(id))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|k| k != slug)
+            .collect();
+        for key in &stale {
+            self.bindings.remove(key);
+        }
+        self.bindings.insert(slug.to_string(), binding);
+        stale
     }
 }
 

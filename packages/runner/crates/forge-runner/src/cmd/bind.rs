@@ -363,8 +363,8 @@ pub async fn write_binding(
 ) -> anyhow::Result<PathBuf> {
     let mut cfg = Config::load()?;
     let branch = branch.or_else(|| assignment.branch.clone());
-    cfg.bindings.insert(
-        slug.to_string(),
+    let stale = cfg.bind_checkout(
+        slug,
         Binding {
             repo_path: path.to_path_buf(),
             branch: branch.clone(),
@@ -372,6 +372,12 @@ pub async fn write_binding(
         },
     );
     cfg.save()?;
+    if !stale.is_empty() {
+        println!(
+            "removed the binding(s) {} this project carried under an earlier slug",
+            stale.join(", ")
+        );
+    }
 
     // Before the server is asked: the binding is saved from here on, and a
     // refused PATCH must not leave it without the skill.

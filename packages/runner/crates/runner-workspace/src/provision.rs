@@ -362,7 +362,8 @@ async fn finish_workspace(client: &CoreClient, _cfg: &Config, p: &Provision, rep
             ready_detail = Some(format!(".mcp.json was not written: {e}"));
         }
     }
-    match mcp::config::write_cli_borrow(&p.slug, client.base(), p.mcp_credential.as_deref()) {
+    let minted = p.mcp_credential.as_deref();
+    match mcp::config::write_cli_borrow(&p.project_id, &p.slug, client.base(), minted) {
         Ok(mcp::config::CliBorrow::Written(path)) => tracing::info!(
             "[provision] {}: every pane for this project borrows this checkout's credential from {}",
             p.slug,
@@ -473,11 +474,12 @@ fn record_binding(p: &Provision, repo_path: &Path) {
         b.repo_path == repo_path
             && b.branch == branch
             && b.project_id.as_deref() == Some(p.project_id.as_str())
-    }) {
+    }) && cfg.binding_keys_of(&p.project_id) == [p.slug.clone()]
+    {
         return;
     }
-    cfg.bindings.insert(
-        p.slug.clone(),
+    let stale = cfg.bind_checkout(
+        &p.slug,
         runner_platform::config::Binding {
             repo_path: repo_path.to_path_buf(),
             branch,
@@ -486,9 +488,17 @@ fn record_binding(p: &Provision, repo_path: &Path) {
     );
     match cfg.save() {
         Ok(()) => tracing::info!(
-            "[provision] {}: bound locally to {}",
+            "[provision] {}: bound locally to {}{}",
             p.slug,
-            repo_path.display()
+            repo_path.display(),
+            if stale.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    ", replacing the binding(s) {} this project carried under an earlier slug",
+                    stale.join(", ")
+                )
+            }
         ),
         Err(e) => tracing::warn!("[provision] {}: binding not saved: {e}", p.slug),
     }

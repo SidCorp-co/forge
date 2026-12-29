@@ -248,6 +248,7 @@ async fn read_served(
     masters.note_served(Served::Read(
         served.iter().map(|r| r.project_id.clone()).collect(),
     ));
+    follow_renames(&served);
     match runner_workspace::mcp::config::sweep_orphaned_sessions(
         &served.iter().map(|r| r.slug.clone()).collect::<Vec<_>>(),
     ) {
@@ -265,6 +266,35 @@ async fn read_served(
         ),
     }
     Some(served)
+}
+
+/// A project renamed after this box bound it keeps its binding and checkout credential under the
+/// old slug, and every pane started for it under the new one found no credential (ISS-2369). Each
+/// sweep reads the slugs core serves now and moves both to them; a binding whose checkout path is
+/// gone is named, once per daemon for each binding and path, never passed over.
+fn follow_renames(served: &[runners::MeRunner]) {
+    static SAID: std::sync::Mutex<Option<std::collections::HashSet<String>>> =
+        std::sync::Mutex::new(None);
+    let Some(dir) = runner_platform::config::config_dir() else {
+        return;
+    };
+    let pairs: Vec<(&str, &str)> = served
+        .iter()
+        .map(|r| (r.project_id.as_str(), r.slug.as_str()))
+        .collect();
+    let followed = runner_workspace::checkout_key::follow_renames(&dir, &pairs);
+    for line in &followed.changed {
+        tracing::info!("[master] slug rename: {line}");
+    }
+    let mut said = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let said = said.get_or_insert_with(Default::default);
+    for line in followed.problems {
+        if said.insert(line.clone()) {
+            tracing::warn!("[master] {line}");
+        }
+    }
 }
 
 /// What every sweep owes the runs on this box once its masters are seen to:

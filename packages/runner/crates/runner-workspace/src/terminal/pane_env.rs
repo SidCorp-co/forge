@@ -1,15 +1,23 @@
 //! The environment a pane's shell is started with.
 
-use crate::mcp::config::{cli_borrow_path_in, CLI_BORROW_VAR};
+use crate::mcp::config::CLI_BORROW_VAR;
 
 /// What a pane's shell is started with, master or job alike. `$FORGE_PROJECT_ID` and
 /// `$FORGE_PROJECT_SLUG` are what a skill installed on disk names the project by: core writes the
 /// id into every brief it renders, but a skill file is the same bytes for every project, and a pane
 /// without them sends `projects//…` to Forge. The project's checkout credential is named under
 /// [`CLI_BORROW_VAR`], so the pane's `forge-runner api` and `forge` CLI call the project as the
-/// agent its checkout was provisioned for, never as this box's stored PAT.
+/// agent its checkout was provisioned for, never as this box's stored PAT. It is found by project
+/// id; one an earlier runner left under a slug is moved to the id first, and where none is found
+/// the journal says which binding and slug were looked for (ISS-2369).
 pub fn pane_env(project_id: &str, project_slug: &str) -> Vec<(String, String)> {
     let daemon_dir = runner_platform::config::base_dir().ok();
+    match daemon_dir.as_deref() {
+        Some(dir) => adopt_checkout_credential(dir, project_id, project_slug),
+        None => tracing::warn!(
+            "[terminal] a pane for {project_slug} is starting with no checkout credential: this daemon cannot resolve its config directory, where the credential sits, so its `forge-runner api` and `forge` CLI go out as this box's stored PAT"
+        ),
+    }
     let (env, missing) = pane_env_in(project_id, project_slug, daemon_dir.as_deref());
     for name in &missing {
         tracing::error!(
@@ -17,16 +25,24 @@ pub fn pane_env(project_id: &str, project_slug: &str) -> Vec<(String, String)> {
             unresolved(name)
         );
     }
-    if !env.iter().any(|(k, _)| k == CLI_BORROW_VAR) {
-        let at = daemon_dir.as_deref().map_or_else(
-            || "this daemon's config directory, which it cannot resolve".to_string(),
-            |d| cli_borrow_path_in(d, project_slug).display().to_string(),
-        );
-        tracing::warn!(
-            "[terminal] a pane for {project_slug} is starting with no checkout credential at {at}: its `forge-runner api` and `forge` CLI go out as this box's stored PAT, which reaches only the projects it was minted for, and say so on a refusal. Re-provision the checkout"
-        );
-    }
     env
+}
+
+/// Before a pane starts: move a checkout credential an earlier runner left under a slug to the
+/// project's id, saying so, or say which binding and slug were looked for where there is none.
+fn adopt_checkout_credential(daemon_dir: &std::path::Path, project_id: &str, project_slug: &str) {
+    use crate::checkout_key::{adopt, locate};
+    match locate(daemon_dir, project_id, project_slug) {
+        Ok(found) => {
+            if let (_, Some(said)) = adopt(daemon_dir, project_id, found) {
+                tracing::info!("[terminal] a pane for {project_slug} is starting: {said}");
+            }
+        }
+        Err(looked) => tracing::warn!(
+            "[terminal] a pane for {project_slug} is starting with {}",
+            looked.says()
+        ),
+    }
 }
 
 /// [`pane_env`] without the lines it logs about what a pane lacks; the pane binaries it cannot
@@ -59,25 +75,25 @@ pub fn pane_env_in(
     }
     env.push(("FORGE_PROJECT_ID".into(), project_id.into()));
     env.push(("FORGE_PROJECT_SLUG".into(), project_slug.into()));
-    env.extend(checkout_credential(daemon_dir, project_slug));
+    env.extend(checkout_credential(daemon_dir, project_id, project_slug));
     (env, found.missing)
 }
 
 /// The project's checkout credential, named by path under [`CLI_BORROW_VAR`], where this daemon's
-/// provisioning left one. A box holds one stored PAT for every project it serves, minted by a
-/// person and fenced to the projects they named; each checkout's credential reaches its own
-/// project alone, so a pane carries its own project's and no other.
+/// provisioning left one, found by the project's id (`checkout_key::locate`). A box holds one
+/// stored PAT for every project it serves, minted by a person and fenced to the projects they
+/// named; each checkout's credential reaches its own project alone, so a pane carries its own
+/// project's and no other.
 fn checkout_credential(
     daemon_dir: Option<&std::path::Path>,
+    project_id: &str,
     project_slug: &str,
 ) -> Option<(String, String)> {
-    let path = cli_borrow_path_in(daemon_dir?, project_slug);
-    path.is_file().then(|| {
-        (
-            CLI_BORROW_VAR.to_string(),
-            path.to_string_lossy().into_owned(),
-        )
-    })
+    let found = crate::checkout_key::locate(daemon_dir?, project_id, project_slug).ok()?;
+    Some((
+        CLI_BORROW_VAR.to_string(),
+        found.path().to_string_lossy().into_owned(),
+    ))
 }
 
 fn unresolved(name: &str) -> String {
@@ -494,26 +510,65 @@ mod tests {
     fn a_pane_carries_its_own_projects_checkout_credential_and_no_other() {
         let root = Scratch::new();
         let daemon = root.0.join("xdg/forge-runner");
-        for slug in ["forge", "sidcorp-mail"] {
-            let file = crate::mcp::config::cli_borrow_path_in(&daemon, slug);
+        for id in ["forge-id", "mail-id"] {
+            let file = crate::mcp::config::cli_borrow_path_in(&daemon, id);
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
             std::fs::write(&file, "{}").unwrap();
         }
-        let named = |slug: &str, dir: Option<&Path>| {
-            super::checkout_credential(dir, slug).map(|(k, v)| {
+        let named = |id: &str, slug: &str, dir: Option<&Path>| {
+            super::checkout_credential(dir, id, slug).map(|(k, v)| {
                 assert_eq!(k, crate::mcp::config::CLI_BORROW_VAR);
                 PathBuf::from(v)
             })
         };
         assert_eq!(
-            named("sidcorp-mail", Some(&daemon)),
-            Some(crate::mcp::config::cli_borrow_path_in(
-                &daemon,
-                "sidcorp-mail"
-            ))
+            named("mail-id", "sidcorp-mail", Some(&daemon)),
+            Some(crate::mcp::config::cli_borrow_path_in(&daemon, "mail-id"))
         );
-        assert_eq!(named("adminhub-fe", Some(&daemon)), None);
-        assert_eq!(named("sidcorp-mail", None), None);
+        assert_eq!(named("adminhub-id", "adminhub-fe", Some(&daemon)), None);
+        assert_eq!(named("mail-id", "sidcorp-mail", None), None);
+    }
+
+    /// A box provisioned galewshot while its slug was `catalo`: config.toml binds `catalo` with the
+    /// project's id, and the credential sits under `master/catalo/`. The project now carries the
+    /// slug `galewshot`, which is what core hands every pane.
+    fn renamed_box(root: &Path) -> PathBuf {
+        let daemon = root.join("xdg/forge-runner");
+        std::fs::create_dir_all(&daemon).unwrap();
+        std::fs::write(
+            daemon.join("config.toml"),
+            format!(
+                "[bindings.catalo]\nrepo_path = \"{}\"\nproject_id = \"{RENAMED_ID}\"\n",
+                root.join("gone/catalo").display()
+            ),
+        )
+        .unwrap();
+        let old = daemon.join("master/catalo/forge-cli.json");
+        std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+        std::fs::write(&old, r#"{"url":"https://core","token":"t"}"#).unwrap();
+        daemon
+    }
+
+    const RENAMED_ID: &str = "73a4de31-0000-4000-8000-000000000001";
+
+    fn borrowed(env: &[(String, String)]) -> Option<PathBuf> {
+        env.iter()
+            .find(|(k, _)| k == crate::mcp::config::CLI_BORROW_VAR)
+            .map(|(_, v)| PathBuf::from(v))
+    }
+
+    #[test]
+    fn a_pane_for_a_renamed_project_carries_the_credential_its_old_slug_was_provisioned_with() {
+        let root = Scratch::new();
+        let daemon = renamed_box(&root.0);
+        let (env, _) = super::pane_env_in(RENAMED_ID, "galewshot", Some(&daemon));
+        let path = borrowed(&env).unwrap_or_else(|| {
+            panic!(
+                "a pane for galewshot (renamed from catalo) starts with no {}: its CLI falls back to the box's stored PAT",
+                crate::mcp::config::CLI_BORROW_VAR
+            )
+        });
+        assert!(path.is_file(), "{} names no file", path.display());
     }
 
     #[test]

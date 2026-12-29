@@ -9,14 +9,16 @@ use super::*;
 
 /// Write the session config a master pane started in `repo` for `slug` is handed: the servers
 /// core declares for the project, and the `forge` server where the checkout's git tracks its
-/// `.mcp.json`.
+/// `.mcp.json`. `borrow` is the checkout credential the pane's environment names under
+/// [`CLI_BORROW_VAR`] (`terminal::pane_env`, which finds it by project id), `None` where it found
+/// none.
 pub fn write_master_session(
     repo: &Path,
     slug: &str,
+    borrow: Option<&Path>,
     declared: &serde_json::Map<String, Value>,
 ) -> Result<Option<PathBuf>> {
-    let borrow = cli_borrow_path(slug).ok();
-    write_master_session_in(&mcp_config_dir(), borrow.as_deref(), repo, slug, declared)
+    write_master_session_in(&mcp_config_dir(), borrow, repo, slug, declared)
 }
 
 pub(crate) fn write_master_session_in(
@@ -46,8 +48,9 @@ fn pane_servers(
     let Some(borrow) = borrow else {
         tracing::warn!(
             slug,
-            "mcp config: {} tracks .mcp.json and this box's config directory cannot be resolved, \
-             so the master pane gets no `forge` server",
+            "mcp config: {} tracks .mcp.json and this box holds no checkout credential for the \
+             project (the pane's start says where it looked), so the master pane gets no `forge` \
+             server",
             repo.display()
         );
         return servers;

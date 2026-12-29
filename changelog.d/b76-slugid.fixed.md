@@ -1,0 +1,1 @@
+**A renamed project keeps its checkout on every runner box.** Credentials are keyed by project id; the next sweep moves bindings to the new slug and names a gone checkout; a master is told why a credential is missing.

@@ -473,24 +473,47 @@ pub enum CliBorrow {
 }
 
 /// The file every pane started for a project, master or job, hands its `forge` CLI under
-/// [`CLI_BORROW_VAR`], beside the pane's transcript and last exit.
-pub fn cli_borrow_path(slug: &str) -> Result<PathBuf> {
+/// [`CLI_BORROW_VAR`]. Keyed by the project's id, which a slug rename leaves standing (ISS-2369).
+pub fn cli_borrow_path(project_id: &str) -> Result<PathBuf> {
     Ok(cli_borrow_path_in(
         &runner_platform::config::base_dir()?,
-        slug,
+        project_id,
     ))
 }
 
 /// [`cli_borrow_path`] under the daemon config directory `base`.
-pub fn cli_borrow_path_in(base: &Path, slug: &str) -> PathBuf {
+pub fn cli_borrow_path_in(base: &Path, project_id: &str) -> PathBuf {
+    base.join("checkout")
+        .join(project_id)
+        .join("forge-cli.json")
+}
+
+/// Where a runner before ISS-2369 left the checkout credential: beside the master's transcript,
+/// under the slug the project carried when it was provisioned. Still read, and moved to
+/// [`cli_borrow_path_in`] when found (`checkout_key`).
+pub fn legacy_cli_borrow_path_in(base: &Path, slug: &str) -> PathBuf {
     runner_platform::config::master_dir_in(base, slug).join("forge-cli.json")
 }
 
 // one credential per checkout: the token core minted for it is what `.mcp.json` carries, so the pane's CLI borrows that same token and never the box's operator PAT, which reaches the projects one person pasted it for
 /// Leave the checkout's credential where its panes' `forge` CLI borrows
-/// it: `{url, token}` owner-only, or no file at all where core minted none.
-pub fn write_cli_borrow(slug: &str, core_url: &str, credential: Option<&str>) -> Result<CliBorrow> {
-    write_cli_borrow_at(&cli_borrow_path(slug)?, core_url, credential)
+/// it: `{url, token}` owner-only, or no file at all where core minted none. A file a runner
+/// before ISS-2369 left under `slug` is removed, so no second copy outlives this one.
+pub fn write_cli_borrow(
+    project_id: &str,
+    slug: &str,
+    core_url: &str,
+    credential: Option<&str>,
+) -> Result<CliBorrow> {
+    let base = runner_platform::config::base_dir()?;
+    let written =
+        write_cli_borrow_at(&cli_borrow_path_in(&base, project_id), core_url, credential)?;
+    match std::fs::remove_file(legacy_cli_borrow_path_in(&base, slug)) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(Error::Io(e)),
+    }
+    Ok(written)
 }
 
 fn write_cli_borrow_at(path: &Path, core_url: &str, credential: Option<&str>) -> Result<CliBorrow> {

@@ -101,7 +101,7 @@ fn a_box(core: &str, provisioned: &[(&str, &str)]) -> (Scratch, PathBuf) {
     );
     for (slug, token) in provisioned {
         write(
-            &runner_workspace::mcp::config::cli_borrow_path_in(&daemon, slug),
+            &runner_workspace::mcp::config::legacy_cli_borrow_path_in(&daemon, slug),
             &format!(r#"{{"url":"{core}","token":"{token}"}}"#),
         );
     }
