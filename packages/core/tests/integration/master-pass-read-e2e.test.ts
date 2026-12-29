@@ -20,6 +20,8 @@ import {
 
 // @direct-test-of packages/core/src/masters/pass-read.ts
 // @direct-test-of packages/core/src/masters/service.ts
+// @direct-test-of packages/core/src/masters/owed-cache.ts
+// @direct-test-of packages/core/src/masters/owed-written.ts
 
 // FB-1507: SidPeak got a fresh master about every 65 minutes on 2026-12-26 while all it owed waited on a person.
 
@@ -161,5 +163,21 @@ describe('a pass names the work it read, and placement waits for something new',
     expect(held.verdict).toMatchObject({ act: 'withhold', reason: 'quiet_interval' });
     expect(held.verdict.because).toContain('its last 3 passes took no action');
     expect(held.work.owedLine).toContain('Your last 3 passes took no action');
+  });
+});
+
+describe("ISS-2365: core's wake for a person's room line is what outdates the kept composition", () => {
+  it('reads the wake the placing transaction emitted, for that project alone and from just before it', async () => {
+    const { wakeMasters } = await import('../../src/support/master-voice.js');
+    const { roomAskSince } = await import('../../src/masters/owed-written.js');
+    const before = new Date(Date.now() - 1_000);
+    expect(await roomAskSince(projectId, before)).toBe(false);
+
+    await db.transaction((tx) => wakeMasters(tx, [projectId], crypto.randomUUID()));
+    expect(await roomAskSince(projectId, before)).toBe(true);
+    expect(await roomAskSince(projectId, new Date(Date.now() + 1_000))).toBe(true);
+    expect(await roomAskSince(projectId, new Date(Date.now() + 10_000))).toBe(false);
+    const other = (await createTestProject((await createTestUser({ verified: true })).id)).id;
+    expect(await roomAskSince(other, before)).toBe(false);
   });
 });

@@ -43,3 +43,17 @@ export async function owedWrittenBetween(
   if (decided) return true;
   return (rows as unknown as Array<{ written: boolean }>)[0]?.written === true;
 }
+
+export const ROOM_ASK_TRANSACTION_START_SLACK_MS = 5_000;
+
+export async function roomAskSince(projectId: string, since: Date): Promise<boolean> {
+  const rows = await db.execute(sql`
+    SELECT EXISTS (
+             SELECT 1 FROM pipeline_outbox o
+              WHERE o.type = 'roomAsk.asked'
+                AND o.project_id = ${projectId}::uuid
+                AND o.created_at > ${new Date(since.getTime() - ROOM_ASK_TRANSACTION_START_SLACK_MS).toISOString()}::timestamptz)
+           AS asked
+  `);
+  return (rows as unknown as Array<{ asked: boolean }>)[0]?.asked === true;
+}

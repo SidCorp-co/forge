@@ -10,7 +10,7 @@ import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import type { OwedComposed } from './owed-compose.js';
 import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
-import { OWED_WRITTEN_TABLES, owedWrittenBetween } from './owed-written.js';
+import { OWED_WRITTEN_TABLES, owedWrittenBetween, roomAskSince } from './owed-written.js';
 import { mastersPorts } from './ports.js';
 import { PENDING_DIGEST } from './verdict.js';
 
@@ -35,6 +35,7 @@ export interface OwedCacheDeps {
   slots: (deviceId: string, projectId: string) => Promise<RunSlotsNow>;
   decidedBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   writtenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
+  askedSince?: (projectId: string, since: Date) => Promise<boolean>;
   settleMs?: number;
 }
 
@@ -113,9 +114,27 @@ async function servable(
   const now = deps.now();
   const age = now - held.at;
   if (age > OWED_STALE_MS) return null;
+  if (await askedSince(deps, projectId, held.from)) return null;
   if (await writtenSince(written, projectId, held.from, now - lagMs)) return null;
   if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId, true).catch(() => {});
   return held;
+}
+
+async function askedSince(deps: OwedCacheDeps, projectId: string, from: number): Promise<boolean> {
+  if (!deps.askedSince) return false;
+  return deps.askedSince(projectId, new Date(from)).catch((err: unknown) => {
+    logger.warn({ err, projectId }, 'owed-cache: the room-ask read failed; composing again');
+    return true;
+  });
+}
+
+async function runningPredatesAsk(
+  deps: OwedCacheDeps,
+  deviceId: string,
+  projectId: string,
+): Promise<boolean> {
+  const begun = composingFrom.get(keyOf(deviceId, projectId));
+  return begun !== undefined && (await askedSince(deps, projectId, begun));
 }
 
 async function writtenSince(
@@ -162,6 +181,7 @@ const defaults: OwedCacheDeps = {
   slots: runSlotsOf,
   decidedBetween: decisionWrittenBetween,
   writtenBetween: owedWrittenBetween,
+  askedSince: roomAskSince,
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
@@ -201,7 +221,8 @@ export async function readMasterWorkForVerdict(
     const served = await asNow(deps, deviceId, projectId, held.composed);
     return workOf(served, projectId, lastDigest, whole);
   }
-  const pending = refresh(deps, deviceId, projectId).catch((): null => null);
+  const fresh = await runningPredatesAsk(deps, deviceId, projectId);
+  const pending = refresh(deps, deviceId, projectId, false, fresh).catch((): null => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const budget = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), deps.budgetMs);
@@ -213,6 +234,7 @@ export async function readMasterWorkForVerdict(
   const last = kept.get(keyOf(deviceId, projectId));
   if (
     last &&
+    !(await askedSince(deps, projectId, last.from)) &&
     !(await writtenSince(deps.decidedBetween, projectId, last.from, deps.now() - OWED_FRESH_MS))
   ) {
     return workOf(
@@ -246,7 +268,9 @@ export async function readOwedKept(
   // a composition begun before a write is not waited on only to compose again after it (ISS-2304 c2)
   const begun = composingFrom.get(keyOf(deviceId, projectId));
   const stale =
-    begun !== undefined && (await writtenSince(deps.writtenBetween, projectId, begun, asked));
+    begun !== undefined &&
+    ((await askedSince(deps, projectId, begun)) ||
+      (await writtenSince(deps.writtenBetween, projectId, begun, asked)));
   let got = await refresh(deps, deviceId, projectId, false, stale);
   if (got.from < asked && (await writtenSince(deps.writtenBetween, projectId, got.from, asked)))
     got = await refresh(deps, deviceId, projectId);
