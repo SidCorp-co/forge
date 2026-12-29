@@ -18,6 +18,29 @@ export const SHIPPED_AT = new Date('2026-12-04T20:19:00.000Z');
 export const ROOM_FILE =
   'packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql';
 
+export const ISS_2318_FILES_1182 = [
+  'changelog.d/b79-pictures.fixed.md',
+  'packages/core/drizzle/migrations/0906_the_room_reply_guide_spells_out_a_masters_picture_calls.sql',
+  'packages/core/drizzle/migrations/meta/_journal.json',
+  'packages/core/src/masters/owed-direct.test.ts',
+  'packages/core/src/masters/pass-order.ts',
+  'packages/core/src/support/draft-check.ts',
+  'packages/core/src/support/master-draft-check.ts',
+  'packages/core/src/support/master-post-answer.ts',
+  'packages/core/src/support/master-thread-read.ts',
+  'packages/core/src/support/reply-shape-days.ts',
+  'packages/core/src/support/reply-shape-rules.test.ts',
+  'packages/core/src/support/reply-shape.ts',
+];
+
+export const RELEASE_1182: Record<string, string[]> = {
+  'iss-2318': [],
+  'iss-2304': ['packages/core/src/criteria/verdict-counts.ts'],
+  'iss-2369': ['packages/runner/src/checkout.rs'],
+  'iss-2284': ['packages/runner/src/pane_exit.rs'],
+  'iss-2359': ['packages/core/src/guides/master-access.test.ts'],
+};
+
 /** An in-memory store: what the database would keep, with every save visible to the test. */
 export function memoryStore(
   rooms: Record<string, RoomRow[]>,

@@ -118,9 +118,19 @@ export interface ShapeFinding {
 const VI_REASON = 'vì|để|bởi|do'; // i18n-allow: the Vietnamese words of a reason
 
 const REASONED = new RegExp(
-  `[:—–]|\\s-\\s|,\\s*\\S|(?<![\\p{L}\\p{N}_])(?:because|since|as|so|${VI_REASON})(?![\\p{L}\\p{N}_])`,
+  `(?:[:—–,]|\\s-)\\s*[\\p{L}\\p{N}]|(?<![\\p{L}\\p{N}_])(?:because|since|as|so|${VI_REASON})\\s+[\\p{L}\\p{N}]`,
   'iu',
 );
+const PICKED_ID = '\\(?(?:[1-9][a-d]?|[a-d])\\)?(?![\\p{L}\\p{N}_])';
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const PICKED = new RegExp(`^[\\s:—–-]*(?:(?:option|phương\\s+án|cách|lựa\\s+chọn)\\s+)?${PICKED_ID}(?:\\s*[,&/]?\\s*\\(?[1-9][a-d]?\\)?(?![\\p{L}\\p{N}_]))*`, 'iu'); // i18n-allow: the Vietnamese words naming an option
+
+function reasonGiven(afterWord: string): boolean {
+  const picked = PICKED.exec(afterWord);
+  return REASONED.test(
+    picked ? afterWord.slice(picked[0].length) : afterWord.replace(/^[\s:—–-]+/u, ''),
+  );
+}
 const COSTED = /\s[-:]\s|[—–]|:\s|,\s|\s\(/u;
 const OPTION_ID = /^\s*\(?([1-9]|[a-d])[.)]/iu;
 const LETTERED = /^\s*\(?[a-d][.)]\s/iu;
@@ -282,7 +292,7 @@ export function shapeFindingsIn(
   const several = questions.length >= 2 && lines.some((l) => LETTERED.test(l));
   const choices = several ? options.filter((l) => !NUMBERED_QUESTION.test(l)) : options;
   const recommendation = recommendationIn(lines);
-  if (asks && recommendation && !REASONED.test(afterRecommending(recommendation))) {
+  if (asks && recommendation && !reasonGiven(afterRecommending(recommendation))) {
     found.push({
       rule: 'ROOM_REPLY_NO_REASON',
       problem: 'it recommends an answer with no reason: `I recommend <option>: <why>`, in one line',

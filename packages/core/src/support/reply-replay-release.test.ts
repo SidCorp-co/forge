@@ -7,8 +7,11 @@
 // reopening the issues the release named, a missing fixture giving not_run by its configured name.
 import { describe, expect, it, vi } from 'vitest';
 import type { RoomReplyMetrics } from './reply-metrics.js';
+import { roomAgentTouched } from './reply-release-check.js';
 import {
+  ISS_2318_FILES_1182,
   memoryStore,
+  RELEASE_1182,
   ROOM,
   readPlanted,
   roomMetrics,
@@ -88,11 +91,29 @@ describe('the release replay runs as core’s own step on a shipped release', ()
     expect(checks.get('run-1')?.reason).toContain('touches no room agent file');
   });
 
-  it('planted red: a release whose issues have no changed paths recorded leaves a not_required row saying so, never nothing', async () => {
+  it('planted red: a release whose issues have no changed paths recorded is not run, naming them, never not required (ISS-2318 c5)', async () => {
     const { store, checks } = memoryStore(both);
     await run({ store }, { 'issue-a': [] });
-    expect(checks.get('run-1')?.verdict).toBe('not_required');
-    expect(checks.get('run-1')?.reason).toContain('none has changed paths recorded');
+    expect(checks.get('run-1')?.verdict).toBe('not_run');
+    expect(checks.get('run-1')?.reason).toContain(
+      '1 issue(s) with no changed paths recorded (issue-a',
+    );
+  });
+
+  it('planted red: release 0.4.0-dev.1182, whose reply-guide issue carried no paths, is not read as not required (ISS-2318 c5, J30)', async () => {
+    const { store, checks } = memoryStore(both);
+    const out = await run({ store }, RELEASE_1182);
+    expect(out.outcome?.report.verdict).toBe('not_run');
+    expect(checks.get('run-1')?.reason).toContain('iss-2318');
+    expect(out.modelCalls).toEqual([]);
+  });
+
+  it("release 0.4.0-dev.1182's reply-guide files, once its mark carries them, touch the room agent (ISS-2318 c5, J30)", () => {
+    expect(roomAgentTouched(ISS_2318_FILES_1182)).toEqual([
+      'packages/core/drizzle/migrations/0906_the_room_reply_guide_spells_out_a_masters_picture_calls.sql',
+      'packages/core/src/support/draft-check.ts',
+      'packages/core/src/support/reply-shape.ts',
+    ]);
   });
 
   it('planted red: a handler failure keeps an error row with the error text, throws, and a retry runs again', async () => {

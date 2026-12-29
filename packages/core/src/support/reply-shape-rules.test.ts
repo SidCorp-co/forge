@@ -363,3 +363,30 @@ describe('the room-reply guide teaches each poster how to make and attach a pict
     expect(flags).not.toMatch(/forge-runner box/);
   });
 });
+
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const J30 = { bare: ['Đề xuất: 1', 'Đề xuất: 1.', 'Recommend: 1', 'Recommendation: 1', 'Đề xuất: Thứ Sáu', 'Em chọn 1', 'I recommend 1.'], reasoned: ['Đề xuất: 1 vì bảng giá xong.', 'I recommend 1: the list is ready.', 'Đề xuất 1 vì máy đã rảnh.', 'Recommend: 1 because it can be undone.', 'I recommend 1 - it can be undone.', 'Đề xuất: 1a, 2b vì tối không ai làm.'], two: '1. Bản nào?\na) Mới - phải map lại\nb) Cũ - thiếu dòng\n2. Khi nào?\na) Ngay - khóa một lúc\nb) Tối nay - dữ liệu muộn\nĐề xuất: 1a, 2b vì tối không ai làm.\nTrả lời: 1a 2b', leads: ['Cảm ơn anh đã báo lỗi này.', 'Cảm ơn mọi người đã sửa giúp.', 'Thanks for the broken page report.', 'Thank you for the screenshots you sent.', 'Thanks everyone for the finished drafts.', 'Em nhận được tin nhắn của anh rồi ạ.', 'Báo cáo tuần này gồm ba phần chính.', 'I received your message.', 'This update has three parts.'], outcome: 'Trang thanh toán đã chạy lại trên dev.', kept: ['Lỗi thanh toán đã sửa xong trên dev.', 'The broken page report is fixed on dev.', 'Thanks to the new cache, exports now finish in 2 seconds.', 'Cảm ơn anh đã chờ, bản sửa đã lên dev.', 'Khách đã nhận được hàng hôm nay.', 'The export has three new columns on dev.'] } as const; // i18n-allow: planted Vietnamese replies, the J30 judge's among them
+
+describe('a recommendation states its reason in every spelling, colon or not (ISS-2318 c2, J30)', () => {
+  it.each(J30.bare)('names %s, a recommending line with no reason', (rec) => {
+    expect(rules(block('Remap or wait?', rec))).toEqual(['ROOM_REPLY_NO_REASON']);
+  });
+
+  it.each(J30.reasoned)('passes %s, a recommendation with its reason', (rec) => {
+    expect(rules(block('Remap or wait?', rec))).not.toContain('ROOM_REPLY_NO_REASON');
+  });
+
+  it('a block of two numbered questions answered 1a 2b is no long reply, with no head line above it', () => {
+    expect(rules(J30.two)).toEqual([]);
+  });
+});
+
+describe('thanks, a receipt or the post’s own contents is no outcome, whatever word it holds (ISS-2318 c3, J30)', () => {
+  it.each(J30.leads)('names %s above the outcome', (lead) => {
+    expect(rules(`${lead}\n${J30.outcome}`)).toEqual(['ROOM_REPLY_OUTCOME_NOT_FIRST']);
+  });
+
+  it.each(J30.kept)('passes a first line that states the outcome: %s', (first) => {
+    expect(rules(`${first}\nTry it again.`)).toEqual([]);
+  });
+});

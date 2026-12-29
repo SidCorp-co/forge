@@ -133,8 +133,9 @@ function notRequiredWhy(
   if (issueIds.length === 0)
     return `release ${version} carried no issue, so no changed file is known`;
   const known = [...paths.values()].filter((f) => f.length > 0).length;
-  if (known === 0) {
-    return `release ${version} carried ${issueIds.length} issue(s) and none has changed paths recorded (no box sent them at the merge), so no room agent file can be seen touched`;
+  const unread = issueIds.filter((id) => (paths.get(id) ?? []).length === 0);
+  if (unread.length > 0) {
+    return `not run: release ${version} carried ${unread.length} issue(s) with no changed paths recorded (${unread.slice(0, 5).join(', ')}${unread.length > 5 ? ', …' : ''}; no \`changedPaths\` on its merge mark), so whether it touched a room agent file is unknown; a mark carrying \`commit\` and \`changedPaths\` before the release ships lets the replay see it. ${known} issue(s) with changed paths touch none`;
   }
   return `release ${version} touches no room agent file over ${known} issue(s) with changed paths, so there is nothing to regenerate`;
 }
@@ -226,9 +227,10 @@ export async function replayOnShip(
     const paths = await (deps.pathsOf ?? mergedPathsOf)(p.issueIds);
     const byIssue = [...paths].map(([id, files]) => ({ id, touched: roomAgentTouched(files) }));
     const named = byIssue.filter((i) => i.touched.length > 0).map((i) => i.id);
+    const unread = byIssue.filter((i) => (paths.get(i.id) ?? []).length === 0).map((i) => i.id);
     if (named.length === 0) {
       const report: ReleaseReplayReport = {
-        verdict: 'not_required',
+        verdict: unread.length > 0 ? 'not_run' : 'not_required',
         touched: [],
         threads: 0,
         replies: 0,

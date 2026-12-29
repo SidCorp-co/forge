@@ -1,7 +1,7 @@
 // What the first line of a room post states (guide `room-reply`): it passes only on an outcome, never on a word list of openers.
 
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà|nhé|nha', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', courtesy: 'xin\\s+chào|chào|kính\\s+gửi|cảm\\s+ơn|cám\\s+ơn|xin\\s+lỗi|chúc|xin\\s+phép', outcome: 'xong|lên|sửa|chạy|(?<!xin\\s+)lỗi|hỏng|hoàn\\s+thành|phát\\s+hành|khắc\\s+phục|ổn|bình\\s+thường|trở\\s+lại', state: 'đã|xong|được|rồi|giờ|là|có\\s+thể|đang|vẫn|chưa|không|sẽ|nằm|hết', yes: 'có|không|chưa|đúng|rồi|chuẩn', count: 'hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', item: 'điểm|việc|ý|tin|vấn\\s+đề|chuyện|thông\\s+tin', speak: '(?:em|mình|tôi|chúng\\s+(?:em|tôi)|bên\\s+em)\\s+(?:xin\\s+(?:phép\\s+)?)?(?:(?:muốn|sẽ|đã|vừa)\\s+)?(?:báo|gửi|cập\\s+nhật|thông\\s+báo|chia\\s+sẻ|có\\s+tin|nhắn|nói|tóm\\s+tắt|kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu)', ahead: 'như\\s+sau|sau\\s+đây|dưới\\s+đây|bên\\s+dưới', tail: 'ạ|nhé|nha|anh|chị', step: 'sau\\s+đó|bước\\s*\\d', first: 'trước\\s+(?:hết|tiên)|đầu\\s+tiên', frame: 'như\\s+đã\\s+\\p{L}+|tiếp\\s+(?:nối|theo)|(?:dưới|sau)\\s+đây|nhân\\s+tiện|(?:(?:phần|phía)\\s+)?(?:bên\\s+)?dưới\\s+(?:là|đây)', report: 'gửi|chia\\s+sẻ|chuyển|nộp', info: 'kết\\s+quả|số\\s+liệu|báo\\s+cáo|thông\\s+tin|tóm\\s+tắt|bảng|danh\\s+sách', want: '(?:muốn|tò\\s+mò)\\s+(?:biết|nghe|xem)|sẵn\\s+sàng|đoán\\s+xem', date: 'thứ|tháng|ngày', numeral: 'một|giêng|hai|ba|tư|bốn|năm|lăm|sáu|bảy|tám|chín|mười|mươi|mốt|chạp' }; // i18n-allow: the Vietnamese words of an address, a greeting, a courtesy, a state, an answer, a count, a message item, a speaker's own act, a pointer ahead, a step, a frame, a report of information, a teaser, a weekday, month or day, and the numerals naming one
+const VI = { address: 'anh|chị|em|bạn|ạ|mọi người|cả nhà|nhé|nha', greet: 'xin|chào|dạ|vâng|cảm|ơn|ơi|kính|gửi', courtesy: 'xin\\s+chào|chào|kính\\s+gửi|cảm\\s+ơn|cám\\s+ơn|xin\\s+lỗi|chúc|xin\\s+phép', outcome: 'xong|lên|sửa|chạy|(?<!xin\\s+)lỗi|hỏng|hoàn\\s+thành|phát\\s+hành|khắc\\s+phục|ổn|bình\\s+thường|trở\\s+lại', state: 'đã|xong|được|rồi|giờ|là|có\\s+thể|đang|vẫn|chưa|không|sẽ|nằm|hết', yes: 'có|không|chưa|đúng|rồi|chuẩn', count: 'hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', item: 'điểm|việc|ý|tin|vấn\\s+đề|chuyện|thông\\s+tin', speak: '(?:em|mình|tôi|chúng\\s+(?:em|tôi)|bên\\s+em)\\s+(?:xin\\s+(?:phép\\s+)?)?(?:(?:muốn|sẽ|đã|vừa)\\s+)?(?:báo|gửi|cập\\s+nhật|thông\\s+báo|chia\\s+sẻ|có\\s+tin|nhắn|nói|tóm\\s+tắt|kiểm\\s+tra|xem|rà|đọc|tìm\\s+hiểu|nhận(?:\\s+được)?)', ahead: 'như\\s+sau|sau\\s+đây|dưới\\s+đây|bên\\s+dưới', tail: 'ạ|nhé|nha|anh|chị', step: 'sau\\s+đó|bước\\s*\\d', first: 'trước\\s+(?:hết|tiên)|đầu\\s+tiên', frame: 'như\\s+đã\\s+\\p{L}+|tiếp\\s+(?:nối|theo)|(?:dưới|sau)\\s+đây|nhân\\s+tiện|(?:(?:phần|phía)\\s+)?(?:bên\\s+)?dưới\\s+(?:là|đây)', report: 'gửi|chia\\s+sẻ|chuyển|nộp', info: 'kết\\s+quả|số\\s+liệu|báo\\s+cáo|thông\\s+tin|tóm\\s+tắt|bảng|danh\\s+sách', want: '(?:muốn|tò\\s+mò)\\s+(?:biết|nghe|xem)|sẵn\\s+sàng|đoán\\s+xem', date: 'thứ|tháng|ngày', numeral: 'một|giêng|hai|ba|tư|bốn|năm|lăm|sáu|bảy|tám|chín|mười|mươi|mốt|chạp', thank: 'cảm\\s+ơn|cám\\s+ơn', owed: 'đã|vì|về|vừa|giúp', post: 'báo\\s+cáo|tin\\s+nhắn|bản\\s+tin|tin|bài|cập\\s+nhật|tóm\\s+tắt', holds: 'gồm|bao\\s+gồm|có|chia\\s+(?:làm|thành)', parts: 'phần|mục|ý|điểm|việc|nội\\s+dung' }; // i18n-allow: the Vietnamese words of an address, a greeting, a courtesy, a state, an answer, a count, a message item, a speaker's own act, a pointer ahead, a step, a frame, a report of information, a teaser, a weekday, month or day, and the numerals naming one, a thanks and what it thanks for, a post and the parts it holds
 
 const WORD_END = '(?![\\p{L}\\p{N}_])';
 const WORD_START = '(?<![\\p{L}\\p{N}_])';
@@ -20,6 +20,24 @@ const OUTCOME_WORD = new RegExp(
   `${WORD_START}(?:fixed|done|live|deployed|merged|shipped|released|ready|resolved|works|working|failed|broken|finished|landed|sent|saved|synced|restored|blocked|down|green|red|${VI.outcome})${WORD_END}`,
   'iu',
 );
+
+const THANKS_LEAD = new RegExp(
+  `^${POLITE_PREFIX}(?:(?:many\\s+)?thanks|thank(?:\\s+you)?|${VI.thank})(?=\\s)`,
+  'iu',
+);
+const THANKED_FOR = new Set(`for|because|${VI.owed}`.split('|'));
+const THANKS_FILLER = new Set(['so', 'much', 'very', 'again', 'a', 'lot', 'nhiều', 'rất']); // i18n-allow: Vietnamese words of 'very much'
+
+function thanksFor(clause: string): boolean {
+  const lead = THANKS_LEAD.exec(clause.trim());
+  if (!lead) return false;
+  const words = clause.trim().slice(lead[0].length).split(/\s+/u).filter(Boolean);
+  const lower = words.map((w) => w.toLocaleLowerCase('vi'));
+  const object = lower.findIndex(
+    (w, i) => !GREETING_WORDS.has(w) && !THANKS_FILLER.has(w) && !NAMED.test(words[i] as string),
+  );
+  return object >= 0 && THANKED_FOR.has(lower[object] as string);
+}
 
 const PREPOSITION = '(?:on|of|in|for|about|with|to|from|at|by|over|into|re)';
 const NOT_PREP = `(?!${PREPOSITION}${WORD_END})`;
@@ -52,8 +70,9 @@ const SPEAKER_ACT = new RegExp(
     "here(?:['’]s|\\s+is|\\s+are|\\s+comes)",
     "let(?:['’]s|\\s+(?:me|us))",
     '(?:just\\s+)?(?:wanted|writing|sharing|sending|passing\\s+on|reaching\\s+out|checking\\s+in|following\\s+up|circling\\s+back|looping\\s+in)',
-    "(?:i|we)(?:['’](?:d|ll|m|ve|re)|\\s+(?:would|will|am|are|have|had|just|also|quickly))*\\s+(?:want|wanted|like|need|going|writing|wish|thought|tell|update|share|give|report|send|post|bring|fill|follow|let|loop|flag|note|ping|reach|circle|got|checked|looked|read|reviewed|investigated|went\\s+through|dug|traced|(?:an?\\s+|some\\s+)?(?:news|update|note))",
+    "(?:i|we)(?:['’](?:d|ll|m|ve|re)|\\s+(?:would|will|am|are|have|had|just|also|quickly))*\\s+(?:want|wanted|like|need|going|writing|wish|thought|tell|update|share|give|report|send|post|bring|fill|follow|let|loop|flag|note|ping|reach|circle|got|received|checked|looked|read|reviewed|investigated|went\\s+through|dug|traced|(?:an?\\s+|some\\s+)?(?:news|update|note))",
     '(?:regarding|about\\s+(?:the|your|this|that|our|my)|as\\s+for|fyi|as\\s+you\\s+asked)',
+    '(?:got|received)\\s+your',
     VI.speak,
   ].join('|')})${WORD_END}`,
   'iu',
@@ -78,6 +97,10 @@ const INFO_PASSED = new RegExp(
   `${WORD_START}(?:sent|sends|shared|shares|forwarded|posted|passed\\s+on|delivered|${VI.report})(?:\\s+[\\p{L}'’-]+){0,4}?\\s+(?:results?|numbers|figures|reports?|summary|details|data|findings|breakdown|${VI.info})${WORD_END}`,
   'iu',
 );
+const CONTENTS = new RegExp(
+  `^(?:(?:the|this|my|our|today['’]s)\\s+)?(?:report|update|message|post|note|summary|reply|answer|${VI.post})(?:\\s+[\\p{L}'’]+){0,3}?\\s+(?:${VI.holds}|covers?|has|have|contains?|includes?|consists\\s+of|comes\\s+in)\\s+(?:\\d+|two|three|four|five|six|seven|eight|nine|ten|${VI.count})\\s+(?:${VI.parts}|parts?|sections?|points?|items?|things|topics|questions)${WORD_END}`,
+  'iu',
+);
 const TEASER = new RegExp(
   `${WORD_START}(?:(?:want|wanna|like|care|keen|curious|wondering|ready)${WORD_END}.{0,30}?${WORD_START}(?:know|hear|see|find\\s+out|learn)|ready\\s+for|curious|guess\\s+what|${VI.want})${WORD_END}`,
   'iu',
@@ -87,6 +110,7 @@ export const teases = (line: string): boolean => /\?\s*$/u.test(line.trim()) && 
 
 const framesIn = (clause: string): boolean =>
   SPEAKER_ACT.test(clause) ||
+  CONTENTS.test(clause) ||
   FRAME_HEAD.test(clause) ||
   POINTS_AHEAD.test(clause) ||
   TOPIC.test(clause) ||
@@ -103,7 +127,11 @@ function courtesyOnly(clause: string): boolean {
   const lower = words.map((w) => w.toLocaleLowerCase('vi'));
   const polite = (w: string, i: number) =>
     GREETING_WORDS.has(lower[i] as string) || w.startsWith('@') || (i > 0 && NAMED.test(w));
-  return words.every(polite) || (COURTESY_LEAD.test(lower.join(' ')) && !OUTCOME_WORD.test(clause));
+  return (
+    words.every(polite) ||
+    thanksFor(clause) ||
+    (COURTESY_LEAD.test(lower.join(' ')) && !OUTCOME_WORD.test(clause))
+  );
 }
 
 const clausesOf = (line: string): string[] =>

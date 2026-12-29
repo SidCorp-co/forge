@@ -1,0 +1,1 @@
+**A recommendation needs its reason, and thanks is no outcome.** The room-reply check names a reasonless recommendation in any spelling and a first line of thanks, receipt or contents; the release replay reads unknown changed files as not run (ISS-2318).

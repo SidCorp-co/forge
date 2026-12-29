@@ -11,16 +11,19 @@ export const BLOCK_OPTION_LINE = /^\s*(?:[-*•]|\(?(?:[1-9]|[a-d])[.)])\s+\S/iu
 export const REPLY_SHAPE_LINE =
   /(?<![\p{L}\p{N}_])(?:reply|answer|trả\s+lời|gõ|nhắn)(?![\p{L}\p{N}_]).*?(?<![\p{L}\p{N}_])[1-9][a-d]?(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of how to answer
 
+/** A numbered line ending on its question mark: one of several questions in a block, never an option. */
+const NUMBERED_QUESTION = /^\s*\(?[1-9][.)]\s.*\?\s*$/u;
+
 export function isAskBlock(text: string): boolean {
   const lines = text.split('\n').filter((l) => l.trim().length > 0);
-  const options = lines.filter((l) => BLOCK_OPTION_LINE.test(l));
+  const options = lines.filter((l) => BLOCK_OPTION_LINE.test(l) && !NUMBERED_QUESTION.test(l));
   const said = lines.filter((l) => !BLOCK_OPTION_LINE.test(l) && !REPLY_SHAPE_LINE.test(l));
   const first = lines[0];
   return (
     options.length >= 2 &&
     said.length <= 2 &&
     first !== undefined &&
-    !BLOCK_OPTION_LINE.test(first) &&
+    (!BLOCK_OPTION_LINE.test(first) || NUMBERED_QUESTION.test(first)) &&
     RECOMMENDS.test(text)
   );
 }
