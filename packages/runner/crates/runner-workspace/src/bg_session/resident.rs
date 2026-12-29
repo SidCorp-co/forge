@@ -353,14 +353,23 @@ pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
     launch.start().await.map(Placed::Started)
 }
 
-/// `claude logs <id>` of the latest session named `name`, live or stopped, written to `path`:
-/// what it printed, for the account of why it ended.
-pub async fn keep_logs(name: &str, path: &Path) -> Result<(), String> {
+/// The latest background session named `name`, live or stopped: what its end is read from.
+pub async fn session_named(name: &str) -> Result<BgSession, String> {
     let all = roster::list_all().await.map_err(|e| e.to_string())?;
-    let id = roster::named(&all, name)
-        .and_then(|s| s.id.clone())
-        .ok_or_else(|| format!("the roster holds no background session named {name}"))?;
-    let said = launch::logs(&id).await?;
+    roster::named(&all, name)
+        .cloned()
+        .ok_or_else(|| format!("the roster holds no background session named {name}"))
+}
+
+/// Write what the background session `session` printed lately (`claude logs`) to `path`.
+pub async fn keep_logs(session: &BgSession, path: &Path) -> Result<(), String> {
+    let id = session.id.as_deref().ok_or_else(|| {
+        format!(
+            "session {} has no short id to read logs by",
+            session.session_id
+        )
+    })?;
+    let said = launch::logs(id).await?;
     std::fs::write(path, said).map_err(|e| format!("{}: {e}", path.display()))
 }
 

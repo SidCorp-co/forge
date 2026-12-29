@@ -1,0 +1,1 @@
+**A resident master pane that ends now records why.** An idle limit, its own end, an error, or a kill with who and why, read from its transcript and Claude Code's daemon log when `claude logs` fails (ISS-2284).

@@ -36,24 +36,34 @@ pub(crate) async fn supervise(
         let placed = masters.take_placed(project_id);
         let lived = placed.as_ref().map(|p| p.at.elapsed());
         // What the session printed before it ended, kept where the exit is
-        // classified from: `claude logs` of its background session.
-        if let Some(PlacedPane {
-            output: Some((path, _)),
-            ..
-        }) = &placed
-        {
-            if let Err(e) = resident::keep_logs(&name, path).await {
-                tracing::warn!("[master] {slug}: {name}'s last output was not kept: {e}");
+        // classified from: `claude logs` of its background session. Where
+        // that cannot be read, the session's own transcript and Claude Code's
+        // daemon log say how it ended (ISS-2284 c92).
+        let session = resident::session_named(&name).await;
+        let logs = match (&placed, &session) {
+            (
+                Some(PlacedPane {
+                    output: Some((path, _)),
+                    ..
+                }),
+                Ok(s),
+            ) => resident::keep_logs(s, path).await,
+            (Some(PlacedPane { output: None, .. }), _) => {
+                Err("the pane was placed with no transcript to keep them in".into())
             }
-        }
-        let exit = match &placed {
-            None => pane_exit::Exit::not_placed(),
-            Some(PlacedPane { output: None, .. }) => pane_exit::Exit::no_transcript(),
-            Some(PlacedPane {
-                output: Some((path, from)),
-                ..
-            }) => pane_exit::classify(path, *from),
+            (None, _) => Err("this daemon holds no placement mark for the pane".into()),
+            (_, Err(e)) => Err(e.clone()),
         };
+        if let Err(e) = &logs {
+            tracing::warn!("[master] {slug}: {name}'s last output was not kept: {e}");
+        }
+        let claude_dir = bg_session::claude_dir();
+        let exit = exit_for(
+            placed.as_ref(),
+            logs,
+            session.as_ref().ok(),
+            claude_dir.as_deref(),
+        );
         let counted = masters.count_exit(project_id, lived, &exit);
         if let Some(n) = counted.ended {
             let how = match counted.in_a_row {
@@ -76,7 +86,9 @@ pub(crate) async fn supervise(
         {
             masters.note_elsewhere(project_id, conversation.clone(), short.clone());
         }
-        record_exit(slug, &name, lived, in_a_row, exit);
+        if !kept_kill(slug, &name, placed.as_ref()) {
+            record_exit(slug, &name, lived, in_a_row, exit);
+        }
         end_master(
             client,
             masters,
@@ -86,6 +98,65 @@ pub(crate) async fn supervise(
             "terminal session vanished",
         )
         .await;
+    }
+}
+
+/// Why the pane `placed` is gone. `logs` is whether `claude logs` of its
+/// session was kept into its transcript; `session` is its roster entry and
+/// `claude_dir` Claude Code's config directory, where its own records are.
+pub(crate) fn exit_for(
+    placed: Option<&PlacedPane>,
+    logs: Result<(), String>,
+    session: Option<&bg_session::BgSession>,
+    claude_dir: Option<&std::path::Path>,
+) -> pane_exit::Exit {
+    let printed = |placed: Option<&PlacedPane>| match placed {
+        None => pane_exit::Exit::not_placed(),
+        Some(PlacedPane { output: None, .. }) => pane_exit::Exit::no_transcript(),
+        Some(PlacedPane {
+            output: Some((path, from)),
+            ..
+        }) => pane_exit::classify(path, *from),
+    };
+    let why_not = match logs {
+        Ok(()) => return printed(placed),
+        Err(e) => e,
+    };
+    let (Some(s), Some(dir)) = (session, claude_dir) else {
+        return printed(placed);
+    };
+    let Some(cwd) = s.cwd.as_deref() else {
+        return printed(placed);
+    };
+    match runner_core::session_end::from_session(dir, cwd, &s.session_id, s.id.as_deref()) {
+        Ok(end) => pane_exit::Exit::Session { end, logs: why_not },
+        Err(read) => match printed(placed) {
+            pane_exit::Exit::Silent | pane_exit::Exit::Unread { .. } => pane_exit::Exit::Unread {
+                why: format!(
+                    "`claude logs` was not read ({why_not}) and neither was the session's own transcript ({read})"
+                ),
+            },
+            other => other,
+        },
+    }
+}
+
+/// Whether the last exit kept for `slug` is a kill of `name` since its
+/// placement — a person's `forge-runner master kill` — which says who ended it
+/// and so stays the record over this sweep's own read of it gone.
+fn kept_kill(slug: &str, name: &str, placed: Option<&PlacedPane>) -> bool {
+    let Ok(dir) = runner_platform::config::master_dir(slug) else {
+        return false;
+    };
+    // an adopted pane has no placement to date the kill against: a kill kept
+    // within the last sweeps is this one's
+    let since = placed.map_or(master_limit::now_unix() - 600, |p| p.at_ms / 1000);
+    match pane_exit::read(&dir) {
+        pane_exit::Found::Record(r) if r.kill_of(name, since) => {
+            tracing::info!("[master] {slug}: {name} was ended by hand: {}", r.exit);
+            true
+        }
+        _ => false,
     }
 }
 
@@ -100,6 +171,26 @@ pub(crate) fn record_exit(
 ) {
     let dir = runner_platform::config::master_dir(slug).map_err(|e| e.to_string());
     keep_exit(slug, name, dir, &exit_record(name, lived, in_a_row, exit));
+}
+
+/// A pane this box ended itself, kept as its last exit with who and why (ISS-2284 c92).
+pub(crate) fn record_killed(
+    masters: &Masters,
+    project_id: &str,
+    slug: &str,
+    name: &str,
+    why: &str,
+) {
+    let lived = masters.placed_lived(project_id);
+    let dir = runner_platform::config::master_dir(slug).map_err(|e| e.to_string());
+    let record = pane_exit::Record::killed(
+        name,
+        "this box's runner daemon",
+        why,
+        lived.map(|l| l.as_secs()),
+        master_limit::now_unix(),
+    );
+    keep_exit(slug, name, dir, &record);
 }
 
 /// A pane core retired, kept as its last exit so `master status` never reads
@@ -241,5 +332,65 @@ mod tests {
             "{}",
             kept.exit
         );
+    }
+
+    /// ISS-2284 c92, 2026-12-29: forge-master-galewshot's last turn ended at
+    /// 14:34:31Z, Claude Code's daemon retired it at 15:34:39Z
+    /// (`bg retire bbc65476: idle-prompt, idle 60m`), `claude logs` answered
+    /// `Couldn't read logs`, and the box recorded that why it exited was not
+    /// known.
+    #[test]
+    fn a_gone_session_whose_logs_fail_is_recorded_idle_ended_from_its_transcript() {
+        let root = std::env::temp_dir().join(format!("forge-c92-{}", uuid::Uuid::new_v4()));
+        let claude = root.join("claude");
+        let cwd = std::path::Path::new("/home/dev/forge/projects/galewshot");
+        let sid = "bbc65476-5437-4cca-bb5e-5b70f8815d2b";
+        let transcript = runner_core::session_end::transcript_path(&claude, cwd, sid);
+        std::fs::create_dir_all(transcript.parent().unwrap()).unwrap();
+        let rows = [
+            r#"{"type":"assistant","timestamp":"2026-12-29T14:34:25.872Z","message":{"role":"assistant","stop_reason":"end_turn"}}"#.to_string(),
+            r#"{"type":"system","subtype":"turn_duration","timestamp":"2026-12-29T14:34:31.607Z"}"#.to_string(),
+            r#"{"type":"last-prompt","sessionId":"bbc65476-5437-4cca-bb5e-5b70f8815d2b"}"#.to_string(),
+            // startTime 14:28:12.589Z + 3987313 ms = 15:34:39.902Z
+            r#"{"type":"cost-state","startTime":1798554492589,"totalDuration":3987313}"#.to_string(),
+        ];
+        std::fs::write(&transcript, rows.join("\n") + "\n").unwrap();
+        std::fs::write(
+            claude.join("daemon.log"),
+            "[2026-12-29T15:34:39.889Z] [bg] bg retire bbc65476: idle-prompt, idle 60m\n[2026-12-29T15:34:40.374Z] [bg] bg settled bbc65476 (done)\n",
+        )
+        .unwrap();
+        let pane_out = root.join("transcript.log");
+        std::fs::write(&pane_out, "").unwrap();
+        let placed = PlacedPane {
+            at: Instant::now(),
+            at_ms: 1_798_554_492_000,
+            output: Some((pane_out, 0)),
+        };
+        let session: bg_session::BgSession = serde_json::from_value(serde_json::json!({
+            "id": "bbc65476", "sessionId": sid, "cwd": cwd, "kind": "background",
+            "name": "forge-master-galewshot", "status": "idle",
+        }))
+        .unwrap();
+
+        let exit = exit_for(
+            Some(&placed),
+            Err("`claude logs` exited exit status 1: Couldn't read logs".into()),
+            Some(&session),
+            Some(&claude),
+        );
+        let _ = std::fs::remove_dir_all(&root);
+
+        let pane_exit::Exit::Session { end, logs } = &exit else {
+            panic!("not read from the session: {exit}");
+        };
+        assert_eq!(end.kind, runner_core::session_end::EndKind::IdleEnded);
+        assert_eq!(end.last_turn_at, Some(1_798_554_871));
+        assert_eq!(end.ended_at, Some(1_798_558_479));
+        assert_eq!(end.quiet_secs, Some(3608));
+        assert!(logs.contains("Couldn't read logs"), "{logs}");
+        let said = exit.to_string();
+        assert!(said.contains("idle limit"), "{said}");
+        assert!(said.contains("idle-prompt, idle 60m"), "{said}");
     }
 }

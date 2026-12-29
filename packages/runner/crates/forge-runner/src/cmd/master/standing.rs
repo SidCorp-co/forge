@@ -137,6 +137,11 @@ across restarts, until `forge-runner master stand-up {}`.",
     match master_exit::holding(&led, row.as_ref(), boot.as_deref())? {
         Holding::Nothing => {
             resident::kill(&pane).await.map_err(anyhow::Error::msg)?;
+            keep_kill(
+                &a.slug,
+                &pane,
+                "`forge-runner master stand-down`; it held no open run",
+            );
             println!("Ended {pane}; it held no open run.");
         }
         Holding::These(runs) if !a.force => {
@@ -165,6 +170,11 @@ Let those runs finish, or `forge-runner master stand-down {} --force` to end it 
         }
         Holding::These(runs) => {
             resident::kill(&pane).await.map_err(anyhow::Error::msg)?;
+            keep_kill(
+                &a.slug,
+                &pane,
+                "`forge-runner master stand-down --force`, over its open runs",
+            );
             println!(
                 "Ended {pane} under --force; {} open run(s) died with it and their leases lapse.",
                 runs.len()
@@ -181,6 +191,11 @@ this pane goes. `forge-runner master stand-down {} --force` ends it anyway.",
         }
         Holding::Unknown(why) => {
             resident::kill(&pane).await.map_err(anyhow::Error::msg)?;
+            keep_kill(
+                &a.slug,
+                &pane,
+                "`forge-runner master stand-down --force`, what it held unknown",
+            );
             println!("Ended {pane} under --force, without establishing what it held: {why}.");
         }
     }

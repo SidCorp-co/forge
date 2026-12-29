@@ -202,6 +202,7 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
             };
             let name = bg_session::session_name(bg_session::Kind::Master, &slug);
             resident::kill(&name).await.map_err(anyhow::Error::msg)?;
+            keep_kill(&slug, &name, "`forge-runner master kill`");
             println!("killed {name}; its runs died with it and their leases lapse.");
             println!("{}", kill_aftermath(&slug));
         }
@@ -209,6 +210,20 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         Command::StandUp(a) => stand_up(&ctx, a, &standing_reason).await?,
     }
     Ok(())
+}
+
+/// Keep a pane a person ended by hand as its project's last exit, so `master status` and the
+/// sweep that then reads it gone say who ended it and why (ISS-2284 c92).
+pub(crate) fn keep_kill(slug: &str, pane: &str, why: &str) {
+    let record = pane_exit::Record::killed(pane, "a person on this box", why, None, now_unix());
+    let kept = runner_platform::config::master_dir(slug)
+        .map_err(|e| e.to_string())
+        .and_then(|dir| {
+            pane_exit::write(&dir, &record).map_err(|e| format!("{}: {e}", dir.display()))
+        });
+    if let Err(e) = kept {
+        eprintln!("could not keep why {pane} ended ({e}), so `forge-runner master status {slug}` cannot say it");
+    }
 }
 
 /// What actually happens after a kill.

@@ -356,6 +356,13 @@ async fn end_for_replacement(
             tracing::info!(
                 "[master] {slug}: core replaces {name}: {because}. It is ended and placed again this sweep, resuming its conversation under the build and plugins this box holds now"
             );
+            record_killed(
+                masters,
+                project_id,
+                slug,
+                name,
+                &format!("core replaced it ({reason}): {because}"),
+            );
             end_replaced(
                 t,
                 "outdated: replaced by a pane under the build this box runs",
@@ -374,6 +381,13 @@ async fn end_for_replacement(
             tracing::error!(
                 "[master] {slug}: {name} is dead on arrival: {because}. It is ended and placed once more; a second dead arrival is left for a person"
             );
+            record_killed(
+                masters,
+                project_id,
+                slug,
+                name,
+                &format!("dead on arrival: {because}"),
+            );
             masters.note_dead_arrival(project_id);
             end_replaced(t, "dead on arrival: never heard from after its placement").await;
             Some(false)
@@ -381,6 +395,13 @@ async fn end_for_replacement(
         ("deaf", Some(adopted)) => {
             let session = &adopted.session.session_id;
             if end_deaf_pane(name, slug, session, deaf).await {
+                record_killed(
+                    masters,
+                    project_id,
+                    slug,
+                    name,
+                    "it held a capability for a session this box no longer has, so it could never be heard",
+                );
                 Some(true)
             } else {
                 record_stale(t, adopted, authority);
@@ -613,6 +634,15 @@ async fn withdrawn_if_stood_down(t: &Turn<'_>, ledger: &mut Option<Ledger>) -> O
             "[master] {slug}: could not withdraw {name}: {e} — it is running against a stand-down and `forge-runner master kill {slug}` is what ends it"
         );
         left_running = Some(name.clone());
+    }
+    if left_running.is_none() {
+        record_killed(
+            masters,
+            project_id,
+            slug,
+            name,
+            "its project was stood down while this sweep was placing it",
+        );
     }
     if let Some((session_id, _)) = masters.get(project_id) {
         let why = "stood down while this sweep was placing it";
