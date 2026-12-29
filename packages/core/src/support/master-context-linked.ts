@@ -1,6 +1,4 @@
-// What a support thread is linked to (ISS-1885): the feedback filed from it, the feedback and issues its
-// lines name, and the issues they became, each with its files. Read for one thread by the context door
-// and for every heard thread at once by the owed read's push (ISS-2304).
+// What support threads are linked to (ISS-1885), each read once for every thread asked (ISS-2304).
 
 import { feedbackKey } from '@forge/contracts/feedback';
 import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
@@ -27,7 +25,6 @@ const fileOf = (projectId: string, fb: number, a: typeof feedbackAttachments.$in
   url: `/api/projects/${projectId}/feedback/${feedbackKey(fb)}/attachments/${a.id}`,
 });
 
-/** Whether the project holds an issue of this number. */
 async function holdsKey(projectId: string, seq: number): Promise<boolean> {
   const [row] = await db
     .select({ id: issues.id })
@@ -37,7 +34,6 @@ async function holdsKey(projectId: string, seq: number): Promise<boolean> {
   return Boolean(row);
 }
 
-/** What one thread's own lines name: feedback and issue numbers, and the dev items of beta keys. */
 interface Named {
   fb: number[];
   iss: number[];
@@ -45,7 +41,6 @@ interface Named {
   betaIssues: string[];
 }
 
-/** The text of a thread's lines, newest first, at most 200 a thread. */
 async function linesOfThreads(
   rooms: readonly RoomRow[],
   threads: readonly string[],
@@ -60,7 +55,6 @@ async function linesOfThreads(
     threads.map((t) => sql`${t}`),
     sql`, `,
   );
-  // the people's lines and the master's own posts (kind `routed`, tool `master_post`)
   const found = (await db.execute(sql`
     SELECT t.thread AS at, l.text
       FROM unnest(ARRAY[${asked}]::text[]) AS t(thread)
@@ -77,11 +71,6 @@ async function linesOfThreads(
   return out;
 }
 
-/**
- * The feedback and issues of this project each thread's own lines name (`FB-62`, `ISS-118`), newest
- * mention first: a subject the people brought to the thread without a filing recorded from it. Every
- * read is made once for all the threads.
- */
 async function namedInEach(
   projectId: string,
   rooms: readonly RoomRow[],
@@ -104,13 +93,10 @@ async function namedInEach(
     ...new Set(lines.flatMap((l) => [...l.matchAll(re)].map((m) => Number(m[1])))),
   ];
   // a key the beta port paired (`ISS-626` for `FB-62`) names its dev item, and no dev issue of that number
-  // a bare key names the reading project's issue only where the room's projects agree it does: one a
-  // sibling project of the same chat room also holds, or only a sibling holds, is not this project's
-  // (the key resolution the reach choice uses, `master-voice-reach.ts:projectOfKey`)
+  // a bare key is this project's only where the room's projects agree (`master-voice-reach.ts:projectOfKey`)
   const mineOf = new Map<string, number[]>();
   for (const thread of threads) {
-    // a key several projects hold is the thread's own project's where the thread has one (the project of
-    // the master who posted last in it) and that project holds it; with no thread project it names no one
+    // a key several projects hold is the thread's own project's (its last master's) where that holds it
     const threadProject =
       candidates.length > 1 && rooms[0]
         ? await threadProjectOf(await roomsOnRid(rooms[0].rid), thread)
@@ -126,7 +112,6 @@ async function namedInEach(
       else if (owner === null && threadProject === projectId && (await holdsKey(projectId, n)))
         mine.push(n);
     }
-    // no cap: the 200-line read above already bounds what the thread can name
     mineOf.set(thread, mine);
   }
   const paired = await devItemsOfBetaKeys(project?.slug ?? '', [
@@ -148,13 +133,9 @@ async function namedInEach(
   return out;
 }
 
-/** A linked item with the record it names and whether that is this project's, which the owed read reads its decisions by. */
 export type LinkedRecord = LinkedItem & { id: string; own: boolean };
 
-/**
- * The feedback filed from the thread, the feedback and issues its lines name, and the issues they
- * became, each with the files already attached.
- */
+/** The feedback filed from the thread, the feedback and issues its lines name, and the issues they became. */
 export async function linkedTo(
   projectId: string,
   rooms: readonly RoomRow[],
@@ -174,7 +155,6 @@ interface Link {
   phase: string | null;
 }
 
-/** The feedback filed from each of `threads`, oldest link first. */
 function filedLinksOf(projectId: string, rooms: readonly RoomRow[], asked: readonly string[]) {
   return db
     .select({
@@ -200,7 +180,6 @@ function filedLinksOf(projectId: string, rooms: readonly RoomRow[], asked: reado
     .orderBy(asc(supportFeedbackLinks.createdAt));
 }
 
-/** What each of `threads` is linked to (`linkedTo`), every read made once for all of them (ISS-2304). */
 export async function linkedToEach(
   projectId: string,
   rooms: readonly RoomRow[],
@@ -341,7 +320,6 @@ export async function linkedToEach(
   return out;
 }
 
-/** A thread's linked feedback, once each, with its files. */
 function feedbackItems(
   projectId: string,
   links: readonly Link[],
@@ -364,7 +342,6 @@ function feedbackItems(
   }));
 }
 
-/** A thread's linked issues, in the order they were named, with their status and files. */
 function issueItems(
   ids: readonly string[],
   named: ReadonlyMap<string, { key: string; title: string }>,

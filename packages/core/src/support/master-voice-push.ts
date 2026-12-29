@@ -110,7 +110,8 @@ export async function pushedContextsOf(
       const holders = await roomsOnRid(rid);
       const room = holders.find((r) => r.projectId === projectId) ?? holders[0];
       if (!room) {
-        for (const t of threads) out.set(pushedAt(rid, t), { posts: [], linked: [], decisions: [] });
+        for (const t of threads)
+          out.set(pushedAt(rid, t), { posts: [], linked: [], decisions: [] });
         return;
       }
       const linkedRead = linkedToEach(projectId, holders, threads);
