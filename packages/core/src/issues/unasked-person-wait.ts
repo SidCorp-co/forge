@@ -85,7 +85,11 @@ export function unaskedWaitOf(input: {
   if (delivered) return null;
   const stage = unaskedStageOf(hoursSince(latest.at, now));
   if (!stage) return null;
-  return { who: waitingOnWho(words, people), hours: hoursSince(input.statusSince ?? latest.at, now), stage };
+  return {
+    who: waitingOnWho(words, people),
+    hours: hoursSince(input.statusSince ?? latest.at, now),
+    stage,
+  };
 }
 
 export async function unaskedPersonWaitsOf(
