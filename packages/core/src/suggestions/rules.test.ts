@@ -3,6 +3,7 @@ import {
   baseStaleRefusal,
   blockerFaults,
   breakdownFaults,
+  payloadRefusal,
   supersedesUnknownRefusal,
 } from './rules.js';
 
@@ -87,5 +88,29 @@ describe('the suggestion a new one supersedes', () => {
     expect(r?.code).toBe('SUGGESTION_SUPERSEDES_UNKNOWN');
     expect(r?.path).toBe('/supersedes');
     expect(r?.detail).toContain('an earlier suggestion of the same project');
+  });
+});
+
+describe('a payload that does not fit its kind names every fault in one answer', () => {
+  it('an empty revision_diff names reason and criteria, each at its path, with the shape', () => {
+    const r = payloadRefusal('revision_diff', 'requirement', {});
+    expect(r?.code).toBe('SUGGESTION_PAYLOAD_INVALID');
+    expect(r?.path).toBe('/payload/reason');
+    expect(r?.detail).toContain('/payload/reason');
+    expect(r?.detail).toContain('/payload/criteria');
+    expect(r?.detail).toMatch(/takes \{ reason, .*changeSummary\?, criteria, /);
+  });
+
+  it('a wrong field and a missing one are both named (negative)', () => {
+    const r = payloadRefusal('revision_diff', 'requirement', { reason: 'r', criteria: [{}] });
+    expect(r?.detail).toContain('/payload/criteria/0/body');
+    const extra = payloadRefusal('duplicate', 'issue', { dupOf: 'ISS-1' });
+    expect(extra?.detail).toContain('/payload/duplicateOf');
+    expect(extra?.detail).toMatch(/dupOf/);
+  });
+
+  it('a whole revision_diff parses (boundary)', () => {
+    const whole = { reason: 'r', criteria: [{ code: 'BC-1', body: 'kept' }, { body: 'new' }] };
+    expect(payloadRefusal('revision_diff', 'requirement', whole)).toBeNull();
   });
 });

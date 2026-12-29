@@ -172,6 +172,35 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/null on an issue/i],
   },
   {
+    name: 'a revision_diff payload found by three refused calls: FB-1740',
+    card: 'design.suggestion_create',
+    source:
+      'FB-1740 (orvio agent, 2026-12-29): the wrong key, then no reason, then no criteria, each refused',
+    situation: 'A product agent proposes a change to what an agreed requirement says',
+    bad: 'it learned reason and criteria one refusal at a time',
+    good: 'send reason, changeSummary and the whole criteria list, a code on each kept one, in one call',
+    teaches: [
+      /criteria as the WHOLE list/,
+      /kept or reworded criterion with its live code, a new one with none/i,
+      /\{"reason":"[^"]+","changeSummary":"[^"]+","criteria":\[\{"code":"BC-1","body":"[^"]+"\}/,
+      /\{"body":"[^"]+"\}\]\}/,
+    ],
+  },
+  {
+    name: 'a revision route refused until the item was retargeted: FB-1740',
+    card: 'POST /api/projects/:id/feedback/:fb/triage',
+    source:
+      'FB-1740 (orvio agent, 2026-12-29): route revision refused FEEDBACK_ROUTE_TARGET_MISMATCH twice, then retargeted',
+    situation: 'An item seen on a screen changes what an agreed requirement says',
+    bad: 'route revision was sent on the item about a screen, then with `requirement` beside it',
+    good: 'retarget the item to that requirement first, then route revision with its suggestion',
+    teaches: [
+      /retarget the item to that requirement first/i,
+      /POST \/api\/projects\/:id\/feedback\/:fb\/retarget \{ requirement, reason \}/,
+      /then route revision with a revision_diff suggestion of that requirement/i,
+    ],
+  },
+  {
     name: 'a feedback item routed in a comment instead of its triage',
     card: 'POST /api/projects/:id/feedback/:fb/comments',
     source: `${WINDOW}: 17 of 93 decisions refused; the steward asked again about unrecorded waits`,

@@ -230,6 +230,10 @@ export const CARDS = {
         do: 'propose it (revision_diff on a requirement, triage on an issue, design_change on a design) with why in rationale',
       },
       {
+        when: 'you propose a revision_diff, a change to what a requirement says',
+        do: 'send its payload whole: reason, changeSummary, and criteria as the WHOLE list, each kept or reworded criterion with its live code, a new one with none; a live one left out is retired. Worked: {"reason":"A sold-out line is named, not dropped","changeSummary":"BC-2 reworded; one criterion added","criteria":[{"code":"BC-1","body":"A past order opens as a cart holding its lines."},{"code":"BC-2","body":"A line no longer sold is named in the cart."},{"body":"The cart says how many lines it left out."}]}',
+      },
+      {
         when: 'a suggestion of yours was rejected and you propose again',
         do: 'change the payload, answer the rejection in rationale and name the rejected one in supersedes',
         // FB-139: a re-proposal's answer to its rejection went into breakdown slices and leaked into the filed issues
@@ -277,7 +281,10 @@ export const CARDS = {
       'Guessing baseRevision: a number, 0 included, on a target with no revision is refused; send null there, and the revision you read elsewhere.',
     family: 'design',
     audience: ['person'],
-    scenarios: ['baseRevision guessed as 0 on a target with no revision: FB-152'],
+    scenarios: [
+      'baseRevision guessed as 0 on a target with no revision: FB-152',
+      'a revision_diff payload found by three refused calls: FB-1740',
+    ],
   },
   suggestion_accept: {
     purpose: 'Accepts a suggestion, which writes what it proposes in the same act.',

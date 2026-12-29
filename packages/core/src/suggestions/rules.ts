@@ -52,12 +52,22 @@ export function payloadRefusal(
   }
   const parsed = spec.schema.safeParse(payload);
   if (parsed.success) return null;
-  const first = parsed.error.issues[0];
+  const at = (path: readonly PropertyKey[]) =>
+    `/payload${path.length ? `/${path.map(String).join('/')}` : ''}`;
+  const faults = parsed.error.issues.map((i) => `${at(i.path)}: ${i.message}`);
+  const shape = shapeOf(spec.schema);
   return {
     code: 'SUGGESTION_PAYLOAD_INVALID',
-    path: `/payload${first?.path.length ? `/${first.path.join('/')}` : ''}`,
-    detail: `the ${kind} payload does not parse: ${first?.message ?? 'invalid'}.`,
+    path: at(parsed.error.issues[0]?.path ?? []),
+    detail: `the ${kind} payload does not parse: ${faults.join('; ') || 'invalid'}.${shape ? ` A ${kind} payload takes ${shape}.` : ''}`,
   };
+}
+
+function shapeOf(schema: unknown): string | null {
+  const fields = (schema as { shape?: Record<string, { isOptional?: () => boolean }> }).shape;
+  if (!fields || typeof fields !== 'object') return null;
+  const names = Object.entries(fields).map(([k, v]) => (v.isOptional?.() ? `${k}?` : k));
+  return names.length ? `{ ${names.join(', ')} }` : null;
 }
 
 /** What two suggestions saying the same thing share, whatever order their keys came in. */

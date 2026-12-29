@@ -495,9 +495,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/feedback/:fb/triage": {
-    "hash": "719e30a5eb446a6f",
-    "on": "2026-12-27",
-    "by": "ISS-2286"
+    "hash": "13ce0a2e7eb8b4da",
+    "on": "2026-12-29",
+    "by": "ISS-2349"
   },
   "POST /api/projects/:id/feedback/:fb/verify": {
     "hash": "3eb102341acb3b94",
@@ -1465,9 +1465,9 @@
     "by": "ISS-2095"
   },
   "design.suggestion_create": {
-    "hash": "1ded388e28445e30",
-    "on": "2026-12-27",
-    "by": "ISS-2286"
+    "hash": "d0032ccf26aab6dc",
+    "on": "2026-12-29",
+    "by": "ISS-2349"
   },
   "design.suggestion_list": {
     "hash": "8bbf3e5f568bd906",

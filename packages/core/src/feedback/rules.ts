@@ -310,6 +310,8 @@ const CARRIER_FIELDS = [
 export const carriersNamed = (w: FeedbackTriage) =>
   CARRIER_FIELDS.filter((k) => w[k] !== undefined && !(k === 'answer' && !w.answer?.trim()));
 
+const RETARGET_CALL = 'POST /api/projects/:id/feedback/:fb/retarget { requirement, reason }';
+const SET_BY_RETARGET = ` The requirement a revision changes is set by retargeting it first: ${RETARGET_CALL}.`;
 // a carrier belongs to one route: one sent for another route is refused, never ignored, and a route
 // with two alternatives takes one of them
 function carrierFitRefusal(
@@ -319,10 +321,11 @@ function carrierFitRefusal(
   const own = CARRIERS[route] as readonly string[];
   const stray = named.find((k) => !own.includes(k));
   if (stray) {
+    const retargeting = route === 'revision' && stray === 'requirement' ? SET_BY_RETARGET : '';
     return refusal(
       'FEEDBACK_ROUTE_TARGET_MISMATCH',
       `/${stray}`,
-      `\`${stray}\` carries another route than ${route}; route ${route} is carried by ${own.length ? own.map((k) => `\`${k}\``).join(' or ') : 'its reason (`note`) alone'}.`,
+      `\`${stray}\` carries another route than ${route}; route ${route} is carried by ${own.length ? own.map((k) => `\`${k}\``).join(' or ') : 'its reason (`note`) alone'}.${retargeting}`,
     );
   }
   if (named.length > 1) {
@@ -462,7 +465,7 @@ export function routeRuleRefusal(
       '/route',
       f.targetRequirement
         ? `${f.targetRequirement.key} is ${f.targetRequirement.status}; a revision route changes an agreed requirement. Route it as a new requirement, or revise the draft itself.`
-        : 'the item is about no requirement, so it is out of scope of every requirement: route it as a new requirement.',
+        : `the item is about no requirement. Where an agreed requirement covers it, retarget the item to that requirement first (${RETARGET_CALL}), then triage route revision again; route new_requirement only where no agreed requirement covers it.`,
     );
   }
   if (route === 'revision' && f.suggestion) {

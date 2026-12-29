@@ -3,7 +3,7 @@
 
 import type { FeedbackTriage } from '@forge/contracts/feedback';
 import { describe, expect, it } from 'vitest';
-import { routeShapeRefusal } from './rules.js';
+import { routeRuleRefusal, routeShapeRefusal } from './rules.js';
 
 const answers = { criterion: 'none', severity: 'low', reproduced: 'Read on dev.' };
 
@@ -38,5 +38,44 @@ describe('a malformed triage names the body that is accepted', () => {
         'answer',
       ),
     ).toBeNull();
+  });
+});
+
+describe('a revision route on an item about no requirement names retargeting first', () => {
+  const retarget = 'POST /api/projects/:id/feedback/:fb/retarget { requirement, reason }';
+  const facts = { kind: 'change_request', suggestion: null, routedRequirement: null } as const;
+
+  it('an item about no requirement is told to retarget first, new_requirement only after', () => {
+    const refused = routeRuleRefusal('revision', { ...facts, targetRequirement: null });
+    expect(refused?.code).toBe('FEEDBACK_ROUTE_TARGET_MISMATCH');
+    const detail = refused?.detail ?? '';
+    expect(detail).toContain(retarget);
+    expect(detail.indexOf(retarget)).toBeLessThan(detail.indexOf('new_requirement'));
+    expect(detail).toMatch(/new_requirement only where no agreed requirement covers it/);
+  });
+
+  it('an item already about an agreed requirement passes (boundary)', () => {
+    const agreed = { id: 'r1', key: 'REQ-12', status: 'agreed' };
+    expect(routeRuleRefusal('revision', { ...facts, targetRequirement: agreed })).toBeNull();
+  });
+
+  it('`requirement` beside route revision says the requirement is set by retargeting', () => {
+    const refused = routeShapeRefusal(
+      { route: 'revision', answers, requirement: 'REQ-12' } as FeedbackTriage,
+      'revision',
+    );
+    expect(refused?.code).toBe('FEEDBACK_ROUTE_TARGET_MISMATCH');
+    expect(refused?.path).toBe('/requirement');
+    expect(refused?.detail).toMatch(/requirement a revision changes is set by retargeting/);
+    expect(refused?.detail).toContain(retarget);
+  });
+
+  it('a stray carrier on another route keeps its plain answer (negative)', () => {
+    const refused = routeShapeRefusal(
+      { route: 'answer', answers, answer: 'It does.', requirement: 'REQ-12' } as FeedbackTriage,
+      'answer',
+    );
+    expect(refused?.code).toBe('FEEDBACK_ROUTE_TARGET_MISMATCH');
+    expect(refused?.detail).not.toMatch(/retarget/);
   });
 });

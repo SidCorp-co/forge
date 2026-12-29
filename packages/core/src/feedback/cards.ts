@@ -52,7 +52,7 @@ export const FEEDBACK_REST_CARDS = {
       },
       {
         when: 'the item changes what an agreed requirement says',
-        do: 'route revision with a revision_diff suggestion of that requirement; a bug breaking it routes issue',
+        do: 'retarget the item to that requirement first where it is about another target (POST /api/projects/:id/feedback/:fb/retarget { requirement, reason }), then route revision with a revision_diff suggestion of that requirement; a bug breaking it routes issue',
       },
       {
         when: 'an open issue already does the work the item asks for',
@@ -91,7 +91,10 @@ export const FEEDBACK_REST_CARDS = {
       'Filing a new issue without reading the item’s similar items and open issues, or leaving triage to the owner.',
     family: 'project-feedback',
     audience: ['master'],
-    scenarios: ['FB-520 filed as a duplicate of ISS-1005 without reading its similar items'],
+    scenarios: [
+      'FB-520 filed as a duplicate of ISS-1005 without reading its similar items',
+      'a revision route refused until the item was retargeted: FB-1740',
+    ],
   },
   'POST /api/projects/:id/feedback/:fb/retarget': {
     purpose:
