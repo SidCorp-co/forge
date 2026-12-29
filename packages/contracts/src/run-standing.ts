@@ -388,6 +388,34 @@ export interface RunLent {
 	says: { line: Said; reason: Said };
 }
 
+export interface RunReportUnheld {
+	verdictIds: string[];
+	line: string;
+	says: { line: Said };
+}
+
+export interface RunWrittenVerdict {
+	id: string;
+	issue: string;
+	criterion: number;
+	verdict: string;
+	at: string;
+}
+
+export interface RunWrittenAttachment {
+	id: string;
+	issue: string;
+	name: string;
+	url: string;
+	at: string;
+	cited: boolean;
+}
+
+export interface RunWrites {
+	verdicts: RunWrittenVerdict[];
+	attachments: RunWrittenAttachment[];
+}
+
 /** The job behind a run, where one exists: its type and its own status. */
 export interface RunJob {
 	id: string;
@@ -429,6 +457,7 @@ export interface RunStanding
 	job: RunJob | null;
 	/** Why the run was lent past its project's slots; null for a run that took a slot of its own. */
 	lent: RunLent | null;
+	reportUnheld: RunReportUnheld | null;
 	startedAt: string;
 	finishedAt: string | null;
 	/** `rule` and `title` as said (`said.ts`). */
@@ -541,6 +570,7 @@ export interface RunStandingDetail {
 	attempts: RunAttemptRow[];
 	events: RunEvent[];
 	eventsHasMore: boolean;
+	writes: RunWrites;
 }
 
 /** Machine pause kinds a MACHINE clears: something in this build watches for the condition and resumes the run without anyone being asked. */

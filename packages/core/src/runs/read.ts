@@ -22,6 +22,7 @@ import { needsViewer } from '@forge/contracts/standing';
 import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { memoizedPerId, rowsPerId, rowsPerProject } from '../db/read-memo.js';
+import { readRunWrites } from '../issues/index.js';
 import { activeIssuePrefix } from '../issues/issue-prefix-read.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { canonicalIssueKeySql, runGroupHolds } from '../lib/issue-run-group.js';
@@ -356,6 +357,16 @@ export async function readRunStanding(
       .sort((a, b) => b.n - a.n);
   }
   const { events, hasMore } = await eventsOf(run);
+  const writes = await readRunWrites({
+    projectId,
+    runId: run.id,
+    issueSeqs: run.issues.flatMap((key) => {
+      const seq = Number.parseInt(key.replace(/^[A-Za-z]+-/, ''), 10);
+      return Number.isFinite(seq) ? [seq] : [];
+    }),
+    from: new Date(run.startedAt),
+    to: run.finishedAt ? new Date(run.finishedAt) : ctx.now,
+  });
   return {
     generatedAt: ctx.now.toISOString(),
     run,
@@ -363,6 +374,7 @@ export async function readRunStanding(
     attempts,
     events,
     eventsHasMore: hasMore,
+    writes,
   };
 }
 

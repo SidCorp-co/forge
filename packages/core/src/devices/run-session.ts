@@ -56,6 +56,7 @@ import { projectAdmission, runnerNotAdmitted } from './pool-admission.js';
 import { devicesPorts } from './ports.js';
 import { canonicaliseIssueKeys, readIssueStatuses } from './run-issue-keys.js';
 import { declaredRunName } from './run-name.js';
+import { flagReportUnheld } from './run-report-unheld.js';
 import { requirementSubject } from './run-requirement.js';
 import {
   type BoxRunSession,
@@ -412,6 +413,7 @@ interface ClosedRunSession {
   returned: string[];
   /** The issues whose claim the close gave back, held by an id the box named (`claimHolders`). */
   claimsReleased: string[];
+  reportUnheld: string[];
 }
 
 /** A close over a session already terminal: its flip handed the issues back, and a one-shot run it
@@ -484,9 +486,11 @@ export async function closeRunSession(input: {
           }),
         )
       : [];
+  const reportUnheld = () => flagReportUnheld(row, args.detail);
   if ((terminalAgentSessionStatuses as readonly string[]).includes(row.status)) {
     const returned = await finishFailedClose(row.runId, failing, cause);
-    return { alreadyTerminal: true, returned, claimsReleased: await releaseClaims() };
+    const claimsReleased = await releaseClaims();
+    return { alreadyTerminal: true, returned, claimsReleased, reportUnheld: await reportUnheld() };
   }
 
   // The run is locked first and closed with the session's flip, in one transaction (ISS-219).
@@ -515,7 +519,8 @@ export async function closeRunSession(input: {
   });
   if (closed.rows.length === 0) {
     const returned = await finishFailedClose(row.runId, failing, cause);
-    return { alreadyTerminal: true, returned, claimsReleased: await releaseClaims() };
+    const claimsReleased = await releaseClaims();
+    return { alreadyTerminal: true, returned, claimsReleased, reportUnheld: await reportUnheld() };
   }
 
   // The close has committed, so the hand-back it owes is done now and its keys answered.
@@ -529,5 +534,5 @@ export async function closeRunSession(input: {
     { runSessionId: args.sessionId, outcome: args.outcome, claimsReleased },
     'run-session: closed by the box',
   );
-  return { alreadyTerminal: false, returned, claimsReleased };
+  return { alreadyTerminal: false, returned, claimsReleased, reportUnheld: await reportUnheld() };
 }

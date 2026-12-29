@@ -49,6 +49,7 @@ export interface RunFacts {
     failure?: { code: string; detail: string } | null;
     /** Why the run was lent past its project's slots (`runLent`, ISS-1420); null where it took its own. */
     lent?: string | null;
+    reportUnheld?: string[];
     about?: {
       role: string | null;
       stewardActs: string[];

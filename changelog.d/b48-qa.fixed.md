@@ -1,0 +1,1 @@
+**A judging run reads its own writes back, and a report naming an unheld verdict is flagged.** `runs/standing/<run>` answers its verdicts and attachments, the qa guide has a judge read them first, and a close lists unheld verdict ids (ISS-2351).

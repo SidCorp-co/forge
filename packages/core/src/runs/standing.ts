@@ -9,6 +9,7 @@ import type {
   RunLent,
   RunMasterRef,
   RunRelease,
+  RunReportUnheld,
   RunStanding,
   RunState,
   RunStep,
@@ -174,6 +175,12 @@ function lentOf(reason: string | null | undefined): RunLent | null {
   return { reason, line: sayEn(line), says: { line, reason: verbatim(reason) } };
 }
 
+function reportUnheldOf(ids: readonly string[] | undefined): RunReportUnheld | null {
+  if (!ids || ids.length === 0) return null;
+  const line = say('runs.reportUnheld.line', { ids: ids.join(', ') });
+  return { verdictIds: [...ids], line: sayEn(line), says: { line } };
+}
+
 export function runStandingOf(f: RunFacts, ctx: StandingContext): RunStanding {
   const base = finalOf(f) ?? liveOf(f, ctx);
   const reading = stuckOf(f, ctx, base);
@@ -222,6 +229,7 @@ export function runStandingOf(f: RunFacts, ctx: StandingContext): RunStanding {
     pipelineStatus: f.run.status,
     job: f.job ? { id: f.job.id, type: f.job.type, status: f.job.status } : null,
     lent: lentOf(f.run.lent),
+    reportUnheld: reportUnheldOf(f.run.reportUnheld),
     startedAt: f.run.startedAt.toISOString(),
     finishedAt: iso(f.run.finishedAt),
   };

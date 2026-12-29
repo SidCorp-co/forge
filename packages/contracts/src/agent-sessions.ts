@@ -107,6 +107,7 @@ export const RUN_DECLARATION_REFUSAL_METADATA_KEY = "declarationRefusal";
 export const RUN_GIVEN_METADATA_KEY = "runGiven";
 /** On a run lent past its project's subagent slots, why it was lent, as core's slot rule said it (ISS-1420). */
 export const RUN_LENT_METADATA_KEY = "runLent";
+export const RUN_REPORT_UNHELD_METADATA_KEY = "reportUnheld";
 /** On a run over requirements rather than issues, their keys (`["REQ-76"]`, ISS-735, ISS-2094). */
 export const RUN_REQUIREMENT_METADATA_KEY = "runRequirement";
 
@@ -149,7 +150,11 @@ export function readReviewRun(metadata: unknown): ReviewRunDeclaration | null {
 	) {
 		return null;
 	}
-	return { declaredBy: r.declaredBy, profile: r.profile, expiresAt: r.expiresAt };
+	return {
+		declaredBy: r.declaredBy,
+		profile: r.profile,
+		expiresAt: r.expiresAt,
+	};
 }
 
 /**
@@ -167,6 +172,9 @@ export interface QueueStats {
 }
 
 /** Dispatch is stalled when work waits and no runner is online; the one rule core serves and any gate calls. */
-export function isDispatchStalled(waiting: number, onlineRunners: number): boolean {
+export function isDispatchStalled(
+	waiting: number,
+	onlineRunners: number,
+): boolean {
 	return waiting > 0 && onlineRunners === 0;
 }

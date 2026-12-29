@@ -5601,6 +5601,13 @@
       "when": 1860883200000,
       "tag": "0899_the_master_rooms_guide_teaches_a_promise_waiting_on_an_issue",
       "breakpoints": true
+    },
+    {
+      "idx": 887,
+      "version": "7",
+      "when": 1860969600000,
+      "tag": "0900_the_judging_guide_reads_its_writes_back_before_it_reports",
+      "breakpoints": true
     }
   ]
 }

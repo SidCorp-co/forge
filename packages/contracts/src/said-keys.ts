@@ -2753,6 +2753,10 @@ export const SAID = {
 	},
 	"runs.master.none": { en: "No master" },
 	"runs.lent.line": { en: "Lent past its slots for critical or high work" },
+	"runs.reportUnheld.line": {
+		en: "Its report names verdicts the record lacks: {ids}",
+		vars: { ids: "code" },
+	},
 	"runs.list.scopeRule": {
 		en: "live: running or paused; finished: completed, failed or cancelled",
 	},

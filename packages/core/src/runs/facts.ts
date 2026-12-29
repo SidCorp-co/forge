@@ -1,6 +1,7 @@
 import {
   RUN_ISSUE_STATUSES_METADATA_KEY,
   RUN_LENT_METADATA_KEY,
+  RUN_REPORT_UNHELD_METADATA_KEY,
   RUN_REQUIREMENT_METADATA_KEY,
   RUN_SESSION_KIND,
   readReviewRun,
@@ -249,9 +250,13 @@ function runPart(b: BaseRun, lane: RunFacts['run']['rawLane'], t: Tables): RunFa
     review: reviewOf(b.metadata),
     failure: readRunFailure(b.metadata),
     lent: str(metadataObject(b.metadata)[RUN_LENT_METADATA_KEY]),
+    reportUnheld: strings(metadataObject(b.metadata)[RUN_REPORT_UNHELD_METADATA_KEY]),
     about: aboutOf(b),
   };
 }
+
+const strings = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
 
 function aboutOf(b: BaseRun): NonNullable<RunFacts['run']['about']> {
   const m = metadataObject(b.metadata);

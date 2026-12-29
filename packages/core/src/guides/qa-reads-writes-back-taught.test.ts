@@ -1,0 +1,29 @@
+// @direct-test-of packages/core/drizzle/migrations/0900_the_judging_guide_reads_its_writes_back_before_it_reports.sql
+// ISS-2351 c1, c2 (FB-1742): a judging run reported verdict ids and files it never wrote. The qa guide
+// tells it to read each verdict and attachment back by id in one call before it reports, and names it.
+import { describe, expect, it } from 'vitest';
+import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
+
+const flat = (slug: string) => (seededTeaching().get(slug)?.body ?? '').split(/\s+/).join(' ');
+
+describe('the qa guide has a judge read its writes back before it reports (ISS-2351)', () => {
+  it('names the one call that reads a run’s verdicts and attachments by run', () => {
+    const qa = flat('guide-qa');
+    expect(qa).toContain('`GET /api/projects/:id/runs/standing/<your run id>` answers `writes`');
+    expect(qa).toContain('every verdict your run recorded');
+    expect(qa).toContain(
+      'every attachment its verdicts cite or that was uploaded on its issues while it ran',
+    );
+  });
+  it('reports only what the read returned, by id, and says what the close flags', () => {
+    const qa = flat('guide-qa');
+    expect(qa).toContain(
+      'Report each verdict and attachment by the id that read returned, and only those',
+    );
+    expect(qa).toContain('a verdict id or file the read did not return was not written');
+    expect(qa).toContain('`reportUnheld`, a flag for the master, never a refusal');
+    expect(qa, 'the done line names the read, not only the verdict').toContain(
+      'its verdict, the id the read returned for it',
+    );
+  });
+});
