@@ -1,8 +1,4 @@
-// Who wrote a recorded room decision (ISS-2375, FB-1794): the writer of the room message it names, read
-// as the chat server signed it, beside the name typed in `by`. A question put to an account settles by
-// its linked chat handle's word, matched the way the room agent's answer is (`question-task.ts:
-// citedByWhoOwes`), and a decider a ruling declares by chat identity is matched by that identity. Where
-// neither holds, the refusal names the step that settles it and who can take it.
+// A room decision read by its message writer, as question-task.ts:citedByWhoOwes reads one (ISS-2375).
 
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -22,7 +18,6 @@ interface Writer {
   label: string | null;
 }
 
-/** The member who wrote `rid/messageId`, read in a room Forge holds under that rid (this project's first); null where none holds it. */
 async function writerOf(projectId: string, ref: string): Promise<Writer | null> {
   const slash = ref.indexOf('/');
   if (slash <= 0 || slash === ref.length - 1) return null;
@@ -40,11 +35,6 @@ async function writerOf(projectId: string, ref: string): Promise<Writer | null> 
   return null;
 }
 
-/**
- * Whether the writer of the decision's message decided it as one who may: a decider the project's
- * rulings declare (by chat identity or name), or the person the question is put to, by any chat
- * account linked to them. Null where so; else the refusal's words, naming who may answer and the step.
- */
 export async function writerRefusal(
   projectId: string,
   decision: { by: string; message: string | null },

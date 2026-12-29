@@ -52,7 +52,6 @@ export type CitedDecision =
       ok: false;
       why: 'unknown' | 'elsewhere' | 'superseded' | 'not_person' | 'not_about';
       decision?: CitedDecisionRow | undefined;
-      /** For `not_person`: who may answer, and the step that settles it. */
       settles?: string | undefined;
     };
 

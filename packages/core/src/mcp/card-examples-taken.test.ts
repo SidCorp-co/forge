@@ -38,11 +38,7 @@ const judge = (schema: object, value: unknown): string | null => {
   return validate(value) ? null : ajv.errorsText(validate.errors);
 };
 
-/**
- * Cards whose REST twin takes none of their MCP example's path keys (`projectId` and the like) and that
- * carry no `restExample` yet: the twin's caller reads an example it refuses. Debt 5781f5af, owned by
- * each card's door; an entry leaves as its card gains a `restExample`, and the test refuses a stale one.
- */
+// cards whose MCP example their REST twin refuses, with no restExample yet: debt 5781f5af, shrinking only
 const MCP_EXAMPLE_ON_REST = new Set([
   'bot.open',
   'bot.send',
@@ -161,7 +157,6 @@ describe('every card example is a call its door takes (ISS-2286)', () => {
       }
     }
     expect(wrong).toEqual([]);
-    // an entry whose card its twin now takes leaves the list
     expect([...MCP_EXAMPLE_ON_REST].filter((id) => !owed.has(id))).toEqual([]);
     expect(boxTwins, 'open, act, attach, sign_in, span, record, close and redact').toBe(8);
   });

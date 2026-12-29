@@ -1,1 +1,1 @@
-**A room decision now settles a question by who wrote its message.** A question put to an account takes its linked chat handle's word, a decider declared by chat identity is matched, and a refusal names the step that settles it.
+**A room decision now settles a question by who wrote its message.** A question put to an account takes its linked chat handle's word, a decider declared by chat identity is matched, and refusals name the settling step.

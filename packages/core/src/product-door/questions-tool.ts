@@ -140,7 +140,6 @@ const CARDS = {
       optionId: '<option id>',
       note: 'as said in our call: keep it to the web app first',
     },
-    // POST /api/questions/:id/answer names the question in its path and refuses projectId and questionId in its body (ISS-2375)
     restExample: {
       round: 1,
       optionId: '<option id>',
