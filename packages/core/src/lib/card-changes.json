@@ -855,9 +855,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables": {
-    "hash": "91084a954b6fb4b9",
-    "on": "2026-12-21",
-    "by": "ISS-2034"
+    "hash": "17de788e84abd390",
+    "on": "2026-12-29",
+    "by": "ISS-2321"
   },
   "POST /api/projects/:id/variables/:variable/reveal": {
     "hash": "d148e01abaae85c6",

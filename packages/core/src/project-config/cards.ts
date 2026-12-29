@@ -108,6 +108,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     ],
     practice: [
       'An agent proposes instead (…/variables/proposals), except the project master on an environment whose tier its policy lets an agent configure.',
+      'Where the owner set `variables.masterWritesSecrets` on the project policy, the master writes a secret on any environment at once, recorded with that policy; an agent never sets it (POLICY_FIELD_OWNER_SET).',
     ],
     example: {
       environment: 'staging',

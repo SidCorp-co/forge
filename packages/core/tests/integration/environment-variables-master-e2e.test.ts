@@ -7,6 +7,7 @@
  * @direct-test-of packages/core/src/project-config/variables-routes.ts
  * @direct-test-of packages/core/src/permissions/master-acts.ts
  * @direct-test-of packages/core/src/project-config/tiers.ts
+ * @direct-test-of packages/core/src/project-config/service.ts
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -134,7 +135,7 @@ const setTiers = (policy: Record<string, unknown>) =>
   setTierPolicy(world.owner, world.projectId, policy);
 
 /** A project's own agent account (a member, so it holds project.write) under a box's workspace credential. */
-async function masterOf(projectId: string, role: 'member' | 'viewer' = 'member') {
+async function masterOf(projectId: string, role: 'member' | 'viewer' | 'admin' = 'member') {
   const agent = await createTestUser({ kind: 'agent' });
   await addProjectMember(projectId, agent.id, role);
   await ensureMasterSession({ deviceId: world.box, projectId, name: 'forge-master' });
@@ -505,5 +506,66 @@ describe('a direct write names its issue, and an undeclared environment is unkno
       "project's own master writes the variables of an environment whose tier its policy lets an agent configure",
     );
     expect(listed.says).toContain('issue');
+  });
+});
+
+describe("an owner's policy lets the master write a secret with no approval (c19, FB-1749)", () => {
+  const policyWith = async (token: string, variables: Record<string, unknown> | undefined) => {
+    const held = await ok<{ revision: number; document: Record<string, unknown> }>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
+    );
+    const { variables: _old, ...rest } = held.document;
+    return api(token, 'PUT', `/api/projects/${world.projectId}/policy`, {
+      baseRevision: held.revision,
+      document: variables ? { ...rest, variables } : rest,
+    });
+  };
+  const secret = {
+    key: 'SENDER_PASSWORD',
+    value: 'policy-planted-sender-value',
+    environment: 'production',
+    type: 'secret',
+  };
+
+  it('stores the secret at once, recorded as the master with the policy that let it', async () => {
+    await ok(policyWith(world.owner, { masterWritesSecrets: true }));
+    const master = await masterOf(world.projectId);
+    const created = await add(master.token, secret);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const { events } = await ok<{
+      events: { act: string; actor: string; agency: string; detail: Record<string, unknown> }[];
+    }>(api(world.owner, 'GET', `${base()}/events`));
+    const act = events.find((e) => e.act === 'created' && e.actor === master.id);
+    expect(act).toMatchObject({
+      agency: 'agent',
+      detail: { allowedBy: 'policy.variables.masterWritesSecrets' },
+    });
+    expect(JSON.stringify(events)).not.toContain(secret.value);
+  });
+
+  it('still refuses a plain value past the tier, and every write with the field unset', async () => {
+    await ok(policyWith(world.owner, { masterWritesSecrets: true }));
+    const master = await masterOf(world.projectId);
+    const plain = await add(master.token, {
+      ...secret,
+      key: 'PLAIN_ONE',
+      type: 'plain',
+      value: 'plain',
+    });
+    expect(codeOf(plain.body)).toBe('TIER_ACT_EXCEEDS');
+    await ok(policyWith(world.owner, undefined));
+    const unset = await add(master.token, secret);
+    expect(codeOf(unset.body)).toBe('TIER_ACT_EXCEEDS');
+  });
+
+  it('refuses the master setting the field for itself, by name, even holding project.admin', async () => {
+    const master = await masterOf(world.projectId, 'admin');
+    const res = await policyWith(master.token, { masterWritesSecrets: true });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.body)).toContain('POLICY_FIELD_OWNER_SET');
+    const held = await ok<{ document: Record<string, unknown> }>(
+      api(world.owner, 'GET', `/api/projects/${world.projectId}/policy`),
+    );
+    expect(held.document.variables).toBeUndefined();
   });
 });

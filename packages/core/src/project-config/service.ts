@@ -7,6 +7,7 @@ import { perProjectRead } from '../db/read-memo.js';
 import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { getAdapter, providerCanDeploy } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
+import { actorFor } from '../permissions/index.js';
 import type { ConfigChangeRecord } from './config-change.js';
 import { connectorNameWarnings } from './connector-policy.js';
 import {
@@ -324,15 +325,36 @@ export async function writePolicy(input: {
   raw: unknown;
 }): Promise<WriteOutcome<PolicyDocument>> {
   const { projectId, userId, baseRevision, raw } = input;
+  const current = await drizzleConfigStore.readPolicy(projectId);
   return writeDocument({
-    current: await drizzleConfigStore.readPolicy(projectId),
+    current,
     baseRevision,
     raw,
     schema: policyDocumentSchema,
     what: 'policy',
-    check: checkPolicy,
+    check: (document) => [
+      ...ownerFieldRefusals(userId, current?.document as PolicyDocument | undefined, document),
+      ...checkPolicy(document),
+    ],
     cas: (document) => drizzleConfigStore.casPolicy({ projectId, baseRevision, document, userId }),
   });
+}
+
+function ownerFieldRefusals(
+  userId: string,
+  held: PolicyDocument | undefined,
+  next: PolicyDocument,
+): ApiRefusal[] {
+  const same = JSON.stringify(held?.variables ?? null) === JSON.stringify(next.variables ?? null);
+  if (same || actorFor(userId).agency !== 'agent') return [];
+  return [
+    {
+      code: 'POLICY_FIELD_OWNER_SET',
+      path: '/variables',
+      detail:
+        'variables.masterWritesSecrets is set by a person who administers this project, never by an agent for itself; leave `variables` as read and ask the project owner. Nothing was written.',
+    },
+  ];
 }
 
 export function credentialRefs(profile: TestingProfile): { path: string; ref: string }[] {

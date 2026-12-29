@@ -33,7 +33,7 @@ import {
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
 import { environmentsOf } from './release-path.js';
-import { readProjectConfig } from './service.js';
+import { readPolicy, readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
@@ -87,7 +87,10 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
 }
 
 /** Where a write lands: an environment scope, or a variable not found (its own refusal follows). */
-export type WriteTarget = { environment: string | null } | { absent: true };
+export type WriteTarget = { environment: string | null; secret?: boolean } | { absent: true };
+
+/** The project policy field that lets its master write a secret with no approval (FB-1749). */
+export const MASTER_WRITES_SECRETS = 'policy.variables.masterWritesSecrets';
 
 /**
  * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
@@ -100,12 +103,12 @@ export async function requireWriter(
   caller: Caller,
   act: string,
   target?: WriteTarget,
-): Promise<void> {
+): Promise<{ allowedBy?: typeof MASTER_WRITES_SECRETS }> {
   const projectId = caller.access.projectId;
   if (target && caller.agency === 'agent' && isMasterCredential(caller.access, 'agent')) {
     const profile = await readGateProfile(projectId);
     if (actsAsMaster(caller.access, { agency: 'agent', profile })) {
-      if ('absent' in target) return;
+      if ('absent' in target) return {};
       const named = (await declaredEnvironments(projectId)).map((e) => e.name);
       if (target.environment !== null && !named.includes(target.environment)) {
         throw refuse(
@@ -119,7 +122,10 @@ export async function requireWriter(
         { kind: 'environment', name: target.environment },
         'configure',
       );
-      if (decision.reach === 'allow') return;
+      if (decision.reach === 'allow') return {};
+      if (target.secret && (await readPolicy(projectId))?.document.variables?.masterWritesSecrets) {
+        return { allowedBy: MASTER_WRITES_SECRETS };
+      }
       throw tierActExceeds(
         decision,
         `a holder of ${ENV_MANAGE}`,
@@ -133,9 +139,10 @@ export async function requireWriter(
   if (caller.agency === 'agent') {
     throw refuse(
       'VARIABLE_AGENT_PROPOSES',
-      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, except the project's master on an environment of its own project whose tier the project's policy lets an agent configure. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
+      `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, except the project's master on an environment of its own project whose tier the project's policy lets an agent configure, or a secret where its owner set ${MASTER_WRITES_SECRETS}. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
+  return {};
 }
 
 export function requireVault(): void {
@@ -316,7 +323,10 @@ export async function createVariable(
   req: CreateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'adding a variable', { environment: req.environment });
+  const { allowedBy } = await requireWriter(caller, 'adding a variable', {
+    environment: req.environment,
+    secret: req.type === 'secret',
+  });
   requireVault();
   const { issue: issueRef, ...input } = req;
   throwAll(writeRefusals(input, await declaredEnvironments(projectId)));
@@ -333,7 +343,7 @@ export async function createVariable(
       const written = await setIn(tx, projectId, caller, input, {
         create: 'created',
         update: 'updated',
-        ...(issueId ? { detail: { issue: issueId } } : {}),
+        detail: { ...(issueId ? { issue: issueId } : {}), ...(allowedBy ? { allowedBy } : {}) },
       });
       await noteOnIssue(tx, caller, issueId, 'added', written, written.fingerprint);
       return written;
