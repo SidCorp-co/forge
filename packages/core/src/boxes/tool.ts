@@ -3,6 +3,7 @@
 // (`mcp/twins.ts`). Teaching, never forcing: core infers no criterion's need for a box; the agent
 // chooses to open one.
 
+import { BOX_ACT_REDACTABLE_FIELDS } from '@forge/contracts/boxes';
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { z } from 'zod';
 import { principalAgency } from '../issues/index.js';
@@ -12,16 +13,33 @@ import { onArg, onResolved } from '../permissions/index.js';
 import { agentAct } from './acts.js';
 import { attachBox } from './attach.js';
 import { setBoxRecording } from './recording.js';
+import { redactBoxAct } from './redact.js';
 import { closeBox, openBox, readBox } from './service.js';
 import { signInBoxAs } from './sign-in.js';
 import { markSpan } from './spans.js';
 
-const ACTIONS = ['open', 'act', 'attach', 'sign_in', 'span', 'record', 'close', 'read'] as const;
+const ACTIONS = [
+  'open',
+  'act',
+  'attach',
+  'sign_in',
+  'span',
+  'record',
+  'close',
+  'read',
+  'redact',
+] as const;
 
 const inputSchema = z.strictObject({
   action: z.enum(ACTIONS),
   projectId: z.uuid().optional().describe('open: the project'),
-  boxId: z.uuid().optional().describe('act, attach, sign_in, span, record, close, read: the box'),
+  boxId: z
+    .uuid()
+    .optional()
+    .describe('act, attach, sign_in, span, record, close, read, redact: the box'),
+  actId: z.uuid().optional().describe('redact: the act whose field is redacted'),
+  field: z.enum(BOX_ACT_REDACTABLE_FIELDS).optional().describe('redact: command, stdout or stderr'),
+  why: z.string().optional().describe('redact: why the field is redacted'),
   mode: z.string().optional().describe('open: browser, android or desktop'),
   issueId: z.uuid().optional().describe('open: the issue the box tests'),
   criterion: z.number().int().min(1).optional().describe('open, span: the criterion number'),
@@ -256,6 +274,33 @@ export const BOX_CARDS = {
     audience: ['master', 'run', 'person'],
     scenarios: ['a box that waited on CPU pressure, read until it ran'],
   },
+  redact: {
+    purpose:
+      'Redacts one field of a stored box act (command, stdout or stderr): the value goes from the act and every read of it, and the act keeps who redacted it, when and why.',
+    situations: [
+      {
+        when: 'an act holds a secret in plain text: a value stored before masking, or one no run was handed',
+        do: 'as a project admin, redact that act’s field naming why; each field is its own call',
+        watch:
+          'a value Forge handed a run already reads as [secret <name>] in every act; read the feed before redacting',
+      },
+    ],
+    practice: [
+      'Find the act in GET /api/boxes/:id/acts by its seq and verb, never by printing the value: a snapshot holds what was typed in its stdout, a fill or type its command.',
+      'A non-admin is refused PERMISSION_FORBIDDEN naming project.admin.',
+    ],
+    example: {
+      boxId: '<box id>',
+      actId: '<act id>',
+      field: 'stdout',
+      why: 'a test password typed into a field',
+    },
+    restExample: { field: 'stdout', why: 'a test password typed into a field' },
+    redFlag: 'Pasting the leaked value into a comment or a why to point at it.',
+    family: 'issue-work',
+    audience: ['master', 'person'],
+    scenarios: ['ISS-2356: an Android snapshot stored a test password typed into an Email field'],
+  },
 } satisfies Record<string, CapabilityCardBody>;
 
 const DESCRIPTION = [
@@ -267,6 +312,7 @@ const DESCRIPTION = [
   "span {boxId, criterion, edge}: mark a criterion's demonstration; a span records its own clip, which attaches to the issue with its still.",
   'record {boxId, record}: start or stop recording; nothing records unless asked, so record a span, not exploratory work.',
   'close {boxId}; read {boxId}.',
+  'redact {boxId, actId, field, why}: a project admin redacts one field of a stored act (command, stdout or stderr), recorded with who, when and why.',
 ].join(' ');
 
 export const forgeBoxTool: ContextScopedMcpToolFactory = (ctx) => ({
@@ -288,6 +334,7 @@ export const forgeBoxTool: ContextScopedMcpToolFactory = (ctx) => ({
       record: onResolved('project.write', "the box's project, found from the box"),
       close: onResolved('project.write', "the box's project, found from the box"),
       read: onResolved('project.read', "the box's project, found from the box"),
+      redact: onResolved('project.admin', "the box's project, found from the box"),
     },
   },
   description: DESCRIPTION,
@@ -357,6 +404,18 @@ export const forgeBoxTool: ContextScopedMcpToolFactory = (ctx) => ({
         return { box: await closeBox(boxId(), actor) };
       case 'read':
         return { box: await readBox(boxId(), actor) };
+      case 'redact':
+        return {
+          act: await redactBoxAct(
+            actor,
+            boxId(),
+            need({ actId: input.actId }, 'redact', 'actId').actId,
+            {
+              field: need({ field: input.field }, 'redact', 'field').field,
+              why: need({ why: input.why }, 'redact', 'why').why,
+            },
+          ),
+        };
     }
   },
 });

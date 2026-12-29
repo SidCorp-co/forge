@@ -11,7 +11,12 @@ import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type BoxRow, boxActs, boxes } from '../db/schema-boxes.js';
 import { lockXact } from '../lib/advisory-lock.js';
-import { boxWriteTier } from '../project-config/index.js';
+import {
+  boxWriteTier,
+  handedSecretsOfProject,
+  maskHandedIn,
+  maskHandedSecrets,
+} from '../project-config/index.js';
 import { accessFor, type BoxActor, pushBox, refuse, tellChanged } from './access.js';
 import { boxesPorts } from './ports.js';
 import { actById, actRecord, personName } from './read.js';
@@ -74,7 +79,8 @@ export const SESSION_SHOWN = '[session]';
  * box. A sent one is answered with its result once the device reports it, or `pending` after
  * `actWaitSeconds`, readable later in the feed. `shown` is the command as the feed records it, where
  * it differs from what the device runs: core's own act placing a session, with each value
- * `SESSION_SHOWN`. Such an act is handed to the box's open socket once its row commits, never as an
+ * `SESSION_SHOWN`; and any command holding a value Forge handed a run of the project, which reads
+ * as its mask (ISS-2356). Such an act is handed to the box's open socket once its row commits, never as an
  * outbox event (ISS-1386): an event row and its queue jobs keep the frame's data until pruned, and a
  * session value rests in no stored row. No socket open to take it fails the act at once, naming why.
  */
@@ -95,7 +101,10 @@ export async function agentAct(
       : null;
   const holder = first.heldBy ? ((await personName(first.heldBy)) ?? first.heldBy) : null;
   const actorKey = `agent:${runId ?? first.runId ?? 'unnamed'}`;
-  const unwritten = shown !== undefined && JSON.stringify(shown) !== JSON.stringify(command);
+  // a value Forge handed a run is typed for real and recorded by its name (ISS-2356)
+  const handed = await handedSecretsOfProject(first.projectId);
+  const recorded = maskHandedIn(shown ?? command, handed);
+  const unwritten = JSON.stringify(recorded) !== JSON.stringify(command);
 
   const written = await db.transaction(async (tx) => {
     const row = await lockedRow(tx, boxId);
@@ -118,7 +127,7 @@ export async function agentAct(
         actorUserId: actor.userId,
         kind,
         via: 'act',
-        command: shown ?? command,
+        command: recorded,
         state: fault ? 'refused' : 'pending',
         refusal: fault?.code ?? null,
         warning: fault ? null : warning,
@@ -136,7 +145,7 @@ export async function agentAct(
 
   const done = await settled(written.act.id);
   return {
-    act: actRecord(done ?? written.act),
+    act: maskHandedIn(actRecord(done ?? written.act), handed),
     ...(await personSince(boxId, written.act.seq).then((p) => (p ? { personActed: p } : {}))),
   };
 }
@@ -177,11 +186,17 @@ async function settled(actId: string) {
   }
 }
 
-/** The device's `act` report completes the act and wakes its caller; a session act keeps no output. */
+/**
+ * The device's `act` report completes the act and wakes its caller; a session act keeps no output,
+ * and any other keeps its output with each value a run of the project was handed masked (ISS-2356):
+ * a snapshot reads back what was typed into a field, whatever the field.
+ */
 export async function completeAct(
-  row: BoxRow,
-  report: { actId: string; exitCode: number; stdout: string; stderr: string; durationMs: number },
+  row: Pick<BoxRow, 'id'> & Partial<Pick<BoxRow, 'projectId'>>,
+  reported: { actId: string; exitCode: number; stdout: string; stderr: string; durationMs: number },
 ): Promise<void> {
+  const projectId = row.projectId === undefined ? (await rowOf(row.id)).projectId : row.projectId;
+  const report = projectId ? await maskHandedSecrets(projectId, reported) : reported;
   const quiet = sql`${boxActs.command} @> ${JSON.stringify([SESSION_SHOWN])}::jsonb`;
   await db
     .update(boxActs)
@@ -211,6 +226,8 @@ export async function recordPersonInput(
   userId: string,
   input: BoxInput,
 ): Promise<boolean> {
+  const projectId = input.t === 'text' ? (await rowOf(boxId)).projectId : null;
+  const line = projectId ? await maskHandedSecrets(projectId, input) : input;
   return db.transaction(async (tx) => {
     const row = await lockedRow(tx, boxId);
     if (row.state !== 'person' || row.heldBy !== userId) return false;
@@ -229,7 +246,7 @@ export async function recordPersonInput(
       actorUserId: userId,
       kind: 'input',
       via: 'input',
-      command: [JSON.stringify(input)],
+      command: [JSON.stringify(line)],
       state: 'done',
       doneAt: now,
     });

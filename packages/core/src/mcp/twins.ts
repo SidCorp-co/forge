@@ -120,6 +120,7 @@ export const REST_TWINS: Readonly<Record<string, readonly string[]>> = {
   'box.span': ['POST /api/boxes/:id/spans'],
   'box.record': ['POST /api/boxes/:id/recording'],
   'box.close': ['POST /api/boxes/:id/close'],
+  'box.redact': ['POST /api/boxes/:id/acts/:actId/redact'],
   // a case (ISS-1536): forge_cases and the case REST doors call the same services
   'cases.open': ['POST /api/projects/:id/cases'],
   'cases.say': ['POST /api/cases/:caseId/messages'],

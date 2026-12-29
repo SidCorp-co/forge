@@ -452,8 +452,6 @@ export async function closeRunSession(input: {
   /** The ids the run's issue claims were taken under, read off its tree by the box (ISS-737). */
   claimHolders?: readonly string[];
 }): Promise<ClosedRunSession | null> {
-  const args =
-    input.detail === undefined ? input : { ...input, detail: scrubSecretsDeep(input.detail) };
   const [row] = await db
     .select({
       status: agentSessions.status,
@@ -463,12 +461,19 @@ export async function closeRunSession(input: {
     .from(agentSessions)
     .where(
       and(
-        eq(agentSessions.id, args.sessionId),
-        eq(agentSessions.deviceId, args.deviceId),
+        eq(agentSessions.id, input.sessionId),
+        eq(agentSessions.deviceId, input.deviceId),
         eq(agentSessions.kind, RUN_SESSION_KIND),
       ),
     );
   if (!row) return null;
+  // the run's report: each value a run of the project was handed reads as its mask (ISS-2356),
+  // and the rest goes through the secret scrubber
+  const named =
+    input.detail !== undefined && row.projectId
+      ? await devicesPorts().maskHandedSecrets(row.projectId, input.detail)
+      : input.detail;
+  const args = named === undefined ? input : { ...input, detail: scrubSecretsDeep(named) };
   const failing = FAILING_OUTCOMES.includes(args.outcome);
   const handBackScope = args.outcome === 'ended' ? 'lease' : 'status';
   const cause = runSessionCause(args);

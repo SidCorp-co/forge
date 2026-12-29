@@ -8,6 +8,7 @@ import {
   BOX_SESSION_FAULTS,
   BOX_SESSION_STATES,
   BOX_STATES,
+  type BoxActRedaction,
   type BoxActWarning,
   type BoxMode,
   type BoxQueuePlace,
@@ -167,6 +168,8 @@ export const boxActs = pgTable(
     durationMs: integer('duration_ms'),
     refusal: text('refusal'),
     warning: jsonb('warning').$type<BoxActWarning>(),
+    /** Each field a project admin redacted, with who, when and why (ISS-2356). */
+    redactions: jsonb('redactions').$type<BoxActRedaction[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
   },

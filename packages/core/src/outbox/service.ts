@@ -6,7 +6,7 @@ import {
 } from '@forge/contracts/outbox-consumers';
 import { sql } from 'drizzle-orm';
 import { fromDrizzle } from 'pg-boss';
-import { afterCommit, db } from '../db/client.js';
+import { afterCommit, db, type Tx } from '../db/client.js';
 import type { Refusal } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
 import { affectedBy, BOSS_SCHEMA, boss } from '../queue/boss.js';
@@ -106,4 +106,28 @@ export async function pruneOutbox(): Promise<{ deliveries: number; events: numbe
     if (gone.length < PRUNE_BATCH) break;
   }
   return out;
+}
+
+/**
+ * Overwrites one value of a device frame in every copy the outbox stores of it (ISS-2356): the
+ * `device.pushed` event row whose frame's `key` is `id`, and each consumer queue's job carrying it,
+ * so a redacted value rests in no frame kept for retention.
+ */
+export async function redactPushedFrames(
+  tx: Tx,
+  args: { event: string; key: string; id: string; field: string; value: unknown },
+): Promise<void> {
+  const job = sql`${sql.identifier(BOSS_SCHEMA)}.job`;
+  const value = JSON.stringify(args.value);
+  await tx.execute(sql`
+    UPDATE pipeline_outbox
+       SET payload = jsonb_set(payload, ${`{data,${args.field}}`}::text[], ${value}::jsonb)
+     WHERE type = 'device.pushed' AND payload ->> 'event' = ${args.event}
+       AND payload -> 'data' ->> ${args.key} = ${args.id}`);
+  await tx.execute(sql`
+    UPDATE ${job}
+       SET data = jsonb_set(data, ${`{payload,data,${args.field}}`}::text[], ${value}::jsonb)
+     WHERE name LIKE 'outbox.%' AND data ->> 'type' = 'device.pushed'
+       AND data -> 'payload' ->> 'event' = ${args.event}
+       AND data -> 'payload' -> 'data' ->> ${args.key} = ${args.id}`);
 }

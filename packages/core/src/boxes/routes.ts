@@ -6,6 +6,7 @@
 import { boxReportSchema } from '@forge/contracts/box-wire';
 import {
   BOX_SESSION_CLIP,
+  boxActRedactRequestSchema,
   boxActRequestSchema,
   boxAttachRequestSchema,
   boxCloseRequestSchema,
@@ -27,6 +28,7 @@ import { agentAct } from './acts.js';
 import { attachBox } from './attach.js';
 import { boxActsAfter, boxSpansOf, projectBoxes } from './read.js';
 import { setBoxRecording } from './recording.js';
+import { redactBoxAct } from './redact.js';
 import { reportBox } from './report.js';
 import { closeBox, openBox, readBox, releaseBox, takeBox } from './service.js';
 import { attachSession } from './session.js';
@@ -153,6 +155,7 @@ for (const at of [
   '/:id/release',
   '/:id/recording',
   '/:id/acts',
+  '/:id/acts/:actId/redact',
   '/:id/attach',
   '/:id/sign-in',
   '/:id/spans',
@@ -206,6 +209,27 @@ boxRoutes.post(
   async (c) => {
     const { command, runId } = c.req.valid('json');
     return c.json(await agentAct(actorOf(c), c.req.valid('param').id, command, runId));
+  },
+);
+
+// a project admin redacts one field of a stored act (ISS-2356): the value goes from the row and
+// every read of it, and the act records who, when and why
+boxRoutes.post(
+  '/:id/acts/:actId/redact',
+  zValidator(
+    'param',
+    z.strictObject({ id: z.uuid(), actId: z.uuid() }),
+    invalid('invalid path: /api/boxes/<box id>/acts/<act id>/redact'),
+  ),
+  requiresOnResolved('project.admin', ON_BOX),
+  zValidator(
+    'json',
+    boxActRedactRequestSchema,
+    invalid('invalid body: { field: command | stdout | stderr, why: 3 to 500 characters }'),
+  ),
+  async (c) => {
+    const { id, actId } = c.req.valid('param');
+    return c.json({ act: await redactBoxAct(actorOf(c), id, actId, c.req.valid('json')) });
   },
 );
 

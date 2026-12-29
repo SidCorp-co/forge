@@ -93,6 +93,7 @@ function act(now: number, boxId: string, seq: number, over: Partial<BoxActRecord
     durationMs: 120,
     refusal: null,
     warning: null,
+    redactions: [],
     at: ago(now, 252_000 - seq * 30_000),
     ...over,
   };

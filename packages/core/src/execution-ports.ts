@@ -75,6 +75,7 @@ import {
   dispatchStateOf,
   gateOf,
   judgingEnvironmentOf,
+  maskHandedSecrets,
   orgSecretValuesForScrub,
   parseRepository,
   personGateOf,
@@ -377,6 +378,7 @@ export function provideExecutionPorts(): void {
   });
 
   provideDevicesPorts({
+    maskHandedSecrets,
     readEffectivePolicy,
     readGateModes,
     policyRefusal,

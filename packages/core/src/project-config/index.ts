@@ -35,6 +35,13 @@ export {
   readProjectGates,
   readVerifiedJudge,
 } from './gates.js';
+export {
+  type HandedSecret,
+  handedSecretMask,
+  handedSecretsOfProject,
+  maskHandedIn,
+  maskHandedSecrets,
+} from './handed-secrets.js';
 export { announceIntegrationChanged } from './integration-changed.js';
 export { emitJsonSchema } from './json-schema.js';
 export { type JudgingEnvironment, judgingEnvironmentOf } from './judged-environment.js';

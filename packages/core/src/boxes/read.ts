@@ -14,6 +14,7 @@ import {
   boxes,
   boxSpans,
 } from '../db/schema-boxes.js';
+import { maskHandedSecrets } from '../project-config/index.js';
 
 type Reader = Pick<Tx, 'select'>;
 
@@ -134,11 +135,16 @@ export function actRecord(row: BoxActRow): BoxActRecord {
     durationMs: row.durationMs,
     refusal: row.refusal,
     warning: row.warning,
+    redactions: row.redactions ?? [],
     at: row.createdAt.toISOString(),
   };
 }
 
-/** The feed after `after`, oldest first; `by` narrows it to the agent's acts or the person's input. */
+/**
+ * The feed after `after`, oldest first; `by` narrows it to the agent's acts or the person's input.
+ * Each value a run of the box's project was handed reads as its mask, in an act stored before
+ * masking began too (ISS-2356).
+ */
 export async function boxActsAfter(
   boxId: string,
   after: number,
@@ -152,7 +158,9 @@ export async function boxActsAfter(
     )
     .orderBy(asc(boxActs.seq))
     .limit(500);
-  return rows.map(actRecord);
+  const projectId = (await boxById(boxId))?.projectId;
+  const acts = rows.map(actRecord);
+  return projectId ? maskHandedSecrets(projectId, acts) : acts;
 }
 
 export async function actById(id: string): Promise<BoxActRow | null> {
