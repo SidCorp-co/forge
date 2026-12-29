@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1184] - 2026-12-29
+
+Refusals name working steps; the unanswered-message alarm fires once, only when nobody answered
+
+### Added
+
+- **A question an earlier post already asked is recorded as asked.** A master names that post's message to record the ask, a post made before the question was filed too; the brief then lists it once, as asked (ISS-2282).
+
+### Fixed
+
+- **A room's five-minute unanswered alarm now fires once and only for a message nobody took.** A master's post naming the message, a promise included, counts as acknowledgement, and an edited message raises no second alarm or new clock.
+- **Two refusals now name a step that works.** Agreeing a requirement with no current revision names propose, then accept, and a person only where the gate asks; revising a proposed or withdrawn mockup names a fresh proposal.
+
 ## [0.4.0-dev.1183] - 2026-12-29
 
 Master holds name their person, stored HTML stays as saved, owed reads stop waiting

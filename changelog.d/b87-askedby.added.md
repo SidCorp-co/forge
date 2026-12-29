@@ -1,1 +1,0 @@
-**A question an earlier post already asked is recorded as asked.** A master names that post's message to record the ask, a post made before the question was filed too; the brief then lists it once, as asked (ISS-2282).

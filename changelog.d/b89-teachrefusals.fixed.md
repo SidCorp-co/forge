@@ -1,1 +1,0 @@
-**Two refusals now name a step that works.** Agreeing a requirement with no current revision names propose, then accept, and a person only where the gate asks; revising a proposed or withdrawn mockup names a fresh proposal.

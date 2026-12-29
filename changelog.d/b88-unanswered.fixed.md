@@ -1,1 +1,0 @@
-**A room's five-minute unanswered alarm now fires once and only for a message nobody took.** A master's post naming the message, a promise included, counts as acknowledgement, and an edited message raises no second alarm or new clock.
