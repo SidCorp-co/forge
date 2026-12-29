@@ -5,8 +5,8 @@ import { PAT_GRANT_ALL } from '../credentials/pat-permissions.js';
 import { db, type Tx } from '../db/client.js';
 import { env } from '../lib/env.js';
 import {
-  agentCredentialFence,
   agentCredentialGrant,
+  boxCredentialFence,
   withAgentFenceLock,
 } from '../permissions/index.js';
 
@@ -28,7 +28,10 @@ export async function issueDeviceCredential(args: {
   deviceId: string;
   /** The principal the box acts as — a person, or an agent (ISS-932). */
   holderUserId: string;
-  /** An agent holder fences the box to that agent's projects, not to none (ISS-1093). */
+  /**
+   * An agent holder fences the box to that agent's projects and the box's bindings, not to none
+   * (ISS-1093); a bind, an unbind or a membership change re-fences it after (ISS-2361).
+   */
   holderIsAgent?: boolean;
   /** The epoch of whoever authorised the pairing: see `mintPat`. */
   grantEpoch?: number;
@@ -62,7 +65,7 @@ export async function issueDeviceCredential(args: {
     args.holderUserId,
     async (tx) => {
       await supersede(tx);
-      const fence = await agentCredentialFence(args.holderUserId, tx);
+      const fence = await boxCredentialFence(args.holderUserId, args.deviceId, tx);
       const permissions = await agentCredentialGrant(args.holderUserId, tx);
       const { plaintext } = await mintPat({ ...common, permissions, ...fence }, tx);
       return plaintext;

@@ -11,6 +11,8 @@ import { db } from '../db/client.js';
 import { type RunnerStatus, type RunnerType, runners } from '../db/schema.js';
 import { isUniqueViolation, uniqueViolationConstraint } from '../lib/db-errors.js';
 import { type RefusalError, refuser } from '../lib/refusal.js';
+import { refenceBoxCredentials } from '../permissions/index.js';
+import { unbindRunners } from './writes.js';
 
 type NewRunner = {
   projectId: string;
@@ -45,17 +47,21 @@ const isBindingCollision = (err: unknown) =>
 
 /** A row is born at its setup machine's initial state, as a device bind's is: its box is given it. */
 async function insertRunnerRow(input: NewRunner) {
-  const [row] = await db
-    .insert(runners)
-    .values({
-      ...input,
-      status: 'offline',
-      provisionStatus: 'queued',
-      provisionRequestedAt: new Date(),
-    })
-    .returning();
-  if (!row) throw new Error('runners: insert returned no row');
-  return row;
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(runners)
+      .values({
+        ...input,
+        status: 'offline',
+        provisionStatus: 'queued',
+        provisionRequestedAt: new Date(),
+      })
+      .returning();
+    if (!row) throw new Error('runners: insert returned no row');
+    // the box's credential reaches the project it is now bound to, in the bind (ISS-2361)
+    await refenceBoxCredentials(tx, input.deviceId);
+    return row;
+  });
 }
 
 export async function insertRunner(input: NewRunner) {
@@ -108,7 +114,7 @@ export async function updateRunner(id: string, update: Partial<typeof runners.$i
   return row ?? null;
 }
 
-/** A runner is removed. */
+/** A runner is removed, and its box's credential narrowed with it. */
 export async function deleteRunner(id: string): Promise<void> {
-  await db.delete(runners).where(eq(runners.id, id));
+  await unbindRunners(eq(runners.id, id));
 }

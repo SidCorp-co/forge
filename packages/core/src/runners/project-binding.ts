@@ -10,6 +10,7 @@ import { devices, runners } from '../db/schema.js';
 import { refuser } from '../lib/refusal.js';
 import { type KernelActor, transition } from '../lifecycle/index.js';
 import { emitEvent } from '../outbox/index.js';
+import { refenceBoxCredentials } from '../permissions/index.js';
 import { runnersPorts } from './ports.js';
 import { insertRunnerEvent } from './runner-events.js';
 import { upsertDeviceRunner } from './writes.js';
@@ -156,6 +157,8 @@ export async function bindDeviceRunner(input: {
       source: 'runner-bind',
       returning: ['id'],
     });
+    // the box's credential reaches the project it is now bound to, in the bind (ISS-2361)
+    await refenceBoxCredentials(tx, input.device.id);
     if (row.deviceId) {
       await emitEvent(tx, 'runner.provisionRequested', {
         projectId: row.projectId,

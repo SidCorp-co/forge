@@ -12,6 +12,7 @@ import {
 } from './issues/index.js';
 import { logger } from './lib/logger.js';
 import { replayChangedCards } from './mcp/index.js';
+import { runBoxFenceBackfillOnce } from './permissions/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
 import { runWithholdStoredReportsOnce } from './servers/index.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
@@ -135,6 +136,19 @@ export async function runOnceBackfills(): Promise<void> {
       { notes: staleNotes.length },
       'boot: carried notes past the owed bound were put to the owner in their projects technical threads',
     );
+  // ISS-2361: box credentials fenced at pairing reach the projects their box was bound to since, once
+  const boxFence = await runBoxFenceBackfillOnce();
+  if (boxFence) {
+    for (const r of boxFence.refusals)
+      logger.error(
+        { userId: r.userId, refusal: r.reason },
+        'boot: a box credential was not re-fenced from its bindings; the marker stays unset',
+      );
+    logger.info(
+      { holders: boxFence.holders, refenced: boxFence.refenced, refused: boxFence.refusals.length },
+      'boot: box credentials re-fenced from their bindings and memberships',
+    );
+  }
   const reask = await runStewardReaskOnce();
   if (reask) {
     for (const r of reask.refusals)

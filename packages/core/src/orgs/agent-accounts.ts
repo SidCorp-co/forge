@@ -15,6 +15,7 @@ import { insertAgentAccount, setUserDisplayName } from '../auth/index.js';
 import { isAgentHandle } from '../credentials/agent-account.js';
 import { mintPat, revokeLiveTokens } from '../credentials/pat.js';
 import { patIsLive } from '../credentials/pat-live.js';
+import { agentTokenNameFor } from '../credentials/pat-format.js';
 import { db, type Tx } from '../db/client.js';
 import {
   organizationMembers,
@@ -159,7 +160,7 @@ export async function createAgentAccount(
     return mintPat(
       {
         userId: created.id,
-        name: `agent:${input.handle}`,
+        name: agentTokenNameFor(input.handle),
         scopes: ['read', 'write'],
         permissions: await agentCredentialGrant(created.id, tx),
         grantEpoch: input.grantEpoch,
@@ -280,7 +281,7 @@ export async function mintAgentCredential(
     const fence = await agentCredentialFence(agentUserId, tx);
     const minted = await mintDistinctlyNamed(
       agent.id,
-      `agent:${agent.handle ?? agent.id}`,
+      agentTokenNameFor(agent.handle ?? agent.id),
       { ...fence, grantEpoch },
       tx,
     );

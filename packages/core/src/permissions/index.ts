@@ -4,9 +4,13 @@ export {
   type AgentCredentialFence,
   agentCredentialFence,
   agentCredentialGrant,
+  boxCredentialFence,
+  refenceAgentCredentials,
+  refenceBoxCredentials,
   regrantAgentCredentials,
   withAgentFenceLock,
 } from './agent-fence.js';
+export { runBoxFenceBackfillOnce } from './box-fence-backfill.js';
 export { callerSeatOf, type SeatCaller } from './caller-seat.js';
 export {
   can,

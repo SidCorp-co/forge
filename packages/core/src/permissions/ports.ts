@@ -1,7 +1,8 @@
 // What the permission kernel needs from modules above it: where a project sits, owned by the
 // projects domain, which accounts are agents, owned by auth, a project's gate profile, owned by
-// project-config (what its master holds beyond its role, `master-acts.ts`), and the master session
-// and job a call's seat is read from (`caller-seat.ts`). The kernel reads only its
+// project-config (what its master holds beyond its role, `master-acts.ts`), the master session
+// and job a call's seat is read from (`caller-seat.ts`), and the projects a box is bound to, owned
+// by runners (a box credential's fence, `agent-fence.ts`). The kernel reads only its
 // membership tables (ADR 0008); the composition root fills these at boot (`provideProjectOrg` is
 // the pattern).
 
@@ -23,6 +24,8 @@ interface PermissionsPorts {
     openRuns: string[];
     speaksSeats: boolean;
   } | null>;
+  /** Every project a box is bound to as a runner, read on the executor given (`runners`). */
+  deviceProjectIds(deviceId: string, executor?: Tx): Promise<string[]>;
   /** The job a call names, or null where none has that id (`jobs`). */
   jobOf(jobId: string): Promise<{ type: string; projectId: string; status: string } | null>;
 }

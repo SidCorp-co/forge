@@ -234,9 +234,9 @@ export async function addProjectMemberIfAbsent(
   userId: string,
   role: ProjectMemberRole,
 ) {
-  const [inserted] = await addProjectMembers(db, [{ userId, projectId, role }], {
-    ifAbsent: true,
-  });
+  const [inserted] = await db.transaction((tx) =>
+    addProjectMembers(tx, [{ userId, projectId, role }], { ifAbsent: true }),
+  );
   return inserted ?? null;
 }
 
@@ -274,7 +274,7 @@ export async function changeProjectMember(
 
 /** Remove a member from the project. */
 export async function dropProjectMember(projectId: string, userId: string): Promise<void> {
-  await removeProjectMember(db, projectId, userId);
+  await db.transaction((tx) => removeProjectMember(tx, projectId, userId));
 }
 
 /** Revoke the pending invitation for `email`; false when there was none. */

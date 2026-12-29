@@ -1,6 +1,7 @@
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { runners } from '../db/schema.js';
+import { refenceBoxCredentials } from '../permissions/index.js';
 
 const CHECKOUT_VIEW = {
   id: runners.id,
@@ -130,9 +131,22 @@ export async function patchProjectRunner(
   return row ?? null;
 }
 
+/**
+ * Unbind runners, and narrow the credential of each box they bound to what it still reaches, in one
+ * transaction (ISS-2361).
+ */
+export async function unbindRunners(where: SQL): Promise<void> {
+  await db.transaction(async (tx) => {
+    const gone = await tx.delete(runners).where(where).returning({ deviceId: runners.deviceId });
+    for (const deviceId of new Set(gone.map((r) => r.deviceId))) {
+      await refenceBoxCredentials(tx, deviceId);
+    }
+  });
+}
+
 /** Unbind a runner from a project; nothing happens where it is already gone. */
 export async function deleteProjectRunner(projectId: string, runnerId: string): Promise<void> {
-  await db.delete(runners).where(and(eq(runners.id, runnerId), eq(runners.projectId, projectId)));
+  await unbindRunners(and(eq(runners.id, runnerId), eq(runners.projectId, projectId)) as SQL);
 }
 
 /** A revoked device's runners go with it. */

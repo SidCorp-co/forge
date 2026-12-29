@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import { db, type Tx } from '../db/client.js';
 import {
   agentSessions,
   type RunnerStatus,
@@ -18,8 +18,8 @@ export async function runnerRow(id: string): Promise<RunnerRow | null> {
 }
 
 /** Every project a device runs a runner for, whatever the runner's type. */
-export async function deviceProjectIds(deviceId: string): Promise<string[]> {
-  const rows = await db
+export async function deviceProjectIds(deviceId: string, executor: Tx = db): Promise<string[]> {
+  const rows = await executor
     .selectDistinct({ projectId: runners.projectId })
     .from(runners)
     .where(eq(runners.deviceId, deviceId));

@@ -1,6 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { regrantLiveTokens } from '../credentials/pat.js';
+import {
+  liveBoxCredentialHolders,
+  refenceLiveTokens,
+  regrantLiveTokens,
+} from '../credentials/pat.js';
 import {
   PAT_FULL_NARROWING_PERMISSIONS,
   PAT_PERMISSION_ALL,
@@ -33,6 +37,21 @@ export async function withAgentFenceLock<T>(
   });
 }
 
+async function membershipProjectIds(agentUserId: string, tx: Tx): Promise<string[]> {
+  const rows = await tx
+    .select({ projectId: projectMembers.projectId })
+    .from(projectMembers)
+    .where(eq(projectMembers.userId, agentUserId));
+  return rows.map((r) => r.projectId);
+}
+
+function refuseFencedToNothing(agentUserId: string): never {
+  throw new HTTPException(400, {
+    message: `agent ${agentUserId} is a member of no project, so a credential minted for it would be fenced to nothing; give it a project membership first`,
+    cause: { code: 'AGENT_HAS_NO_PROJECT' },
+  });
+}
+
 /**
  * The fence a credential for this agent must carry right now, read from its
  * memberships. Refuses an agent that is a member of nothing.
@@ -41,17 +60,53 @@ export async function agentCredentialFence(
   agentUserId: string,
   tx: Tx = db,
 ): Promise<AgentCredentialFence> {
-  const rows = await tx
-    .select({ projectId: projectMembers.projectId })
-    .from(projectMembers)
-    .where(eq(projectMembers.userId, agentUserId));
-  if (rows.length === 0) {
-    throw new HTTPException(400, {
-      message: `agent ${agentUserId} is a member of no project, so a credential minted for it would be fenced to nothing; give it a project membership first`,
-      cause: { code: 'AGENT_HAS_NO_PROJECT' },
-    });
+  const ids = await membershipProjectIds(agentUserId, tx);
+  if (ids.length === 0) refuseFencedToNothing(agentUserId);
+  return fenceFor(ids);
+}
+
+/** What a box credential the agent holds reaches: its memberships and every project the box is bound to. */
+async function boxReach(members: readonly string[], deviceId: string, tx: Tx): Promise<string[]> {
+  return [...members, ...(await permissionsPort('deviceProjectIds')(deviceId, tx))];
+}
+
+/**
+ * The fence the box credential an agent holds must carry right now: the agent's memberships and
+ * every project the box is bound to as a runner, so a project bound after pairing is reached by the
+ * box's job panes (ISS-2361). Refuses where that is nothing.
+ */
+export async function boxCredentialFence(
+  agentUserId: string,
+  deviceId: string,
+  tx: Tx = db,
+): Promise<AgentCredentialFence> {
+  const ids = await boxReach(await membershipProjectIds(agentUserId, tx), deviceId, tx);
+  if (ids.length === 0) refuseFencedToNothing(agentUserId);
+  return fenceFor(ids);
+}
+
+/**
+ * Bring every live credential of an agent whose fence core derives in line with its memberships
+ * and its boxes' bindings, under its fence lock, after one changed (ISS-2361): its box credential on
+ * each box to {@link boxCredentialFence}, its org credential to its memberships. A fence that comes
+ * to nothing reaches nothing; the token stands, and a later bind or membership widens it again. A
+ * person's tokens are left as they are.
+ */
+export async function refenceAgentCredentials(tx: Tx, userId: string): Promise<number> {
+  await lockXact(tx, 'agentFence', userId);
+  const members = await membershipProjectIds(userId, tx);
+  return refenceLiveTokens(tx, userId, async (deviceId) =>
+    fenceFor(deviceId === null ? members : await boxReach(members, deviceId, tx)),
+  );
+}
+
+/** Re-fence the box credential of the agent holding this box, after the box was bound or unbound. */
+export async function refenceBoxCredentials(tx: Tx, deviceId: string): Promise<number> {
+  let moved = 0;
+  for (const holder of await liveBoxCredentialHolders(tx, deviceId)) {
+    moved += await refenceAgentCredentials(tx, holder);
   }
-  return fenceFor(rows.map((r) => r.projectId));
+  return moved;
 }
 
 /**

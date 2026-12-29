@@ -1,5 +1,16 @@
 import argon2 from 'argon2';
-import { and, desc, eq, type InferSelectModel, inArray, isNull, like, or, sql } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  type InferSelectModel,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { personalAccessTokens, tokenFenceChanges, type UserKind, users } from '../db/schema.js';
 import { lockXact } from '../lib/advisory-lock.js';
@@ -7,7 +18,9 @@ import { background } from '../lib/background.js';
 import { env, LEGACY_PAT_PEPPER } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
 import {
+  AGENT_TOKEN_NAME_PREFIX,
   generatePatPlaintext,
+  isDeviceTokenOf,
   isPatValid,
   PAT_PREFIX_LEN,
   patEnvForNodeEnv,
@@ -235,6 +248,92 @@ export async function regrantLiveTokens(
     regranted += 1;
   }
   return regranted;
+}
+
+/** A fence as a token row stores it: one project bound, or a list (an empty one reaches nothing). */
+export interface StoredFence {
+  boundProjectId: string | null;
+  projectIds: string[] | null;
+}
+
+const sameReach = (a: readonly string[] | null, b: readonly string[] | null): boolean =>
+  a === null || b === null
+    ? a === b
+    : a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/**
+ * The agents holding a live box credential (`device:<id>` on that box), on one box or on every box.
+ * A person's box credential is fenced to what that person chose and is never re-fenced.
+ */
+export async function liveBoxCredentialHolders(tx: Tx, deviceId?: string): Promise<string[]> {
+  const rows = await tx
+    .select({
+      userId: personalAccessTokens.userId,
+      name: personalAccessTokens.name,
+      deviceId: personalAccessTokens.deviceId,
+    })
+    .from(personalAccessTokens)
+    .innerJoin(users, eq(users.id, personalAccessTokens.userId))
+    .where(
+      and(
+        eq(users.kind, 'agent'),
+        patIsLive(),
+        deviceId === undefined
+          ? isNotNull(personalAccessTokens.deviceId)
+          : eq(personalAccessTokens.deviceId, deviceId),
+      ),
+    );
+  return [
+    ...new Set(rows.filter((r) => isDeviceTokenOf(r.name, r.deviceId)).map((r) => r.userId)),
+  ];
+}
+
+/**
+ * Bring an agent's live credentials whose fence core derives in line with it, as
+ * {@link regrantLiveTokens} brings their grants (ISS-2361): its box credential on each box and the
+ * credential its org gave it (`agent:`), each to the fence `fenceOf` answers for it (the box's for a
+ * box credential, null for the agent's own). Every other token of the agent (a checkout's, a turn's)
+ * keeps the fence it was minted with, and a person's tokens are never touched. Each move is kept in
+ * `token_fence_changes`, by core (no user). Answers how many tokens moved.
+ */
+export async function refenceLiveTokens(
+  tx: Tx,
+  userId: string,
+  fenceOf: (deviceId: string | null) => Promise<StoredFence>,
+): Promise<number> {
+  const live = await tx
+    .select({
+      id: personalAccessTokens.id,
+      name: personalAccessTokens.name,
+      deviceId: personalAccessTokens.deviceId,
+      boundProjectId: personalAccessTokens.boundProjectId,
+      projectIds: personalAccessTokens.projectIds,
+    })
+    .from(personalAccessTokens)
+    .innerJoin(users, eq(users.id, personalAccessTokens.userId))
+    .where(and(eq(personalAccessTokens.userId, userId), eq(users.kind, 'agent'), patIsLive()))
+    .for('update', { of: personalAccessTokens });
+  let moved = 0;
+  for (const token of live) {
+    const box = isDeviceTokenOf(token.name, token.deviceId);
+    if (!box && !token.name.startsWith(AGENT_TOKEN_NAME_PREFIX)) continue;
+    const want = await fenceOf(box ? token.deviceId : null);
+    const was = tokenFence(token);
+    const next = tokenFence(want);
+    if (sameReach(was, next)) continue;
+    await tx
+      .update(personalAccessTokens)
+      .set({ boundProjectId: want.boundProjectId, projectIds: want.projectIds })
+      .where(eq(personalAccessTokens.id, token.id));
+    await tx.insert(tokenFenceChanges).values({
+      tokenId: token.id,
+      userId: null,
+      beforeProjects: was ? [...was] : null,
+      afterProjects: [...(next ?? [])],
+    });
+    moved += 1;
+  }
+  return moved;
 }
 
 export interface VerifiedPat {

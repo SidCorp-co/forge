@@ -3,7 +3,8 @@
  * are kernel-owned data (`modules.json`: permissions owns `projectMembers` and
  * `organizationMembers`), so the check in `can.ts` reads only its own tables and every module that
  * adds, changes or drops a membership calls these. Who may do so is the caller's `can()`; nothing
- * here decides it.
+ * here decides it. An agent's credentials are re-fenced to the memberships it ends with, in the
+ * same transaction (`agent-fence.ts:refenceAgentCredentials`).
  */
 
 import type { ProjectPermission } from '@forge/contracts/permissions';
@@ -15,6 +16,7 @@ import {
   type ProjectMemberRole,
   projectMembers,
 } from '../db/schema.js';
+import { refenceAgentCredentials } from './agent-fence.js';
 
 type ProjectMembershipRow = typeof projectMembers.$inferSelect;
 type OrgMembershipRow = typeof organizationMembers.$inferSelect;
@@ -44,11 +46,21 @@ export async function addProjectMembers(
 ): Promise<ProjectMembershipRow[]> {
   if (rows.length === 0) return [];
   const insert = tx.insert(projectMembers).values([...rows]);
-  return opts.ifAbsent
+  const written = await (opts.ifAbsent
     ? insert
         .onConflictDoNothing({ target: [projectMembers.userId, projectMembers.projectId] })
         .returning()
-    : insert.returning();
+    : insert.returning());
+  await refenceMembers(
+    tx,
+    written.map((r) => r.userId),
+  );
+  return written;
+}
+
+/** An agent's credentials follow its memberships in the transaction that changed them (ISS-2361). */
+async function refenceMembers(tx: Tx, userIds: readonly string[]): Promise<void> {
+  for (const userId of new Set(userIds)) await refenceAgentCredentials(tx, userId);
 }
 
 /** Change a project membership's role or replace its grant whole; null when there is none. */
@@ -90,6 +102,7 @@ export async function removeProjectMember(tx: Tx, projectId: string, userId: str
   await tx
     .delete(projectMembers)
     .where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, userId)));
+  await refenceMembers(tx, [userId]);
 }
 /** Add an org membership; `ifAbsent` as for {@link addProjectMembers}, null when one existed. */
 export async function addOrgMember(
