@@ -168,7 +168,12 @@ export function postSettlesOwed(post: PostRead, message: OwedMessage): boolean {
   return postAcknowledges(post, message) && !(settlesNamedOnly(post.tool) && post.promised);
 }
 
-type OwedMessage = { id: string; createdAt: Date; handedAt?: Date | undefined };
+type OwedMessage = {
+  id: string;
+  createdAt: Date;
+  handedAt?: Date | undefined;
+  projects?: readonly string[];
+};
 
 export function postAcknowledges(post: PostRead, message: OwedMessage): boolean {
   if (!answersMessage(post.at, message)) return false;
