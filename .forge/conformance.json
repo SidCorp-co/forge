@@ -1007,6 +1007,10 @@
           "why": "The integration door's per-provider route modules (ISS-167): `coolify-routes.ts`, `github-connect-routes.ts`, `sentry-routes.ts`, `source-routes.ts` and `storefront-routes.ts` are each ABOUT the provider or port they are named for, mounted by the route registry and read by no generic path. They left the provider directories because an adapter holds no HTTP door; the name came with them."
         },
         {
+          "glob": "packages/core/src/integration-door/coolify-create-app.ts",
+          "why": "The door that creates a project's first Coolify application and binds it (ISS-2362, REQ-162): it is ABOUT coolify by definition, beside coolify-routes.ts which mounts it; it lists the organisation's coolify connections and writes a coolify binding target, and no generic path reads it by name."
+        },
+        {
           "glob": "packages/core/src/release-batch/coolify-*.ts",
           "why": "The Coolify release commands, controls, confirmation and health gate (ISS-167), named for the provider because each is that provider's deploy as the release drives it, beside `release-coolify.ts`, which names the provider only through its adapter's declaration. They moved out of the adapter because what a deploy means to a run is the release's; nothing generic reads them to learn a provider exists."
         },
