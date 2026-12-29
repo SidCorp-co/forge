@@ -8,6 +8,7 @@ import { onTableWrite } from '../db/table-writes.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
+import { residentMasters } from './live-master.js';
 import type { OwedComposed } from './owed-compose.js';
 import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
 import {
@@ -305,6 +306,22 @@ export async function readOwedKept(
     got = await refresh(deps, deviceId, projectId);
   signal?.throwIfAborted();
   return { composed: got.composed, composedAt: new Date(got.from) };
+}
+
+export async function composeOwedAtBoot(
+  masters: () => Promise<ReadonlyArray<{ projectId: string; deviceId: string }>> = residentMasters,
+  deps: OwedCacheDeps = defaults,
+): Promise<number> {
+  const resident = await masters();
+  watchWrites();
+  await Promise.all(
+    resident.map(({ deviceId, projectId }) =>
+      kept.has(keyOf(deviceId, projectId))
+        ? null
+        : refresh(deps, deviceId, projectId, true).catch(() => null),
+    ),
+  );
+  return resident.length;
 }
 
 // the process composes behind for one box and project at a time, its statements under OWED_BEHIND_CONNECTIONS; one a reader joins goes at once, unbounded, out of turn (ISS-2304 c2)

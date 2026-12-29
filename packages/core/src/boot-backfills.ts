@@ -11,6 +11,7 @@ import {
   withdrawDisplacingCloseVerdicts,
 } from './issues/index.js';
 import { logger } from './lib/logger.js';
+import { composeOwedAtBoot } from './masters/index.js';
 import { replayChangedCards } from './mcp/index.js';
 import { runBoxFenceBackfillOnce } from './permissions/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
@@ -184,6 +185,9 @@ export async function runOnceBackfills(): Promise<void> {
  * resumable by its own marker.
  */
 export function startDeferredBackfills(): void {
+  void composeOwedAtBoot().catch((err) =>
+    logger.warn({ err }, 'boot: composing the owed work failed'),
+  );
   void runActivityFieldChangesBackfillOnce()
     .then((report) => {
       if (!report) return;

@@ -1,0 +1,1 @@
+**A master's first owed read after a restart answers at once.** Core composes each resident master's owed work in the background as it starts, without holding readiness, so the first read finds a kept reading instead of composing one.

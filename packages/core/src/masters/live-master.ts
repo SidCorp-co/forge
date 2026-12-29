@@ -63,3 +63,20 @@ async function liveMastersOf(projectIds: readonly string[]): Promise<Map<string,
   );
   return new Map(rows.map(({ project_id, ...m }) => [project_id, m]));
 }
+
+export async function residentMasters(): Promise<Array<{ projectId: string; deviceId: string }>> {
+  const projects = rowsOf<{ project_id: string }>(
+    await db.execute(sql`
+      SELECT DISTINCT s.project_id
+        FROM agent_sessions s
+       WHERE s.kind = ${MASTER_SESSION_KIND}
+         AND s.status NOT IN (${TERMINAL})
+         AND s.device_id IS NOT NULL`),
+  ).map((r) => r.project_id);
+  if (projects.length === 0) return [];
+  const beat = (m: MasterRow) => (m.last_beat ? Date.parse(String(m.last_beat)) : 0);
+  return [...(await liveMastersOf(projects))]
+    .filter(([, m]) => m.device_id)
+    .sort(([, a], [, b]) => beat(b) - beat(a))
+    .map(([projectId, m]) => ({ projectId, deviceId: String(m.device_id) }));
+}
