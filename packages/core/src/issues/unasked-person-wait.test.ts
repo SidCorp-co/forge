@@ -81,9 +81,7 @@ describe('a row waiting on a named person with no question delivered (REQ-130 BC
   });
 });
 
-// ISS-2282 c34 (FB-1456): sidpeak ISS-226 was held for the owner's yes, asked in his thread 2026-12-25 11:35Z, and
-// still listed as unasked, so the master was told to ask again and the owner was alarmed at 12 hours.
-describe('a hold whose decision names the chat ask is not unasked (ISS-2282 c34)', () => {
+describe('a hold whose decision names the chat ask is not unasked (ISS-2282 c34, sidpeak ISS-226)', () => {
   const held = decision(
     hoursAgo(13),
     'held for the owner to approve the deploy; asked him in his thread at 11:35Z, message Hq3kd8Zr2mPwYx7aB',
@@ -100,10 +98,7 @@ describe('a hold whose decision names the chat ask is not unasked (ISS-2282 c34)
   });
 });
 
-// ISS-2283 c127 (FB-1787): sid-sso ISS-41 was held for the owner, asked by the orchestrator's DM, and the
-// decision cited that message in the shape the brief prescribes; the rule counted only Forge's own posts,
-// and its line read "2 h at on_hold" from the decision for a row parked since 2026-12-27T14:56Z.
-describe('an ask another seat sent, cited by its message id, takes the row off the rule (ISS-2283 c127)', () => {
+describe('an ask another seat sent, cited by its message id, takes the row off the rule (ISS-2283 c127, FB-1787)', () => {
   const people = namesGoneBy({ name: 'Lê Đức Chương', email: 'chuongld@sidcorp.co' }); // i18n-allow: a Vietnamese display name with accents
   const parkedAt = new Date('2026-12-27T14:56:00Z');
   const decidedAt = new Date('2026-12-29T18:06:32Z');
