@@ -49,7 +49,7 @@ import { liveWordingAt } from './trace-wording.js';
 export const refuseCriteria = refuser<CriteriaRefusalCode>('CRITERIA_REFUSED');
 
 // status-tuple: differs — not ISSUE_DISPATCH_TERMINAL_STATUSES: where verdicts were earned, so the wording is frozen
-export const LOCKED_STATUSES: ReadonlySet<string> = new Set(['awaiting_release', 'closed', 'dropped']);
+export const LOCKED_STATUSES = new Set<string>(['awaiting_release', 'closed', 'dropped']);
 
 export interface CriterionInput {
   readonly n: number;

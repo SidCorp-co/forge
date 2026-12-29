@@ -382,7 +382,7 @@ describe('a requirement whose every issue shipped and whose criteria are unprove
     const gapOnly = shipped([traced(1, 1, 'pass'), traced(2, 3, 'pass')], 'independent');
     expect(gapOnly.waitingOn).toMatchObject({
       who: 'Master',
-      act: 'trace “rule 5” to an issue criterion, or record why it is undelivered: POST /api/projects/:id/requirements/:req/comments with intent decision',
+      act: 'trace “rule 5”, or record why it is undelivered (POST /api/projects/:id/requirements/:req/comments, intent decision)',
     });
   });
 

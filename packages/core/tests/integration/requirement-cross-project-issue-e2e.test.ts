@@ -115,7 +115,10 @@ describe("a sibling project's issue delivering a requirement", () => {
 
     await ok(onApi(owner, 'POST', `/requirements/${req}/issues`, { issue: id }));
     await ok(
-      api(owner, 'POST', `/api/issues/${id}/criteria/traces`, { codes: ['BC-1'], deliveredIn: 'packages/app/src/reminders.ts:remind' }),
+      api(owner, 'POST', `/api/issues/${id}/criteria/traces`, {
+        codes: ['BC-1'],
+        deliveredIn: 'packages/app/src/reminders.ts:remind',
+      }),
     );
     await ok(
       api(owner, 'POST', `/api/issues/${id}/verdicts`, {

@@ -82,8 +82,7 @@ const bcCode = z.string().trim().min(1).max(32);
 
 /**
  * The business criteria to tie an issue to (ISS-1283): `ties` traces existing lines by number, `codes`
- * adds a line per code, and `deliveredIn` says where a landed issue's shipped code delivers a code no
- * line traces (ISS-2355); a body with neither, or a code of the wrong shape, is refused by name (`tie.ts`).
+ * adds a line per code (`deliveredIn` on a landed issue, ISS-2355); anything else is refused (`tie.ts`).
  */
 export const criteriaTracePostSchema = z
   .object({
@@ -97,7 +96,6 @@ export const criteriaTracePostSchema = z
   })
   .strict();
 
-/** Why a trace added in error is taken back while its criterion is unjudged (`retract.ts`). */
 export const criterionRetractSchema = z
   .object({ reason: z.string().trim().min(1).max(REASON_TEXT_MAX) })
   .strict();

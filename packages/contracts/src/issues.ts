@@ -30,7 +30,6 @@ export const CRITERIA_REFUSAL_CODES = [
 	"CRITERIA_TIE_TRACED",
 	/** A person tying an issue to its requirement's criteria from the web: the agents' act (REQ-68 BC-6). */
 	"CRITERIA_TRACE_ACT_FORBIDDEN",
-	/** A code no line traces, sent to a landed issue without `deliveredIn`: the lock would keep its unjudged line (ISS-2355). */
 	"CRITERIA_TRACE_LANDED",
 	"CRITERIA_RENUMBER_AMBIGUOUS",
 	/** A trace taking up a criterion that stands failed on the issue that delivered it, named (REQ-74 BC-3). */
@@ -49,9 +48,7 @@ export const CRITERIA_REFUSAL_CODES = [
 	"CRITERION_SUPERSEDE_SELF",
 	/** A supersede by a later issue that has not landed, so nothing has changed yet (ISS-1240). */
 	"CRITERION_SUPERSEDE_BY_UNLANDED",
-	/** A retract of a criterion that traces no business criterion (ISS-2355). */
 	"CRITERION_RETRACT_NOT_TRACED",
-	/** A retract of a criterion holding a verdict: a judged line is superseded, never retracted (ISS-2355). */
 	"CRITERION_RETRACT_JUDGED",
 ] as const;
 export type CriteriaRefusalCode = (typeof CRITERIA_REFUSAL_CODES)[number];

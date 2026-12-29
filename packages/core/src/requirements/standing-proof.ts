@@ -343,7 +343,6 @@ export function proofTurn(
   if (gaps.length > 0) {
     const carries = requirement ? carriedByLinked(live, requirement) : () => true;
     const traceable = gaps.filter((c) => carries(c.code));
-    // the trace act also offers recording it undelivered: a revision is read here, never the code (FB-1760)
     return {
       group: 'waiting',
       waitingOn: wait(

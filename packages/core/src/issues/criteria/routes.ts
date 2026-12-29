@@ -12,11 +12,9 @@
  *                                   recording the old and new text on its history
  *   POST /api/issues/:id/criteria/:ref/supersede   retire a landed criterion as superseded by a later
  *                                   landed issue's criterion, with why (REQ-48 BC-18, ISS-1240)
- *   POST /api/issues/:id/criteria/traces   tie it to business criteria of its requirement: `ties` traces existing lines
- *                                   keeping their verdicts, `codes` adds a line per code (refreshes one on an earlier wording;
- *                                   on a landed issue a new one only with `deliveredIn`, ISS-2355);
- *                                   the agents' act, refused from the web on a person's session (REQ-68 BC-6)
- *   POST /api/issues/:id/criteria/:ref/retract   take back a trace added in error while it is unjudged, with why (ISS-2355)
+ *   POST /api/issues/:id/criteria/traces   `ties` traces existing lines keeping their verdicts, `codes` adds a line per code
+ *                                   (landed: `deliveredIn`, ISS-2355); the agents' act, refused from a person's web session (REQ-68 BC-6)
+ *   POST /api/issues/:id/criteria/:ref/retract   take back an unjudged trace added in error, with why (ISS-2355)
  *   POST /api/issues/:id/verdicts   one verdict on one criterion, with the probe it keeps, answering
  *                                   `notCounted` by name where it will never count (ISS-475)
  *   GET  /api/issues/:id/judged-build   the build a verdict on it defaults to (REQ-6 BC-2, BC-4)

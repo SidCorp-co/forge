@@ -87,7 +87,8 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     name: 'a wrong trace taken back off a closed issue: FB-1760',
     card: 'POST /api/issues/:id/criteria/:ref/retract',
     source: 'FB-1760 (Orvio ISS-365 criterion 4), ISS-2355',
-    situation: 'An unjudged line traced to a closed issue names a BC its shipped code never delivered',
+    situation:
+      'An unjudged line traced to a closed issue names a BC its shipped code never delivered',
     bad: 'the whole-list write was refused CRITERIA_LOCKED and a correction event was left instead',
     good: 'retract that line with the reason, then trace the BC where it is built',
     teaches: [/retract that line with the reason/i, /trace the BC on the issue building it/i],

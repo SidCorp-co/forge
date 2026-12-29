@@ -1237,7 +1237,7 @@ export const SAID = {
 		vars: { issue: "name" },
 	},
 	"standing.act.trace": {
-		en: "trace {criteria} to an issue criterion, or record why it is undelivered: POST /api/projects/:id/requirements/:req/comments with intent decision",
+		en: "trace {criteria}, or record why it is undelivered (POST /api/projects/:id/requirements/:req/comments, intent decision)",
 		vars: { criteria: "name" },
 	},
 	"standing.act.readLiveBuild": {

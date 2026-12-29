@@ -1,1 +1,1 @@
-- A closed issue takes a requirement criterion no line traces only with where its shipped code delivers it; a wrong unjudged trace can be retracted; a requirement's trace ask offers recording it undelivered (ISS-2355).
+**Traces on closed issues.** A closed issue takes a requirement criterion no line traces only with where its shipped code delivers it; a wrong unjudged trace can be retracted; the trace ask offers recording it undelivered (ISS-2355).

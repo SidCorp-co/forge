@@ -1,8 +1,4 @@
-// A trace added in error, taken back while its criterion is unjudged (ISS-2355). Orvio FB-1760: the
-// master traced BC-5 to the closed ISS-365 by code, read that nothing it shipped delivers BC-5, and
-// could not take the line back: the lock refused the whole-list write CRITERIA_LOCKED. A line the
-// traces door added is retired; a line it tied gets its own words back and traces nothing again.
-// A judged line is never retracted: its verdicts were earned on it, and a supersede moves it.
+// ISS-2355 (FB-1760): an unjudged trace added in error comes off; a judged line is superseded instead.
 
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
@@ -22,7 +18,6 @@ export interface Retracted {
   reason: string;
 }
 
-/** Whether the traces door tied this line in place (its tie is on the line's wording history). */
 async function wasTied(tx: Tx, issueId: string, criterionId: string): Promise<boolean> {
   const rows = (await tx.execute(sql`
     SELECT 1 FROM activity_log
@@ -33,10 +28,6 @@ async function wasTied(tx: Tx, issueId: string, criterionId: string): Promise<bo
   return rows.length > 0;
 }
 
-/**
- * Retract the trace of criterion `ref`, in the caller's transaction; null where the issue is gone.
- * Refused by name, nothing written, on a dropped issue, a line tracing nothing, or a judged line.
- */
 export async function retractTraceTx(
   tx: Tx,
   args: { issueId: string; ref: CriterionRef; reason: string; actor: Actor },

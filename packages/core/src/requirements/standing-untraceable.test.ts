@@ -101,10 +101,8 @@ function standing(
 }
 
 const FILE_OR_REVISE = 'file an issue for “rule 5”, or revise the requirement';
-// ISS-2355 (FB-1760): core reads which revision an issue was built on, never whether its code covers
-// a BC, so the trace ask always offers recording it undelivered and names the call that does
 const TRACE_OR_UNDELIVERED = (rule: string) =>
-  `trace “${rule}” to an issue criterion, or record why it is undelivered: POST /api/projects/:id/requirements/:req/comments with intent decision`;
+  `trace “${rule}”, or record why it is undelivered (POST /api/projects/:id/requirements/:req/comments, intent decision)`;
 
 describe('a BC no linked issue was built for', () => {
   it('asks the master to file an issue for it or revise the requirement, never to trace it', () => {

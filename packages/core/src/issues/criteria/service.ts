@@ -19,6 +19,7 @@ import {
 import type { CriteriaWriter } from './late-add.js';
 import { movedOf } from './moved.js';
 import { keptProbesOf } from './probes.js';
+import { retractTraceTx } from './retract.js';
 import {
   type CriterionInput,
   listCriteria,
@@ -28,7 +29,6 @@ import {
   putCriteria,
 } from './store.js';
 import { withCurrentDrafts } from './storefront-draft.js';
-import { retractTraceTx } from './retract.js';
 import { supersedeCriterionTx, supersessionsOf } from './supersede.js';
 import { type TraceInput, tieTracedCriteria } from './tie.js';
 import { countingOf } from './verdict-counting.js';
@@ -216,7 +216,6 @@ async function criterionNumberIn(tx: Tx, issueId: string, criterion: number | st
   throw verdictRefused({ code: 'VERDICT_CRITERION_UNKNOWN', criterion: 0, detail: named.why });
 }
 
-/** Takes back a trace added in error while its criterion is unjudged, in one transaction (ISS-2355). */
 export async function retractTrace(args: Parameters<typeof retractTraceTx>[1]) {
   return db.transaction((tx) => retractTraceTx(tx, args));
 }
