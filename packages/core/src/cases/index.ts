@@ -2,6 +2,8 @@ export type { CaseActor } from './access.js';
 export { wakeDueFollowUps } from './follow-up.js';
 export { isKeepMovingTitle } from './keep-moving-title.js';
 export { type CaseMeasures, caseMeasuresRead } from './measures.js';
+export { type CaseOrderEnd, type CaseOrderPort, provideCaseOrderPort } from './order-port.js';
+export { settleOrderCases } from './order-settle.js';
 export { type CaseOwedRow, casesOwedMaster } from './owed.js';
 export { type CaseWaitingOnOwner, casesWaitingOnOwner } from './owner-wait.js';
 export {

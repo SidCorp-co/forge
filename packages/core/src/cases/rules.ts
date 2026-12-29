@@ -40,6 +40,8 @@ export interface CaseFacts {
   answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
   overtaken?: boolean | undefined;
   raised?: { by: Seat; withdrawn: boolean } | undefined;
+  /** The waiting server order the case's approver seat is about (REQ-160 BC-3). */
+  orderId?: string | null | undefined;
 }
 
 const refusal = (code: CaseRefusal['code'], path: string, detail: string): CaseRefusal => ({
@@ -124,12 +126,34 @@ export function notSeatedRefusal(facts: CaseFacts, as: Seat): CaseRefusal | null
 
 export function notHeldRefusal(as: Seat, held: boolean, permission: string): CaseRefusal | null {
   if (held) return null;
+  const set = as.role === 'approver' ? ' and a place in the order machine’s approver set' : '';
   return refusal(
     'CASE_ROLE_NOT_HELD',
     '/as',
-    `saying as ${seatName(as)} needs ${permission} on project ${as.projectId}, which this caller does not hold`,
+    `saying as ${seatName(as)} needs ${permission} on project ${as.projectId}${set}, which this caller does not hold`,
   );
 }
+
+/** An approver seat is about one waiting server order: a case naming none cannot seat it (REQ-160 BC-3). */
+export function approverOrderRefusal(
+  seats: readonly Seat[],
+  orderId: string | null,
+  path: string,
+): CaseRefusal | null {
+  if (orderId !== null || !seats.some((s) => s.role === 'approver')) return null;
+  return refusal(
+    'CASE_APPROVER_ORDER_REQUIRED',
+    path,
+    'an approver seat is the approver of one waiting server order: name it in `order` (the command id from servers commands); nothing was written',
+  );
+}
+
+export const orderNotWaitingRefusal = (orderId: string): CaseRefusal =>
+  refusal(
+    'CASE_APPROVER_ORDER_NOT_WAITING',
+    '/order',
+    `server order ${orderId} is not this project's order waiting for approval: an approver case is opened only on an order still at waiting_approval; nothing was written`,
+  );
 
 export function resolvedRefusal(facts: CaseFacts): CaseRefusal | null {
   if (facts.state !== 'resolved') return null;

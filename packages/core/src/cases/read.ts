@@ -62,6 +62,7 @@ function summaryOf(row: CaseRow): CaseSummary {
     followUpAt: row.followUpAt?.toISOString() ?? null,
     outcome: row.outcome,
     openedBy: row.openedByRole,
+    order: row.orderId,
     messages: row.lastSeq,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

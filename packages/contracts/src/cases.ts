@@ -9,7 +9,8 @@ import type { RefusalStatuses } from "./refusal.js";
 /**
  * The seats of a case. The asker is the person a room agent serves and only ever speaks through it;
  * the room agent and the project master are the project's own; the owner decides; a peer master is
- * another project's master, seated when the work crosses.
+ * another project's master, seated when the work crosses; the approver is whoever may approve the
+ * waiting server order the case names (REQ-160 BC-3), and the case ends with that order's decision.
  */
 export const CASE_ROLES = [
 	"asker",
@@ -17,6 +18,7 @@ export const CASE_ROLES = [
 	"master",
 	"owner",
 	"peer_master",
+	"approver",
 ] as const;
 export type CaseRole = (typeof CASE_ROLES)[number];
 
@@ -26,6 +28,7 @@ export const CASE_SPEAKING_ROLES = [
 	"master",
 	"owner",
 	"peer_master",
+	"approver",
 ] as const;
 
 /** Open: nobody is owed an answer. Waiting: one named seat is. Resolved: terminal, with its outcome. */
@@ -48,6 +51,7 @@ export const CASE_ROLE_PERMISSION = {
 	master: "project.write",
 	peer_master: "project.write",
 	owner: "project.admin",
+	approver: "servers.approve",
 } as const satisfies Record<(typeof CASE_SPEAKING_ROLES)[number], string>;
 
 export const CASE_LIMITS = {
@@ -93,6 +97,10 @@ export const CASE_REFUSAL_CODES = [
 	"CASE_WITHDRAW_NO_WAIT",
 	"CASE_WITHDRAW_REASON_REQUIRED",
 	"CASE_WITHDRAW_EVIDENCE_REQUIRED",
+	/** An approver seat names the waiting server order it is about (`order`). */
+	"CASE_APPROVER_ORDER_REQUIRED",
+	/** The order is not this project's, or no longer waits for approval. */
+	"CASE_APPROVER_ORDER_NOT_WAITING",
 ] as const;
 export type CaseRefusalCode = (typeof CASE_REFUSAL_CODES)[number];
 
@@ -109,6 +117,7 @@ export const CASE_REFUSAL_STATUSES = {
 	CASE_NOTHING_TO_TAKE_UP: 409,
 	CASE_WITHDRAW_NOT_RAISER: 409,
 	CASE_WITHDRAW_NO_WAIT: 409,
+	CASE_APPROVER_ORDER_NOT_WAITING: 409,
 } as const satisfies RefusalStatuses<CaseRefusalCode>;
 
 export interface CaseRefusal {
@@ -145,13 +154,15 @@ const bodySchema = z.string().trim().min(1).max(CASE_LIMITS.bodyMax);
 const asSchema = z.enum(CASE_ROLES);
 
 export const OPEN_CASE_SHAPE =
-	"{ title, as: room_agent | master | owner, message, seats?: [{ role, projectId? }], waitOn?: { role, projectId? }, options?, recommendation?, followUpAt? }";
+	"{ title, as: room_agent | master | owner, message, seats?: [{ role, projectId? }], order?: <waiting server order id, seats the approver>, waitOn?: { role, projectId? }, options?, recommendation?, followUpAt? }";
 export const openCaseRequestSchema = z.strictObject({
 	title: z.string().trim().min(3).max(CASE_LIMITS.titleMax),
 	/** The opener's seat, on the project the path names: a peer master is seated by another seat, never opens. */
 	as: asSchema,
 	message: bodySchema,
 	seats: z.array(caseSeatSchema).max(8).optional(),
+	/** A server order waiting for approval: seats its approver, and the case ends with its decision (REQ-160 BC-3). */
+	order: z.uuid().optional(),
 	/** The opening message may already wait on a seat the case holds: one message, one move (ISS-1536 phase 2). */
 	waitOn: caseSeatSchema.optional(),
 	options: z
@@ -269,6 +280,8 @@ export interface CaseSummary {
 	followUpAt: string | null;
 	outcome: string | null;
 	openedBy: CaseRole;
+	/** The waiting server order an approver seat is about, or null. */
+	order: string | null;
 	messages: number;
 	createdAt: string;
 	updatedAt: string;

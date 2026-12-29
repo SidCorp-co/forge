@@ -24,6 +24,7 @@ export const NOTIFICATION_TYPES = [
 	"question_asked",
 	"permission_relay_timeout",
 	"session_prompt_answered",
+	"server_order_waiting",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -54,6 +55,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
 	question_asked: "Question for you",
 	permission_relay_timeout: "Prompt denied",
 	session_prompt_answered: "Dialog answered",
+	server_order_waiting: "Order waiting",
 };
 
 /** What a delivery names, read from the record's references by core, never from its text. */
@@ -279,6 +281,13 @@ const NOTIFICATION_CONTRACT: Record<
 	session_prompt_answered: {
 		severity: "warning",
 		channels: ["bell", "toast"],
+		kind: "signal",
+		tier: "ticket",
+	},
+	// REQ-160 BC-1..3: a server order waits on its approvers; told twice at most, and a case's ask
+	server_order_waiting: {
+		severity: "warning",
+		channels: ["bell", "toast", "browser"],
 		kind: "signal",
 		tier: "ticket",
 	},

@@ -22,13 +22,16 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { emitEvent } from '../outbox/index.js';
 import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
 import { isKeepMovingTitle } from './keep-moving-title.js';
+import { caseOrders } from './order-port.js';
 import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
 import {
+  approverOrderRefusal,
   type CaseFacts,
   cannotSayRefusal,
   holderOf,
   notHeldRefusal,
   notSeatedRefusal,
+  orderNotWaitingRefusal,
   resolvedRefusal,
   type Seat,
   sameSeat,
@@ -85,7 +88,8 @@ export async function openCase(
   if (cannot) return no(cannot);
   const opener = seatOf({ role: req.as }, projectId, '/as');
   if ('refusal' in opener) return no(opener.refusal);
-  const held = await holdsSeat(actor, opener.seat);
+  const order = req.order ?? null;
+  const held = await holdsSeat(actor, opener.seat, order);
   const notHeld = notHeldRefusal(opener.seat, held, permissionOfRole(req.as) ?? '');
   if (notHeld) return no(notHeld);
 
@@ -94,6 +98,15 @@ export async function openCase(
     const seat = seatOf(s, projectId, `/seats/${i}`);
     if ('refusal' in seat) return no(seat.refusal);
     if (!seats.some((x) => sameSeat(x, seat.seat))) seats.push(seat.seat);
+  }
+  // naming an order seats its approver: the case is about that order's decision
+  if (order !== null && !seats.some((s) => s.role === 'approver')) {
+    seats.push({ role: 'approver', projectId });
+  }
+  const noOrder = approverOrderRefusal(seats, order, '/seats');
+  if (noOrder) return no(noOrder);
+  if (order !== null && !(await caseOrders().waitingOrder(projectId, order))) {
+    return no(orderNotWaitingRefusal(order));
   }
   const missing = await unknownProjects(seats);
   if (missing) return no(unknownProjectRefusal(missing, '/seats'));
@@ -127,6 +140,7 @@ export async function openCase(
         waitingOnRole: move.waitingOn?.role ?? null,
         waitingOnProjectId: move.waitingOn?.projectId ?? null,
         followUpAt: req.followUpAt ? new Date(req.followUpAt) : null,
+        orderId: order,
         lastSeq: 1,
       })
       .returning({ id: cases.id });
@@ -147,6 +161,16 @@ export async function openCase(
     if (move.waitingOn?.role === 'owner') await emitOwnerWaitMoved(tx, row.id, projectId);
     return row.id;
   });
+  if (order !== null && move.waitingOn?.role === 'approver') {
+    await caseOrders().tellApprovers({
+      projectId,
+      orderId: order,
+      caseId: id,
+      seq: 1,
+      title: req.title,
+      message: req.message,
+    });
+  }
   const row = await caseRowOf(id);
   if (!row) throw new Error(`cases: case ${id} vanished after its own commit`);
   return { ok: true, value: await caseView(row) };
@@ -199,7 +223,7 @@ async function lockedFacts(
   tx: Tx,
   actor: CaseActor,
   caseId: string,
-): Promise<{ facts: CaseFacts; lastSeq: number; followUpAt: Date | null } | null> {
+): Promise<{ facts: CaseFacts; lastSeq: number; followUpAt: Date | null; title: string } | null> {
   await lockXact(tx, 'cases', caseId);
   const [row] = await tx.select().from(cases).where(eq(cases.id, caseId)).limit(1);
   if (!row) return null;
@@ -208,6 +232,7 @@ async function lockedFacts(
   return {
     lastSeq: row.lastSeq,
     followUpAt: row.followUpAt,
+    title: row.title,
     facts: {
       projectId: row.projectId,
       state: row.state,
@@ -218,6 +243,7 @@ async function lockedFacts(
       seats,
       openedBy: row.openedByRole,
       keepMoving: isKeepMovingTitle(row.title),
+      orderId: row.orderId,
     },
   };
 }
@@ -286,7 +312,7 @@ async function seatRefusal(
   if (unseated) return { refusal: unseated };
   const notHeld = notHeldRefusal(
     seat.seat,
-    await holdsSeat(actor, seat.seat),
+    await holdsSeat(actor, seat.seat, facts.orderId ?? null),
     CASE_ROLE_PERMISSION[as.role as keyof typeof CASE_ROLE_PERMISSION],
   );
   if (notHeld) return { refusal: notHeld };
@@ -301,6 +327,10 @@ export async function sayInCase(
   req: SayCaseRequest,
   ownerWord?: CaseFacts['ownerWord'],
 ): Promise<CaseOutcome> {
+  // the approvers are told once the wait on them is committed, never from inside the transaction
+  const pending: {
+    ask: { orderId: string; projectId: string; seq: number; title: string } | null;
+  } = { ask: null };
   const refusal = await db.transaction(async (tx): Promise<CaseRefusal | null> => {
     const locked = await lockedFacts(tx, actor, caseId);
     if (!locked) return notFound(caseId);
@@ -369,6 +399,14 @@ export async function sayInCase(
     const was = locked.facts.waitingOn;
     if (move.move !== 'withdrawn' && move.waitingOn && !(was && sameSeat(was, move.waitingOn))) {
       await emitSeatWoken(tx, caseId, locked.facts.projectId, move.waitingOn, 'waiting');
+      if (move.waitingOn.role === 'approver' && locked.facts.orderId) {
+        pending.ask = {
+          orderId: locked.facts.orderId,
+          projectId: locked.facts.projectId,
+          seq,
+          title: locked.title,
+        };
+      }
     }
     // a master's say reaches the room agent that asked it, in the thread it asked from (ISS-1606)
     if (
@@ -390,6 +428,7 @@ export async function sayInCase(
     return null;
   });
   if (refusal) return no(refusal);
+  if (pending.ask) await caseOrders().tellApprovers({ ...pending.ask, caseId, message: req.body });
   return readCase(actor, caseId);
 }
 
@@ -407,6 +446,8 @@ export async function joinCase(
     if ('refusal' in seat) return seat.refusal;
     const taken = seatTakenRefusal(locked.facts, seat.seat);
     if (taken) return taken;
+    const noOrder = approverOrderRefusal([seat.seat], locked.facts.orderId ?? null, '/seat');
+    if (noOrder) return noOrder;
     const missing = await unknownProjects([seat.seat]);
     if (missing) return unknownProjectRefusal(missing, '/seat/projectId');
     await tx.insert(caseParticipants).values({ caseId, ...seat.seat });

@@ -157,8 +157,14 @@ export const serverCommands = pgTable(
     /** When the infra agent took it to run; a claim with no report within the lease is closed failed. */
     claimedAt: timestamp('claimed_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** When its approvers were told it waits (REQ-160 BC-1), and told once more (BC-2); never a third time. */
+    approversToldAt: timestamp('approvers_told_at', { withTimezone: true }),
+    approversRemindedAt: timestamp('approvers_reminded_at', { withTimezone: true }),
   },
   (t) => ({
+    waitingIdx: index('server_commands_waiting_idx')
+      .on(t.createdAt)
+      .where(sql`state = 'waiting_approval'`),
     serviceEnvironmentChk: check(
       'server_commands_service_environment_chk',
       sql`${t.serviceEnvironment} IN (${inList(SERVER_ENVIRONMENTS)})`,

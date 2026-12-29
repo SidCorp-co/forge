@@ -8,6 +8,7 @@
 import { CASE_ROLE_PERMISSION, CASE_SPEAKING_ROLES, type CaseRole } from '@forge/contracts/cases';
 import type { ActorAgency } from '@forge/contracts/permissions';
 import { actorFor, can, projectResource } from '../permissions/index.js';
+import { caseOrders } from './order-port.js';
 import type { Seat } from './rules.js';
 
 export interface CaseActor {
@@ -34,12 +35,26 @@ export function permissionOfRole(role: CaseRole) {
     : null;
 }
 
-/** Whether the caller holds the seat: the room's own session its room_agent seat, otherwise the seat's permission on the project the seat acts for. */
-export async function holdsSeat(actor: CaseActor, seat: Seat): Promise<boolean> {
+/**
+ * Whether the caller holds the seat: the room's own session its room_agent seat, otherwise the seat's
+ * permission on the project the seat acts for; the approver seat also needs the caller in the set of
+ * people who may approve the case's order (REQ-160 BC-3), so a servers.approve holder outside it is not seated.
+ */
+export async function holdsSeat(
+  actor: CaseActor,
+  seat: Seat,
+  orderId: string | null = null,
+): Promise<boolean> {
   if (seat.role === 'room_agent' && actor.roomAgentFor === seat.projectId) return true;
   const permission = permissionOfRole(seat.role);
   if (!permission) return false;
-  return can(actorFor(actor.userId, actor.agency), permission, projectResource(seat.projectId));
+  const granted = await can(
+    actorFor(actor.userId, actor.agency),
+    permission,
+    projectResource(seat.projectId),
+  );
+  if (!granted || seat.role !== 'approver') return granted;
+  return orderId !== null && caseOrders().mayApprove(orderId, actor.userId);
 }
 
 /** Whether the caller may read a case: project.read on any project its seats act for. */

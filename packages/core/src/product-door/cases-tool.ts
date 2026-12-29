@@ -47,6 +47,9 @@ const input = z.strictObject({
   message: z.string().optional().describe('open: the first message'),
   body: z.string().optional().describe('say: your message'),
   seats: openCaseRequestSchema.shape.seats.describe('open: other seats, each { role, projectId? }'),
+  order: openCaseRequestSchema.shape.order.describe(
+    'open: a server order waiting for approval; seats its approver, and the case ends with its decision',
+  ),
   seat: joinCaseRequestSchema.shape.seat
     .optional()
     .describe('join: the seat to add, { role, projectId? }'),
@@ -70,12 +73,12 @@ const input = z.strictObject({
 type Input = z.infer<typeof input>;
 
 const SHAPE =
-  '{ action, projectId?, caseId?, state?, waitingOn?, after?, as?, asProjectId?, title?, message?, body?, seats?, seat?, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp?, withdraw? }';
+  '{ action, projectId?, caseId?, state?, waitingOn?, after?, as?, asProjectId?, title?, message?, body?, seats?, order?, seat?, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp?, withdraw? }';
 
-const DESCRIPTION = `A case: one need talked through inside Forge by its seats (asker, room agent, master, owner, another project's master), with an ordered log, a state and a follow-up time. The room agent works the same case with support.case_say, case_read and case_wait.
+const DESCRIPTION = `A case: one need talked through inside Forge by its seats (asker, room agent, master, owner, another project's master, the approver of a waiting server order), with an ordered log, a state and a follow-up time. The room agent works the same case with support.case_say, case_read and case_wait.
 - action=list { projectId, state?: ${CASE_STATES.join(' | ')}, waitingOn?: a seat }: the project's cases, latest moved first.
 - action=read { caseId, after? }: one case with its seats and log, only the messages past \`after\`.
-- action=open { projectId, title, as, message, seats?, waitOn?, options?, recommendation?, followUpAt? }: a new case, you speaking as a seat you hold, ${OPEN_CASE_SHAPE}.
+- action=open { projectId, title, as, message, seats?, order?, waitOn?, options?, recommendation?, followUpAt? }: a new case, you speaking as a seat you hold, ${OPEN_CASE_SHAPE}.
 - action=say { caseId, as, asProjectId?, body, waitOn?, options?, recommendation?, followUpAt?, resolve?, answeredIn?, overtaken?, takeUp?, withdraw? }: ${SAY_CASE_SHAPE}. A case waiting on a seat is moved only by that seat, save that the seat that raised the wait takes it back with withdraw; waiting on the owner carries options and a recommendation.
 - action=join { caseId, as, asProjectId?, seat }: ${JOIN_CASE_SHAPE}.
 Refusals name the rule: ${CASE_REFUSAL_CODES.join(', ')}.`;
@@ -119,10 +122,15 @@ const CARDS = {
         when: 'a need takes rounds with another seat: a clarification, a decision, a follow-up',
         do: 'open it as master or owner with the first message; seats adds the others, waitOn hands it on at once',
       },
+      {
+        when: 'a server order you placed waits for approval and its approvers have not acted',
+        do: 'open it as master with order (the command id) and waitOn { role: approver }: the people who may approve it are told, and the case ends once the order is approved, refused or withdrawn',
+      },
     ],
     practice: [
       'One case is one need; open a new one for a new need.',
-      'Saying as a seat needs the grant that seat carries on its project: project.write, and project.admin for the owner.',
+      'Saying as a seat needs the grant that seat carries on its project: project.write, project.admin for the owner, and servers.approve plus a place in the machine’s approver set for the approver.',
+      'Core already tells an order’s approvers once at once and once at 30 minutes: open the approver case for what that notice cannot carry, not to repeat it.',
     ],
     example: {
       projectId: '<project uuid>',
@@ -274,6 +282,7 @@ async function run(actor: CaseActor, i: Input): Promise<unknown> {
           as: i.as,
           message: i.message,
           seats: i.seats,
+          order: i.order,
           waitOn: i.waitOn,
           options: i.options,
           recommendation: i.recommendation,
