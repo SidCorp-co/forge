@@ -12,7 +12,7 @@ vi.mock('./store.js', async (orig) => ({
   writeRecordEvent: vi.fn(async (e: unknown) => e),
 }));
 
-import { DECISION_RECORD_FIELDS } from '@forge/contracts/record-events';
+import { ASK_RECORD_FIELDS, DECISION_RECORD_FIELDS } from '@forge/contracts/record-events';
 import { messageRefused } from '../../messaging/contract.js';
 import { writeScreenedRecordEvent } from './write.js';
 
@@ -29,15 +29,18 @@ const write = (fields: { key: string; value: string }[]) =>
 const OPEN_FIELDS = DECISION_RECORD_FIELDS.filter(
   (k) => k !== 'judged-after-release' && k !== 'until',
 );
+// an ask part is written with its two siblings (ISS-2282 c52)
+const fieldsWith = (key: string, value: string) =>
+  (ASK_RECORD_FIELDS as readonly string[]).includes(key)
+    ? ASK_RECORD_FIELDS.map((k) => ({ key: k, value: k === key ? value : 'x' }))
+    : [{ key, value }];
 
 describe('a decision with a commit sha in a field', () => {
   it.each(OPEN_FIELDS)(
     'is written when its `%s` field names a short and a whole sha',
     async (key) => {
       await expect(
-        write([
-          { key, value: 'landed in 3641ba2, whole 3641ba21fec5096e2d1a91a40f2d9e50e9239068' },
-        ]),
+        write(fieldsWith(key, 'landed in 3641ba2, whole 3641ba21fec5096e2d1a91a40f2d9e50e9239068')),
       ).resolves.toBeDefined();
     },
   );

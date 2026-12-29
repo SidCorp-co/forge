@@ -3,7 +3,7 @@
 // suggestion carries no `why`, so it is never read as somebody's answer here, and a withdrawn one
 // is nobody's answer any more (ISS-585).
 
-import { recordAction } from '@forge/contracts/record-events';
+import { ASK_RECORD_FIELDS, recordAction } from '@forge/contracts/record-events';
 import { and, desc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { activityLog } from '../../db/schema-activity.js';
@@ -29,6 +29,11 @@ export interface ReasonedDecision {
    * waits on the act it was recorded on, however long (ISS-1037). Null for no `until` or a date.
    */
   condition: string | null;
+  /**
+   * An ask made outside the bound room, recorded as its three named parts (ISS-2282 c52): the writer's
+   * word, never a message Forge saw. Absent unless all three are given.
+   */
+  askedOutside?: { by: string; where: string; at: string };
 }
 
 interface Field {
@@ -115,5 +120,11 @@ export function reasonedOf(row: {
     why,
     until: dateOf(fieldOf(fields, 'until')),
     condition: conditionOf(fieldOf(fields, 'until')),
+    ...askedOutsideOf(fields),
   };
+}
+
+function askedOutsideOf(fields: unknown): Pick<ReasonedDecision, 'askedOutside'> {
+  const [by, where, at] = ASK_RECORD_FIELDS.map((k) => fieldOf(fields, k));
+  return by && where && at ? { askedOutside: { by, where, at } } : {};
 }

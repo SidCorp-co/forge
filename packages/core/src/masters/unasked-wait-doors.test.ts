@@ -16,6 +16,7 @@ const { checkAnswer } = await import('../questions/write.js');
 const { unaskedWaitOf } = await import('../issues/unasked-person-wait.js');
 const { unaskedWaitLine } = await import('./owed-stale.js');
 const { citedCaseMessages } = await import('../issues/case-ask-cited.js');
+const { reasonedOf } = await import('../issues/record-events/decision-read.js');
 
 const since = new Date('2026-12-28T10:20:00Z');
 const now = new Date('2026-12-28T12:23:00Z');
@@ -116,6 +117,35 @@ describe('the unasked-wait line gives only asks Forge takes, on each gate profil
       expect(DECISION_RECORD_FIELDS as readonly string[]).toContain(f.key);
     const why = decision.fields.find((f) => f.key === 'why')?.value ?? '';
     expect(citedCaseMessages(why)).toEqual([{ caseRef: CASE, seq: 3 }]);
+  });
+
+  it('the outside ask it shows records the three named parts, and the issue leaves the line (ISS-2282 c52)', () => {
+    const line = lineFor('standard');
+    const marker = "api issues/<id>/events -X POST -d '";
+    const third = line.indexOf(marker, line.indexOf(marker, line.indexOf(marker) + 1) + 1);
+    expect(third, 'a third recorded-ask form').toBeGreaterThan(0);
+    const raw = line.slice(third + marker.length);
+    const decision = fill(JSON.parse(raw.slice(0, raw.indexOf("'")))) as {
+      fields: { key: string; value: string }[];
+    };
+    for (const f of decision.fields)
+      expect(DECISION_RECORD_FIELDS as readonly string[]).toContain(f.key);
+    const read = reasonedOf({
+      id: 'e',
+      issueId: ISSUE,
+      at: now,
+      actorType: 'user',
+      actorId: 'u',
+      payload: { fields: decision.fields },
+    });
+    expect(read?.askedOutside).toMatchObject({ by: 'Hoa' });
+    const later = new Date(now.getTime() + 13 * 3_600_000);
+    expect(
+      unaskedWaitOf({ latest: { ...parked, at: now }, questions: [], people: [], now: later }),
+    ).not.toBeNull();
+    expect(
+      unaskedWaitOf({ latest: read ?? parked, questions: [], people: [], now: later }),
+    ).toBeNull();
   });
 
   it('on a strict project the serious question it shows passes the option and owing checks', async () => {

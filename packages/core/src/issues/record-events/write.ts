@@ -3,6 +3,7 @@
 
 import {
   AFTER_RELEASE_FIELD,
+  ASK_RECORD_FIELDS,
   afterReleaseNumbers,
   type RecordEventRefusalCode,
 } from '@forge/contracts/record-events';
@@ -62,6 +63,21 @@ async function assertAfterRelease(input: ScreenedRecordEventInput, executor: Tx)
   }
 }
 
+/** An ask recorded outside the bound room (ISS-2282 c52) gives who, where and when together, each named, or none. */
+function assertAskParts(input: ScreenedRecordEventInput): void {
+  if (input.kind !== 'decision') return;
+  const given = (key: string) => input.fields.some((f) => f.key === key && f.value.trim() !== '');
+  const named = ASK_RECORD_FIELDS.filter((k) => input.fields.some((f) => f.key === k));
+  if (named.length === 0) return;
+  const missing = ASK_RECORD_FIELDS.filter((k) => !given(k));
+  if (missing.length === 0) return;
+  throw refuse(
+    'EVENT_ASK_INCOMPLETE',
+    `an ask made outside the room is recorded with all three of ${ASK_RECORD_FIELDS.map((k) => `\`${k}\``).join(', ')} (who asked, where, when), and ${missing.map((k) => `\`${k}\``).join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing or blank. Nothing was written.`,
+    '/fields',
+  );
+}
+
 /** Check the draft, screen it as the comment door screens a record, store it scrubbed if nothing refused. */
 export async function writeScreenedRecordEvent(
   input: ScreenedRecordEventInput,
@@ -69,6 +85,7 @@ export async function writeScreenedRecordEvent(
 ): Promise<RecordEvent> {
   assertRecordEventDraft(input);
   await assertAfterRelease(input, executor);
+  assertAskParts(input);
   const record = recordOfFields(input.kind, input.contract, input.fields);
   // a verdict is kernel-only here (`assertRecordEventDraft`), so no record names a criterion
   const refusals = await recordRefusals(input.projectId, record, [], executor);

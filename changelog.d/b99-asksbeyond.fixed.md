@@ -1,1 +1,1 @@
-- A wait whose person was asked outside its room reads as asked once its record cites the case message, or a master's post in another room or thread, that holds the ask (ISS-2282).
+- A wait whose person was asked outside its room reads as asked once its record cites the case message or another room's master post, or names who asked, where and when (ISS-2282).

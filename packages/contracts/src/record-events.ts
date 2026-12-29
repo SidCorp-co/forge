@@ -122,7 +122,18 @@ export const DECISION_RECORD_FIELDS = [
 	"lead",
 	"production",
 	"judged-after-release",
+	"asked-by",
+	"asked-where",
+	"asked-at",
 ] as const;
+
+/**
+ * The three named parts of an ask made outside the bound room that no chat or case message records
+ * (ISS-2282 c52): who asked, where, and when. Given together on a decision they say its person was
+ * asked, as the word of whoever wrote it; one given without the others is refused
+ * `EVENT_ASK_INCOMPLETE`, naming each missing part.
+ */
+export const ASK_RECORD_FIELDS = ["asked-by", "asked-where", "asked-at"] as const satisfies readonly (typeof DECISION_RECORD_FIELDS)[number][];
 
 /**
  * The decision field that records criteria as judged after the release (ISS-1837): the live
@@ -201,6 +212,7 @@ export const RECORD_EVENT_REFUSAL_CODES = [
 	"EVENT_PAYLOAD_INVALID",
 	"EVENT_FIELD_UNKNOWN",
 	"EVENT_AFTER_RELEASE_INVALID",
+	"EVENT_ASK_INCOMPLETE",
 	"EVENT_WITHDRAW_KIND",
 	"EVENT_WITHDRAW_CORE_ACT",
 	"EVENT_WITHDRAW_IN_COMMENT",

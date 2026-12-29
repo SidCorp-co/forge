@@ -65,7 +65,7 @@ const wordsOf = (d: Pick<ReasonedDecision, 'decision' | 'why' | 'condition'>) =>
   `${d.decision ?? ''} ${d.why} ${d.condition ?? ''}`;
 
 export function unaskedWaitOf(input: {
-  latest: Pick<ReasonedDecision, 'at' | 'decision' | 'why' | 'condition'>;
+  latest: Pick<ReasonedDecision, 'at' | 'decision' | 'why' | 'condition' | 'askedOutside'>;
   questions: readonly PersonQuestion[];
   people: readonly string[];
   now: Date;
@@ -76,7 +76,7 @@ export function unaskedWaitOf(input: {
 }): { who: string; hours: number; stage: 'master' | 'owner' } | null {
   const { latest, questions, people, now } = input;
   const words = wordsOf(latest);
-  if (input.caseAskCited || citesAnAsk(words)) return null;
+  if (latest.askedOutside || input.caseAskCited || citesAnAsk(words)) return null;
   if (
     !namesWhatItWaitsOn({ condition: null, decision: latest.decision, why: words.trim() }, people)
   ) {

@@ -3,9 +3,13 @@
  * message) and a case message records reads as asked once the issue's decision cites that message as
  * `case <id> message <n>`, but only where the message exists in a case the issue's project has a seat
  * in. Planted with sid-sso ISS-41, whose decision cited case 853a8d5a message 3 and still alarmed.
+ * c52 (FB-1751): an ask no case message records is recorded on the decision as its three named parts,
+ * `asked-by`, `asked-where` and `asked-at`; a record missing one is refused naming it.
  *
  * @direct-test-of packages/core/src/issues/unasked-person-wait.ts
  * @direct-test-of packages/core/src/issues/case-ask-cited.ts
+ * @direct-test-of packages/core/src/issues/record-events/write.ts
+ * @direct-test-of packages/core/src/issues/record-events/decision-read.ts
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -124,5 +128,48 @@ describe('c51: a decision citing the case message that records the ask', () => {
     expect(await listed(seated, id)).toEqual([]);
     await decide('seated', id, 'still held for the owner to approve the sign-in');
     expect(await listed(seated, id)).toMatchObject([{ stage: 'owner' }]);
+  });
+});
+
+describe('c52: an ask outside the bound room recorded with who, where and when', () => {
+  const PARTS = [
+    { key: 'asked-by', value: 'roto' },
+    { key: 'asked-where', value: 'a direct message to the owner' },
+    { key: 'asked-at', value: '2026-12-28 about 03:15Z' },
+  ];
+  const record = (issueId: string, parts: { key: string; value: string }[]) =>
+    api(token.seated, 'POST', `/api/issues/${issueId}/events`, {
+      kind: 'decision',
+      contract: 1,
+      fields: [
+        { key: 'decision', value: 'hold until the owner answers' },
+        { key: 'why', value: 'roto asked the owner by direct message; no chat id is on record' },
+        ...parts,
+      ],
+    });
+
+  it('sid-sso ISS-41 2026-12-29: the three parts recorded, it is not listed; the same in words alone still is', async () => {
+    const parted = await issueOf('seated');
+    const r = await record(parted, PARTS);
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    // red before: the decision's words alone were read, and it was listed at 12 hours
+    expect(await listed(seated, parted)).toEqual([]);
+    const words = await issueOf('seated');
+    expect((await record(words, [])).status).toBe(201);
+    expect(await listed(seated, words)).toMatchObject([{ stage: 'owner', who: 'the owner' }]);
+  });
+
+  it('a record missing a part, or with one blank, is refused naming it, and nothing is written', async () => {
+    const id = await issueOf('seated');
+    const missing = await record(id, PARTS.slice(0, 2));
+    expect(missing.status, JSON.stringify(missing.body)).toBe(422);
+    expect(JSON.stringify(missing.body)).toContain('EVENT_ASK_INCOMPLETE');
+    expect(JSON.stringify(missing.body)).toContain('`asked-at`');
+    const blank = await record(id, [PARTS[0], { key: 'asked-where', value: '  ' }, PARTS[2]] as {
+      key: string;
+      value: string;
+    }[]);
+    expect(JSON.stringify(blank.body)).toContain('`asked-where`');
+    expect(await listed(seated, id)).toEqual([]);
   });
 });
