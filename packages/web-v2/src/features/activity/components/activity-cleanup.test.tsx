@@ -45,6 +45,7 @@ const debt = (id: string, where: string, cleared: boolean): DebtView => ({
   cleared: cleared ? { reportId: "r-1", how: "split the module", at: ago(54_000) } : null,
   carried: null,
   evidence: [],
+  repeatOf: null,
 });
 const LEDGER_ON: DebtLedgerView = {
   fast: true,
