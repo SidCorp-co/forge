@@ -171,6 +171,15 @@ export function contractLinkRefusal(input: {
   };
 }
 
+// FB-1649: the next acts in order, and a person named only where the project's gate asks for one
+function noCurrentRevisionDetail(acceptAct: string | null): string {
+  const acts =
+    'the requirement has no current revision yet: propose its draft revision (`POST /api/projects/:id/requirements/:req/revisions/:n/propose`), then accept it with a reason (`POST /api/projects/:id/requirements/:req/revisions/:n/accept`), then agree it.';
+  return acceptAct
+    ? `${acts} The accept waits on a person here: ${acceptAct.replace(/,$/, '')}.`
+    : `${acts} This project's gate asks no person for either, so the master holds both acts.`;
+}
+
 // An agree reads the current head and pins only current revisions: the named revision must
 // be the head (REQUIREMENT_REVISION_STALE), the head must be current (REQUIREMENT_REVISION_NOT_CURRENT),
 // and every linked design must hold an approved revision, each one named (REQUIREMENT_DESIGN_UNAPPROVED, Q10)
@@ -184,6 +193,8 @@ export function agreeRefusals(input: {
   designs: readonly LinkedDesign[];
   /** true when re-baselining a revision accepted after agreed; false for draft → agreed. */
   rebaseline: boolean;
+  /** The act `personGateOf(…, 'revisions')` names where the project's gate asks a person to accept; null where it asks none. */
+  acceptAct?: string | null;
 }): RequirementRefusal[] {
   const out: RequirementRefusal[] = [];
   if (!input.rebaseline && input.status !== 'draft') {
@@ -200,7 +211,7 @@ export function agreeRefusals(input: {
       path: '/revision',
       detail:
         input.head === null
-          ? 'the requirement has no current revision yet; a person accepts a proposed revision before it can be agreed.'
+          ? noCurrentRevisionDetail(input.acceptAct ?? null)
           : `revision ${input.head} is ${input.headState ?? 'unknown'}, not current; only a current revision is pinned in a baseline.`,
     });
   } else if (input.named !== input.head) {

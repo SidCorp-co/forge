@@ -63,6 +63,17 @@ describe('a next revision (BC-3)', () => {
     expect(revisesRefusal('MK-1', 'returned', 'MK-2')?.detail).toContain('MK-2');
   });
 
+  // FB-1687: "its author withdraws it" led to a withdrawn mockup the same door refuses to revise
+  it('names, for a proposed or withdrawn mockup, only steps that work', () => {
+    const proposed = revisesRefusal('MK-1', 'proposed', null)?.detail ?? '';
+    expect(proposed).toContain('a holder of mockups.approve returns it with a reason, then revise it');
+    expect(proposed).toContain('its author withdraws it and proposes a new mockup without `revises`');
+    expect(proposed).not.toContain('Its author withdraws it, or a person returns it first');
+    expect(revisesRefusal('MK-1', 'withdrawn', null)?.detail).toContain(
+      'MK-1 is withdrawn; only a returned mockup is proposed again as its next revision. Propose a new mockup without `revises`',
+    );
+  });
+
   it('stays on the item of the mockup it revises', () => {
     expect(revisesTargetRefusal('MK-1', 'a', 'a')).toBeNull();
     expect(revisesTargetRefusal('MK-1', 'a', 'b')?.path).toBe('/target');

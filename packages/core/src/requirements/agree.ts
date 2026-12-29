@@ -1,5 +1,6 @@
 import { REQUIREMENT_READY_CHECKLIST } from '@forge/contracts/checklist-registry';
 import { checklistRefusals, evaluateChecklist } from '@forge/contracts/checklists';
+import { PERSON_GATE_STEPS } from '@forge/contracts/person-gates';
 import { REQUIREMENT_MACHINE } from '@forge/contracts/requirement-machine';
 import {
   type BaselineReadiness,
@@ -281,6 +282,9 @@ export async function agreeRequirement(input: {
   const gate = await personGateOf(projectId, 'agree');
   const signer = await signerRefusal(actor, projectId, gate.act, row, gate.permission);
   if (signer) return { ok: false, refusals: [signer] };
+  const acceptGate = await personGateOf(projectId, 'revisions');
+  const acceptAct =
+    acceptGate.permission === PERSON_GATE_STEPS.revisions.on ? acceptGate.act : null;
   const unsaid = signoffReasonRefusal('agree', input.reason);
   if (unsaid) return { ok: false, refusals: [unsaid] };
   let undecided: { near: NearDuplicate[]; currentRevision: number | null } | null = null;
@@ -305,6 +309,7 @@ export async function agreeRequirement(input: {
       headState: (head?.state as RevisionState | undefined) ?? null,
       designs,
       rebaseline: false,
+      acceptAct,
     });
     if (guards.length) return guards;
     const { check, near } = await nearDuplicatesOf(current);

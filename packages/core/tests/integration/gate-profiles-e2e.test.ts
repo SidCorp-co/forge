@@ -337,6 +337,49 @@ describe('BC-5: yolo agrees a requirement over its checklist gaps', () => {
   });
 });
 
+describe('FB-1649: agreeing a requirement with no current revision names the next acts', () => {
+  async function drafted(): Promise<string> {
+    const made = await api(owner, 'POST', `/api/projects/${projectId}/requirements`, {
+      title: 'Reminders reach the nurse',
+      reason: 'planted',
+      criteria: [{ body: 'A nurse sees the reminder' }],
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    return String(made.body.key);
+  }
+  const agreeDetail = async (key: string): Promise<string> => {
+    const r = await api(owner, 'POST', `/api/projects/${projectId}/requirements/${key}/agree`, {
+      revision: 1,
+      reason: 'agreed for this test',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(422);
+    const refusals = (r.body.error as { refusals: { code: string; detail: string }[] }).refusals;
+    const head = refusals.find((x) => x.code === 'REQUIREMENT_REVISION_NOT_CURRENT');
+    expect(head, JSON.stringify(refusals)).toBeDefined();
+    return head?.detail ?? '';
+  };
+  const acts =
+    'propose its draft revision (`POST /api/projects/:id/requirements/:req/revisions/:n/propose`), then accept it with a reason (`POST /api/projects/:id/requirements/:req/revisions/:n/accept`), then agree it.';
+
+  it('outside strict, names propose then accept and says the master holds both', async () => {
+    const detail = await agreeDetail(await drafted());
+    expect(detail).toContain(acts);
+    expect(detail).toContain('the master holds both acts');
+    expect(detail).not.toContain('a person accepts');
+    expect(detail).not.toContain('waits on a person');
+  });
+
+  it('under strict, names the same acts and the person its gate asks to accept', async () => {
+    expect((await setGates(owner, { profile: 'strict' })).status).toBe(200);
+    const detail = await agreeDetail(await drafted());
+    expect(detail).toContain(acts);
+    expect(detail).toContain('The accept waits on a person here');
+    expect(detail).toContain('requirements.approve');
+    expect(detail).toContain('approval_revisions');
+    expect(detail).not.toContain('the master holds both acts');
+  });
+});
+
 describe('BC-10: the kernel holds under yolo', () => {
   beforeEach(async () => {
     expect((await setGates(owner, { profile: 'yolo' })).status).toBe(200);
