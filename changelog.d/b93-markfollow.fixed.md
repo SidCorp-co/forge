@@ -1,1 +1,0 @@
-**A follow-up commit named alone on a standing mark is refused by name.** It no longer answers success while dropping the commit: MARK_ALREADY_STANDS names the clear and re-mark that add it, or the correction door on a closed issue.

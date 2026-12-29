@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1185] - 2026-12-29
+
+Masked secrets in run records, safer release cuts, and uploaded pages served unchanged
+
+### Added
+
+- **Finding the requirement that covers a wish now works over REST.** `POST /api/projects/:id/requirements/similar` answers what the requirements.similar action answers, under a read grant, so a box run holding only `forge-runner api` finds it before drafting.
+
+### Fixed
+
+- **A release cut is checked against its roster's topmost landing in the commit graph, not its last-recorded merge.** A landing left out beneath any listed top is refused at the cut, whatever order the merges were recorded in.
+- **A follow-up commit named alone on a standing mark is refused by name.** It no longer answers success while dropping the commit: MARK_ALREADY_STANDS names the clear and re-mark that add it, or the correction door on a closed issue.
+- **A master's dated decision outlasts its later park.** An issue held by a decision with a date to come stays off the master's brief and nudges after the master parks it on hold, until that date passes (ISS-2283).
+- **Stored pages download exactly as uploaded.** An HTML file no longer comes back with its email addresses hidden or scripts added: it is sent as plain text without the security header that made the site edge rewrite it.
+- **A recommendation needs its reason, and thanks is no outcome.** The room-reply check names a reasonless recommendation in any spelling and a first line of thanks, receipt or contents; the release replay reads unknown changed files as not run (ISS-2318).
+
 ## [0.4.0-dev.1184] - 2026-12-29
 
 Refusals name working steps; the unanswered-message alarm fires once, only when nobody answered

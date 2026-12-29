@@ -1,1 +1,0 @@
-**A master's dated decision outlasts its later park.** An issue held by a decision with a date to come stays off the master's brief and nudges after the master parks it on hold, until that date passes (ISS-2283).
