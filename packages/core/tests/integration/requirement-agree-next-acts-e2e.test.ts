@@ -1,11 +1,6 @@
-/**
- * FB-1649 (ISS-2286 c76): agreeing a requirement that has no current revision is refused naming the
- * next acts in order, propose then accept, and sends the reader to a person only where the project's
- * gate asks for one. Outside strict the master holds both acts.
- *
- * @direct-test-of packages/core/src/requirements/agree.ts
- * @direct-test-of packages/core/src/requirements/rules.ts
- */
+// FB-1649 (ISS-2286 c76): the refusal names propose then accept, and a person only where the gate asks
+// @direct-test-of packages/core/src/requirements/agree.ts
+// @direct-test-of packages/core/src/requirements/rules.ts
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
