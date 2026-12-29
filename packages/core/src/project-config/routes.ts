@@ -17,6 +17,7 @@ import {
   readGatesWithChanges,
   writeGates,
 } from './gates.js';
+import { ownerFieldRefusals } from './policy-owner-fields.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
 import { signInStandings } from './secret-write.js';
 import {
@@ -176,6 +177,8 @@ projectConfigRoutes.put(
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
     const { baseRevision, document } = envelopeOf(c.req.valid('json'));
+    const owned = await ownerFieldRefusals(id, userId, document);
+    if (owned.length > 0) return refused(c, owned, 'CONFIG_REFUSED');
     return answer(c, await writePolicy({ projectId: id, userId, baseRevision, raw: document }));
   },
 );

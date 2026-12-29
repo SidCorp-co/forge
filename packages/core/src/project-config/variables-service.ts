@@ -32,8 +32,9 @@ import {
   requireDeclaredOn,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
+import { MASTER_WRITES_SECRETS, writerOfSecret } from './policy-owner-fields.js';
 import { environmentsOf } from './release-path.js';
-import { readPolicy, readProjectConfig } from './service.js';
+import { readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
@@ -87,9 +88,7 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
 }
 
 /** Where a write lands: an environment scope, or a variable not found (its own refusal follows). */
-export type WriteTarget = { environment: string | null; secret?: boolean } | { absent: true };
-
-export const MASTER_WRITES_SECRETS = 'policy.variables.masterWritesSecrets';
+export type WriteTarget = { environment: string | null } | { absent: true };
 
 /**
  * A person holding env.manage may write directly; an agent credential proposes instead (BC-6), except
@@ -102,12 +101,12 @@ export async function requireWriter(
   caller: Caller,
   act: string,
   target?: WriteTarget,
-): Promise<{ allowedBy?: typeof MASTER_WRITES_SECRETS }> {
+): Promise<void> {
   const projectId = caller.access.projectId;
   if (target && caller.agency === 'agent' && isMasterCredential(caller.access, 'agent')) {
     const profile = await readGateProfile(projectId);
     if (actsAsMaster(caller.access, { agency: 'agent', profile })) {
-      if ('absent' in target) return {};
+      if ('absent' in target) return;
       const named = (await declaredEnvironments(projectId)).map((e) => e.name);
       if (target.environment !== null && !named.includes(target.environment)) {
         throw refuse(
@@ -121,10 +120,7 @@ export async function requireWriter(
         { kind: 'environment', name: target.environment },
         'configure',
       );
-      if (decision.reach === 'allow') return {};
-      if (target.secret && (await readPolicy(projectId))?.document.variables?.masterWritesSecrets) {
-        return { allowedBy: MASTER_WRITES_SECRETS };
-      }
+      if (decision.reach === 'allow') return;
       throw tierActExceeds(
         decision,
         `a holder of ${ENV_MANAGE}`,
@@ -141,7 +137,6 @@ export async function requireWriter(
       `${act} is a person's act: an agent credential writes no variable directly, whatever it holds, except the project's master on an environment of its own project whose tier the project's policy lets an agent configure, or a secret where its owner set ${MASTER_WRITES_SECRETS}. Propose the change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
-  return {};
 }
 
 export function requireVault(): void {
@@ -322,10 +317,7 @@ export async function createVariable(
   req: CreateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  const { allowedBy } = await requireWriter(caller, 'adding a variable', {
-    environment: req.environment,
-    secret: req.type === 'secret',
-  });
+  const allowedBy = await writerOfSecret(caller, req.type, req.environment);
   requireVault();
   const { issue: issueRef, ...input } = req;
   throwAll(writeRefusals(input, await declaredEnvironments(projectId)));
