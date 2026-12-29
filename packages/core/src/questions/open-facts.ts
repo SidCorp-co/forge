@@ -139,10 +139,7 @@ const OWNER_WAIT_TOOL = 'owner_wait_surface';
 const MASTER_POST = 'master_post';
 const MASTER_SETTLE = 'master_settle';
 
-/**
- * ISS-2282 c50: a question's wait told in a thread is put to its person by the master post that names that row in
- * `answers`, or by the master post a settle of the row names; the question reads asked at that post.
- */
+// ISS-2282 c50: the master post naming a question's told wait in `answers`, or the post a settle of it names, asked it
 async function raisedWaitsOf(questionIds: readonly string[]) {
   const wait = alias(supportActions, 'told_wait');
   const raise = alias(supportActions, 'wait_raise');
