@@ -199,6 +199,13 @@ describe('the owner waits and the heard threads, read as sets', () => {
           sql`INSERT INTO conversation_placements (conversation_id, message_id, revision, ord, act, node_id, fingerprint)
               VALUES (${c?.id}::uuid, ${m?.id}::uuid, 1, 0, 'open', ${ask?.id}::uuid, 'x')`,
         );
+        // each room speaks for the project and holds an ask of its own, no other room's to read
+        await db.execute(sql`
+          INSERT INTO conversation_participants (conversation_id, kind, user_id, project_id)
+          VALUES (${c?.id}::uuid, 'handle', ${w.ownerId}::uuid, ${w.projectId}::uuid)`);
+        await db.execute(sql`
+          INSERT INTO conversation_asks (conversation_id, project_id, person_key, subject, subject_key, statement, state, visibility)
+          VALUES (${c?.id}::uuid, ${w.projectId}::uuid, ${`rc:u-${g}`}, 'Order date', ${`order-${g}`}, ${`When does order ${g} ship?`}, 'sent', 'group')`);
         await db.execute(sql`
           INSERT INTO support_actions (room_id, project_id, conversation_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
           VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${c?.id}::uuid, ${`th-placed-${g}`}, 'message_in', 'member', ${`u-${g}`}, ${`Lan ${g}`},
@@ -210,17 +217,20 @@ describe('the owner waits and the heard threads, read as sets', () => {
     await seed(1, 1);
     const read = async () => {
       let trees = 0;
+      let asks = 0;
       const statements = await statementsOf(async () => {
-        const heard = await heardWithContext(w.projectId);
-        trees = JSON.stringify(heard).split('"path":[{').length - 1;
+        const heard = JSON.stringify(await heardWithContext(w.projectId));
+        trees = heard.split('"path":[{').length - 1;
+        asks = heard.split('ship?').length - 1;
       });
-      return { statements, trees };
+      return { statements, trees, asks };
     };
     const one = await read();
     expect(one.trees, 'the one thread reads its placed message on its tree').toBe(1);
     await seed(2, THREADS);
     const many = await read();
     expect(many.trees, 'every thread reads its placed message on its tree').toBe(THREADS);
+    expect(many.asks, "each thread reads its own room's ask, never another room's").toBe(THREADS);
     expect(
       many.statements,
       `${many.statements} statements for ${THREADS} threads with placed trees, ${one.statements} for one`,

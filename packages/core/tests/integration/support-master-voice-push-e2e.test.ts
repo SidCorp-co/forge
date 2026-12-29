@@ -214,6 +214,17 @@ describe('the reads behind the context an owed read hands (ISS-2304)', () => {
            WHERE room_id = ${roomId}::uuid AND thread = ${thread} AND kind = 'message_in' RETURNING id`,
     );
     for (const m of seeded) await placeMessage(m.id, [w.projectId]);
+    // the room speaks for the project, and holds one ask of its own and one of another room it may not read
+    await db.execute(sql`
+      INSERT INTO conversation_participants (conversation_id, kind, user_id, project_id)
+      VALUES (${c?.id}::uuid, 'handle', ${w.ownerId}::uuid, ${w.projectId}::uuid)`);
+    const [other] = await rows<{ id: string }>(
+      sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'tree-room-other', 'group') RETURNING id`,
+    );
+    await db.execute(sql`
+      INSERT INTO conversation_asks (conversation_id, project_id, person_key, subject, subject_key, statement, state, visibility)
+      VALUES (${c?.id}::uuid, ${w.projectId}::uuid, 'rc:lan', 'Order date', 'order-date', 'When does the order ship?', 'sent', 'group'),
+             (${other?.id}::uuid, ${w.projectId}::uuid, 'rc:minh', 'Refund', 'refund', 'Is the refund done?', 'sent', 'group')`);
     const client = (db as unknown as { $client: { unsafe: (...a: unknown[]) => unknown } }).$client;
     const unsafe = client.unsafe;
     const sent: string[] = [];
@@ -233,7 +244,7 @@ describe('the reads behind the context an owed read hands (ISS-2304)', () => {
     expect(pushed?.tree?.messages).toHaveLength(5);
     const count = (re: RegExp) => sent.filter((t) => re.test(t)).length;
     const reads = {
-      room: count(/from "conversations" where "conversations"."id" =/),
+      room: count(/from "conversations" where "conversations"."id" (=|in)/),
       asks: count(/from "conversation_asks"/),
       decisions: sent.filter((t) => /from "conversation_decisions"/.test(t) && !/&& ARRAY/.test(t))
         .length,
@@ -243,6 +254,8 @@ describe('the reads behind the context an owed read hands (ISS-2304)', () => {
       asks: 1,
       decisions: 1,
     });
+    // a person's ask in another room is not this room's to read (`tree-read.ts:visibleIn`)
+    expect(pushed?.tree?.openAsks.map((a) => a.asked)).toEqual(['When does the order ship?']);
   });
 
   it('reads the room and its binding once for every thread one owed read hands context for (ISS-2304)', async () => {
