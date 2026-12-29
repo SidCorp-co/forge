@@ -319,7 +319,9 @@ export const SUPPORT_REST_CARDS = {
       'Asking the person again, or voiding the question, because an earlier post that asked it named nothing in `asks`.',
     family: 'rooms',
     audience: ['master'],
-    scenarios: ['a question asked by a post made before it was filed, listed never asked (FB-1723)'],
+    scenarios: [
+      'a question asked by a post made before it was filed, listed never asked (FB-1723)',
+    ],
   },
   'POST /api/projects/:id/support/master-tells': {
     purpose:

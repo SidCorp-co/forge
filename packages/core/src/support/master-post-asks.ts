@@ -2,7 +2,7 @@
 // was filed included, is recorded as its ask after the fact, the same fact `asks` stores at post time.
 
 import { supportMasterPostAsksRequestSchema } from '@forge/contracts/support-channel';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client.js';
@@ -11,12 +11,68 @@ import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
-import { askableQuestion } from '../questions/index.js';
-import { TOOL } from './master-post.js';
-import { recordQuestionAskedBy } from './master-voice-asked.js';
+import { askableQuestion, QUESTION_ASKED_TOOL } from '../questions/index.js';
 import { no, type Outcome } from './outcome.js';
+import { insertAction } from './store.js';
+import { MASTER_POST } from './thread-answer.js';
 
 const NOTHING = 'Nothing was recorded.';
+
+export interface AskingPost {
+  roomId: string;
+  thread: string;
+  conversationId: string | null;
+  createdAt: Date;
+}
+
+export async function recordQuestionAskedBy(
+  projectId: string,
+  questionId: string,
+  messageId: string,
+  post: AskingPost,
+): Promise<{ at: Date } | null> {
+  const externalId = `question-asked:${questionId}:${messageId}`;
+  const [held] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .where(
+      and(eq(supportActions.externalId, externalId), eq(supportActions.tool, QUESTION_ASKED_TOOL)),
+    )
+    .limit(1);
+  if (held) return null;
+  const row = await insertAction({
+    roomId: post.roomId,
+    projectId,
+    conversationId: post.conversationId,
+    thread: post.thread,
+    kind: 'routed',
+    actorKind: 'core',
+    tool: QUESTION_ASKED_TOOL,
+    input: { of: questionId },
+    output: { messageId },
+    externalId,
+    createdAt: post.createdAt,
+  });
+  return row ? { at: row.createdAt } : null;
+}
+
+export async function recordQuestionAsked(
+  projectId: string,
+  questionId: string,
+  messageId: string,
+): Promise<void> {
+  const [post] = await db
+    .select({
+      roomId: supportActions.roomId,
+      thread: supportActions.thread,
+      conversationId: supportActions.conversationId,
+      createdAt: supportActions.createdAt,
+    })
+    .from(supportActions)
+    .where(and(eq(supportActions.externalId, messageId), eq(supportActions.tool, MASTER_POST)))
+    .limit(1);
+  if (post) await recordQuestionAskedBy(projectId, questionId, messageId, post);
+}
 
 export interface PostAsked {
   question: string;
@@ -48,7 +104,7 @@ export async function recordPostAsked(
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(eq(supportActions.externalId, messageId))
     .orderBy(asc(supportActions.createdAt));
-  const post = records.find((r) => r.tool === TOOL);
+  const post = records.find((r) => r.tool === MASTER_POST);
   if (!post) {
     return no(
       'SUPPORT_POST_UNKNOWN',

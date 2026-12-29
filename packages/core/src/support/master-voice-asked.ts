@@ -12,9 +12,10 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
-import { askableQuestion, QUESTION_ASKED_TOOL } from '../questions/index.js';
+import { askableQuestion } from '../questions/index.js';
 import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
+import { recordQuestionAsked } from './master-post-asks.js';
 import { answeredSince, answerTo } from './master-voice-answered.js';
 import {
   askedPersonOf,
@@ -26,7 +27,6 @@ import { ASK_BLOCK, askShapeIn, isQuestion, postShapeNote } from './reply-shape.
 import { insertAction } from './store.js';
 import { sharedThreadOf } from './technical-channel.js';
 import { roomAuth, threadConversationOf } from './thread.js';
-import { MASTER_POST } from './thread-answer.js';
 
 /** The tool an ask record is written under. */
 export const ASKED_TOOL = 'asked_waiting';
@@ -82,62 +82,6 @@ export async function asksRefusal(
         ? `${asks} is a question no longer open: an answered or voided question is not put again. Nothing was posted.`
         : `${asks} is no waiting message of this project's master and no question of this project: name the id its owed line or the open questions line listed as \`asks\`. Nothing was posted.`,
   };
-}
-
-export interface AskingPost {
-  roomId: string;
-  thread: string;
-  conversationId: string | null;
-  createdAt: Date;
-}
-
-export async function recordQuestionAskedBy(
-  projectId: string,
-  questionId: string,
-  messageId: string,
-  post: AskingPost,
-): Promise<{ at: Date } | null> {
-  const externalId = `question-asked:${questionId}:${messageId}`;
-  const [held] = await db
-    .select({ id: supportActions.id })
-    .from(supportActions)
-    .where(
-      and(eq(supportActions.externalId, externalId), eq(supportActions.tool, QUESTION_ASKED_TOOL)),
-    )
-    .limit(1);
-  if (held) return null;
-  const row = await insertAction({
-    roomId: post.roomId,
-    projectId,
-    conversationId: post.conversationId,
-    thread: post.thread,
-    kind: 'routed',
-    actorKind: 'core',
-    tool: QUESTION_ASKED_TOOL,
-    input: { of: questionId },
-    output: { messageId },
-    externalId,
-    createdAt: post.createdAt,
-  });
-  return row ? { at: row.createdAt } : null;
-}
-
-async function recordQuestionAsked(
-  projectId: string,
-  questionId: string,
-  messageId: string,
-): Promise<void> {
-  const [post] = await db
-    .select({
-      roomId: supportActions.roomId,
-      thread: supportActions.thread,
-      conversationId: supportActions.conversationId,
-      createdAt: supportActions.createdAt,
-    })
-    .from(supportActions)
-    .where(and(eq(supportActions.externalId, messageId), eq(supportActions.tool, MASTER_POST)))
-    .limit(1);
-  if (post) await recordQuestionAskedBy(projectId, questionId, messageId, post);
 }
 
 export async function isOwnThreadOf(asks: string, thread: string | undefined): Promise<boolean> {

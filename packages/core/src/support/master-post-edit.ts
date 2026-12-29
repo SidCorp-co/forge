@@ -23,6 +23,7 @@ import { actorFor, projectResource, requireCan, requiresOnParam } from '../permi
 import { askerOf, mentionRefusal } from './channel.js';
 import { readersOf } from './grants.js';
 import { TOOL } from './master-post.js';
+import { mountMasterPostAsksRoute } from './master-post-asks.js';
 import { no, type Outcome } from './outcome.js';
 import { noContentRefusal } from './post-content.js';
 import { editBotPost } from './post-edit-door.js';
@@ -335,4 +336,5 @@ export function mountMasterPostEditRoutes(routes: Hono<{ Variables: AuthVars }>)
       return c.json(out.value);
     },
   );
+  mountMasterPostAsksRoute(routes);
 }

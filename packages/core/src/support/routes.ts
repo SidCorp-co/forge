@@ -48,7 +48,6 @@ import { mountActionsRoute } from './actions-route.js';
 import { mountChannelRoutes } from './channel-routes.js';
 import { mountMasterReadRoutes } from './master-context.js';
 import { masterPostAnswer } from './master-post-answer.js';
-import { mountMasterPostAsksRoute } from './master-post-asks.js';
 import { mountMasterPostEditRoutes } from './master-post-edit.js';
 import { masterDoorsSeat } from './master-seat.js';
 import { ownerGitCredential } from './owner-git.js';
@@ -474,7 +473,6 @@ supportRoutes.post(
 
 // the master edits or deletes its own post within the window (ISS-1238)
 mountMasterPostEditRoutes(supportRoutes);
-mountMasterPostAsksRoute(supportRoutes);
 mountMasterReadRoutes(supportRoutes);
 mountChannelRoutes(supportRoutes);
 mountTurnRecordRoutes(supportRoutes);
