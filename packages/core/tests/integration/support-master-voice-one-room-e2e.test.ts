@@ -8,7 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { SYNTHETIC_THREADS } from '../../src/support/master-context.js';
-import { linkedTo } from '../../src/support/master-context-thread.js';
+import { linkedTo } from '../../src/support/master-context-linked.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { voicedBlockOf } from '../../src/support/master-voice-reach.js';
