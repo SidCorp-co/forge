@@ -36,3 +36,20 @@ describe("the gate issues outside the roster the range could not place (ISS-962)
     }
   });
 });
+
+describe("the replay's reply shape, before and after (REQ-112 c5)", () => {
+  const replay = { verdict: "pass" as const, reason: "ok", checkedAt: "2026-12-29T00:00:00.000Z", threads: 1, replies: 3, findings: [], reopened: 0 };
+  const side = (n: number) => ({ replies: n, questions: n + 1, questionsInShape: n + 2, medianLines: n + 3, longestLines: n + 4 });
+
+  it("shows each figure recorded, then regenerated", () => {
+    const technical = { ...TECHNICAL, replay: { ...replay, shape: { before: side(10), after: side(20) } } };
+    renderWithQuery(<Technical page={releasePage({ view: "developer", technical })} slug="forge" />);
+    const row = screen.getByTestId("page-technical-replay-shape").querySelector('[data-figure="longestLines"]');
+    expect(row).toHaveTextContent("Longest lines1424");
+  });
+
+  it("draws nothing for a replay row that kept no shape", () => {
+    renderWithQuery(<Technical page={releasePage({ view: "developer", technical: { ...TECHNICAL, replay: { ...replay, shape: null } } })} slug="forge" />);
+    expect(screen.queryByTestId("page-technical-replay-shape")).toBeNull();
+  });
+});

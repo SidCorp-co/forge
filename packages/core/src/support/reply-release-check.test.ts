@@ -245,3 +245,84 @@ describe('the replay counts posts that give the person nothing', () => {
     expect(guide).toMatch(/value/i);
   });
 });
+
+describe('the replay counts the shape of the replies, before and after', () => {
+  const report7 = [
+    'Your account was locked after five tries.',
+    'I looked at the sign-in log.',
+    'The lock started at 08:50.',
+    'It came from the old password.',
+    'The password is still the old one.',
+    'The lock lifts on its own after a day.',
+    'Nothing else changed on the account.',
+  ].join('\n');
+  const recorded: ThreadFixture = {
+    ...synthetic,
+    replies: [
+      { ...synthetic.replies[0], id: 'r1', text: report7 },
+      {
+        ...synthetic.replies[0],
+        id: 'r2',
+        offsetSeconds: 60,
+        text: 'Should I unlock it now or reset your password instead? Either way works.',
+      },
+      {
+        ...synthetic.replies[0],
+        id: 'r3',
+        offsetSeconds: 90,
+        text: 'Your account is unlocked.\nPlease sign in again.',
+      },
+    ] as ThreadFixture['replies'],
+  };
+  const block = [
+    'Which way do you want your account back?',
+    '1) Unlock it now - you keep the old password',
+    '2) Reset the password - a new one by email',
+    'I recommend 1: it is the quickest.',
+    'Reply 1 or 2',
+  ].join('\n');
+  const inTurn = (texts: string[]): ReplayModel => {
+    let i = 0;
+    return async () => ({ ok: true, text: texts[i++] ?? 'SILENT' });
+  };
+  const run = (model: ReplayModel) =>
+    releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: [{ name: 'shaped', fixture: recorded }],
+      allowSynthetic: true,
+      model,
+    });
+
+  it('counts questions, the ones in the block shape, the median and longest reply in lines', async () => {
+    const report = await run(inTurn(['Your account is unlocked.', block, 'Please sign in again.']));
+    expect(report.shape).toEqual({
+      before: { replies: 3, questions: 1, questionsInShape: 0, medianLines: 2, longestLines: 7 },
+      after: { replies: 3, questions: 1, questionsInShape: 1, medianLines: 1, longestLines: 5 },
+    });
+    expect(report.reason).toContain('questions in shape 0/1 before, 1/1 after');
+  });
+
+  it('counts only what the current prompt posted: a silent answer is no reply', async () => {
+    const report = await run(inTurn(['SILENT', 'SILENT', 'Please sign in again.']));
+    expect(report.shape?.after).toEqual({
+      replies: 1,
+      questions: 0,
+      questionsInShape: 0,
+      medianLines: 1,
+      longestLines: 1,
+    });
+  });
+
+  it('carries no shape where nothing was regenerated', async () => {
+    const notRequired = await releaseReplayCheck({
+      changedFiles: ['packages/web-v2/src/app.tsx'],
+      fixtures: [{ name: 'shaped', fixture: recorded }],
+      allowSynthetic: true,
+      model: says('x'),
+    });
+    expect(notRequired.shape).toBeUndefined();
+    const notRun = await run(async () => ({ ok: false, why: 'unconfigured' }));
+    expect(notRun.verdict).toBe('not_run');
+    expect(notRun.shape).toBeUndefined();
+  });
+});

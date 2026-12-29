@@ -1,5 +1,6 @@
 // The shape REQ-112 asks of a room post (guide `room-reply`): read by draft_check, counted over a replay set; refuses nothing.
 
+import type { ReleaseReplayShape } from '@forge/contracts/release-page';
 import type { SUPPORT_DRAFT_PICTURES } from '@forge/contracts/support-reply-audit';
 import { REPLY_MAX_LINES, ROOM_REPLY_SHAPE } from '../guides/index.js';
 import {
@@ -386,6 +387,18 @@ export function measureReplay(replies: readonly ReplayReply[]): ReplayMeasure {
       pictured: shaped.filter((r) => r.images.some((i) => i === 'diagram' || i === 'table')).length,
     },
     broken: broken.map((b) => ({ id: b.id, problems: b.problems })),
+  };
+}
+
+export function replyShapeCounts(texts: readonly string[]): ReleaseReplayShape {
+  const lines = texts.map(lineCountIn);
+  const asks = texts.filter(isQuestion);
+  return {
+    replies: texts.length,
+    questions: asks.length,
+    questionsInShape: asks.filter((t) => replyShapeIn(t).length === 0).length,
+    medianLines: median(lines),
+    longestLines: Math.max(0, ...lines),
   };
 }
 

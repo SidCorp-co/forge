@@ -2,9 +2,9 @@
 // and the migrations, contracts, dependencies and settings it ships, with what it changes behind a
 // fold. Never drawn from a page that carries no technical notes (the Overview and every share).
 
-import type { ReleasePage } from "@forge/contracts/release-page";
+import type { ReleasePage, ReleaseReplayShape, ReleaseReplayView } from "@forge/contracts/release-page";
 import { useState } from "react";
-import { Section } from "@/design";
+import { Section, Table, TBody, TD, TH, THead, TR } from "@/design";
 import { useCopy, useLabel } from "@/lib/i18n/interface-language";
 import { DisclosureToggle, shortSha } from "./release-bits";
 import { ANCHOR, GROUP_TITLE } from "./release-anchors";
@@ -26,6 +26,41 @@ function List({ title, items, testId }: { title: string; items: string[]; testId
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+const SHAPE_FIGURES: readonly (keyof ReleaseReplayShape)[] = [
+  "replies",
+  "questions",
+  "questionsInShape",
+  "medianLines",
+  "longestLines",
+];
+
+function ReplayShape({ shape }: { shape: NonNullable<ReleaseReplayView["shape"]> }) {
+  const t = useCopy();
+  return (
+    <div data-testid="page-technical-replay-shape">
+      <h3 className="mb-1 text-12-5 font-medium text-muted">{t("releases.page.technical.replayShape")}</h3>
+      <Table aria-label={t("releases.page.technical.replayShape")}>
+        <THead>
+          <TR>
+            <TH />
+            <TH className="text-right">{t("releases.page.technical.replayShape.before")}</TH>
+            <TH className="text-right">{t("releases.page.technical.replayShape.after")}</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {SHAPE_FIGURES.map((k) => (
+            <TR key={k} data-figure={k}>
+              <TD>{t(`releases.page.technical.replayShape.${k}`)}</TD>
+              <TD className="text-right tabular-nums">{shape.before[k]}</TD>
+              <TD className="text-right tabular-nums">{shape.after[k]}</TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
     </div>
   );
 }
@@ -79,6 +114,7 @@ export function Technical({ page, slug }: { page: ReleasePage; slug?: string | u
             testId="page-technical-replay"
           />
         ) : null}
+        {tech.replay?.shape ? <ReplayShape shape={tech.replay.shape} /> : null}
         <List title={t("releases.page.technical.migrations")} items={tech.migrations} testId="page-technical-migrations" />
         <List title={t("releases.page.technical.contracts")} items={tech.contracts} testId="page-technical-contracts" />
         <List title={t("releases.page.technical.dependencies")} items={tech.dependencies} testId="page-technical-dependencies" />

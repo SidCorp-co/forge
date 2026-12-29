@@ -5566,6 +5566,13 @@
       "when": 1860278400000,
       "tag": "0894_a_waiting_server_order_tells_its_approvers_and_a_case_seats_them",
       "breakpoints": true
+    },
+    {
+      "idx": 882,
+      "version": "7",
+      "when": 1860364800000,
+      "tag": "0895_a_replay_row_keeps_the_shape_of_its_replies",
+      "breakpoints": true
     }
   ]
 }

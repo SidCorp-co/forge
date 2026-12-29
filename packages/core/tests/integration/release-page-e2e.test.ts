@@ -352,7 +352,20 @@ describe('the page reads off the release record', () => {
       reason: 'one reply broke a rule',
       findings: [{ thread: 'adminhub-double-reply', rule: 'look_before_screen_claim' }],
       reopened: 0,
+      shape: null,
     });
+    const side = { replies: 3, questions: 1, questionsInShape: 0, medianLines: 2, longestLines: 7 };
+    const shapeOf = async (shape: unknown) => {
+      await db.execute(
+        sql`UPDATE support_replay_checks SET shape = ${JSON.stringify(shape)}::jsonb WHERE run_id = ${world4.runId}`,
+      );
+      return ((await page('member', 'developer')).technical as ReleaseTechnicalNotes).replay?.shape;
+    };
+    expect(await shapeOf({ before: side, after: { ...side, questionsInShape: 1 } })).toEqual({
+      before: side,
+      after: { ...side, questionsInShape: 1 },
+    });
+    expect(await shapeOf({ before: side, after: { ...side, replies: 'three' } })).toBeNull();
     expect(dev.technical?.notes).toEqual([
       expect.objectContaining({ technical: 'The filter is kept in the URL.' }),
     ]);

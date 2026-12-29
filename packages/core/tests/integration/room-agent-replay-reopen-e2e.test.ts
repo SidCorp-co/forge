@@ -114,6 +114,8 @@ describe('a failed replay sends the release’s room-agent issues back, and keep
     const kept = await replayCheckOfRun(runId);
     expect(kept).toMatchObject({ verdict: 'fail', version: '9.9.9', reopened: [touched] });
     expect(kept?.reason).toContain('thread planted-thread');
+    const shape = kept?.shape as { before: { replies: number }; after: Record<string, number> };
+    expect(shape.after).toMatchObject({ replies: shape.before.replies, longestLines: 1 });
     // the move is the fail-reopen path's: a defect stall stands on the issue, the reason names the check
     const stalls = (await db.execute(
       sql`SELECT cause FROM stalls WHERE issue_id = ${touched}`,
@@ -137,6 +139,7 @@ describe('a failed replay sends the release’s room-agent issues back, and keep
     const kept = await replayCheckOfRun(runId);
     expect(kept?.verdict).toBe('not_run');
     expect(kept?.reason).toContain('planted-thread');
+    expect(kept?.shape).toBeNull();
   });
 
   it('an issue still being built is told the failure and stays', async () => {

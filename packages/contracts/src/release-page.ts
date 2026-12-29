@@ -890,6 +890,13 @@ export const RELEASE_REPLAY_VERDICTS = [
 	"not_required",
 	"error",
 ] as const;
+export interface ReleaseReplayShape {
+	replies: number;
+	questions: number;
+	questionsInShape: number;
+	medianLines: number;
+	longestLines: number;
+}
 export interface ReleaseReplayView {
 	verdict: (typeof RELEASE_REPLAY_VERDICTS)[number];
 	reason: string;
@@ -899,6 +906,7 @@ export interface ReleaseReplayView {
 	findings: { thread: string; rule: string }[];
 	/** How many room-agent issues the replay sent back to not done. */
 	reopened: number;
+	shape?: { before: ReleaseReplayShape; after: ReleaseReplayShape } | null;
 }
 
 /** The developer view's addition (BC-9). */

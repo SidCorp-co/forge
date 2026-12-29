@@ -3,7 +3,7 @@
 // release check alone, read by the release check alone, inside core's process: no route, tool or
 // door reads a row out, so the access grant over them is core's own.
 
-import type { ReleaseReplayView } from '@forge/contracts/release-page';
+import type { ReleaseReplayShape, ReleaseReplayView } from '@forge/contracts/release-page';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
@@ -211,6 +211,7 @@ export const dbReplayStore: ReplayStore = {
         findings: report.findings,
         reopened,
         barBreaches: barBreaches ?? null,
+        shape: report.shape ?? null,
       })
       .onConflictDoUpdate({
         target: supportReplayChecks.runId,
@@ -223,6 +224,7 @@ export const dbReplayStore: ReplayStore = {
           findings: report.findings,
           reopened,
           barBreaches: barBreaches ?? null,
+          shape: report.shape ?? null,
           checkedAt: sql`now()`,
         },
       });
@@ -255,5 +257,35 @@ export async function replayViewOfRun(runId: string): Promise<ReleaseReplayView 
     replies: row.replies,
     findings: findings.map((f) => ({ thread: f.thread, rule: f.rule })),
     reopened: row.reopened.length,
+    shape: shapeOf(row.shape),
   };
+}
+
+const SHAPE_FIGURES = [
+  'replies',
+  'questions',
+  'questionsInShape',
+  'medianLines',
+  'longestLines',
+] as const;
+
+const sideOf = (v: unknown): ReleaseReplayShape | null => {
+  if (typeof v !== 'object' || v === null) return null;
+  const side = v as Record<string, unknown>;
+  const n = (k: (typeof SHAPE_FIGURES)[number]) => side[k] as number;
+  if (!SHAPE_FIGURES.every((k) => typeof side[k] === 'number')) return null;
+  return {
+    replies: n('replies'),
+    questions: n('questions'),
+    questionsInShape: n('questionsInShape'),
+    medianLines: n('medianLines'),
+    longestLines: n('longestLines'),
+  };
+};
+
+function shapeOf(v: unknown): { before: ReleaseReplayShape; after: ReleaseReplayShape } | null {
+  const kept = (v ?? {}) as { before?: unknown; after?: unknown };
+  const before = sideOf(kept.before);
+  const after = sideOf(kept.after);
+  return before && after ? { before, after } : null;
 }

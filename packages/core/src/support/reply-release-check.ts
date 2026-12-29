@@ -14,10 +14,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ReleaseReplayShape } from '@forge/contracts/release-page';
 import { completeOnce } from '../integrations/llm/index.js';
 import { supportBrief } from './prompt.js';
 import { dbReplayStore } from './reply-replay-store.js';
 import { REPLAY_THREADS } from './reply-replay-threads.js';
+import { replyShapeCounts } from './reply-shape.js';
 import { shippedRoomGuideBody } from './room-guide.js';
 import type { ThreadFixture } from './thread-fixture.js';
 import {
@@ -98,9 +100,13 @@ export interface ReleaseReplayReport {
   findings: ReplayFinding[];
   /** Posts that give the person no value, news or to-do, per case: what the threads recorded, and what the current prompt wrote (ISS-1727). */
   purposeless?: { recorded: number; regenerated: number };
+  shape?: { before: ReleaseReplayShape; after: ReleaseReplayShape };
   /** The words a verdict on the issues' criteria carries: the thread and rule of each fail, or why nothing ran. */
   reason: string;
 }
+
+const shapeLine = ({ before: b, after: a }: NonNullable<ReleaseReplayReport['shape']>) =>
+  `Reply shape: questions in shape ${b.questionsInShape}/${b.questions} before, ${a.questionsInShape}/${a.questions} after; median lines ${b.medianLines} before, ${a.medianLines} after; longest ${b.longestLines} before, ${a.longestLines} after.`;
 
 const REASON_MAX = 900;
 const clip = (s: string) => (s.length > REASON_MAX ? `${s.slice(0, REASON_MAX - 1)}…` : s);
@@ -142,6 +148,8 @@ export async function releaseReplayCheck(input: {
   const findings: ReplayFinding[] = [];
   let replies = 0;
   const purposeless = { recorded: 0, regenerated: 0 };
+  const before: string[] = [];
+  const after: string[] = [];
   for (const { name, fixture } of fixtures) {
     const regenerated: ThreadFixture = { ...fixture, replies: [] };
     for (const r of fixture.replies) {
@@ -163,9 +171,12 @@ export async function releaseReplayCheck(input: {
     }
     purposeless.recorded += purposelessPostsIn(fixture);
     purposeless.regenerated += purposelessPostsIn(regenerated);
+    before.push(...fixture.replies.map((r) => r.text));
+    after.push(...regenerated.replies.map((r) => r.text));
     findings.push(...replayFindings(name, regenerated));
   }
-  const counted = ` Purposeless posts (state only, nobody asked): ${purposeless.recorded} recorded, ${purposeless.regenerated} on the current prompt, over ${fixtures.length} thread(s).`;
+  const shape = { before: replyShapeCounts(before), after: replyShapeCounts(after) };
+  const counted = ` Purposeless posts (state only, nobody asked): ${purposeless.recorded} recorded, ${purposeless.regenerated} on the current prompt, over ${fixtures.length} thread(s). ${shapeLine(shape)}`;
   const uncovered = missing.length > 0 ? ` (and ${missingWords}, so it did not cover them)` : '';
   if (findings.length === 0 && missing.length > 0) {
     return {
@@ -174,6 +185,7 @@ export async function releaseReplayCheck(input: {
       replies,
       findings,
       purposeless,
+      shape,
       verdict: 'not_run',
       reason: `not run in full: ${missingWords}; the ${replies} replies over ${fixtures.length} stored thread(s) drew no finding, and a check that did not cover every configured thread is no pass`,
     };
@@ -190,6 +202,7 @@ export async function releaseReplayCheck(input: {
     replies,
     findings,
     purposeless,
+    shape,
     verdict: findings.length === 0 ? 'pass' : 'fail',
     reason,
   };
