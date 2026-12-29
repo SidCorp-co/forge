@@ -401,7 +401,7 @@ describe('an agent proposes a plain change and a holder of env.manage decides (B
         act: 'set',
         key: 'FEATURE_FLAG',
         environment: null,
-        type: 'secret',
+        type: 'plain',
         value: 'turned-on-everywhere',
         reason: 'ISS-13 needs it',
       }),

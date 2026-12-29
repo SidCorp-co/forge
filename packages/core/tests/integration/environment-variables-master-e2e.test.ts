@@ -72,7 +72,7 @@ interface Listed {
 function add(token: string, body: Record<string, unknown>) {
   return api(token, 'POST', base(), {
     environment: null,
-    type: 'secret',
+    type: 'plain',
     protected: false,
     ...body,
   });
@@ -502,7 +502,7 @@ describe('a direct write names its issue, and an undeclared environment is unkno
     const master = await masterOf(world.projectId);
     const listed = await ok<{ says: string }>(api(master.token, 'GET', base()));
     expect(listed.says).toContain(
-      "project's own master writes the variables of an environment whose tier its policy lets an agent configure",
+      "the project's own master writes a secret or file value on any environment it declares, and a plain one where its tier policy lets an agent configure it",
     );
     expect(listed.says).toContain('issue');
   });

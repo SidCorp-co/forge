@@ -236,11 +236,12 @@ describe('the proposal path and the owner opt-in for sensitive values are retire
       ...body,
     });
 
+  let issueId = '';
   beforeEach(async () => {
-    await createTestIssue(world.projectId, world.ownerId, 8, {
+    ({ id: issueId } = await createTestIssue(world.projectId, world.ownerId, 8, {
       status: 'in_progress',
       createdAt: new Date(),
-    });
+    }));
   });
 
   it('refuses a proposed secret, a request and a delete of a held secret by name, and still takes a plain one', async () => {
@@ -260,7 +261,8 @@ describe('the proposal path and the owner opt-in for sensitive values are retire
       value: '300',
       place: { where: 'the mailer settings' },
     });
-    expect(placed.status).toBe(422);
+    expect(placed.status).toBe(400);
+    expect(JSON.stringify(placed.body)).toContain('place');
     const plain = await proposal({ act: 'set', key: 'CACHE_TTL', type: 'plain', value: '300' });
     expect(plain.status, JSON.stringify(plain.body)).toBe(201);
   });
@@ -270,6 +272,7 @@ describe('the proposal path and the owner opt-in for sensitive values are retire
       .insert(projectVariableProposals)
       .values({
         projectId: world.projectId,
+        issueId,
         act: 'request',
         key: 'LEFT_TOKEN',
         environment: 'production',
