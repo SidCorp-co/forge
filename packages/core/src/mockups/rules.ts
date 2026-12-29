@@ -101,11 +101,11 @@ export function revisionRefusal(
   );
 }
 
-const REVISES_WAY_OUT: Partial<Record<MockupStatus, string>> = {
-  proposed:
-    ' Either a holder of mockups.approve returns it with a reason, then revise it; or its author withdraws it and proposes a new mockup without `revises`.',
-  withdrawn: ' Propose a new mockup without `revises` on the same item.',
-};
+function revisesWayOut(status: MockupStatus): string {
+  if (status === 'proposed')
+    return ' Either a holder of mockups.approve returns it with a reason, then revise it; or its author withdraws it and proposes a new mockup without `revises`.';
+  return status === 'withdrawn' ? ' Propose a new mockup without `revises` on the same item.' : '';
+}
 
 /** A next revision names a returned mockup that has none yet, and stays on its item (REQ-49 BC-3). */
 export function revisesRefusal(
@@ -124,7 +124,7 @@ export function revisesRefusal(
   return refusal(
     'MOCKUP_REVISES_INVALID',
     '/revises',
-    `${key} is ${status}; only a returned mockup is proposed again as its next revision.${REVISES_WAY_OUT[status] ?? ''}`,
+    `${key} is ${status}; only a returned mockup is proposed again as its next revision.${revisesWayOut(status)}`,
   );
 }
 
