@@ -1,1 +1,1 @@
-Setting up a chat room that already has people no longer stops part way: the room is connected without posting a test message, and shows as not yet confirmed until the first message someone writes there arrives.
+**A chat room that already has people can be set up.** It is connected without posting a test message, and reads unconfirmed, with the step that confirms it, until the first message someone writes there arrives (ISS-2373).
