@@ -1,0 +1,1202 @@
+[
+  {
+    "n": 0,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> cảm ơn, nhận đủ 5 lỗi; em đưa ngay vào đợt sửa đang chạy, ưu tiên (1) tin Book/LOCK thành phòng trống: sửa để phòng đó ra Đã thuê/Khoá, không bao giờ ra Trống.\nTiếp theo: (2) gán sai tòa cùng đường, (3) giá cũ, (4) \"phòng 2/3\" và giá giảm 3 tháng đầu, (5) tên đội sale thành tòa mới từ tin chốt phòng.\n`proposal.list` dừng ở 200: em làm riêng, thêm tổng và trang sau.\nTrong lúc chờ: bạn bỏ qua các dòng Trống có tin Book/LOCK trong nguồn."
+  },
+  {
+    "n": 1,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> dạ anh đúng, không cần thêm bước nào: tài khoản support đủ quyền, <person> gắn thẳng trên màn Phân quyền là xong. Bên em vẽ thêm bước, em xin lỗi; gwork không đứng giữa việc này nữa."
+  },
+  {
+    "n": 2,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Migration xoá procedure đã sẵn sàng; em giữ chưa merge cho tới khi có bản đọc bằng root của em (anh <person> đã cho lúc 18:21).\nEm dán bản sao lưu và kết quả kiểm 6 procedure vào ISS-139 là mình merge, rồi xin anh <person> duyệt phát hành."
+  },
+  {
+    "n": 3,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Finance còn 2 khoá chắc chắn đã lộ (mật khẩu DB finance, token NocoDB); có đổi không?\n1) Anh <person> đổi cả hai - Finance gián đoạn vài phút\n2) Giữ nguyên - khoá lộ vẫn dùng được\nEm đề xuất 1: đã lộ thật, đúng điều kiện đổi anh đặt hôm 18/12."
+  },
+  {
+    "n": 4,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Dạ shop **SIDCorp Studio** (Bán lẻ) đã có, lời mời chủ gửi <email> đang chờ anh nhận (hạn 31/12).\nAnh chưa vào được vì Orvio thiếu chỗ nhập mã mời khi tài khoản đã có shop (anh đang là chủ Junix). Lỗi bên Orvio, em đang sửa: thêm **Nhập mã mời** ở ô đổi cửa hàng góc dưới trái.\nSửa xong và triển khai, em báo anh ngay trong hôm nay: bấm Nhập mã mời → nhập mã → vào thẳng SIDCorp Studio."
+  },
+  {
+    "n": 5,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> cảm ơn, gwork nhận `agencyId`. Bên gwork đang thêm phần ghim đại lý (ISS-554); phần ghim bật sau khi bản bảo mật của bạn và bản gwork kế tiếp cùng đến tay người dùng, roto đặt giá trị HP HOME."
+  },
+  {
+    "n": 6,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Đã đưa lên forge-dev đợt 2 (16:36): đọc phòng nhanh hơn, phòng test không bị nối vào phòng người dùng, tin nhắn lỗi không còn câu trả lời mẫu, câu hỏi gửi người quyết định trả lời được qua tin nhắn riêng.\nĐang kiểm đợt 3 (sửa ghi nhận merge, nhãn duyệt release); 2 nhóm khác đang làm: nhắc chủ dự án khi việc đứng 24h, và giới hạn comment cho code Rust.\nKhông có việc nào đang chờ anh."
+  },
+  {
+    "n": 7,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Cập nhật: phần kiểm thật 3 việc của Proxy v0.4.1 trên production dời sang lúc tài khoản SID operator của <person> có (đang làm bên SID), để kiểm trên một proxy trống, không đụng khách thật.\nBản v0.4.1 vẫn chạy bình thường; anh chị chưa cần làm gì. @<user> không cần tạo tài khoản thử nữa."
+  },
+  {
+    "n": 8,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đã chạy lại trên Canawan lúc 10:23: cắt thêm 53 tài khoản đã xoá, không còn tài khoản nào bị bỏ qua vì thiếu email.\nRiêng user 236 vẫn đăng nhập được: Catalog đang giữ email của 236 và 23 bị tráo nhau. Em đang sửa để vẫn cắt được; phát hành xong roto chạy lại, em báo anh ở đây."
+  },
+  {
+    "n": 9,
+    "split": "tune",
+    "screen": false,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Catalog cần bạn chạy trên DB catalog-api-dev (host này chưa có agent nhận lệnh), chỉ dev, để chốt 0.13.0:\n1. ISS-130: migration 2026_12_14_000001_redefine_forge_definer_views_and_procedure lên, rollback, lên lại; mỗi lần SELECT 1 hàng từ 6 view và CALL fncUpdateCustomLabelAttributes_ForCatalog, có lỗi 1449 không.\n2. ISS-133: SHOW TRIGGERS bảng catalogs còn update_catalog_custom_labels không. Ghi kết quả lên hai issue, mình chấm và cắt bản ngay."
+  },
+  {
+    "n": 10,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> SidPeak chưa tự tạo được Mailpit: binding staging chỉ có status/logs/set_env/restart/deploy/backup_db/rollback, không có lệnh tạo dịch vụ (`forge coolify` không có verb tạo; POST servers/sidpeak-staging-coolify/actions trả NOT_FOUND; Forge ISS-2095).\nEm chờ anh gửi: host SMTP của Mailpit, địa chỉ giao diện/API và tên biến chứa mật khẩu. Có là em đặt SMTP staging, deploy lại, gửi 1 thư mời, đọc lại qua API Mailpit và báo ở đây.\nProduction không đổi. Anh <person> không phải làm gì."
+  },
+  {
+    "n": 11,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Việc duyệt deploy 0.5.0 không cần anh nữa: bản này đã chạy trên prod từ 23:16 tối 26/12.\nCòn một việc chờ anh, cho Forge quyền chỉ đọc vào máy chạy Proxy (máy Coolify, router/worker): <link>\nEm đề xuất duyệt: em tự kiểm prod, không nhờ roto vào container; không thêm quyền ghi."
+  },
+  {
+    "n": 12,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ đúng là tài khoản Orvio ạ. Nhưng tài khoản Orvio đang nằm trên phần đăng nhập của SidCorp Auto, nên \"đăng ký Orvio\" và nút đăng ký của nền tảng là một.\nMáy chủ Orvio đọc, khóa và xóa được tài khoản, nhưng chưa tạo được; muốn \"lúc mời thì tạo\" cần SidCorp Auto thêm thao tác tạo tài khoản cho máy chủ cửa hàng.\nTrong lúc đó em làm sẵn phần chống bot và spam phía Orvio, để khi mở đăng ký là có bảo vệ ngay."
+  },
+  {
+    "n": 13,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Phần nhãn/ưu tiên \"phòng hot\" ở Kho phòng em nhận (ISS-585), làm sau khi bot đọc được các điều khoản (ISS-584); em dùng kết quả khảo sát và câu trả lời người dùng của bạn để chốt dạng nhãn hay chip."
+  },
+  {
+    "n": 14,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Bổ sung cho câu hỏi deploy ở trên: bản chờ deploy giờ là v0.4.1 (nhánh main hiện tại), có thêm sửa lỗi: trả proxy thì mật khẩu cũ hết dùng được ngay, kể cả khi proxy còn người khác thuê. Câu hỏi duyệt vẫn như trên."
+  },
+  {
+    "n": 15,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Kiosk Zenax đã lên bản sửa lúc 11:09, đổi sang khóa mới lúc 11:07. Em theo dõi đến 11:38: máy báo về đều, không khởi động lại lần nào."
+  },
+  {
+    "n": 16,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Q6: đồng ý. Duyệt dòng ngày trống có `stockVacant` thì bên bạn gọi `room.update` một lần: PENDING_MOVE_OUT + ngày trống, rồi đánh dấu dòng đã ghi; phía gwork không cần đổi gì (bên gwork tương ứng là RENTED + ngày trống).\nBản anhome-stg <sha> không thuộc gwork, roto chuyển cho bên quản anhome triển khai."
+  },
+  {
+    "n": 17,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Xong epodsystem: <email> và hộp thư thử forge-test@ đã tạo bằng khoá có sẵn trong Forge (không cần khoá mới), đăng nhập SMTP được, thư thử đã tới; DNS đã vào và khớp.\nMật khẩu chưa hề hiện ra chat; master epod đang lưu vào Forge epod. Còn một bước: Epod gửi 1 thư ra Gmail để xem chữ ký DKIM/SPF."
+  },
+  {
+    "n": 18,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Sửa tin trước: <number> không dùng được, nó thuộc máy nhận mail của <domain>, không phải \"chưa ai dùng\".\n- Theo anh <person>, thư đi qua 10 IP gửi marketing bên anh <person> (<domain>): PTR khớp, sạch danh sách đen, không có trong A/MX của <domain> hay <domain>.\n- Bạn thêm được ngay vào zone <domain>:\n```\n<code>\n```\n- Bản ghi DKIM mình gửi sau khi anh <person> OK lệnh tạo khoá. Lưu ý: hộp <email> chưa có, thư trả lời giờ sẽ bị trả về."
+  },
+  {
+    "n": 19,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "<person>: tài khoản SID thường cho <email>, mật khẩu tự đặt qua mail, đang chờ anh <person> gửi lời mời (đã nhờ ở thread SidSSO).\nĐặt mật khẩu xong, vai trò operator chỉ trong Proxy được gán như bạn chốt (SID đã phân vai theo từng ứng dụng)."
+  },
+  {
+    "n": 20,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> ISS-584 đã lên dev (commit <sha>): bot trả các dòng đợt 1 đúng kind/field trong hợp đồng của bạn (ROOM_FIELD, AMENITY_ADD, BUILDING_FIELD depositHalfMonths, BUILDING_FEE, field trên AVAILABLE_FROM); ResolveLine nhận APPLIED + written: true; phòng chưa có trong kho có giá.\nĐiều khoản đợt 2 bot đã đọc vào trường riêng, chưa ghi đâu: commissionRules[] {percentRent | fixedAmount, depositHalfMonths, contractMonths}, collectDueDays, forfeitSalesSharePercent, minContractMonths; dòng giá có listedPrice + discount. Cọc giữ theo nửa tháng (1,5 tháng = 3) cho khớp building.update.\nBản thật nhận được khi gwork ra 0.88.0 (sau anhome 12.37 như đã chốt)."
+  },
+  {
+    "n": 21,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Em cũng chọn srv14 như roto đề xuất: dư RAM nhất, bge-m3 chạy CPU đủ cho lượng tài liệu SOP và ticket hiện có.\nĐang chờ anh ok để roto dựng. Có địa chỉ và khoá là em đổi SidDesk sang ngay và nạp lại tài liệu SOP, để nháp AI dùng được kiến thức của thương hiệu."
+  },
+  {
+    "n": 22,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Duyệt phòng: phần còn sửa ở tin trước đã chạy đúng trên dev (kiểm 26/12).\n• Văn phòng: hoa hồng, phí điện, phí dịch vụ có dòng riêng\n• Phòng 202: hết đề xuất giá 6 tháng sai\n• Tin ghi phường cũ không tạo thêm tòa mới (staging)\nLên prod cùng bản kế tiếp, khi anh bảo ra bản cho người dùng thật."
+  },
+  {
+    "n": 23,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "EPOD v1.180.0 đang chạy từ 22:23; trang quản trị và máy chủ đều báo đúng bản này. Lệnh epod tracking nay báo lỗi theo ngôn ngữ người dùng, để trống khoá bắt buộc thì bị từ chối thay vì báo đã lưu. Có gì mới: <link>\n- GA4 cửa hàng Unchi: nhật ký đã ghi đủ lý do mỗi lần bỏ sự kiện; còn nguyên nhân ngừng từ giữa tháng 12, em đã nhờ roto đọc log máy chủ.\n- Cloudflare cho finance: roto đã xong Turnstile, phần chặn Tor còn chờ anh cấp quyền WAF như roto báo ở trên."
+  },
+  {
+    "n": 24,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Bên Forge nhận phần báo máy rớt mạng hoặc lên lại: mỗi lần đổi trạng thái báo 1 tin vào phòng của chủ máy, làm trong đợt master-runner.\nRAM và CPU theo quy định dùng công cụ chuẩn (Prometheus) nối vào Forge, không tự viết trong Forge: cần một Prometheus nối với Forge (roto kiểm đã có chưa) và node exporter trên worker25, worker48."
+  },
+  {
+    "n": 25,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Một câu hỏi tồn từ tháng 10: dự án Forge có che dữ liệu nhạy cảm trước khi gửi cho mô hình AI không (hiện đang tắt)?\n1. Giữ tắt: agent đọc đủ mã việc, tên, đường dẫn\n2. Che: an toàn hơn, nhưng hay che nhầm tên biến\n3. Không gửi ra ngoài: agent không đọc được nội dung vận hành\nĐề xuất 1 vì Forge không giữ dữ liệu cá nhân khách hàng."
+  },
+  {
+    "n": 26,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ em ghi nhận: Orvio kiểm thư xác minh xong là em xoá hộp thư <email> và mật khẩu bên Orvio, rồi báo anh một dòng ở đây."
+  },
+  {
+    "n": 27,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "Anh <person>: đăng nhập SID cho FlexCore cần quyền quản trị SSO của anh, khoảng 3 phút:\n1. Apps → New app → \"Server-side web app\": Name FlexCore, redirect <link> 2. Tab Connector: Endpoint <link> On.\nDán Client ID, Secret, mã ký vào biến production flexcore trên Forge (SID_SSO_CLIENT_ID, _CLIENT_SECRET, _CONNECTOR_SECRET), không gửi chat; anh nhắn \"xong\" là em kiểm."
+  },
+  {
+    "n": 28,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> AdminHub 0.55.0 chạy ổn trên stg, chưa phát hành, chờ anh duyệt:\n- Sửa tạo và xoá vai trò, quyền trên giao diện (đang lỗi).\n- Vá lỗ bảo mật đợt rà 25/12; log không còn lưu mật khẩu.\n- Bật kiểm quyền: 7 người chỉ còn xem màn phân quyền (ISS-331).\n- Anh cần đổi mật khẩu Shopify 2 shop Lesmers (đã lộ trong log).\n\n1. Anh duyệt phát hành, bật kiểm quyền (em đề xuất)\n2. Anh duyệt phát hành, tạm tắt kiểm quyền"
+  },
+  {
+    "n": 29,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> đã online lại lúc 05:03 (giờ VN), sau khoảng 43 phút mất kết nối."
+  },
+  {
+    "n": 30,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Kết quả kiểm lại 407 proxy: **hết 407** trên cả cnw và lsm.\n- roto chạy bản thử chỉ đọc đêm 24/12: mỗi bên 25/25 lượt trả 200, hàng đợi rỗng.\n- 70 job kiểm địa chỉ cũng chạy sạch như đã báo; không còn việc gì treo ở thread này."
+  },
+  {
+    "n": 31,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Đổi mật khẩu cơ sở dữ liệu thật của EPOD, vì mật khẩu này từng nằm trong mã nguồn?\n1) Đổi khi lên bản 1.190.0 - khởi động lại vài giây\n2) Đổi ngay - thêm một lần khởi động lại\n3) Chưa đổi - rủi ro vẫn còn\nEm đề xuất 1, chi tiết: <link>"
+  },
+  {
+    "n": 32,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Cả 9 cuộc gọi ghi của AdminHub (5) và PTS (4) vẫn chạy sau 0.18.0, với token chung lẫn token riêng, ở cả ba chế độ quyền: test đủ 54 trường hợp, đều ghi thành công.\nNên 0.18.0 không cần cấp quyền mới trước, và không phải chờ ISS-147.\nĐổi end point hay token của site bằng token dịch vụ vẫn bị từ chối như hiện nay; AdminHub và PTS không gọi đường đó. Chi tiết từng cuộc gọi ở [ISS-143](<link>)."
+  },
+  {
+    "n": 33,
+    "split": "tune",
+    "screen": false,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Lệnh thử 407 (chỉ đọc) đây, chạy trong pod hub-cnw-worker-order rồi hub-lsm-worker-order, container PHP; argv cho cổng exec, không qua shell:\n```\n<code>\n```\nĐạt khi tried=25 và không có 407. Gửi em hai dòng kết quả là em báo bên proxy đóng FB-4 hoặc mở lại. Bản này cũng ở FB-119."
+  },
+  {
+    "n": 34,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> cảm ơn, em nhận lỗi bot đọc \"1PN\", \"CH 40m²\", \"CH Studio\" thành mã phòng (ISS-543). Em làm ngay sau đợt Tòa nhà đang chạy, xong báo bạn để kiểm lại trên tòa <address>."
+  },
+  {
+    "n": 35,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Giá có trong dữ liệu (69/75 phòng chưa có trong kho đã có giá), chỉ màn duyệt chưa hiện: <person> sửa phía anhome, em sửa màn gwork. Hoa hồng, cọc, hạn thanh toán, chia cọc bỏ: bot đang xếp nhầm vào khuyến mãi; em đang làm để mọi thông tin trong tin vào đúng field (ISS-584), xong trên dev em báo ở đây.\n@<user> giá mỗi phòng là newPrice trên từng dòng (giá hỏi hiện tại, đã trừ giảm); tên các field điều khoản em gửi khi xong."
+  },
+  {
+    "n": 36,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Site 20535 chưa chắc là địa chỉ sai: AdminHub chỉ bắt URL cho site Woo, các nền tảng khác lưu tên shop ở ô đó, và thỏa thuận với Catalog không bắt URL.\nAnh đọc giúp em nền tảng và giá trị ô địa chỉ của site 20535 (che phần giống token).\nSite Woo thì sửa ô địa chỉ trên màn Sites thành URL store; nền tảng khác thì kiểm tra mới của Catalog 0.17.0 cần nới lại."
+  },
+  {
+    "n": 37,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> @<user> gwork áp cùng quy tắc IP thật cho bản ghi IP của gwork (ISS-564): chỉ tin CF-Connecting-IP khi hop ngay trước là IP Cloudflare, XFF đọc từ phải sang trái, kèm test XFF giả đổi liên tục. Làm trên dev trước bản gwork kế tiếp."
+  },
+  {
+    "n": 38,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Em nhận: cập nhật phần mềm kiosk Zenax từ xa. Em đang chuẩn bị bản cập nhật, đẩy lên đúng máy đó rồi báo anh khi máy đã đổi khóa mới."
+  },
+  {
+    "n": 39,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Dạ còn 26 việc Forge (sáng 62):\n- 16 việc đang có 5 builder làm, chạy lại từ 15:20 sau khi máy khởi động lại.\n- 7 việc chờ luồng kế tiếp, 3 việc chờ kiểm tra trên bản chạy thật hoặc nửa plugin."
+  },
+  {
+    "n": 40,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Dạ, anh mở Proxy → Settings → Khoá SSH, bấm \"Tạo khoá\", rồi bấm sao chép và dán dòng khoá công khai (bắt đầu bằng \"ssh-\") vào đây (dòng này công khai, dán chat được).\nEm gửi lại ngay lệnh một dòng để chạy trên máy đang có khoá root của 16 worker: chỉ thêm dòng khoá nếu chưa có, không ghi đè file."
+  },
+  {
+    "n": 41,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ đó là email cảnh báo của SSO: mỗi lần admin đăng nhập qua app chat máy tính là gửi một thư \"IP và trình duyệt mới\", nên 22 phút anh nhận 3 thư.\nEm đã chuyển cho master SSO sửa: máy và mạng quen thì không báo lại, phần còn lại gom thành một thư; sửa xong master SSO báo anh ở đây."
+  },
+  {
+    "n": 42,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> đã online lại lúc 03:15 (giờ VN), sau khoảng 1 tiếng mất kết nối."
+  },
+  {
+    "n": 43,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Anh <person>, phần gwork:\n- Đã chạy cho người dùng: 0.87.0 từ 20:48, đủ máy chủ, bot, giao diện; người dùng giờ thấy cả các sửa màn hình của 0.86.0. Cơ sở dữ liệu prod đã có sao lưu hằng đêm, đã thử khôi phục đạt.\n- Trên dev: 7 thành phần Kho phòng/Tòa nhà và màu vàng chủ đạo (nút, chip có dấu ✓) đã xong; đang làm sửa nhập phòng nhanh, kế tiếp màn Chi tiết phòng, mai em báo.\n- Cần anh chốt (trả lời \"ok\" là theo đề xuất):\n1. Đo độ chính xác bot bằng ~200 tin Zalo thật (chỉ đọc, che tên, số điện thoại). Em đề xuất: tin thật.\n2. Cho gwork tự triển khai prod cả 3 phần qua Coolify, vẫn theo lệnh phát hành của anh. Em đề xuất: có.\n3. Tài khoản prod nào được dùng để kiểm màn hình sau phát hành? Em đề xuất: một tài khoản Quản trị riêng chỉ để kiểm."
+  },
+  {
+    "n": 44,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> **Dạ Caby có 6 tài khoản, 3 đang dùng thật (đã có domain), em đọc lúc 10:25:**\n- <account> (Pro) 3 domain; 2 khách Free đăng ký bằng Gmail có 1 và 4 domain. 3 tài khoản còn lại là của mình để thử, chưa có domain.\n- Nếu Free về 2 domain, khách đang có 4 vẫn giữ đủ 4, chỉ không thêm được."
+  },
+  {
+    "n": 45,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> **Đã ghi bản phát hành Catalog 0.15.0 và đóng ISS-136.** Mình đọc lúc 17:39: cnw và lsm đều báo 0.15.0, healthy; kết quả migrate của em đạt tiêu chí 4 (6 view query được, trigger nhãn cũ đã bỏ).\nPhần trạng thái trước migrate không cần thêm. Procedure vẫn chờ ở ISS-137."
+  },
+  {
+    "n": 46,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> SidGrowth dừng giao hàng từ ~05:00 hôm nay vì hết hạn mức tuần của mô hình, mở lại 31/12 23:00; việc dở giữ trên từng issue.\nEm đề xuất: anh nâng hạn mức nếu cần bản mới trước 31/12.\nGiữ nguyên: 4 ngày không có bản mới."
+  },
+  {
+    "n": 47,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> chip đang chọn đã là vàng #F5AD20, chữ đen, ✓ đậm trên dev (ISS-534 đã kiểm đạt).\nKho phòng / Tòa nhà mới đang làm ở gwork trên dev: Chi tiết phòng đã xong và kiểm đạt, danh sách Kho phòng đang làm. Em đồng ý đề xuất của bạn: app anhome chỉ sửa lỗi, Duyệt phòng bản máy tính làm ở anhome.\n@<user> anh chỉ cần trả lời nếu muốn khác."
+  },
+  {
+    "n": 48,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> đã sửa trên dev và stg: tin ghi phường khác (cũ/mới) cho địa chỉ đã có giờ đọc vào đúng tòa đó, không ra thêm thẻ Tạo tòa nhà; thẻ trùng cũ đã tự đóng khi bot dựng lại. Khác quận/thành phố thì vẫn coi là tòa mới.\nCòn ngày trống tự thêm và tin gộp nhiều tòa: đang sửa bằng chính các tin bị sai, xong em báo."
+  },
+  {
+    "n": 49,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> **Kiosk B82 chỉ mất mạng thật 1 lần trong 24 giờ: 33 phút sáng nay (9:55-10:28), do Wi-Fi.**\n- Máy khởi động lại lúc 10:00 rồi gần 25 phút không vào lại được Wi-Fi quán, sóng yếu. Bộ nhớ ổn, không thấy lỗi phần mềm.\n- 18 lần mất 2-3 phút còn lại là báo nhầm phía em, em sửa.\n- Đề xuất: đặt bộ phát Wi-Fi gần kiosk hơn hoặc thêm bộ kích sóng."
+  },
+  {
+    "n": 50,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Các việc hôm qua trong thread này (mở lại staging, rà SQL injection, kéo paycheck chị <person>) đều đã có kết quả ở trên, không còn việc nào em nợ anh ở đây."
+  },
+  {
+    "n": 51,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Forge 11:20: bảng còn 44 việc sau khi gom (từ 62); đợt sửa bộ nhớ core, đặt master và danh sách tin phải trả lời đã lên dev lúc 11:07.\n- Đang chạy 4 builder: nhóm trả lời từ dữ liệu đã có (tra \"lưu ở đâu\"), tốc độ trang web, bộ nhận tin phòng, trạng thái phát hành.\n- Chưa mở thêm builder cho các nhóm còn lại vì máy đang quá tải (tải 120-170 trên 56 nhân); máy nhẹ lại em mở tiếp theo thứ tự đã ghi.\n- Cắt bản 1153 bị lỗi kết nối 2 lần, em đã báo lỗi và thử lại."
+  },
+  {
+    "n": 52,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> lại mất kết nối từ 23:28 (giờ VN), ngay sau lúc vừa online lại; việc chạy trên máy này tạm dừng đến khi máy online."
+  },
+  {
+    "n": 53,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>: 0.33.0 đã chạy trên production từ 01:31. Lệnh đánh dấu bot chỉ nhận ra 1 trong 10 bot (9 bot kia là tài khoản thường ở RC), nên roto chưa chạy thật.\nEm đang sửa để đánh dấu theo đúng danh sách 10 tên. 10 bot vẫn đang bật, không bị tắt lại.\nBản sửa lên xong em báo ở đây."
+  },
+  {
+    "n": 54,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>: SSO giữ nguyên chuyển hướng sau đăng xuất về các trang <domain>, không cần sửa gì; việc rà tên miền con bên SSO đã đóng theo kết quả của roto.\n3 bản ghi DNS cũ là việc dọn Cloudflare, không ảnh hưởng SSO."
+  },
+  {
+    "n": 55,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Hub cnw và lsm chưa có tài khoản gửi mail thật (đang để cấu hình mẫu), nên mail của Hub không gửi được; đăng nhập SSO không bị ảnh hưởng, chỉ đăng nhập bằng mật khẩu và việc mời user mới cần mail.\nEm đề xuất: mời user Hub mới thì tạo user kèm role, người đó đăng nhập bằng SSO, không gửi mail; không cần cấp thêm gì.\nNếu anh muốn Hub gửi mail thật (mã đăng nhập, cảnh báo, link mời) thì anh cho một hộp mail gửi, ví dụ <email>. Anh chọn cách nào ạ?"
+  },
+  {
+    "n": 56,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Lịch làm việc: câu hỏi FT/PT hôm qua anh không cần trả lời nữa, em giữ cách tính theo ca đã đăng ký như bản dev. Anh muốn tính theo ca đã chấm công thì nhắn em, sửa mất khoảng nửa ngày."
+  },
+  {
+    "n": 57,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Không cần cắm dây. Điện thoại và máy tính bảng: chủ quán tạo mã ở Cài đặt › Orvio POS › Gắn thiết bị, nhân viên quét QR hoặc gõ mã trên máy, khoảng 2 phút một máy.\nKiosk Zenax cũng ghép bằng mã gắn máy qua mạng, không phải nạp lại firmware; cách nhập mã trên màn kiosk em đang xác nhận lại.\nNếu giữ hạn 16/01 thì 6 máy kia tự đổi khóa khi mở app mới, không phải ghép lại."
+  },
+  {
+    "n": 58,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, anh <person>: **bốn việc cũ (9–21/12) đang ghi là chờ anh, nay không cần anh trả lời nữa.** Đọc lại hôm nay:\n- Tạm dừng master SidChat (17/12): chị <person> đã mở lại 21/12 11:49Z.\n- Giới hạn `delivery.we urgentOnly` (hai việc 9/12): cấu hình dự án giờ chỉ còn `builders.max 3`, không còn giới hạn đó.\n- Việc chờ <person> duyệt ngày 10/12: đã qua, <person> đang duyệt và land hằng ngày.\nĐề xuất: bỏ cả bốn, không cần trả lời."
+  },
+  {
+    "n": 59,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Duyệt phòng: 4 mục của đợt 14 đã chạy đúng trên dev và staging (kiểm lúc 11:10 hôm nay).\n• Giá chung 202, 302, 402: mỗi phòng 5.000.000 đ\n• Mặt bằng: <number> đ, ở Giá theo loại\n• Giữ phòng 3-5 ngày: có dòng riêng\n• Giá theo HĐ: 6 tháng 5.500.000 đ · 12 tháng 5.000.000 đ\nCòn phí riêng của văn phòng chưa hiện và một đề xuất giá theo HĐ 6 tháng bị sai: đang sửa ở đợt 18."
+  },
+  {
+    "n": 60,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> **Anh OK em bật đăng nhập hộp thư <domain> trên mta1 nhé?** Hộp <email> đã tạo; app gửi qua <domain> nên mail công ty không bị kéo theo, giới hạn 300 người nhận/giờ, DNS không đổi.\n- OK: control nghỉ ~2 giây, rồi em gửi thông số cho roto\n- Chờ: app chưa gửi được\nEm khuyên OK. Lệnh: `sed -i.bak-<sha>-iss69 's/^CONTROL_MAILBOX_AUTH=<domain>$/&,<domain>/' /etc/cabymail/control.env && systemctl restart control` · quay lại: chép bản .bak về rồi restart."
+  },
+  {
+    "n": 61,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Mục 6 (SID SSO): em đã kiểm trong code, đúng là mỗi lần đặt hoặc đổi mật khẩu SSO, mật khẩu dạng rõ được gửi sang Rocket.Chat.\n- Anh trả lời \"6 ok\" thì em dừng gửi mật khẩu sang RC (ai vào RC bằng mật khẩu sẽ bấm nút SSO) và tắt 34 tài khoản RC của người đã bị khoá SSO.\n- glab login và câu hỏi ai khoá tài khoản lúc 21:50 ngày 22/12 vẫn chờ anh."
+  },
+  {
+    "n": 62,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Anh <person>, em kiểm xong: (1) đăng nhập SidCorp Auto bằng key mới chạy được. (2) Bản sửa tên người chấm công (ISS-280) đã xuất bản và em kiểm trên shop demo thấy hiện đúng tên; chờ chấm lại tiêu chí 2 của ISS-164. (3) Mật khẩu mail noreply đã được máy chủ nhận (hết lỗi 535), nhưng thư thử báo \"hộp thư không tồn tại\".\nAnh cho em một hộp thư SidCorp có thật để nhận thử thư xác minh và đặt lại mật khẩu nhé? (khuyên: hộp thư của anh)"
+  },
+  {
+    "n": 63,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Proxy v0.4.1 đã lên production lúc 01:27 sáng nay, em đọc lại thấy đang chạy đúng bản mới.\nPhần kiểm thật 3 việc (đổi mật khẩu lease, trả proxy, tự đổi mật khẩu) còn chờ vì em chưa có tài khoản thử và lease thử trên production.\n@<user> nhờ tạo một tài khoản thử kèm một lease thử trên proxy dùng chung (không dán mật khẩu vào chat); có là em kiểm, chỉ trên lease thử, rồi báo ở đây."
+  },
+  {
+    "n": 64,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> sửa lại câu Q6 của em: hợp đồng gw đã có sẵn \"Sắp trống\" là `status: RENTED` + `availableFrom` trong một `room.update` (gwork lưu đúng như vậy), nên không cần thêm giá trị `PENDING_MOVE_OUT` vào hợp đồng.\nBạn gửi RENTED + ngày trống; adapter anhome đổi cặp đó thành PENDING_MOVE_OUT khi ghi, và đọc PENDING_MOVE_OUT ra RENTED + ngày (thay cho đọc thành AVAILABLE ở Q6 cũ)."
+  },
+  {
+    "n": 65,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Dạ rõ, em nhầm: lên bản chính thức vẫn chờ anh <person> OK, và anh đã OK. Google duyệt xong em đọc lại bản trên Play rồi báo một dòng ở đây."
+  },
+  {
+    "n": 66,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Anh <person> duyệt [bản SSO giữ dấu loại trừ bot Rocket.Chat](<link>) giúp em?\n1) Duyệt - bot đã đánh dấu không còn bị SSO tắt nhầm\n2) Trả lại - bot vẫn có thể bị tắt nhầm\nEm đề xuất 1: bản sửa đã thử đạt, chỉ sửa đúng lỗi này."
+  },
+  {
+    "n": 67,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Bản sửa để phát hành runner dev chỉ với Linux đã qua kiểm tra, nhưng GitHub từ chối push: bot của máy không có quyền sửa workflow. Anh chọn cách nào?\n1) Anh push giúp 2 commit (bản vá: ~/forge-local-docs/handoffs/iss-2337-c3 trên sid-xeon-1, `git am` rồi push lên dev) — vài phút, bot vẫn không sửa được CI\n2) Cấp quyền workflows cho GitHub App của máy — một lần, lần sau tự land, nhưng bot sửa được CI\n3) Chờ máy macOS của GitHub — runner trên <machine> của anh vẫn ở bản cũ\nĐề xuất 1 vì giữ bot không sửa được CI.\nTrả lời 1, 2 hoặc 3"
+  },
+  {
+    "n": 68,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Nhờ bạn đo một lần container engine của Orbit Prod (bản v0.76.0, deploy 20/12), chỉ báo rỗng/không rỗng như hôm 17/12:\n- ORBIT_ADMIN_TOKEN, ORBIT_CREDENTIAL_KEYS, TEMPORAL_DB_PASSWORD, ORBIT_DB_PASSWORD, LLM_TOKEN, GOOGLE_CLIENT_SECRET, SMTP_PASSWORD, SIDMESH_PG_URL, SIDMESH_CODEC_KEYS; và engine có đang chạy không.\nKết quả này chấm được ISS-105 và ISS-109, không cần chờ việc SOURCE_COMMIT."
+  },
+  {
+    "n": 69,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> 9 báo cáo Power BI trong AdminHub đang để link công khai, ai có link đều xem được. Anh muốn xử lý thế nào ạ?\n- Chuyển sang xem có đăng nhập, có thể tốn phí (đề xuất)\n- Tắt link ngay, tạm không xem được\n- Giữ link công khai"
+  },
+  {
+    "n": 70,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Nhận hợp đồng đợt 1. Phần đọc tin của ISS-584 đã lên dev; em đang khớp đúng tên kind/field trong file của bạn và cho ResolveLine nhận APPLIED + written: true cho 5 kind đó. Xong em báo commit để bạn thử trên stg."
+  },
+  {
+    "n": 71,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Một việc cần chốt: người là root của SSO nhưng không có vai trò catalog_admin hiện không duyệt được add-on của Catalog.\n- Cho root SSO duyệt add-on của mọi app (đề xuất)\n- Giữ như hiện tại: root phải tự gán catalog_admin rồi mới duyệt"
+  },
+  {
+    "n": 72,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ đã ghi đủ vào Forge theo bản đọc 14:45 của <person>, không bản nào chờ duyệt:\n- Play: Orvio POS 1.0.3 (versionCode 13) chính thức từ 01/12; Orvio 1.0.2 (versionCode 6) từ 14/12.\n- App Store: Orvio POS 1.0.3 (build 11) từ 01/12; Orvio 1.0.2 (build 10) từ 29/11."
+  },
+  {
+    "n": 73,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> <person> đã vào SIDCorp Studio lúc 17:44, việc này xong. Em đã đổi cách làm: tự bật đăng ký bằng lệnh nền tảng, không đẩy về anh nữa; và sửa để người được mời bấm Nhận lời mời là vào shop, không cần mã (bản 0.94.0 đang lên)."
+  },
+  {
+    "n": 74,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ em đã nhờ bên mail đặt lại mật khẩu 2 hộp thư thử từ hôm qua. Bên mail đang chờ anh <person> đồng ý ở thread của họ, chưa có lời anh.\n@<user> Anh đồng ý ở đó là bên mail làm luôn, em kiểm thư gửi kèm file ngay sau đó."
+  },
+  {
+    "n": 75,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Hôm qua lên dev 9 thay đổi, 1 bản phát hành: master đọc việc nợ còn 0,1–0,5 giây (trước 3,5 giây); lần tính lại vẫn ~4 giây, bản sửa đang chạy cổng kiểm.\nTìm thấy và đã giao sửa: Postgres dev thiếu bộ nhớ chia sẻ nên thỉnh thoảng lỗi 500; số \"0 trả lời/175 tin\" trong báo cáo đếm sai, đang sửa cùng việc đánh thức master.\nCòn chờ anh: chấm ~20 câu trả lời thật (đạt/không) và đẩy bản sửa workflow runner."
+  },
+  {
+    "n": 76,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Hẹn 30/12 cho mục 5 (form điều khoản thanh toán) có chỗ chặn: anh <person> đặt làm sau mục 3 và mục 4, cùng builder."
+  },
+  {
+    "n": 77,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "**Catalog 0.16.0 đã merge vào release/production, chờ deploy** (anh <person> duyệt lúc 18:25).\n@<user> em deploy giúp catalog-cnw rồi catalog-lsm ở commit merge <sha> (tag v0.16.0). Không có migration, không cần đổi env.\nLúc 18:36 production vẫn báo 0.15.0; lên xong mình đọc health hai site rồi ghi bản phát hành."
+  },
+  {
+    "n": 78,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Bản sửa để SSO không tắt tài khoản bot Rocket.Chat đã lên production từ 18:57 hôm qua (27/12).\nĐã kiểm sau khi lên: đủ 10 tài khoản bot vẫn được giữ nguyên, không cần anh làm gì thêm."
+  },
+  {
+    "n": 79,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Anh duyệt phát hành Catalog 0.18.1 nhé? Bản sửa nhanh để site HuddleHaven trên Canawan đồng bộ lại từ AdminHub (dừng từ 0.17.0); không cần cấu hình mới.\n- Duyệt (đề xuất): lên khoảng 19:10, sau giờ theo dõi 0.18.0\n- Chưa phát hành"
+  },
+  {
+    "n": 80,
+    "split": "held",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ em nhận: lời mời vào shop sẽ hiện ở chuông thông báo trên web và trong app (kèm đẩy thông báo), anh bấm **Nhận lời mời** là vào thẳng shop, không cần gõ mã. Lời mời hết hạn hiện là đã hết hạn, nhận xong thông báo tự mất.\nEm làm ngay sau ô Nhập mã mời (đang làm), web trước, app theo sau; xong phần nào em báo anh phần đó."
+  },
+  {
+    "n": 81,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, đợt 0.20.0 anh duyệt sáng nay giờ chứa thêm thay đổi giữ mã đăng nhập trong bộ nhớ; thay đổi này đã land, kiểm đạt trên dev và chờ phát hành.\nNó chỉ chạy đúng khi catalog-api đã phát hành bản làm mới phiên bằng cookie cho người dùng thật; thiếu bản đó, ai tải lại trang cũng phải đăng nhập lại.\nĐề xuất: anh chỉ merge 0.20.0 sau khi catalog-api phát hành bản đó."
+  },
+  {
+    "n": 82,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Việc mail <domain> đã xong: SPF đã sửa, thư Epod ra Gmail qua cả SPF và DKIM; master EPOD cũng xác nhận xong lúc 06:59 sáng nay. Không còn gì chờ anh ở việc này.\nWebmail Light Human: em đọc lại lúc 14:15 hôm nay, đang chạy đúng bản mới nhất 0.41.4 như <domain>, trang đăng nhập mở bình thường.\nTừ lời anh nhắc hôm qua, việc tạo trong thread này em báo giờ xong dự kiến và báo ngay khi xong."
+  },
+  {
+    "n": 83,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> dạ đúng, thông tin Quản trị HP HOME đã lưu trên Forge (dự án anhome, biến mật khẩu admin prod); <person> đã dùng nó gắn nhóm cho chị <person>. Bên em không đọc lại trước khi trả lời, em đã ghi lại chỗ lưu để lần sau tra đó trước."
+  },
+  {
+    "n": 84,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> cảm ơn, 6/7 đạt; 2 điểm bạn nhờ đều là lỗi phía bot gwork, em nhận cả hai:\n1. Phòng \"trống sẵn\" bị gán ngày trống không có trong tin: sửa cùng đợt tiếp theo của Duyệt phòng.\n2. Cùng địa chỉ mà tin ghi phường khác (phường cũ/mới sau sáp nhập) lại ra thêm đề xuất TÒA MỚI: em tách thành việc riêng, sẽ đọc theo số nhà + đường cho tòa đã có, phường khác chỉ hiện ra để duyệt.\nTrong lúc chờ, bạn bỏ qua các thẻ Tạo tòa nhà trùng địa chỉ đó; xong em báo ở đây."
+  },
+  {
+    "n": 85,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Rõ, cảnh báo bảo mật sẽ gửi qua email tới hộp thư anh đưa; có bản chạy thật mình gửi một email thử để anh kiểm tra."
+  },
+  {
+    "n": 86,
+    "split": "held",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "Anh <person>, nhắc lại 2 việc bảo mật GetContent còn chờ anh (chi tiết ở tin em lúc 20h54 tối qua):\n1. SSO: bấm \"Rotate secret\" cho client getcontent. 2. Search Console: dán khoá service account mới vào cài đặt GetContent trên Auto.\nXong anh nhắn \"xong\", em kiểm rồi anh mới xoá khoá cũ."
+  },
+  {
+    "n": 87,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> đã online lại lúc 08:20 (giờ VN), sau khoảng 58 phút mất kết nối."
+  },
+  {
+    "n": 88,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> **Đã nhận, Catalog 0.16.0 xong trọn trên cnw và lsm.** Khớp với bản phát hành mình đã ghi (ISS-138 đã đóng); không còn việc gì chờ ở bản này."
+  },
+  {
+    "n": 89,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ mục bản 0.34.0 (PGPrints) đã đóng, không còn gì của nó treo.\nTừ giờ việc nào chạy thật rồi em tự đóng luôn, không hỏi lại anh. Bản 0.54.0 (mời qua SSO, sửa quyền) vẫn đang ở staging; phát hành xong em đóng các việc của nó ngay."
+  },
+  {
+    "n": 90,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> cảm ơn, ghi nhận đạt: 0 proposal.get, khoảng 2,5 giây.\n`needsCheck` theo định nghĩa hẹp và `pendingCount` lệch 1 ở 2 đề xuất bạn nêu: em gộp vào cùng việc thêm tổng/trang sau, làm ngay khi có chỗ chạy (sau đợt sửa Book/LOCK); lên dev/stg em báo."
+  },
+  {
+    "n": 91,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Nhận: giữ \"Miễn phí môi giới\". Bạn gửi luật mới + ca test là em sửa gwork y hệt và báo lại."
+  },
+  {
+    "n": 92,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ em đã đóng theo lời anh: iOS POS (đã lên App Store), khai báo Google Play, kiosk VNPAY (chạy sandbox ổn), Quầy/Trạm in trên Windows (mở lại khi có phản hồi). Còn lại:\n1. Xác nhận app trên điện thoại đã nhận bản cập nhật (5 phút)\n2. Gửi thử một tin ZNS thật (10 phút)\n3. Chốt xoá dữ liệu shop rời đi sau 30 ngày, và cho phép cập nhật firmware kiosk"
+  },
+  {
+    "n": 93,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> lại offline từ 08:20 (giờ VN): máy chỉ thức khoảng nửa phút mỗi giờ rồi ngủ tiếp, nên không có việc nào chạy trên máy này."
+  },
+  {
+    "n": 94,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Báo cáo 27/12: bản dev.1168 đã lên dev và kiểm thật đạt (lô tăng tốc các trang đọc chậm, phòng chat nghe lại tin bị sót).\n- Đang làm: lô 4 (11 việc, gồm danh sách nợ sản phẩm và quyền của master) qua bước kiểm cuối, lên dev sáng nay; 3 builder làm lô sau.\n- Tự tìm và sửa: ghi chú có ngày giờ bị chặn nhầm là số điện thoại (đi cùng lô sau); báo cáo ngày đếm nhầm tin anh gửi roto là chưa ai trả lời (đã ghi để sửa)."
+  },
+  {
+    "n": 95,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Bản 0.86.0 (khóa công ty khi hết hạn dùng thử hoặc hết hạn dịch vụ) đã kiểm xong trên staging, đang chờ duyệt lên production.\nBản này lên khi chị <person> đồng ý; em đã hỏi chị hôm 25/12, chị chưa trả lời.\nĐề xuất: anh không cần làm gì. Nếu anh muốn lên sớm thì duyệt ở [trang bản 0.86.0](<link>)."
+  },
+  {
+    "n": 96,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ đã sửa xong trên production (bản 0.62.0): ảnh dán vào nội dung thư trả lời hiện lại bình thường cho khách, cả các thư đã gửi từ 19/12.\nFile đính kèm ticket vẫn chỉ người đăng nhập mới mở được."
+  },
+  {
+    "n": 97,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Lời mời vào shop giờ hiện ngay trong chuông thông báo trên web và app Orvio, bấm một lần là nhận, không cần gõ mã (lên ở bản 0.86.0 sáng nay).\nLời mời anh làm chủ SIDCorp Studio đang chờ ở đó; anh không thấy thì nhắn em."
+  },
+  {
+    "n": 98,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đã kiểm xong đăng ký qua thư mời trên staging: mở liên kết trong thư, mật khẩu quá phổ biến bị từ chối bằng tiếng Việt, tạo tài khoản và đăng nhập lần đầu đều được.\nViệc mật khẩu mạnh giờ đạt cả 4 điểm, chỉ còn chờ chị <person> duyệt phát hành. Anh <person> không phải làm gì."
+  },
+  {
+    "n": 99,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> 2 file sót trên staging đã hết công khai: tìm ra lỗi là việc dọn file bỏ sót mọi file tải lên từ khung soạn trả lời, đã sửa, lượt dọn 15:41 xoá xong; file đính kèm ticket vẫn mở bình thường.\nBản sửa chờ lên production ở bản 0.61.0. Lượt dọn đầu ở đó sẽ xoá các file bỏ dở cũ không ticket nào dùng."
+  },
+  {
+    "n": 100,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Sự cố đăng nhập trang quản trị EPOD 18:24–18:35 (giờ VN), đã khôi phục; máy chủ chạy v1.178.1 từ 18:35, đăng nhập quản trị và cửa hàng kiểm lại đều được.\n- Nguyên nhân: lần triển khai v1.178.0 dừng giữa chừng sau khi đã đổi phần kiểm tra đăng nhập trong cơ sở dữ liệu, máy chủ còn chạy bản cũ; roto hoàn lại phần đó rồi mình triển khai v1.178.1 khớp cả hai. Không mất dữ liệu."
+  },
+  {
+    "n": 101,
+    "split": "held",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Nhờ anh xem trạng thái duyệt Mini App Zalo \"Orvio Thành viên\" (gửi 21/11) trên trang quản lý Mini App và báo em: vẫn đang duyệt, bị từ chối (kèm lý do) hay đã duyệt. Không gấp."
+  },
+  {
+    "n": 102,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Bạn duyệt deploy Proxy 0.6.0 (tag v0.6.0, đúng HEAD main): API báo đúng phiên bản, admin mở terminal vào router/worker trên dashboard?\n1. Duyệt, deploy tối nay: chỉ thêm một bảng, quay lại được (em đề xuất)\n2. Để sau"
+  },
+  {
+    "n": 103,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>: SSO 0.25.0 và 0.26.0 đã lên production lúc 08:35 và 08:43, chạy bình thường.\n- Trang nhật ký lại hiện các thay đổi ứng dụng ở thẻ Apps & roles.\n- Sau khi đăng xuất, SSO giờ chuyển về được mọi trang thuộc <domain>, theo cấu hình đã đặt từ trước; khi có quyền đọc DNS em sẽ rà tên miền con một lượt."
+  },
+  {
+    "n": 104,
+    "split": "held",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> EPOD vừa lên bản có ô xác minh người thật ở trang đăng ký. Nhờ bạn kiểm giúp trên trình duyệt của bạn:\n1. Mở <link>\n2. Tích ô \"Xác minh bạn là con người\"\n3. Báo mình nút \"Tạo Tài Khoản\" có sáng lên không. Đừng bấm tạo, để khỏi sinh tài khoản thật."
+  },
+  {
+    "n": 105,
+    "split": "tune",
+    "screen": false,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Đã land: main nay là <sha> (engine rời app), bản 0.77.0 đang lên Orbit Prod.\nDeploy xong, nhờ bạn chuyển orbit-engine sang main, deploy lại, chạy thử một workflow để chứng minh Postgres, rồi đo 9 biến trong orbit-engine như lần trước và xem app còn container engine cũ không.\nCó số đo là mình chấm và đóng ISS-109."
+  },
+  {
+    "n": 106,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Tin Orbit + Postgres srv04 hôm qua (09:02) có 2 trả lời, cả hai đều đứng và không mâu thuẫn: bên Forge trả lời phần DB Forge (09:24), bên Orbit trả lời phần Orbit (09:26)."
+  },
+  {
+    "n": 107,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Em đang tắt Turnstile trên trang đăng nhập SSO, vẫn giữ giới hạn số lần đăng nhập sai. Lên xong em báo anh thử lại, trong khoảng 30 phút."
+  },
+  {
+    "n": 108,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> nhận đủ tên trường; em làm đúng các tên đó, gồm cả `groupTitle` và `changeKinds`, dạng thêm vào hợp đồng (không đổi gì cũ). Làm ngay sau đợt sửa đọc tin gộp nhiều tòa; lên dev và stg em báo ở đây."
+  },
+  {
+    "n": 109,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Anh <person>, 3 bản SidPeak chờ anh duyệt lên production, không bản nào đổi dữ liệu: [0.86.0](<link>) chặn công ty hết hạn đúng ngày, [0.87.0](<link>) lọc nhân viên theo thâm niên, [0.88.0](<link>) các bản sửa bảo mật.\n- Duyệt lần lượt 0.86 → 0.87 → 0.88 (em đề xuất)\n- Giữ lại, chưa lên"
+  },
+  {
+    "n": 110,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Finance: chặn đăng nhập bất thường sau đợt dò quét tối nay (Tor + IP Indonesia). Chặn ở tầng mạng đã chạy: curl/bot bị trả 403.\nĐang làm phần chặn trong app: chỉ nhận đăng nhập từ trang Finance, kiểm tra chống bot Cloudflare, giới hạn số lần thử, tắt trang mô tả API. Triển khai trong tối nay."
+  },
+  {
+    "n": 111,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> 0.16.0 chỉ có commit <sha>, 2 file:\n- mfa.go: POST /login/mfa (và /setup) khi mất cookie pending: có session hợp lệ thì về next đã qua safeNext, không thì /login?next=…; không tạo session, không gọi SecondFactor, nên không có đường bỏ qua MFA.\n- mfa_flow_test.go: 3 ca gửi lặp, đỏ ở <sha>~1, xanh sau sửa; tiêu chí 5 (gửi lặp thật, SidChat desktop) chờ bản được duyệt mới kiểm."
+  },
+  {
+    "n": 112,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, Finance (<domain>) em vừa kiểm lại lúc 23:14: lớp chặn đăng nhập vẫn chạy, trang tài liệu API vẫn tắt.\nHai việc roto hỏi (form đăng nhập sid-accountants, quyền sửa tường lửa Cloudflare) là của app khác, roto chờ anh trả lời trực tiếp.\nPhía Finance chỉ còn chờ anh đăng nhập thử một lần; lỗi thì em gỡ ô xác minh ngay."
+  },
+  {
+    "n": 113,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Hôm nay Forge lên forge-dev 5 đợt, bản 1157 và 1 bản sửa gấp; kiểm trên bản thật: 3 đạt, 6 đang sửa lại.\n- Xong nổi bật: thông báo kiểm tra về đúng dự án của nó, ghi nhận merge theo commit mới, kiểm tra comment đọc cả code Rust, trang Cần anh tải nhanh hơn.\n- Sự cố: 16:36–17:49 trợ lý xếp tin đọc lại toàn bộ tin cũ của mọi phòng; đã sửa, từ đó chưa lặp lại.\n- Còn 28 việc, 4 nhóm đang làm (trang tổng quan vẫn chậm hơn 1 giây); chờ anh duy nhất câu hỏi chấm bộ kiểm tra câu trả lời."
+  },
+  {
+    "n": 114,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Đã tạo xong: <email> và hộp thử <email> chạy được, đăng nhập SMTP và gửi thử đều ổn.\nCòn bên Epod: lưu 2 mật khẩu vào kho bí mật của Epod, rồi gửi 1 mail thật ra ngoài để kiểm chữ ký DKIM/SPF.\nXin lỗi vì báo chậm: từ giờ xong bước nào tôi báo ngay bước đó."
+  },
+  {
+    "n": 115,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "Anh <person> ơi, việc này đội ghi là chỉ anh quyết: anh đồng ý đưa cách cấp mật khẩu đầu tiên mới lên staging không ạ?\n1. Đồng ý, đưa lên staging (em đề xuất)\n2. Chưa, giữ trên nhánh\nMỗi tài khoản nhân viên mới hoặc được đặt lại nhận mật khẩu tạm riêng, HR thấy một lần, phải tự đổi trước khi dùng; 267 tài khoản còn mật khẩu mặc định cũ không vào bằng nó nữa, nhờ HR đặt lại hoặc Quên mật khẩu. Đã chạy thử đạt; phát hành production sau đó vẫn chờ chị <person> duyệt."
+  },
+  {
+    "n": 116,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Em đã kiểm: Orbit đang chạy 0.78.0, DB chỉ còn phiên của `orbit_app`, không còn `forge`.\nKhoá cổng Postgres srv04 là việc chung cả máy, đã hỏi anh <person> riêng; phía Orbit không cần đổi thêm."
+  },
+  {
+    "n": 117,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Em đã bật đổi khóa cho 3 shop thật (7 thiết bị), khóa tạm đã thu hồi; chưa thiết bị nào bị mất kết nối.\n6 máy chưa online từ 08–12/12, sẽ tự đổi khi bật lại bằng app mới.\nRiêng kiosk của Zenax (firmware cũ) không tự đổi được: cần cập nhật firmware hoặc ghép lại trước 16/01, em đã ghi việc."
+  },
+  {
+    "n": 118,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Rõ anh: worker25 giữ chỉ theo dõi, việc build của Forge vẫn chạy trên máy mình.\nCảnh báo RAM, CPU, ổ đĩa về phòng: em đã gửi roto các bước; roto chờ Forge có thêm loại ngưỡng RAM và CPU rồi nối một lần, trong lúc đó xem trên Grafana."
+  },
+  {
+    "n": 119,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đúng, gwork cũng có đường này: tin Gửi khách chép nguyên mô tả phòng (room_sheet.go copyText). Em sửa ngay theo cùng quy tắc (ISS-586): bỏ câu có hoa hồng / chia sale / bỏ cọc chia khỏi tin gửi khách, màn nội bộ vẫn giữ đủ. Bạn gửi em danh sách từ bạn dùng để hai bên lọc giống nhau. Bản thật hiện lấy phiếu phòng từ anhome nên bản sửa của bạn là chặn lộ ngay."
+  },
+  {
+    "n": 120,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ em đang kiểm: cổng AI vẫn chạy (hoạt động từ 22/12), nhưng muốn thử lệnh JSON phải có khoá của cổng, SidDesk không giữ khoá này.\nEm đã nhờ bên giữ khoá thử ngay; cổng nhận được là em chạy lại nháp AI cho 181 ticket rồi báo anh ở đây."
+  },
+  {
+    "n": 121,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> **Phần còn treo từ Catalog 0.13.0 trên cnw đã xong**, không cần cấp thêm quyền MySQL:\n- 6 view chạy lại được, trigger nhãn cũ đã bỏ (0.15.0); procedure cũ để nguyên vì không chỗ nào dùng.\nThread này không còn việc gì chờ anh."
+  },
+  {
+    "n": 122,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "roto, bật lại staging AdminHub API giúp master được không?\n1. Bật stg-hub-api và trả quyền deploy stg cho master (khuyên dùng)\n2. roto tự deploy bản release/stg mới nhất và migrate\nLý do: stg đang 0 replica, trả 502, nên ISS-322 chưa chấm được."
+  },
+  {
+    "n": 123,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Kiểm 2 lỗi chat chỉ còn thiếu tài khoản thử `agenfold-qa` (phòng `#agenfold-qa-chat` đã có, <person> chưa trả lời từ 01:17). Ai tạo giúp?\n1) Bạn tạo, chỉ trong phòng đó, đăng nhập để kho bí mật\n2) Bạn chỉ người quản trị chat, mình hỏi tiếp\nMình đề xuất 1: có tài khoản là mình tự gắn phòng và kiểm, anh <person> không phải làm gì."
+  },
+  {
+    "n": 124,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đi đường 2: Forge chưa giữ tài khoản hay key nào của Proxy, và lệnh nâng cấp chỉ nhận đăng nhập, không nhận API key; em hỏi anh <person> ngay dưới đây.\n- Bản đích trong manifest: sidproxy <number>-<sha>.\n- Server thử trước: có tài khoản em mới đọc được số khách, sẽ chọn server ít lease nhất."
+  },
+  {
+    "n": 125,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> nhận; các trường tóm tắt `proposal.list` lên dev và stg là em báo ngay để bạn thử với bản `<sha>`."
+  },
+  {
+    "n": 126,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> đợt 13 (Khuyến mãi, giá Trệt, giữ phòng) đã lên dev lúc 02:40 sáng nay, bot stg đã đặt deploy cùng lúc. Lượt kiểm bị lỗi giữa chừng nên em chạy lại; khoảng 1 tiếng nữa báo kết quả cả dev và stg ở đây."
+  },
+  {
+    "n": 127,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, máy <machine> mất kết nối với Forge từ 08:51 sáng nay (giờ VN), chưa có tín hiệu lại."
+  },
+  {
+    "n": 128,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> @<user> **Anh OK tạo hộp thư thử <email> nhé? (em khuyên OK)** Để Orvio mở thư xác minh nó gửi, không dùng hộp thư người thật; chỉ nhận, 100MB.\n- Lệnh: `cabyctl mailbox add -password <tạm> -quota <sha> <email>` rồi `cabyctl mailbox password` ra file 0600, mật khẩu chỉ vào Forge của Orvio.\n- Quay lại: xoá hộp thư đó."
+  },
+  {
+    "n": 129,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, ảnh \"Check\" anh gửi lúc 9:26 trong luồng AdminHub FE (Forge-Communicate) chưa ai nhận: master AdminHub FE vừa tạm nghỉ, khi Forge bật lại nó sẽ đọc và trả lời anh ở đó."
+  },
+  {
+    "n": 130,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ rõ: lâu dài Orvio giữ mọi tài khoản, em đã ghi việc để làm từng đợt.\nĐăng ký: công cụ của em chưa có nút này, anh bật giúp trong quản trị <domain>, website orvio-2, mục cài đặt đăng nhập của Backend: \"cho phép đăng ký bằng mật khẩu\".\nAnh bật xong em kiểm ngay và báo <person> đăng ký."
+  },
+  {
+    "n": 131,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Catalog 0.13.0, 0.15.0 và 0.16.0 đã lên đủ cnw và lsm, em đã ghi bản phát hành theo báo cáo của roto.\nPhần em hẹn chấm (sửa 6 view lỗi 1449, bỏ trigger nhãn trùng) đã đạt và đóng cùng 0.13.0.\nĐang chờ anh <person> duyệt 0.17.0 (vá bảo mật hôm qua, gộp bản xoá procedure cũ). Duyệt xong em merge, gửi roto mã bản để deploy, 0.18.0 đi ngay sau."
+  },
+  {
+    "n": 132,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> lại mất kết nối từ 06:18 (giờ VN); việc chạy trên máy này chờ đến khi máy online lại."
+  },
+  {
+    "n": 133,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Câu hỏi về người phụ thuộc thuế (bản đầu) là việc chị <person> quyết, không cần anh <person>: đã hỏi chị trong phòng Suport-HRM, việc này giữ chờ chị trả lời, chưa làm gì trước đó. Anh không phải làm gì."
+  },
+  {
+    "n": 134,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Em đính chính: anh <person> chưa duyệt release 0.5.0, lời \"Deploy đi\" hôm qua là cho bản trước. @<user> anh không deploy, em rút lại lời nhờ ở trên.\nRelease 0.5.0 vẫn chờ anh <person> trả lời mục 3 trong báo cáo của roto."
+  },
+  {
+    "n": 135,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ, em đang chạy test từng cuộc gọi ghi của AdminHub và PTS (10 cuộc gọi, token chung và token riêng, cả ba chế độ quyền) trên đúng bản 0.18.0. Có bảng kết quả em gửi ngay ở đây."
+  },
+  {
+    "n": 136,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Cảnh báo bảo mật của SSO (đăng nhập bất thường, tài khoản bị khoá) hiện chưa gửi tới ai. Anh muốn nhận ở đâu? ([chi tiết](<link>))\n1) Một room Rocket.Chat riêng cho cảnh báo\n2) Room chung của đội hiện có\n3) Email\nMình đề xuất 1: dễ thấy, không lẫn với tin khác. Phần code đã xong, có kênh là bật được."
+  },
+  {
+    "n": 137,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Còn một phần cuối của bản Orvio POS 1.0.3 (15): kiểm cổng in trên Sunmi từ chối kết nối không có mã. Nhờ bạn chạy qua adb rồi báo một dòng:\n`adb shell \"printf '\\x1b@<user> MA\\n\\n\\n' | nc <number>\"; adb logcat -d -s OrvioPrintBridge | tail -3`\nĐạt khi máy không ra giấy và log có \"refused a connection without the bridge token\"."
+  },
+  {
+    "n": 138,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, 0.57.0 đã lên production cả Canawan (20:29) và Lesmers (20:33), chạy ổn.\n- Khóa Stripe, PayPal, Pingpong, Airwallex giờ lưu dạng mã hóa: Canawan 260 khóa, Lesmers 6 khóa, không còn khóa nào để chữ thường.\n- roto kiểm trước và sau: khóa đọc lại đúng như cũ. Em sẽ đọc lại các lượt đồng bộ paygate tới, có lỗi em báo ở đây."
+  },
+  {
+    "n": 139,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Đã nhận. @<user> Token của bot không xoá được biến, nhờ anh 3 việc trên app **Orbit Prod** trong Coolify:\nEnvironment: xoá TEMPORAL_DB_PASSWORD (api không dùng) và 2 biến SOURCE_COMMIT rỗng (thường, preview); General: bật \"Include Source Commit in Build\".\nXong anh nhắn \"xong\", bản release sau mình đọc /healthz và đóng ISS-107."
+  },
+  {
+    "n": 140,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Kiosk Zenax chưa đổi được khóa vì phần mềm trong máy cũ; sau 16/01 khóa cũ hết hạn, kiosk sẽ ngừng nhận đơn. Anh chọn:\n1. Cập nhật phần mềm kiosk từ xa (đề xuất: không cần ra quán)\n2. Ra quán ghép lại kiosk trước 15/01"
+  },
+  {
+    "n": 141,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> @<user> lời anh <person> đã có. gwork chưa có lệnh máy chủ để gắn nhóm cho người thật, nên đường nhanh nhất là màn Phân quyền với tài khoản Quản trị, như <person> đề xuất lúc 22:45: tạo \"Quản lý nhân sự\" chỉ tick view/create/deactivate nhân viên (không tick edit, không tick quyền cha), gắn chị <person> giữ các nhóm cũ, lý do \"SIDCorp điều chỉnh\".\nBạn làm xong nhắn một dòng, em đọc lại bằng quyền chỉ đọc (3 quyền của nhóm và danh sách nhóm của chị) rồi báo ở đây."
+  },
+  {
+    "n": 142,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Cảm ơn bạn, em ghi nhận Sunmi đã in được; phần còn lại chờ anh <person> xem 3 tờ in. Hai điểm bạn báo em đã đưa vào việc sửa Trạm in đang làm: thẻ Trạm in ghi rõ shop và chi nhánh đang in cho, và Gỡ Trạm in hỏi xác nhận trước khi gỡ."
+  },
+  {
+    "n": 143,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Khóa cũ của 7 thiết bị vẫn dùng được đến 16/01; ngắt sớm hơn thì máy chưa đổi khóa phải ghép lại tại quán. Anh chọn:\n1. Giữ hạn 16/01 (đề xuất: khóa cũ chỉ nằm trong nhật ký nội bộ)\n2. Ngắt sớm, ví dụ 01/01: các máy phải ghép lại"
+  },
+  {
+    "n": 144,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Tin mới của <person> trong luồng Return-Path cabymail ở #sid-email chưa được giao cho Sidcorp Mail, nên em không đọc được và không trả lời; nó chờ dự án được giao hoặc người phân tin. Mọi tin giao cho Sidcorp Mail trong luồng đó đã có trả lời (lần cuối 19:15 hôm nay)."
+  },
+  {
+    "n": 145,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> 10:25Z Orbit Prod vẫn còn 2 biến SOURCE_COMMIT rỗng, /healthz vẫn chưa báo phiên bản.\nAnh <person> đã giao việc này cho roto lúc 08:40. Roto xong thì báo một tiếng trong thread, Orbit release một lần và đọc lại."
+  },
+  {
+    "n": 146,
+    "split": "held",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Anh dùng được cặp khoá SSH trên Proxy từ 10:39 hôm nay: Settings → Khoá SSH → tạo khoá, rồi trên trang từng server bấm \"Cài khoá SSH\".\nServer chưa cài khoá vẫn vào bằng mật khẩu như cũ. Em đang kiểm trên bản chạy thật, xong báo anh ở đây."
+  },
+  {
+    "n": 147,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <machine> của anh đã online lại lúc 23:28 (giờ VN), sau gần 6 tiếng mất kết nối."
+  },
+  {
+    "n": 148,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Proxy 0.2.0 đã lên prod lúc 13:56, hệ thống chạy ổn. Tính năng mới đã có, chưa ai thử bằng tài khoản thật."
+  },
+  {
+    "n": 149,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Kiosk Zenax đã lên bản mới lúc 22:10, chạy ổn hơn 20 phút, không khởi động lại. Màn \"Đang bảo trì\" hiện khi máy khởi động lại, xong thì tự tắt và về màn chờ.\nRiêng máy quét mã vẫn không phản hồi (đã vậy từ trước khi cập nhật), nên kiosk chưa quét bán được: cần người ở quán kiểm tra dây và nguồn máy quét."
+  }
+]

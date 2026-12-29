@@ -12,7 +12,7 @@ import {
 import { median } from './reply-burst.js';
 import { outcomeNotFirst, teases } from './reply-lead.js';
 import { decisionsIn } from './reply-patterns.js';
-import { choiceIn, flowIn } from './reply-pictured.js';
+import { choiceIn, flowIn, screenIn } from './reply-pictured.js';
 
 export { REPLY_MAX_LINES, ROOM_REPLY_SHAPE };
 
@@ -132,9 +132,6 @@ function replyShapeShown(lines: readonly string[], several: boolean): boolean {
   );
 }
 
-// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const PICTURED = { screen: /(?<![\p{L}\p{N}_])(?:button|field|icon|tab|menu|dropdown|checkbox|screen|top\s+(?:left|right)|bottom\s+(?:left|right)|(?:left|right)\s+of|marked|nút|màn\s+hình|biểu\s+tượng|góc\s+(?:trên|dưới)|ô\s+(?:nhập|tìm|chọn)|đánh\s+dấu)(?![\p{L}\p{N}_])/iu }; // i18n-allow: the Vietnamese words of a screen
-
 export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 
 function pictureFindingsIn(
@@ -144,7 +141,7 @@ function pictureFindingsIn(
 ): ShapeFinding[] {
   const said = wordsOnly(text);
   const found: ShapeFinding[] = [];
-  if (!asks && PICTURED.screen.test(said) && !pictures.includes('marked_screenshot')) {
+  if (!asks && screenIn(said) && !pictures.includes('marked_screenshot')) {
     found.push({
       rule: 'ROOM_REPLY_SCREEN_NO_PICTURE',
       problem:
