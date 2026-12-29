@@ -95,7 +95,6 @@ describe('the unasked-wait line gives only asks Forge takes, on each gate profil
           questions: [],
           people: [],
           now: new Date(now.getTime() + 3 * 3_600_000),
-          postedAsks: new Set([MESSAGE]),
         }),
       ).toBeNull();
     },

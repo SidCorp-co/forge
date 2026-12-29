@@ -1,8 +1,7 @@
 import { recordAction } from '@forge/contracts/record-events';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
-import { supportActions } from '../db/schema-support.js';
 import { citedChatIds } from '../lib/chat-ids.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
@@ -55,6 +54,12 @@ export function waitingOnWho(text: string, people: readonly string[]): string {
   );
 }
 
+const hoursSince = (at: Date, now: Date) => Math.floor((now.getTime() - at.getTime()) / 3_600_000);
+
+/** A decision citing a chat message id names the ask, whichever seat sent it, a DM included (c34, c127); a word is no id. */
+const citesAnAsk = (words: string) =>
+  citedChatIds(words).some((id) => /\d/.test(id) || (/[a-z]/.test(id) && /[A-Z]/.test(id)));
+
 const wordsOf = (d: Pick<ReasonedDecision, 'decision' | 'why' | 'condition'>) =>
   `${d.decision ?? ''} ${d.why} ${d.condition ?? ''}`;
 
@@ -63,12 +68,12 @@ export function unaskedWaitOf(input: {
   questions: readonly PersonQuestion[];
   people: readonly string[];
   now: Date;
-  /** The chat message ids the record holds as a master's posts: a decision citing one names the ask (c34). */
-  postedAsks?: ReadonlySet<string>;
+  /** When the row entered its status: the hours it reports are read from here, the stage from the decision. */
+  statusSince?: Date;
 }): { who: string; hours: number; stage: 'master' | 'owner' } | null {
   const { latest, questions, people, now } = input;
-  if (citedChatIds(wordsOf(latest)).some((id) => input.postedAsks?.has(id))) return null;
   const words = wordsOf(latest);
+  if (citesAnAsk(words)) return null;
   if (
     !namesWhatItWaitsOn({ condition: null, decision: latest.decision, why: words.trim() }, people)
   ) {
@@ -78,9 +83,9 @@ export function unaskedWaitOf(input: {
     (q) => q.status === 'open' || (q.status === 'answered' && q.createdAt >= latest.at),
   );
   if (delivered) return null;
-  const hours = Math.floor((now.getTime() - latest.at.getTime()) / 3_600_000);
-  const stage = unaskedStageOf(hours);
-  return stage ? { who: waitingOnWho(words, people), hours, stage } : null;
+  const stage = unaskedStageOf(hoursSince(latest.at, now));
+  if (!stage) return null;
+  return { who: waitingOnWho(words, people), hours: hoursSince(input.statusSince ?? latest.at, now), stage };
 }
 
 export async function unaskedPersonWaitsOf(
@@ -92,7 +97,10 @@ export async function unaskedPersonWaitsOf(
     sql`, `,
   );
   const rows = (await db.execute(sql`
-    SELECT i.id::text AS id, i.project_id::text AS project_id, i.iss_seq, i.status
+    SELECT i.id::text AS id, i.project_id::text AS project_id, i.iss_seq, i.status,
+           coalesce((SELECT max(kt.created_at) FROM kernel_transitions kt
+                      WHERE kt.entity = 'issue' AND kt.entity_id = i.id AND kt.to_status = i.status),
+                    i.created_at) AS status_since
       FROM issues i
       JOIN projects p ON p.id = i.project_id AND p.archived_at IS NULL
      WHERE ${projectId === null ? sql`true` : sql`i.project_id = ${projectId}::uuid`}
@@ -101,7 +109,13 @@ export async function unaskedPersonWaitsOf(
        AND EXISTS (SELECT 1 FROM activity_log a
                     WHERE a.issue_id = i.id AND a.action = ${recordAction('decision')})
        AND NOT ${blockedByUnsettledSql({ issueId: sql`i.id`, projectId: sql`i.project_id` })}
-  `)) as unknown as Array<{ id: string; project_id: string; iss_seq: number; status: string }>;
+  `)) as unknown as Array<{
+    id: string;
+    project_id: string;
+    iss_seq: number;
+    status: string;
+    status_since: string;
+  }>;
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
   const latest = new Map<string, ReasonedDecision>();
@@ -121,22 +135,6 @@ export async function unaskedPersonWaitsOf(
         sql`${agentQuestions.blockerKind} = 'human'`,
       ),
     );
-  const cited = [...new Set([...latest.values()].flatMap((d) => citedChatIds(wordsOf(d))))];
-  const postedAsks = new Set(
-    cited.length === 0
-      ? []
-      : (
-          await db
-            .select({ id: supportActions.externalId })
-            .from(supportActions)
-            .where(
-              and(
-                eq(supportActions.tool, 'master_post'),
-                inArray(supportActions.externalId, cited),
-              ),
-            )
-        ).flatMap((p) => (p.id ? [p.id] : [])),
-  );
   const people = new Map<string, string[]>();
   const prefixes = new Map<string, string | null>();
   const out: UnaskedWait[] = [];
@@ -152,7 +150,7 @@ export async function unaskedPersonWaitsOf(
       questions: asked.filter((q) => q.issueId === r.id),
       people: people.get(r.project_id) ?? [],
       now,
-      postedAsks,
+      statusSince: new Date(r.status_since),
     });
     if (!alarm) continue;
     out.push({

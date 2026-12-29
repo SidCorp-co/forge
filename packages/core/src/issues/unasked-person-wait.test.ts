@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/issues/unasked-person-wait.ts
 import { describe, expect, it } from 'vitest';
+import { namesGoneBy } from './call-names.js';
 import { unaskedStageOf, unaskedWaitOf } from './unasked-person-wait.js';
 
 const now = new Date('2026-12-24T12:00:00Z');
@@ -88,30 +89,49 @@ describe('a hold whose decision names the chat ask is not unasked (ISS-2282 c34)
     'held for the owner to approve the deploy; asked him in his thread at 11:35Z, message Hq3kd8Zr2mPwYx7aB',
   );
 
-  it('is quiet at 2 and 12 hours once the cited message is a master post on record', () => {
+  it('is quiet at 2 and 12 hours once it cites the ask by its message id', () => {
+    expect(unaskedWaitOf({ latest: held, questions: [], people: [], now })).toBeNull();
+  });
+
+  it('still alarms where the hold cites no message id', () => {
     expect(
-      unaskedWaitOf({
-        latest: held,
-        questions: [],
-        people: [],
-        now,
-        postedAsks: new Set(['Hq3kd8Zr2mPwYx7aB']),
-      }),
+      unaskedWaitOf({ latest: decision(hoursAgo(13)), questions: [], people: [], now }),
+    ).toMatchObject({ stage: 'owner' });
+  });
+});
+
+// ISS-2283 c127 (FB-1787): sid-sso ISS-41 was held for the owner, asked by the orchestrator's DM, and the
+// decision cited that message in the shape the brief prescribes; the rule counted only Forge's own posts,
+// and its line read "2 h at on_hold" from the decision for a row parked since 2026-12-27T14:56Z.
+describe('an ask another seat sent, cited by its message id, takes the row off the rule (ISS-2283 c127)', () => {
+  const people = namesGoneBy({ name: 'Lê Đức Chương', email: 'chuongld@sidcorp.co' }); // i18n-allow: a Vietnamese display name with accents
+  const parkedAt = new Date('2026-12-27T14:56:00Z');
+  const decidedAt = new Date('2026-12-29T18:06:32Z');
+  const seen = new Date('2026-12-29T20:12:38Z');
+  const iss41 = {
+    at: decidedAt,
+    decision: 'hold until anh Chương (chuongld) answers…', // i18n-allow: sid-sso ISS-41's decision, verbatim
+    why: 'asked in chat by message MQvQGpzDHPsfKy6RL (roto, DM room 6b1e0fde334c5b59ceb7a94d, 2026-12-28T03:11:01Z)…',
+    condition: null,
+  };
+
+  it('is quiet for ISS-41: the cited DM is the ask, though no Forge post holds it', () => {
+    expect(
+      unaskedWaitOf({ latest: iss41, questions: [], people, now: seen, statusSince: parkedAt }),
     ).toBeNull();
   });
 
-  it('still alarms where the cited message is no post on record, or the hold names no ask', () => {
+  it('lists the same hold citing no ask, its hours read from when it entered on_hold', () => {
+    const unasked = { ...iss41, why: 'no answer yet' };
     expect(
-      unaskedWaitOf({ latest: held, questions: [], people: [], now, postedAsks: new Set() }),
-    ).toMatchObject({ stage: 'owner' });
+      unaskedWaitOf({ latest: unasked, questions: [], people, now: seen, statusSince: parkedAt }),
+    ).toMatchObject({ stage: 'master', hours: 53 });
+  });
+
+  it('is not quieted by a seventeen-letter word that is no message id', () => {
+    const word = { ...iss41, why: 'the telecommunication team owes nothing; no answer yet' };
     expect(
-      unaskedWaitOf({
-        latest: decision(hoursAgo(13)),
-        questions: [],
-        people: [],
-        now,
-        postedAsks: new Set(['Hq3kd8Zr2mPwYx7aB']),
-      }),
-    ).toMatchObject({ stage: 'owner' });
+      unaskedWaitOf({ latest: word, questions: [], people, now: seen, statusSince: parkedAt }),
+    ).toMatchObject({ stage: 'master' });
   });
 });
