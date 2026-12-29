@@ -116,6 +116,7 @@ import {
   createReleaseBatch,
   heldFromUnattendedCut,
   loadReleaseRoster,
+  offerOwedReleaseRosters,
   owedReleaseNotes,
   provideReleaseBatchPorts,
   readEndedRunHolds,
@@ -450,6 +451,7 @@ export function provideExecutionPorts(): void {
     releasesNamed,
     releaseActsOwed,
     releaseActsHeld,
+    offerReleaseRosters: offerOwedReleaseRosters,
     masterStandingsOwed,
     answersSince: async (projectId, after) =>
       (await answeredOnIssuesSince(projectId, after)).map((a) => ({

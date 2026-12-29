@@ -361,6 +361,8 @@ export interface MastersPorts {
   releaseNamer(projectId: string): Promise<ReleaseNamer>;
   releaseMergesOwed(projectId: string): Promise<ReleaseMergeOwed[]>;
   releaseActsOwed(projectId: string): Promise<ReleaseActOwed[]>;
+  /** Offers the releases in play and those owing a live verdict to the rest of this read, so the release acts and live checks read their facts over one roster (ISS-2304). */
+  offerReleaseRosters?(projectId: string): Promise<void>;
   releaseActsHeld?(projectId: string): Promise<ReleaseActHeld[]>;
   masterStandingsOwed(projectId: string): Promise<{
     acts: StandingActOwed[];

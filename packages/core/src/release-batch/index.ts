@@ -109,6 +109,7 @@ export {
   latestLiveReleases,
   listReleases,
   listReleasesInPlay,
+  offerOwedReleaseRosters,
   type ShippedForJudging,
   shippedForJudging,
 } from './release-list-read.js';

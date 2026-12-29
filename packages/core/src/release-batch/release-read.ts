@@ -188,6 +188,22 @@ export async function productionOf(
   };
 }
 
+/** The issues a release read weighs and the runs whose cutters it names. */
+export interface ReleaseRoster {
+  issueIds: readonly string[];
+  runIds: readonly string[];
+}
+
+export function rosterOfParts(
+  parts: readonly Part[],
+  attemptRunIds: readonly string[] = [],
+): ReleaseRoster {
+  return {
+    issueIds: parts.flatMap((p) => p.issueIds),
+    runIds: [...new Set([...parts.flatMap((p) => (p.runId ? [p.runId] : [])), ...attemptRunIds])],
+  };
+}
+
 export async function sharedFor(
   projectId: string,
   parts: readonly Part[],
@@ -197,6 +213,8 @@ export async function sharedFor(
   attemptRunIds: readonly string[] = [],
   /** Whether to read what a project's own release page says beyond the cheap facts: the head a draft's cut would carry and the promotions merged (ISS-1645, ISS-1731); the cross-project reads skip it. */
   withHeld = false,
+  /** The issues and runs whose facts are read, where reads of other parts weigh more than these: the same ids, so each fact is one statement (ISS-2304). */
+  roster: ReleaseRoster = rosterOfParts(parts, attemptRunIds),
 ): Promise<Shared> {
   const [
     facts,
@@ -211,19 +229,12 @@ export async function sharedFor(
     sites,
     held,
   ] = await Promise.all([
-    loadReleaseFacts(
-      projectId,
-      parts.flatMap((p) => p.issueIds),
-      [...new Set([...parts.flatMap((p) => (p.runId ? [p.runId] : [])), ...attemptRunIds])],
-    ),
+    loadReleaseFacts(projectId, roster.issueIds, roster.runIds),
     releaseDecidersOf(projectId),
     holderNames('project.admin', projectId),
     readContentLanguage(projectId),
     resolveReleaseChannels(projectId),
-    readChangeRequestLinks(
-      projectId,
-      parts.flatMap((p) => p.issueIds),
-    ),
+    readChangeRequestLinks(projectId, roster.issueIds),
     changeRequestStates(parts.flatMap((p) => (p.mergeSteps ?? []).map((s) => s.pullRequestId))),
     readProjectDocument(projectId),
     deploysFromOf(projectId),

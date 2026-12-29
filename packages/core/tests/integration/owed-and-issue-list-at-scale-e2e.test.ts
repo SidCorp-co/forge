@@ -270,6 +270,25 @@ describe('the board list and the owed read at forge-dev size', () => {
     ).toHaveLength(1);
   }, 600_000);
 
+  it('reads the release facts over one roster, the release acts and the live checks sharing it (ISS-2304 r16)', async () => {
+    const m = await measured(`/api/projects/${projectId}/masters/owed`);
+    expect(m.status, m.text.slice(0, 600)).toBe(200);
+    // each roster issue's row, criteria and change requests: one statement each, where the release
+    // acts' releases in play and the live checks' shipped releases each sent their own
+    const facts = m.sent.filter(
+      (t) =>
+        t.includes('"merged_paths" from "issues"') ||
+        t.includes('"requirement_criterion_id" from "issue_criteria"') ||
+        t.includes(
+          'select "repo_pull_requests"."project_id", "repo_pull_request_issues"."issue_id"',
+        ),
+    );
+    expect(
+      facts.length,
+      `the roster facts were read once for each part that weighs releases:\n${facts.map((t) => t.replace(/\s+/g, ' ').slice(0, 400)).join('\n')}\n${m.timing}`,
+    ).toBe(3);
+  }, 600_000);
+
   it('sends no further statement once its caller drops it, whichever part asks', async () => {
     const client = (db as unknown as { $client: { unsafe: Unsafe } }).$client;
     const unsafe = client.unsafe;
