@@ -13,7 +13,7 @@ import {
   writableConversation,
 } from '../conversations/index.js';
 import { getStorage } from '../integrations/index.js';
-import { contentDisposition } from '../lib/attachment-headers.js';
+import { contentDisposition, sendBytes } from '../lib/attachment-headers.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { idParamSchema, notFound } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
@@ -86,13 +86,11 @@ conversationAttachmentRoutes.get(
     const att = await loadConversationAttachment(id, attachmentId);
     if (!att) throw notFound(`no attachment ${attachmentId} on conversation ${id}`);
     const bytes = await getStorage().get(att.path);
-    return c.body(new Uint8Array(bytes), 200, {
-      'content-type': att.mime,
-      'content-length': String(bytes.byteLength),
-      'x-content-type-options': 'nosniff',
-      'content-disposition': contentDisposition('inline', att.name),
-      'cache-control': 'private, no-store',
-    });
+    c.header('Content-Type', att.mime);
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Content-Disposition', contentDisposition('inline', att.name));
+    c.header('Cache-Control', 'private, no-store');
+    return sendBytes(c, bytes);
   },
 );
 

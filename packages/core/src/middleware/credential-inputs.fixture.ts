@@ -115,14 +115,15 @@ const ROW_KEYS = 'an id, key, number or slug naming a row, checked under the cal
 
 /** Every input no credential arrives in, grouped by why. */
 export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
-  'a header no credential rides in: media types, sizes, a cache validator, the proxy’s view, a trace id, where a provider’s answer redirects': words`
+  'a header no credential rides in: media types, sizes, a cache validator or directive, the proxy’s view, a trace id, where a provider’s answer redirects': words`
     header:accept header:accept-encoding header:cf-connecting-ip header:cf-ray header:content-encoding
     header:content-length header:content-type header:host header:if-none-match header:link
     header:location header:mcp-protocol-version header:origin header:range
     header:ratelimit-name header:ratelimit-reset header:referer header:retry-after
     header:sec-fetch-dest header:user-agent header:x-forwarded-for
     header:x-forwarded-host header:x-forwarded-proto header:x-next-page header:x-real-ip
-    header:x-request-id header:etag header:x-ratelimit-remaining header:x-ratelimit-reset`,
+    header:x-request-id header:etag header:x-ratelimit-remaining header:x-ratelimit-reset
+    header:cache-control`,
   'the doors a taught text names and the snapshot a person or agent activates, checked against the door catalog and the tier’s own rows; never a credential (ISS-2026)': words`
     field:json:doors field:param:snapshotId`,
   'the room incident an agent records the owner’s word on, his words, and the days a replay reads, never a credential (ISS-2046)': words`

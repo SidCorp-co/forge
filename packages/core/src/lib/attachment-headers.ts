@@ -76,8 +76,18 @@ export function byteRange(
   return { start, end };
 }
 
-/** A stored file's bytes, as 206 with the asked span when the request carries a byte range. */
+export function storedFileCacheControl(set: string | null): string {
+  const directives = (set ?? '')
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean);
+  if (!directives.some((d) => d.toLowerCase() === 'no-transform')) directives.push('no-transform');
+  return directives.join(', ');
+}
+
+/** A stored file's bytes, 206 for a byte range, no-transform so a proxy keeps them (ISS-2358). */
 export function sendBytes(c: Context, bytes: Uint8Array): Response {
+  c.header('Cache-Control', storedFileCacheControl(c.res.headers.get('cache-control')));
   c.header('Accept-Ranges', 'bytes');
   const range = byteRange(c.req.header('range'), bytes.length);
   if (range === 'unsatisfiable') {

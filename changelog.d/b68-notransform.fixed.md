@@ -1,0 +1,1 @@
+**A stored HTML file, a mockup first, now downloads exactly as it was saved.** Every stored-file answer says no-transform, so the proxy in front of Forge no longer hides its email addresses or adds scripts.
