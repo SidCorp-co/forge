@@ -1,1 +1,0 @@
-**The requirement standings read only the facts their answer uses.** No issue start times, close times only where a check or a built revision reads them, and changed traces only for issues a re-plan can open on (ISS-2304).

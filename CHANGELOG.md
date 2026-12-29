@@ -9,6 +9,17 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1183] - 2026-12-29
+
+Master holds name their person, stored HTML stays as saved, owed reads stop waiting
+
+### Fixed
+
+- **Stored HTML files and mockups now download exactly as saved.** They are sent as plain text, so the network edge no longer hides their email addresses or adds scripts, which no-transform alone did not stop.
+- **A hold naming a person by chat handle, or citing another seat's chat ask, no longer reads as unasked or naming nobody.** The unasked line counts hours from status entry; the direct-mode guide says what a run's end means.
+- **The requirement standings read only the facts their answer uses.** No issue start times, close times only where a check or a built revision reads them, and changed traces only for issues a re-plan can open on (ISS-2304).
+- **A master's owed read no longer waits on a recompose after a write.** It answers the last composition, with its time, while one recompose runs; a room line or post since then still waits for the fresh one (ISS-2304).
+
 ## [0.4.0-dev.1182] - 2026-12-29
 
 Releases, renamed projects and room posts hold up better, and run secrets stay masked

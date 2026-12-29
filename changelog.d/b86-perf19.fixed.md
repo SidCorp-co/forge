@@ -1,1 +1,0 @@
-**A master's owed read no longer waits on a recompose after a write.** It answers the last composition, with its time, while one recompose runs; a room line or post since then still waits for the fresh one (ISS-2304).

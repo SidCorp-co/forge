@@ -1,1 +1,0 @@
-**A hold naming a person by chat handle, or citing another seat's chat ask, no longer reads as unasked or naming nobody.** The unasked line counts hours from status entry; the direct-mode guide says what a run's end means.
