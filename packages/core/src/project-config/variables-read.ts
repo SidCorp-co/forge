@@ -1,4 +1,4 @@
-import { ENV_MANAGE } from '@forge/contracts/variables';
+import { ENV_MANAGE, type VariableEventView } from '@forge/contracts/variables';
 import { db } from '../db/client.js';
 import { fingerprintSecret } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
@@ -13,7 +13,7 @@ import {
   RUN_DOOR,
   requireVault,
 } from './variables-service.js';
-import { healFingerprint, insertEvents, UNRECORDED } from './variables-store.js';
+import { healFingerprint, insertEvents, listEvents, UNRECORDED } from './variables-store.js';
 
 async function readValueFor(
   projectId: string,
@@ -81,3 +81,27 @@ export const revealVariable = (projectId: string, userId: string, id: string, fr
 
 export const copyVariable = (projectId: string, userId: string, id: string, from: string) =>
   readValueFor(projectId, userId, id, 'copied', from);
+
+/** `GET /api/projects/:id/variables/events`: the audit, newest first, with no value in it (BC-2). */
+export async function readVariableEvents(
+  projectId: string,
+  userId: string,
+): Promise<{ events: VariableEventView[] }> {
+  await requireDeclaredOn(projectId, userId, 'project.read', 'reading the variables audit');
+  const rows = await listEvents(projectId, 200);
+  return {
+    events: rows.map((e) => ({
+      id: e.id,
+      act: e.act,
+      key: e.key,
+      environment: e.environment,
+      actor: e.actorId,
+      credential: e.actorTokenId,
+      agency: e.agency === 'human' || e.agency === 'agent' ? e.agency : null,
+      oldFingerprint: e.oldFingerprint,
+      newFingerprint: e.newFingerprint,
+      detail: e.detail,
+      at: e.at.toISOString(),
+    })),
+  };
+}

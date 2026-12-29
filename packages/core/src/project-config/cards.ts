@@ -214,7 +214,8 @@ export const PROJECT_CONFIG_REST_CARDS = {
     scenarios: ['a forge-ops deploy that ran before the variable reached its env file: FB-758'],
   },
   'POST /api/projects/:id/variables/proposals/:proposal/decision': {
-    purpose: 'Approves or rejects an agent’s proposed plain variable change, as a holder of env.manage.',
+    purpose:
+      'Approves or rejects an agent’s proposed plain variable change, as a holder of env.manage.',
     situations: [
       {
         when: 'a plain variable change an agent proposed waits on you',

@@ -123,9 +123,14 @@ beforeAll(async () => {
   await make('LLM_KEY', 'live');
   await make('SHARED_KEY', null);
   await make('STAGING_ONLY', 'staging', false);
-  const named = await api(adminToken, 'PUT', `/api/projects/${wired}/variables/secrets/prod/sender-password`, {
-    value: NAMED_SECRET,
-  });
+  const named = await api(
+    adminToken,
+    'PUT',
+    `/api/projects/${wired}/variables/secrets/prod/sender-password`,
+    {
+      value: NAMED_SECRET,
+    },
+  );
   if (named.status >= 300) throw new Error(`seeding ${NAMED_REF}: ${JSON.stringify(named.body)}`);
 }, 120_000);
 

@@ -10,11 +10,11 @@ vi.hoisted(() => {
 });
 
 import { mintPat } from '../../src/credentials/pat.js';
+import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { db } from '../../src/db/client.js';
 import { projectVariableProposals } from '../../src/db/schema-project-variables.js';
-import { logger } from '../../src/lib/logger.js';
-import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
+import { logger } from '../../src/lib/logger.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -165,7 +165,11 @@ describe('a credential holding env.manage writes a sensitive value directly (c1)
     const created = await add(world.agent, planted);
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(created.body).not.toHaveProperty('approveUrl');
-    expect(created.body).toMatchObject({ key: planted.key, environment: 'production', value: null });
+    expect(created.body).toMatchObject({
+      key: planted.key,
+      environment: 'production',
+      value: null,
+    });
     expect(await proposalsOf()).toHaveLength(0);
   });
 
@@ -221,7 +225,9 @@ describe('a credential holding the right reads it directly, and the log is the a
     const created = await add(world.agent, { ...planted, issue: issue.key });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(JSON.stringify(created.body)).not.toContain(planted.value);
-    const thread = JSON.stringify(await ok(api(world.owner, 'GET', `/api/issues/${issue.id}/comments`)));
+    const thread = JSON.stringify(
+      await ok(api(world.owner, 'GET', `/api/issues/${issue.id}/comments`)),
+    );
     expect(thread).toContain(`Variable ${planted.key} added on environment production`);
     expect(thread).not.toContain(planted.value);
   });

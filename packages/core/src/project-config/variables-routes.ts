@@ -28,13 +28,12 @@ import {
   proposeVariable,
   readVariableProposals,
 } from './variables-proposals.js';
-import { copyVariable, revealVariable } from './variables-read.js';
+import { copyVariable, readVariableEvents, revealVariable } from './variables-read.js';
 import { deliverRunVariables } from './variables-run-door.js';
 import { variableSecretRoutes } from './variables-secret-routes.js';
 import {
   changeVariable,
   createVariable,
-  readVariableEvents,
   readVariables,
   removeVariable,
 } from './variables-service.js';

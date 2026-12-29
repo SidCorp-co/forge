@@ -9,7 +9,6 @@ import {
   ENV_MANAGE,
   MASKED_VARIABLE_TYPES,
   type UpdateVariableRequest,
-  type VariableEventView,
   type VariableRefusalCode,
   type VariableType,
   type VariableView,
@@ -45,7 +44,6 @@ import {
   insertEvents,
   insertVariable,
   listAllValues,
-  listEvents,
   listProposals,
   namedSecretRefOf,
   putValue,
@@ -492,28 +490,4 @@ export async function removeVariable(
     await noteOnIssue(tx, caller, issueId, 'deleted', held, held.fingerprint);
   });
   return { deleted: id };
-}
-
-/** `GET /api/projects/:id/variables/events`: the audit, newest first, with no value in it (BC-2). */
-export async function readVariableEvents(
-  projectId: string,
-  userId: string,
-): Promise<{ events: VariableEventView[] }> {
-  await requireDeclaredOn(projectId, userId, 'project.read', 'reading the variables audit');
-  const rows = await listEvents(projectId, 200);
-  return {
-    events: rows.map((e) => ({
-      id: e.id,
-      act: e.act,
-      key: e.key,
-      environment: e.environment,
-      actor: e.actorId,
-      credential: e.actorTokenId,
-      agency: e.agency === 'human' || e.agency === 'agent' ? e.agency : null,
-      oldFingerprint: e.oldFingerprint,
-      newFingerprint: e.newFingerprint,
-      detail: e.detail,
-      at: e.at.toISOString(),
-    })),
-  };
 }

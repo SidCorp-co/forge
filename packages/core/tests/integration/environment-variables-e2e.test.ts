@@ -360,10 +360,15 @@ describe('an agent proposes a plain change and a holder of env.manage decides (B
     );
     expect(JSON.stringify(listed)).not.toContain('stg-bucket');
 
-    const byMember = await api(world.member, 'POST', `${base()}/proposals/${proposal.id}/decision`, {
-      decision: 'approve',
-      reason: 'no env.manage',
-    });
+    const byMember = await api(
+      world.member,
+      'POST',
+      `${base()}/proposals/${proposal.id}/decision`,
+      {
+        decision: 'approve',
+        reason: 'no env.manage',
+      },
+    );
     expect(byMember.status).toBe(403);
 
     await ok(
