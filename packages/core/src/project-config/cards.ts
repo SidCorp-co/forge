@@ -71,6 +71,10 @@ export const PROJECT_CONFIG_REST_CARDS = {
         when: 'a person asked you in a room or case for a credential, with no issue behind it',
         do: 'propose it with `asked: { kind: message | case, id }` in place of `issue`; when they approve it, they see the value at once',
       },
+      {
+        when: 'the value is used in another app or project, such as a mail sender’s settings',
+        do: 'name `place: { project?, where }`; once approved, Forge copies it there and hands that project’s master the place act, so nobody copies it',
+      },
     ],
     practice: [
       'An agent proposes; the project master writes directly where its policy lets an agent configure the environment’s tier (org start: sandbox, development); every other environment, the every-environment scope and any other project stay proposals (TIER_ACT_EXCEEDS names the tier and who grants).',
@@ -89,7 +93,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     // forge: both proposals in the window were refused, each naming no issue of the project
     // (VARIABLE_PROPOSAL_ISSUE_UNKNOWN)
     redFlag:
-      'Proposing a change with neither the issue nor the ask behind it (VARIABLE_PROPOSAL_UNANCHORED), or a secret value in a plain variable.',
+      'Proposing a change with neither the issue nor the ask behind it (VARIABLE_PROPOSAL_UNANCHORED), or a secret value in a plain variable; asking a person to approve in numbered steps, with a reason to type or the value in chat, where one line with the answer’s `approveUrl` does.',
     family: 'setup',
     audience: ['master', 'run'],
     scenarios: ['a variable proposal naming no issue: VARIABLE_PROPOSAL_ISSUE_UNKNOWN'],
@@ -210,15 +214,15 @@ export const PROJECT_CONFIG_REST_CARDS = {
     situations: [
       {
         when: 'a variable change an agent proposed waits on you',
-        do: 'approve or reject it with why',
+        do: 'approve or reject it in one tap; a reason is optional',
       },
     ],
     practice: [
       'A proposal already decided is refused VARIABLE_PROPOSAL_DECIDED.',
       'Approving a `request` grants it: send `value` and `type` with the decision; the grant is recorded as an approval of the request.',
-      'The reason is optional. Approving a proposal you asked for answers its value, recorded as a reveal.',
+      'The reason is optional. Approving a proposal you asked for answers its value, recorded as a reveal, unless it names `place`: then Forge places it and answers `place.handedAs`, the item its master was handed.',
     ],
-    example: { decision: 'approve', reason: 'Staging only; the value is not secret.' },
+    example: { decision: 'approve' },
     // forge: both decisions in the window were the steward's, forbidden: a person decides
     redFlag: 'An agent approving its own or another agent’s proposal: the decision is a person’s.',
     family: 'setup',

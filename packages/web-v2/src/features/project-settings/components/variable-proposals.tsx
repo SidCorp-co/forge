@@ -1,7 +1,7 @@
-// What agents proposed for a project's variables, waiting on a holder of env.manage (REQ-80 BC-6),
-// and the audit of every act on them by fingerprint (BC-2), showing only a value the approver asked for.
+// Agents' variable proposals, each approved in one tap (FB-1747), and the audit of every act on them;
+// a value Forge places where it is used is never shown, one asked for with no place is shown to copy.
 import { useState } from "react";
-import { Button, Disclosure, IconButton, Input, Table, TBody, TD, TH, THead, TR } from "@/design";
+import { Button, Disclosure, IconButton, Table, TBody, TD, TH, THead, TR } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
 import { useDecideProposal, useVariableEvents, useVariableProposals } from "../variables";
 
@@ -9,18 +9,12 @@ export function VariableProposals({ projectId, canManage }: { projectId: string;
 	const t = useCopy();
 	const proposalsQ = useVariableProposals(projectId);
 	const decide = useDecideProposal(projectId);
-	const [reason, setReason] = useState("");
 	const [placed, setPlaced] = useState<{ key: string; value: string } | null>(null);
 	const waiting = (proposalsQ.data?.proposals ?? []).filter((p) => p.status === "proposed");
 	const decideOn = (proposal: string, decision: "approve" | "reject") =>
 		decide.mutate(
-			{ proposal, body: reason.trim() === "" ? { decision } : { decision, reason: reason.trim() } },
-			{
-				onSuccess: (r) => {
-					setReason("");
-					setPlaced(r.revealed ? { key: r.revealed.key, value: r.revealed.value } : null);
-				},
-			},
+			{ proposal, body: { decision } },
+			{ onSuccess: (r) => setPlaced(r.revealed ? { key: r.revealed.key, value: r.revealed.value } : null) },
 		);
 	const shown = placed && <PlacedValue placed={placed} onHide={() => setPlaced(null)} />;
 	if (waiting.length === 0) return shown || null;
@@ -36,6 +30,7 @@ export function VariableProposals({ projectId, canManage }: { projectId: string;
 						<TH>{t("settings.project.variables.environment")}</TH>
 						<TH>{t("settings.project.variables.proposedAct")}</TH>
 						<TH>{t("settings.project.variables.reason")}</TH>
+						<TH>{t("settings.project.variables.usedIn")}</TH>
 						{canManage && <TH aria-label={t("settings.project.variables.actions")} />}
 					</TR>
 				</THead>
@@ -50,6 +45,7 @@ export function VariableProposals({ projectId, canManage }: { projectId: string;
 							<TD className="text-muted">{p.environment ?? t("settings.project.variables.allEnvironments")}</TD>
 							<TD className="text-muted">{p.act === "set" ? t("settings.project.variables.actSet") : t("settings.project.variables.actDelete")}</TD>
 							<TD>{p.reason}</TD>
+							<TD className="text-muted">{p.place?.where ?? "–"}</TD>
 							{canManage && (
 								<TD className="whitespace-nowrap text-right">
 									<Button variant="primary" disabled={decide.isPending} onClick={() => decideOn(p.id, "approve")}>
@@ -64,11 +60,6 @@ export function VariableProposals({ projectId, canManage }: { projectId: string;
 					))}
 				</TBody>
 			</Table>
-			{canManage && (
-				<div className="mt-2 w-96 max-w-full">
-					<Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("settings.project.variables.decisionReason")} aria-label={t("settings.project.variables.decisionReason")} />
-				</div>
-			)}
 		</div>
 		</>
 	);

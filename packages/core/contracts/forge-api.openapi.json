@@ -74429,6 +74429,25 @@
                     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,254}$",
                     "type": "string"
                   },
+                  "place": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "project": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "where": {
+                        "maxLength": 300,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "where"
+                    ],
+                    "type": "object"
+                  },
                   "protected": {
                     "type": "boolean"
                   },

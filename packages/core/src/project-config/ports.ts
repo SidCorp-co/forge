@@ -86,6 +86,14 @@ interface ProjectConfigPorts {
     projectId: string,
     ask: { kind: VariableAskKind; id: string },
   ): Promise<{ id: string; by: string | null } | null>;
+  handPlaceAct(input: {
+    projectId: string;
+    actor: { userId: string; agency: 'human' | 'agent' };
+    title: string;
+    where: string;
+    body: string;
+    signalKey: string;
+  }): Promise<{ ok: true; key: string } | { ok: false; detail: string }>;
   /** Note on an issue, inside the caller's transaction (comments is a context above project-config). */
   noteOnIssue(tx: Tx, note: { issueId: string; authorId: string; body: string }): Promise<void>;
   /** Write the document's slug and name onto the projects row; false when no row exists. */

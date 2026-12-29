@@ -57,6 +57,8 @@ const proposal: VariableProposalView = {
 	decisionReason: null,
 	createdAt: "2026-10-30T00:00:00.000Z",
 	decidedAt: null,
+	place: null,
+	approveUrl: null,
 };
 
 function core(canManage: boolean, proposals: VariableProposalView[] = [], named = false, decided: Record<string, unknown> = { ...proposal, status: "rejected" }): Call[] {
@@ -146,14 +148,33 @@ describe("the Variables section", () => {
 		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "approve" });
 	});
 
-	it("sends a reason when one is typed", async () => {
-		const calls = core(true, [proposal]);
+	it("approves in one tap: no reason box to fill beside the proposals (FB-1747)", async () => {
+		const calls = core(true, [proposal], false, { ...proposal, status: "approved" });
 		mount();
-		const table = await screen.findByTestId("variable-proposals");
-		fireEvent.change(screen.getByRole("textbox", { name: "Reason (optional)" }), { target: { value: "not on prod" } });
-		fireEvent.click(within(table).getByRole("button", { name: "Reject" }));
-		await waitFor(() => expect(calls.find((c) => c.path.endsWith("/decision"))).toBeDefined());
-		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "reject", reason: "not on prod" });
+		const block = await screen.findByTestId("variable-proposals");
+		expect(within(block).queryByRole("textbox")).toBeNull();
+		fireEvent.click(within(block).getByRole("button", { name: "Approve" }));
+		await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/decision"))).toHaveLength(1));
+		expect(calls.find((c) => c.path.endsWith("/decision"))?.body).toEqual({ decision: "approve" });
+	});
+
+	it("names where Forge places a value and shows no value to copy once approved (FB-1747)", async () => {
+		const placed = {
+			...proposal,
+			key: "MAIL_SMTP_PASSWORD",
+			type: "secret" as const,
+			asked: { kind: "message" as const, id: "77777777-7777-4777-8777-777777777777", by: "me" },
+			place: { projectId: "88888888-8888-4888-8888-888888888888", where: "Mailer sender settings", handedAs: null },
+		};
+		const calls = core(true, [placed], false, { ...placed, status: "approved", place: { ...placed.place, handedAs: "FB-3" } });
+		mount();
+		const block = await screen.findByTestId("variable-proposals");
+		expect(within(block).getByText("Mailer sender settings")).toBeInTheDocument();
+		fireEvent.click(within(block).getByRole("button", { name: "Approve" }));
+		await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/decision"))).toHaveLength(1));
+		await waitFor(() => expect(within(block).getByRole("button", { name: "Approve" })).toBeEnabled());
+		expect(screen.queryByTestId("approved-value")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
 	});
 
 	it("shows the value ready to copy when the person approving asked for it (FB-1696)", async () => {

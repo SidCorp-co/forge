@@ -1,0 +1,1 @@
+**Approving a sensitive value is one tap.** No reason box; a proposal naming where its value is used has Forge copy it there and hand that project's master the placing, so nobody copies it (ISS-2321).

@@ -110,6 +110,11 @@ export const projectVariableProposals = pgTable(
     proposedBy: uuid('proposed_by').references(() => users.id, { onDelete: 'set null' }),
     decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
     decisionReason: text('decision_reason'),
+    placeProjectId: uuid('place_project_id').references(() => projects.id, {
+      onDelete: 'set null',
+    }),
+    placeWhere: text('place_where'),
+    placeHandedAs: text('place_handed_as'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },

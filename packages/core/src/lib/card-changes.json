@@ -865,13 +865,13 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables/proposals": {
-    "hash": "16aabed45213fb22",
-    "on": "2026-12-28",
+    "hash": "101c202bc81eba07",
+    "on": "2026-12-29",
     "by": "ISS-2321"
   },
   "POST /api/projects/:id/variables/proposals/:proposal/decision": {
-    "hash": "b2de0594999e90ed",
-    "on": "2026-12-28",
+    "hash": "5d812d490b9cf35d",
+    "on": "2026-12-29",
     "by": "ISS-2321"
   },
   "POST /api/projects/:id/workflows/:workflow/builds": {

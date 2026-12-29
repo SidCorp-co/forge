@@ -70,6 +70,7 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_PROPOSAL_ISSUE_UNKNOWN",
 	"VARIABLE_PROPOSAL_UNANCHORED",
 	"VARIABLE_PROPOSAL_ASK_UNKNOWN",
+	"VARIABLE_PLACE_PROJECT_UNKNOWN",
 	/** A proposal to set a value carries none, or one to delete carries one. */
 	"VARIABLE_PROPOSAL_SHAPE",
 	/** No proposal of that id on this project. */
@@ -145,6 +146,11 @@ const variableAsk = z.strictObject({
 	id: z.string().trim().min(1).max(200),
 });
 
+const variablePlace = z.strictObject({
+	project: z.string().trim().min(1).max(200).optional(),
+	where: z.string().trim().min(1).max(300),
+});
+
 /** `POST /api/projects/:id/variables/proposals`: a change an issue or a person's ask needs, held until decided (BC-6). */
 export const proposeVariableRequestSchema = z.strictObject({
 	issue: z.string().trim().min(1).max(200).optional(),
@@ -157,6 +163,7 @@ export const proposeVariableRequestSchema = z.strictObject({
 	protected: z.boolean().optional(),
 	value: value.optional(),
 	reason: z.string().trim().min(1).max(REASON_TEXT_MAX),
+	place: variablePlace.optional(),
 });
 export type ProposeVariableRequest = z.infer<typeof proposeVariableRequestSchema>;
 
@@ -240,10 +247,13 @@ export interface VariableProposalView {
 	decisionReason: string | null;
 	createdAt: string;
 	decidedAt: string | null;
+	place: { projectId: string; where: string; handedAs: string | null } | null;
+	approveUrl: string | null;
 }
 
 export interface VariableProposalDecisionView extends VariableProposalView {
 	revealed?: { id: string; key: string; environment: string | null; value: string };
+	placeRefused?: string;
 }
 
 /** What a run receives for the environment it targets (BC-8). */
