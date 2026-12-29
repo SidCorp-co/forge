@@ -50,7 +50,6 @@ export function absenceTriggerOf(a: {
 }): OutageTrigger | null {
   if (a.claimable && a.goneMinutes >= OUTAGE_NO_MASTER_WITH_WORK_MINUTES)
     return 'no_master_with_work';
-  // c46: an exit is an outage with nothing owed; a retirement core chose, or a board only Forge's holds keep, is not (FB-1735)
   const idle =
     a.lastStatus === 'completed' &&
     !a.claimable &&
@@ -146,7 +145,6 @@ export async function raiseMasterOutage(args: {
   words?: OutageWords;
   now?: Date;
 }): Promise<boolean> {
-  // FB-1727: a box still naming a failed start opens nothing while a master serves; recovery would close it at once
   if (
     args.trigger !== 'parked_at_dialog' &&
     (await servingMaster(args.projectId, args.now ?? new Date()))

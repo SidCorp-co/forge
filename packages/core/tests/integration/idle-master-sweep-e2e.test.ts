@@ -353,7 +353,6 @@ describe('a master that ended over a board its own read holds keep is no outage 
     await hold(String(ids[0]), `${tomorrow}T02:45Z`);
     await passReadsTheBoard(p);
     expect(await outageBoardOf(p)).toEqual({ waiting: false, quietlyHeld: true });
-    // flexcore 2026-12-29: the pass ended, its pane went, and nothing but the hold stands
     const { transitionSessions } = await import('../../src/agent-sessions/index.js');
     const { agentSessions } = await import('../../src/db/schema.js');
     await transitionSessions(db, {

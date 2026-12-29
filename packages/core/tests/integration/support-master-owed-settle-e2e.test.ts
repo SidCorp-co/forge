@@ -350,9 +350,7 @@ describe('ISS-2283 c100 (FB-1736): a master acknowledges a request by a post nam
       sql`UPDATE support_actions SET external_id = 'sent-' || id::text WHERE room_id = ${roomId}::uuid AND tool = 'master_post'
             AND NOT (input->'answers' ? ${undelivered})`,
     );
-    expect(
-      Object.fromEntries((await requestSlips([roomId])).map((r) => [r.id, r.slips])),
-    ).toEqual({
+    expect(Object.fromEntries((await requestSlips([roomId])).map((r) => [r.id, r.slips]))).toEqual({
       [quick]: ['no-result-yet'],
       [slow]: ['no-reaction-in-10-min', 'no-result-yet'],
       [undelivered]: ['no-reaction-in-10-min', 'no-result-yet'],

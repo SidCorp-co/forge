@@ -154,10 +154,16 @@ describe('an operations room its master voices', () => {
     };
     expect(await handOwnerNotice(outage)).toBe(true);
     const owed = async () =>
-      (await roomMessagesOwed(w.projectId)).filter((m) => m.thread.startsWith('check:master-outage-'))
-        .length;
+      (await roomMessagesOwed(w.projectId)).filter((m) =>
+        m.thread.startsWith('check:master-outage-'),
+      ).length;
     expect(await owed()).toBe(1);
-    const lapse = { projectId: w.projectId, kind: 'master-outage', key: outage.key, why: 'serving' };
+    const lapse = {
+      projectId: w.projectId,
+      kind: 'master-outage',
+      key: outage.key,
+      why: 'serving',
+    };
     expect(await lapseOwnerNotice(lapse)).toBe(true);
     expect(await lapseOwnerNotice(lapse), 'a notice lapses once').toBe(false);
     expect(await owed()).toBe(0);

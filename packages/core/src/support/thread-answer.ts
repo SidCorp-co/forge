@@ -44,8 +44,10 @@ export const closesCarriedNote: SQL =
   or(
     answersThread,
     and(eq(supportActions.kind, 'routed'), eq(supportActions.tool, 'answer_question')),
-    // a check's one result: the session's, or core's where the notice lapsed (owner-notice.ts:lapseOwnerNotice)
-    and(eq(supportActions.kind, 'check_result'), inArray(supportActions.actorKind, ['session', 'core'])),
+    and(
+      eq(supportActions.kind, 'check_result'),
+      inArray(supportActions.actorKind, ['session', 'core']),
+    ),
     and(
       eq(supportActions.kind, 'operation'),
       eq(supportActions.actorKind, 'session'),

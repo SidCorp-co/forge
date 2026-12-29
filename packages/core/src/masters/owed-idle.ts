@@ -52,7 +52,6 @@ export async function idleTopsOf(projectIds: readonly string[]): Promise<Map<str
   return tops;
 }
 
-/** The outage sweep's read of a board (FB-1735): a row the nudge would name waits; a hold Forge watches keeps the rest. */
 export async function outageBoardOf(
   projectId: string,
 ): Promise<{ waiting: boolean; quietlyHeld: boolean }> {

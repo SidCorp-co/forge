@@ -124,10 +124,6 @@ async function recordUnrouted(
   });
 }
 
-/**
- * The firing `key` handed lapses where nobody answered it yet: its one result is core's, empty, so no agent is left
- * settling a notice whose lines no longer stand (FB-1727). True where it lapsed now.
- */
 export async function lapseOwnerNotice(notice: {
   projectId: string;
   kind: string;
