@@ -10,6 +10,7 @@ import { ago, issue, landHistory, read, type World, world } from '../helpers/for
 // concurrency, and never a date where a person or an outage holds the work.
 
 const HISTORY = 20;
+const ASK = 'ask the person, or record whom it waits on and until when';
 
 const sortedMinutes = (h: { minutes: number }[]) => h.map((x) => x.minutes).sort((a, b) => a - b);
 
@@ -48,18 +49,17 @@ describe('forecast read', () => {
     expect(typeof f.asOf).toBe('string');
   });
 
-  it('says paused on the answer a needs_info issue waits on, naming nobody, with no date', async () => {
+  it('says paused on a needs_info issue nobody was asked, naming no person, with no date', async () => {
     const reader = await createTestUser({ verified: true });
     await addProjectMember(w.projectId, reader.id, 'viewer');
     const asReader = { ...w, token: await userToken(reader.id) };
     const f = (await read(asReader, `/issues/${keys.parked}`)).forecast as Body;
-    // ISS-687 round 2 (REQ-68 BC-6): an issue names no person's act, so its forecast waits on the
-    // answer, and the question is asked in Needs you, on the item it is about
-    expect(f).toMatchObject({ kind: 'paused', who: 'An answer', act: '' });
+    // ISS-2283: the park nobody was asked waits on the master's ask; no run takes it, so no date
+    expect(f).toMatchObject({ kind: 'paused', who: 'Master', act: ASK });
     expect(f).not.toHaveProperty('p50At');
     const writer = (await peopleOf([w.userId])).get(w.userId)?.name;
     const own = (await read(w, `/issues/${keys.parked}`)).forecast as Body;
-    expect(own).toMatchObject({ kind: 'paused', who: 'An answer', act: '' });
+    expect(own).toMatchObject({ kind: 'paused', who: 'Master', act: ASK });
     expect([own.who, own.act]).not.toContain(writer);
     expect(own.who).not.toBe('You');
   });

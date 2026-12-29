@@ -12,7 +12,11 @@ import {
   FORECAST_WINDOW_DAYS,
   type Forecast,
 } from '@forge/contracts/forecast';
-import { ISSUE_RESOLVED_STATUSES, type IssueStatus } from '@forge/contracts/issue-machine';
+import {
+  ISSUE_RESOLVED_STATUSES,
+  type IssueStatus,
+  PARK_STATUSES,
+} from '@forge/contracts/issue-machine';
 import type { IssueStandingRow } from '@forge/contracts/issue-standing';
 import { type Said, say } from '@forge/contracts/said';
 import { type SQL, sql } from 'drizzle-orm';
@@ -373,10 +377,18 @@ export async function projectWaitOf(projectId: string): Promise<Wait | null> {
   return null;
 }
 
-/** What a row waits on where it is a person, an answer owed or a pause rather than a run, a master or a blocker. */
+/**
+ * What a row waits on where it is a person, an answer owed or a pause rather than a run, a master or a
+ * blocker. A parked row is one however its standing reads: no run takes it, even where the master owes the ask.
+ */
 export function waitOf(row: IssueStandingRow): Wait | null {
   const { attentionGroup, waitingOn } = row.standing;
-  if (attentionGroup === 'paused' || waitingOn.kind === 'person' || waitingOn.kind === 'answer') {
+  if (
+    attentionGroup === 'paused' ||
+    waitingOn.kind === 'person' ||
+    waitingOn.kind === 'answer' ||
+    PARK_STATUSES.includes(row.status)
+  ) {
     return waitOn(
       { who: waitingOn.says.who, act: waitingOn.says.act, reason: waitingOn.says.rule },
       waitingOn.ref,
