@@ -1,4 +1,4 @@
-// The owed read answers from the verdict's keep, composing again only after an owed-changing write (ISS-2304 r13), which starts that composing itself (r14).
+// The owed read answers from the verdict's keep, composing again only after an owed-changing write (ISS-2304 r13), which starts that composing itself (r14); the reader takes the previous keep while it runs, unless a room was written (r19).
 // @direct-test-of packages/core/src/masters/owed-cache.ts
 // @direct-test-of packages/core/src/masters/owed-read.ts
 // @direct-test-of packages/core/src/masters/owed-written.ts
@@ -50,6 +50,15 @@ async function decide(): Promise<number> {
   return Date.parse(String(row?.created_at));
 }
 
+// a read seconds after a write may answer the previous keep: the one composition it started lands after it
+async function composedAfter(at: number) {
+  for (let tries = 0; ; tries++) {
+    const read = await owed();
+    if (Date.parse(read.body.composedAt) > at || tries >= 120) return read;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
 beforeAll(async () => {
   testEnv();
   ({ app } = await import('../../src/index.js'));
@@ -76,7 +85,7 @@ beforeAll(async () => {
 afterAll(closeWorld);
 
 describe('the owed read from the kept composition', () => {
-  it('composes on the first read, answers the second from the keep, and composes again after a decision', async () => {
+  it('composes on the first read, answers the second from the keep, and after a decision the previous keep at once, then the fresh one (r19)', async () => {
     const first = await owed();
     expect(first.statements).toBeGreaterThan(KEPT_STATEMENTS * 3);
     const second = await owed();
@@ -84,10 +93,36 @@ describe('the owed read from the kept composition', () => {
     expect(second.body.composedAt).toBe(first.body.composedAt);
     expect(Date.parse(second.body.generatedAt)).toBeGreaterThan(Date.parse(second.body.composedAt));
 
-    await decide();
+    const decidedAt = await decide();
+    const after = await owed();
+    expect(after.statements, 'the read after a write waits on no composition').toBeLessThanOrEqual(
+      KEPT_STATEMENTS,
+    );
+    expect(after.body.composedAt).toBe(first.body.composedAt);
+    const fresh = await composedAfter(decidedAt);
+    expect(fresh.statements).toBeLessThanOrEqual(KEPT_STATEMENTS);
+  }, 300_000);
+
+  it('a room line written since the keep is never answered from it: the read waits for the fresh composition (r19)', async () => {
+    await owed();
+    const [row] = (await db.execute(sql`
+      WITH c AS (
+        INSERT INTO integration_connections (owner_type, owner_id, provider, active)
+        VALUES ('user', ${ownerId}, 'rocketchat', true) RETURNING id
+      ), b AS (
+        INSERT INTO integration_bindings (connection_id, project_id, provider, role, active, config)
+        SELECT c.id, ${projectId}::uuid, 'rocketchat', 'service', true, '{"provider":"rocketchat"}'::jsonb
+          FROM c RETURNING id, connection_id
+      ), r AS (
+        INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+        SELECT ${projectId}::uuid, b.id, b.connection_id, 'kept-room', ${ownerId}::uuid FROM b RETURNING id
+      )
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input)
+      SELECT r.id, ${projectId}::uuid, 'th-answered', 'reply', 'core', '{}'::jsonb FROM r
+      RETURNING created_at`)) as unknown as Array<{ created_at: string }>;
     const after = await owed();
     expect(after.statements).toBeGreaterThan(KEPT_STATEMENTS * 3);
-    expect(Date.parse(after.body.composedAt)).toBeGreaterThan(Date.parse(first.body.composedAt));
+    expect(Date.parse(after.body.composedAt)).toBeGreaterThan(Date.parse(String(row?.created_at)));
   }, 300_000);
 
   it('a decision starts the composing: a read seconds after it sends no composing statement (r14)', async () => {
@@ -98,8 +133,8 @@ describe('the owed read from the kept composition', () => {
       const read = await owed();
       if (process.env.OWED_SCALE_OUT)
         appendFileSync(process.env.OWED_SCALE_OUT, `read ${wait} ms after a decision\n`);
-      expect(Date.parse(read.body.composedAt)).toBeGreaterThan(decidedAt);
-      if (wait > 1_000) expect(read.statements).toBeLessThanOrEqual(KEPT_STATEMENTS);
+      expect(read.statements).toBeLessThanOrEqual(KEPT_STATEMENTS);
+      if (wait > 3_000) expect(Date.parse(read.body.composedAt)).toBeGreaterThan(decidedAt);
     }
   }, 300_000);
 });

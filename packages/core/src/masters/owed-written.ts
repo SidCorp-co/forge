@@ -44,6 +44,23 @@ export async function owedWrittenBetween(
   return (rows as unknown as Array<{ written: boolean }>)[0]?.written === true;
 }
 
+export async function roomWrittenBetween(
+  projectId: string,
+  since: Date,
+  until: Date,
+): Promise<boolean> {
+  if (since >= until) return false;
+  const rows = await db.execute(sql`
+    SELECT EXISTS (
+             SELECT 1 FROM support_actions s
+              WHERE s.project_id = ${projectId}::uuid
+                AND s.created_at > ${since.toISOString()}::timestamptz
+                AND s.created_at <= ${until.toISOString()}::timestamptz)
+           AS written
+  `);
+  return (rows as unknown as Array<{ written: boolean }>)[0]?.written === true;
+}
+
 export const ROOM_ASK_TRANSACTION_START_SLACK_MS = 5_000;
 
 export async function roomAskSince(projectId: string, since: Date): Promise<boolean> {

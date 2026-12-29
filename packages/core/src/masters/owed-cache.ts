@@ -10,7 +10,12 @@ import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import type { OwedComposed } from './owed-compose.js';
 import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
-import { OWED_WRITTEN_TABLES, owedWrittenBetween, roomAskSince } from './owed-written.js';
+import {
+  OWED_WRITTEN_TABLES,
+  owedWrittenBetween,
+  roomAskSince,
+  roomWrittenBetween,
+} from './owed-written.js';
 import { mastersPorts } from './ports.js';
 import { PENDING_DIGEST } from './verdict.js';
 
@@ -36,6 +41,7 @@ export interface OwedCacheDeps {
   decidedBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   writtenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   askedSince?: (projectId: string, since: Date) => Promise<boolean>;
+  roomWrittenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   settleMs?: number;
 }
 
@@ -99,14 +105,14 @@ function refresh(
   return ours;
 }
 
-// one rule for both readers: no older than OWED_STALE_MS, no counted write since it began (up to lagMs ago), refreshed behind once past OWED_FRESH_MS
+// one rule for both readers: no older than OWED_STALE_MS, no room ask since it began, and `outdated` once a counted write came since (up to lagMs ago); refreshed behind once past OWED_FRESH_MS
 async function servable(
   deps: OwedCacheDeps,
   deviceId: string,
   projectId: string,
   written: WrittenBetween,
   lagMs: number,
-): Promise<Kept | null> {
+): Promise<{ held: Kept; outdated: boolean } | null> {
   watchWrites();
   readAt.set(keyOf(deviceId, projectId), deps.now());
   const held = kept.get(keyOf(deviceId, projectId));
@@ -115,9 +121,10 @@ async function servable(
   const age = now - held.at;
   if (age > OWED_STALE_MS) return null;
   if (await askedSince(deps, projectId, held.from)) return null;
-  if (await writtenSince(written, projectId, held.from, now - lagMs)) return null;
+  if (await writtenSince(written, projectId, held.from, now - lagMs))
+    return { held, outdated: true };
   if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId, true).catch(() => {});
-  return held;
+  return { held, outdated: false };
 }
 
 async function askedSince(deps: OwedCacheDeps, projectId: string, from: number): Promise<boolean> {
@@ -182,6 +189,7 @@ const defaults: OwedCacheDeps = {
   decidedBetween: decisionWrittenBetween,
   writtenBetween: owedWrittenBetween,
   askedSince: roomAskSince,
+  roomWrittenBetween,
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
@@ -216,7 +224,8 @@ export async function readMasterWorkForVerdict(
   whole: boolean,
   deps: OwedCacheDeps = defaults,
 ): Promise<MasterRead> {
-  const held = await servable(deps, deviceId, projectId, deps.decidedBetween, OWED_FRESH_MS);
+  const served = await servable(deps, deviceId, projectId, deps.decidedBetween, OWED_FRESH_MS);
+  const held = served?.outdated ? null : served?.held;
   if (held) {
     const served = await asNow(deps, deviceId, projectId, held.composed);
     return workOf(served, projectId, lastDigest, whole);
@@ -247,6 +256,18 @@ export async function readMasterWorkForVerdict(
   return pendingWork(projectId);
 }
 
+// a room line or post since the keep may change what a room is owed, so only writes off the rooms are answered from it; the one composition after them goes at once, out of turn but in its pool share, so the reader's own statements are not queued behind it (ISS-2304 r19)
+function recomposeForReader(deps: OwedCacheDeps, deviceId: string, projectId: string): void {
+  void (async () => {
+    const begun = composingFrom.get(keyOf(deviceId, projectId));
+    const stale =
+      begun !== undefined &&
+      (await writtenSince(deps.writtenBetween, projectId, begun, deps.now()));
+    void refresh(deps, deviceId, projectId, true, stale).catch(() => {});
+    startBehind(keyOf(deviceId, projectId));
+  })().catch(() => {});
+}
+
 export interface OwedKeptRead {
   composed: OwedComposed;
   composedAt: Date;
@@ -258,13 +279,21 @@ export async function readOwedKept(
   signal?: AbortSignal,
   deps: OwedCacheDeps = defaults,
 ): Promise<OwedKeptRead> {
-  const held = await servable(deps, deviceId, projectId, deps.writtenBetween, 0);
+  const served = await servable(deps, deviceId, projectId, deps.writtenBetween, 0);
+  signal?.throwIfAborted();
+  const asked = deps.now();
+  const held =
+    served &&
+    (!served.outdated ||
+      !(await writtenSince(deps.roomWrittenBetween, projectId, served.held.from, asked)))
+      ? served.held
+      : null;
   signal?.throwIfAborted();
   if (held) {
+    if (served?.outdated) recomposeForReader(deps, deviceId, projectId);
     const composed = await asNow(deps, deviceId, projectId, held.composed);
     return { composed, composedAt: new Date(held.from) };
   }
-  const asked = deps.now();
   // a composition begun before a write is not waited on only to compose again after it (ISS-2304 c2)
   const begun = composingFrom.get(keyOf(deviceId, projectId));
   const stale =
@@ -334,6 +363,14 @@ function nextBehind(): void {
     if (!next) return;
     next.go();
   }
+}
+
+function startBehind(key: string): void {
+  const turn = behindTurns.get(key);
+  const queued = turn ? behindQueue.indexOf(turn) : -1;
+  if (!turn || queued < 0) return;
+  behindQueue.splice(queued, 1);
+  turn.go();
 }
 
 function liftBehind(key: string): void {

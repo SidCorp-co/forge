@@ -191,23 +191,6 @@ describe('the owed read answers from the keep under the verdict rule, with no la
     expect(again.composedAt.getTime()).toBe(10_000);
   });
 
-  it('composes again once a write landed after the keep was begun, even inside the fresh window', async () => {
-    const clock = { t: 10_000 };
-    let wroteAt = Number.POSITIVE_INFINITY;
-    const writtenBetween = vi.fn(
-      async (_p: string, since: Date, until: Date) =>
-        wroteAt > since.getTime() && wroteAt <= until.getTime(),
-    );
-    const d = deps({ clock, writtenBetween });
-    await readOwedKept('d', 'p', undefined, d);
-    clock.t += 1_000;
-    wroteAt = clock.t;
-    clock.t += 1;
-    const after = await readOwedKept('d', 'p', undefined, d);
-    expect(d.compose).toHaveBeenCalledTimes(2);
-    expect(after.composedAt.getTime()).toBe(clock.t);
-  });
-
   it('answers a stale keep at once and composes it again once behind the answer', async () => {
     const clock = { t: 10_000 };
     let land: (c: OwedComposed) => void = () => {};
@@ -348,7 +331,7 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
     expect(after.composedAt.getTime()).toBeGreaterThan(clock.wroteAt);
   });
 
-  it('a read during the write-started recompose joins it and answers the newer composition', async () => {
+  it('a read during the write-started recompose answers the previous composition at once, the read after it the newer (r19)', async () => {
     let land: (c: OwedComposed) => void = () => {};
     const compose = vi
       .fn<OwedCacheDeps['compose']>()
@@ -360,10 +343,10 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
     await settled();
     expect(compose).toHaveBeenCalledTimes(2);
     clock.t += 500;
-    const read = readOwedKept('d', 'p', undefined, d);
-    await new Promise((r) => setTimeout(r, 0));
+    expect((await readOwedKept('d', 'p', undefined, d)).composed.admissibleNow).toHaveLength(1);
     land(composed(6));
-    expect((await read).composed.admissibleNow).toHaveLength(6);
+    await settled();
+    expect((await readOwedKept('d', 'p', undefined, d)).composed.admissibleNow).toHaveLength(6);
     expect(compose).toHaveBeenCalledTimes(2);
   });
 
@@ -392,11 +375,13 @@ describe('a counted write starts the recompose, not the next read (ISS-2304 r14)
     await settled();
     expect(started).toEqual(['a']);
     clock.t += 100;
-    const read = readOwedKept('c', 'p', undefined, d);
+    const read = await readOwedKept('c', 'p', undefined, d);
     await new Promise((r) => setTimeout(r, 0));
     expect(started).toEqual(['a', 'c']);
+    expect(read.composed.admissibleNow).toHaveLength(1);
     lands.get('c')?.(composed(7));
-    expect((await read).composed.admissibleNow).toHaveLength(7);
+    await settled();
+    expect((await readOwedKept('c', 'p', undefined, d)).composed.admissibleNow).toHaveLength(7);
     lands.get('a')?.(composed(2));
     await settled();
     expect(started).toEqual(['a', 'c', 'b']);
