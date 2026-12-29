@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { sendBytes, sendStoredAttachment, storedFileCacheControl } from './attachment-headers.js';
 
-// Cloudflare rewrites stored HTML whose answer lacks no-transform; sendBytes sets it (ISS-2358)
+// Cloudflare rewrites stored HTML even under no-transform; sendBytes sets it and sends HTML as text/plain (ISS-2358)
 
 const SRC = join(import.meta.dirname, '..');
 const html = { path: 'a/b.html', mime: 'text/html', name: 'b.html' };
@@ -40,6 +40,27 @@ describe('a stored file answers with no-transform', () => {
       const res = await app.request('/private', { headers: { Range: range } });
       expect(directives(res.headers.get('cache-control'))).toContain('no-transform');
     }
+  });
+
+  it('sends stored HTML under a type the edge does not rewrite, its bytes untouched', async () => {
+    const res = await app.request('/plain');
+    expect(res.headers.get('content-type')).toBe('text/plain');
+    expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
+    expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="b\.html"/);
+  });
+
+  it('keeps a charset and leaves other types as they are', async () => {
+    const typed = (type: string) =>
+      new Hono().get('/', (c) => {
+        c.header('Content-Type', type);
+        return sendBytes(c, bytes);
+      });
+    const typeOf = async (type: string) =>
+      (await typed(type).request('/')).headers.get('content-type');
+    expect(await typeOf('text/html; charset=utf-8')).toBe('text/plain; charset=utf-8');
+    expect(await typeOf('Application/XHTML+xml')).toBe('text/plain');
+    expect(await typeOf('image/svg+xml')).toBe('image/svg+xml');
+    expect(await typeOf('text/htmlx')).toBe('text/htmlx');
   });
 
   it('adds no-transform once, whatever the route set', () => {

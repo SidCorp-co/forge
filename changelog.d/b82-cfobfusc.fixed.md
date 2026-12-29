@@ -1,0 +1,1 @@
+**Stored HTML files and mockups now download exactly as saved.** They are sent as plain text, so the network edge no longer hides their email addresses or adds scripts, which no-transform alone did not stop.

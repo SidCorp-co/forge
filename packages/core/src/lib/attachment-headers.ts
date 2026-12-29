@@ -85,9 +85,17 @@ export function storedFileCacheControl(set: string | null): string {
   return directives.join(', ');
 }
 
-/** A stored file's bytes, 206 for a byte range, no-transform so a proxy keeps them (ISS-2358). */
+const EDGE_REWRITTEN = /^\s*(?:text\/html|application\/xhtml\+xml)\s*(?=;|$)/i;
+
+export function storedFileContentType(set: string | null): string | null {
+  return set && EDGE_REWRITTEN.test(set) ? set.replace(EDGE_REWRITTEN, 'text/plain') : set;
+}
+
+/** A stored file's bytes, 206 for a byte range; Cloudflare rewrites HTML even under no-transform, so it goes as text/plain (ISS-2358). */
 export function sendBytes(c: Context, bytes: Uint8Array): Response {
   c.header('Cache-Control', storedFileCacheControl(c.res.headers.get('cache-control')));
+  const type = storedFileContentType(c.res.headers.get('content-type'));
+  if (type) c.header('Content-Type', type);
   c.header('Accept-Ranges', 'bytes');
   const range = byteRange(c.req.header('range'), bytes.length);
   if (range === 'unsatisfiable') {
