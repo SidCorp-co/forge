@@ -10,15 +10,31 @@ import { traceWordingsOf } from '../ports.js';
 import { renderCriteriaText } from './criteria-text.js';
 import { REWORDED } from './criterion-reword.js';
 import { failureOwnedElsewhere } from './fail-owner.js';
-import { liveRows, lockIssue, refuseCriteria } from './store.js';
-import { planAdds, planTies } from './tie-plan.js';
+import { LOCKED_STATUSES, liveRows, lockIssue, refuseCriteria } from './store.js';
+import { type PlannedAdd, planAdds, planTies } from './tie-plan.js';
 
 const BC_CODE = /^BC-[1-9]\d*$/u;
 
-/** What the door takes: existing lines tied by number, and codes added as lines of their own. */
+export const TRACED_AFTER_LANDING = 'issue.criterion.traced_after_landing';
+
+/**
+ * What the door takes: existing lines tied by number, codes added as lines of their own, and on a
+ * landed issue where its shipped code delivers the codes no line traces yet (ISS-2355).
+ */
 export interface TraceInput {
   readonly ties: ReadonlyArray<{ n: number; code: string }>;
   readonly codes: readonly string[];
+  readonly deliveredIn?: string | null;
+}
+
+// FB-1760: a bare add on a closed issue left an unjudged line the lock kept, so it is asked for by name
+function refuseLandedAdd(status: string, seq: number, codes: readonly string[]): never {
+  const named = codes.map((c) => `REQ-${seq} ${c}`).join(', ');
+  throw refuseCriteria(
+    'CRITERIA_TRACE_LANDED',
+    `this issue is \`${status}\`, and no line of it traces ${named}: an add would put an unjudged criterion on it that the lock then keeps. Trace each on the open issue that builds it (file one where none does), or record why it is undelivered with a decision on the requirement (POST /api/projects/:id/requirements/:req/comments, intent decision). Where this issue's shipped code does deliver it, send the codes again with \`deliveredIn\`: the file.ts:symbol or commit that delivers it. Nothing was written`,
+    '/codes',
+  );
 }
 
 function refuseShapes(input: TraceInput): void {
@@ -57,8 +73,9 @@ function refuseShapes(input: TraceInput): void {
  * new line worded as the BC; one a live line traces at an earlier wording is refreshed (that line is
  * retired and re-added under its number, its verdicts left on the retired row, the reword rule
  * `applyCriteria` follows). Taken at every status but `dropped`: a closed issue is tied to what it
- * delivered so its shipped work can be judged against it. Wrong input is refused by name before
- * anything is written (`tie-plan.ts`), and an add a live line already words is sent to the tie.
+ * delivered so its shipped work can be judged against it, and takes a code no line traces only with
+ * `deliveredIn`, recorded on its history. Wrong input is refused by name before anything is written
+ * (`tie-plan.ts`), and an add a live line already words is sent to the tie.
  */
 export async function tieTracedCriteria(
   tx: Tx,
@@ -77,6 +94,14 @@ export async function tieTracedCriteria(
     );
   }
   refuseShapes(input);
+  const landed = LOCKED_STATUSES.has(issue.status);
+  if (input.deliveredIn && !landed) {
+    throw refuseCriteria(
+      'CRITERIA_INPUT_INVALID',
+      `\`deliveredIn\` is for an issue past its build; this one is \`${issue.status}\`, so send the codes alone`,
+      '/deliveredIn',
+    );
+  }
   const { requirement: req, wordings } = await traceWordingsOf(tx, issueId);
   if (!req) {
     throw refuseCriteria(
@@ -88,6 +113,8 @@ export async function tieTracedCriteria(
   const rows = await liveRows(tx, issueId);
   const ties = planTies(rows, wordings, req, input.ties);
   const adds = planAdds(rows, wordings, req, input.codes);
+  const fresh = input.codes.filter((_, at) => adds[at]?.refreshes === null);
+  if (landed && fresh.length > 0 && !input.deliveredIn) refuseLandedAdd(issue.status, req.seq, fresh);
   const taken = [...ties, ...adds].map((c) => c.requirementCriterionId);
   const owned = await failureOwnedElsewhere(tx, issueId, taken);
   if (owned) throw refuseCriteria('CRITERION_FAILURE_OWNED', owned, path);
@@ -114,8 +141,7 @@ export async function tieTracedCriteria(
   for (const id of refreshed) {
     await tx.update(issueCriteria).set({ retiredAt: sql`now()` }).where(eq(issueCriteria.id, id));
   }
-  for (const { refreshes: _, ...c } of adds)
-    await tx.insert(issueCriteria).values({ issueId, ...c });
+  await insertAdds(tx, issueId, adds, input, landed ? actor : null);
   const tied = new Map(ties.map((t) => [t.row.id, t.statement]));
   const text = renderCriteriaText(
     [
@@ -129,4 +155,27 @@ export async function tieTracedCriteria(
   );
   await tx.update(issues).set({ acceptanceCriteria: text }).where(eq(issues.id, issueId));
   return true;
+}
+
+/** The added lines; on a landed issue each new one is recorded with where its shipped code delivers it. */
+async function insertAdds(
+  tx: Tx,
+  issueId: string,
+  adds: readonly PlannedAdd[],
+  input: TraceInput,
+  landedBy: Actor | null,
+): Promise<void> {
+  for (const [at, { refreshes, ...c }] of adds.entries()) {
+    const [row] = await tx
+      .insert(issueCriteria)
+      .values({ issueId, ...c })
+      .returning({ id: issueCriteria.id });
+    if (!landedBy || refreshes !== null || !row) continue;
+    await recordActivityTx(tx, {
+      issueId,
+      actor: landedBy,
+      action: TRACED_AFTER_LANDING,
+      payload: { criterionId: row.id, n: c.n, code: input.codes[at], deliveredIn: input.deliveredIn },
+    });
+  }
 }

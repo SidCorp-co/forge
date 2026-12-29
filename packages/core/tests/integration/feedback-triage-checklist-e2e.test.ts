@@ -388,7 +388,12 @@ describe('loop close reads the record for a person (criterion 4)', () => {
       mergedAt: new Date(),
     });
     await ok(on('POST', `/requirements/${req}/issues`, { issue: `ISS-${seq}` }));
-    await ok(api(token, 'POST', `/api/issues/${issueId}/criteria/traces`, { codes: ['BC-1'] }));
+    await ok(
+      api(token, 'POST', `/api/issues/${issueId}/criteria/traces`, {
+        codes: ['BC-1'],
+        deliveredIn: 'packages/app/src/reminders.ts:remind',
+      }),
+    );
     const fbId = await feedbackIdOf(await createTestFeedback(projectId, ownerId, seq, [issueId]));
     await db.execute(sql`
       UPDATE feedback SET violated_criterion_id = (

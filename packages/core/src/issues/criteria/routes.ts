@@ -13,8 +13,10 @@
  *   POST /api/issues/:id/criteria/:ref/supersede   retire a landed criterion as superseded by a later
  *                                   landed issue's criterion, with why (REQ-48 BC-18, ISS-1240)
  *   POST /api/issues/:id/criteria/traces   tie it to business criteria of its requirement: `ties` traces existing lines
- *                                   keeping their verdicts, `codes` adds a line per code (refreshes one on an earlier wording);
+ *                                   keeping their verdicts, `codes` adds a line per code (refreshes one on an earlier wording;
+ *                                   on a landed issue a new one only with `deliveredIn`, ISS-2355);
  *                                   the agents' act, refused from the web on a person's session (REQ-68 BC-6)
+ *   POST /api/issues/:id/criteria/:ref/retract   take back a trace added in error while it is unjudged, with why (ISS-2355)
  *   POST /api/issues/:id/verdicts   one verdict on one criterion, with the probe it keeps, answering
  *                                   `notCounted` by name where it will never count (ISS-475)
  *   GET  /api/issues/:id/judged-build   the build a verdict on it defaults to (REQ-6 BC-2, BC-4)
@@ -44,6 +46,7 @@ import {
   criteriaTracePostSchema,
   criterionParamSchema,
   criterionPatchSchema,
+  criterionRetractSchema,
   criterionSupersedeSchema,
   verdictPostSchema,
 } from './input-schemas.js';
@@ -55,6 +58,7 @@ import {
   readCriterion,
   replaceCriteria,
   replaceCriteriaDryRun,
+  retractTrace,
   supersedeCriterion,
   traceCriteria,
 } from './service.js';
@@ -68,6 +72,7 @@ issueCriteriaRoutes.use('/:id/criteria', requireAuth(), assertEmailVerified());
 // `/:id/criteria/:ref` also gates `/:id/criteria/traces`
 issueCriteriaRoutes.use('/:id/criteria/:ref', requireAuth(), assertEmailVerified());
 issueCriteriaRoutes.use('/:id/criteria/:ref/supersede', requireAuth(), assertEmailVerified());
+issueCriteriaRoutes.use('/:id/criteria/:ref/retract', requireAuth(), assertEmailVerified());
 issueCriteriaRoutes.use('/:id/verdicts', requireAuth(), assertEmailVerified());
 issueCriteriaRoutes.use('/:id/judged-build', requireAuth(), assertEmailVerified());
 
@@ -219,14 +224,35 @@ issueCriteriaRoutes.post(
   zValidator('json', criteriaTracePostSchema),
   async (c) => {
     const { id } = c.req.valid('param');
-    const { ties = [], codes = [] } = c.req.valid('json');
+    const { ties = [], codes = [], deliveredIn = null } = c.req.valid('json');
     const issue = await heldIssue(id, c.get('userId'), 'project.write');
     await traceCriteria(
       issue.id,
-      { ties, codes },
+      { ties, codes, deliveredIn },
       { type: 'user', id: c.get('userId'), agency: restActor(c).agency },
     );
     return c.json(await criteriaShown(c.get('agency'), issue), 201);
+  },
+);
+
+issueCriteriaRoutes.post(
+  '/:id/criteria/:ref/retract',
+  zValidator('param', criterionParamSchema),
+  requiresOnResolved('project.write', ISSUE_PROJECT),
+  agentsTie,
+  zValidator('json', criterionRetractSchema),
+  async (c) => {
+    const { id, ref } = c.req.valid('param');
+    const { reason } = c.req.valid('json');
+    const issue = await heldIssue(id, c.get('userId'), 'project.write');
+    const done = await retractTrace({
+      issueId: issue.id,
+      ref,
+      reason,
+      actor: { type: 'user', id: c.get('userId'), agency: restActor(c).agency },
+    });
+    if (!done) throw notFound('issue not found');
+    return c.json({ retracted: done, ...(await criteriaShown(c.get('agency'), issue)) }, 201);
   },
 );
 

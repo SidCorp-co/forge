@@ -28,6 +28,7 @@ import {
   putCriteria,
 } from './store.js';
 import { withCurrentDrafts } from './storefront-draft.js';
+import { retractTraceTx } from './retract.js';
 import { supersedeCriterionTx, supersessionsOf } from './supersede.js';
 import { type TraceInput, tieTracedCriteria } from './tie.js';
 import { countingOf } from './verdict-counting.js';
@@ -213,6 +214,11 @@ async function criterionNumberIn(tx: Tx, issueId: string, criterion: number | st
   const named = criterionOfLine(criterion, await namedCriteriaOf(tx, issueId));
   if ('n' in named) return named.n;
   throw verdictRefused({ code: 'VERDICT_CRITERION_UNKNOWN', criterion: 0, detail: named.why });
+}
+
+/** Takes back a trace added in error while its criterion is unjudged, in one transaction (ISS-2355). */
+export async function retractTrace(args: Parameters<typeof retractTraceTx>[1]) {
+  return db.transaction((tx) => retractTraceTx(tx, args));
 }
 
 /** Ties the issue to business criteria of its requirement, existing lines tied and codes added, in one transaction. */

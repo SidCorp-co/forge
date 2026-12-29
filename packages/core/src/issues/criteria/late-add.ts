@@ -29,7 +29,7 @@ export type LockReading =
   | { readonly kind: 'locked'; readonly detail: string };
 
 const reopenDoor =
-  'reopen it to change them, or correct one wording with PATCH /api/issues/:id/criteria/:n, which keeps its verdicts';
+  'reopen it to change them, or correct one wording with PATCH /api/issues/:id/criteria/:n, which keeps its verdicts; a trace added in error comes off while unjudged with POST /api/issues/:id/criteria/:n/retract';
 
 /**
  * At a locked status: the one add after landing, where the issue is at `awaiting_release` or

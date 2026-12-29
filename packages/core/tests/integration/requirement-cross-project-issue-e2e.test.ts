@@ -114,7 +114,9 @@ describe("a sibling project's issue delivering a requirement", () => {
     const { id } = await feIssue(114, 'closed');
 
     await ok(onApi(owner, 'POST', `/requirements/${req}/issues`, { issue: id }));
-    await ok(api(owner, 'POST', `/api/issues/${id}/criteria/traces`, { codes: ['BC-1'] }));
+    await ok(
+      api(owner, 'POST', `/api/issues/${id}/criteria/traces`, { codes: ['BC-1'], deliveredIn: 'packages/app/src/reminders.ts:remind' }),
+    );
     await ok(
       api(owner, 'POST', `/api/issues/${id}/verdicts`, {
         criterion: 1,

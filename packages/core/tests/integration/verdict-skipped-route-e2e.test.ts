@@ -99,6 +99,7 @@ async function tracedClosedIssue(): Promise<{ issueId: string; req: string }> {
   expect(linked.status, JSON.stringify(linked.body)).toBeLessThan(300);
   const traced = await api(token, 'POST', `/api/issues/${issueId}/criteria/traces`, {
     codes: ['BC-1'],
+    deliveredIn: 'packages/app/src/reminders.ts:remind',
   });
   expect(traced.status, JSON.stringify(traced.body)).toBe(201);
   return { issueId, req };

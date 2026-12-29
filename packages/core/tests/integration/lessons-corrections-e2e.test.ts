@@ -230,7 +230,10 @@ describe('a correction is kept from a verdict, a mockup and a chat reply, and ne
       });
       ok(await say('owner', 'POST', at(`/requirements/${req}/issues`), { issue: 'ISS-40' }));
       ok(
-        await say('owner', 'POST', `/api/issues/${issueId}/criteria/traces`, { codes: ['BC-1'] }),
+        await say('owner', 'POST', `/api/issues/${issueId}/criteria/traces`, {
+          codes: ['BC-1'],
+          deliveredIn: 'packages/app/src/reminders.ts:remind',
+        }),
         201,
       );
       const judge = (verdict: string, reason: string) =>

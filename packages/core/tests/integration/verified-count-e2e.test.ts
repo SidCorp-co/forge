@@ -107,7 +107,7 @@ async function closedIssueTracing(req: string, seq: number, codes: string[]): Pr
     mergedAt: new Date(),
   });
   await ok(onProject('POST', `/requirements/${req}/issues`, { issue: `ISS-${seq}` }));
-  await ok(api(token, 'POST', `/api/issues/${id}/criteria/traces`, { codes }));
+  await ok(api(token, 'POST', `/api/issues/${id}/criteria/traces`, { codes, deliveredIn: 'packages/app/src/reminders.ts:remind' }));
   return id;
 }
 

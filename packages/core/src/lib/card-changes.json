@@ -259,15 +259,20 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "POST /api/issues/:id/criteria/:ref/retract": {
+    "hash": "0d354a99024fec06",
+    "on": "2026-12-29",
+    "by": "ISS-2355"
+  },
   "POST /api/issues/:id/criteria/:ref/supersede": {
     "hash": "a23f4a25e47b1117",
     "on": "2026-11-16",
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/criteria/traces": {
-    "hash": "9923502a6df101e6",
-    "on": "2026-11-17",
-    "by": "ISS-1283"
+    "hash": "433a663062ca0239",
+    "on": "2026-12-29",
+    "by": "ISS-2355"
   },
   "POST /api/issues/:id/dependencies": {
     "hash": "199ee0c8a6c51c9c",
