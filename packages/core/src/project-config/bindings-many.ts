@@ -49,11 +49,21 @@ export async function writeBindings(input: {
   items: readonly BindingsItem[];
   pending?: IntegrationConnectionRow | null;
   storePending?: (tx: TxOnly) => Promise<void>;
+  /** The organisation connection Forge binds for a project master's create act (ISS-2362). */
+  orgConnectionByForge?: string;
 }): Promise<BindingsOutcome> {
   const pending = input.pending ?? null;
   const alongside = alongsideOf(input.items, pending);
   const planned = await Promise.all(
-    input.items.map((item) => planBinding({ ...item, userId: input.userId, pending, alongside })),
+    input.items.map((item) =>
+      planBinding({
+        ...item,
+        userId: input.userId,
+        pending,
+        alongside,
+        ...(input.orgConnectionByForge ? { orgConnectionByForge: input.orgConnectionByForge } : {}),
+      }),
+    ),
   );
   const refusals = planned.flatMap((p, index) =>
     p.ok ? [] : p.refusals.map((r) => ({ ...r, index })),

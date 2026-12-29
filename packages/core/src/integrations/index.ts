@@ -151,6 +151,7 @@ export {
   listActiveBindingsForProvider,
   listActiveBindingsNamingRid,
   listActiveDeployBindingsForProvider,
+  listActiveOrgConnections,
   listBindingsByConnectionIds,
   listBindingsForConnection,
   listBindingsForProject,

@@ -38,7 +38,11 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/applications\/[^/]+\/logs\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'read' },
   { match: /^(POST|PATCH|DELETE) \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'write' },
+  { match: /^POST \/api\/v1\/applications\/(public|private-github-app|dockerimage)$/, ability: 'write' },
   { match: /^GET \/api\/v1\/applications\b/, ability: 'read' },
+  { match: /^GET \/api\/v1\/servers\b/, ability: 'read' },
+  { match: /^GET \/api\/v1\/projects\b/, ability: 'read' },
+  { match: /^POST \/api\/v1\/projects$/, ability: 'write' },
 ];
 
 /** The `api.ability:*` name a route requires, or `null` for a route not in the table. */
@@ -296,6 +300,75 @@ export class CoolifyClient {
     const list = await this.request<CoolifyApplicationResponse[]>('GET', '/api/v1/applications');
     return Array.isArray(list) ? list : [];
   }
+
+  /** The servers this Coolify holds, by uuid and name (ISS-2362). */
+  async listServers(): Promise<CoolifyNamed[]> {
+    return named(await this.request<unknown>('GET', '/api/v1/servers'));
+  }
+
+  /** Coolify's own projects, the folders an application is created in. */
+  async listProjects(): Promise<CoolifyNamed[]> {
+    return named(await this.request<unknown>('GET', '/api/v1/projects'));
+  }
+
+  async createProject(name: string): Promise<{ uuid: string }> {
+    return uuidOf(await this.request<unknown>('POST', '/api/v1/projects', { name }), 'project');
+  }
+
+  /**
+   * Create an application on one server (ISS-2362): from a public repository, from a private one
+   * through a GitHub App Coolify holds, or from a registry image. Only its uuid is handed on.
+   */
+  async createApplication(input: CoolifyApplicationCreate): Promise<{ uuid: string }> {
+    const { kind, ...body } = input;
+    return uuidOf(
+      await this.request<unknown>('POST', `/api/v1/applications/${kind}`, body),
+      'application',
+    );
+  }
+}
+
+/** One Coolify record that has a uuid and a name: a server or a project. */
+export interface CoolifyNamed {
+  uuid: string;
+  name: string;
+}
+
+/** A create-application body as Coolify v4 takes it, `kind` naming its route. */
+export type CoolifyApplicationCreate = {
+  project_uuid: string;
+  server_uuid: string;
+  environment_name: string;
+  name: string;
+  ports_exposes: string;
+  instant_deploy: false;
+} & (
+  | { kind: 'public'; git_repository: string; git_branch: string; build_pack: string }
+  | {
+      kind: 'private-github-app';
+      github_app_uuid: string;
+      git_repository: string;
+      git_branch: string;
+      build_pack: string;
+    }
+  | { kind: 'dockerimage'; docker_registry_image_name: string; docker_registry_image_tag: string }
+);
+
+function named(list: unknown): CoolifyNamed[] {
+  return (Array.isArray(list) ? list : []).flatMap((raw) => {
+    const r = raw as { uuid?: unknown; name?: unknown };
+    return typeof r.uuid === 'string' && typeof r.name === 'string'
+      ? [{ uuid: r.uuid, name: r.name }]
+      : [];
+  });
+}
+
+function uuidOf(answer: unknown, what: string): { uuid: string } {
+  const uuid = (answer as { uuid?: unknown } | null)?.uuid;
+  if (typeof uuid !== 'string' || uuid === '') {
+    throw new CoolifyApiError(200, '', `Coolify answered a ${what} create with no uuid`);
+  }
+  return { uuid };
 }
 
 interface EnvWrite {

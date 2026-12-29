@@ -7,6 +7,9 @@ export {
 } from './coolify/applications.js';
 export {
   CoolifyApiError,
+  type CoolifyApplicationCreate,
+  CoolifyClient,
+  type CoolifyNamed,
   coolifyAbilityForRoute,
   describeCoolifyForbidden,
 } from './coolify/client.js';

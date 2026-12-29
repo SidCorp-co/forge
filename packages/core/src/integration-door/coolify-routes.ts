@@ -50,6 +50,7 @@ import {
   runCoolifyDeploy,
 } from '../release-batch/index.js';
 import { coolifyRefusal, given } from './coolify-access.js';
+import { registerCoolifyCreateRoute } from './coolify-create-app.js';
 import { registerCoolifyEnvRoutes } from './coolify-env-routes.js';
 import { coolifyDeploymentLogs, coolifyRuntimeLogs, RUNTIME_LOG_KEYS } from './coolify-logs.js';
 
@@ -239,6 +240,7 @@ function registerLogRoutes(routes: Routes): void {
 
 /** What a binding is set up with: its integrations, the applications to pick, the bound targets. */
 function registerSetupRoutes(routes: Routes): void {
+  registerCoolifyCreateRoute(routes, answer);
   routes.get(
     '/:projectId/integrations/coolify',
     requiresOnParam('project.read', 'projectId'),

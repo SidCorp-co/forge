@@ -1,4 +1,4 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   type OrgMemberRole,
@@ -94,6 +94,20 @@ export async function orgMemberRole(orgId: string, userId: string): Promise<OrgM
     .where(and(eq(organizationMembers.orgId, orgId), eq(organizationMembers.userId, userId)))
     .limit(1);
   return row?.role ?? null;
+}
+
+/** The owners and admins of `orgId`: who adds what the organisation holds (ISS-2362). */
+export async function orgAdminIds(orgId: string): Promise<string[]> {
+  const rows = await db
+    .select({ userId: organizationMembers.userId })
+    .from(organizationMembers)
+    .where(
+      and(
+        eq(organizationMembers.orgId, orgId),
+        inArray(organizationMembers.role, ['owner', 'admin']),
+      ),
+    );
+  return rows.map((r) => r.userId);
 }
 
 /** How many owners `orgId` has. */

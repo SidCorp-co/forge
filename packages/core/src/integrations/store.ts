@@ -35,6 +35,25 @@ export async function findConnectionById(id: string): Promise<IntegrationConnect
   return rows[0] ?? null;
 }
 
+/** The active connections of one provider an organisation owns, oldest first (ISS-2362). */
+export async function listActiveOrgConnections(
+  orgId: string,
+  provider: string,
+): Promise<IntegrationConnectionRow[]> {
+  return db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.ownerType, 'org'),
+        eq(integrationConnections.ownerId, orgId),
+        eq(integrationConnections.provider, provider),
+        eq(integrationConnections.active, true),
+      ),
+    )
+    .orderBy(asc(integrationConnections.createdAt));
+}
+
 export async function findBindingById(id: string): Promise<IntegrationBindingRow | null> {
   const rows = await db
     .select()

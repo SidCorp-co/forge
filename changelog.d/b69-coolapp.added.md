@@ -1,0 +1,1 @@
+**A project's master can have Forge create its Coolify application.** Forge makes it on a server the organisation holds and binds it; another project's master is refused, and no server held names who adds one.

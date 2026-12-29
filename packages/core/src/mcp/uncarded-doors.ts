@@ -199,7 +199,6 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/projects/:projectId/integrations/:id/confirm-prod-deploy',
     'POST /api/projects/:projectId/integrations/:id/rotate-secret',
     'POST /api/projects/:projectId/integrations/:id/test',
-    'POST /api/projects/:projectId/integrations/coolify/applications',
     'POST /api/projects/:projectId/integrations/github/connect',
     'POST /api/projects/:projectId/integrations/rocketchat/connection-rooms',
     'POST /api/projects/:projectId/integrations/rocketchat/rooms',

@@ -96,6 +96,7 @@ async function connectionRefusals(
   doc: BindingDocument,
   heldConnection: string | null,
   pending: IntegrationConnectionRow | null,
+  orgConnectionByForge: string | null,
 ): Promise<ApiRefusal[]> {
   const connection =
     pending?.id === doc.connection ? pending : await store.readConnection(doc.connection);
@@ -118,7 +119,10 @@ async function connectionRefusals(
     const orgId = await store.projectOrgId(projectId);
     if (orgId !== connection.ownerId)
       return notFound("belongs to another organisation than this project's");
-    if (!alreadyHeld && !(await store.isOrgAdmin(orgId, userId))) {
+    // Forge binds its organisation's connection itself where the project master asked it to create
+    // the application (ISS-2362); the act checked the master before it came here
+    const byForge = orgConnectionByForge === connection.id;
+    if (!alreadyHeld && !byForge && !(await store.isOrgAdmin(orgId, userId))) {
       return notFound('is an organisation connection, and binding one takes an organisation admin');
     }
   }
@@ -182,6 +186,7 @@ async function documentRefusals(args: {
   current: Awaited<ReturnType<typeof store.readBinding>>;
   encoded: ReturnType<typeof encodeTarget>;
   pending: IntegrationConnectionRow | null;
+  orgConnectionByForge: string | null;
 }): Promise<ApiRefusal[]> {
   const { projectId, userId, bindingId, doc, current, encoded, pending } = args;
   const refusals: ApiRefusal[] = [];
@@ -195,7 +200,14 @@ async function documentRefusals(args: {
   const agentAccess = doc.agentAccess ?? 'none';
   const active = doc.active ?? true;
   refusals.push(
-    ...(await connectionRefusals(projectId, userId, doc, current?.connectionId ?? null, pending)),
+    ...(await connectionRefusals(
+      projectId,
+      userId,
+      doc,
+      current?.connectionId ?? null,
+      pending,
+      args.orgConnectionByForge,
+    )),
   );
   refusals.push(
     ...(await bindEffects.refusals({
@@ -282,6 +294,8 @@ export async function planBinding(input: {
   pending?: IntegrationConnectionRow | null;
   /** The other bindings the same call writes, which a check across bindings reads beside the stored. */
   alongside?: readonly AlongsideBinding[];
+  /** The organisation connection Forge binds for a project master's create act (ISS-2362). */
+  orgConnectionByForge?: string;
 }): Promise<BindingPlan> {
   const { projectId, bindingId, userId, baseRevision, raw } = input;
   const pending = input.pending ?? null;
@@ -311,6 +325,7 @@ export async function planBinding(input: {
     current,
     encoded,
     pending,
+    orgConnectionByForge: input.orgConnectionByForge ?? null,
   });
   if (refusals.length > 0) return { ok: false, refusals };
   const unverified = await bindEffects.targetRefusals({

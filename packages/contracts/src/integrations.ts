@@ -619,6 +619,14 @@ export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_ENV_VARIABLE_UNKNOWN",
 	/** The project holds `fromVariable`, only at environments other than the binding's. */
 	"COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH",
+	/** A create-application ask on a project that already has a Coolify deploy binding (ISS-2362). */
+	"COOLIFY_BINDING_HELD",
+	/** The project's organisation holds no Coolify connection, or one that sees no server (ISS-2362). */
+	"COOLIFY_NO_SERVER_HELD",
+	/** `server` names none of the servers the organisation holds, or several are held and none is named. */
+	"COOLIFY_SERVER_UNRESOLVED",
+	/** Coolify created the application and Forge could not bind it: its uuid is named to bind or remove. */
+	"COOLIFY_APPLICATION_NOT_BOUND",
 	"MISSING_CREDENTIALS",
 ] as const;
 export type CoolifyRefusalCode = (typeof COOLIFY_REFUSAL_CODES)[number];

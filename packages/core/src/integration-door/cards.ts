@@ -152,6 +152,64 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['the steward judging ISS-827 by its own refused delete'],
   },
+  // ISS-2362 (FB-1768): galewshot's master found no door that creates an application, and a peer
+  // with Coolify access made it by hand
+  'POST /api/projects/:projectId/integrations/coolify/create-application': {
+    purpose:
+      'Creates the project’s Coolify application on a server its organisation holds and binds it to the project.',
+    situations: [
+      {
+        when: 'the project has no Coolify deploy binding and needs its app on a server Forge holds',
+        do: 'as the project’s master, ask with the server’s name, the app’s name, its exposed ports and its source (a public git repository, a private one through a Coolify GitHub App, or an image)',
+        watch:
+          'a project with a binding already is refused COOLIFY_BINDING_HELD; a server none of the organisation’s connections sees is COOLIFY_SERVER_UNRESOLVED, naming those held',
+      },
+      {
+        when: 'the answer is COOLIFY_NO_SERVER_HELD',
+        do: 'ask one of the organisation admins it names to add a Coolify connection the organisation owns, then ask again',
+        watch: 'never have a peer create the app by hand: Forge binds what it creates',
+      },
+    ],
+    practice: [
+      'The binding is written with the app, so the env, deploy and log doors take it at once: set its variables before its first deploy.',
+      'It is created with no deploy; send the first one through the deploy door.',
+    ],
+    example: {
+      server: 'srv04',
+      name: 'web',
+      portsExposes: '3000',
+      source: {
+        kind: 'git',
+        repository: 'https://github.com/example/web',
+        branch: 'main',
+        buildPack: 'nixpacks',
+      },
+    },
+    redFlag: 'Handing the app’s creation to a peer with Coolify access, so nothing binds it.',
+    family: 'setup',
+    audience: ['master'],
+    scenarios: ['galewshot’s application created by a peer by hand: FB-1768'],
+  },
+  'POST /api/projects/:projectId/integrations/coolify/applications': {
+    purpose:
+      'Lists the applications a Coolify credential sees, to pick a binding’s targets; it creates nothing.',
+    situations: [
+      {
+        when: 'you pick which existing application a binding deploys',
+        do: 'send the binding’s integrationId and read the uuids it lists',
+      },
+      {
+        when: 'the application does not exist yet',
+        do: 'create it with POST /api/projects/:projectId/integrations/coolify/create-application',
+      },
+    ],
+    practice: ['A list only: no application is created or bound by this door.'],
+    example: { integrationId: '9a8036f0-6614-4305-8374-20d40c7814c7' },
+    redFlag: 'Reading this POST as the act that creates an application.',
+    family: 'setup',
+    audience: ['master'],
+    scenarios: ['read as creation on galewshot: FB-1768'],
+  },
   'POST /api/integration-connections/:id/bindings': {
     purpose: 'Binds projects to a connection with what each watches, deploys or reads through it.',
     situations: [
