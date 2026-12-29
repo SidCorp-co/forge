@@ -1,7 +1,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0860_the_product_debt_guide_names_its_list_and_a_mistaken_build_link_is_removed.sql
 // @direct-test-of packages/core/drizzle/migrations/0884_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged.sql
 // @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
-// @direct-test-of packages/core/drizzle/migrations/0910_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
+// @direct-test-of packages/core/drizzle/migrations/0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
 // ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
