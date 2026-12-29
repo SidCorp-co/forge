@@ -70,12 +70,9 @@ type Row = {
  * The stale issues of one project (every project where `projectId` is null), longest silent first. An issue a live `blocks` edge holds, one a
  * person owes an answer on (an open human question) and one parked `on_hold` is never stale: each
  * names who it waits on already. A `needs_info` park nobody owes (a resource the master gets) is. So is
- * no issue whose latest reasoned decision names a date still to come (`until`): its master recorded
- * why it waits and when it is revisited, so the silence is the decision's, not a lapse, and the clock
- * counts again from that date (ISS-1863, FB-1164: sidpeak ISS-14 and ISS-199). Nor is one whose latest
- * decision holds it on a condition Forge reads that has not happened: the master is woken when it does,
- * and the clock counts again from then (ISS-2343). A condition Forge cannot read keeps the clock, the
- * only wake that row has.
+ * no issue whose latest reasoned decision names a date still to come (ISS-1863, FB-1164) or a condition
+ * Forge reads that has not happened (ISS-2343): the silence is the decision's, and the clock counts again
+ * from that date or that event. A condition Forge cannot read keeps the clock, the only wake it has.
  */
 export async function staleIssuesOf(
   projectId: string | null,
@@ -276,8 +273,7 @@ async function parksKeptWithAPerson(ids: readonly string[]): Promise<Set<string>
 /**
  * The issues whose newest reasoned decision still holds on a date: `until` names a day after `now`.
  * `decisions` is newest first (`reasonedDecisionsOn`), so the first of each issue is its latest; an
- * older one never holds an issue its master has since decided otherwise. A condition holds no clock
- * here: whether what it names has happened is read by `decidedWaits`.
+ * older one never holds an issue its master has since decided otherwise; a condition is read apart.
  */
 export function heldByDecision<D extends { issueId: string; until: Date | null }>(
   decisions: readonly D[],

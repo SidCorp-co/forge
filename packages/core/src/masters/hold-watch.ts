@@ -201,7 +201,6 @@ export async function watchedStandings(
 export const waitsOnEvent = (a: { hold?: IssueHold }): boolean =>
   (a.hold?.watch ?? []).some((e) => !e.unread);
 
-// ISS-2343: a condition hold on what Forge reads is waited on until that happens, never woken for by age
 export async function heldOnReadableEvents(
   projectId: string,
   conditions: ReadonlyMap<string, string>,
