@@ -19,6 +19,7 @@
     "cases.seat.master": "Master",
     "cases.seat.owner": "You",
     "cases.seat.peer_master": "Other master",
+    "cases.seat.approver": "Approver",
     "cases.latest": "Latest",
     "cases.earlier": "Earlier rounds",
     "cases.recommended": "Recommended",

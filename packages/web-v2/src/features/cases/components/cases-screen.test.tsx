@@ -22,7 +22,7 @@ const ASKED = "2b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
 const OPEN = "3c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9";
 const at = "2026-12-03T08:00:00.000Z";
 const summary = (id: string, title: string, state: CaseSummary["state"], waitingOn: CaseSummary["waitingOn"]): CaseSummary => ({
-  id, projectId: PROJECT, title, state, waitingOn, followUpAt: null, outcome: null, openedBy: "room_agent", messages: 2, createdAt: at, updatedAt: at,
+  id, projectId: PROJECT, title, state, waitingOn, followUpAt: null, outcome: null, openedBy: "room_agent", order: null, messages: 2, createdAt: at, updatedAt: at,
 });
 const waiting = summary(ASKED, "Restart or roll back", "waiting", { role: "owner", projectId: PROJECT });
 const list = [summary(OPEN, "Preview shows a blank page", "open", null), waiting];

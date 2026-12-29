@@ -24,7 +24,7 @@ const route = (r: string, key: string, id: string) => r.replace(key, id).replace
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 const row = (id: string, title: string, state: CaseSummary["state"], waitingOn: CaseSummary["waitingOn"], min: number, outcome: string | null = null): CaseSummary => ({
-  id, projectId: PROJECT, title, state, waitingOn, followUpAt: null, outcome, openedBy: "room_agent", messages: 3, createdAt: ago(min + 30), updatedAt: ago(min),
+  id, projectId: PROJECT, title, state, waitingOn, followUpAt: null, outcome, openedBy: "room_agent", order: null, messages: 3, createdAt: ago(min + 30), updatedAt: ago(min),
 });
 const list = [
   row("c-open", "Preview shows a blank page", "open", null, 12),
