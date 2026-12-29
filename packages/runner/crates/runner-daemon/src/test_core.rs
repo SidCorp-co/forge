@@ -29,6 +29,7 @@ pub(crate) async fn fake_core_silent_on(
     .await
 }
 
+#[cfg(unix)]
 pub(crate) async fn fake_core_owned(
     answer: impl Fn(&str) -> (u16, String) + Send + Sync + 'static,
 ) -> (CoreClient, Seen) {
