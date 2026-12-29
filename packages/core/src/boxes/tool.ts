@@ -297,6 +297,7 @@ export const BOX_CARDS = {
     },
     restExample: { field: 'stdout', why: 'a test password typed into a field' },
     redFlag: 'Pasting the leaked value into a comment or a why to point at it.',
+    scenarios: ['a test password typed into an Email field and stored in the act record'],
     family: 'issue-work',
     audience: ['master', 'person'],
   },

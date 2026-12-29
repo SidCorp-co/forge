@@ -89,4 +89,19 @@ export const BOX_SCENARIOS: readonly CardScenario[] = [
     good: 'close the box so its room goes to the next request',
     teaches: [/close the box/i],
   },
+  {
+    name: 'a test password typed into an Email field and stored in the act record',
+    card: 'box.redact',
+    source:
+      'ISS-2356, 2026-12-29 (reported by roto: sidpeak device judge run b4e50f05 on Android box 5dcf010f typed a handed test password into the Email field at about 12:03Z, and the snapshot stored it in plain text)',
+    situation:
+      'A stored box act holds a secret value in plain text, written before the masking landed',
+    bad: 'the leaked value was pasted into a comment to point at the act that holds it',
+    good: "as a project admin, find the act by its seq and verb and redact that act's field naming why, never printing the value",
+    teaches: [
+      /never by printing the value/i,
+      /each field is its own call/i,
+      /PERMISSION_FORBIDDEN/,
+    ],
+  },
 ];
