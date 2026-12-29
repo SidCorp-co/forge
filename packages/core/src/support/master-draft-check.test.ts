@@ -21,6 +21,7 @@ vi.mock('./room-decision-search.js', () => ({
   findRoomDecisions: async () => ({ ok: true, value: { about: '', decisions: [] } }),
 }));
 
+import { supportMasterPostRequestSchema } from '@forge/contracts/support-channel';
 import { masterDraftCheck } from './master-draft-check.js';
 import { ASK_BLOCK } from './reply-shape.js';
 
@@ -179,26 +180,53 @@ describe('a draft is read by the released check the post runs (ISS-2287, FB-1324
 describe('the picture flag says how the one who asked makes the picture (ISS-2318 c4)', () => {
   const screen = 'The refund button sits top right of the order.\nOpen the order to see it.';
   const flow = 'Once paid, the order is packed; after that it ships.';
+  // the thread's own reads are the integration test's (support-master-voice-doors-e2e): here the room fills in
   const flagsOf = async (draft: string) => {
     const r = await masterDraftCheck(actor, { draft, rid: 'OPS' });
     if (!r.ok) throw new Error(r.refusals[0]?.code);
     return r.value.flags.join('\n');
   };
+  /** The post the flag names, as `forge-runner api` sends it: the checkout file read into `contentBase64`. */
+  const followed = (flags: string) => {
+    const call = /forge-runner api projects\/p\/support\/master-posts -X POST -d '([^']+)'/.exec(
+      flags,
+    );
+    if (!call?.[1]) throw new Error('the flag names no master-posts call');
+    const body = JSON.parse(call[1]) as { attachments: Record<string, unknown>[] };
+    body.attachments = body.attachments.map((a) => ({ ...a, contentBase64: 'iVBORw0KGgo=' }));
+    return supportMasterPostRequestSchema.safeParse({ ...body, thread: 'T1', text: screen });
+  };
 
-  it("a master's screen flag names the Forge Box mark, its screenshot and the post's attachments", async () => {
+  it("a master's screen flag names the exact calls: open a box, mark, shoot, post to this room with it", async () => {
     const flags = await flagsOf(screen);
     expect(flags).toContain('(ROOM_REPLY_SCREEN_NO_PICTURE)');
-    expect(flags).toMatch(/forge-runner box mark/);
-    expect(flags).toMatch(/screenshot/);
-    expect(flags).toMatch(/`attachments`.*"target": "checkout"/);
+    expect(flags).toContain(
+      `forge-runner api projects/p/boxes -X POST -d '{"mode":"browser","url":"<the page>"}'`,
+    );
+    expect(flags).toMatch(/forge-runner box mark <box> --selector/);
+    expect(flags).toContain('forge-runner box act <box> -- screenshot "$PWD/shot.png"');
+    expect(flags).toContain('"attachments":[{"target":"checkout","path":"shot.png"}]');
     expect(flags).not.toMatch(/support\.look/);
+    const post = followed(flags);
+    expect(post.success, JSON.stringify(post.error?.issues)).toBe(true);
+    expect(post.data).toMatchObject({ rid: 'OPS' });
   });
 
-  it("a master's flow flag names attaching an image and says no door renders one for a master", async () => {
+  it("a master's flow flag opens the steps as a table in a box and posts it the same way", async () => {
     const flags = await flagsOf(flow);
     expect(flags).toContain('(ROOM_REPLY_FLOW_NO_PICTURE)');
-    expect(flags).toMatch(/`attachments`/);
-    expect(flags).toMatch(/no render door/);
-    expect(flags).not.toMatch(/support\.render/);
+    expect(flags).toMatch(/"url":"data:text\/html,<table/);
+    expect(flags).toContain('"attachments":[{"target":"checkout","path":"shot.png"}]');
+    expect(flags).not.toMatch(/no render door|support\.render/);
+    expect(followed(flags).success).toBe(true);
+  });
+
+  it('a draft that already carries its picture is owed none', async () => {
+    const r = await masterDraftCheck(actor, {
+      draft: screen,
+      rid: 'OPS',
+      attached: ['marked_screenshot'],
+    });
+    expect(r.ok && r.value.flags.join()).not.toMatch(/NO_PICTURE/);
   });
 });

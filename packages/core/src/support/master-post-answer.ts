@@ -6,7 +6,12 @@ import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-ask
 import { roomMessagesOwed } from './master-voice-owed.js';
 import { no, type Outcome } from './outcome.js';
 import { masterReach } from './post-reach.js';
-import { postShapeNote, roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
+import {
+  postShapeNote,
+  type ReplayVisual,
+  roomReplyMaxLines,
+  shapeFindingsIn,
+} from './reply-shape.js';
 import { keepingSent, type SentPost } from './sent-posts.js';
 import { untrackedInThread, untrackedTakeNote } from './untracked-take.js';
 
@@ -62,10 +67,21 @@ function failedAfterSend(actor: Actor, first: SentPost, err: unknown): MasterPos
   };
 }
 
-async function findingsFor(actor: Actor, rid: string, text: string) {
+async function findingsFor(
+  actor: Actor,
+  input: SupportMasterPostRequest,
+  rid: string,
+  thread: string | undefined,
+) {
   const { rooms } = await masterReach(actor.projectId, rid);
   const kind = rooms.find((r) => r.room.rid === rid)?.room.kind;
-  return shapeFindingsIn(text, roomReplyMaxLines(kind ?? ''));
+  // a post that carried a picture owes none; one that carried none is told the exact calls that attach one
+  const carried: ReplayVisual[] = input.attachments?.length ? ['marked_screenshot', 'diagram'] : [];
+  return shapeFindingsIn(input.text, roomReplyMaxLines(kind ?? ''), carried, 'master', {
+    projectId: actor.projectId,
+    rid,
+    thread,
+  });
 }
 
 async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<MasterPostAnswer> {
@@ -79,7 +95,10 @@ async function answerOf(actor: Actor, input: SupportMasterPostRequest): Promise<
   const { incidents, ...value } = out.value;
   const shapeNote = input.asks
     ? await askShapeNote(input.asks, input.text, input.thread)
-    : postShapeNote(input.text, await findingsFor(actor, out.value.rid, input.text));
+    : postShapeNote(
+        input.text,
+        await findingsFor(actor, input, out.value.rid, out.value.thread ?? input.thread),
+      );
   const standingIds = new Set(owedNow.map((m) => m.id));
   const settled = owedBefore.filter((m) => !standingIds.has(m.id));
   const standing = owedNow.filter((m) => !m.core && m.thread === out.value.thread);

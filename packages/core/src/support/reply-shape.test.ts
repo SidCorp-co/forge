@@ -241,9 +241,29 @@ describe('a post off the shape is told, never held (ISS-2045 criteria 1, 3)', ()
       { at: at('2026-12-23'), text: 'ok' },
       { at: at('2026-12-23'), text: 'fine' },
     ]);
+    const none = { owed: 0, carried: 0 };
     expect(days).toEqual([
-      { day: '2026-12-22', posts: 2, met: 1, share: 0.5, broke: { ROOM_REPLY_LENGTH: 1 } },
-      { day: '2026-12-23', posts: 2, met: 2, share: 1, broke: {} },
+      {
+        day: '2026-12-22',
+        posts: 2,
+        met: 1,
+        share: 0.5,
+        broke: { ROOM_REPLY_LENGTH: 1 },
+        pictures: none,
+      },
+      { day: '2026-12-23', posts: 2, met: 2, share: 1, broke: {}, pictures: none },
     ]);
+  });
+
+  it('counts the posts that owed a picture and those that carried one (ISS-2318 c4)', () => {
+    const at = new Date('2026-12-29T10:00:00Z');
+    const screen = 'The refund button sits top right of the order.\nOpen the order to see it.';
+    const [day] = shapeDays([
+      { at, text: screen, pictured: 1 },
+      { at, text: screen },
+      { at, text: 'Once paid, the order is packed; after that it ships.', pictured: 0 },
+      { at, text: 'Done: it is live.', pictured: 2 },
+    ]);
+    expect(day?.pictures).toEqual({ owed: 3, carried: 1 });
   });
 });

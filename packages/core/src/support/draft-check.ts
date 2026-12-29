@@ -19,7 +19,12 @@ import { writerRoles } from './channel-read.js';
 import { knownThread, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost } from './post-budget.js';
 import { longReplyIn } from './reply-audit/hard-shape.js';
-import { type PictureVoice, type ReplayVisual, shapeFindingsIn } from './reply-shape.js';
+import {
+  type PicturePost,
+  type PictureVoice,
+  type ReplayVisual,
+  shapeFindingsIn,
+} from './reply-shape.js';
 import { keyPrefixesFor } from './screen.js';
 import type { RoomRow } from './store.js';
 
@@ -63,6 +68,8 @@ export function draftFacts(input: {
   keyPrefixes: readonly string[];
   pictures?: readonly ReplayVisual[] | undefined;
   voice?: PictureVoice;
+  /** A master's post: its picture flag names the exact calls with this project, room and thread. */
+  post?: PicturePost;
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;
   const chars = input.text.trim().length;
@@ -74,6 +81,7 @@ export function draftFacts(input: {
     input.operations ? Number.MAX_SAFE_INTEGER : undefined,
     input.pictures ?? [],
     input.voice,
+    input.post,
   )) {
     flags.push(`off the room-reply shape (${rule}): ${problem}`);
   }

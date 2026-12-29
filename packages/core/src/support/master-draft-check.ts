@@ -50,6 +50,7 @@ export async function masterDraftCheck(
     keyPrefixes: await keyPrefixesFor(actor.projectId),
     pictures: input.attached,
     voice: 'master',
+    post: { projectId: actor.projectId, rid: written?.room.rid, thread: input.thread },
   });
   const unserved = await postClaimRefusal(actor.projectId, { text: input.draft }, '');
   const claimed =

@@ -23,7 +23,12 @@ export async function replyShapeReport(
 ): Promise<ReplyShapeReport> {
   const since = new Date(now.getTime() - windowDays * DAY_MS);
   const rows = await db
-    .select({ at: supportActions.createdAt, text: sql<string>`${supportActions.input}->>'text'` })
+    .select({
+      at: supportActions.createdAt,
+      text: sql<string>`${supportActions.input}->>'text'`,
+      // a room agent's reply names its pictures in `shots`, a master's post records what it attached
+      pictured: sql<number>`(coalesce(jsonb_array_length(case when jsonb_typeof(${supportActions.input}->'shots') = 'array' then ${supportActions.input}->'shots' end), 0) + coalesce(jsonb_array_length(case when jsonb_typeof(${supportActions.input}->'attachments') = 'array' then ${supportActions.input}->'attachments' end), 0))::int`,
+    })
     .from(supportActions)
     .where(
       and(
@@ -35,7 +40,7 @@ export async function replyShapeReport(
       ),
     );
   return {
-    days: shapeDays(rows.map((r) => ({ at: r.at, text: r.text }))),
+    days: shapeDays(rows.map((r) => ({ at: r.at, text: r.text, pictured: Number(r.pictured) }))),
     note: `Posts of the last ${windowDays} days read against the guide room-reply (outcome first, at most 5 lines, a question as one block with a recommendation). Nothing is flagged on a room's record and nothing is refused: \`share\` is met / posts, and \`broke\` counts each named rule.`,
   };
 }

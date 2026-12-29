@@ -57,6 +57,8 @@ export interface ThreadPost {
   images?: RecordedImage[];
   imagesOmitted?: number;
   files?: { name: string; mime: string; size?: number }[];
+  /** The pictures a master's post carried, by the name the room sees (ISS-2318). */
+  attached?: string[];
 }
 
 export interface MasterThreadRead {
@@ -103,6 +105,16 @@ function claimOf(row: Row): Answerer | null {
     project: first,
     ...(rest.length ? { projects: [first, ...rest] } : {}),
   };
+}
+
+/** The names of the pictures a master's post recorded as posted with it. */
+function attachedOf(input: unknown): string[] {
+  const raw = field(input, 'attachments');
+  if (!Array.isArray(raw)) return [];
+  return raw.map((a) => {
+    const name = (a as { name?: unknown } | null)?.name;
+    return typeof name === 'string' ? name : 'picture';
+  });
 }
 
 /** What one record says was posted in the thread, or null where it posted nothing there. */
@@ -153,6 +165,7 @@ function postOf(row: Row): RawPost | null {
     const text = textOf(row.input);
     const forId = field(row.input, 'for');
     const projectId = typeof forId === 'string' ? forId : row.roomProject;
+    const attached = attachedOf(row.input);
     return text === null
       ? null
       : {
@@ -161,6 +174,7 @@ function postOf(row: Row): RawPost | null {
           at,
           text,
           ...(row.externalId ? { message: row.externalId } : {}),
+          ...(attached.length > 0 ? { attached } : {}),
         };
   }
   // the cap's line names its account, so its record keeps the text it posted (ISS-1601)

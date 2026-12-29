@@ -21,6 +21,8 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-record-route.ts
 // @direct-test-of packages/core/src/support/access.ts
 // @direct-test-of packages/core/src/support/master-post-images.ts
+// @direct-test-of packages/core/src/support/master-thread-read.ts
+// @direct-test-of packages/core/src/support/reply-shape-days.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
 //
 
@@ -308,5 +310,56 @@ describe('ISS-1717 c23: a master posts a picture from its checkout in a room it 
       attachments: [file('ok.png', PNG)],
     });
     expect(refusalCodes(res.body)).toEqual(['SUPPORT_MASTER_POST_FILE']);
+  });
+});
+
+// ISS-2318 c4: the draft check's picture flag names the exact post that carries the picture; following it
+// attaches the shot, the thread read shows it, and the day's measure counts the post as owed and carried.
+describe('ISS-2318 c4: a master follows the picture flag and its post carries the shot', () => {
+  const screen = 'Nút hoàn tiền nằm góc phải trên của trang đơn hàng.\nMở đơn hàng để thấy nút.';
+
+  it('the flag names the call, the call posts the picture, and the thread read shows it', async () => {
+    const thread = await said(chat.bob, 'Nút hoàn tiền ở đâu vậy?');
+    const check = await door('master-draft-checks', { draft: screen, rid: chat.rid, thread });
+    expect(check.status, JSON.stringify(check.body)).toBe(200);
+    const flags = (check.body as { flags: string[] }).flags.join('\n');
+    expect(flags).toContain('ROOM_REPLY_SCREEN_NO_PICTURE');
+    const call = new RegExp(
+      `forge-runner api projects/${w.projectId}/support/master-posts -X POST -d '([^']+)'`,
+    ).exec(flags);
+    expect(call?.[1], flags).toBeTruthy();
+    const body = JSON.parse(String(call?.[1])) as { attachments: { path: string }[] };
+    expect(body).toMatchObject({ rid: chat.rid, thread });
+    // what `forge-runner api` does with a checkout file: reads it into contentBase64
+    const res = await door('master-posts', {
+      ...body,
+      text: screen,
+      attachments: body.attachments.map((a) => ({ ...a, contentBase64: PNG.toString('base64') })),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(JSON.stringify(res.body)).not.toContain('NO_PICTURE');
+    const read = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/master-posts/threads/${thread}?rid=${chat.rid}`,
+    );
+    const posts = (read.body as { posts: { by: string; attached?: string[] }[] }).posts;
+    expect(posts.find((p) => p.by === 'master')?.attached).toEqual(['shot.png']);
+    const days = await api(w.owner, 'GET', `/api/projects/${w.projectId}/support/reply-shape-days`);
+    const today = (
+      days.body as { days: { pictures: { owed: number; carried: number } }[] }
+    ).days.at(-1);
+    expect(today?.pictures.carried).toBeGreaterThanOrEqual(1);
+    expect(today?.pictures.owed).toBeGreaterThanOrEqual(today?.pictures.carried ?? 0);
+  });
+
+  it('a post that names a screen with no picture stands, and its answer names the same call', async () => {
+    const thread = await said(chat.bob, 'Màn hình in hoá đơn ở đâu?');
+    const res = await door('master-posts', { rid: chat.rid, thread, text: screen });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const note = (res.body as { note?: string }).note ?? '';
+    expect(note).toContain('ROOM_REPLY_SCREEN_NO_PICTURE');
+    expect(note).toContain('"attachments":[{"target":"checkout","path":"shot.png"}]');
+    expect(note).toContain(`"thread":"${thread}"`);
   });
 });

@@ -138,22 +138,46 @@ export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 /** Who posts: a room agent holds a room session's tools, a project master posts through REST and a Forge Box. */
 export type PictureVoice = 'agent' | 'master';
 
-const MASTER_DRAWING =
-  'attach it as an image in `attachments` (an upload id); no render door serves your posts yet, so else link a page that shows it';
+/** Where a master's post goes, so its picture flag names the exact calls with this project, room and thread. */
+export interface PicturePost {
+  projectId: string;
+  rid?: string | undefined;
+  thread?: string | undefined;
+}
 
-const PICTURE_HOW: Record<PictureVoice, { screen: string; flow: string; choice: string }> = {
-  agent: {
-    screen: 'take it from a look (`support.look` with `mark`) and post it in `shots`',
-    flow: 'draw the steps as an image (`support.render`) and post it in `shots`',
-    choice:
-      'put its options in rows as an image (`support.render`) and post it in `shots`, or ask it as one block',
-  },
-  master: {
-    screen:
-      'mark the spot on a Forge Box page (`forge-runner box mark <box> --selector <css>`), take `forge-runner box act <box> -- screenshot <file in your checkout>` and name it in `attachments` as `{ "target": "checkout", "path": "<file>" }`',
-    flow: `draw the steps and ${MASTER_DRAWING}`,
-    choice: `put its options in rows and ${MASTER_DRAWING}, or ask it as one block`,
-  },
+/** The file a master's picture is shot into and attached from, relative to its checkout. */
+export const MASTER_SHOT = 'shot.png';
+
+/** The post that carries the picture: the same call the master makes, with the picture named in `attachments`. */
+export function masterAttachCall(post?: PicturePost): string {
+  const body = JSON.stringify({
+    rid: post?.rid ?? '<room>',
+    thread: post?.thread ?? '<thread>',
+    text: '<this draft>',
+    attachments: [{ target: 'checkout', path: MASTER_SHOT }],
+  });
+  return `forge-runner api projects/${post?.projectId ?? '<projectId>'}/support/master-posts -X POST -d '${body}'`;
+}
+
+const TABLE_PAGE =
+  'data:text/html,<table border=1 cellpadding=8><tr><td>1</td><td>Open Settings</td></tr><tr><td>2</td><td>Tap Printer</td></tr></table>';
+
+function masterHow(post?: PicturePost): { screen: string; flow: string; choice: string } {
+  const open = (url: string) =>
+    `\`forge-runner api projects/${post?.projectId ?? '<projectId>'}/boxes -X POST -d '{"mode":"browser","url":"${url}"}'\`, whose \`box.id\` is <box>`;
+  const shootAndPost = `shoot it into your checkout (\`forge-runner box act <box> -- screenshot "$PWD/${MASTER_SHOT}"\`), post with it (\`${masterAttachCall(post)}\`), then close the box (\`forge-runner api boxes/<box>/close -X POST\`)`;
+  return {
+    screen: `open a Forge Box on that page (${open('<the page>')}), mark the spot (\`forge-runner box mark <box> --selector '<css>' --label '<few words>'\`), ${shootAndPost}`,
+    flow: `write the steps as rows of a table and open them in a Forge Box (${open(TABLE_PAGE)}), ${shootAndPost}`,
+    choice: `write its options as rows of a table and open them in a Forge Box (${open(TABLE_PAGE)}), ${shootAndPost}; or ask it as one block`,
+  };
+}
+
+const AGENT_HOW = {
+  screen: 'take it from a look (`support.look` with `mark`) and post it in `shots`',
+  flow: 'draw the steps as an image (`support.render`) and post it in `shots`',
+  choice:
+    'put its options in rows as an image (`support.render`) and post it in `shots`, or ask it as one block',
 };
 
 function pictureFindingsIn(
@@ -161,9 +185,10 @@ function pictureFindingsIn(
   asks: { any: boolean; block: boolean },
   pictures: readonly ReplayVisual[],
   voice: PictureVoice,
+  post?: PicturePost,
 ): ShapeFinding[] {
   const said = wordsOnly(text);
-  const how = PICTURE_HOW[voice];
+  const how = voice === 'master' ? masterHow(post) : AGENT_HOW;
   const found: ShapeFinding[] = [];
   if (!asks.block && screenIn(said) && !pictures.includes('marked_screenshot')) {
     found.push({
@@ -217,6 +242,7 @@ export function shapeFindingsIn(
   maxLines: number = REPLY_MAX_LINES,
   pictures?: readonly ReplayVisual[],
   voice: PictureVoice = 'agent',
+  post?: PicturePost,
 ): ShapeFinding[] {
   const found: ShapeFinding[] = [];
   const lines = linesOf(text);
@@ -299,7 +325,7 @@ export function shapeFindingsIn(
   }
   if (pictures) {
     const reading = { any: asks, block: options.length >= 2 };
-    found.push(...pictureFindingsIn(text, reading, pictures, voice));
+    found.push(...pictureFindingsIn(text, reading, pictures, voice, post));
   }
   return found;
 }
@@ -348,17 +374,42 @@ export interface ShapeDay {
   met: number;
   share: number;
   broke: Partial<Record<ShapeRule, number>>;
+  /** Posts about a screen, a flow or a stated choice (`owed`), and how many of them went out with a picture (`carried`). */
+  pictures: { owed: number; carried: number };
 }
 
-export function shapeDays(posts: readonly { at: Date; text: string }[]): ShapeDay[] {
+const PICTURE_RULES: ReadonlySet<ShapeRule> = new Set([
+  'ROOM_REPLY_SCREEN_NO_PICTURE',
+  'ROOM_REPLY_FLOW_NO_PICTURE',
+  'ROOM_REPLY_CHOICE_NO_PICTURE',
+]);
+
+/** Whether a post names a screen, walks a flow or states a choice, so a picture is owed whatever it carried. */
+export const owesPicture = (text: string): boolean =>
+  shapeFindingsIn(text, REPLY_MAX_LINES, []).some((f) => PICTURE_RULES.has(f.rule));
+
+export function shapeDays(
+  posts: readonly { at: Date; text: string; pictured?: number }[],
+): ShapeDay[] {
   const days = new Map<string, ShapeDay>();
   for (const p of posts) {
     const day = p.at.toISOString().slice(0, 10);
-    const d = days.get(day) ?? { day, posts: 0, met: 0, share: 0, broke: {} };
+    const d = days.get(day) ?? {
+      day,
+      posts: 0,
+      met: 0,
+      share: 0,
+      broke: {},
+      pictures: { owed: 0, carried: 0 },
+    };
     const found = shapeFindingsIn(p.text);
     d.posts += 1;
     if (found.length === 0) d.met += 1;
     for (const f of found) d.broke[f.rule] = (d.broke[f.rule] ?? 0) + 1;
+    if (owesPicture(p.text)) {
+      d.pictures.owed += 1;
+      if ((p.pictured ?? 0) > 0) d.pictures.carried += 1;
+    }
     days.set(day, d);
   }
   return [...days.values()]

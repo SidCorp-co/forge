@@ -339,12 +339,14 @@ describe('the room-reply guide teaches each poster how to make and attach a pict
     expect(body).toMatch(/`support\.render`.*`shots`/);
   });
 
-  it('a master: a marked Forge Box screenshot attached from its checkout, and no render door yet', async () => {
+  it('a master: the exact calls of a marked Forge Box screenshot, and a table shot the same way', async () => {
     const body = (await getGuide('room-reply'))?.body ?? '';
+    expect(body).toContain('forge-runner api projects/<projectId>/boxes -X POST');
     expect(body).toContain('forge-runner box mark');
-    expect(body).toContain('-- screenshot');
-    expect(body).toContain('{ "target": "checkout", "path"');
-    expect(body).toMatch(/master holds no render door/);
+    expect(body).toContain('-- screenshot "$PWD/shot.png"');
+    expect(body).toContain('[{"target":"checkout","path":"shot.png"}]');
+    expect(body).toContain('data:text/html,<table');
+    expect(body).not.toMatch(/master holds no render door/);
   });
 
   it("the agent's own draft check keeps naming its session tools", () => {
