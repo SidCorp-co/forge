@@ -21,7 +21,7 @@ vi.mock('../db/client.js', () => ({
   },
 }));
 vi.mock('../integrations/index.js', () => ({
-  findBindingWithConnectionById: async () => ({
+  heldBindingWithConnection: async () => ({
     binding: { config: { operations: { threads: { R: state.recorded } } } },
   }),
 }));

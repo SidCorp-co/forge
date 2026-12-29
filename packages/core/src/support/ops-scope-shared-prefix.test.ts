@@ -25,7 +25,7 @@ vi.mock('../issues/index.js', () => ({
   },
 }));
 vi.mock('../ecosystem/index.js', () => ({ visiblePeerProjects: async () => [] }));
-vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: async () => null }));
+vi.mock('../integrations/index.js', () => ({ heldBindingWithConnection: async () => null }));
 vi.mock('./grants.js', () => ({ readersOf: async () => 'team' }));
 
 import { projectOfKey } from './ops-scope.js';

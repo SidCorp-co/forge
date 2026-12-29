@@ -22,7 +22,7 @@ const world = vi.hoisted(() => ({
 vi.mock('../projects/index.js', () => ({ orgSiblingProjects: async () => world.siblings }));
 vi.mock('../ecosystem/index.js', () => ({ visiblePeerProjects: async () => world.peers }));
 vi.mock('./grants.js', () => ({ readersOf: async () => world.readers }));
-vi.mock('../integrations/index.js', () => ({ findBindingWithConnectionById: async () => null }));
+vi.mock('../integrations/index.js', () => ({ heldBindingWithConnection: async () => null }));
 vi.mock('../cases/index.js', () => ({
   listCases: async (id: string) => [{ id: `list-of-${id}` }],
   projectsOfCaseId: async () => world.caseReaches,
