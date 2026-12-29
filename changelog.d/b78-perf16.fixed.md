@@ -1,0 +1,1 @@
+**How verdicts count is read for builders' verdicts alone.** A judged verdict counts as it stands, so the standings, owed, Needs you and home reads no longer load one row per verdict to learn it (ISS-2304).

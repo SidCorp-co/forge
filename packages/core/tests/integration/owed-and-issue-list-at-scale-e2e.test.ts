@@ -14,6 +14,7 @@
 // @direct-test-of packages/core/src/steward-notes/store.ts
 // @direct-test-of packages/core/src/steward/asks.ts
 // @direct-test-of packages/core/src/db/query-timing.ts
+// @direct-test-of packages/core/src/issues/criteria/verdict-counting.ts
 
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
@@ -172,6 +173,13 @@ const OWED_COLD_STATEMENTS = 258;
 const OWED_STATEMENTS = 258;
 const LIST_STATEMENTS = 54;
 const OWED_STEPS = 28;
+// before the counting read answered builders' verdicts alone: owed 17,257 rows warm, standings 13,212 (r17)
+const OWED_ROWS = 16500;
+const STANDINGS_STATEMENTS = 74;
+const STANDINGS_ROWS = 12000;
+
+const rowsOf = (timing: string) =>
+  Number(/db;dur=[\d.]+;desc="\d+ quer\w+, (\d+) rows/.exec(timing)?.[1] ?? NaN);
 const OWED_STANDINGS_STEPS = 8;
 
 const LIST =
@@ -244,9 +252,55 @@ describe('the board list and the owed read at forge-dev size', () => {
       `a shape sent ${m.most?.[1]} times: ${m.most?.[0]}`,
     ).toBeLessThanOrEqual(SHAPE_REPEATS_MAX);
     expect(m.statements).toBeLessThanOrEqual(OWED_STATEMENTS);
+    expect(rowsOf(m.timing), m.timing).toBeLessThanOrEqual(OWED_ROWS);
     const body = JSON.parse(m.text) as { work: Record<string, unknown> };
     expect(body.work).not.toHaveProperty('nudge');
     expect(body.work.owedLine).toEqual(expect.any(String));
+  }, 600_000);
+
+  it('reads the open standings in a bounded number of statements and rows (ISS-2304 r17)', async () => {
+    const path = `/api/projects/${projectId}/standings`;
+    await measured(path);
+    const m = await measured(path);
+    expect(m.status, m.text.slice(0, 600)).toBe(200);
+    expect(m.statements, m.timing).toBeLessThanOrEqual(STANDINGS_STATEMENTS);
+    expect(rowsOf(m.timing), m.timing).toBeLessThanOrEqual(STANDINGS_ROWS);
+  }, 600_000);
+
+  it("answers how verdicts count with the builders' verdicts alone, a page of judged ones loading none (ISS-2304 r17)", async () => {
+    const { countingOf } = await import('../../src/issues/criteria/verdict-counting.js');
+    const verdicts = (await db.execute(sql`
+      SELECT v.id, v.verdict FROM criterion_verdicts v JOIN issues i ON i.id = v.issue_id
+       WHERE i.project_id = ${projectId} AND v.verdict IN ('pass', 'short')`)) as unknown as {
+      id: string;
+      verdict: string;
+    }[];
+    expect(verdicts.length).toBeGreaterThan(1000);
+    await countingOf(db, projectId, verdicts);
+    const [held] = (await db.execute(sql`
+      SELECT count(*) FILTER (WHERE vb.by_builder)::int AS builders
+        FROM criterion_verdicts v JOIN issues i ON i.id = v.issue_id
+        JOIN verdict_builder_facts vb ON vb.verdict_id = v.id
+       WHERE i.project_id = ${projectId} AND v.verdict IN ('pass', 'short')`)) as unknown as {
+      builders: number;
+    }[];
+    const client = (db as unknown as { $client: { unsafe: Unsafe } }).$client;
+    const unsafe = client.unsafe;
+    const sent: string[] = [];
+    client.unsafe = (...args: unknown[]) => {
+      if (currentQueryTiming()) sent.push(String(args[0]).replace(/\s+/g, ' ').slice(0, 160));
+      return unsafe(...args);
+    };
+    const timing = newQueryTiming();
+    try {
+      await withQueryTiming(timing, () => countingOf(db, projectId, verdicts));
+    } finally {
+      client.unsafe = unsafe;
+    }
+    expect(
+      timing.rows,
+      `${verdicts.length} verdicts asked, ${held?.builders} by their builder, at most a row from each other statement:\n${sent.join('\n')}`,
+    ).toBeLessThanOrEqual((held?.builders ?? 0) + timing.queries - 1);
   }, 600_000);
 
   it('builds the requirement standings once: the breakdowns part reads them from the standings part', async () => {

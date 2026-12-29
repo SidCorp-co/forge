@@ -13,6 +13,7 @@ import { rowsPerId } from '../../db/read-memo.js';
 import {
   builderFactColumnsSql,
   builderFactJoinSql,
+  builderFactsMarkedSql,
   readWithBuilderFacts,
 } from '../builder-facts.js';
 import { readJudge } from '../ports.js';
@@ -70,7 +71,7 @@ export async function countingOf(
 }
 
 async function countingRows(executor: Pick<Tx, 'execute'>, verdictIds: readonly string[]) {
-  // the builder rule is read from the model each write keeps (`builder-facts.ts`), never computed here
+  // from the model each write keeps (`builder-facts.ts`): a builder's verdicts and owed facts alone (ISS-2304)
   return readWithBuilderFacts(
     executor,
     async () =>
@@ -79,7 +80,8 @@ async function countingRows(executor: Pick<Tx, 'execute'>, verdictIds: readonly 
            ${builderFactColumnsSql(sql`v.issue_id`)}
       FROM criterion_verdicts v
       ${builderFactJoinSql(sql`v.id`)}
-     WHERE v.id = ANY(${uuidArray(verdictIds)})`)) as unknown as {
+     WHERE v.id = ANY(${uuidArray(verdictIds)})
+       AND (vb.by_builder OR vb.verdict_id IS NULL OR ${builderFactsMarkedSql(sql`v.issue_id`)})`)) as unknown as {
         id: string;
         issue_id: string;
         verdict: string;
