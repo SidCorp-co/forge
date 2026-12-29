@@ -45,6 +45,13 @@ describe("a request's slip on the master's pass line", () => {
     expect(next.nudge).not.toContain('m1 in thread t1');
   });
 
+  it('names the call that reacts, a post naming the message, never a reaction door a master lacks (c100)', () => {
+    const line = owedLine({ ...none, requestSlips: [late] });
+    expect(line).toContain('support/master-posts');
+    expect(line).toMatch(/within 10 minutes[^.]*naming it in `answers`/);
+    expect(line).not.toMatch(/react on each new request/i);
+  });
+
   it('says nothing where no request slipped', () => {
     expect(owedLine({ ...none, requestSlips: [] })).toBe('');
   });

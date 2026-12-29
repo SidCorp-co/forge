@@ -33,8 +33,8 @@ export interface RequestSlipRow {
 
 const DEFAULT_WINDOW_MS = 3 * 24 * 60 * 60_000;
 
-// ISS-2288 c9 (owner 2026-12-04): a request the owed reader holds or held, settled as it settles; a settle within
-// 10 minutes is heard as the reaction, and a result is a delivered master post among those settlers.
+// ISS-2288 c9 (owner 2026-12-04): a request the owed reader holds or held, settled as it settles; a settle or a delivered
+// master post naming it (a promise too: a master has no reaction door, FB-1736) within 10 minutes is heard as the reaction.
 export function requestSlips(
   roomIds: readonly string[],
   now: Date = new Date(),
@@ -181,7 +181,16 @@ async function slipsWhere(
       );
       if (a.retracted && settled.length === 0) return null;
       const results = settled.filter((p) => p.tool === MASTER_POST && p.delivered).map((p) => p.id);
-      const heard = [reactedAt, ...settled.map((p) => p.at)].some((t) => t && t.getTime() <= due);
+      const acked = answers.filter(
+        (p) =>
+          p.rid === a.rid &&
+          p.tool === MASTER_POST &&
+          p.delivered &&
+          answersOfRow(p.named).includes(a.id),
+      );
+      const heard = [reactedAt, ...settled.map((p) => p.at), ...acked.map((p) => p.at)].some(
+        (t) => t && t.getTime() <= due,
+      );
       const slips: RequestSlip[] = [];
       if (!heard) slips.push('no-reaction-in-10-min');
       if (settled.length === 0) slips.push('no-result-yet');

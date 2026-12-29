@@ -70,11 +70,14 @@ async function seedPlaced(o: {
   return id;
 }
 
-const masterPost = (when: Date, o: { answers?: string[]; thread?: string } = {}) =>
+const masterPost = (
+  when: Date,
+  o: { answers?: string[]; thread?: string; promise?: { what: string } } = {},
+) =>
   db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
         VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${o.thread ?? THREAD}, 'routed', 'session', 'master_post',
-                ${JSON.stringify({ text: 'answered', ...(o.answers ? { answers: o.answers } : {}) })}::jsonb, ${sqlTimestamp(when)})`,
+                ${JSON.stringify({ text: 'answered', ...(o.answers ? { answers: o.answers } : {}), ...(o.promise ? { promise: o.promise } : {}) })}::jsonb, ${sqlTimestamp(when)})`,
   );
 
 const clear = () => db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
@@ -321,6 +324,39 @@ describe('ISS-2288 c9: a request gets a reaction within 10 minutes, then exactly
       [late]: ['no-reaction-in-10-min'],
     });
     expect(await owed(EPOD)).toEqual({});
+  });
+});
+
+describe('ISS-2283 c100 (FB-1736): a master acknowledges a request by a post naming it within 10 minutes', () => {
+  it('counts a delivered promise naming the message at 2 minutes as the reaction, never as its result; at 12 minutes it is late', async () => {
+    await clear();
+    const thread = 'kQ8vYc2mHn4RtWb7x';
+    const asked = (min: number, text: string) =>
+      seedPlaced({
+        text,
+        created: new Date(Date.now() - min * MIN),
+        projects: [w.projectId],
+        points: ['wait:open'],
+        thread,
+      });
+    const quick = await asked(30, 'acknowledged by a promise at 2 minutes');
+    const slow = await asked(29, 'acknowledged by a promise at 12 minutes');
+    const undelivered = await asked(28, 'a promise that never reached the room');
+    const promise = { what: 'look into it' };
+    await masterPost(new Date(Date.now() - 28 * MIN), { answers: [quick], thread, promise });
+    await masterPost(new Date(Date.now() - 17 * MIN), { answers: [slow], thread, promise });
+    await masterPost(new Date(Date.now() - 26 * MIN), { answers: [undelivered], thread, promise });
+    await db.execute(
+      sql`UPDATE support_actions SET external_id = 'sent-' || id::text WHERE room_id = ${roomId}::uuid AND tool = 'master_post'
+            AND NOT (input->'answers' ? ${undelivered})`,
+    );
+    expect(
+      Object.fromEntries((await requestSlips([roomId])).map((r) => [r.id, r.slips])),
+    ).toEqual({
+      [quick]: ['no-result-yet'],
+      [slow]: ['no-reaction-in-10-min', 'no-result-yet'],
+      [undelivered]: ['no-reaction-in-10-min', 'no-result-yet'],
+    });
   });
 });
 
