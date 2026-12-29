@@ -1,5 +1,5 @@
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { mark: 'xong\\s+(?:thì|lại)|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', steps: '(?:qua|trong|gồm|có|mất)\\s+(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước', after: 'rồi', and: 'và|rồi', past: 'đã|vừa', hand: 'chuyển|gửi|đưa|giao|nộp|trình|trả(?!\\s+lời)|báo', toward: 'cho|sang|lên|đến|tới', act: 'kiểm(?:\\s+(?:tra|đếm|kê))?|đếm|duyệt|ký|soạn|lập|tạo|(?<!đăng\\s+)nhập|nhận|gửi|chuyển|nộp|trả|lấy|đặt|chờ|đợi|gặp|thanh\\s+toán|đăng\\s+ký|xác\\s+nhận|đóng\\s+gói|giao|quét|phân\\s+loại|xếp|ghi|cập\\s+nhật|xuất|lưu|khám|rửa|hoàn|đối\\s+soát|chốt|giữ|nghỉ|mở|dời|huỷ|hủy|thay|bán|mua|thêm|bỏ|tách|gộp|chạy|dừng|hoãn|tăng|giảm|miễn|gia\\s+hạn', subject: 'hoặc\\s+là|(?:anh|chị|em|bạn|mình|tôi|ta|chúng\\s+(?:ta|em|tôi|mình)|bên\\s+(?:em|mình)|ông|bà|cô|chú)\\s+(?:cũng\\s+)?(?:có\\s+thể|nên)', numbered: 'bước', place: 'từ|ở|tại|trên|trong|qua|bằng|với|vào', modal: 'có\\s+thể|nên', speaker: 'em|bên\\s+em|mình|chúng\\s+(?:tôi|em|ta)|ta|tôi', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả|thứ|ngày|tuần|tháng|cỡ|size|loại|màu', opener: 'sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|bước\\s*(?:\\d+|một|hai|ba|bốn)|rồi', ask: '(?:cần|nhờ|mời)\\s+(?:bạn|anh|chị|em)|(?:bạn|anh|chị)\\s+(?:chạy|làm|mở|vào|kiểm|thử)', recommend: 'đề\\s+xuất|khuyên', screen: 'nút|màn\\s+hình|biểu\\s+tượng|góc\\s+(?:trên|dưới)|ô\\s+(?:nhập|tìm|chọn)|chuông(?:\\s+thông\\s+báo)?', press: 'bấm|nhấn|bật|tắt|tích|chọn', onto: 'trên|ở|tại|trong|vào|mở|là', negation: 'không|chưa|chẳng', view: 'cửa\\s+sổ|màn(?:\\s+hình)?|trang|thẻ|tab|mục|menu', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step opener, a request to the reader, a recommendation, a screen element, a press, a place on a screen, a view, a step, a closing particle, a from-to move, a flow name, a process in steps, a joiner, a past mark, a handover, its direction, an action verb, a choice frame, a modal, the speaker, an or, a value, a choice, a numbered step and a place
+const VI = { mark: 'xong\\s+(?:thì|lại)|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', steps: '(?:qua|trong|gồm|có|mất)\\s+(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước', after: 'rồi', and: 'và|rồi', past: 'đã|vừa', hand: 'chuyển|gửi|đưa|giao|nộp|trình|trả(?!\\s+lời)|báo', toward: 'cho|sang|lên|đến|tới', act: 'kiểm(?:\\s+(?:tra|đếm|kê))?|đếm|duyệt|ký|soạn|lập|tạo|(?<!đăng\\s+)nhập|nhận|gửi|chuyển|nộp|trả|lấy|đặt|chờ|đợi|gặp|thanh\\s+toán|đăng\\s+ký|xác\\s+nhận|đóng\\s+gói|giao|quét|phân\\s+loại|xếp|ghi|cập\\s+nhật|xuất|lưu|khám|rửa|hoàn|đối\\s+soát|chốt|giữ|nghỉ|mở|dời|huỷ|hủy|thay|bán|mua|thêm|bỏ|tách|gộp|chạy|dừng|hoãn|tăng|giảm|miễn|gia\\s+hạn', subject: 'hoặc\\s+là|(?:anh|chị|em|bạn|mình|tôi|ta|chúng\\s+(?:ta|em|tôi|mình)|bên\\s+(?:em|mình)|ông|bà|cô|chú)\\s+(?:cũng\\s+)?(?:có\\s+thể|nên)', numbered: 'bước', place: 'từ|ở|tại|trên|trong|qua|bằng|với|vào', modal: 'có\\s+thể|nên', speaker: 'em|bên\\s+em|mình|chúng\\s+(?:tôi|em|ta)|ta|tôi', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả|thứ|ngày|tuần|tháng|cỡ|size|loại|màu', opener: 'sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|bước\\s*(?:\\d+|một|hai|ba|bốn)|rồi', ask: '(?:cần|nhờ|mời)\\s+(?:bạn|anh|chị|em)|(?:bạn|anh|chị)\\s+(?:chạy|làm|mở|vào|kiểm|thử)', recommend: 'đề\\s+xuất|khuyên', screen: 'nút|màn\\s+hình|biểu\\s+tượng|góc\\s+(?:trên|dưới)|ô\\s+(?:nhập|tìm|chọn)|chuông(?:\\s+thông\\s+báo)?', press: 'bấm|nhấn|bật|tắt|tích|chọn', onto: 'trên|ở|tại|trong|vào|mở|là', negation: 'không|chưa|chẳng', view: 'cửa\\s+sổ|màn(?:\\s+hình)?|trang(?:\\s+(?:quản\\s+(?:lý|trị)|cài\\s+đặt))?|thẻ|tab|mục|menu', within: 'trong|vào|mở', back: '(?:báo|gửi)\\s+(?:lại\\s+)?(?:mình|em|tôi)', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step opener, a request to the reader, a recommendation, a screen element, a press, a place on a screen, a view, a step, a closing particle, a from-to move, a flow name, a process in steps, a joiner, a past mark, a handover, its direction, an action verb, a choice frame, a modal, the speaker, an or, a value, a choice, a numbered step, a place, where a menu is opened and a report back
 
 const WORD_START = '(?<![\\p{L}\\p{N}_])';
 const WORD_END = '(?![\\p{L}\\p{N}_])';
@@ -134,7 +134,10 @@ function requestedSteps(text: string): boolean {
   return lines.some((head, i) => {
     if (!/:\s*$/u.test(head) || /\?/u.test(head) || !ASKS_READER.test(head)) return false;
     const steps = lines.slice(i + 1).filter((l) => NUMBERED_STEP.test(l));
-    return steps.length >= 2 && !steps.some((l) => COSTED.test(l) || RECOMMENDS_OPTION.test(l));
+    return (
+      steps.length >= 2 &&
+      !steps.some((l) => COSTED.test(l.replace(QUOTED, 'x')) || RECOMMENDS_OPTION.test(l))
+    );
   });
 }
 
@@ -146,13 +149,24 @@ const STEP_OPENER = new RegExp(
 function sequencedIn(text: string): boolean {
   const sentences = sentencesOf(text);
   const told = (s: string) => VIETNAMESE.test(s) && PAST_VI.test(s);
-  if (count(ARROW, text) >= 2 || sentences.some((s) => !told(s) && transitionsIn(s) >= 2))
-    return true;
+  const untold = (s: string) =>
+    s
+      .split(';')
+      .filter((c) => !told(c))
+      .join(';');
+  if (count(ARROW, text) >= 2 || sentences.some((s) => transitionsIn(untold(s)) >= 2)) return true;
   return transitionsIn(text) >= 2 && sentences.some((s) => STEP_OPENER.test(s));
 }
 
+const REPORT_BACK = new RegExp(
+  `${WORD_START}(?:send\\s+(?:me|us)|report\\s+back|${VI.back})${WORD_END}`,
+  'iu',
+);
+const procedureIn = (text: string): boolean => /```/u.test(text) && REPORT_BACK.test(text);
+
 export function flowIn(text: string): boolean {
   if (
+    procedureIn(text) ||
     sequencedIn(text) ||
     numberedSteps(text) ||
     requestedSteps(text) ||
@@ -171,6 +185,10 @@ const SCREEN_WORD = new RegExp(
   'iu',
 );
 const MENU_PATH = /(?:["'“*]*\p{L}[^\n→›»]{0,30}?\s*(?:->|[→›»])\s*){2,}["'“*]*\p{L}/u;
+const MENU_STEP = new RegExp(
+  `${WORD_START}(?:in|under|open|${VI.within})\\s+["'“*]*\\p{Lu}[^\\n›»]{0,25}?\\s*[›»]\\s*["'“*]*\\p{Lu}`,
+  'u',
+);
 const LABEL = '(?:"[^"\\n]{1,40}"|“[^”\\n]{1,40}”|\\*\\*[^*\\n]{1,40}\\*\\*)';
 const PRESS_LABEL = new RegExp(
   `${WORD_START}(?:click|tap|press|toggle|tick|${VI.press})${WORD_END}(?:\\s+[^\\s"“*]+){0,6}?\\s+${LABEL}`,
@@ -184,7 +202,11 @@ const ON_VIEW = new RegExp(
 export function screenIn(text: string): boolean {
   const said = text.replace(/`[^`\n]*`/gu, ' ');
   return (
-    SCREEN_WORD.test(said) || MENU_PATH.test(said) || PRESS_LABEL.test(said) || ON_VIEW.test(said)
+    SCREEN_WORD.test(said) ||
+    MENU_PATH.test(said) ||
+    MENU_STEP.test(said) ||
+    PRESS_LABEL.test(said) ||
+    ON_VIEW.test(said)
   );
 }
 

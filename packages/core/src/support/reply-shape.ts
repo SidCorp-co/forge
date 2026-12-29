@@ -136,12 +136,12 @@ export type ReplayVisual = (typeof SUPPORT_DRAFT_PICTURES)[number];
 
 function pictureFindingsIn(
   text: string,
-  asks: boolean,
+  asks: { any: boolean; block: boolean },
   pictures: readonly ReplayVisual[],
 ): ShapeFinding[] {
   const said = wordsOnly(text);
   const found: ShapeFinding[] = [];
-  if (!asks && screenIn(said) && !pictures.includes('marked_screenshot')) {
+  if (!asks.block && screenIn(said) && !pictures.includes('marked_screenshot')) {
     found.push({
       rule: 'ROOM_REPLY_SCREEN_NO_PICTURE',
       problem:
@@ -155,7 +155,7 @@ function pictureFindingsIn(
       problem:
         'it walks a flow with no diagram or table: draw the steps as an image (`support.render`) and attach it',
     });
-  } else if (!asks && choiceIn(said)) {
+  } else if (!asks.any && choiceIn(said)) {
     found.push({
       rule: 'ROOM_REPLY_CHOICE_NO_PICTURE',
       problem:
@@ -275,7 +275,9 @@ export function shapeFindingsIn(
       problem: 'it puts background above the question: the block opens on the question itself',
     });
   }
-  if (pictures) found.push(...pictureFindingsIn(text, asks, pictures));
+  if (pictures) {
+    found.push(...pictureFindingsIn(text, { any: asks, block: options.length >= 2 }, pictures));
+  }
   return found;
 }
 

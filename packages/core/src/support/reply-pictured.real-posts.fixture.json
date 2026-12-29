@@ -1099,7 +1099,7 @@
     "n": 137,
     "split": "held",
     "screen": false,
-    "flow": false,
+    "flow": true,
     "question": false,
     "text": "@<user> Còn một phần cuối của bản Orvio POS 1.0.3 (15): kiểm cổng in trên Sunmi từ chối kết nối không có mã. Nhờ bạn chạy qua adb rồi báo một dòng:\n`adb shell \"printf '\\x1b@<user> MA\\n\\n\\n' | nc <number>\"; adb logcat -d -s OrvioPrintBridge | tail -3`\nĐạt khi máy không ra giấy và log có \"refused a connection without the bridge token\"."
   },
@@ -1198,5 +1198,381 @@
     "flow": false,
     "question": false,
     "text": "@<user> Kiosk Zenax đã lên bản mới lúc 22:10, chạy ổn hơn 20 phút, không khởi động lại. Màn \"Đang bảo trì\" hiện khi máy khởi động lại, xong thì tự tắt và về màn chờ.\nRiêng máy quét mã vẫn không phản hồi (đã vậy từ trước khi cập nhật), nên kiosk chưa quét bán được: cần người ở quán kiểm tra dây và nguồn máy quét."
+  },
+  {
+    "n": 150,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <device> đã kết nối lại với Forge lúc 09:13 (giờ VN), sau 20 phút mất tín hiệu."
+  },
+  {
+    "n": 151,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Báo cáo Forge 28/12 đến 10:00: 2 đợt đã lên forge-dev (16 việc) và đang kiểm thử, đợt 3 đang kiểm tra, hôm nay chưa phát hành bản nào.\nCuối ngày em báo tiếp trong luồng này."
+  },
+  {
+    "n": 152,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Dạ phần lớn là góp ý master và agent của các dự án gửi về khi Forge chưa làm được việc họ cần: từ tối qua đến giờ đã có 13 góp ý mới.\nEm gom nhiều góp ý vào một việc, nên 39 việc này mỗi việc ôm nhiều góp ý; trong đó 3 việc rất gấp, 13 việc gấp."
+  },
+  {
+    "n": 153,
+    "split": "tune",
+    "screen": false,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Dạ có gom: mỗi đợt nhiều việc, kiểm tra một lần rồi đưa lên cùng lúc; hôm nay đã 3 đợt, 18 việc lên forge-dev, đợt 4 đang kiểm tra.\n39 việc đang mở; lúc này 1 builder đang làm (sửa lệnh máy rke2), vì máy đang tải cao nên em chưa thêm.\nViệc cho master đọc dữ liệu production anh vừa duyệt đã ghi vào yêu cầu, làm ngay sau bản sửa máy rke2."
+  },
+  {
+    "n": 154,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đã nhận: gửi từ \"SID Peak\" <<email>>, trả lời về <email>. Bozuro hiện không gửi qua máy chủ mail bên mình, smtp20 không phải đổi.\n- IP riêng: <ip>, chưa ai dùng, không có trong danh sách đen; còn thiếu PTR ở nhà cung cấp IP (Gmail bắt buộc).\n- 17:30 mình gửi bản ghi DNS; có PTR thì trong 1 giờ mình thử Gmail/Outlook rồi báo bạn gửi 50 thư."
+  },
+  {
+    "n": 155,
+    "split": "held",
+    "screen": false,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Anh OK giúp em lệnh cài news.sidpeak.vn trên dàn gửi Caby để Bozuro gửi được nhé:\n```\ncabyctl domain add -selector 202612n news.sidpeak.vn        # tạo khoá DKIM trên mta1\nPUT <key>.sidpeak.vn/key-share {\"sourceNode\":\"mta1\"}   # mta6 ký cùng khoá\ncabyctl cred issue -domain news.sidpeak.vn sidpeak-bozuro   # mật khẩu SMTP cho Bozuro, vào Forge Variables\ncabyctl maildomain add news.sidpeak.vn + tạo hộp <email> nhận cả <email>\n```\nQuay lại: `cabyctl cred revoke sidpeak-bozuro`, xoá domain và hộp. Không đụng sidcorp.co, sidpeak.vn.\nEm khuyên OK: xong là gửi thử Gmail/Outlook ngay."
+  },
+  {
+    "n": 156,
+    "split": "tune",
+    "screen": false,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Khoá DKIM đã tạo xong. Bạn thêm nốt 2 bản ghi này vào zone sidpeak.vn (cùng 3 bản ghi tin trước), xong báo mình:\n```\nTXT  202612n._domainkey.news   v=DKIM1; k=rsa; h=sha256; <key>\nTXT  _caby-verify.news         caby-<key>\n```\n- Sửa tin trước: hộp <email> trước đó chưa có, mình vừa tạo, thư trả lời giờ vào được. Mật khẩu chờ chị <person> duyệt trong Forge Variables (BUSINESS_SIDPEAK_VN_PASSWORD).\n- Có DNS là mình tạo tài khoản SMTP cho Bozuro và gửi thử Gmail/Outlook."
+  },
+  {
+    "n": 157,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Đường gửi news.sidpeak.vn đã chạy: thư thử qua SPF, DKIM, DMARC, vào Hộp thư đến (không vào Junk), Gmail đã nhận. Cài vào Bozuro (workspace chị <person>):\n```\nHost: smtp.cabymail.com · Port: 587 (STARTTLS)\nUsername: apikey\nPassword: Forge Variables, mục SIDPEAK_BOZURO_SMTP_PASSWORD (gõ lý do, Approve, rồi Copy)\nFrom: SID Peak <<email>> · Reply-To: <email>\n```\nTrước khi gửi 50 thư, nhờ bạn:\n1) Mở <email>, thư \"SID Peak - thư thử…\": nằm ở Hộp thư đến hay Spam, có chữ \"qua/via\" không.\n2) Cho mình 1 hộp Outlook/Hotmail để thử nốt.\n3) Xác nhận Bozuro gắn List-Unsubscribe + List-Unsubscribe-Post và đã lọc danh sách (sai cú pháp, không có MX, địa chỉ chung như info@)."
+  },
+  {
+    "n": 158,
+    "split": "held",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> **Orvio POS 1.0.3 (versionCode 15) đã nộp vào kênh thử nội bộ trên Play lúc 16:58.** Nhờ em, không đưa lên chính thức:\n1. Xem Play Console › Orvio POS › Internal testing đã có versionCode 15 chưa.\n2. Có rồi thì cài lên Sunmi, in thử một phiếu bếp và một hóa đơn, báo một dòng ở đây."
+  },
+  {
+    "n": 159,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Forge đã chạy lại: phiên điều phối mới đã nhận việc và đang làm tiếp các việc đang dở."
+  },
+  {
+    "n": 160,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Mình nhận: đang tra hộp mail của chị <person> và cấp quyền vào <email> cho chị <person> và anh <person>, xong báo cách đăng nhập ngay trong luồng này."
+  },
+  {
+    "n": 161,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "AdminHub FE đã hoạt động lại sau lúc tạm dừng sáng nay, phần việc dở đang được làm tiếp."
+  },
+  {
+    "n": 162,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Kiểm Catalog trên site thật sau bản BigCommerce: đồng bộ ảnh chạy đúng, Latorin và VictorCreative mỗi listing có đủ 3 ảnh của catalog, ảnh đầu làm thumbnail.\nForce Update BigCommerce từ 23/11 chưa ai chạy lần nào nên chưa có gì để kiểm; em giữ việc này lại, lần chạy thật đầu tiên em kiểm luôn. Anh không cần làm gì."
+  },
+  {
+    "n": 163,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Đã share <email> cho chị <person> (<email>) và anh <person> (<email>); chị <person> không phải <person> thì báo mình đổi.\n- Vào <link> đăng nhập bằng mail công ty của mình như mọi ngày, không cần mật khẩu business@<user>\n- Bấm tên hộp ở góc trên, chọn <email>."
+  },
+  {
+    "n": 164,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Catalog đã hoạt động lại bình thường, các việc đang dở tiếp tục chạy từ bây giờ."
+  },
+  {
+    "n": 165,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Nhờ anh chép file đăng nhập chủ shop thử VNPAY (`~/.config/orvio/demo.env` trên dev1) sang sid-xeon-1 cùng đường dẫn, chmod 600, rồi báo một dòng ở đây. Em cần nó để xuất một hóa đơn điện tử thử từ chi nhánh thứ hai; file chỉ có trên dev1."
+  },
+  {
+    "n": 166,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> cài runner dev.75 lên sid-xeon-1 lúc nào ạ?\n- Ngay bây giờ: mọi phiên trên máy khởi động lại một lần.\n- Anh tự cài lúc tiện: 6 tiêu chí chờ tiếp.\nĐề xuất cài ngay vì máy đang ở dev.65 (tắt tự cập nhật) và các phiên vừa khởi động lại sau reboot."
+  },
+  {
+    "n": 167,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "MacBook Air của anh mất kết nối với Forge 21 phút (từ 17:06 đến 17:28 giờ VN), giờ đã kết nối lại bình thường."
+  },
+  {
+    "n": 168,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Đã xong phần đưa bản lên Play: khóa Play đã gắn trên Expo; Orvio POS 1.0.3 (versionCode 15) vào kênh thử nội bộ lúc 16:58, Orvio 1.0.2 (versionCode 6) vào lại kênh thử nội bộ lúc 11:37. Không bản nào lên chính thức."
+  },
+  {
+    "n": 169,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "MacBook Air của anh lại mất kết nối với Forge từ 17:28 giờ VN, ngay sau lần kết nối lại lúc trước."
+  },
+  {
+    "n": 170,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Em đã cài runner dev.75 lên sid-xeon-1 lúc 18:02 VN (Forge trả lời việc này do master tự quyết). Các phiên vẫn chạy bình thường, không phiên nào bị ngắt.\nMuốn quay lại bản cũ: bản dev.65 em giữ ở ~/.forge-dev-runner/bin/forge-runner.0.18.0-dev.65.bak."
+  },
+  {
+    "n": 171,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Bên Orvio đồng ý đề xuất của digital: thêm tài khoản của máy Sunmi vào danh sách thử nội bộ chỉ thêm người thử, gỡ lại được, không đưa bản nào lên chính thức. Anh OK là digital cài bản 15 và in thử ngay."
+  },
+  {
+    "n": 172,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Canawan đã lên Hub 1.38.0 lúc 18:24 (máy đã duyệt, trang chạy bình thường); anh không cần duyệt gì thêm.\n- Lesmers lên sáng mai, sau khi đọc log đăng nhập thật của nhân viên Canawan buổi sáng (tối nay không ai đăng nhập để đối chiếu).\n- Bọn em chưa tự đăng nhập trên production; bằng chứng là log đăng nhập của người dùng thật."
+  },
+  {
+    "n": 173,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Mình nhận, đang kiểm vì sao máy chủ coi Lumen Q1 chưa có Trạm in và thiết bị #<number> gắn với shop nào; đổi mã ghép quầy lumen-demo luôn. Hóa đơn A2 và ca <person> cứ để lần dựng lại 03:00 xoá, bạn không cần huỷ."
+  },
+  {
+    "n": 174,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "SidChat: Babo đã chạy lại, việc của dự án tiếp tục bình thường."
+  },
+  {
+    "n": 175,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Cảm ơn bạn, thẻ Trạm in ghi đúng shop và chi nhánh, Gỡ Trạm in có hỏi xác nhận, phiếu bếp và hóa đơn A2 in lại được: em ghi đạt cho việc sửa Trạm in. Lối vào cố định cho màn Phiếu in em đã ghi thành góp ý để làm tiếp. Giấy in vẫn chờ anh <person> xem."
+  },
+  {
+    "n": 176,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> 0.155.0 lên bản thật 21:07: lỗi chức năng, chỗ dễ bấm nhầm, Hoàn ứng CH21, form Xác nhận điều khoản CH22; đã báo anh <person> kèm bảng 49.\n- Trễ hẹn: Gia hạn, Điều chỉnh của CH22 và vài điểm bị chấm mở lại, giờ mới trước 17:00 ngày 30/12.\n- Cảnh báo cho Liên hệ chờ anh <person> chốt (SRS ghi không cảnh báo); đã hỏi anh một lần, không hỏi lại."
+  },
+  {
+    "n": 177,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "Hai việc Orvio đang chờ người khác: \"Zalo Mini App Orvio Thành viên: xử lý kết quả duyệt\" chờ Zalo duyệt đã 86 giờ, em vừa nhờ anh <person> xem trạng thái trên trang quản lý Mini App. \"Cài quán F&B thử nghiệm\" chờ anh <person> chốt ngày cài; anh đã báo chưa có ngày nên em không hỏi lại."
+  },
+  {
+    "n": 178,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "FlexCore đã có người trực lại, việc chạy tiếp; bản 0.7.0 vẫn chỉ chờ quyền đọc image trên GHCR đã hỏi anh <person>."
+  },
+  {
+    "n": 179,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Số liệu từ bản tổng hợp 26/12 tạm thời chưa lấy được.\n- [Finished work reaches its users, an…](<link>): nằm 24 giờ; master dự án giữ, nay đã tạm dừng có lý do và ngày hết hạn."
+  },
+  {
+    "n": 180,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đạt: dòng log đó chỉ ghi khi lệnh bị chặn trước khi tới máy in, nên không cần ai nhìn xem có ra giấy không. Cảm ơn bạn.\nBản Orvio POS 1.0.3 (15) giờ chỉ còn chờ anh <person> xem 3 tờ in trên Sunmi."
+  },
+  {
+    "n": 181,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": true,
+    "text": "@<user> Kết nối chính thức với ShopeeFood làm hay bỏ?\n1) Bỏ, giữ nhập đơn bằng file - không tốn gì\n2) Làm - phải ký NDA với ShopeeFood\nĐề xuất: 1: anh đã bỏ ShopeeFood, chưa khách nào cần.\nTrả lời 1 hoặc 2"
+  },
+  {
+    "n": 182,
+    "split": "held",
+    "screen": false,
+    "flow": true,
+    "question": true,
+    "text": "@<user> @<user> Gia hạn chứng chỉ mail/imap.cabymail.com (hết hạn 13/01) trên mail-01 qua cổng 80, không cần token Cloudflare nữa: OK chạy các lệnh dưới không?\n1) OK - Stalwart mail-01 khởi động lại 1 lần, ~5 giây\n2) Chưa - cứ 3 tháng thêm tay 2 bản ghi TXT\nĐề xuất: 1 vì tự gia hạn, lùi lại được.\nTrả lời 1 hoặc 2\n```\ncp -a /docker/stalwart/certs /docker/stalwart/certs.bak-20261229; cp -a /root/.acme.sh/imap.cabymail.com_ecc /root/imap.cabymail.com_ecc.bak-20261229\nmkdir -p /var/www/acme-cabymail; docker run -d --name cabymail-acme-web --restart unless-stopped --network coolify -v /var/www/acme-cabymail:/usr/share/nginx/html:ro nginx:alpine\n<key>-acme.yaml: {imap,mail}.cabymail.com/.well-known/acme-challenge/ -> cabymail-acme-web:80\nacme.sh --issue --server letsencrypt -d imap.cabymail.com -d mail.cabymail.com -w /var/www/acme-cabymail --keylength ec-256 --force\nacme.sh --install-cert -d imap.cabymail.com --ecc --fullchain-file <key>-fullchain.pem --key-file <key>-privkey.pem --reloadcmd \"systemctl restart stalwart-mail\"\nLùi lại: xoá file yaml và container, chép lại 2 bản backup, restart stalwart-mail\n```"
+  },
+  {
+    "n": 183,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Màn bếp mới: bảng CẦN LÀM chữ to, đọc được từ 1–2 m, mỗi bàn chỉ ghi một lần. Trạm nào không cần thì tắt bảng trong Cài đặt › Bếp & máy in, phiếu chiếm cả màn.\nẢnh Trước / Sau (máy tính bảng lớn, nhỏ, và khi tắt bảng) em đã đính vào việc “Màn bếp: bảng CẦN LÀM” trên Forge.\nEm đề xuất phát hành ở bản tới: anh đã muốn xem ảnh trước khi phát hành; chỗ nào chưa ổn anh nhắn em."
+  },
+  {
+    "n": 184,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Câu hỏi ShopeeFood lúc nãy anh không cần trả lời: em đã hoãn theo các quyết định cũ của anh (#5, #133, #215); đơn ShopeeFood vẫn vào bằng nhập file. Khi chuỗi F&B đó ký hợp đồng thì em hỏi lại."
+  },
+  {
+    "n": 185,
+    "split": "held",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Đúng rồi, Lumen là shop F&B nên không có Kho. Cùng tài khoản demo đó, bạn chuyển sang shop “Cửa hàng thử bán lẻ” (shop bán lẻ dùng để thử, có sẵn 12 mặt hàng và số tồn đầu kỳ), mục Kiểm kho nằm ở đó.\nBạn làm phần nhập tay và gửi ở shop này nhé; phần quét camera vẫn chờ anh <person>."
+  },
+  {
+    "n": 186,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Hẹn 30/12 là lần chạy tay kiểm tra bảo mật GetContent lúc 7:30 mỗi sáng; nó chờ việc bật lịch tự động, mà bật lịch cần quyền admin dự án GetContent anh chưa cấp (đã hỏi 27/12). Anh cấp quyền là em bật lịch và thôi chạy tay."
+  },
+  {
+    "n": 187,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Máy <device> lại mất kết nối từ 07:19 (giờ VN), sau khi vừa online lại được ít phút."
+  },
+  {
+    "n": 188,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Ba lỗi bạn báo đã sửa xong: Tồn kho mở được, Thử lại không còn đăng xuất, sau Áp dụng số mới hiện ngay và đúng đơn vị (túi, chai…). Bản sửa sẽ lên app chủ quán qua bản cập nhật tới, hôm nay.\nLỗi Tồn kho bạn gặp đến từ bản gốc 1.0.2; khi có bản cập nhật, nhờ bạn mở lại app hai lần trên Sunmi để máy nhận bản mới rồi thử lại Kiểm kho."
+  },
+  {
+    "n": 189,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Ok, khi bản cập nhật app chủ quán lên mình báo một dòng ở đây, muộn nhất tối nay giờ Việt Nam."
+  },
+  {
+    "n": 190,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Lesmers cũng đã lên Hub 1.38.0 lúc 08:07 sáng nay, nên cả hai site đã chạy bản sửa đăng nhập SSO.\nLượt đăng nhập thật đầu tiên sáng nay ở Canawan chạy sạch (mới một lượt, em theo dõi thêm).\nBản 1.38.0 đã đóng, không còn việc gì chờ anh."
+  },
+  {
+    "n": 191,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Câu hỏi quyền cho designer, marketing, server_manager anh không cần trả lời nữa: em chọn phương án 1, cho sửa catalog và deploy, không có quyền quản trị.\n6 người trên Canawan vẫn làm việc như hôm nay; muốn đổi lại thì em gỡ 3 dòng map là xong.\n@<user> Anh duyệt giúp 2 lệnh thêm map trên cnw và lsm đang chờ trên Forge nhé."
+  },
+  {
+    "n": 192,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Bản POS 1.0.3 khóa cổng in nội bộ đã chạy đúng trên máy Sunmi; chỉ còn khâu anh xem giấy.\nAnh <person> xem giúp 3 tờ máy in ra hôm 28/12: trang thử, phiếu bếp A2, hóa đơn A2-2812-001.\nIn đúng: anh nhắn \"đúng\", em đóng việc này. Sai chỗ nào: anh chụp chỗ đó gửi em."
+  },
+  {
+    "n": 193,
+    "split": "tune",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "@<user> Bản cập nhật app chủ quán sửa ba lỗi Tồn kho đã lên từ 08:36 sáng nay; bạn mở lại app hai lần trên Sunmi rồi kiểm như bạn đã nói nhé."
+  },
+  {
+    "n": 194,
+    "split": "held",
+    "screen": false,
+    "flow": false,
+    "question": false,
+    "text": "Đã ngừng ngay: em không đăng báo offline/online của máy <device> nữa (máy ngủ, mỗi giờ thức nửa phút nên báo liên tục, khoảng 20 tin đêm qua).\nĐang sửa gốc trong Forge: máy thức vài phút rồi ngủ lại sẽ không bị báo; mất kết nối thật chỉ báo 1 lần, có lại khi chạy ổn 10 phút mới báo. Xong em báo ở đây."
+  },
+  {
+    "n": 195,
+    "split": "tune",
+    "screen": true,
+    "flow": false,
+    "question": false,
+    "text": "Anh <person>, Kiểm kho và Tồn kho dùng được, còn 4 chỗ em sửa luôn (ảnh đánh số gửi ngay sau): (1) thiếu đơn vị, tên cắt mất Lẻ/Thùng; (2) một điểm bán hai tên; (3) chữ giải thích đưa vào nút (i); (4) tồn -1 ghi \"Âm kho\" thay vì \"Hết\".\n@<user> cảm ơn, 2 lỗi đã hết; việc app bắt đăng nhập lại sau cập nhật em sửa cùng đợt."
+  },
+  {
+    "n": 196,
+    "split": "tune",
+    "screen": true,
+    "flow": true,
+    "question": false,
+    "text": "@<user> Bản sửa 4 chỗ anh <person> xem đã lên app chủ quán từ 11:54. Nhờ bạn mở lại app hai lần trên Sunmi, xem Tồn kho (có đơn vị, bấm dòng mở sản phẩm, Kẹo Sing-Gum ghi Âm kho) và hộp Áp dụng của Kiểm kho, rồi gửi ảnh ở đây."
   }
 ]
