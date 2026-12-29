@@ -12,9 +12,10 @@ import { db, type Tx } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { accountActor } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
+import { unclosedOf } from './close-failure.js';
 import { writeReleaseHolds } from './hold.js';
 import type { RECORDED_VERIFICATION, RecordedIssue } from './recorded.js';
-import { refuseRelease, type UnclosedIssue, unclosedOf } from './refuse.js';
+import { refuseRelease, type UnclosedIssue } from './refuse.js';
 import { readShippedInRow, type ShippingRelease, shipInto } from './shipped-in.js';
 import { openQuestionIdsOf, unclosedHold } from './unclosed-hold.js';
 

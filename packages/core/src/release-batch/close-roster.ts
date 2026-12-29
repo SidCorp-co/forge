@@ -12,7 +12,8 @@ import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { refuseLostReleaseClaim } from './claim-conflicts.js';
-import { FENCE_LOST, type UnclosedIssue, unclosedOf } from './refuse.js';
+import { unclosedOf } from './close-failure.js';
+import { FENCE_LOST, type UnclosedIssue } from './refuse.js';
 
 export interface ClaimedRow {
   id: string;

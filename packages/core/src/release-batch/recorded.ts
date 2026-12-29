@@ -27,13 +27,14 @@ import {
 import { admitRoster } from './blockers.js';
 import { type RecordedVerification, resolveReleaseSites } from './channel.js';
 import { claimRoster, RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
+import { unclosedOf } from './close-failure.js';
 import { recordRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { carryNaming } from './naming.js';
 import { RECORDED_VERIFICATIONS } from './plan.js';
 import { askProviderLiveGate, type GateOffRecord } from './provider-live.js';
 import { refuseRecordNoCriteria } from './record-no-criteria.js';
-import { type UnclosedIssue, unclosedOf } from './refuse.js';
+import type { UnclosedIssue } from './refuse.js';
 import { admitSiteRecord, type SiteRecord } from './release-sites.js';
 import { oweReleaseTag } from './release-tag.js';
 import { holdResidue, markRefused, markResidue } from './residue.js';
@@ -120,7 +121,6 @@ function issueNote(args: {
   return `Released as ${args.version}${sha}, recorded by the agent that performed it.\n\n${args.account}${handle}`;
 }
 
-/** The close's own reason: the release it shipped in. The account is the notice's and the ledger's (ISS-2348). */
 export function recordedCloseReason(version: string): string {
   return `Released as ${version}, recorded by the agent that performed it; its account is on the issue's notice.`;
 }

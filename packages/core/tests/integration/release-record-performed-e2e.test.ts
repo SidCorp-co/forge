@@ -91,13 +91,7 @@ describe('a release performed by hand wears the version its agent recorded', () 
   });
 });
 
-/**
- * ISS-2348: a reason is free text of any length. A btree over `kernel_transitions.reason` refused any
- * entry past about 2.7 KB, and the record door closed each issue with the whole account as its reason,
- * so a long account failed every close as a raw query dump in `failed[]`.
- */
 describe('a long reason is recorded, and a record closes with a short one (ISS-2348)', () => {
-  // random, so Postgres cannot compress it under the btree's limit as it would a repeated line
   const LONG = `Account: ${randomBytes(7680).toString('base64')}`.slice(0, 10_240);
   const closeReasons = async (issueId: string) =>
     (await db.execute(sql`

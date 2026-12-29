@@ -23,7 +23,6 @@ export const kernelTransitions = pgTable(
     /** The version of the machine that judged the move (`StatusMachine.version`); null on a row
      *  recorded before machines were versioned. */
     machineVersion: integer('machine_version'),
-    /** Free text of any length; never indexed, as a btree refuses an entry past about 2.7 KB (ISS-2348). */
     reason: text('reason'),
     actorType: text('actor_type', { enum: kernelTransitionActorTypes }).notNull(),
     actorAgency: text('actor_agency', { enum: actorAgencies }).notNull(),
