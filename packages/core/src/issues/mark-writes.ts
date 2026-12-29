@@ -66,11 +66,11 @@ export async function stampRepositoryCommit(
 
 export async function dropsNoClaim(
   tx: Tx,
-  args: { issue: { id: string }; commit?: string | undefined },
+  args: { issue: { id: string }; commit?: string | undefined; changedPaths?: unknown },
   result: MergeRecord,
   vouched: boolean,
 ): Promise<void> {
-  if (!args.commit || vouched || result.wrote || result.commitSha) return;
+  if (!args.commit || args.changedPaths || vouched || result.wrote || result.commitSha) return;
   const issueId = args.issue.id;
   const held = (await currentMarkClaims([issueId], tx)).get(issueId) ?? null;
   const closed = (await findIssueById(issueId))?.status === 'closed';

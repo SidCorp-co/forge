@@ -154,7 +154,14 @@ describe('a code mark over a design approval stamp (H2)', () => {
   it('reads no commit where the stamp is not design-only', async () => {
     prior = { ...designOnly, mergedArtifacts: null };
     const held = { mergedAt: stampedAt, mergedCommitSha: null, mergedLanding: null };
-    answers.push([], [prior], [], [{ ...held, mergedArtifacts: null }], []);
+    answers.push(
+      [],
+      [prior],
+      [],
+      [{ ...held, mergedArtifacts: null }],
+      [{ issue_id: 'i1', sha: SHA }],
+      [],
+    );
     const out = await mark('human');
     expect(readCommitLanding).not.toHaveBeenCalled();
     expect(vouchedCommit).toHaveBeenCalledOnce();
