@@ -574,7 +574,6 @@ export type SupportForgeActRequest = z.infer<
 	typeof supportForgeActRequestSchema
 >;
 
-/** The two ruling acts as the master of a room it voices records them, citing the speaker's message (ISS-2354). */
 export const SUPPORT_MASTER_RULING_ACTS = [
 	"issue.rule_production",
 	"issue.rule",

@@ -2408,7 +2408,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A release decision naming no one whole version (ISS-1206). */
 	"SUPPORT_RELEASE_VERSION_AMBIGUOUS",
 	"SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED",
-	/** A master's ruling cited from a room it does not voice, whose own session records one (ISS-2354). */
 	"SUPPORT_RULING_ROOM_NOT_VOICED",
 	/** An unmapped speaker's decision the project declares them for no act at all (REQ-90 BC-15, ISS-1432). */
 	"SUPPORT_DECIDER_NOT_DECLARED",

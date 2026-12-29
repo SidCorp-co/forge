@@ -1,14 +1,4 @@
-// A ruling recorded by the master of a room it voices (ISS-2354, FB-1750). `owner_forge_act` is a room
-// session's act (`access.ts:sessionCaller`) and a voiced room has none, so a project admin's typed ok
-// for a production act said there reached no door, and the protected variable it opened stayed
-// withheld. This is the master's door for the two ruling acts: it names the room and cites the
-// speaker's own message in it, and every check the session's act makes holds unchanged
-// (`owner-forge-act.ts`): the message is a member's own in that thread, its writer the owner the
-// room's grant names (each writer in an operations room), mapped to their own Forge account, which
-// holds project.admin for issue.rule_production and project.write for issue.rule; the environment's
-// tier decides which act takes it, and the issue is open. The ruling is written as theirs, a
-// person's, so a run reads it as one they wrote on the issue page; the `why` and the room's record
-// name the master as recorder. Core writes no word to the room: the master says what it recorded.
+// The master's door for a ruling said in a room it voices, under the session act's checks (ISS-2354, FB-1750).
 
 import {
   SUPPORT_MASTER_RULING_ACTS,
@@ -40,7 +30,6 @@ export async function ruleAsMaster(
       `${input.rid} is no room whose binding carries \`masterVoice\`: its own session records a ruling there (support.owner_forge_act, act ${input.act}), and this door records none. Nothing was recorded`,
     );
   }
-  // the master may record only on a project whose room this is, and one it can write to
   const project = await projectInScope(at.room, input.project);
   if (!project.ok) return project;
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(project.value.id));
@@ -50,11 +39,6 @@ export async function ruleAsMaster(
 
 const RULING_ACTS = new Set<string>(SUPPORT_MASTER_RULING_ACTS);
 
-/**
- * The session's refusal of a ruling act to a caller holding no room session, a master's (ISS-2354):
- * led by the master's own door and the call it makes, filled from the act it tried, the room left
- * for it to name. Any other refusal or act is passed on unchanged.
- */
 export function rulingRefusalForMaster(
   err: unknown,
   projectId: string,

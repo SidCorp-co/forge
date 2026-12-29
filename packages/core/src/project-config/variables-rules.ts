@@ -65,11 +65,7 @@ export function effectiveVariables<V extends HeldVariable>(
   return { effective, withheld };
 }
 
-/**
- * Where a person gives a ruling (ISS-1431): the issue page's control, by its label, and the room's
- * act, made by whoever voices the room: its own agent session, or the project's master in a room its
- * binding converted, which holds no session and records it at its own door (ISS-2354).
- */
+/** Where a person gives a ruling (ISS-1431): the issue page's control, by its label, and the room's act. */
 export const RULING_ON_PAGE = 'Production ruling';
 export const RULING_ROOM_ACT =
   'support.owner_forge_act, act issue.rule_production, citing their message';

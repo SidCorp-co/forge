@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token and the protected value are sealed in the integration vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -34,11 +33,7 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/access.ts
 // @direct-test-of packages/core/src/support/acts.ts
 // @direct-test-of packages/core/src/project-config/variables-rules.ts
-//
-// ISS-2354 (FB-1750): in #sid-email, a room its binding converted, a project admin typed ok for a
-// production act, and the master, the room's voice, had no door to record it: support.owner_forge_act
-// refused it SUPPORT_NOT_THE_ROOM_SESSION, and the protected variable stayed withheld. The master now
-// records the ruling at its own door, citing the admin's message, under every check the room act makes.
+// ISS-2354 (FB-1750): a ruling typed in a room the master voices had no door; the master records it.
 
 const SECRET = 'relay_pw_protected_by_ruling';
 const ACT = 'Use the mail relay password for the node rollout';
@@ -59,7 +54,6 @@ const recorded = (id: string) =>
 const door = (path: string, body: unknown, as = masterToken) =>
   api(as, 'POST', `/api/projects/${w.projectId}/support/${path}`, body);
 
-/** `who` writes `text` in the voiced room; its id is the thread it opens. */
 async function said(who: typeof chat.alice, text: string): Promise<string> {
   const id = await chat.say(who, text);
   await expect.poll(async () => (await recorded(id)).length, { timeout: 15_000 }).toBe(1);
@@ -100,7 +94,6 @@ const decisions = async (id: string) =>
 const fieldsOf = (d: { payload: { fields: { key: string; value: string }[] } } | undefined) =>
   Object.fromEntries((d?.payload.fields ?? []).map((f) => [f.key, f.value]));
 
-/** A run the box's master declared over `key`; answers the id the box declared it under. */
 async function declaredRun(key: string): Promise<string> {
   const boxRunId = randomUUID();
   const runId = randomUUID();
@@ -211,7 +204,6 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
     expect(refusalCodes(out.body)).toEqual(['SUPPORT_NOT_THE_ROOM_SESSION']);
     const words = JSON.stringify(out.body);
     expect(words).toContain(`POST /api/projects/${w.projectId}/support/master-rulings`);
-    // the call is filled from the act it tried: the same message, issue and ruling
     expect(words).toContain(message);
     expect(words).toContain(issueKey);
     expect(words).toContain('issue.rule_production');
@@ -276,7 +268,6 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
     expect(fields.decision).toBe(`${ACT} (on stg)`);
     expect(fields.production).toBeUndefined();
     expect(fields.why).toContain(message);
-    // withdrawn so the production ruling below is the issue's only decision
     const withdrawn = await api(
       w.owner,
       'POST',
@@ -319,7 +310,6 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
       recordedBy: 'master',
     });
     const ruling = (await decisions(issueId)).at(-1);
-    // the admin's ruling, a person's, never the master's
     expect(ruling).toMatchObject({ actor_type: 'user', actor_id: admin, actor_agency: 'human' });
     const fields = fieldsOf(ruling);
     expect(fields).toMatchObject({ decision: ACT, production: 'production' });

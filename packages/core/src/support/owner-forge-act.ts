@@ -145,11 +145,6 @@ const ruledBy = (asker: Asker, input: SupportForgeActRequest) => ({
   thread: input.thread,
 });
 
-/**
- * Where the act runs as the speaker: under the turn's token acting for them, or, where a master
- * records it (ISS-2354), under the master's token acting for them, and on a caller holding no token
- * (a person's session) by the speaker's own role alone, never by the caller's.
- */
 const speakerScope =
   (asker: Asker, projectId: string, master: { userId: string } | undefined) =>
   <T>(fn: () => Promise<T>): Promise<T> =>
@@ -449,8 +444,7 @@ async function act(
 /**
  * Make the owner's Forge act from his own message (ISS-1243 item 24): as him, through the act's own
  * door, or refused by name with nothing done. Either way the act is on the room's record beside his
- * message, as his. `master` is the project's master recording it in a room it voices (ISS-2354): the
- * same checks run, and the record names the master as recorder.
+ * message, as his.
  */
 export async function ownerForgeAct(
   room: RoomRow,

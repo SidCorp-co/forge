@@ -1,6 +1,5 @@
 // The routes of the master's record doors (`master-record.ts`): a member's role and a note, written by the
-// project's master into a group's channel record (ISS-1885, REQ-128 BC-10), and a decider's release
-// decision and a speaker's ruling, said in a room it voices (ISS-2199, ISS-2354).
+// project's master into a group's channel record (ISS-1885, REQ-128 BC-10).
 
 import { chatUsernameSchema } from '@forge/contracts/support';
 import {

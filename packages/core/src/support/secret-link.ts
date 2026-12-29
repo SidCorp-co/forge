@@ -68,11 +68,7 @@ const OPENS_FOR: Record<SupportSecretLinkRequest['kind'], (slug: string) => stri
   integration: () => 'a person signed in to Forge who manages that connection',
 };
 
-/**
- * What the room is told with a slot's link: who reads it, where it goes, and what never to ask. A
- * ruling said here is recorded by whoever voices the room (ISS-2354): its own session's act, or the
- * master's door where the master asked for the link.
- */
+/** What the room is told with a slot's link: who reads it, where it goes, and what never to ask. */
 export function slotSays(
   write: boolean,
   held: boolean,

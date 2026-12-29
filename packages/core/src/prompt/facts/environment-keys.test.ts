@@ -85,7 +85,6 @@ describe('a withheld variable is taught as a ruling to ask for, never protection
     );
   });
 
-  // ISS-2354: a master voicing the room holds no session, so its link names the master's own door
   it("the note on a master's link names the master's door, never the session's act", () => {
     const note = slotSays(false, false, 'only a run … reads it', 'master');
     expect(note).toContain('POST /api/projects/:id/support/master-rulings');
