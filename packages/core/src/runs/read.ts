@@ -367,14 +367,15 @@ export async function readRunStanding(
     from: new Date(run.startedAt),
     to: run.finishedAt ? new Date(run.finishedAt) : ctx.now,
   });
+  // writes lead the answer (ISS-2364): a judge reading the head of a long standing never sees what sits below the run
   return {
     generatedAt: ctx.now.toISOString(),
+    writes,
     run,
     given: givenOf(one.metadata),
     attempts,
     events,
     eventsHasMore: hasMore,
-    writes,
   };
 }
 

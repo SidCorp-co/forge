@@ -2,8 +2,9 @@
  * @direct-test-of packages/core/src/issues/pattern-runs.ts
  * @direct-test-of packages/core/src/issues/criteria/store.ts
  * @direct-test-of packages/core/src/release-batch/roster-judgement.ts
+ * @direct-test-of packages/core/src/runs/read.ts
  */
-// ISS-2329: one QA run judges a whole landed batch.
+// ISS-2329: one QA run judges a whole landed batch. ISS-2364: its standing's writes lead the answer.
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -52,7 +53,7 @@ beforeAll(async () => {
       projectIds: [projectId],
     })
   ).plaintext;
-  for (const seq of [...BATCH, 18, 19, 21, 22, 23]) {
+  for (const seq of [...BATCH, 18, 19, 21, 22, 23, 24, 25]) {
     const issue = await createTestIssue(projectId, admin.id, seq, {
       status: 'in_progress',
       createdAt: new Date(),
@@ -198,5 +199,32 @@ describe('ISS-2329 the roster judgement records under its run by the same rule',
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect((await runsReadOn(11))[1]).toBe(whole);
     expect((await runsReadOn(23))[1]).toBe(whole);
+  });
+
+  // gwork run bfc6cde5's judge read the head of its standing and found no writes below the run
+  it('ISS-2364: the standing leads with writes holding the verdicts of both doors that named the run', async () => {
+    const version = await shipped([25]);
+    const run = await declare([24, 25]);
+    const own = await verdict(24, run);
+    expect(own.status, JSON.stringify(own.body)).toBeLessThan(300);
+    const judged = await roster(version, [25], run);
+    expect(judged.status, JSON.stringify(judged.body)).toBe(201);
+    const ownId = String((own.body as Doc).verdictId);
+    const [rosterId] = (judged.body as Doc).verdicts as string[];
+
+    const res = await api(box, 'GET', `/api/projects/${projectId}/runs/standing/${run}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const body = res.body as Doc;
+    expect(Object.keys(body).slice(0, 2), 'writes is read first, never cut off below the run').toEqual([
+      'generatedAt',
+      'writes',
+    ]);
+    expect(
+      (body.writes.verdicts as Doc[]).map((v) => [v.id, v.issue, v.criterion, v.verdict]),
+    ).toEqual([
+      [ownId, 'ISS-24', 1, 'pass'],
+      [rosterId, 'ISS-25', 2, 'pass'],
+    ]);
+    await close(run);
   });
 });

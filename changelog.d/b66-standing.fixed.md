@@ -1,0 +1,1 @@
+**A judging run sees its writes at the top of its standing.** `runs/standing/<run>` answers `writes` first, listing verdicts from both the verdict door and a roster judgement, and the qa guide has a judge read that key whole (ISS-2364).

@@ -5636,6 +5636,13 @@
       "when": 1861401600000,
       "tag": "0904_a_sensitive_value_takes_no_approval_step",
       "breakpoints": true
+    },
+    {
+      "idx": 892,
+      "version": "7",
+      "when": 1861488000000,
+      "tag": "0905_the_judging_guide_reads_writes_whole_from_both_doors",
+      "breakpoints": true
     }
   ]
 }

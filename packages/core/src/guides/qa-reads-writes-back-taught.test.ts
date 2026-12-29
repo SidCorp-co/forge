@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/drizzle/migrations/0900_the_judging_guide_reads_its_writes_back_before_it_reports.sql
+// @direct-test-of packages/core/drizzle/migrations/0905_the_judging_guide_reads_writes_whole_from_both_doors.sql
 // ISS-2351 c1, c2 (FB-1742): a judging run reported verdict ids and files it never wrote. The qa guide
 // tells it to read each verdict and attachment back by id in one call before it reports, and names it.
 import { describe, expect, it } from 'vitest';
@@ -25,5 +26,15 @@ describe('the qa guide has a judge read its writes back before it reports (ISS-2
     expect(qa, 'the done line names the read, not only the verdict').toContain(
       'its verdict, the id the read returned for it',
     );
+  });
+  // ISS-2364 c2 (FB-1777): gwork's judge printed the head of the standing, saw no writes, and fell back
+  it('says writes lead the answer, hold both verdict doors, and are read whole, never from a cut', () => {
+    const qa = flat('guide-qa');
+    expect(qa).toContain('answers `writes` first, ahead of the run');
+    expect(qa).toContain(
+      'recorded through `POST /api/issues/:id/verdicts` or a release’s `roster-judgement`',
+    );
+    expect(qa).toContain('read its `writes` key whole');
+    expect(qa).toContain('a cut that shows no `writes` has not read them');
   });
 });
