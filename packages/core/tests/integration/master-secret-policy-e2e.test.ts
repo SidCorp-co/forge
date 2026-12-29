@@ -1,10 +1,7 @@
-/**
- * ISS-2321 c19 (FB-1749): an owner-set policy field lets the master write a secret with no approval.
- *
- * @direct-test-of packages/core/src/project-config/policy-owner-fields.ts
- * @direct-test-of packages/core/src/project-config/variables-service.ts
- * @direct-test-of packages/core/src/project-config/routes.ts
- */
+// ISS-2321 c19 (FB-1749): an owner-set policy field lets the master write a secret with no approval.
+// @direct-test-of packages/core/src/project-config/policy-owner-fields.ts
+// @direct-test-of packages/core/src/project-config/variables-service.ts
+// @direct-test-of packages/core/src/project-config/routes.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
