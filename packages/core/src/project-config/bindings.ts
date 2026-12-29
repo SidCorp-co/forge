@@ -119,8 +119,6 @@ async function connectionRefusals(
     const orgId = await store.projectOrgId(projectId);
     if (orgId !== connection.ownerId)
       return notFound("belongs to another organisation than this project's");
-    // Forge binds its organisation's connection itself where the project master asked it to create
-    // the application (ISS-2362); the act checked the master before it came here
     const byForge = orgConnectionByForge === connection.id;
     if (!alreadyHeld && !byForge && !(await store.isOrgAdmin(orgId, userId))) {
       return notFound('is an organisation connection, and binding one takes an organisation admin');
@@ -294,7 +292,6 @@ export async function planBinding(input: {
   pending?: IntegrationConnectionRow | null;
   /** The other bindings the same call writes, which a check across bindings reads beside the stored. */
   alongside?: readonly AlongsideBinding[];
-  /** The organisation connection Forge binds for a project master's create act (ISS-2362). */
   orgConnectionByForge?: string;
 }): Promise<BindingPlan> {
   const { projectId, bindingId, userId, baseRevision, raw } = input;

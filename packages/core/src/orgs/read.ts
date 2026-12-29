@@ -96,7 +96,6 @@ export async function orgMemberRole(orgId: string, userId: string): Promise<OrgM
   return row?.role ?? null;
 }
 
-/** The owners and admins of `orgId`: who adds what the organisation holds (ISS-2362). */
 export async function orgAdminIds(orgId: string): Promise<string[]> {
   const rows = await db
     .select({ userId: organizationMembers.userId })

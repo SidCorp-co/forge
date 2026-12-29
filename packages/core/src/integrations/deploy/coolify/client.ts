@@ -304,12 +304,10 @@ export class CoolifyClient {
     return Array.isArray(list) ? list : [];
   }
 
-  /** The servers this Coolify holds, by uuid and name (ISS-2362). */
   async listServers(): Promise<CoolifyNamed[]> {
     return named(await this.request<unknown>('GET', '/api/v1/servers'));
   }
 
-  /** Coolify's own projects, the folders an application is created in. */
   async listProjects(): Promise<CoolifyNamed[]> {
     return named(await this.request<unknown>('GET', '/api/v1/projects'));
   }
@@ -318,10 +316,6 @@ export class CoolifyClient {
     return uuidOf(await this.request<unknown>('POST', '/api/v1/projects', { name }), 'project');
   }
 
-  /**
-   * Create an application on one server (ISS-2362): from a public repository, from a private one
-   * through a GitHub App Coolify holds, or from a registry image. Only its uuid is handed on.
-   */
   async createApplication(input: CoolifyApplicationCreate): Promise<{ uuid: string }> {
     const { kind, ...body } = input;
     return uuidOf(
@@ -331,13 +325,11 @@ export class CoolifyClient {
   }
 }
 
-/** One Coolify record that has a uuid and a name: a server or a project. */
 export interface CoolifyNamed {
   uuid: string;
   name: string;
 }
 
-/** A create-application body as Coolify v4 takes it, `kind` naming its route. */
 export type CoolifyApplicationCreate = {
   project_uuid: string;
   server_uuid: string;

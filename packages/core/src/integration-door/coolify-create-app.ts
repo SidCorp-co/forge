@@ -1,13 +1,5 @@
-/**
- * ISS-2362 (REQ-162): a project with no deploy binding gets its Coolify application created on a
- * server its organisation holds, and bound to it, at its master's ask. The server is one an active
- * Coolify connection of the project's organisation sees; the application is created through the
- * Coolify client every other Coolify door uses, and bound through the binding door
- * (`project-config:writeBindings`), so the env, deploy and log doors take it at once. The act takes
- * project.admin, which the project's placed master holds outside strict (`requireMasterAct`):
- * another project's master, a run and a plain member are refused by name. No server held is refused
- * naming who adds one.
- */
+// ISS-2362 (REQ-162): Forge creates a project's Coolify application on a server an organisation-owned
+// connection sees and binds it through the binding door; the act is the project master's (project.admin).
 
 import { randomUUID } from 'node:crypto';
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
@@ -51,13 +43,10 @@ const gitSource = {
 
 export const createApplicationBodySchema = z
   .object({
-    /** The server's name or uuid in Coolify; may be left out where the organisation holds one. */
     server: z.string().min(1).max(200).optional(),
     name: z.string().min(1).max(100),
-    /** The label the binding names the application by; `primary` unless said. */
     label: z.string().min(1).max(100).optional(),
     portsExposes: z.string().regex(/^\d{1,5}(,\d{1,5})*$/, 'ports are numbers joined by commas'),
-    /** The Coolify project to create it in; else the one named as this project's slug, made if absent. */
     coolifyProjectUuid: z.string().min(1).max(100).optional(),
     environmentName: z.string().min(1).max(100).optional(),
     source: z.discriminatedUnion('kind', [
@@ -92,7 +81,6 @@ const clientOf = (connection: IntegrationConnectionRow): CoolifyClient | null =>
   return new CoolifyClient(credentialFromSecrets(config as CoolifyConfig, secrets));
 };
 
-/** The refusal for an organisation that holds no server, naming who adds one and how. */
 async function noServerHeld(orgId: string, why: string): Promise<ReturnType<typeof refuseCoolify>> {
   const people = await peopleOf(await orgAdminIds(orgId));
   const admins = [...people.values()]
@@ -181,7 +169,6 @@ function createBody(body: Body, projectUuid: string, serverUuid: string): Coolif
     : { ...base, kind: 'private-github-app', github_app_uuid: s.githubAppUuid, ...git };
 }
 
-/** Create the application on a server the organisation holds and bind it to the project. */
 export async function createCoolifyApplication(input: {
   projectId: string;
   userId: string;

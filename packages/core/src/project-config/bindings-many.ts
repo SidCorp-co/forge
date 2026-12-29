@@ -49,7 +49,6 @@ export async function writeBindings(input: {
   items: readonly BindingsItem[];
   pending?: IntegrationConnectionRow | null;
   storePending?: (tx: TxOnly) => Promise<void>;
-  /** The organisation connection Forge binds for a project master's create act (ISS-2362). */
   orgConnectionByForge?: string;
 }): Promise<BindingsOutcome> {
   const pending = input.pending ?? null;

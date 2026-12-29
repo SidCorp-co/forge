@@ -35,7 +35,6 @@ export async function findConnectionById(id: string): Promise<IntegrationConnect
   return rows[0] ?? null;
 }
 
-/** The active connections of one provider an organisation owns, oldest first (ISS-2362). */
 export async function listActiveOrgConnections(
   orgId: string,
   provider: string,

@@ -152,8 +152,6 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     audience: ['master', 'run'],
     scenarios: ['the steward judging ISS-827 by its own refused delete'],
   },
-  // ISS-2362 (FB-1768): galewshot's master found no door that creates an application, and a peer
-  // with Coolify access made it by hand
   'POST /api/projects/:projectId/integrations/coolify/create-application': {
     purpose:
       'Creates the project’s Coolify application on a server its organisation holds and binds it to the project.',

@@ -1,9 +1,5 @@
 /**
- * ISS-2362 (REQ-162): a project with no deploy binding has its Coolify application created on a
- * server its organisation holds, at its master's ask, and bound to it; the env and deploy doors take
- * it at once. Another project's master and a plain member are refused by name; an organisation that
- * holds no server is refused naming who adds one. Against a throwaway Postgres and a local stub
- * Coolify only: no live Coolify is reached.
+ * ISS-2362 (REQ-162): a master has Forge create and bind its Coolify app; a stub Coolify only.
  *
  * @direct-test-of packages/core/src/integration-door/coolify-create-app.ts
  * @direct-test-of packages/core/src/integration-door/coolify-routes.ts
@@ -26,7 +22,6 @@ const SRV04 = { uuid: 'srv04uuid0000000000000a', name: 'srv04' };
 const SRV05 = { uuid: 'srv05uuid0000000000000b', name: 'srv05' };
 const NEW_APP = 'newapp00000000000000000c';
 
-/** The stub Coolify: what it holds and every request it was sent. */
 const calls: { method: string; path: string; body: Doc }[] = [];
 const apps: { uuid: string; name: string }[] = [];
 const envs = new Map<string, string>();
@@ -109,7 +104,6 @@ beforeAll(async () => {
 
   const owner = await createTestUser({ verified: true });
   adminToken = await userToken(owner.id);
-  // the master's account is a plain member of the project and no admin of the organisation
   const masterUser = await createTestUser({ verified: true });
   memberSession = await userToken(masterUser.id);
 
