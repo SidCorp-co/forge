@@ -1,6 +1,7 @@
 import { and, eq, exists, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { memberReading } from '../credentials/agent-account.js';
 import { db } from '../db/client.js';
+import { memoizedRead } from '../db/read-memo.js';
 import {
   devices,
   labels,
@@ -75,16 +76,22 @@ export async function projectName(projectId: string): Promise<string | null> {
 
 /** Id, slug, name and active issue prefix of every project in this project's organization, itself included. */
 export async function orgSiblingProjects(projectId: string) {
-  const org = db.select({ orgId: projects.orgId }).from(projects).where(eq(projects.id, projectId));
-  return db
-    .select({
-      id: projects.id,
-      slug: projects.slug,
-      name: projects.name,
-      issuePrefix: projects.issuePrefix,
-    })
-    .from(projects)
-    .where(inArray(projects.orgId, org));
+  // read once a read, however many parts ask (ISS-2304)
+  return memoizedRead(`orgSiblingProjects:${projectId}`, () => {
+    const org = db
+      .select({ orgId: projects.orgId })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    return db
+      .select({
+        id: projects.id,
+        slug: projects.slug,
+        name: projects.name,
+        issuePrefix: projects.issuePrefix,
+      })
+      .from(projects)
+      .where(inArray(projects.orgId, org));
+  });
 }
 
 /** Id, slug and name of each of these projects. */

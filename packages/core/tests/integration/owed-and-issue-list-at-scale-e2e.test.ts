@@ -166,9 +166,10 @@ async function seedPeopleAndRoom(ownerId: string): Promise<void> {
 
 afterAll(closeWorld);
 
-// before the owner waits and heard threads were set reads: 341 cold, 334 warm, 32 steps (ISS-2304 r15)
-const OWED_COLD_STATEMENTS = 275;
-const OWED_STATEMENTS = 270;
+// before the owner waits and heard threads were set reads: 341 cold, 334 warm, 32 steps (ISS-2304 r15);
+// before the release roster was shared and the rooms and siblings read once: 268 cold, 256 warm (r16)
+const OWED_COLD_STATEMENTS = 258;
+const OWED_STATEMENTS = 258;
 const LIST_STATEMENTS = 54;
 const OWED_STEPS = 28;
 const OWED_STANDINGS_STEPS = 8;
@@ -287,6 +288,19 @@ describe('the board list and the owed read at forge-dev size', () => {
       facts.length,
       `the roster facts were read once for each part that weighs releases:\n${facts.map((t) => t.replace(/\s+/g, ' ').slice(0, 400)).join('\n')}\n${m.timing}`,
     ).toBe(3);
+  }, 600_000);
+
+  it('reads the rooms and the sibling projects of the project once a read, whichever parts ask (ISS-2304 r16)', async () => {
+    const m = await measured(`/api/projects/${projectId}/masters/owed`);
+    expect(m.status, m.text.slice(0, 600)).toBe(200);
+    const rooms = m.sent.filter((t) =>
+      /from "support_rooms" where "support_rooms"\."project_id" = \$1 order by/.test(t),
+    );
+    const siblings = m.sent.filter((t) =>
+      /from "projects" where "projects"\."org_id" in \(select/.test(t),
+    );
+    expect(rooms.length, 'the rooms of the project were read once for each part that asks').toBe(1);
+    expect(siblings.length, 'the sibling projects were read once for each part that asks').toBe(1);
   }, 600_000);
 
   it('sends no further statement once its caller drops it, whichever part asks', async () => {
