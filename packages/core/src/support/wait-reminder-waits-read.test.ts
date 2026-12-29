@@ -40,6 +40,10 @@ vi.mock('../permissions/index.js', async (actual) => ({
         ]
       : [{ kind: 'human', id: 'u3', name: 'Three' }],
 }));
+vi.mock('../lib/authz.js', async (actual) => ({
+  ...(await actual<object>()),
+  effectiveProjectRoles: async () => new Map(),
+}));
 vi.mock('../cases/index.js', async (actual) => ({
   ...(await actual<object>()),
   casesWaitingOnOwner: async () => [],
