@@ -130,7 +130,7 @@ variableRoutes.post(
   WRITE,
   strictBody(
     proposeVariableRequestSchema,
-    "{ issue?, asked?: { kind: message | case, id }, act: set | delete | request, key, environment, type?, protected?, value?, reason } proposes a change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both",
+    "{ issue?, asked?: { kind: message | case, id }, act: set | delete | request, key, environment, type?, protected?, value?, reason, place?: { project?, where } } proposes a change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both",
   ),
   async (c) =>
     c.json(
