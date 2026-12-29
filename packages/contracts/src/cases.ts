@@ -9,8 +9,7 @@ import type { RefusalStatuses } from "./refusal.js";
 /**
  * The seats of a case. The asker is the person a room agent serves and only ever speaks through it;
  * the room agent and the project master are the project's own; the owner decides; a peer master is
- * another project's master, seated when the work crosses; the approver is whoever may approve the
- * waiting server order the case names (REQ-160 BC-3), and the case ends with that order's decision.
+ * another project's master, seated when the work crosses; the approver decides the case's server order.
  */
 export const CASE_ROLES = [
 	"asker",
@@ -97,9 +96,7 @@ export const CASE_REFUSAL_CODES = [
 	"CASE_WITHDRAW_NO_WAIT",
 	"CASE_WITHDRAW_REASON_REQUIRED",
 	"CASE_WITHDRAW_EVIDENCE_REQUIRED",
-	/** An approver seat names the waiting server order it is about (`order`). */
 	"CASE_APPROVER_ORDER_REQUIRED",
-	/** The order is not this project's, or no longer waits for approval. */
 	"CASE_APPROVER_ORDER_NOT_WAITING",
 ] as const;
 export type CaseRefusalCode = (typeof CASE_REFUSAL_CODES)[number];
@@ -161,7 +158,6 @@ export const openCaseRequestSchema = z.strictObject({
 	as: asSchema,
 	message: bodySchema,
 	seats: z.array(caseSeatSchema).max(8).optional(),
-	/** A server order waiting for approval: seats its approver, and the case ends with its decision (REQ-160 BC-3). */
 	order: z.uuid().optional(),
 	/** The opening message may already wait on a seat the case holds: one message, one move (ISS-1536 phase 2). */
 	waitOn: caseSeatSchema.optional(),
@@ -280,7 +276,6 @@ export interface CaseSummary {
 	followUpAt: string | null;
 	outcome: string | null;
 	openedBy: CaseRole;
-	/** The waiting server order an approver seat is about, or null. */
 	order: string | null;
 	messages: number;
 	createdAt: string;

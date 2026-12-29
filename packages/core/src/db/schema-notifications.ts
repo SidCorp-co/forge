@@ -55,7 +55,6 @@ export const notificationTypes = [
   'permission_relay_timeout',
   // ISS-1268 C2: a dialog the runner read on a resident session and answered itself
   'session_prompt_answered',
-  // REQ-160 BC-1..3, ISS-2347: a server order waiting on its approvers, and a case asking them about it
   'server_order_waiting',
 ] as const;
 export type NotificationType = (typeof notificationTypes)[number];

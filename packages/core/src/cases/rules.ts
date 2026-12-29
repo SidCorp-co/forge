@@ -40,7 +40,6 @@ export interface CaseFacts {
   answeredIn?: { ok: true } | { ok: false; gap: string } | undefined;
   overtaken?: boolean | undefined;
   raised?: { by: Seat; withdrawn: boolean } | undefined;
-  /** The waiting server order the case's approver seat is about (REQ-160 BC-3). */
   orderId?: string | null | undefined;
 }
 
@@ -134,7 +133,6 @@ export function notHeldRefusal(as: Seat, held: boolean, permission: string): Cas
   );
 }
 
-/** An approver seat is about one waiting server order: a case naming none cannot seat it (REQ-160 BC-3). */
 export function approverOrderRefusal(
   seats: readonly Seat[],
   orderId: string | null,

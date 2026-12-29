@@ -284,7 +284,6 @@ const NOTIFICATION_CONTRACT: Record<
 		kind: "signal",
 		tier: "ticket",
 	},
-	// REQ-160 BC-1..3: a server order waits on its approvers; told twice at most, and a case's ask
 	server_order_waiting: {
 		severity: "warning",
 		channels: ["bell", "toast", "browser"],

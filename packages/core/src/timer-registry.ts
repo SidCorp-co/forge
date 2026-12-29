@@ -470,7 +470,6 @@ export function coreTimers(): Timer[] {
       run: logged('preview-sweep: moved', sweepPreviews, (r) => (r as { moved: number }).moved > 0),
     },
     { kind: 'cluster', name: 'case-follow-up', cron: '* * * * *', run: () => wakeDueFollowUps() },
-    // a waiting server order tells its approvers, and a case about it ends with it (REQ-160, ISS-2347)
     {
       kind: 'cluster',
       name: 'server-order-approvers',

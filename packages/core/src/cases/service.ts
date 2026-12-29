@@ -99,7 +99,6 @@ export async function openCase(
     if ('refusal' in seat) return no(seat.refusal);
     if (!seats.some((x) => sameSeat(x, seat.seat))) seats.push(seat.seat);
   }
-  // naming an order seats its approver: the case is about that order's decision
   if (order !== null && !seats.some((s) => s.role === 'approver')) {
     seats.push({ role: 'approver', projectId });
   }
@@ -327,7 +326,6 @@ export async function sayInCase(
   req: SayCaseRequest,
   ownerWord?: CaseFacts['ownerWord'],
 ): Promise<CaseOutcome> {
-  // the approvers are told once the wait on them is committed, never from inside the transaction
   const pending: {
     ask: { orderId: string; projectId: string; seq: number; title: string } | null;
   } = { ask: null };

@@ -35,11 +35,7 @@ export function permissionOfRole(role: CaseRole) {
     : null;
 }
 
-/**
- * Whether the caller holds the seat: the room's own session its room_agent seat, otherwise the seat's
- * permission on the project the seat acts for; the approver seat also needs the caller in the set of
- * people who may approve the case's order (REQ-160 BC-3), so a servers.approve holder outside it is not seated.
- */
+/** Whether the caller holds the seat: the room agent's own, else its permission on the seat's project (an approver also in its order's set). */
 export async function holdsSeat(
   actor: CaseActor,
   seat: Seat,

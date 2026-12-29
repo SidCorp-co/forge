@@ -1,11 +1,6 @@
-// The people who may approve a waiting server order are told it waits (REQ-160 BC-1, BC-2, ISS-2347;
-// FB-1733: two prod exec orders waited 1.5 h on 2026-12-29 and nobody who may approve them knew).
-// A minute's timer tells each order's approvers once at once and once more 30 minutes after, then
-// never again until it is decided (`notify-only-to-act`); the stamps on the row keep each notice to
-// one, and the notice's dedupe key keeps a second core from telling it twice. A notice names what
-// waits, who asked and since when, and never the order's params: an argv can carry what nobody
-// should read in a bell. A machine naming no approver tells the project's admins to name one.
-// The same notice, as a case's ask, reaches them when a case waits on the approver seat (BC-3).
+// A waiting server order tells its approvers once at once and once at 30 minutes (REQ-160, ISS-2347);
+// the row's stamps keep each notice to one, and no notice carries the order's params (an argv can hold
+// a secret). A machine naming no approver tells the project's admins to name one.
 
 import { and, eq, inArray, isNull, lte } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -14,13 +9,11 @@ import { serverCommands, servers } from '../db/schema-servers.js';
 import { emitNotification, projectAdminUserIds } from '../notifications/index.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 
-/** How long after the first notice an order still waiting is told once more (BC-2). */
 export const ORDER_REMIND_AFTER_MS = 30 * 60_000;
 
 type Row = typeof serverCommands.$inferSelect;
 type Notice = 'first' | 'second';
 
-/** The people who may decide the order: its machine's set, each holding servers.approve, never its orderer. */
 async function approversOf(row: Pick<Row, 'projectId' | 'serverId' | 'actorId'>) {
   const [machine] = row.serverId
     ? await db
@@ -55,7 +48,6 @@ async function nameOf(userId: string | null): Promise<string> {
 
 const minute = (at: Date) => `${at.toISOString().slice(0, 16)}Z`;
 
-/** What waits, who asked and since when: the action, service and machine, never the params. */
 async function waitLine(row: Row, now: Date): Promise<string> {
   const on = row.serviceName ? `${row.serviceName} on ${row.serverName}` : row.serverName;
   const mins = Math.max(0, Math.round((now.getTime() - row.createdAt.getTime()) / 60_000));
@@ -88,10 +80,6 @@ async function tell(row: Row, notice: Notice, now: Date): Promise<void> {
   });
 }
 
-/**
- * Tells every waiting order's approvers that it waits: once where they were never told, and once
- * more where the first notice is 30 minutes old. Answers how many of each it sent.
- */
 export async function tellWaitingOrders(
   now: Date = new Date(),
 ): Promise<{ told: number; reminded: number }> {
@@ -127,7 +115,6 @@ export async function tellWaitingOrders(
   return { told: untold.length, reminded: due.length };
 }
 
-/** The case door's reach into an order (`cases/order-port.ts`), handed in at boot. */
 export const caseOrderReach = {
   async waitingOrder(projectId: string, orderId: string) {
     const [row] = await db

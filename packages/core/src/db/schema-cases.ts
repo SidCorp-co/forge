@@ -52,7 +52,6 @@ export const cases = pgTable(
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
     openedByRole: text('opened_by_role', { enum: CASE_ROLES }).notNull().$type<CaseRole>(),
     lastSeq: integer('last_seq').notNull().default(0),
-    /** The waiting server order an approver seat is about (REQ-160 BC-3); the case ends when it leaves waiting. */
     orderId: uuid('server_command_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

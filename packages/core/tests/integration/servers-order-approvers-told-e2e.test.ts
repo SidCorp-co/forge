@@ -1,7 +1,5 @@
 /**
- * The approvers of a waiting server order are told it waits, and a master can open a case to them
- * (ISS-2347, REQ-160 BC-1..4, from FB-1733): on 2026-12-29 two prod exec orders waited 1.5 h at
- * waiting_approval with nobody told, and cases.open had no seat to reach whoever approves them.
+ * ISS-2347 (REQ-160, FB-1733): two prod exec orders waited 1.5 h with nobody who may approve them told.
  *
  * @direct-test-of packages/core/src/servers/order-wait-notices.ts
  * @direct-test-of packages/core/src/cases/order-settle.ts
