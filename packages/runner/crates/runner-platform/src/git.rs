@@ -18,19 +18,11 @@ pub async fn git(dir: &Path, args: &[&str]) -> Option<Output> {
     .ok()
 }
 
-static PROCESS_GROUPS_KILLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// How many process groups [`output_bounded`] killed for outrunning their bound since this
-/// process started: a credential helper that never exits is one of them (ISS-2257).
-pub fn process_groups_killed() -> u64 {
-    PROCESS_GROUPS_KILLED.load(std::sync::atomic::Ordering::Relaxed)
-}
-
 /// Run `cmd` for `within` at most, answering its output. The child leads a process group of its
 /// own, and a child that outruns the bound is killed WITH its group and reaped: `kill_on_drop`
 /// alone ends git and leaves the credential helper git started (`forge-runner git-credential`,
 /// `glab`) running for days, every one of them standing in the runner's service cgroup (ISS-2257).
-/// The kill is counted and said.
+/// The kill is said.
 pub async fn output_bounded(
     cmd: &mut Command,
     within: std::time::Duration,
@@ -56,9 +48,8 @@ pub async fn output_bounded(
             if let Some(pid) = pid {
                 kill_group(pid);
             }
-            let n = PROCESS_GROUPS_KILLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             tracing::warn!(
-                "[git] a child outran its {within:?} bound and was killed with its group (pid {pid:?}); {n} killed since start"
+                "[git] a child outran its {within:?} bound and was killed with its group (pid {pid:?})"
             );
             Err(std::io::Error::new(
                 std::io::ErrorKind::TimedOut,
@@ -132,11 +123,10 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn a_helper_that_never_exits_is_killed_with_its_group_and_counted() {
+    async fn a_helper_that_never_exits_is_killed_with_its_group() {
         let dir = std::env::temp_dir().join(format!("forge-credkill-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let pidfile = dir.join("helper.pid");
-        let before = super::process_groups_killed();
         // `git` stands in as sh: it starts a helper that outlives it, and waits on it for ever
         let mut cmd = tokio::process::Command::new("sh");
         cmd.arg("-c")
@@ -145,7 +135,6 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
-        assert_eq!(super::process_groups_killed(), before + 1);
         let helper: i32 = std::fs::read_to_string(&pidfile)
             .unwrap()
             .trim()
