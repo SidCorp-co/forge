@@ -154,7 +154,7 @@ export async function ownerAskSummaryOf(
     .orderBy(supportOwnerAsks.createdAt);
   const unrecorded = await unrecordedTakes(projectId, now);
   const untracked = await untrackedTakesOf(projectId, now);
-  const late = await roomPromisesOwed(projectId, now);
+  const late = (await roomPromisesOwed(projectId, now)).filter((p) => p.sinceMs > 0);
   if (asks.length === 0 && unrecorded.length + untracked.length + late.length === 0) return null;
   const slipped = asks.filter((a) => slippedAsk(a, now));
   const noun = asks.length === 1 ? 'ask' : 'asks';

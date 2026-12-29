@@ -329,6 +329,14 @@ describe('an ask a master takes in a room it voices (REQ-130 BC-4, ISS-1855 c4)'
     expect(late?.body).toContain('send the fixed report');
     expect(late?.body).toContain('past its due by 4 h');
     expect(late?.slipped).toBe(2);
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
+      VALUES (${String(room?.id)}, ${home}, 't-master', 'routed', 'session', 'master_promise',
+              ${JSON.stringify({ what: 'tell them when ISS-7 is live', voice: 'master', for: master, waitsOn: 'issue ISS-7 live', dueAt: new Date(Date.now() + 48 * 3_600_000).toISOString() })}::jsonb)`);
+    const waiting = await ownerAskSummaryOf(master, new Date());
+    expect(waiting?.body, 'waiting on an issue, before its time: not slipped').not.toContain(
+      'ISS-7',
+    );
+    expect(waiting?.slipped).toBe(2);
   });
 });
 
