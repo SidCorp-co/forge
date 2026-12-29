@@ -33,7 +33,6 @@ import { requestSlipsLine } from './owed-request-slips.js';
 import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
 import { type RoomIncidentOwed, roomIncidentsLine } from './owed-room-incidents.js';
-import { ruleFindingsLine } from './owed-rules.js';
 import { personQuestionsLine, staleWorkLine, unaskedWaitLine } from './owed-stale.js';
 import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
@@ -206,7 +205,6 @@ export function owedLine(owed: Owed): string {
     unaskedWaitLine(owed.unaskedWaits) +
     personQuestionsLine(owed.personQuestions) +
     staleWorkLine(owed.staleWork) +
-    ruleFindingsLine(owed.ruleFindings) +
     stoppedDeploysLine(owed.stoppedDeploys) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
