@@ -23,8 +23,14 @@ import { withPageReads } from '../../src/db/observed-reads.js';
 import { currentQueryTiming, newQueryTiming, withQueryTiming } from '../../src/db/query-timing.js';
 import { withReadMemo } from '../../src/db/read-memo.js';
 import { fingerprintOf, shapeTextOf } from '../../src/db/statement-shapes.js';
+import { OWNER_WAIT_TOOL } from '../../src/support/owner-wait-surface.js';
 import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
-import { bindTestRunner, createTestDevice, createTestUser } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  bindTestRunner,
+  createTestDevice,
+  createTestUser,
+} from '../helpers/factories.js';
 import { seedAtScale } from '../helpers/scale-world.js';
 import { statementDepths } from '../helpers/statement-depth.js';
 
@@ -106,14 +112,65 @@ beforeAll(async () => {
   });
   deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
+  await seedPeopleAndRoom(ownerId);
   await db.execute(sql`ANALYZE`);
 }, 900_000);
 
+const PEOPLE = 6;
+const HEARD_THREADS = 8;
+
+async function seedPeopleAndRoom(ownerId: string): Promise<void> {
+  for (let i = 0; i < PEOPLE; i++)
+    await addProjectMember(projectId, (await createTestUser({ verified: true })).id, 'member');
+  const principal = (await createTestUser({ kind: 'agent' })).id;
+  const [room] = (await db.execute(sql`
+    WITH c AS (
+      INSERT INTO integration_connections (owner_type, owner_id, provider, active)
+      VALUES ('user', ${ownerId}, 'rocketchat', true) RETURNING id
+    ), b AS (
+      INSERT INTO integration_bindings (connection_id, project_id, provider, role, active, config)
+      SELECT c.id, p.id, 'rocketchat', 'service', true,
+             jsonb_build_object('provider', 'rocketchat', 'rids', jsonb_build_array('scale-room'),
+                                'support', jsonb_build_object('readers', 'users'),
+                                'masterVoice', jsonb_build_object('projects', jsonb_build_array(p.slug)))
+        FROM c, projects p WHERE p.id = ${projectId} RETURNING id, connection_id
+    )
+    INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+    SELECT ${projectId}, b.id, b.connection_id, 'scale-room', ${principal} FROM b
+    RETURNING id`)) as unknown as { id: string }[];
+  const roomId = String(room?.id);
+  await db.execute(sql`
+    INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
+    VALUES (${roomId}::uuid, ${projectId}::uuid, 'th-wait', 'reply', 'core', ${OWNER_WAIT_TOOL},
+            jsonb_build_object('wait', 'question:none', 'for', ${projectId}::text),
+            now() - interval '2 days')`);
+  await db.execute(sql`
+    INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
+    SELECT ${roomId}::uuid, ${projectId}::uuid, 'th-heard-' || g, 'message_in', 'member', 'u-' || g, 'Lan ' || g,
+           jsonb_build_object('text', 'Where is order ' || g || '?'),
+           jsonb_build_object('voiced', jsonb_build_object('projects', jsonb_build_array(${projectId}::text))),
+           'msg-heard-' || g, now() - g * interval '1 minute'
+      FROM generate_series(1, ${HEARD_THREADS}::int) g`);
+  await db.execute(sql`
+    WITH fb AS (
+      INSERT INTO feedback (project_id, fb_seq, kind, title, body, where_seen, reported_by, reporter_agency)
+      SELECT ${projectId}::uuid, 9000 + g, 'bug', 'Order ' || g || ' is late', 'heard in th-heard-' || g,
+             'The order desk', ${ownerId}::uuid, 'human'
+        FROM generate_series(1, ${HEARD_THREADS}::int) g
+      RETURNING id, body
+    )
+    INSERT INTO support_feedback_links (feedback_id, room_id, project_id, thread, last_phase)
+    SELECT fb.id, ${roomId}::uuid, ${projectId}::uuid, substring(fb.body FROM 'th-heard-[0-9]+'), 'new'
+      FROM fb`);
+}
+
 afterAll(closeWorld);
 
-const OWED_STATEMENTS = 194;
+// before the owner waits and heard threads were set reads: 341 cold, 334 warm, 32 steps (ISS-2304 r15)
+const OWED_COLD_STATEMENTS = 275;
+const OWED_STATEMENTS = 270;
 const LIST_STATEMENTS = 54;
-const OWED_STEPS = 21;
+const OWED_STEPS = 28;
 const OWED_STANDINGS_STEPS = 8;
 
 const LIST =
@@ -148,7 +205,7 @@ function pinned(value: unknown, keys: ReadonlyMap<string, string>, field = ''): 
 }
 
 describe('the owed work composed cold at forge-dev size', () => {
-  it('composes what the seeded project owes as pinned, whatever reads it is composed by (ISS-2304 c2)', async () => {
+  it('composes what the seeded project owes as pinned, whatever reads it is composed by, in a bounded number of statements (ISS-2304 c2)', async () => {
     const { composeOwed } = await import('../../src/masters/owed-compose.js');
     const timing = newQueryTiming();
     const started = performance.now();
@@ -168,6 +225,10 @@ describe('the owed work composed cold at forge-dev size', () => {
     const said = pinned(composed, keys);
     if (process.env.OWED_PIN_WRITE) writeFileSync(PIN, `${JSON.stringify(said, null, 2)}\n`);
     expect(said).toEqual(JSON.parse(readFileSync(PIN, 'utf8')));
+    expect(
+      timing.queries,
+      `one cold composition sent ${timing.queries} statements`,
+    ).toBeLessThanOrEqual(OWED_COLD_STATEMENTS);
   }, 600_000);
 });
 

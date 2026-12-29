@@ -119,12 +119,6 @@ describe("the room parts of a master's owed read", () => {
 async function statementsOf(read: () => Promise<unknown>): Promise<number> {
   const timing = newQueryTiming();
   await withQueryTiming(timing, () => withReadMemo(read));
-  if (process.env.B33_DUMP) {
-    const out: string[] = [`# ${timing.queries}`];
-    for (const [name, leg] of timing.legs) for (const [t, n] of leg.sent) out.push(`${name} x${n} ${t.replace(/\s+/g, ' ').slice(0, 220)}`);
-    for (const [t, n] of timing.sent) out.push(`- x${n} ${t.replace(/\s+/g, ' ').slice(0, 220)}`);
-    (await import('node:fs')).appendFileSync(process.env.B33_DUMP, `${out.join('\n')}\n`);
-  }
   return timing.queries;
 }
 
@@ -146,7 +140,10 @@ describe('the owner waits and the heard threads, read as sets', () => {
       await addProjectMember(w.projectId, u.id, 'member');
     }
     const many = await statementsOf(() => ownerWaitsPastADay(w.projectId));
-    expect(many, `${many} statements with ${PEOPLE} more members, ${one} with the owner alone`).toBe(one);
+    expect(
+      many,
+      `${many} statements with ${PEOPLE} more members, ${one} with the owner alone`,
+    ).toBe(one);
   });
 
   it('reads every listed thread and its linked records in the statements of one', async () => {

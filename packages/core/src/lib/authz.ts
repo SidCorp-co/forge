@@ -136,11 +136,6 @@ export async function effectiveProjectRole(
   );
 }
 
-/**
- * Several people's access to one project, their memberships and org roles each read once for all of
- * them: a read made as each person in turn (the owner waits, `support/wait-reminder-waits.ts`) asks each
- * person's access after this and is answered from what it read (`db/read-memo-sets.ts`).
- */
 export async function effectiveProjectRoles(
   userIds: readonly string[],
   projectId: string,
@@ -210,7 +205,6 @@ export async function loadOrgRole(
   return role ?? null;
 }
 
-/** Each person's role in each org, by `idOfParts(org, user)`. */
 async function orgRolesOf(keys: readonly string[]) {
   const pairs = keys.map(partsOf);
   const rows = await db

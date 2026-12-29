@@ -34,7 +34,6 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
   await recordStatusDue(
     owed.filter((m) => !askedOfOwed.has(m.id) && !m.answeredBy && !m.undeliverable),
   );
-  // every listed thread's context read once for all of them (ISS-2304)
   const pushed = pushedContextsOf(
     projectId,
     owed.filter((m) => listed.has(m.id)).map((m) => ({ rid: m.rid, thread: m.thread })),

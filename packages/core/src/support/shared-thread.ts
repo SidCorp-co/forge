@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { findBindingWithConnectionById } from '../integrations/index.js';
+import { heldBindingWithConnection } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { rootOf } from './master-post-root.js';
 import { no, type Outcome } from './outcome.js';
@@ -10,7 +10,7 @@ import { projectThreadOfRoom, topLevelThreadOf } from './thread.js';
 import { threadConversation } from './thread-conversation.js';
 
 export async function recordersOf(room: RoomRow, thread: string): Promise<string[]> {
-  const pair = await findBindingWithConnectionById(room.bindingId);
+  const pair = await heldBindingWithConnection(room.bindingId);
   const config = pair?.binding.config as RocketChatBindingConfig | null;
   const threads = config?.operations?.threads?.[room.rid] ?? {};
   return Object.entries(threads)

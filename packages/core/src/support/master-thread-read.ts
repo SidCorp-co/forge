@@ -6,7 +6,7 @@
 // across every binding's record of the group, each text screened as a master's post is.
 
 import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
-import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, inArray, lte, sql } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { db } from '../db/client.js';
@@ -175,10 +175,6 @@ export async function threadPosts(
   return (await threadPostsEach(room, [thread], shown)).get(thread) ?? [];
 }
 
-/**
- * Each of `threads`' newest posts in one room, oldest first: every read made once for all of them, so
- * the owed read's heard threads cost the statements of one (ISS-2304).
- */
 export async function threadPostsEach(
   room: RoomRow,
   threads: readonly string[],
@@ -189,7 +185,6 @@ export async function threadPostsEach(
   const holders = await roomsOnRid(room.rid);
   const rooms = holders.some((r) => r.id === room.id) ? holders : [room, ...holders];
   const projectOf = new Map(rooms.map((r) => [r.id, r.projectId]));
-  // each thread's newest RECORDS_READ, ranked within its thread
   const ranked = db
     .select({
       id: supportActions.id,
@@ -262,30 +257,30 @@ export async function threadPostsEach(
       ),
     ),
   ];
-  const projects = ids.length ? await forgeReads().projectsByIds(ids) : [];
+  const [projects, treeOf] = await Promise.all([
+    ids.length ? forgeReads().projectsByIds(ids) : [],
+    treeFactsOf(newest.flatMap((p) => (p.treeAt ? [p.treeAt] : []))),
+  ]);
   const slugOf = (id: string) => projects.find((p) => p.id === id)?.slug ?? id;
-  const treeOf = await treeFactsOf(newest.flatMap((p) => (p.treeAt ? [p.treeAt] : [])));
   const out = new Map<string, ThreadPost[]>();
   for (const [thread, own] of newestOf) {
     out.set(
       thread,
       await Promise.all(
         own.map(async ({ projectId, treeAt, claim, ...p }) => {
-            const tree = treeAt
-              ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`)
-              : undefined;
-            return {
-              ...p,
-              ...(tree ? { tree } : {}),
-              ...(claim
-                ? {
-                    claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
-                  }
-                : {}),
-              ...(projectId ? { project: slugOf(projectId) } : {}),
-              text: await scrubUnlessVoiced(room, p.text),
-            };
-          }),
+          const tree = treeAt ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`) : undefined;
+          return {
+            ...p,
+            ...(tree ? { tree } : {}),
+            ...(claim
+              ? {
+                  claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
+                }
+              : {}),
+            ...(projectId ? { project: slugOf(projectId) } : {}),
+            text: await scrubUnlessVoiced(room, p.text),
+          };
+        }),
       ),
     );
   }

@@ -2,16 +2,15 @@
 // "does a master gather enough context before it replies?"). The context door is a pull and a master may
 // skip it; this is the push: the thread's turns since the master's last post (never fewer than
 // PUSHED_FLOOR), the open records the thread is linked to with their files and when each was attached, and the
-// decisions recorded for those records. It reuses the door's own reads, made once for every heard thread
-// (`threadPostsEach`, `linkedToEach`, `decisionsOfTargets`), refuses nothing and gates no post: the master
-// writes after reading what it was handed.
+// decisions recorded for those records, each read once for every heard thread; it refuses nothing and gates no post.
 
 import { feedbackKey } from '@forge/contracts/feedback';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
 import type { Target } from './carry-files.js';
-import { clip, type LinkedRecord, linkedToEach } from './master-context-thread.js';
+import { type LinkedRecord, linkedToEach } from './master-context-linked.js';
+import { clip } from './master-context-thread.js';
 import { type ThreadPost, TREE_DOOR, threadPostsEach } from './master-thread-read.js';
 import { type PushedTree, pushedTreeOf } from './pushed-tree.js';
 import { decisionsOfTargets, type RoomDecision } from './room-decisions.js';
@@ -58,32 +57,29 @@ export function turnsPushed(posts: readonly ThreadPost[]): ThreadPost[] {
   return posts.slice(from);
 }
 
-/**
- * The records each linked item opens, as `carry-files.ts:targetOf` resolves its key in this project: a
- * feedback by its number here, an issue by the id its key was read from (`issueKeysAndTitles` reads
- * this project's alone).
- */
+// as `carry-files.ts:targetOf` resolves a key here: a sibling's feedback by its number in this project
 async function targetsOfItems(
   projectId: string,
   items: readonly LinkedRecord[],
 ): Promise<Map<string, Target>> {
-  const seqs = [
-    ...new Set(
-      items.filter((i) => i.kind === 'feedback').map((i) => Number(i.key.replace(/\D+/g, ''))),
-    ),
-  ];
-  const fbRows = seqs.length
-    ? await db
-        .select({ id: feedback.id, seq: feedback.fbSeq })
-        .from(feedback)
-        .where(and(eq(feedback.projectId, projectId), inArray(feedback.fbSeq, seqs)))
-    : [];
   const out = new Map<string, Target>();
   for (const item of items) {
-    if (item.kind === 'issue') {
-      out.set(item.key, { kind: 'issue', id: item.id, key: item.key });
-      continue;
-    }
+    if (item.own) out.set(item.key, { kind: item.kind, id: item.id, key: item.key });
+  }
+  const seqs = [
+    ...new Set(
+      items
+        .filter((i) => i.kind === 'feedback' && !i.own)
+        .map((i) => Number(i.key.replace(/\D+/g, ''))),
+    ),
+  ];
+  if (seqs.length === 0) return out;
+  const fbRows = await db
+    .select({ id: feedback.id, seq: feedback.fbSeq })
+    .from(feedback)
+    .where(and(eq(feedback.projectId, projectId), inArray(feedback.fbSeq, seqs)));
+  for (const item of items) {
+    if (item.own || item.kind !== 'feedback') continue;
     const row = fbRows.find((r) => feedbackKey(r.seq) === item.key);
     if (row) out.set(item.key, { kind: 'feedback', id: row.id, key: item.key });
   }
@@ -104,13 +100,8 @@ export async function pushedContextOf(
   );
 }
 
-/** Where a pushed context is kept in `pushedContextsOf`'s answer. */
 export const pushedAt = (rid: string, thread: string) => `${rid}\u0000${thread}`;
 
-/**
- * What each heard thread pushes (`pushedContextOf`), by `pushedAt`: every read made once for the
- * threads of a room, so the owed read's listed threads cost the statements of one (ISS-2304).
- */
 export async function pushedContextsOf(
   projectId: string,
   at: readonly { rid: string; thread: string }[],

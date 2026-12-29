@@ -7,7 +7,7 @@
 // searched for.
 
 import { visiblePeerProjects } from '../ecosystem/index.js';
-import { findBindingWithConnectionById } from '../integrations/index.js';
+import { heldBindingWithConnection } from '../integrations/index.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { listIssues } from '../issues/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
@@ -34,7 +34,7 @@ export async function agentProjectSlugs(
   room: Pick<RoomRow, 'bindingId'> & Partial<Pick<RoomRow, 'kind' | 'scope'>>,
 ) {
   if (homeOnly(room)) return [];
-  const pair = await findBindingWithConnectionById(room.bindingId);
+  const pair = await heldBindingWithConnection(room.bindingId);
   return (
     ((pair?.binding.config ?? null) as RocketChatBindingConfig | null)?.masterVoice?.projects ?? []
   );

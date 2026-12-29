@@ -19,7 +19,7 @@ import {
 import { insertAgentAccount, setUserDisplayName } from '../auth/index.js';
 import { db } from '../db/client.js';
 import {
-  findBindingWithConnectionById,
+  heldBindingWithConnection,
   listActiveBindingsForProjectProvider,
   listActiveBindingsForProvider,
 } from '../integrations/index.js';
@@ -48,7 +48,7 @@ import {
  * and its record, and is neither warmed nor read as healthy.
  */
 export async function roomIsBound(room: Pick<RoomRow, 'bindingId' | 'rid'>): Promise<boolean> {
-  const pair = await findBindingWithConnectionById(room.bindingId);
+  const pair = await heldBindingWithConnection(room.bindingId);
   if (!pair?.binding.active || !pair.connection.active) return false;
   return bindingNamesRoom(pair.binding.config, room.rid);
 }

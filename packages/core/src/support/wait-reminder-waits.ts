@@ -160,7 +160,6 @@ async function mentionsOf(
         inArray(assistantSpeakerLinks.userId, [...userIds]),
       ),
     );
-  // a link with no label is named by what its speaker last wrote under, read once for every such link
   const unlabelled = [...new Set(links.filter((l) => !l.label).map((l) => l.key))];
   const seen = unlabelled.length
     ? await db
@@ -212,7 +211,6 @@ async function waitsOf(
   for (const h of holders.flat()) if (h.kind === 'human') people.set(h.id, h.name);
   const mentionsRead = mentionsOf([...people.keys()], namespace);
   mentionsRead.catch(() => undefined);
-  // each person's access read once for all of them, so the Needs you read as each asks none of its own
   await effectiveProjectRoles([...people.keys()], projectId);
   const reads = await Promise.all(
     [...people.keys()].map(async (userId) => ({

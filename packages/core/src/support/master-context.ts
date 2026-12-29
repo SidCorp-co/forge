@@ -28,12 +28,12 @@ import { mountCarryRoute } from './carry-route.js';
 import { sessionChannelView } from './channel-read.js';
 import { checkNoticeRead } from './check-notice-read.js';
 import { readersOf } from './grants.js';
+import { linkedTo } from './master-context-linked.js';
 import {
   asLine,
   type ContextLine,
   clip,
   type LinkedItem,
-  linkedTo,
   type QuotedMessage,
   quotedIn,
   rootOf,

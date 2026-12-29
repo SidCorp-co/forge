@@ -334,7 +334,13 @@
     "ownerWaitsToRaise": [],
     "parkAnswers": [],
     "personQuestions": [],
-    "productDebt": [],
+    "productDebt": [
+      {
+        "day": "2026-12-29",
+        "figures": "143 of 173 open feedback and 0 of 320 open issues have no requirement (71% linked), 14 requirements are still draft against 60 agreed, 0 workflows were touched by an issue and not updated since",
+        "total": 157
+      }
+    ],
     "questions": [],
     "recordings": [],
     "releaseActs": [],
@@ -725,7 +731,264 @@
     "requestSlips": [],
     "reviews": [],
     "revisions": [],
-    "roomAsks": [],
+    "roomAsks": [
+      {
+        "heard": {
+          "author": "Lan 1",
+          "edit": false,
+          "messageId": "msg-heard-1",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9001",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 1 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 1",
+                "text": "Where is order 1?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 1?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-1"
+      },
+      {
+        "heard": {
+          "author": "Lan 2",
+          "edit": false,
+          "messageId": "msg-heard-2",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9002",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 2 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 2",
+                "text": "Where is order 2?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 2?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-2"
+      },
+      {
+        "heard": {
+          "author": "Lan 3",
+          "edit": false,
+          "messageId": "msg-heard-3",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9003",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 3 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 3",
+                "text": "Where is order 3?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 3?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-3"
+      },
+      {
+        "heard": {
+          "author": "Lan 4",
+          "edit": false,
+          "messageId": "msg-heard-4",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9004",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 4 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 4",
+                "text": "Where is order 4?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 4?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-4"
+      },
+      {
+        "heard": {
+          "author": "Lan 5",
+          "edit": false,
+          "messageId": "msg-heard-5",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9005",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 5 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 5",
+                "text": "Where is order 5?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 5?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-5"
+      },
+      {
+        "heard": {
+          "author": "Lan 6",
+          "edit": false,
+          "messageId": "msg-heard-6",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9006",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 6 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 6",
+                "text": "Where is order 6?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 6?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-6"
+      },
+      {
+        "heard": {
+          "author": "Lan 7",
+          "edit": false,
+          "messageId": "msg-heard-7",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9007",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 7 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 7",
+                "text": "Where is order 7?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 7?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-7"
+      },
+      {
+        "heard": {
+          "author": "Lan 8",
+          "edit": false,
+          "messageId": "msg-heard-8",
+          "pushed": {
+            "decisions": [],
+            "linked": [
+              {
+                "files": [],
+                "key": "FB-9008",
+                "kind": "feedback",
+                "status": "new",
+                "title": "Order 8 is late"
+              }
+            ],
+            "posts": [
+              {
+                "at": "<clock>",
+                "by": "member",
+                "name": "Lan 8",
+                "text": "Where is order 8?"
+              }
+            ]
+          }
+        },
+        "id": "<id>",
+        "question": "Where is order 8?",
+        "rid": "scale-room",
+        "sinceMs": "<clock>",
+        "thread": "th-heard-8"
+      }
+    ],
     "roomIncidents": [],
     "ruleFindings": [],
     "staleWork": [
@@ -3038,6 +3301,70 @@
         "severity": "medium",
         "status": "triaged",
         "title": "feedback 87"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9001",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 1 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9002",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 2 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9003",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 3 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9004",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 4 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9005",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 5 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9006",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 6 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9007",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 7 is late"
+      },
+      {
+        "feedbackId": "<id>",
+        "key": "FB-9008",
+        "proposed": null,
+        "severity": "medium",
+        "status": "new",
+        "title": "Order 8 is late"
       },
       {
         "feedbackId": "<id>",

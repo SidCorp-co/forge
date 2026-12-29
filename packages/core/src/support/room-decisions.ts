@@ -206,11 +206,6 @@ export async function decisionsOfTarget(t: Target): Promise<RoomDecision[]> {
   return (await decisionsOfTargets([t])).get(t.id) ?? [];
 }
 
-/**
- * The decisions recorded for each target, by its record's id, oldest first; for an issue, those of the
- * feedback routed to it as well. Read once for all of them, so the owed read's heard threads cost the
- * statements of one (ISS-2304).
- */
 export async function decisionsOfTargets(
   targets: readonly Target[],
 ): Promise<Map<string, RoomDecision[]>> {
@@ -240,7 +235,8 @@ export async function decisionsOfTargets(
     const fb = new Set(feedbackOf(t));
     const own = rows.filter(
       (r) =>
-        (t.kind === 'issue' && r.issueId === t.id) || (r.feedbackId !== null && fb.has(r.feedbackId)),
+        (t.kind === 'issue' && r.issueId === t.id) ||
+        (r.feedbackId !== null && fb.has(r.feedbackId)),
     );
     const superseded = new Set(own.map((r) => r.supersedesId).filter((x): x is string => !!x));
     out.set(
