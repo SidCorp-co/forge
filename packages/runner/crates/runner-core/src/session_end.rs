@@ -1,61 +1,34 @@
-//! How a resident master's session ended, read from the session itself when `claude logs` cannot
-//! be read (ISS-2284 c92).
-//!
-//! On 2026-12-29 forge-master-galewshot and forge-master-adminhub-api ended themselves about an
-//! hour after their last turn, `claude logs` answered `Couldn't read logs`, and the box recorded
-//! only that why they exited was not known. What was there to read: the transcript
-//! (`<config dir>/projects/<dir name>/<session id>.jsonl`), whose last timestamped record is the
-//! last turn and whose `cost-state` record, written as the session exits, dates the exit
-//! (`startTime + totalDuration`); and Claude Code's own background daemon log
-//! (`<config dir>/daemon.log`), which says `bg retire <short>: idle-prompt, idle 60m` when it
-//! retires an idle background session and `bg settled <short> (done|killed)` once it is gone.
+//! How a resident master's session ended, read from its transcript and Claude Code's daemon log (ISS-2284 c92).
 
 use std::io::{Read as _, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// Quiet before a clean exit past which the exit is read as an idle limit where the daemon log
-/// does not say so itself. Claude Code 2.1.354's daemon retires a background session idle 60
-/// minutes (`bg retire <short>: idle-prompt, idle 60m`, measured on sid-xeon-1 2026-12-29); a
+/// Claude Code 2.1.354 retires a background session idle 60 minutes (measured 2026-12-29); a
 /// little under that, so a sweep that ran a minute early still reads as one.
 pub const IDLE_LIMIT_SECS: u64 = 55 * 60;
 
-/// How much of the daemon log is read for a session's last lines: it is written each minute by
-/// every background session on the box.
 const DAEMON_TAIL: u64 = 512 * 1024;
 
-/// How much of a transcript is read: its exit records are written last.
 const TRANSCRIPT_TAIL: u64 = 4 * 1024 * 1024;
 
-/// Which end a session's own records show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EndKind {
-    /// It exited clean after a quiet past the idle limit, or the daemon retired it as idle.
     IdleEnded,
-    /// It exited clean within the idle limit of its last turn: stopped, or ended its own turn.
     EndedItself,
-    /// Its last record is an API error and it exited after it.
     Errored,
-    /// It wrote no exit record after its last turn: a kill, a signal or the memory killer, which
-    /// leave nothing behind.
     NoExitRecord,
 }
 
-/// What a session's own records say about its end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionEnd {
     pub kind: EndKind,
-    /// Unix seconds of its last timestamped record: the end of its last turn.
     pub last_turn_at: Option<i64>,
-    /// Unix seconds its exit record dates its exit at.
     pub ended_at: Option<i64>,
-    /// Seconds from the last turn to the exit.
     pub quiet_secs: Option<u64>,
-    /// What Claude Code's background daemon said of the session, its own words.
     pub daemon_said: Vec<String>,
-    /// The transcript read.
     pub transcript: String,
 }
 
@@ -90,8 +63,6 @@ impl std::fmt::Display for SessionEnd {
     }
 }
 
-/// Where Claude Code keeps the transcript of session `session_id` run in `cwd`, under the config
-/// directory `claude_dir`.
 pub fn transcript_path(claude_dir: &Path, cwd: &Path, session_id: &str) -> PathBuf {
     claude_dir
         .join("projects")
@@ -120,8 +91,6 @@ fn tail(path: &Path, max: u64) -> Result<String, String> {
     })
 }
 
-/// The lines of the daemon log `text` that name the background session `short`: its retire and
-/// its settle, in the daemon's own words with the timestamp and `[bg]` dropped.
 pub fn daemon_lines(text: &str, short: &str) -> Vec<String> {
     let retire = format!("bg retire {short}:");
     let settled = format!("bg settled {short} ");
@@ -133,8 +102,6 @@ pub fn daemon_lines(text: &str, short: &str) -> Vec<String> {
         .collect()
 }
 
-/// How the session whose transcript is at `path` ended, with `daemon_said` the daemon's lines for
-/// it. `Err` where the transcript cannot be read or holds no timestamped record.
 pub fn read(path: &Path, daemon_said: Vec<String>) -> Result<SessionEnd, String> {
     let text = tail(path, TRANSCRIPT_TAIL)?;
     let mut last_turn_ms: Option<i64> = None;
@@ -193,9 +160,6 @@ pub fn read(path: &Path, daemon_said: Vec<String>) -> Result<SessionEnd, String>
     })
 }
 
-/// How the background session `short` (`session_id`, run in `cwd`) ended, read from its
-/// transcript and the daemon log under `claude_dir`. A daemon log that cannot be read leaves the
-/// transcript to say it alone.
 pub fn from_session(
     claude_dir: &Path,
     cwd: &Path,
@@ -243,7 +207,6 @@ mod tests {
         )
     }
 
-    // 2026-12-29T14:34:31.607Z, galewshot's last turn; its exit 3608 s later
     const LAST: i64 = 1_798_554_871_607;
 
     #[test]
@@ -263,7 +226,6 @@ mod tests {
         assert_eq!(got.kind, EndKind::EndedItself);
         assert_eq!(got.quiet_secs, Some(120));
 
-        // an hour's quiet before a clean exit is the idle limit, with no daemon line to say so
         let idle = write(
             &dir,
             &[
@@ -282,7 +244,6 @@ mod tests {
         assert_eq!(got.kind, EndKind::NoExitRecord);
         assert_eq!(got.ended_at, None);
 
-        // a resumed session: the earlier exit is followed by more turns and no exit of its own
         let resumed = write(
             &dir,
             &[

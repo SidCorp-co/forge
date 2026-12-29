@@ -212,8 +212,6 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Keep a pane a person ended by hand as its project's last exit, so `master status` and the
-/// sweep that then reads it gone say who ended it and why (ISS-2284 c92).
 pub(crate) fn keep_kill(slug: &str, pane: &str, why: &str) {
     let record = pane_exit::Record::killed(pane, "a person on this box", why, None, now_unix());
     let kept = runner_platform::config::master_dir(slug)

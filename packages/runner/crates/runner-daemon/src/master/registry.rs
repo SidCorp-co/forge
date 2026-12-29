@@ -569,7 +569,6 @@ impl Masters {
         reg.dead_arrivals.contains(project_id)
     }
 
-    /// How long ago this project's pane was placed, leaving the mark in place.
     pub(crate) fn placed_lived(&self, project_id: &str) -> Option<Duration> {
         let reg = self.0.lock().expect("masters poisoned");
         reg.placed.get(project_id).map(|p| p.at.elapsed())

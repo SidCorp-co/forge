@@ -36,9 +36,7 @@ pub(crate) async fn supervise(
         let placed = masters.take_placed(project_id);
         let lived = placed.as_ref().map(|p| p.at.elapsed());
         // What the session printed before it ended, kept where the exit is
-        // classified from: `claude logs` of its background session. Where
-        // that cannot be read, the session's own transcript and Claude Code's
-        // daemon log say how it ended (ISS-2284 c92).
+        // classified from: `claude logs` of its background session.
         let session = resident::session_named(&name).await;
         let logs = match (&placed, &session) {
             (
@@ -101,9 +99,6 @@ pub(crate) async fn supervise(
     }
 }
 
-/// Why the pane `placed` is gone. `logs` is whether `claude logs` of its
-/// session was kept into its transcript; `session` is its roster entry and
-/// `claude_dir` Claude Code's config directory, where its own records are.
 pub(crate) fn exit_for(
     placed: Option<&PlacedPane>,
     logs: Result<(), String>,
@@ -141,15 +136,10 @@ pub(crate) fn exit_for(
     }
 }
 
-/// Whether the last exit kept for `slug` is a kill of `name` since its
-/// placement — a person's `forge-runner master kill` — which says who ended it
-/// and so stays the record over this sweep's own read of it gone.
 fn kept_kill(slug: &str, name: &str, placed: Option<&PlacedPane>) -> bool {
     let Ok(dir) = runner_platform::config::master_dir(slug) else {
         return false;
     };
-    // an adopted pane has no placement to date the kill against: a kill kept
-    // within the last sweeps is this one's
     let since = placed.map_or(master_limit::now_unix() - 600, |p| p.at_ms / 1000);
     match pane_exit::read(&dir) {
         pane_exit::Found::Record(r) if r.kill_of(name, since) => {
@@ -173,7 +163,6 @@ pub(crate) fn record_exit(
     keep_exit(slug, name, dir, &exit_record(name, lived, in_a_row, exit));
 }
 
-/// A pane this box ended itself, kept as its last exit with who and why (ISS-2284 c92).
 pub(crate) fn record_killed(
     masters: &Masters,
     project_id: &str,
@@ -334,11 +323,6 @@ mod tests {
         );
     }
 
-    /// ISS-2284 c92, 2026-12-29: forge-master-galewshot's last turn ended at
-    /// 14:34:31Z, Claude Code's daemon retired it at 15:34:39Z
-    /// (`bg retire bbc65476: idle-prompt, idle 60m`), `claude logs` answered
-    /// `Couldn't read logs`, and the box recorded that why it exited was not
-    /// known.
     #[test]
     fn a_gone_session_whose_logs_fail_is_recorded_idle_ended_from_its_transcript() {
         let root = std::env::temp_dir().join(format!("forge-c92-{}", uuid::Uuid::new_v4()));
@@ -351,7 +335,6 @@ mod tests {
             r#"{"type":"assistant","timestamp":"2026-12-29T14:34:25.872Z","message":{"role":"assistant","stop_reason":"end_turn"}}"#.to_string(),
             r#"{"type":"system","subtype":"turn_duration","timestamp":"2026-12-29T14:34:31.607Z"}"#.to_string(),
             r#"{"type":"last-prompt","sessionId":"bbc65476-5437-4cca-bb5e-5b70f8815d2b"}"#.to_string(),
-            // startTime 14:28:12.589Z + 3987313 ms = 15:34:39.902Z
             r#"{"type":"cost-state","startTime":1798554492589,"totalDuration":3987313}"#.to_string(),
         ];
         std::fs::write(&transcript, rows.join("\n") + "\n").unwrap();

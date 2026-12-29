@@ -60,19 +60,15 @@ pub enum Exit {
     Unread { why: String },
     /// Core retired the pane, and the box ended it; `because` is core's reason.
     Retired { because: String },
-    /// The session's own records, read where `claude logs` could not be (ISS-2284 c92): its
-    /// transcript's last turn and exit record, and Claude Code's daemon's words for it.
+    /// The session's own records, read where `claude logs` could not be (ISS-2284 c92).
     Session {
         end: crate::session_end::SessionEnd,
-        /// Why `claude logs` was not what this was read from.
         logs: String,
     },
     /// This box or a person ended the pane: `by` who, `why` their reason.
     Killed { by: String, why: String },
-    /// The pane never started: the spawn of `claude --bg` failed (ISS-2234, `E2BIG`: 43
-    /// placements in a row, none said why). `error_kind` is the io error kind, `attempts` how many
-    /// starts have failed in a row, `next_at` the unix second before which no start is tried
-    /// (`None` once `stopped`: the bound was reached and no start is tried until a person acts).
+    /// The spawn of `claude --bg` failed (ISS-2234): `error_kind` the io error kind, `attempts` failed starts in a row,
+    /// `next_at` the unix second before which no start is tried (`None` once `stopped`, until a person acts).
     SpawnFailed {
         error_kind: String,
         attempts: u32,
@@ -406,7 +402,6 @@ pub struct Record {
 }
 
 impl Record {
-    /// A pane `by` ended for `why`, read gone at `now`, `lived_secs` after its placement.
     pub fn killed(pane: &str, by: &str, why: &str, lived_secs: Option<u64>, now: i64) -> Self {
         Self {
             pane: pane.to_string(),
@@ -420,8 +415,6 @@ impl Record {
         }
     }
 
-    /// Whether this is a kill of `pane` kept at or after unix `since`: the account of a pane a
-    /// person ended by hand, which the sweep that later reads it gone keeps rather than replaces.
     pub fn kill_of(&self, pane: &str, since: i64) -> bool {
         matches!(self.exit, Exit::Killed { .. }) && self.pane == pane && self.read_gone_at >= since
     }
