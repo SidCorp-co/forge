@@ -16,6 +16,29 @@ const WINDOW = 'forge door use, 2026-10-17..11-16';
 
 export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'galewshot’s application created by a peer by hand: FB-1768',
+    card: 'POST /api/projects/:projectId/integrations/coolify/create-application',
+    source:
+      'FB-1768 (galewshot master, 2026-12-29 13:30 UTC): no binding, an empty server list, no door that creates an application',
+    situation: 'A project with no deploy binding needs its Coolify application on srv04',
+    bad: 'the master handed the application’s creation to a peer session with Coolify access',
+    good: 'ask Forge as the project’s master to create the application on the server, which binds it',
+    teaches: [
+      /as the project’s master/i,
+      /never have a peer create the app/i,
+      /Forge binds what it creates/i,
+    ],
+  },
+  {
+    name: 'read as creation on galewshot: FB-1768',
+    card: 'POST /api/projects/:projectId/integrations/coolify/applications',
+    source: 'FB-1768 (galewshot master, 2026-12-29): the POST looked like creation and had no card',
+    situation: 'A master looks for the door that creates a Coolify application',
+    bad: 'POST .../coolify/applications was read as creation; it only lists',
+    good: 'read it as a list and create the application through the create-application door',
+    teaches: [/no application is created/i, /create-application/],
+  },
+  {
     name: 'a builder marking its own change not user-visible: ISS-1992',
     card: 'PUT /api/issues/:id/user-visible',
     source:
