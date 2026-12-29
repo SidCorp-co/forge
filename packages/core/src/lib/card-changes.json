@@ -1244,6 +1244,11 @@
     "on": "2026-12-28",
     "by": "ISS-2340"
   },
+  "box.redact": {
+    "hash": "bd7f5faabf63eeea",
+    "on": "2026-12-29",
+    "by": "ISS-2356"
+  },
   "box.sign_in": {
     "hash": "9538f197315ceece",
     "on": "2026-12-28",

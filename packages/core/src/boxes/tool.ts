@@ -276,7 +276,7 @@ export const BOX_CARDS = {
   },
   redact: {
     purpose:
-      'Redacts one field of a stored box act (command, stdout or stderr): the value goes from the act and every read of it, and the act keeps who redacted it, when and why.',
+      'Redacts one field of a stored box act (command, stdout or stderr) from every read of it, recording who redacted it, when and why.',
     situations: [
       {
         when: 'an act holds a secret in plain text: a value stored before masking, or one no run was handed',
