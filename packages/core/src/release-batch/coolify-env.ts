@@ -47,7 +47,7 @@ interface EnvWriteInput extends EnvScope {
 interface EnvSetInput extends EnvWriteInput {
   /** A literal value; exactly one of this and `fromVariable`. */
   value?: string | undefined;
-  /** A project variable's key: core reads its value, the caller never holds it (ISS-1547). */
+  /** A project variable's key or a stored secret's `secret://` ref: core reads it, the caller never does (ISS-1547, ISS-2359). */
   fromVariable?: string | undefined;
   /** Qualifies `fromVariable`; it must be the binding's own environment. */
   environment?: string | undefined;
@@ -130,7 +130,7 @@ async function sourceOf(
   if (!read.ok && read.reason === 'unknown') {
     throw refuseCoolify(
       'COOLIFY_ENV_VARIABLE_UNKNOWN',
-      `the project holds no variable named ${input.fromVariable}; it holds ${read.held.join(', ') || 'none'}`,
+      `the project holds no ${input.fromVariable.startsWith('secret://') ? 'stored secret at' : 'variable named'} ${input.fromVariable}; it holds ${read.held.join(', ') || 'none'}`,
       '/fromVariable',
     );
   }

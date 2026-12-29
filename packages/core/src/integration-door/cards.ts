@@ -112,8 +112,8 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         do: 'put the key with its value through core, with redeploy where it must take effect now',
       },
       {
-        when: 'the value is a project variable you may not read, a protected secret',
-        do: 'send fromVariable (its key) instead of value, with environment only if you name the binding’s own: core reads and writes it, you get its fingerprint',
+        when: 'the value is a project variable or a stored secret, which you place without reading',
+        do: 'send fromVariable (its key, or the secret’s secret://<scope>/<name> ref) instead of value, with environment only if you name the binding’s own: core reads and writes it, you get its fingerprint',
         watch:
           'exactly one of value and fromVariable, else COOLIFY_ENV_SOURCE_INVALID; an unknown variable is COOLIFY_ENV_VARIABLE_UNKNOWN, one held only at other environments COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH',
       },

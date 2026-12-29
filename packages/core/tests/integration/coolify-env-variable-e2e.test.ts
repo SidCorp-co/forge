@@ -7,6 +7,8 @@
  * @direct-test-of packages/core/src/integration-door/coolify-env-routes.ts
  * @direct-test-of packages/core/src/release-batch/coolify-env.ts
  * @direct-test-of packages/core/src/project-config/variable-for-app.ts
+ *
+ * ISS-2359 c5 (FB-1770): `fromVariable` also takes a stored secret by its `secret://<scope>/<name>` ref.
  */
 
 import { createServer, type Server } from 'node:http';
@@ -26,6 +28,9 @@ import {
 /** A protected project variable's value: only core may read it, so it must surface nowhere. */
 const VAR_SECRET = 'planted-variable-secret-5be07';
 const WEB = { id: 't-web', label: 'web', resourceUuid: 'web-uuid' };
+/** A named secret's value, placed by its ref: it too must surface nowhere. */
+const NAMED_SECRET = 'planted-named-secret-for-the-env-door';
+const NAMED_REF = 'secret://prod/sender-password';
 
 /** The application's variables as the local Coolify holds them, key to value. */
 const held = new Map<string, string>();
@@ -121,6 +126,10 @@ beforeAll(async () => {
   await make('LLM_KEY', 'live');
   await make('SHARED_KEY', null);
   await make('STAGING_ONLY', 'staging', false);
+  const named = await api(adminToken, 'PUT', `/api/projects/${wired}/variables/secrets/prod/sender-password`, {
+    value: NAMED_SECRET,
+  });
+  if (named.status >= 300) throw new Error(`seeding ${NAMED_REF}: ${JSON.stringify(named.body)}`);
 }, 120_000);
 
 afterAll(async () => {
@@ -166,6 +175,27 @@ describe('fromVariable (ISS-1547)', () => {
     const shared = await put('K2', { fromVariable: 'SHARED_KEY' });
     expect([named.status, shared.status]).toEqual([200, 200]);
     expect(held.get('K2')).toBe(VAR_SECRET);
+  });
+
+  it('ISS-2359 c5: places a stored secret named by its ref, answering its fingerprint only', async () => {
+    const res = await put('SMTP_PASSWORD', { fromVariable: NAMED_REF });
+    expect([res.status, res.body.action, res.body.fromVariable], JSON.stringify(res.body)).toEqual([
+      200,
+      'created',
+      NAMED_REF,
+    ]);
+    expect(res.body.fingerprint).toMatch(/\S{8,}/);
+    expect(held.get('SMTP_PASSWORD')).toBe(NAMED_SECRET);
+    expect(answers.filter((a) => a.includes(NAMED_SECRET))).toEqual([]);
+    expect(logged.filter((l) => l.includes(NAMED_SECRET))).toEqual([]);
+  });
+
+  it('ISS-2359 c5: a ref the project holds no secret at is refused naming it, nothing written', async () => {
+    const res = await put('K', { fromVariable: 'secret://prod/no-such-secret' });
+    expect([res.status, codes(res)]).toEqual([422, ['COOLIFY_ENV_VARIABLE_UNKNOWN']]);
+    expect(detailOf(res)).toContain('secret://prod/no-such-secret');
+    expect(detailOf(res)).toContain(NAMED_REF);
+    expect(held.has('K')).toBe(false);
   });
 
   it('c2: a plain value still sets the key as before', async () => {

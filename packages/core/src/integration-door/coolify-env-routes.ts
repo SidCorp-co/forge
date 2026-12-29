@@ -38,14 +38,25 @@ const envQuerySchema = z.object(scope).strict();
 const envParamSchema = z.object({ projectId: z.string(), key: envKey });
 
 /**
- * Exactly one of `value` and `fromVariable` is checked by the command, which refuses by name
+ * Exactly one of `value` and `fromVariable` (a variable key or a secret ref) is checked by the command, which refuses by name
  * (`COOLIFY_ENV_SOURCE_INVALID`) rather than answering a bare 400 (ISS-1547).
  */
+/** A project variable's key, or a stored secret's `secret://<scope>/<name>` ref (ISS-2359 c5). */
+const variableSource = z.union([
+  envKey,
+  z
+    .string()
+    .regex(
+      /^secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}$/,
+      'a stored secret is named secret://<scope>/<name>',
+    ),
+]);
+
 const setBodySchema = z
   .object({
     ...scope,
     value: z.string().max(65_536).optional(),
-    fromVariable: envKey.optional(),
+    fromVariable: variableSource.optional(),
     environment: z.string().min(1).max(100).optional(),
     redeploy: z.boolean().optional(),
   })
