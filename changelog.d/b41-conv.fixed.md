@@ -1,0 +1,1 @@
+**A master no longer asks the same person the same thing twice unseen.** The draft check shows an earlier ask still unanswered in full and flags a draft that repeats it, refusing nothing; commands handed over for approval in a block now read as steps that want a picture (ISS-2318).

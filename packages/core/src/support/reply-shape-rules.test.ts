@@ -259,6 +259,23 @@ describe('a flow or a stated choice is named in English as in Vietnamese (ISS-23
     expect(picture(text, ['table'])).toEqual([]);
   });
 
+  it('commands handed over in a fenced block are a procedure, approved or reported back alike', () => {
+    const fence = '```\ncabyctl domain add news.example\ncabyctl cred issue news.example\n```';
+    const approve = `Please approve these commands for the new sender:\n${fence}\nI recommend yes: it rolls back.`;
+    const FLOW = 'ROOM_REPLY_FLOW_NO_PICTURE';
+    expect(picture(approve)).toContain(FLOW);
+    expect(picture(approve, ['diagram'])).not.toContain(FLOW);
+    expect(
+      picture(`The import failed with this log:\n${fence}\nI am fixing it now.`),
+    ).not.toContain(FLOW);
+    expect(picture('Please approve this command: `systemctl restart control`.')).not.toContain(
+      FLOW,
+    );
+    const records =
+      'Add this to the zone now:\n```\nTXT dkim v=DKIM1\n```\nThe key follows once its command is approved.';
+    expect(picture(records)).not.toContain(FLOW);
+  });
+
   it('reads no flow in a reply that only names one, and no table owed by a choice asked as a block', () => {
     expect(picture('The export flow is fixed.\nTry it again from Orders.')).toEqual([]);
     expect(picture(ASK_BLOCK)).toEqual([]);
