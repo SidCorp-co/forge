@@ -1,11 +1,9 @@
-//! Every placement try ends in one line naming its outcome (ISS-2283 criterion 43): sid-growth
-//! was re-placed about 166 times in nine hours and only 2 tries said why they ended.
+//! Every placement try ends in one line naming its outcome (ISS-2283 criterion 43).
 
 use super::*;
 use tracing::field::{Field, Visit};
 use tracing::{span, Event, Level, Metadata, Subscriber};
 
-/// What the daemon said while a closure ran: the same lines the journal gets, kept in order.
 #[derive(Clone, Default)]
 struct Said(Arc<Mutex<Vec<(Level, String)>>>);
 
@@ -157,7 +155,6 @@ fn a_refusal_before_the_start_is_said_on_every_try_not_only_when_it_changes() {
         let line = the_one_failure(&lines, try_n);
         assert!(line.contains("the token map is read-only"), "{line}");
     }
-    // a start the gate withholds is a try too, said every sweep the gate holds it
     m.note_spawn_failed(
         "p",
         SLUG,

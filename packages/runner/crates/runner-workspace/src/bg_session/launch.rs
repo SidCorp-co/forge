@@ -231,8 +231,7 @@ impl Started {
 
 /// Poll `read` until the roster lists `started` with a live process, or `within` passes: the
 /// failure names whether the session never appeared or appeared and ended, with the roster's
-/// own state for it, so a placement never ends without a cause (ISS-2259); the daemon's one line
-/// for the try says `placement failed:` in front of it (ISS-2283 c43).
+/// own state for it, so a placement never ends without a cause (ISS-2259).
 async fn await_live<F, Fut>(
     mut started: Started,
     within: Duration,
@@ -536,7 +535,6 @@ pub(crate) async fn output(mut cmd: tokio::process::Command, verb: &str) -> Resu
     );
     if !out.status.success() {
         return Err(match said.trim() {
-            // the cause a start that fails silently can name is that it was silent (ISS-2283 c43)
             "" => format!("`claude {verb}` exited {} and printed nothing", out.status),
             said => format!("`claude {verb}` exited {}: {said}", out.status),
         });

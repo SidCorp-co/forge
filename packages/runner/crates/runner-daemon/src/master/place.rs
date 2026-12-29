@@ -230,10 +230,7 @@ fn start_withheld(masters: &Arc<Masters>, project_id: &str) -> Option<Unplaced> 
     withheld_detail(&gate).map(|detail| Unplaced::PaneUnstarted { detail })
 }
 
-/// The one line a failed placement try ends in, said on EVERY try (ISS-2283 c43). `say_unplaced`
-/// says a standing reason once per change, which is right for a project nobody tries to place and
-/// left sid-growth's tries silent after `pane declares forge` 164 times in 166. The registry still
-/// records the reason, for `master status` and what this box reports to core.
+/// The one line a failed placement try ends in, said on EVERY try, never de-duplicated (ISS-2283 c43).
 fn placement_failed(
     masters: &Arc<Masters>,
     project_id: &str,
@@ -249,8 +246,7 @@ fn placement_failed(
     PaneState::Absent
 }
 
-/// The start itself refused: counted, kept where `master status` reads it (`dir`), its minted
-/// capability taken back, and said.
+/// The start itself refused: counted, kept for `master status`, its capability taken back, and said.
 fn start_refused(
     masters: &Arc<Masters>,
     (project_id, slug, name): (&str, &str, &str),
@@ -445,9 +441,7 @@ fn settle_mint(
     }
 }
 
-/// The pane did not start: no pane holds the capability minted for it, so it is
-/// taken back rather than left in the map as proof of a pane that never
-/// started. A withdrawal that did not take is part of the try's one line.
+/// The pane did not start, so its capability is taken back; a failed withdrawal joins the try's line.
 fn unstarted(
     masters: &Arc<Masters>,
     project_id: &str,
