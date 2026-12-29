@@ -186,7 +186,7 @@ export const ISSUE_REST_CARDS = {
       },
     ],
     practice: [
-      `One record per fact, in the closed set of kinds, never repeated in a comment. Each field value, a decision and its why included, is at most ${FORGE_RECORD_FIELD_BUDGET} characters.`,
+      `One record per fact, in the closed set of kinds, never repeated in a comment. Each field value, a decision and its why included, is at most ${FORGE_RECORD_FIELD_BUDGET} characters. A decision’s \`until\` takes the issue off the admissible list until it lapses: for a side act (a drawing, a follow-up), leave \`until\` out.`,
     ],
     example: {
       kind: 'decision',

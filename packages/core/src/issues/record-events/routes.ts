@@ -89,7 +89,7 @@ recordEventRoutes.post(
       ...draft,
     });
     const written = serializeRecordEvent(event);
-    const warnings = decisionUntilWarnings(event.kind, event.fields, event.createdAt);
+    const warnings = decisionUntilWarnings(event.kind, event.fields, event.createdAt, issue.status);
     return c.json(warnings.length > 0 ? { ...written, warnings } : written, 201);
   },
 );

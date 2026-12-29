@@ -3,6 +3,7 @@
 // dates, which is the guess this reader refuses to make.
 
 import { describe, expect, it } from 'vitest';
+import { ISSUE_REST_CARDS } from '../cards.js';
 import { decisionUntilWarnings, readDecisionUntil } from './decision-until.js';
 
 const NOW = new Date('2026-10-23T05:00:00.000Z');
@@ -65,5 +66,47 @@ describe('decisionUntilWarnings', () => {
     expect(decisionUntilWarnings('decision', decision(), NOW)).toEqual([]);
     expect(decisionUntilWarnings('decision', decision('  '), NOW)).toEqual([]);
     expect(decisionUntilWarnings('routed', decision('some day'), NOW)).toEqual([]);
+  });
+});
+
+describe('ISS-1434: an `until` on an issue the admissible list names takes it off that list', () => {
+  const decision = (until?: string) => [
+    { key: 'decision', value: 'draw the flow first' },
+    { key: 'why', value: 'a mockup is owed' },
+    ...(until === undefined ? [] : [{ key: 'until', value: until }]),
+  ];
+  const holds = (ws: string[]) => ws.filter((w) => w.startsWith('DECISION_UNTIL_HOLDS_ISSUE: '));
+
+  it('warns on a condition or a date to come, naming when it lapses and the side-act way', () => {
+    const [onCondition] = holds(
+      decisionUntilWarnings('decision', decision('MK-4 approved'), NOW, 'open'),
+    );
+    expect(onCondition).toContain('takes the issue off your admissible list');
+    expect(onCondition).toContain('once `MK-4 approved` ends');
+    expect(onCondition).toContain('a side act (a drawing, a follow-up)');
+    const [onDate] = holds(
+      decisionUntilWarnings('decision', decision('2026-10-30'), NOW, 'reopen'),
+    );
+    expect(onDate).toContain('on 2026-10-30T00:00:00.000Z');
+  });
+
+  it('says nothing for an issue the list does not name, a passed date, no until, or another kind', () => {
+    expect(
+      holds(decisionUntilWarnings('decision', decision('MK-4 approved'), NOW, 'in_progress')),
+    ).toEqual([]);
+    expect(holds(decisionUntilWarnings('decision', decision('2026-10-01'), NOW, 'open'))).toEqual(
+      [],
+    );
+    expect(holds(decisionUntilWarnings('decision', decision(), NOW, 'open'))).toEqual([]);
+    expect(holds(decisionUntilWarnings('routed', decision('MK-4 approved'), NOW, 'open'))).toEqual(
+      [],
+    );
+  });
+
+  it('the issue events card tells a side-act decision to leave `until` out', () => {
+    const card = ISSUE_REST_CARDS['POST /api/issues/:id/events'];
+    expect(card.practice.join(' ')).toMatch(
+      /side act \(a drawing, a follow-up\)[^.]*leave `until` out/u,
+    );
   });
 });

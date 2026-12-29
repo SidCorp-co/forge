@@ -323,6 +323,18 @@ describe("a decision's until ends it only on a date it names (c2)", () => {
     expect(await openAbout(issue.key)).toEqual([]);
   });
 
+  it('ISS-1434: an until on an issue the admissible list names warns that it takes the issue off it', async () => {
+    n += 1;
+    const issue = await createTestIssue(projectId, ownerId, n, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const wrote = await decide(issue.id, reasoned('2999-01-01T09:00:00Z'));
+    ok(wrote, 201);
+    const { warnings } = wrote.json as { warnings?: string[] };
+    expect(warnings).toEqual([expect.stringContaining('DECISION_UNTIL_HOLDS_ISSUE')]);
+  });
+
   it('an ISO date already past answers nothing, and the write says it has passed', async () => {
     const issue = await askedWait('iso-past');
     const wrote = await decide(issue.id, reasoned('2020-01-01'));

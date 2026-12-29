@@ -7,6 +7,8 @@
 // ISS-304" as the year 303) and so expired a person's decision as it was written. The write is told
 // how its `until` was read, so the reading is never a silent one.
 
+import { type IssueStatus, TAKEABLE_STATUSES } from '@forge/contracts/issue-machine';
+
 export type DecisionUntil = { kind: 'date'; at: Date } | { kind: 'condition'; text: string };
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
@@ -60,13 +62,32 @@ export function untilReadingWarnings(name: string, text: string, now: Date): str
   return [];
 }
 
+function holdsOffLine(text: string, now: Date, status: string | undefined): string[] {
+  if (!status || !TAKEABLE_STATUSES.includes(status as IssueStatus)) return [];
+  const until = readDecisionUntil(text);
+  if (until.kind === 'date' && until.at <= now) return [];
+  const lapses =
+    until.kind === 'date' ? `on ${until.at.toISOString()}` : `once \`${until.text}\` ends`;
+  return [
+    `DECISION_UNTIL_HOLDS_ISSUE: this \`until\` takes the issue off your admissible list until it lapses ${lapses}: it is held, not offered as work to take. A decision about a side act (a drawing, a follow-up) leaves \`until\` out, so the issue stays takeable`,
+  ];
+}
+
 /**
- * What the writer of a `decision` record is told about its `until`: read as a condition, or a date
- * already passed at `now`, which answers nothing. A date still to come, or no `until`, says nothing.
+ * What the writer of a `decision` record is told about its `until`: how it was read, and on an issue
+ * the admissible list names, that a holding one takes the issue off it until it lapses (ISS-1434).
  */
-export function decisionUntilWarnings(kind: string, fields: readonly Field[], now: Date): string[] {
+export function decisionUntilWarnings(
+  kind: string,
+  fields: readonly Field[],
+  now: Date,
+  status?: string,
+): string[] {
   if (kind !== 'decision') return [];
   const field = fields.find((f) => f.key === 'until' && f.value.trim().length > 0);
   if (!field) return [];
-  return untilReadingWarnings('until', field.value, now);
+  return [
+    ...untilReadingWarnings('until', field.value, now),
+    ...holdsOffLine(field.value, now, status),
+  ];
 }
