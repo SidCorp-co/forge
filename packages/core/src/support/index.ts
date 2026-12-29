@@ -102,6 +102,7 @@ export { roomAgentAbsence } from './room-agent-seat.js';
 export { roomConductLines } from './room-conduct.js';
 export { citedRoomDecision } from './room-decisions.js';
 export { forgeRoomsTool } from './room-setup-tool.js';
+export { unprovenRoomsOf } from './room-unproven.js';
 export { unhandledRoomMessagesOwed } from './rooms-unhandled.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';

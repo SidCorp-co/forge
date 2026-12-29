@@ -3427,7 +3427,7 @@
       }
     },
     {
-      "description": "setup { name | rid, people: [<chat username>, ...], readers: users | team, connectionId? }: set up one Rocket.Chat group whose messages this project's master answers, and prove it. It creates the private group with the bot, binds it through the bindings door, has the bot write a test line that core must receive, route to this project and acknowledge (the line is removed before anyone joins), then adds `people`. The answer is `working`, or `set_up_not_answered` with why where the project has no master placed. A step that fails is refused ROOM_SETUP_* naming the step and what was made before it; finish that room by sending its `rid` in place of `name`. It takes project.admin, or the project’s master outside strict. `connectionId` is needed only where the project has no binding its master voices yet.",
+      "description": "setup { name | rid, people: [<chat username>, ...], readers: users | team, connectionId? }: set up one Rocket.Chat group whose messages this project's master answers, and prove it. It creates the private group with the bot, binds it through the bindings door, has the bot write a test line that core must receive, route to this project and acknowledge (the line is removed before anyone joins), then adds `people`. An existing group (`rid`) that already holds people is written no test line: it is bound and reads `unproven` until the first message a member writes there reaches the project, which proves it. `proof.by` names the proof taken: `round_trip` or `first_message`. The answer is `working`, `unproven` with the step that proves it, or `set_up_not_answered` with why where the project has no master placed. A step that fails is refused ROOM_SETUP_* naming the step and what was made before it; finish that room by sending its `rid` in place of `name`. It takes project.admin, or the project’s master outside strict. `connectionId` is needed only where the project has no binding its master voices yet.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -5762,5 +5762,5 @@
       }
     }
   ],
-  "version": "17.13.1"
+  "version": "17.13.2"
 }

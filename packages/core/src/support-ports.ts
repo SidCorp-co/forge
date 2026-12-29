@@ -4,7 +4,7 @@
 
 import { provideCaseOrderPort, provideCaseSeatAbsence } from './cases/index.js';
 import { reopenOnCheckFail } from './issues/index.js';
-import { provideRoomIncidents } from './masters/index.js';
+import { provideRoomIncidents, provideUnprovenRooms } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
 import { caseOrderReach, readServerData, serviceDeployStates } from './servers/index.js';
 import {
@@ -12,6 +12,7 @@ import {
   provideSupportLivePorts,
   provideSupportReplayPorts,
   roomAgentAbsence,
+  unprovenRoomsOf,
 } from './support/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 
@@ -26,6 +27,7 @@ export function provideSupportPorts(): void {
   });
   provideSupportReplayPorts({ reopenOnCheckFail });
   provideRoomIncidents(incidentsOwedTo);
+  provideUnprovenRooms(unprovenRoomsOf);
   provideCaseSeatAbsence(roomAgentAbsence);
   provideCaseOrderPort(caseOrderReach);
 }

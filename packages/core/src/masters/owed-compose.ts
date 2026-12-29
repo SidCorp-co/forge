@@ -15,6 +15,7 @@ import { releasesTheMasterNames } from './owed-release-gate.js';
 import { readRoomIncidents } from './owed-room-incidents.js';
 import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
+import { readUnprovenRooms } from './owed-unproven-rooms.js';
 import type { PassesQuiet } from './pass-read.js';
 import { type IssueHold, mastersPorts, type ReleaseHoldOwed } from './ports.js';
 import type { OwedWait } from './verdict.js';
@@ -150,6 +151,7 @@ export async function composeOwed(
     ownerWaits: part('owner-waits', async () => (await ports.ownerWaitsOwed?.(projectId)) ?? []),
     productDebt: part('product-debt', async () => (await ports.productDebtOwed?.(projectId)) ?? []),
     roomIncidents: part('room-incidents', () => readRoomIncidents(projectId)),
+    unprovenRooms: part('unproven-rooms', () => readUnprovenRooms(projectId)),
     staleWork: part('stale-work', async () => (await ports.staleWorkOwed?.(projectId)) ?? []),
     unaskedWaits: part(
       'unasked-waits',
@@ -218,6 +220,7 @@ export async function composeOwed(
     ownerWaitsHeld: p.ownerWaits.filter((o) => o.raisedAt),
     idle: await part('idle', () => idleOwed(projectId, admissibleNow)),
     roomIncidents: p.roomIncidents,
+    unprovenRooms: p.unprovenRooms,
     staleWork: p.staleWork,
     unaskedWaits: p.unaskedWaits,
     personQuestions: p.personQuestions,

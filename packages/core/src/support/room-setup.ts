@@ -1,4 +1,5 @@
-// Room setup (ISS-2327): `working` only after a round trip, with a master there to answer.
+// Room setup (ISS-2327): `working` only once proven, with a master there to answer. A group that already
+// holds people is never written a test line: its first member message proves it, and until then it reads `unproven` (ISS-2373).
 
 import { randomUUID } from 'node:crypto';
 import type { ActorAgency } from '@forge/contracts/permissions';
@@ -32,18 +33,20 @@ import {
 } from '../project-config/index.js';
 import { findProjectSlugs } from '../projects/index.js';
 import { masterAbsence } from './notice-project.js';
-import { provenAtOf, roundTrip } from './room-probe.js';
+import { listens, proofOf, type RoomProof, roundTrip } from './room-probe.js';
+import { unprovenStep } from './room-unproven.js';
 import { ensureSupportRoom } from './rooms.js';
 
 const SECOND_LABEL = 'voiced-rooms';
 
 export interface RoomSetup {
-  state: 'working' | 'set_up_not_answered';
+  state: 'working' | 'set_up_not_answered' | 'unproven';
   why: string | null;
   rid: string;
   name: string;
   bindingId: string;
-  roundTrip: { provenAt: string; reused: boolean };
+  /** Which proof the room holds, and whether an earlier one was reused; null while it is unproven. */
+  proof: (RoomProof & { reused: boolean }) | null;
   people: string[];
   done: string[];
 }
@@ -301,23 +304,24 @@ export async function setUpRoom(
   }
   const present = new Set(members.map((m) => m.userId));
   const others = members.filter((m) => m.userId !== auth.userId);
-  let proof: RoomSetup['roundTrip'];
+  let proof: RoomSetup['proof'];
   if (others.length === 0) {
     const trip = await roundTrip({ room, connectionId: binding.connectionId, auth, slug });
     if (!trip.ok) throw refusal(made, 'round-trip', trip.code, clean(trip.why));
-    proof = { provenAt: new Date().toISOString(), reused: false };
+    proof = { by: 'round_trip', provenAt: new Date().toISOString(), reused: false };
     made.done.push('proved the round trip and removed the test line');
   } else {
-    const provenAt = await provenAtOf(room);
-    if (!provenAt) {
+    // people already read this group, so no test line is written in it: its first member message proves it
+    const held = await proofOf(room);
+    if (!held && !(await listens(binding.connectionId))) {
       throw refusal(
         made,
         'round-trip',
-        'ROOM_SETUP_ROOM_HAS_PEOPLE',
-        `group ${rid} already holds ${others.map((m) => m.username).join(', ')} and no round trip of it passed; the test line is written only into a group holding the bot alone, so no person reads it`,
+        'ROOM_SETUP_ROUND_TRIP_SILENT',
+        `group ${rid} already holds ${others.map((m) => m.username).join(', ')}, so it is proven by its first member message, and no core process holds a live stream of this bot connection to hear one`,
       );
     }
-    proof = { provenAt, reused: true };
+    proof = held ? { ...held, reused: true } : null;
   }
 
   for (const person of accounts.filter((a) => !present.has(a.userId))) {
@@ -334,13 +338,15 @@ export async function setUpRoom(
   }
 
   const absence = await masterAbsence(projectId);
+  const unproven = proof ? null : `bound, unproven: ${unprovenStep(name)}`;
+  const why = [unproven, absence ? `set up, not answered: ${absence}` : null].filter(Boolean);
   return {
-    state: absence ? 'set_up_not_answered' : 'working',
-    why: absence ? `set up, not answered: ${absence}` : null,
+    state: unproven ? 'unproven' : absence ? 'set_up_not_answered' : 'working',
+    why: why.length > 0 ? why.join('; ') : null,
     rid,
     name,
     bindingId: binding.bindingId,
-    roundTrip: proof,
+    proof,
     people: accounts.map((a) => a.username),
     done: made.done,
   };

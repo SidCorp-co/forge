@@ -7,6 +7,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { readUnprovenRooms, unprovenRoomsLine } from '../../src/masters/owed-unproven-rooms.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -16,6 +17,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/room-setup.ts
 // @direct-test-of packages/core/src/support/room-probe.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/room-setup.ts
+// @direct-test-of packages/core/src/support/room-unproven.ts
+// @direct-test-of packages/core/src/masters/owed-unproven-rooms.ts
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -78,7 +81,7 @@ describe('one act sets a room up and proves it (ISS-2327)', () => {
       state: 'set_up_not_answered',
       why: 'set up, not answered: no master is placed for it',
       rid,
-      roundTrip: { reused: false },
+      proof: { by: 'round_trip', reused: false },
     });
     expect(await boundRids()).toContain(rid);
     // posted, removed, and only then anyone added
@@ -146,15 +149,44 @@ describe('one act sets a room up and proves it (ISS-2327)', () => {
     expect(step(res.body).done).toContain('added alice');
     const again = await setUp({ rid, people: ['alice', 'bob'] });
     expect(again.status, JSON.stringify(again.body)).toBe(201);
-    expect(again.body.roundTrip).toMatchObject({ reused: true });
+    expect(again.body.proof).toMatchObject({ by: 'round_trip', reused: true });
     expect(chat.groups.log.filter((l) => l === `post ${rid}`)).toHaveLength(1);
     expect(chat.linesIn(rid)).toEqual([]);
   });
 
-  it('never writes a test line into a group that holds people and was never proven', async () => {
+  it('planted (ISS-2373): a group that holds people is bound unproven with no test line, and its first member message proves it', async () => {
     const posts = chat.groups.log.length;
     const res = await setUp({ rid: chat.rid2 });
-    expect(res.body.code).toBe('ROOM_SETUP_ROOM_HAS_PEOPLE');
+    // today's code refused it ROOM_SETUP_ROOM_HAS_PEOPLE, leaving it bound and unproven with no door
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body).toMatchObject({ state: 'unproven', rid: chat.rid2, proof: null });
+    expect(res.body.why).toContain('the first message a member writes there proves it');
+    expect(chat.groups.log).toHaveLength(posts);
+    expect(chat.linesIn(chat.rid2)).toEqual([]);
+    expect(await boundRids()).toContain(chat.rid2);
+
+    // c2: unproven on the room and in the master's brief, with the step that proves it
+    const causesOf = async () => {
+      const rooms = await api(w.owner, 'GET', `/api/projects/${w.projectId}/support/rooms`);
+      const room = (rooms.body.rooms as { rid: string; health: { causes: { code: string }[] } }[])
+        .find((r) => r.rid === chat.rid2);
+      return room?.health.causes.map((c) => c.code) ?? [];
+    };
+    expect(await causesOf()).toContain('ROOM_UNPROVEN');
+    const brief = async () => unprovenRoomsLine(await readUnprovenRooms(w.projectId));
+    expect(await brief()).toContain(`${chat.rid2} (binding`);
+    expect(await brief()).toContain('a member writes any message in it');
+
+    await chat.sayIn(chat.rid2, chat.alice, 'is anyone reading this?');
+    await vi.waitFor(async () => expect(await messagesIn(chat.rid2)).toHaveLength(1), {
+      timeout: 15_000,
+    });
+    expect(await causesOf()).not.toContain('ROOM_UNPROVEN');
+    expect(await brief()).not.toContain(chat.rid2);
+    const again = await setUp({ rid: chat.rid2 });
+    expect(again.status, JSON.stringify(again.body)).toBe(201);
+    expect(again.body.proof).toMatchObject({ by: 'first_message', reused: true });
+    expect(again.body.state).not.toBe('unproven');
     expect(chat.groups.log).toHaveLength(posts);
   });
 

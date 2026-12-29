@@ -1,7 +1,7 @@
 // The probe (ISS-2327): written only where no person reads it, never recorded as a message in.
 
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import {
@@ -61,8 +61,12 @@ export async function takeRoomProbe(input: {
   await db.update(supportActions).set({ output: heard }).where(eq(supportActions.id, row.id));
 }
 
-export async function provenAtOf(room: RoomRow): Promise<string | null> {
-  const [row] = await db
+/** How a room was proven (ISS-2373): the bot's own test line, or the first member message routed into it. */
+export type RoomProof = { by: 'round_trip' | 'first_message'; provenAt: string };
+
+/** The room's proof, or null where nothing yet shows a message written in it reaches its project. */
+export async function proofOf(room: RoomRow): Promise<RoomProof | null> {
+  const [probe] = await db
     .select({ at: supportActions.createdAt })
     .from(supportActions)
     .where(
@@ -73,7 +77,22 @@ export async function provenAtOf(room: RoomRow): Promise<string | null> {
       ),
     )
     .limit(1);
-  return row ? row.at.toISOString() : null;
+  if (probe) return { by: 'round_trip', provenAt: probe.at.toISOString() };
+  // a person's message recorded on this project's record of the room was received and routed to it
+  const [first] = await db
+    .select({ at: supportActions.createdAt })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        sql`${supportActions.input}->>'bot' IS NULL`,
+      ),
+    )
+    .orderBy(asc(supportActions.createdAt))
+    .limit(1);
+  return first ? { by: 'first_message', provenAt: first.at.toISOString() } : null;
 }
 
 export type RoundTrip =
@@ -91,7 +110,8 @@ export type RoundTrip =
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function listens(connectionId: string): Promise<boolean> {
+/** Whether a core process holds the bot's live stream, waiting a little for one to come up. */
+export async function listens(connectionId: string): Promise<boolean> {
   const until = Date.now() + WAIT_MS;
   for (;;) {
     const state = await connectionListening(connectionId);

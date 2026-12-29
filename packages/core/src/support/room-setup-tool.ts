@@ -1,4 +1,4 @@
-// `rooms.setup` (ISS-2327), the MCP twin of `POST /api/projects/:id/support/room-setups`.
+// `rooms.setup` (ISS-2327, ISS-2373), the MCP twin of `POST /api/projects/:id/support/room-setups`.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import {
@@ -26,7 +26,8 @@ const inputSchema = z.strictObject({
 const DESCRIPTION = [
   `setup ${ROOM_SETUP_SHAPE}: set up one Rocket.Chat group whose messages this project's master answers, and prove it.`,
   'It creates the private group with the bot, binds it through the bindings door, has the bot write a test line that core must receive, route to this project and acknowledge (the line is removed before anyone joins), then adds `people`.',
-  'The answer is `working`, or `set_up_not_answered` with why where the project has no master placed. A step that fails is refused ROOM_SETUP_* naming the step and what was made before it; finish that room by sending its `rid` in place of `name`.',
+  'An existing group (`rid`) that already holds people is written no test line: it is bound and reads `unproven` until the first message a member writes there reaches the project, which proves it. `proof.by` names the proof taken: `round_trip` or `first_message`.',
+  'The answer is `working`, `unproven` with the step that proves it, or `set_up_not_answered` with why where the project has no master placed. A step that fails is refused ROOM_SETUP_* naming the step and what was made before it; finish that room by sending its `rid` in place of `name`.',
   'It takes project.admin, or the project’s master outside strict. `connectionId` is needed only where the project has no binding its master voices yet.',
 ].join(' ');
 
@@ -40,6 +41,11 @@ const CARDS = {
         do: 'call rooms.setup with the group name, the people’s chat usernames and who reads it; report the state the answer gives, and its why',
         watch:
           'call the room working only where the state is working; set_up_not_answered means nobody answers it until a master is placed',
+      },
+      {
+        when: 'a person added the bot to a group that already holds people and wants it heard',
+        do: 'call rooms.setup with its rid in place of name; an unproven answer is proven by the first message a member writes there, so ask that person to write there once',
+        watch: 'an unproven room is not working: never say it is until its proof shows',
       },
       {
         when: 'a setup was refused part way',

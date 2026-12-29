@@ -11,6 +11,7 @@ export { liveChecksOf } from './owed-live-checks.js';
 export { readMasterOwedNow } from './owed-read.js';
 export { HEARD_LISTED_MAX } from './owed-room-asks.js';
 export { provideRoomIncidents, type RoomIncidentOwed } from './owed-room-incidents.js';
+export { provideUnprovenRooms, type UnprovenRoomOwed } from './owed-unproven-rooms.js';
 export {
   type EventWatched,
   type HeldEvents,

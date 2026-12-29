@@ -38,6 +38,7 @@ import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
 import { stoppedDeploysLine } from './owed-stopped-deploys.js';
 import { type TriageOwed, triagesLine } from './owed-triages.js';
+import { type UnprovenRoomOwed, unprovenRoomsLine } from './owed-unproven-rooms.js';
 import { wedgedWorkLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import type {
@@ -158,6 +159,8 @@ export interface Owed {
   idle?: IdleOwed[];
   /** Incidents of the rooms this master voices: said, never counted (REQ-138). */
   roomIncidents?: RoomIncidentOwed[];
+  /** Bound rooms it voices that nothing has proven yet, each with the step that proves it (ISS-2373): said, never counted. */
+  unprovenRooms?: UnprovenRoomOwed[];
   /** Unblocked issues silent past 12 hours (REQ-130 BC-2). */
   staleWork?: StaleWorkOwed[];
   unaskedWaits?: UnaskedWaitOwed[];
@@ -197,6 +200,7 @@ export function owedLine(owed: Owed): string {
     idleLine(owed.idle) +
     casesLine(owed.cases) +
     roomIncidentsLine(owed.roomIncidents) +
+    unprovenRoomsLine(owed.unprovenRooms) +
     roomAsksLine(owed.roomAsks) +
     requestSlipsLine(owed.requestSlips) +
     ownerWaitsToRaiseLine(owed.ownerWaitsToRaise) +
@@ -354,5 +358,5 @@ function deltaNudge(
     newIssues.length > 0 || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
       ? admissibleLine(direct ? admissible : newIssues, slots)
       : '';
-  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [], ownerWaitsHeld: owed.ownerWaitsHeld ?? [] })}`;
+  return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [], unprovenRooms: owed.unprovenRooms ?? [], ownerWaitsHeld: owed.ownerWaitsHeld ?? [] })}`;
 }

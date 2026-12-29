@@ -1,0 +1,1 @@
+Setting up a chat room that already has people no longer stops part way: the room is connected without posting a test message, and shows as not yet confirmed until the first message someone writes there arrives.
