@@ -14,6 +14,7 @@ import { TRIAGE_ANSWERS } from '../helpers/triage-answers.js';
 // @direct-test-of packages/core/src/support/carry-files.ts
 // @direct-test-of packages/core/src/feedback/carry-files.ts
 // @direct-test-of packages/core/src/feedback/triage.ts
+// @direct-test-of packages/core/src/support/master-thread-read.ts
 //
 // ISS-1885 (REQ-128, roto's finding of 2026-12-18, SidCRM FB-62): a member's files are read once by a
 // master and lost, so the feedback filed from the message and the issue built from it carried none and
@@ -261,5 +262,86 @@ describe('a feedback triaged onto an issue carries its files to that issue', () 
     expect(await names('issue_attachments', 'issue_id', carried?.id as string)).toEqual([
       'mockup-35.png',
     ]);
+  });
+});
+
+describe('a member post carrying only a file (ISS-2366, FB-1780)', () => {
+  const recorded = async (id: string) => {
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows(
+              sql`SELECT 1 FROM support_actions WHERE kind = 'message_in' AND external_id = ${id}`,
+            )
+          ).length,
+        { timeout: 15_000 },
+      )
+      .toBe(1);
+    const [{ thread } = { thread: '' }] = await rows<{ thread: string }>(
+      sql`SELECT thread FROM support_actions WHERE kind = 'message_in' AND external_id = ${id} LIMIT 1`,
+    );
+    return thread;
+  };
+  const readThread = (thread: string) =>
+    api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/master-posts/threads/${thread}?rid=${chat.rid}`,
+    );
+  type Post = { by: string; message?: string; files?: { name: string; mime: string }[] };
+
+  it('is listed by the thread read with its chat id, and that id carries its file onto the issue', async () => {
+    const issue = await createTestIssue(w.projectId, w.ownerId, 950, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const sent = await chat.sayWithImages(chat.alice, '', [
+      { name: 'Digital.zip', mime: 'application/zip', bytes: Buffer.from('PK-zip-bytes') },
+    ]);
+    const thread = await recorded(sent.id);
+    const read = await readThread(thread);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const posts = (read.body as { posts: Post[] }).posts.filter((p) => p.by === 'member');
+    expect(posts.map((p) => p.message)).toContain(sent.id);
+    const post = posts.find((p) => p.message === sent.id);
+    expect(post?.files).toEqual([{ name: 'Digital.zip', mime: 'application/zip' }]);
+
+    const out = await carry({ rid: chat.rid, message: post?.message, attachTo: issue.key });
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
+    expect(out.body).toMatchObject({ carried: ['Digital.zip'], complete: true });
+    expect(await names('issue_attachments', 'issue_id', issue.id)).toEqual(['Digital.zip']);
+  });
+
+  it('is carried when named by the tree message id the read shows beside it', async () => {
+    const issue = await createTestIssue(w.projectId, w.ownerId, 951, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const sent = await chat.sayWithImages(chat.alice, '', [
+      { name: 'Brand.zip', mime: 'application/zip', bytes: Buffer.from('PK-brand') },
+    ]);
+    const thread = await recorded(sent.id);
+    const [tree] = await rows<{ id: string }>(
+      sql`SELECT id FROM conversation_messages WHERE external_id = ${sent.id} AND role = 'user' LIMIT 1`,
+    );
+    expect(tree?.id, `no tree message for ${thread}`).toBeTruthy();
+    const out = await carry({ rid: chat.rid, message: tree?.id, attachTo: issue.key });
+    expect(out.status, JSON.stringify(out.body)).toBe(200);
+    expect(out.body).toMatchObject({ carried: ['Brand.zip'], complete: true });
+  });
+
+  it('refuses an id it cannot resolve naming the thread read that gives the chat id', async () => {
+    const issue = await createTestIssue(w.projectId, w.ownerId, 952, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    for (const message of ['NoSuchMessage2', '0b6c3a52-6b0e-4a7e-9d61-2f7f6f0f1a11']) {
+      const out = await carry({ rid: chat.rid, message, attachTo: issue.key });
+      expect(refusalCodes(out.body)).toContain('SUPPORT_MESSAGE_UNKNOWN');
+      const detail = JSON.stringify(out.body);
+      expect(detail).toContain('GET /api/projects/:id/support/master-posts/threads/<thread>?rid=');
+      expect(detail).toContain('`message`');
+    }
   });
 });

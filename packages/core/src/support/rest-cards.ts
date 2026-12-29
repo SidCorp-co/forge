@@ -85,7 +85,7 @@ export const SUPPORT_REST_CARDS = {
     situations: [
       {
         when: 'you file or update a feedback or an issue from a member’s message that carries files or pictures',
-        do: 'name the room, the member’s message and the item (`attachTo`: FB-n or ISS-n) once it exists; the answer lists each file as carried, already there or not carried, with why',
+        do: 'name the room, the member’s message by its chat id (the `message` the thread read lists on each member post, a file-only post included) and the item (`attachTo`: FB-n or ISS-n) once it exists; the answer lists each file as carried, already there or not carried, with why',
         watch:
           'say the person need not resend only of what the answer lists `complete: true`; a file listed in `notCarried` is not on the record, so ask for that one again',
       },

@@ -17,6 +17,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { checkNoticeRead } from './check-notice-read.js';
+import { filesOfInput } from './files.js';
 import { type ImageRead, imagesOfInput, type RecordedImage, readImage } from './images.js';
 import { roomOfThread, roomRecording, roomRefusal, TOOL } from './master-post.js';
 import { scrubUnlessVoiced } from './master-voice.js';
@@ -55,6 +56,7 @@ export interface ThreadPost {
   message?: string;
   images?: RecordedImage[];
   imagesOmitted?: number;
+  files?: { name: string; mime: string; size?: number }[];
 }
 
 export interface MasterThreadRead {
@@ -115,6 +117,7 @@ function postOf(row: Row): RawPost | null {
   if (row.kind === 'message_in' && row.actorKind === 'member') {
     const text = textOf(row.input);
     const images = imagesOfInput(row.input);
+    const files = filesOfInput(row.input);
     const claim = claimOf(row);
     const omitted = (row.input as { imagesOmitted?: unknown } | null)?.imagesOmitted;
     return text === null
@@ -128,7 +131,17 @@ function postOf(row: Row): RawPost | null {
             ? { treeAt: { conversation: row.conversationId, external: row.externalId } }
             : {}),
           ...(claim ? { claim } : {}),
-          ...(images.length && row.externalId ? { message: row.externalId, images } : {}),
+          ...(row.externalId ? { message: row.externalId } : {}),
+          ...(images.length && row.externalId ? { images } : {}),
+          ...(files.length
+            ? {
+                files: files.map(({ name, mime, size }) => ({
+                  name,
+                  mime,
+                  ...(size ? { size } : {}),
+                })),
+              }
+            : {}),
           ...(typeof omitted === 'number' && omitted > 0 ? { imagesOmitted: omitted } : {}),
         };
   }

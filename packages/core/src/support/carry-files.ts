@@ -11,6 +11,7 @@
 import { FEEDBACK_LIMITS } from '@forge/contracts/feedback';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { conversationMessages } from '../db/schema-conversations.js';
 import { feedbackAttachments, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { issueAttachments } from '../db/schema-issues.js';
 import { supportActions } from '../db/schema-support.js';
@@ -76,6 +77,22 @@ async function recordedMessage(
   return row && room ? { room, input: row.input } : null;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function messageByChatOrTreeId(
+  rooms: readonly RoomRow[],
+  message: string,
+): Promise<{ room: RoomRow; input: unknown } | null> {
+  const found = await recordedMessage(rooms, message);
+  if (found || !UUID.test(message)) return found;
+  const [tree] = await db
+    .select({ chat: conversationMessages.externalId })
+    .from(conversationMessages)
+    .where(and(eq(conversationMessages.id, message), eq(conversationMessages.role, 'user')))
+    .limit(1);
+  return tree?.chat ? recordedMessage(rooms, tree.chat) : null;
+}
+
 export type Target =
   | { kind: 'feedback'; id: string; key: string }
   | { kind: 'issue'; id: string; key: string };
@@ -128,12 +145,12 @@ export async function carryMessageFiles(
     return roomRefusal(actor.projectId, input.rid, rooms, nothing);
   }
   const heldRooms = rooms.filter((r) => r.room.rid === input.rid).map((r) => r.room);
-  const found = await recordedMessage(heldRooms, input.message);
+  const found = await messageByChatOrTreeId(heldRooms, input.message);
   if (!found) {
     return no(
       'SUPPORT_MESSAGE_UNKNOWN',
       '/message',
-      `no member message ${input.message} is recorded in room ${input.rid}; name the chat message id of the member's message, as the context door lists it. ${nothing}`,
+      `no member message ${input.message} is recorded in room ${input.rid}; name the chat message id of the member's post: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=${input.rid} lists each member post with it as \`message\`, a post carrying only a file included. ${nothing}`,
     );
   }
   const files = filesOfInput(found.input);
