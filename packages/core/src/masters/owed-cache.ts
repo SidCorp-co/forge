@@ -22,9 +22,6 @@ interface Kept {
   at: number;
   from: number;
   composed: OwedComposed;
-  deviceId: string;
-  projectId: string;
-  written: boolean;
 }
 
 export interface OwedCacheDeps {
@@ -42,20 +39,13 @@ type WrittenBetween = OwedCacheDeps['writtenBetween'];
 
 const kept = new Map<string, Kept>();
 const composing = new Map<string, Promise<Kept>>();
-const readAt = new Map<string, number>();
-let settling: ReturnType<typeof setTimeout> | undefined;
-let watching = false;
-// the writer's request, its read memo and its abort never reach the recompose a write starts
-const outsideAnyRequest = AsyncLocalStorage.snapshot();
 
 const keyOf = (deviceId: string, projectId: string) => `${deviceId}:${projectId}`;
 
 export function resetOwedCache(): void {
   kept.clear();
   composing.clear();
-  readAt.clear();
-  clearTimeout(settling);
-  settling = undefined;
+  forgetOwedWrites();
 }
 
 function refresh(
@@ -63,7 +53,6 @@ function refresh(
   deviceId: string,
   projectId: string,
   behind = false,
-  written = false,
 ): Promise<Kept> {
   const key = keyOf(deviceId, projectId);
   const running = composing.get(key);
@@ -74,7 +63,7 @@ function refresh(
     ? withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose))
     : compose();
   const run = started.then((composed): Kept => {
-    const fresh = { at: deps.now(), from, composed, deviceId, projectId, written };
+    const fresh = { at: deps.now(), from, composed };
     kept.set(key, fresh);
     return fresh;
   });
@@ -97,12 +86,11 @@ async function servable(
   written: WrittenBetween,
   lagMs: number,
 ): Promise<Kept | null> {
-  const key = keyOf(deviceId, projectId);
-  const now = deps.now();
   watchWrites();
-  readAt.set(key, now);
-  const held = kept.get(key);
+  readAt.set(keyOf(deviceId, projectId), deps.now());
+  const held = kept.get(keyOf(deviceId, projectId));
   if (!held) return null;
+  const now = deps.now();
   const age = now - held.at;
   if (age > OWED_STALE_MS) return null;
   if (await writtenSince(written, projectId, held.from, now - lagMs)) return null;
@@ -121,47 +109,6 @@ async function writtenSince(
     logger.warn({ err, projectId }, 'owed-cache: the write read failed; composing again');
     return true;
   });
-}
-
-export function owedWriteLanded(deps: OwedCacheDeps = defaults): void {
-  if (settling) return;
-  settling = outsideAnyRequest(() =>
-    setTimeout(() => {
-      settling = undefined;
-      recomposeWritten(deps).catch((err: unknown) => {
-        logger.warn({ err }, 'owed-cache: composing again behind a write failed');
-      });
-    }, deps.settleMs ?? OWED_WRITE_SETTLE_MS),
-  );
-  settling.unref?.();
-}
-
-function watchWrites(): void {
-  if (watching) return;
-  watching = true;
-  onTableWrite(OWED_WRITTEN_TABLES, () => owedWriteLanded());
-}
-
-async function recomposeWritten(deps: OwedCacheDeps): Promise<void> {
-  const now = deps.now();
-  for (const [key, held] of [...kept]) {
-    if (now - (readAt.get(key) ?? Number.NEGATIVE_INFINITY) > OWED_STALE_MS) continue;
-    const running = composing.get(key);
-    if (running) {
-      void running.then(
-        () => owedWriteLanded(deps),
-        () => owedWriteLanded(deps),
-      );
-      continue;
-    }
-    // composing for writes takes at most half the wall time of a project written to without pause
-    if (held.written && now < held.at + (held.at - held.from)) {
-      owedWriteLanded(deps);
-      continue;
-    }
-    if (await writtenSince(deps.writtenBetween, held.projectId, held.from, now))
-      void refresh(deps, held.deviceId, held.projectId, true, true).catch(() => {});
-  }
 }
 
 export { PENDING_DIGEST };
@@ -281,4 +228,62 @@ export async function readOwedKept(
     got = await refresh(deps, deviceId, projectId);
   signal?.throwIfAborted();
   return { composed: got.composed, composedAt: new Date(got.from) };
+}
+
+const readAt = new Map<string, number>();
+const writeComposed = new Map<string, Kept>();
+let settling: ReturnType<typeof setTimeout> | undefined;
+let watching = false;
+// the writer's request, its read memo and its abort never reach the recompose a write starts
+const outsideAnyRequest = AsyncLocalStorage.snapshot();
+
+function forgetOwedWrites(): void {
+  readAt.clear();
+  writeComposed.clear();
+  clearTimeout(settling);
+  settling = undefined;
+}
+
+function watchWrites(): void {
+  if (watching) return;
+  watching = true;
+  onTableWrite(OWED_WRITTEN_TABLES, () => owedWriteLanded());
+}
+
+export function owedWriteLanded(deps: OwedCacheDeps = defaults): void {
+  if (settling) return;
+  settling = outsideAnyRequest(() =>
+    setTimeout(() => {
+      settling = undefined;
+      recomposeWritten(deps).catch((err: unknown) => {
+        logger.warn({ err }, 'owed-cache: composing again behind a write failed');
+      });
+    }, deps.settleMs ?? OWED_WRITE_SETTLE_MS),
+  );
+  settling.unref?.();
+}
+
+async function recomposeWritten(deps: OwedCacheDeps): Promise<void> {
+  const now = deps.now();
+  for (const [key, held] of [...kept]) {
+    if (now - (readAt.get(key) ?? Number.NEGATIVE_INFINITY) > OWED_STALE_MS) continue;
+    const running = composing.get(key);
+    if (running) {
+      void running.then(
+        () => owedWriteLanded(deps),
+        () => owedWriteLanded(deps),
+      );
+      continue;
+    }
+    // composing for writes takes at most half the wall time of a project written to without pause
+    if (writeComposed.get(key) === held && now < held.at + (held.at - held.from)) {
+      owedWriteLanded(deps);
+      continue;
+    }
+    const [deviceId = '', projectId = ''] = key.split(':');
+    if (await writtenSince(deps.writtenBetween, projectId, held.from, now))
+      refresh(deps, deviceId, projectId, true)
+        .then((fresh) => writeComposed.set(key, fresh))
+        .catch(() => {});
+  }
 }
