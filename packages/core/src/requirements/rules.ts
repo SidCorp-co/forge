@@ -171,7 +171,6 @@ export function contractLinkRefusal(input: {
   };
 }
 
-// FB-1649: the next acts in order, and a person named only where the project's gate asks for one
 function noCurrentRevisionDetail(acceptAct: string | null): string {
   const acts =
     'the requirement has no current revision yet: propose its draft revision (`POST /api/projects/:id/requirements/:req/revisions/:n/propose`), then accept it with a reason (`POST /api/projects/:id/requirements/:req/revisions/:n/accept`), then agree it.';
@@ -193,7 +192,6 @@ export function agreeRefusals(input: {
   designs: readonly LinkedDesign[];
   /** true when re-baselining a revision accepted after agreed; false for draft → agreed. */
   rebaseline: boolean;
-  /** The act `personGateOf(…, 'revisions')` names where the project's gate asks a person to accept; null where it asks none. */
   acceptAct?: string | null;
 }): RequirementRefusal[] {
   const out: RequirementRefusal[] = [];
