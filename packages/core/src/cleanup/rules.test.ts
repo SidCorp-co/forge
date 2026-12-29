@@ -308,7 +308,7 @@ describe("a cleanup run's brief (REQ-79 BC-7)", () => {
       landed: NOTHING_LANDED,
     });
     expect(brief).toContain(
-      `- ${D2} [debt, low] .claude/worktrees/\n  REPEAT of ${D1}: filed after the overlap warning named that open debt. Same defect: POST /api/projects/p1/debts/${D1}/evidence {"repeat":"${D2}"}`,
+      `- ${D2} [debt, low] .claude/worktrees/\n  REPEAT of ${D1}? Its place overlaps that open debt. If it is the same defect, carry it: POST /api/projects/p1/debts/${D1}/evidence {"repeat":"${D2}"}`,
     );
     expect(brief.match(/REPEAT of/g)).toHaveLength(1);
     expect(brief).toContain('A defect an open debt already holds goes onto it as evidence');

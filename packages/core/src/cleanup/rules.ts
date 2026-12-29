@@ -146,7 +146,7 @@ export function overlapWarnings(
   });
 }
 
-/** Each open debt's oldest older overlap, which its warning named when filed (ISS-2345). */
+/** Each open debt's oldest older open debt whose place overlaps its own, whenever either was filed (ISS-2345). */
 export function repeatsAmong(open: readonly { id: string; where: string }[]): Map<string, string> {
   const out = new Map<string, string>();
   const seen: { id: string; paths: string[] }[] = [];
@@ -277,7 +277,7 @@ function briefDebt(projectId: string, d: BriefDebt): string {
   ];
   if (d.repeatOf) {
     lines.push(
-      `  REPEAT of ${d.repeatOf}: filed after the overlap warning named that open debt. Same defect: ${carryRepeatCall(projectId, d.repeatOf, d.id)}`,
+      `  REPEAT of ${d.repeatOf}? Its place overlaps that open debt. If it is the same defect, carry it: ${carryRepeatCall(projectId, d.repeatOf, d.id)}`,
     );
   }
   lines.push(`  detail: ${d.detail}`);
