@@ -1,5 +1,4 @@
-// Agents' plain variable proposals, each decided in one tap, and the audit of every act on them; a
-// sensitive value is never proposed or shown here (ISS-2359), it is written directly by a holder.
+// Agents' plain variable proposals and the audit; a sensitive value is never proposed (ISS-2359).
 import { useState } from "react";
 import { Button, Disclosure, Table, TBody, TD, TH, THead, TR } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";

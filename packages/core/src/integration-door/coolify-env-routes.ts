@@ -41,7 +41,6 @@ const envParamSchema = z.object({ projectId: z.string(), key: envKey });
  * Exactly one of `value` and `fromVariable` (a variable key or a secret ref) is checked by the command, which refuses by name
  * (`COOLIFY_ENV_SOURCE_INVALID`) rather than answering a bare 400 (ISS-1547).
  */
-/** A project variable's key, or a stored secret's `secret://<scope>/<name>` ref (ISS-2359 c5). */
 const variableSource = z.union([
   envKey,
   z

@@ -82,7 +82,7 @@
     },
     "packages/core/src/prompt/facts/environment-keys.ts": {
       "literals": 2,
-      "bytes": 1979
+      "bytes": 1913
     },
     "packages/core/src/prompt/facts/integration-facts.ts": {
       "literals": 1,

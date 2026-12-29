@@ -24,7 +24,6 @@ async function readValueFor(
 ) {
   const caller = await callerOf(projectId, userId);
   const what = act === 'copied' ? 'copying a variable' : 'revealing a variable';
-  // the right is the approval (ISS-2359): a person's or an agent's credential holding it reads, logged
   await requireDeclaredOn(
     projectId,
     userId,

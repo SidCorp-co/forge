@@ -268,7 +268,6 @@ describe('a door is taught on its card, and every page that names it renders tha
     expect(transition).toContain('a ruling on the act, naming the act and the environment');
   });
 
-  // ISS-2359 (FB-1769): a sensitive value takes no approval step, so nothing teaches asking for one
   it('teaches writing a sensitive value directly, never asking a person to approve one', async () => {
     const card = async (door: string) =>
       (await guideRoutes.request(`/guides/doors.md?door=${encodeURIComponent(door)}`)).text();

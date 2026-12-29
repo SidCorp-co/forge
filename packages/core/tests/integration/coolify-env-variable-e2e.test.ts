@@ -2,13 +2,11 @@
  * ISS-1547 — the Coolify env door's `fromVariable`, over HTTP against a throwaway Postgres and a
  * local Coolify: a protected project variable reaches the bound application with core reading it
  * server-side, and the value is in no request, answer, delivery row or log line (the planted value is
- * searched for in each). Plain `value` behaviour is pinned beside it.
+ * searched for in each), also for a `secret://` ref (ISS-2359 c5). Plain `value` is pinned beside it.
  *
  * @direct-test-of packages/core/src/integration-door/coolify-env-routes.ts
  * @direct-test-of packages/core/src/release-batch/coolify-env.ts
  * @direct-test-of packages/core/src/project-config/variable-for-app.ts
- *
- * ISS-2359 c5 (FB-1770): `fromVariable` also takes a stored secret by its `secret://<scope>/<name>` ref.
  */
 
 import { createServer, type Server } from 'node:http';
@@ -28,7 +26,6 @@ import {
 /** A protected project variable's value: only core may read it, so it must surface nowhere. */
 const VAR_SECRET = 'planted-variable-secret-5be07';
 const WEB = { id: 't-web', label: 'web', resourceUuid: 'web-uuid' };
-/** A named secret's value, placed by its ref: it too must surface nowhere. */
 const NAMED_SECRET = 'planted-named-secret-for-the-env-door';
 const NAMED_REF = 'secret://prod/sender-password';
 

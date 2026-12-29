@@ -1,7 +1,4 @@
-// ISS-1547 — a protected project variable reaches an application's environment without the value
-// passing through the agent: the Coolify env door asks for the variable by key and core reads it
-// here, server-side. The answer carries the stored fingerprint beside the value, and the value goes
-// only to the caller in this process; no log, audit row or refusal built here names it.
+// ISS-1547, ISS-2359 c5: a variable or a secret:// ref read server-side for an app, never logged.
 
 import { parseSecretRef } from '@forge/contracts/project-config';
 import { and, eq, like, ne } from 'drizzle-orm';
@@ -16,16 +13,9 @@ import { listVariables, valuesOf } from './variables-store.js';
 
 export type VariableForApp =
   | { ok: true; value: string; fingerprint: string; environment: string | null }
-  /** The project holds no variable of this key at all. */
   | { ok: false; reason: 'unknown'; held: string[] }
-  /** It holds the key, only at environments other than the one asked: those are named. */
   | { ok: false; reason: 'environment'; held: (string | null)[] };
 
-/**
- * The variable `key` as it reaches `environment`: the one scoped to that environment, else the one
- * scoped to every environment. A protected variable is read whatever its flag: the caller holds
- * the permission to deliver to the application, and the value leaves only toward it.
- */
 export async function readVariableForApp(input: {
   projectId: string;
   key: string;
@@ -52,10 +42,6 @@ export async function readVariableForApp(input: {
   };
 }
 
-/**
- * ISS-2359 c5 (FB-1770): a stored secret named by its `secret://<scope>/<name>` ref, which is its
- * row's key, read for the app the same way; a ref the project holds no secret at names those it does.
- */
 async function readNamedSecretForApp(projectId: string, ref: string): Promise<VariableForApp> {
   const named = await db
     .select()

@@ -1,7 +1,6 @@
-// Plain changes agents without env.manage propose to a project's environment variables (REQ-80 BC-6):
-// held against the issue that needs them, shown only by fingerprint, taking effect only when a holder
-// of env.manage approves, and judged again then as a direct write. A sensitive value is never proposed
-// or approved: a credential holding the right writes it directly (ISS-2359).
+// Plain changes agents without env.manage propose to a project's variables (REQ-80 BC-6), shown by
+// fingerprint, taking effect when a holder of env.manage approves and judged again then as a direct
+// write. A sensitive value is never proposed: a credential holding the right writes it (ISS-2359).
 
 import { randomUUID } from 'node:crypto';
 import type {
