@@ -256,6 +256,7 @@
     "label.notificationType.question_asked": "Question for you",
     "label.notificationType.permission_relay_timeout": "Prompt denied",
     "label.notificationType.session_prompt_answered": "Dialog answered",
+    "label.notificationType.server_order_waiting": "Order waiting",
     "label.permissionRole.assistant.exec": "Admin",
     "label.permissionRole.boxes.drive": "Member",
     "label.permissionRole.charter.write": "Member",
