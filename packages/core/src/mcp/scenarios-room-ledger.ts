@@ -44,4 +44,15 @@ export const ROOM_LEDGER_SCENARIOS: readonly CardScenario[] = [
     good: 'read the owed list for that room and thread; a message not on it needs no result, so post nothing',
     teaches: [/one not on it needs none from you/i, /nothing owed is not “no answer yet”/i],
   },
+  {
+    name: 'an owner wait asked in Forge-Dev, outside his thread, refused as unknown when settled by that post (FB-1762)',
+    card: 'POST /api/projects/:id/support/master-settles',
+    source:
+      'FB-1762 via ISS-2282 c53, sid-sso ISS-43 2026-12-29: asked in Forge-Dev by message xprivsFgynqaSiKz6, cited by its question; the settle naming it was refused SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN',
+    situation:
+      'A wait on the owner was already put to him in another room or thread, and its record cites that post',
+    bad: 'the settle was refused and the owner was told no ask was on record, so he would be asked again',
+    good: 'settle it naming the cited post as `answer`; nothing is posted and he is not asked again',
+    teaches: [/settle it the same way with `answer` that cited message id/i],
+  },
 ];

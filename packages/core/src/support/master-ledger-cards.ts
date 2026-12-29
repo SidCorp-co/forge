@@ -52,10 +52,10 @@ export const MASTER_LEDGER_REST_CARDS = {
           'a message not owed to your project in that thread (another project’s, one placed on no project, one already settled) is refused SUPPORT_MASTER_SETTLE_NOT_OWED, an `answer` the thread’s record does not hold SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN, and nothing is settled',
       },
       {
-        when: 'your owed list names a wait on the owner handed to his thread, and a master (yours or another project’s) already put it to him in another room or thread, which the wait’s own record (its question, or a decision on its issue) cites by chat message id',
+        when: 'your owed list names a wait on the owner put into his thread as facts, and your post or another project’s already put it to him in another room or thread, which the wait’s own record (its question, or a decision on its issue) cites by chat message id',
         do: 'settle it the same way with `answer` that cited message id; nothing is posted and the owner is not asked again',
         watch:
-          'a cited message Forge does not hold as a master’s post, or a post the wait’s record does not cite, is refused SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN naming why; an ask Forge never saw is recorded on the issue instead',
+          'a cited message Forge does not hold as a project’s post, or a post the wait’s record does not cite, is refused SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN naming why; an ask Forge never saw is recorded on the issue instead',
       },
       {
         when: 'your owed list names a check notice core recorded (thread `check:<name>:<firing>`) whose content your own post already told, in any thread of the room',

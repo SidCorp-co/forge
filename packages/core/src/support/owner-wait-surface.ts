@@ -35,7 +35,7 @@ export function surfaceNote(wait: Wait, now: Date, asked: OwnerAsked | null = nu
     return [
       `A wait on the owner has stood a while. He was asked it already, outside this thread: at ${asked.at}, in room ${asked.elsewhere.rid}, by message ${asked.messageId}, ${asked.replied ? 'and he has written in that thread since' : 'and no answer came there yet'}.`,
       waitLine(wait, 1, now),
-      `Do not ask him again. Where his answer is on record, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message; otherwise it stays held on him: settle this hand-over with no post, naming message ${asked.messageId} as its \`answer\` (support.master_settle). ${ALREADY_ANSWERED}`,
+      `Do not ask him again. Where his answer is on record, settle it with the act that fits (support.answer_question for a question, support.case_say for a case), citing his message; otherwise it stays held on him, and this fact can be settled with no post, naming message ${asked.messageId} as its \`answer\` at the master-settles door. ${ALREADY_ANSWERED}`,
     ].join('\n');
   }
   if (asked) {

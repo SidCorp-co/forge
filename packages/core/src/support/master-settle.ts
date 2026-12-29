@@ -76,7 +76,7 @@ async function citedAskOutsideThread(
         refusal:
           cites === 'no_post'
             ? 'no_post'
-            : `message ${answer} is a master's post, but the record of wait ${row.wait} (its question, or a decision on its issue) does not cite it`,
+            : `message ${answer} is a project's post, but the record of wait ${row.wait} (its question, or a decision on its issue) does not cite it`,
       };
   }
   const [post] = await db
@@ -114,7 +114,7 @@ export async function settleOwed(
     return no(
       'SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN',
       '/answer',
-      `${why}the record holds no message ${input.answer} ${isCheckThread(input.thread) ? 'in any thread' : `in thread ${input.thread}`} of room ${input.rid}: name the chat message id of the post that ${isCheckThread(input.thread) ? "told the check notice, in whichever thread of the room it is (your post's reply names it as `messageId`)" : "answered them, in that thread (the thread reader lists each line's id: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=<room>)"}. A wait on the owner handed to you is settled by a master's post in another room or thread only where the wait's own record (its question, or a decision on its issue) cites that post's message id. ${NOTHING}`,
+      `${why}the record holds no message ${input.answer} ${isCheckThread(input.thread) ? 'in any thread' : `in thread ${input.thread}`} of room ${input.rid}: name the chat message id of the post that ${isCheckThread(input.thread) ? "told the check notice, in whichever thread of the room it is (your post's reply names it as `messageId`)" : "answered them, in that thread (the thread reader lists each line's id: GET /api/projects/:id/support/master-posts/threads/<thread>?rid=<room>)"}. A wait on the owner put into his thread as facts is settled by a project's post in another room or thread only where the wait's own record (its question, or a decision on its issue) cites that post's message id. ${NOTHING}`,
     );
   }
   const standing = isCheckThread(input.thread)
