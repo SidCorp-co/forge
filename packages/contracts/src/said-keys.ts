@@ -1844,7 +1844,7 @@ export const SAID = {
 		en: "planned: a requirement revision proposal carries it, and a person decides it",
 	},
 	"feedback.rule.noProposal": {
-		en: "routed as a revision, but no revision proposal carries it; whoever triages it proposes the revision or reroutes it",
+		en: "triaged as a revision, but no revision proposal carries it yet",
 	},
 	"feedback.rule.acceptance": {
 		en: "planned: a holder of requirements.approve accepts the proposed revision",
