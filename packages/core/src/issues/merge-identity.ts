@@ -47,7 +47,6 @@ export type MergeIdentity =
       holds: false;
       code: CommitLandingRefusalCode;
       detail: string;
-      /** The issues a commit read as not this issue's declares by its subject, by their keys. */
       declares?: readonly string[];
     };
 

@@ -167,10 +167,7 @@ export const verdictPostSchema = z
       .optional(),
     /** Recorded as QA's judgement of the running build (the default) or as the review's. */
     judge: z.enum(CRITERION_JUDGES).optional(),
-    /**
-     * The probe this verdict keeps on its criterion (what it runs against the build and expects), or
-     * the forge-ops reading it rests on alone (`kind: "ops"`, ISS-2093 c12).
-     */
+    /** The probe this verdict keeps on its criterion, or the forge-ops reading it rests on alone. */
     probe: verdictProbeSchema.optional(),
     /** Why a judgement of an observable criterion cites no screen clip (REQ-40 BC-4). */
     withoutClip: z.string().trim().min(1).max(REASON_TEXT_MAX).optional(),

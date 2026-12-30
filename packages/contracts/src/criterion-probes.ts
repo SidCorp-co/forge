@@ -120,7 +120,6 @@ export const criterionProbeSchema = z.discriminatedUnion("kind", [
 ]);
 export type CriterionProbe = z.infer<typeof criterionProbeSchema>;
 
-/** What a forge-ops reading read: a pod's state, or a line of its log. */
 export const OPS_READS = ["pod", "log"] as const;
 
 export const OPS_READING_LIMITS = {
@@ -130,13 +129,6 @@ export const OPS_READING_LIMITS = {
 	build: 100,
 } as const;
 
-/**
- * A recorded forge-ops reading of the running build (ISS-2093 c12): who read it, when, what (a pod's
- * state or a log line, and which), the answer it gave, and the build it observed, which the verdict's
- * own identity must name. Where only an operator's read shows a criterion (a restart count, a log
- * line), it is the evidence a pass or short rests on. It is the reading itself, so nothing replays it
- * and it is never kept on the criterion: a later verdict sends its own probe or reading.
- */
 const opsReadingSchema = z.strictObject({
 	kind: z.literal("ops"),
 	ops: z.strictObject({
@@ -153,7 +145,6 @@ const opsReadingSchema = z.strictObject({
 });
 export type OpsReading = z.infer<typeof opsReadingSchema>;
 
-/** What a verdict sends as its `probe`: a probe it keeps, or a recorded ops reading it rests on alone. */
 export const verdictProbeSchema = z.discriminatedUnion("kind", [
 	requestProbeSchema,
 	commandProbeSchema,
@@ -161,7 +152,6 @@ export const verdictProbeSchema = z.discriminatedUnion("kind", [
 ]);
 export type VerdictProbe = z.infer<typeof verdictProbeSchema>;
 
-/** The shape of an ops reading, in the words the verdict door's refusals say it. */
 export const OPS_READING_SHAPE = `{ kind: "ops", ops: { reader: who read it, readAt: when (ISO-8601), read: "pod" | "log", target: the pod or log query read, answer: what it answered, build: the build it observed, the same commit sha, runtime ref or release version as the verdict's \`identity\` } }`;
 
 export const PROBE_SHAPE = `{ kind: "request", request: { method, path: "/…" on the running build's origin, headers?, body?: text, as: "anonymous" | "replayer", service?: a service the environment declares }, expect: { status, bodyIncludes?: [text, …] } } or { kind: "command", command: { argv: [program, …args], cwd?: an in-tree directory }, expect: { exitCode, stdoutIncludes?: [text, …] } }; bodyIncludes and stdoutIncludes are lists of strings, never one string; a command reads the build's origin from ${PROBE_ORIGIN_ENV}, and a probe carries no credential; where only an operator's read shows the criterion, ${OPS_READING_SHAPE}`;
@@ -185,7 +175,6 @@ export const PROBE_REFUSAL_CODES = [
 	"VERDICT_PROBE_SERVER_SIDE",
 	/** A request the origin it would be replayed against does not answer, or one whose origin is unknown. */
 	"VERDICT_PROBE_ROUTE",
-	/** An ops reading whose observed build is not the build the verdict names, or one read in the future. */
 	"VERDICT_PROBE_OPS_BUILD",
 ] as const;
 export type ProbeRefusalCode = (typeof PROBE_REFUSAL_CODES)[number];

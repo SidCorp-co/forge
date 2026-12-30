@@ -122,7 +122,6 @@ describe('a mark naming a commit the repository vouches for is observed', () => 
     expect(detailOf(res.body)).toContain('this mark is a merge Forge observed');
   });
 
-  // ISS-2093 c8: a mark for ISS-106 at a commit declaring ISS-7 answered 200 and dated the issue landed
   it('refuses a commit declaring another issue and holding none of its landing, writing nothing', async () => {
     await world_();
     const other = 'd5'.repeat(20);
@@ -143,7 +142,6 @@ describe('a mark naming a commit the repository vouches for is observed', () => 
     expect([row?.merged_at ?? null, row?.merged_commit_sha ?? null]).toEqual([null, null]);
   });
 
-  // ISS-2093 c31: a master's mark at a later dev build declaring other work, holding the landing
   it('keeps a commit declaring another issue as the caller’s claim where it holds the issue’s landing', async () => {
     await world_();
     const landing = 'a7'.repeat(20);
@@ -304,7 +302,6 @@ describe('a later observed commit amends an asserted mark in place (ISS-1445)', 
   it('refuses a later mark that is itself only asserted by name, naming the correction door (ISS-2367)', async () => {
     await world_();
     const { id } = await assertedAndClosed(45);
-    // declaring no issue, so only asserted; one declaring another issue is refused before (ISS-2093 c8)
     messages.set(OWN, 'chore(ui): the tab bar keeps its order');
 
     const res = await mark(box, id, OWN);

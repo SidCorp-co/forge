@@ -11,15 +11,10 @@
  *   a server-side check keeps no probe: no replay reaches inside   VERDICT_PROBE_SERVER_SIDE
  *   a pass or short on an observable criterion rests on a probe   VERDICT_PROBE_REQUIRED
  *   a request names the origin that answers its path               VERDICT_PROBE_ROUTE
- *   an ops reading observed the build the verdict names, already   VERDICT_PROBE_OPS_BUILD
  *
  * A criterion no design classes owes no probe, nor does a server-side one, which is judged from the
  * capture its verdict cites (REQ-36 BC-21, `clip-citation.ts`): the verdict's record says so
  * (`probeNote`), so the exemption is read on every verdict it covers rather than assumed.
- *
- * An ops reading (`kind: "ops"`, ISS-2093 c12) is the other evidence a pass or short on an observable
- * criterion may rest on: a forge-ops read of pod state or a log line, recorded on the verdict's own
- * record (who, when, what, the answer, the build it observed) and never kept or replayed.
  */
 
 import {
@@ -98,9 +93,8 @@ export interface ProbeFacts {
   /** The class the issue's design gives the criterion, or null where no design classes it. */
   readonly criterionClass: CriterionClass | null;
   readonly verdict: string;
-  /** Whether this verdict sends a probe or an ops reading. */
+  /** Whether this verdict sends a probe. */
   readonly sent: boolean;
-  /** Whether what it sends is an ops reading, which is never replayed. */
   readonly ops?: boolean;
   /** Whether the criterion already keeps one. */
   readonly kept: boolean;
@@ -116,7 +110,6 @@ export function probeRuleFault(facts: ProbeFacts): ProbeRefusal | null {
       detail: `criterion ${criterion} is a code property in the issue's design: the review judges it against the diff, so it keeps no probe of the running build. Leave \`probe\` out, or reclass it (PUT /api/issues/:id/design)`,
     };
   }
-  // an ops reading is a capture of what ran inside the server, never a replay, so it is taken there
   if (sent && !ops && criterionClass === 'server_side') {
     return {
       code: 'VERDICT_PROBE_SERVER_SIDE',
@@ -134,14 +127,9 @@ export function probeRuleFault(facts: ProbeFacts): ProbeRefusal | null {
   return null;
 }
 
-/** How a verdict's record names the ops reading it rests on. */
 export const opsReadingNote = (reading: OpsReading): string =>
   `ops reading of ${reading.ops.read} by ${reading.ops.reader} at ${reading.ops.readAt}`;
 
-/**
- * The build a verdict names, as an ops reading must name it: its commit, runtime ref or release
- * version; null where it names none of those.
- */
 export interface NamedBuild {
   readonly kind: 'commit' | 'runtime' | 'release';
   readonly value: string;
@@ -149,11 +137,6 @@ export interface NamedBuild {
 
 const READ_AHEAD_MS = 5 * 60 * 1000;
 
-/**
- * Why an ops reading cannot rest the verdict, or null: the reading must have observed the very build
- * the verdict names (a reading of another build proves nothing about this one), and it must have been
- * made already (a few minutes of clock skew allowed).
- */
 export function opsReadingFault(
   criterion: number,
   reading: OpsReading,

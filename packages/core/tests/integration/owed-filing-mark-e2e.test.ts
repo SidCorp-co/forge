@@ -128,7 +128,6 @@ describe('the issue filed for a merge naming no issue is marked at that merge', 
     expect((await issueRow(twice))?.merged_commit_sha).toBeNull();
   });
 
-  // ISS-2093 c8: a commit declaring another issue, and holding none of this one's landing, is refused
   it('refuses a commit that declares another issue, though its merge links none, writing nothing', async () => {
     await world_(null, CODE_FIRST);
     const sha = 'd5'.repeat(20);

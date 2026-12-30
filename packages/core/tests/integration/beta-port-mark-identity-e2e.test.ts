@@ -92,7 +92,6 @@ describe('a twin’s mark reads its landing commit against the beta key its pair
     // a body naming the key is no declaration: only the subject is read
     messages.set(named, 'chore: tidy\n\nRelated to ISS-620 on beta');
 
-    // one declaring another issue is refused (ISS-2093 c8); one declaring none stays a claim
     for (const [seq, sha, status] of [
       [20, neither, 422],
       [21, other, 422],

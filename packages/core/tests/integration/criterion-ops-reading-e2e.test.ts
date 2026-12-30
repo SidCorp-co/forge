@@ -1,10 +1,4 @@
 /**
- * ISS-2093 c12: a recorded forge-ops reading of pod state or a log line passes an observable
- * criterion. A pass citing the reading in words only is refused VERDICT_PROBE_REQUIRED, naming the
- * ops reading to declare; a reading of another build is refused VERDICT_PROBE_OPS_BUILD; one of the
- * verdict's own build is taken, kept on the verdict's record (who, when, what, the answer, the
- * build) and never as a kept probe.
- *
  * @direct-test-of packages/core/src/issues/criteria/probes.ts
  * @direct-test-of packages/core/src/issues/criteria/probe-rules.ts
  * @direct-test-of packages/core/src/issues/criteria/verdict-record.ts
@@ -61,7 +55,6 @@ afterAll(async () => {
   await closeWorld();
 });
 
-/** An in-progress issue whose one criterion its design classes observable. */
 async function observableIssue(): Promise<string> {
   seq += 1;
   const { id } = await createTestIssue(forge, adminId, seq, {

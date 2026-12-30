@@ -70,8 +70,7 @@ describe('one commit for a cluster of issues', () => {
     const claims = await currentMarkClaims(ids);
     for (const id of ids) expect(claims.get(id)).toBe(CLUSTER);
 
-    // an issue the subject does not carry is not taken into the cluster by the shared sha: the commit
-    // declares other issues and holds none of its landing, so the mark is refused (ISS-2093 c8)
+    // an issue the subject does not carry is refused the shared sha (ISS-2093 c8)
     const stray = await api(box, 'POST', `/api/issues/${left}/merge`, {
       commit: CLUSTER,
       target: BRANCH,

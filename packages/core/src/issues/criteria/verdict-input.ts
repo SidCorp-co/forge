@@ -79,10 +79,7 @@ export interface VerdictDraft {
    * the recording run's own role's from a comment's verdict fence (`verdict-record.ts:recordVerdict`).
    */
   readonly judge?: CriterionJudge | undefined;
-  /**
-   * The probe this verdict keeps on its criterion (ISS-469), or the ops reading it rests on alone
-   * (ISS-2093 c12); only the REST door sends one.
-   */
+  /** The probe this verdict keeps (ISS-469) or the ops reading it rests on; only REST sends one. */
   readonly probe?: VerdictProbe | undefined;
   /**
    * Why a judgement of an observable criterion cites no screen clip (REQ-40 BC-4): what the clip could

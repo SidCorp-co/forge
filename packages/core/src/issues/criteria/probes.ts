@@ -63,8 +63,7 @@ export async function keptProbeIdOf(tx: Tx, criterionId: string): Promise<string
  * The probe a verdict rests on, kept first where the verdict sends one; null where it rests on none.
  * Refuses, before anything is written, a probe holding a credential, a probe on a code property or
  * a server-side check, a request the production origin it names does not answer, and a pass or short on an observable criterion that neither sends a probe nor finds one
- * kept. An ops reading is checked against the build the verdict names and kept nowhere but the
- * verdict's own record: nothing replays it, so a later verdict never rests on it.
+ * kept.
  */
 export async function probeOfVerdict(
   tx: Tx,
@@ -72,7 +71,6 @@ export async function probeOfVerdict(
     issue: { id: string; projectId: string };
     criterion: { id: string; n: number; class: CriterionClass | null };
     draft: { verdict: string; probe?: VerdictProbe | undefined };
-    /** The build the verdict names, which an ops reading must have observed. */
     build: NamedBuild | null;
     now?: Date;
   },
@@ -116,7 +114,6 @@ export async function probeOfVerdict(
   return row.id;
 }
 
-/** The probe fields of a verdict's kernel record: what it rests on, and an ops reading in full. */
 export function verdictProbeFields(
   verdict: string,
   criterionClass: CriterionClass | null,
@@ -126,7 +123,6 @@ export function verdictProbeFields(
   const ops = sent?.kind === 'ops' ? sent : null;
   const note = probeNote(verdict, criterionClass, probeId, ops);
   const out: RecordEventField[] = note ? [{ key: 'probe', value: note }] : [];
-  // the ops reading lives on this record alone: who read it, when, what, its answer, and its build
   if (ops) {
     out.push(
       { key: 'ops-reader', value: ops.ops.reader },
@@ -140,7 +136,6 @@ export function verdictProbeFields(
   return out;
 }
 
-/** The build a verdict's resolved identity names, as an ops reading must have observed it. */
 export function namedBuildOf(identity: {
   identityKind?: string | null | undefined;
   commitSha?: string | null | undefined;

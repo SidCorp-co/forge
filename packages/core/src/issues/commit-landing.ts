@@ -31,10 +31,6 @@ export type CommitLanding =
       ok: false;
       code: CommitLandingRefusalCode;
       detail: string;
-      /**
-       * Set where the commit's subject declares other issues and it holds no landing of this one
-       * Forge knows (ISS-2093 c8): a mark there is refused, never kept as a claim.
-       */
       foreign?: { declares: readonly string[] };
     };
 
@@ -124,8 +120,6 @@ export async function readCommitLanding(
     if (identity.code !== 'COMMIT_NOT_THIS_ISSUE' || declares.length === 0) {
       return refuse(identity.code, `${identity.detail}, in ${repository}`);
     }
-    // a later build declaring other work still holds this issue's landing when it contains it, as a
-    // dev commit past a batch does (ISS-2093 c31); one holding none is another issue's commit (c8)
     const held = await heldLandingOf({ issueId, projectId, host, sha });
     if (held.kind === 'holds') {
       return refuse(
@@ -176,16 +170,10 @@ export async function readCommitLanding(
   );
 }
 
-/** The most recorded commits a mark's containment read asks about, newest first. */
 const LANDING_CANDIDATES_MAX = 10;
 
 const WHOLE_SHA = '^[0-9a-f]{40}$';
 
-/**
- * The whole commits Forge has recorded for the issue, newest first: its observed merge, each commit
- * a mark named, and each an implementation handoff named. Whether one is this issue's landing is
- * read from the repository, never assumed from where it was recorded.
- */
 async function recordedCommitsOf(issueId: string, except: string): Promise<string[]> {
   const found = (await db.execute(sql`
     SELECT sha FROM (
@@ -211,11 +199,6 @@ type HeldLanding =
   | { kind: 'none'; searched: string }
   | { kind: 'unread'; why: string };
 
-/**
- * Whether `sha` contains a commit that is this issue's landing by the merge identity's own rule: a
- * commit Forge recorded for the issue (`recordedCommitsOf`) that the repository vouches for as the
- * issue's and that `sha` holds. A read that fails says so rather than guessing either way.
- */
 async function heldLandingOf(args: {
   issueId: string;
   projectId: string;
@@ -298,9 +281,7 @@ export function commitReadingOf(commit: string, read: CommitLanding): CommitRead
  * issue carries: where the repository vouches for it as this issue's landing it is a merge Forge
  * observed, stamped as one (forge dev 2026-10-30: ISS-562 at 61043f926, its run's branch recorded, and
  * ISS-783 at #1235's merge, a person's mark, read as claims while ISS-781's read observed). Where it
- * does not, the mark stays the caller's claim, and what the repository said is its reading, save one
- * answer: a commit whose subject declares other issues and that holds no landing of this one is
- * another issue's commit, and the mark is refused COMMIT_NOT_THIS_ISSUE (ISS-2093 c8).
+ * does not, the mark stays the caller's claim, and what the repository said is its reading.
  */
 export async function vouchedCommit(args: {
   issueId: string;
