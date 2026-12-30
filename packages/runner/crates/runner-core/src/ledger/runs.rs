@@ -22,8 +22,6 @@ impl Ledger {
             .ok_or_else(|| Error::Other("ledger: run vanished after commit".into()))
     }
 
-    /// Every refusal [`Self::create_run_for`] would meet, the rows written and then rolled back, so
-    /// a dry run of a declaration (REQ-137 BC-3) records nothing.
     pub fn check_run_for(
         &mut self,
         new: NewRun,

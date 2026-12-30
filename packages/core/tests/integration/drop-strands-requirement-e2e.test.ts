@@ -1,11 +1,5 @@
-/**
- * FB-1291 (ISS-2276 c71): a move to `dropped` of the only live issue carrying an agreed requirement
- * is refused by name, naming the requirement and the three ways on; a drop that strands nothing, or
- * whose requirement holds a recorded decision or a verdict on each BC, goes through. Against real
- * Postgres, through the transition door an agent calls.
- *
- * @direct-test-of packages/core/src/issues/drop-strand-guard.ts
- */
+// FB-1291 (ISS-2276 c71): an agreed requirement's only carrier is not dropped, unless a decision or verdicts hold it.
+// @direct-test-of packages/core/src/issues/drop-strand-guard.ts
 
 import { sql } from 'drizzle-orm';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';

@@ -1,7 +1,4 @@
-// FB-1291: a drop of the only live issue carrying an agreed requirement would leave that requirement
-// with nothing delivering it and nobody told. The drop is refused naming each requirement it would
-// strand, unless the requirement holds a reasoned decision or every live BC already has a verdict
-// recorded at the requirement.
+// FB-1291: a requirement's last live carrier is not dropped unless a decision or BC verdicts at it say why.
 
 import { DELIVERING_STATUSES } from '@forge/contracts/requirements';
 import { sql } from 'drizzle-orm';

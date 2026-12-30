@@ -156,7 +156,6 @@ pub(crate) struct Declaration<'a> {
     /// The builder this run is declared for (`--agent`), where the master resumes one rather than
     /// dispatching a new subagent: a resume makes no Agent call, so the run is bound here.
     pub agent: Option<&'a str>,
-    /// Run every check below and record nothing, cutting no tree (`--dry-run`, REQ-137 BC-3).
     pub dry_run: bool,
 }
 
@@ -339,7 +338,6 @@ pub(crate) async fn run_declare_as(
     opened_or_uncut(ctl, reply, cut_from, worktree_path, paired.as_ref()).await
 }
 
-/// A recorded run is opened at core and told where it works; a refused one takes its cut tree back.
 async fn opened_or_uncut(
     ctl: &Arc<Control>,
     mut reply: ClaimReply,
@@ -518,8 +516,6 @@ fn record_declaration(
     }
 }
 
-/// What a dry run of a declaration answers (REQ-137 BC-3): the refusal the ledger would make, or
-/// what would be declared, with nothing recorded and no tree cut.
 fn dry_run_reply(
     ctl: &Arc<Control>,
     template: &runner_core::ledger::NewRun,
@@ -1342,8 +1338,6 @@ mod tree_tests {
         .await
     }
 
-    // REQ-137 BC-3: `run declare --dry-run` runs every check, the ledger's included, and records
-    // nothing, so the real declaration that follows is not refused by a row the dry run left.
     #[tokio::test]
     async fn a_dry_run_declare_checks_the_ledger_and_records_nothing() {
         let dir = scratch();

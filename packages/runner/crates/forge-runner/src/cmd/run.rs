@@ -100,10 +100,10 @@ pub struct DeclareArgs {
     /// agent still answers to an open run.
     #[arg(long, value_name = "AGENT_ID")]
     pub agent: Option<String>,
-    /// Run every check the declaration meets (this pane's mastership, the issues, the tree, core's
-    /// own check of the issues, and this box's ledger) and record nothing: no run, no cut tree.
-    /// Prints what would be declared, or the refusal the declaration would meet.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "Run every check the declaration meets (this pane's mastership, the issues, the tree, core's own check of the issues, and this box's ledger) and record nothing: no run, no cut tree. Prints what would be declared, or the refusal it would meet"
+    )]
     pub dry_run: bool,
 }
 
