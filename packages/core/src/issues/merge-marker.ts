@@ -218,8 +218,7 @@ async function stampMark(
     return { result, claimedCommit: null, readFrom: null, claimedTarget: args.target ?? null };
   }
   const landing = args.landing ?? null;
-  const sent = args.artifacts ?? null;
-  const named = markArtifacts({ landing, sent });
+  const named = markArtifacts({ landing, sent: args.artifacts ?? null });
   if (!named.ok) throw refuse(named.code, named.detail, '/artifacts');
   const artifacts = named.artifacts;
   const read = markReadPaths({
@@ -298,7 +297,7 @@ async function stampMark(
   });
   if (standing) throw refuse(standing.code, standing.detail, '/landing');
   const standingArtifacts = standingArtifactsRefusal({
-    sent: sent ? artifacts : null,
+    sent: args.artifacts ? artifacts : null,
     wrote: stamp.result.wrote,
     held: stamp.result.artifacts,
   });
