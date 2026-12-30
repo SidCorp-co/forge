@@ -1474,10 +1474,15 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "design.mockup_content": {
+    "hash": "89035476defa4f83",
+    "on": "2026-12-30",
+    "by": "ISS-2289"
+  },
   "design.mockup_get": {
-    "hash": "bb31bd36b7c1ae18",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "59140198155624e9",
+    "on": "2026-12-30",
+    "by": "ISS-2289"
   },
   "design.mockup_list": {
     "hash": "200bbf505abadb13",

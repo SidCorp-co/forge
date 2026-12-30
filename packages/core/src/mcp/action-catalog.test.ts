@@ -165,6 +165,14 @@ describe('the catalog of every served action', () => {
     expect(shared.length).toBeLessThanOrEqual(3);
     expect(findActions(catalog, 'qqqzzz', 5)).toEqual([]);
   });
+
+  it("names the read of a mockup's content first when asked for it (ISS-2289 c97, FB-1766)", () => {
+    for (const query of ['read the HTML content of a mockup', 'mockup html', 'download a mockup']) {
+      expect(findActions(catalog, query, 3).map((e) => e.id)[0], query).toBe(
+        'design.mockup_content',
+      );
+    }
+  });
 });
 
 describe('the entry forms a description names an action in', () => {
