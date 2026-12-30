@@ -4,6 +4,10 @@
  * an agent's box nothing used for `BOX_LIMITS.agentIdleSeconds`, on the record, tells the device to
  * reap it, and its record says why it closed; a box its caller closed says so too.
  *
+ * FB-1717 (ISS-2284 c88): an act whose result never came back stops reading pending at the sweep
+ * once the longest a command runs has passed, saying the result is unknown, never that it did not run.
+ *
+ * @direct-test-of packages/core/src/boxes/acts.ts
  * @direct-test-of packages/core/src/boxes/allocate.ts
  * @direct-test-of packages/core/src/boxes/read.ts
  * @direct-test-of packages/core/src/boxes/service.ts
@@ -99,4 +103,31 @@ describe('a box nothing used closes idle (ISS-1335)', () => {
     const closed = await w.say('agent', 'POST', `/api/boxes/${used}/close`, {});
     expect(closed.json.box).toMatchObject({ state: 'closed', closedWhy: 'done' });
   });
+});
+
+describe('an act whose result never came back (FB-1717)', () => {
+  it('reads failed with its result unknown once the longest run has passed, and a recent one stays pending', async () => {
+    const id = await runningBox(3);
+    const lost = w.say('agent', 'POST', `/api/boxes/${id}/acts`, { command: ['click', '@e17'] });
+    await expect
+      .poll(async () => (await boxFrames(id, 'box.act')).length, { timeout: 10_000 })
+      .toBe(1);
+    const lostId = ((await boxFrames(id, 'box.act'))[0]?.data as Doc).actId as string;
+    const recent = w.say('agent', 'POST', `/api/boxes/${id}/acts`, { command: ['click', '@e18'] });
+    await expect
+      .poll(async () => (await boxFrames(id, 'box.act')).length, { timeout: 10_000 })
+      .toBe(2);
+    await db.execute(sql`
+      UPDATE box_acts SET created_at = now() - make_interval(secs => ${BOX_LIMITS.actRunSeconds + 61})
+       WHERE id = ${lostId}::uuid`);
+    await sweep();
+    const feed = (await w.say('agent', 'GET', `/api/boxes/${id}/acts`)).json.acts as Doc[];
+    const settled = feed.find((a) => a.id === lostId);
+    expect(settled).toMatchObject({ state: 'failed' });
+    expect(String(settled?.stderr)).toContain('the result is unknown and it may have run');
+    expect(String(settled?.stderr)).not.toContain('never run');
+    expect(feed.filter((a) => a.state === 'pending')).toHaveLength(1);
+    await Promise.all([lost, recent]);
+    await w.say('agent', 'POST', `/api/boxes/${id}/close`, {});
+  }, 150_000);
 });

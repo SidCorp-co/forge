@@ -185,6 +185,12 @@ export const BOX_LIMITS = {
 	viewFpsMax: TUNNEL_BOX_FPS.max,
 	/** How long an act's REST call waits for the runner's result before answering `pending`. */
 	actWaitSeconds: 60,
+	/**
+	 * The longest an act runs on the device (the runner's `act::DEADLINE`). An act still pending a
+	 * minute past it had its result lost on the way back: the sweep settles it `failed`, result
+	 * unknown (FB-1717).
+	 */
+	actRunSeconds: 300,
 	actArgs: 64,
 	actArgChars: 4000,
 	actStdoutBytes: 65_536,

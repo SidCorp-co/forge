@@ -15,6 +15,7 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { type KernelActor, transition } from '../lifecycle/index.js';
 import { pushBox, SOURCE, tellChanged } from './access.js';
+import { settleLostActs } from './acts.js';
 import { handBack } from './hold.js';
 import { idleAgentBoxes, recordingsOfEndedIssues, unusedSince } from './read.js';
 import { sendSession, sessionAtEnd, sweepSessions } from './session.js';
@@ -209,7 +210,8 @@ async function closeIdle(row: BoxRow, since: Date, actor: KernelActor): Promise<
 
 /**
  * The sweep: idle holds expire, idle agent boxes close, boxes that never came up fail, recordings a
- * device never sent say why (ISS-1338), ended issues' recordings go.
+ * device never sent say why (ISS-1338), ended issues' recordings go, acts whose result was lost on
+ * the way back stop reading pending (FB-1717).
  */
 export async function sweepBoxes(now = new Date()): Promise<{ moved: number }> {
   let moved = 0;
@@ -250,6 +252,7 @@ export async function sweepBoxes(now = new Date()): Promise<{ moved: number }> {
     moved++;
   }
   moved += await sweepSessions(now);
+  moved += await settleLostActs(now);
   for (const r of await recordingsOfEndedIssues()) {
     await db.transaction(async (tx) => {
       await tx.update(boxes).set({ recordingState: 'dropped' }).where(eq(boxes.id, r.id));
