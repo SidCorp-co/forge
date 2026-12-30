@@ -173,6 +173,10 @@ const CARDS = {
         when: 'you see, while working, something worth fixing, improving or keeping for every project',
         do: 'file it as kind idea or change_request with the same fields, naming the lesson and where it applies',
       },
+      {
+        when: 'you submit, and its answer may be lost: a timeout, a 500, 502 or 504',
+        do: 'send a signalKey, and resend the same call with it: it lands on the item already filed, never a second one',
+      },
     ],
     practice: [
       'One matter, one signalKey, worded the same each time (`room:<what went wrong>`): a repeat on an open item adds an occurrence, so a second complaint on it is never a new item.',

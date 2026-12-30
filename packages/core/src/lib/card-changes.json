@@ -460,9 +460,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/feedback": {
-    "hash": "20cab18c5eef3bd1",
+    "hash": "1418a61064ada2ef",
     "on": "2026-12-30",
-    "by": "ISS-2285"
+    "by": "ISS-2289"
   },
   "POST /api/projects/:id/feedback/:fb/comments": {
     "hash": "c611ed84a38e8bf6",
@@ -1640,8 +1640,8 @@
     "by": "ISS-1251"
   },
   "feedback.submit": {
-    "hash": "f5a6d12642ec1f82",
-    "on": "2026-12-26",
+    "hash": "0cb5fe603cdb88ee",
+    "on": "2026-12-30",
     "by": "ISS-2289"
   },
   "feedback.verify": {

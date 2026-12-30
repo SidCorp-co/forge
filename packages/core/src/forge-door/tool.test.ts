@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { signalKeyOf } from '../feedback/forge-intake.js';
 import type { McpContext } from '../lib/tool.js';
+import { everyCard } from '../mcp/card-ledger.js';
 import { forgeFeedbackTool, forgeSubmitRequestOf } from './tool.js';
 
 describe('forge_feedback submit is judged whole', () => {
@@ -98,6 +99,19 @@ describe('forge_feedback is not the project door (REQ-47 BC-7)', () => {
   it('names a wrong argument with the shape it takes, beside the projectId refusal', async () => {
     const answer = await tool.handler({ action: 'get', feedback: 'ISS-7', projectId: 'p' });
     expect(refusalsOf(answer).map((r) => r.path)).toEqual(['/projectId', '/feedback']);
+  });
+});
+
+describe('a submit card says when to send the key that makes a resend safe (ISS-1341 c3)', () => {
+  const said = (id: string) => JSON.stringify(everyCard().find((c) => c.id === id) ?? null);
+
+  it.each([
+    ['POST /api/projects/:id/feedback', 'submitKey'],
+    ['feedback.submit', 'signalKey'],
+  ])('%s names %s with the lost answers a resend covers', (id, key) => {
+    const text = said(id);
+    for (const words of [key, 'timeout', '502 or 504', 'resend the same call'])
+      expect(text).toContain(words);
   });
 });
 

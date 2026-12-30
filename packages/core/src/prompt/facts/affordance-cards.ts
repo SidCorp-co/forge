@@ -393,7 +393,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     practice: [
       'Say where it was seen and what the person expected, in their words.',
       'One target, a requirement REQ-n best, else an issue, a release, a workflow or a screen: over MCP as target { kind, ref }, over REST as that one field (requirement, issue, release, workflow, endpoint, mockup or screen).',
-      'Triage is not done here: the project’s master routes the item to its work.',
+      'Send submitKey, a name of your own for this send: after a timeout, 500, 502 or 504, resend the same call and it answers the item already filed (repeat: true). Triage is the master’s, not here.',
     ],
     // FB-598 and ISS-559: clients filled several target fields, or named the target as a loose field,
     // and were refused FEEDBACK_TARGET_NOT_ONE; ISS-861: a guide sent clients to project_feedback.create
