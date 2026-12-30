@@ -2,6 +2,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  type GetObjectCommandInput,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
@@ -153,17 +154,30 @@ export class S3Storage implements StorageAdapter {
   }
 
   async get(path: string): Promise<Buffer> {
-    const objectKey = this.locate(path);
     try {
-      const out = await this.client.send(
-        new GetObjectCommand({ Bucket: this.settings.bucket, Key: objectKey }),
-      );
+      const out = await this.client.send(new GetObjectCommand(this.readInput(path)));
       if (out.Body === undefined) throw missingObject(path);
       return Buffer.from(await out.Body.transformToByteArray());
     } catch (err) {
       if (isNoSuchKey(err)) throw missingObject(path);
       throw err;
     }
+  }
+
+  /**
+   * The read of the object `path` names, asking the store to answer it as opaque bytes that no hop
+   * may transform (ISS-2358). The store sits behind a Cloudflare-proxied host, and an answer typed
+   * `text/html` as stored came back with its email addresses obfuscated and two scripts added, so
+   * every stored page reached core already rewritten. The stored object and its type stay as put;
+   * the route serving it sets the type its reader sees.
+   */
+  readInput(path: string): GetObjectCommandInput {
+    return {
+      Bucket: this.settings.bucket,
+      Key: this.locate(path),
+      ResponseContentType: 'application/octet-stream',
+      ResponseCacheControl: 'no-store, no-transform',
+    };
   }
 
   /** S3 answers a delete of a key it does not hold as done, as the local driver does a missing file. */

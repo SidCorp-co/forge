@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { afterAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { issueAttachments } from '../../src/db/schema-issues.js';
@@ -72,6 +72,22 @@ describe('STORAGE_DRIVER=s3: getStorage() stores under S3_PREFIX (ISS-1364 crite
     expect(await objectSize(`${PREFIX}iss1364/a.txt`)).toBe(bytes.length);
     expect(await objectSize('iss1364/a.txt')).toBeNull();
     expect((await storage.get(path)).equals(bytes)).toBe(true);
+
+    // ISS-2358: a page stored as text/html is read as opaque bytes no hop may transform, and the
+    // store honours that read, so an edge in front of it has no HTML answer to rewrite.
+    const page = Buffer.from('<!doctype html><p>ana.nguyen@example.com</p>');
+    const html = await storage.put('iss2358/page.html', page, 'text/html');
+    expect((await storage.get(html.path)).equals(page)).toBe(true);
+    const read = await minio.client.send(
+      new GetObjectCommand((storage as S3Storage).readInput(html.path)),
+    );
+    expect(read.ContentType).toBe('application/octet-stream');
+    expect(read.CacheControl).toContain('no-transform');
+    const stored = await minio.client.send(
+      new HeadObjectCommand({ Bucket: BUCKET, Key: `${PREFIX}iss2358/page.html` }),
+    );
+    expect(stored.ContentType).toBe('text/html');
+    await storage.delete(html.path);
 
     await storage.delete(path);
     await expect(storage.get(path)).rejects.toMatchObject({ code: 'ENOENT' });
