@@ -4,11 +4,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 
-/**
- * SQL over the unaliased `support_actions`: the row's conversation holds an open point of `projectId`, read from that
- * project's points by their index. A message is placed only on its own conversation's points
- * (`conversations/tree-service.ts:nodeIn`), so this holds every row placed there; `placedOn` decides which are.
- */
+// every row placed on `projectId`, and more: a message is placed only on its own conversation's points (`tree-service.ts:nodeIn`)
 export const mayBePlacedOn = (projectId: string): SQL =>
   sql`${supportActions.conversationId} IN (SELECT cn.conversation_id FROM conversation_nodes cn
     WHERE cn.project_id = ${projectId}::uuid AND cn.state NOT IN ('closed', 'dropped'))`;
@@ -22,21 +18,15 @@ export interface PlacedPoint {
 
 const OPEN = (p: PlacedPoint) => p.state !== 'closed' && p.state !== 'dropped';
 
-/** Placed on an open point of `projectId`. */
 export const placedOn = (points: readonly PlacedPoint[], projectId: string): boolean =>
   points.some((p) => OPEN(p) && p.project === projectId);
 
-/** Placed on an open point of any project. */
 export const placedAnywhere = (points: readonly PlacedPoint[]): boolean =>
   points.some((p) => OPEN(p) && p.project !== null);
 
 export const pointsKey = (r: { conversationId: string | null; externalId: string | null }) =>
   `${r.conversationId}\u0000${r.externalId}`;
 
-/**
- * Every point the user messages of `rows` were placed on, closed ones too, keyed by `pointsKey`: one read by the
- * messages themselves (ISS-2304 r22), where a placement test inside a scan hashed the placements of every project.
- */
 export async function placedPointsOf(
   rows: readonly { conversationId: string | null; externalId: string | null }[],
 ): Promise<Map<string, PlacedPoint[]>> {
@@ -77,7 +67,6 @@ export async function placedPointsOf(
   return out;
 }
 
-/** `placedProjectsOf` read over points already held: the projects of each row's open points. */
 export function placedProjectsFrom(
   rows: readonly { id: string; conversationId: string | null; externalId: string | null }[],
   points: ReadonlyMap<string, readonly PlacedPoint[]>,

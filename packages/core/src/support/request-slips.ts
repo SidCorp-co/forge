@@ -62,7 +62,6 @@ export async function projectRequestSlips(
   projectId: string,
   now: Date = new Date(),
 ): Promise<RequestSlipRow[]> {
-  // placed on it is read from each row's points (`keep`), the scan reads what may be (ISS-2304 r22)
   const placedOnIt: SlipScope = {
     loose: sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${mayBePlacedOn(projectId)})`,
     keep: (r, points) => r.projects.includes(projectId) || placedOn(points, projectId),
@@ -170,7 +169,6 @@ async function slipsWhere(
             inArray(supportActions.roomId, roomIds),
             eq(supportActions.kind, 'operation'),
             eq(supportActions.tool, REACT_TOOL),
-            // a reaction follows its message, so none is older than the oldest asked (ISS-2304 r22)
             gte(supportActions.createdAt, oldest),
             inArray(supportActions.externalId, messageIds),
           ),

@@ -125,7 +125,6 @@ export async function personsReading(
     roomsOnRid(rid),
   ]);
   const roomIds = roomRows.map((r) => r.id);
-  // only the accounts of `rows` are asked about, through the flagged lines' own index (0919), never the room's history
   const keys = [...new Set(rows.flatMap((r) => (r.actorKey ? [r.actorKey] : [])))];
   const [flagged, configs] = await Promise.all([
     keys.length === 0
@@ -137,7 +136,6 @@ export async function personsReading(
             and(
               inArray(supportActions.roomId, roomIds),
               inArray(supportActions.actorKey, keys),
-              // literal, so a cached plan still matches the partial index's predicate
               sql`${supportActions.kind} = 'message_in' AND ${supportActions.input}->>'bot' = 'true'`,
             ),
           ),

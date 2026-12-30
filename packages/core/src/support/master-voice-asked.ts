@@ -211,7 +211,6 @@ export async function askedOf(
 ): Promise<Map<string, AskedOf>> {
   const out = new Map<string, AskedOf>();
   if (owed.length === 0) return out;
-  // an ask names a message already recorded, so none is older than the oldest of them (ISS-2304 r22)
   const oldest = owed.every((o) => o.createdAt)
     ? new Date(Math.min(...owed.map((o) => (o.createdAt as Date).getTime())))
     : undefined;

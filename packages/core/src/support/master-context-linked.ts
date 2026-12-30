@@ -55,8 +55,7 @@ async function linesOfThreads(
     threads.map((t) => sql`${t}`),
     sql`, `,
   );
-  // the thread's own lines, and its root by message id, each through its own index (ISS-2304 r22): one OR over both walked
-  // the room's whole history for every thread under 200 lines
+  // each branch by its own index (ISS-2304 r22): one OR walked the room's whole history for a thread under 200 lines
   const kinds = sql`(a.kind = 'message_in' OR (a.kind = 'routed' AND a.tool = 'master_post'))`;
   const found = (await db.execute(sql`
     SELECT t.thread AS at, l.text

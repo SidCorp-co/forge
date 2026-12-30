@@ -63,7 +63,6 @@ export const CORE_NOTE_AUTHOR = 'Forge (a fact it recorded for this thread)';
 export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NULL OR COALESCE(${supportActions.input}->>'tell', '') = 'core')`;
 
 /** SQL: the note's case (`case`, or a wait naming `case:<id>`) is resolved, so nobody waits on it. */
-/** SQL: `text` as the uuid whose text it is, else null: a key lookup where `id::text = text` read every row (ISS-2304 r22). */
 const uuidOfText = (text: SQL): SQL =>
   sql`(CASE WHEN ${text} ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (${text})::uuid END)`;
 
@@ -136,7 +135,6 @@ export const roomMessagesOwed = async (
   const own = ownThreads.map(
     (t) => sql`(${supportRooms.rid} = ${t.rid} AND ${supportActions.thread} = ${t.thread})`,
   );
-  // the scan reads what may be owed; what a placement decides is read from the rows' own points (`keep`, ISS-2304 r22)
   const loose = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)
     OR ${mayBePlacedOn(projectId)}
     OR ${own.length === 0 ? sql`false` : sql`(${sql.join(own, sql` OR `)})`}
@@ -241,10 +239,25 @@ interface OwedRow {
   projects: unknown;
 }
 
-/** What may be owed, read by an index (`loose`), and what is, decided over each row and its placements (`keep`). */
 interface OwedScope {
   loose: SQL;
   keep: (row: OwedRow, points: readonly PlacedPoint[]) => boolean;
+}
+
+// a retract mark 0802 wrote in error (no `at`, no `answeredBy`) leaves a row still placed on this project owed (ISS-2193)
+function keptOwed(
+  r: OwedRow & { retracted: boolean | null; carried: boolean } & Parameters<typeof pointsKey>[0],
+  points: ReadonlyMap<string, readonly PlacedPoint[]>,
+  scope: OwedScope,
+  forProject: string | undefined,
+): boolean {
+  const at = points.get(pointsKey(r)) ?? [];
+  if (!scope.keep(r, at)) return false;
+  if (r.actorKind !== 'member') return true;
+  const voiced =
+    r.retracted === false ||
+    (r.carried && (forProject ? placedOn(at, forProject) : placedAnywhere(at)));
+  return voiced && !isExchange(at);
 }
 
 async function owedRead(
@@ -270,7 +283,6 @@ async function owedRead(
       projects: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
       backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
       handedAt: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
-      // null where the row holds no `voiced` block, which the read never kept
       retracted: sql<boolean | null>`(${supportActions.output}->'voiced' ? 'retracted')`,
       carried: sql<boolean>`COALESCE(${carriedInError}, false)`,
       createdAt: supportActions.createdAt,
@@ -308,27 +320,10 @@ async function owedRead(
     .orderBy(asc(supportActions.createdAt));
   signal?.throwIfAborted();
   const points = await placedPointsOf(scanned);
-  const rows = scanned.filter((r) => {
-    const at = points.get(pointsKey(r)) ?? [];
-    if (!scope.keep(r, at)) return false;
-    if (r.actorKind !== 'member') return true;
-    // a retract mark that 0802 wrote ("carried in error by the 13:08Z sweep": no `at`, no `answeredBy`) says the
-    // sweep carried it, not that the receiver's placement is gone: a row still placed on this project stays owed
-    // (ISS-2193, judge 14). A runtime sweep's mark (`at`) and a row a reply answered (`answeredBy`) stay retracted.
-    const voiced =
-      r.retracted === false ||
-      (r.carried && (forProject ? placedOn(at, forProject) : placedAnywhere(at)));
-    return voiced && !isExchange(at);
-  });
-  // a project's read settles a row by its own thread's answers alone; a room's read also reads what acknowledges it from another thread
-  const answersRead =
-    rows.length === 0
-      ? null
-      : answersAfter(
-          [...new Set(rows.map((r) => r.rid))],
-          rows[0]?.createdAt,
-          forProject ? [...new Set(rows.map((r) => r.thread))] : undefined,
-        );
+  const rows = scanned.filter((r) => keptOwed(r, points, scope, forProject));
+  const threads = forProject ? [...new Set(rows.map((r) => r.thread))] : undefined;
+  const rids = [...new Set(rows.map((r) => r.rid))];
+  const answersRead = rows.length === 0 ? null : answersAfter(rids, rows[0]?.createdAt, threads);
   answersRead?.catch(() => undefined);
   const undeliverable = forProject
     ? await owedByReach(rows, forProject, ownThreads, points)

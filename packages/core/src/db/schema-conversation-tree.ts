@@ -117,7 +117,6 @@ export const conversationPlacements = pgTable(
       t.ord,
     ),
     nodeIdx: index('conversation_placements_node_idx').on(t.nodeId),
-    // a message's placements, read by message (ISS-2304 r22, 0919)
     messageIdx: index('conversation_placements_message_idx').on(t.messageId),
     actChk: check('conversation_placements_act_chk', sql`${t.act} IN (${inList(TREE_PLACE_ACTS)})`),
     revisionChk: check('conversation_placements_revision_chk', sql`${t.revision} >= 1`),

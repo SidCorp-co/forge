@@ -28,7 +28,6 @@ export async function recordStatusDue(
   const late = owed.filter((m) => m.sinceMs >= STATUS_DUE_AFTER_MS);
   if (late.length === 0) return [];
   const ids = late.map((m) => m.id);
-  // a record is written after the message it names, so none is older than the oldest of them (ISS-2304 r22)
   const oldest = late.every((m) => m.createdAt)
     ? new Date(Math.min(...late.map((m) => (m.createdAt as Date).getTime())))
     : undefined;
