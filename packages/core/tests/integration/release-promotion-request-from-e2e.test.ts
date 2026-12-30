@@ -49,7 +49,11 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await settleOutbox();
-  await seedPromotionWorld(EXTERNAL, { verdictsRequired: false }, { requestFrom: 'release/<version>' });
+  await seedPromotionWorld(
+    EXTERNAL,
+    { verdictsRequired: false },
+    { requestFrom: 'release/<version>' },
+  );
 });
 
 describe('a promotion from a release branch per version (gwork release/0.87.1)', () => {
@@ -60,7 +64,10 @@ describe('a promotion from a release branch per version (gwork release/0.87.1)',
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const draft = read.body.release as { promotion: { label: string; from: string } | null };
     expect(draft.promotion).toMatchObject({ label: '!566', from: HOTFIX });
-    const cut = await call('POST', '/release-batches', { issueIds: ids, promotion: { request: 566 } });
+    const cut = await call('POST', '/release-batches', {
+      issueIds: ids,
+      promotion: { request: 566 },
+    });
     expect(cut.status, JSON.stringify(cut.body)).toBe(201);
   });
 
@@ -68,7 +75,10 @@ describe('a promotion from a release branch per version (gwork release/0.87.1)',
     const ids = await landedIssues();
     await promotionRequest(566, HOTFIX_HEAD, HOTFIX);
     await promotionRequest(570, HEAD, STG);
-    const cut = await call('POST', '/release-batches', { issueIds: ids, promotion: { request: 570 } });
+    const cut = await call('POST', '/release-batches', {
+      issueIds: ids,
+      promotion: { request: 570 },
+    });
     expect(cut.status, JSON.stringify(cut.body)).toBe(422);
     expect(codeOf(cut.body)).toBe('RELEASE_PROMOTION_REQUEST_UNKNOWN');
     const said = JSON.stringify(cut.body);
