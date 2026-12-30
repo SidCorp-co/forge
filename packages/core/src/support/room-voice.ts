@@ -84,6 +84,7 @@ export const ROOM_SAID: Partial<Record<SaidKey, string>> = {
   'standing.act.releaseJobHeld': 'start the release',
   'standing.act.releaseJobNone': 'start the release',
   'standing.act.releaseJobQueued': 'start the release when its turn comes',
+  'standing.act.releaseJobQueuedOnBox': 'start the release when its turn comes',
   'standing.act.releaseJobWorking': 'put the release out',
   'releases.rule.jobCarriesRun': 'the release has been started',
   'issues.blocker.landedMany': 'Blocked by {keys}, which have landed and are waiting to be judged.',

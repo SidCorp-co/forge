@@ -303,6 +303,8 @@
     "releases.job.absent": "No job",
     "releases.job.one": "The cut started it, so send no second run.",
     "releases.job.queued": "Release job, waiting for a slot, queued {ago}",
+    "releases.job.queuedOn": "Release job, {position} of {queued} in line on {box}, {inUse} of {max} panes held, queued {ago}",
+    "releases.job.ahead": "No other job takes a pane on this box while it waits, so it starts on the next one freed.",
     "releases.job.working": "Release job, started {ago}",
     "releases.show": "Show",
     "releases.hide": "Hide",

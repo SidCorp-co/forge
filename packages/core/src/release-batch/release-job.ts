@@ -8,6 +8,7 @@ import { db } from '../db/client.js';
 import { inIds } from '../db/raw-sql.js';
 import { rowsPerId } from '../db/read-memo.js';
 import { jobs } from '../db/schema.js';
+import { releaseJobWaits } from './release-job-wait.js';
 
 export type ReleaseJob = ReleaseJobView;
 
@@ -59,11 +60,29 @@ export async function releaseJobsOf(runIds: readonly string[]): Promise<Map<stri
   );
   const out = new Map<string, ReleaseJob>(runIds.map((id) => [id, { state: 'none' }]));
   for (const row of rows) out.set(row.runId, jobOf(row));
+  const queued = [...out.values()].flatMap((j) => (j.state === 'queued' ? [j.jobId] : []));
+  const waits = await releaseJobWaits(queued);
+  for (const [runId, job] of out) {
+    if (job.state !== 'queued') continue;
+    const wait = waits.get(job.jobId);
+    if (wait) out.set(runId, { ...job, wait });
+  }
   return out;
 }
 
 export function releaseJobAct(job: ReleaseJob): Said {
   if (job.state === 'none') return say('standing.act.releaseJobNone');
+  if (job.state === 'queued' && job.wait && job.wait.max !== null) {
+    const { box, inUse, max, position, queued } = job.wait;
+    return say('standing.act.releaseJobQueuedOnBox', {
+      since: job.since,
+      box,
+      inUse,
+      max,
+      position,
+      queued,
+    });
+  }
   if (job.state === 'queued') return say('standing.act.releaseJobQueued', { since: job.since });
   if (job.state === 'held') return say('standing.act.releaseJobHeld', { since: job.since });
   if (job.state === 'ended') {

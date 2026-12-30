@@ -27,4 +27,14 @@ describe("the release job on a running release's page", () => {
     const none = render(<ReleaseJobLine r={{ releaseJob: { state: "none" } }} />);
     expect(none.container.textContent).toBe("No job");
   });
+
+  it("says a queued job's place in line on its box and the box's pane ceiling (ISS-2244)", () => {
+    const wait = { box: "sid-xeon-1", inUse: 4, max: 4, position: 1, queued: 2 };
+    render(<ReleaseJobLine r={{ releaseJob: { ...working, state: "queued", sessionId: null, wait } }} />);
+    expect(screen.getByTestId("release-job-row").textContent).toMatch(
+      /^Release job, 1 of 2 in line on sid-xeon-1, 4 of 4 panes held, queued /,
+    );
+    fireEvent.click(screen.getByTestId("release-job-toggle"));
+    expect(screen.getByTestId("release-job-detail").textContent).toContain("starts on the next one freed");
+  });
 });

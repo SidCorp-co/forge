@@ -387,6 +387,33 @@ function heldOverIssues(f: RunFacts, since: Date | null): Derived | null {
   };
 }
 
+/**
+ * Who a queued run waits on: a release job, the box's next free job pane, which no master dispatches
+ * (ISS-2244, FB-1427); any other job, the box where its slots are full, else its master.
+ */
+function queuedWaitOf(f: RunFacts, ctx: StandingContext) {
+  const slots = ctx.slots;
+  const full = slots !== null && slots.inUse >= slots.max;
+  const noSlot = slots && full ? { inUse: slots.inUse, max: slots.max } : null;
+  if (f.job?.type === 'release_batch') {
+    return runWait(
+      'machine',
+      say('runs.who.machine'),
+      noSlot ? say('runs.act.noSlot', noSlot) : say('runs.act.releaseNextPane'),
+      say('runs.rule.releaseNextPane'),
+    );
+  }
+  if (noSlot) {
+    return runWait(
+      'machine',
+      say('runs.who.machine'),
+      say('runs.act.noSlot', noSlot),
+      say('runs.rule.noSlot', noSlot),
+    );
+  }
+  return runWait('master', masterWho(f), say('runs.act.dispatchIt'), say('runs.rule.queuedMaster'));
+}
+
 export function liveOf(f: RunFacts, ctx: StandingContext): Derived {
   const waited = declaredBehindOf(f) ?? personWaitOf(f, ctx) ?? gateWaitOf(f, ctx);
   if (waited) return waited;
@@ -417,26 +444,12 @@ export function liveOf(f: RunFacts, ctx: StandingContext): Derived {
   }
   if (job?.status === 'queued' || (s?.status === 'queued' && !job)) {
     const since = job?.queuedAt ?? s?.createdAt ?? f.run.startedAt;
-    const full = ctx.slots !== null && ctx.slots.inUse >= ctx.slots.max;
     return {
       state: 'queued',
       since,
       rule: say('runs.live.admitted'),
       outcome: null,
-      waitingOn:
-        full && ctx.slots
-          ? runWait(
-              'machine',
-              say('runs.who.machine'),
-              say('runs.act.noSlot', { inUse: ctx.slots.inUse, max: ctx.slots.max }),
-              say('runs.rule.noSlot', { inUse: ctx.slots.inUse, max: ctx.slots.max }),
-            )
-          : runWait(
-              'master',
-              masterWho(f),
-              say('runs.act.dispatchIt'),
-              say('runs.rule.queuedMaster'),
-            ),
+      waitingOn: queuedWaitOf(f, ctx),
     };
   }
   if (s && !TERMINAL_SESSION.includes(s.status)) {

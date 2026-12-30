@@ -19,12 +19,22 @@ export function ReleaseJobLine({ r }: { r: Pick<ReleaseDetail, "releaseJob"> }) 
     );
   }
   const jobId = job.jobId.slice(0, 8);
+  const wait = job.state === "queued" ? job.wait : undefined;
   const ids = job.sessionId ? t("releases.job.ids", { job: jobId, session: job.sessionId.slice(0, 8) }) : t("releases.job.jobOnly", { job: jobId });
   return (
     <div className="grid gap-1 text-13 text-muted" data-testid="release-job">
       <span className="flex flex-wrap items-center gap-2">
         <span title={ids} data-testid="release-job-row">
-          {t(`releases.job.${job.state}`, { ago: time.relative(job.since) })}
+          {wait && wait.max !== null
+            ? t("releases.job.queuedOn", {
+                position: wait.position,
+                queued: wait.queued,
+                box: wait.box,
+                inUse: wait.inUse,
+                max: wait.max,
+                ago: time.relative(job.since),
+              })
+            : t(`releases.job.${job.state}`, { ago: time.relative(job.since) })}
         </span>
         <DisclosureToggle open={open} onToggle={() => setOpen((o) => !o)} className="text-12" testId="release-job-toggle">
           {t(open ? "releases.hide" : "releases.show")}
@@ -34,6 +44,7 @@ export function ReleaseJobLine({ r }: { r: Pick<ReleaseDetail, "releaseJob"> }) 
         <span className="grid gap-0.5 text-12" data-testid="release-job-detail">
           <span className="font-mono">{ids}</span>
           <span>{t("releases.job.one")}</span>
+          {wait ? <span>{t("releases.job.ahead")}</span> : null}
         </span>
       ) : null}
     </div>
