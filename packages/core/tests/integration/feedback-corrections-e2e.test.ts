@@ -8,6 +8,7 @@
  * @direct-test-of packages/core/src/feedback/correction.ts
  * @direct-test-of packages/core/src/feedback/triage.ts
  * @direct-test-of packages/core/src/feedback/service.ts
+ * @direct-test-of packages/core/src/suggestions/correction.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -137,6 +138,30 @@ describe('an item the lessons pass filed is no correction (ISS-2096 c32, FB-1802
     const worked = await lessonBorn('Name the door a refusal came from');
     ok(await triage(worked, { route: 'issue', note: 'the refusal card', answers: TRIAGE_ANSWERS }));
     expect(await correctionsOf(worked)).toEqual([]);
+  });
+
+  const rejectTriage = async (fb: string, reason: string) => {
+    const proposed = ok(
+      await say('ann', 'POST', at('/suggestions'), {
+        kind: 'feedback_triage',
+        feedback: fb,
+        baseRevision: null,
+        payload: { route: 'issue', createIssue: {}, answers: TRIAGE_ANSWERS, note: 'the step' },
+      }),
+      201,
+    );
+    ok(await say('owner', 'POST', at(`/suggestions/${proposed.suggestion.id}/reject`), { reason }));
+  };
+
+  it('keeps no correction from a rejected triage suggestion on a lesson-born item, as FB-1728 was', async () => {
+    const fb = await lessonBorn('Verify every reported count (FB-1728)');
+    await rejectTriage(fb, 'A lesson-born item is knowledge, not an issue.');
+    expect(await correctionsOf(fb)).toEqual([]);
+    const other = await file('bug', 'The filter drops archived cards');
+    await rejectTriage(other, 'Archived cards are hidden on purpose.');
+    expect(await correctionsOf(other)).toEqual([
+      expect.objectContaining({ source: 'suggestion_rejected', item_kind: 'suggestion' }),
+    ]);
   });
 
   it('still keeps three declines of other reports, each with its own reason', async () => {

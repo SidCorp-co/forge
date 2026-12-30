@@ -1,13 +1,25 @@
+import { isLessonRoutedSignal } from '@forge/contracts/lessons';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
+import { feedback } from '../db/schema-feedback.js';
 import { requirements } from '../db/schema-requirements.js';
 import { recordCorrection } from '../lessons/index.js';
 import { type Row, type SuggestionActor, targetOfRow } from './read.js';
 import { targetsOf } from './waiting-read.js';
 
+async function onLessonBornItem(tx: Tx, row: Row): Promise<boolean> {
+  if (!row.feedbackId) return false;
+  const [item] = await tx
+    .select({ signal: feedback.signalKey })
+    .from(feedback)
+    .where(eq(feedback.id, row.feedbackId));
+  return isLessonRoutedSignal(item?.signal);
+}
+
 /**
  * A rejection said with a reason is a correction a lesson learns from (REQ-50 BC-1), kept in the
- * rejection's own transaction: the suggestion, keyed by what it is on, and that target's area.
+ * rejection's own transaction: the suggestion, keyed by what it is on, and that target's area. One on
+ * an item the lessons pass filed corrects nothing, as its decline does (ISS-2096 c32).
  */
 export async function keepRejectionAsCorrection(
   tx: Tx,
@@ -15,7 +27,7 @@ export async function keepRejectionAsCorrection(
   actor: SuggestionActor,
   reason: string | null,
 ): Promise<void> {
-  if (!reason) return;
+  if (!reason || (await onLessonBornItem(tx, row))) return;
   const target = targetOfRow(row);
   const named = (await targetsOf(row.projectId, [row])).get(target.id);
   const [area] =

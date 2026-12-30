@@ -5769,6 +5769,13 @@
       "when": 1863388800000,
       "tag": "0927_the_records_guide_names_the_options_and_evidence_a_decision_carries",
       "breakpoints": true
+    },
+    {
+      "idx": 915,
+      "version": "7",
+      "when": 1863475200000,
+      "tag": "0928_a_rejected_suggestion_on_a_lesson_born_item_corrects_nothing",
+      "breakpoints": true
     }
   ]
 }
