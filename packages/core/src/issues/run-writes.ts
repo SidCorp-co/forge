@@ -1,3 +1,4 @@
+import { requirementKey } from '@forge/contracts/requirements';
 import type { RunWrites } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -30,6 +31,9 @@ export async function verdictIdsNotHeld(
      WHERE NOT EXISTS (
        SELECT 1 FROM criterion_verdicts v JOIN issues i ON i.id = v.issue_id
         WHERE i.project_id = ${projectId} AND v.id::text LIKE n.id || '%')
+       AND NOT EXISTS (
+       SELECT 1 FROM requirement_criterion_verdicts v JOIN requirements r ON r.id = v.requirement_id
+        WHERE r.project_id = ${projectId} AND v.id::text LIKE n.id || '%')
   `)) as unknown as Array<{ id: string }>;
   const unheld = new Set(rows.map((r) => r.id));
   return ids.filter((id) => unheld.has(id));
@@ -39,6 +43,15 @@ interface VerdictRow {
   id: string;
   iss_seq: number;
   n: number;
+  verdict: string;
+  created_at: Date | string;
+  cites: string[] | null;
+}
+
+interface RequirementVerdictRow {
+  id: string;
+  req_seq: number;
+  code: string;
   verdict: string;
   created_at: Date | string;
   cites: string[] | null;
@@ -71,9 +84,17 @@ export async function readRunWrites(args: {
      WHERE i.project_id = ${args.projectId} AND s.pipeline_run_id = ${args.runId}
      ORDER BY v.created_at, v.id
   `)) as unknown as VerdictRow[];
+  const requirementRows = (await db.execute(sql`
+    SELECT v.id, r.req_seq, c.code, v.verdict, v.created_at, v.evidence AS cites
+      FROM requirement_criterion_verdicts v
+      JOIN requirement_criteria c ON c.id = v.requirement_criterion_id
+      JOIN requirements r ON r.id = v.requirement_id
+      JOIN agent_sessions s ON s.id = v.run_session_id
+     WHERE r.project_id = ${args.projectId} AND s.pipeline_run_id = ${args.runId}
+  `)) as unknown as RequirementVerdictRow[];
   const citedIds = [
     ...new Set(
-      verdictRows.flatMap((r) =>
+      [...verdictRows, ...requirementRows].flatMap((r) =>
         (r.cites ?? []).flatMap((c) => (c.match(UUID) ?? []).map((id) => id.toLowerCase())),
       ),
     ),
@@ -99,14 +120,24 @@ export async function readRunWrites(args: {
      WHERE i.project_id = ${args.projectId} AND (${byCite} OR ${byWindow})
      ORDER BY a.created_at, a.id
   `)) as unknown as AttachmentRow[];
-  return {
-    verdicts: verdictRows.map((r) => ({
+  const verdicts: RunWrites['verdicts'] = [
+    ...verdictRows.map((r) => ({
       id: r.id,
       issue: canonicalIssueKey(Number(r.iss_seq)),
       criterion: Number(r.n),
       verdict: r.verdict,
       at: iso(r.created_at),
     })),
+    ...requirementRows.map((r) => ({
+      id: r.id,
+      requirement: requirementKey(Number(r.req_seq)),
+      criterion: r.code,
+      verdict: r.verdict,
+      at: iso(r.created_at),
+    })),
+  ];
+  return {
+    verdicts: verdicts.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id)),
     attachments: attachmentRows.map((r) => ({
       id: r.id,
       issue: canonicalIssueKey(Number(r.iss_seq)),

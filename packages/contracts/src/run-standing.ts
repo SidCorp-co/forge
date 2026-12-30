@@ -402,6 +402,14 @@ export interface RunWrittenVerdict {
 	at: string;
 }
 
+export interface RunWrittenRequirementVerdict {
+	id: string;
+	requirement: string;
+	criterion: string;
+	verdict: string;
+	at: string;
+}
+
 export interface RunWrittenAttachment {
 	id: string;
 	issue: string;
@@ -412,7 +420,7 @@ export interface RunWrittenAttachment {
 }
 
 export interface RunWrites {
-	verdicts: RunWrittenVerdict[];
+	verdicts: Array<RunWrittenVerdict | RunWrittenRequirementVerdict>;
 	attachments: RunWrittenAttachment[];
 }
 

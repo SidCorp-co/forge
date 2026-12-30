@@ -330,6 +330,19 @@ function countsNowhere(
   ];
 }
 
+async function runIdsTheStandingTakesOf(sessions: readonly string[]): Promise<Map<string, string>> {
+  if (sessions.length === 0) return new Map();
+  const rows = (await db.execute(sql`
+    SELECT s.id::text AS session, COALESCE(r.metadata ->> 'boxRunId', r.id::text) AS run
+      FROM agent_sessions s JOIN pipeline_runs r ON r.id = s.pipeline_run_id
+     WHERE s.id::text IN (${sql.join(
+       [...new Set(sessions)].map((id) => sql`${id}`),
+       sql`, `,
+     )})
+  `)) as unknown as Array<{ session: string; run: string }>;
+  return new Map(rows.map((r) => [r.session, r.run]));
+}
+
 /** Every verdict recorded at the requirement, newest first, each naming the criterion it judged. */
 export async function listRequirementVerdicts(input: {
   projectId: string;
@@ -346,9 +359,10 @@ export async function listRequirementVerdicts(input: {
       .from(requirementCriteria)
       .where(eq(requirementCriteria.requirementId, row.id)),
   ]);
-  const [people, standings] = await Promise.all([
+  const [people, standings, runs] = await Promise.all([
     peopleOf(verdicts.map((v) => v.authorUserId)),
     standingsOf(projectId, [row], null),
+    runIdsTheStandingTakesOf(verdicts.flatMap((v) => (v.runSession ? [v.runSession] : []))),
   ]);
   const lines = new Map(
     (standings.get(row.id)?.coverage ?? []).flatMap((c) =>
@@ -364,8 +378,8 @@ export async function listRequirementVerdicts(input: {
     evidence: [...v.evidence],
     commit: v.commit,
     release: v.release ?? null,
-    run: v.runSession,
-    runIs: v.runSession ? ('session' as const) : null,
+    run: v.runSession ? (runs.get(v.runSession) ?? null) : null,
+    runSession: v.runSession,
     ...countingOfLine(lines.get(v.id)),
     by: v.authorUserId
       ? {

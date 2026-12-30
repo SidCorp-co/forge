@@ -11,6 +11,7 @@
  * @direct-test-of packages/core/src/issues/criteria/recording-session.ts
  * @direct-test-of packages/core/src/db/schema-requirement-verdicts.ts
  * @direct-test-of packages/core/src/issues/pattern-runs.ts
+ * @direct-test-of packages/core/src/issues/run-writes.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -37,6 +38,8 @@ let projectId = '';
 let person = '';
 let box = '';
 let req = '';
+let ownerId = '';
+let issue808 = '';
 
 beforeAll(async () => {
   testEnv();
@@ -45,6 +48,7 @@ beforeAll(async () => {
   plantLiveBuild(LIVE, { [SHIPPED]: true });
   const { mintPat } = await import('../../src/credentials/pat.js');
   const owner = await createTestUser({ verified: true });
+  ownerId = owner.id;
   projectId = (await createTestProject(owner.id)).id;
   await addProjectMember(projectId, owner.id, 'admin');
   person = await userToken(owner.id);
@@ -59,7 +63,12 @@ beforeAll(async () => {
       projectIds: [projectId],
     })
   ).plaintext;
-  await createTestIssue(projectId, owner.id, 808, { status: 'in_progress', createdAt: new Date() });
+  issue808 = (
+    await createTestIssue(projectId, owner.id, 808, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    })
+  ).id;
   const master = await api(box, 'POST', '/api/devices/me/master-session', {
     projectId,
     name: 'forge-master-requirements',
@@ -79,14 +88,16 @@ async function ok(r: Promise<{ status: number; body: unknown }>): Promise<Doc> {
   return res.body as Doc;
 }
 
-async function agreedRequirement(ownerId: string): Promise<string> {
+async function agreedRequirement(ownerId: string, criteria = 1): Promise<string> {
   const on = (path: string, body: unknown) =>
     api(person, 'POST', `/api/projects/${projectId}${path}`, body);
   const created = await ok(
     on('/requirements', {
       title: 'Fast delivery',
       reason: 'planted',
-      criteria: [{ body: 'A change lands when it builds' }],
+      criteria: Array.from({ length: criteria }, (_, i) => ({
+        body: `A change lands when it builds, case ${i + 1}`,
+      })),
     }),
   );
   const key = String(created.key);
@@ -152,7 +163,8 @@ describe('a verdict at the requirement names the run that took it, as an issue v
       api(box, 'GET', `/api/projects/${projectId}/requirements/${req}/verdicts`),
     );
     const mine = (listed.verdicts as Doc[]).find((v) => v.id === (res.body as Doc).verdictId);
-    expect(mine?.run).toBe(sessionId);
+    expect(mine?.run, 'ISS-2381 c2: named by the run id runs/standing takes').toBe(runId);
+    expect(mine?.runSession).toBe(sessionId);
   });
 
   it("refuses a run that is no live run of this box, by the issue door's code, writing nothing", async () => {
@@ -209,6 +221,60 @@ describe('a verdict at the requirement names the run that took it, as an issue v
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect((await recordedRuns()).slice(before)).toEqual([null]);
   });
+
+  it('ISS-2381 (FB-1822): reads six requirement verdicts and two issue verdicts back in one runs/standing call', async () => {
+    const { runId, sessionId } = declared;
+    const six = await agreedRequirement(ownerId, 6);
+    const written: string[] = [];
+    for (let n = 1; n <= 6; n += 1) {
+      const res = await api(
+        box,
+        'POST',
+        `/api/projects/${projectId}/requirements/${six}/verdicts`,
+        {
+          criterion: `BC-${n}`,
+          verdict: 'pass',
+          reason: 'pass on the running build',
+          identity: { kind: 'commit', sha: SHIPPED },
+          evidence: ['https://forge-dev.example/clips/land.webm'],
+          run: runId,
+        },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      written.push(String((res.body as Doc).verdictId));
+    }
+    for (const n of [1, 2]) {
+      const [row] = (await db.execute(sql`
+        WITH c AS (INSERT INTO issue_criteria (issue_id, n, statement, position)
+                   VALUES (${issue808}, ${n}, 'the list opens on its overview', ${n}) RETURNING id)
+        INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, run_session_id)
+        SELECT c.id, ${issue808}, 'fail', 'seen on the served build', 'agent', ${sessionId} FROM c
+        RETURNING id`)) as unknown as Array<{ id: string }>;
+      written.push(String(row?.id));
+    }
+
+    const read = await ok(api(box, 'GET', `/api/projects/${projectId}/runs/standing/${runId}`));
+    const verdicts = (read.writes as Doc).verdicts as Doc[];
+    const mineHere = verdicts.filter((v) => v.requirement !== req);
+    expect(mineHere.map((v) => v.id).sort(), 'all eight in one call').toEqual([...written].sort());
+    expect(verdicts.filter((v) => v.requirement === req)).toHaveLength(2);
+    expect(verdicts.filter((v) => v.requirement === six).map((v) => v.criterion)).toEqual([
+      'BC-1',
+      'BC-2',
+      'BC-3',
+      'BC-4',
+      'BC-5',
+      'BC-6',
+    ]);
+    expect(verdicts.filter((v) => v.issue === 'ISS-808').map((v) => v.criterion)).toEqual([1, 2]);
+
+    const closed = await api(box, 'POST', `/api/devices/me/run-sessions/${sessionId}/close`, {
+      outcome: 'ended',
+      detail: `Judged ${six}. Verdicts ${written[0]} and ${written[1]?.slice(0, 8)} recorded.`,
+    });
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect((closed.body as Doc).reportUnheld, 'a requirement verdict is held').toEqual([]);
+  });
 });
 
 describe('the verdict list says what each row is worth (ISS-2276, FB-1500)', () => {
@@ -235,15 +301,18 @@ describe('the verdict list says what each row is worth (ISS-2276, FB-1500)', () 
     expect(pass).toMatchObject({ verdict: 'pass', counts: true, notCounted: null });
   });
 
-  it("gives the coverage's reason on a pass it does not count, and says `run` is a session", async () => {
+  it("gives the coverage's reason on a pass it does not count, and names the run beside its session", async () => {
     const elsewhere = '3'.repeat(40);
     expect((await judge(person, { identity: { kind: 'commit', sha: elsewhere } })).status).toBe(
       201,
     );
     const rows = await list();
-    expect(rows.at(-1)).toMatchObject({ counts: false, runIs: null });
+    expect(rows.at(-1)).toMatchObject({ counts: false, run: null, runSession: null });
     expect(rows.at(-1)?.notCounted).toEqual(expect.any(String));
-    expect(rows.find((r) => r.run !== null)).toMatchObject({ runIs: 'session' });
+    expect(rows.find((r) => r.run !== null)).toMatchObject({
+      run: declared.runId,
+      runSession: declared.sessionId,
+    });
   });
 
   it('warns where a skip names an identity it cannot keep', async () => {

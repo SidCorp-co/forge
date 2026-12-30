@@ -733,9 +733,9 @@ export interface RequirementVerdictRow {
 	commit: string | null;
 	/** The release version it was judged on, where it names one instead of a commit (ISS-900). */
 	release: string | null;
-	/** The session of the run that recorded it, not the run id the call sent; null for a call naming none. */
+	/** The run that recorded it, by the id `runs/standing/:run` takes; null for a call naming none. */
 	run: string | null;
-	runIs: "session" | null;
+	runSession: string | null;
 	counts: boolean;
 	notCounted: string | null;
 	/** Who wrote it: a person or an agent account; null where the account is gone. */
