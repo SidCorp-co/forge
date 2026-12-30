@@ -12,6 +12,7 @@ export { readMasterOwedNow } from './owed-read.js';
 export { HEARD_LISTED_MAX } from './owed-room-asks.js';
 export { provideRoomIncidents, type RoomIncidentOwed } from './owed-room-incidents.js';
 export { provideUnprovenRooms, type UnprovenRoomOwed } from './owed-unproven-rooms.js';
+export { STATUS_DUE_TOOL } from './owed-written.js';
 export {
   type EventWatched,
   type HeldEvents,

@@ -7,6 +7,7 @@
 
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { STATUS_DUE_TOOL } from '../masters/index.js';
 import { supportActions } from '../db/schema-support.js';
 import { insertAction } from './store.js';
 
@@ -15,8 +16,8 @@ export const STATUS_DUE_AFTER_MS = 10 * 60_000;
 /** The mark past which a wait is told to the master as overdue, and never dropped. */
 export const OVERDUE_AFTER_MS = 2 * 60 * 60_000;
 
-/** The tool a status-due record is written under. */
-export const STATUS_DUE_TOOL = 'status_due';
+/** The tool a status-due record is written under; the owed read's freshness rule skips it. */
+export { STATUS_DUE_TOOL };
 
 /**
  * Records, once per message, that it waited past the status mark. `owed` are rows of the owed read;

@@ -2,6 +2,14 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 
+/**
+ * The record the owed read writes for itself when a room message passes its status mark
+ * (`support/master-voice-status.ts:recordStatusDue`): no owed part reads it, so it outdates no keep.
+ * Counted, a composition that wrote one outdated its own keep, and the first read after a restart
+ * read the room parts again in the request instead of the boot composition (ISS-2304 c2).
+ */
+export const STATUS_DUE_TOOL = 'status_due';
+
 export const OWED_WRITTEN_TABLES = [
   'issues',
   'activity_log',
@@ -36,7 +44,8 @@ export async function owedWrittenBetween(
           OR EXISTS (
                SELECT 1 FROM support_actions s
                 WHERE s.project_id = ${projectId}::uuid
-                  AND s.created_at > ${from}::timestamptz AND s.created_at <= ${to}::timestamptz)
+                  AND s.created_at > ${from}::timestamptz AND s.created_at <= ${to}::timestamptz
+                  AND s.tool IS DISTINCT FROM ${STATUS_DUE_TOOL})
              AS written
     `),
   ]);
@@ -55,7 +64,8 @@ export async function roomWrittenBetween(
              SELECT 1 FROM support_actions s
               WHERE s.project_id = ${projectId}::uuid
                 AND s.created_at > ${since.toISOString()}::timestamptz
-                AND s.created_at <= ${until.toISOString()}::timestamptz)
+                AND s.created_at <= ${until.toISOString()}::timestamptz
+                AND s.tool IS DISTINCT FROM ${STATUS_DUE_TOOL})
            AS written
   `);
   return (rows as unknown as Array<{ written: boolean }>)[0]?.written === true;

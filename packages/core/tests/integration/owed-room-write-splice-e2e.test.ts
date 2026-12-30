@@ -201,4 +201,24 @@ describe('a room write over a kept owed composition (ISS-2304 r21)', () => {
     );
     expect(next.body.work.digest).toBe(whole.work.digest);
   }, 300_000);
+
+  // ISS-2304 c2: a restarted core's first owed read took 15.8 s, 12.7 s in the room asks read in the request
+  it('a status-due record the composition writes for itself leaves its keep served', async () => {
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
+      VALUES (${roomId}::uuid, ${projectId}::uuid, 'th-late', 'message_in', 'member', 'u-late', 'Hoa',
+              jsonb_build_object('text', 'Is my refund through?'),
+              jsonb_build_object('voiced', jsonb_build_object('projects', jsonb_build_array(${projectId}::text))),
+              'msg-late', now() - interval '15 minutes')`);
+    resetOwedCache();
+    const first = await owed();
+    const [due] = (await db.execute(sql`
+      SELECT count(*)::int AS n FROM support_actions
+       WHERE project_id = ${projectId}::uuid AND tool = 'status_due'
+         AND created_at > ${first.body.composedAt}::timestamptz`)) as unknown as { n: number }[];
+    expect(due?.n, 'the composition recorded the late message after it began').toBeGreaterThan(0);
+    const next = await owed();
+    expect(next.statements, next.timing).toBeLessThanOrEqual(KEPT_STATEMENTS);
+    expect(next.body.composedAt).toBe(first.body.composedAt);
+  }, 300_000);
 });
