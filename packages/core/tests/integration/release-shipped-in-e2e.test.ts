@@ -391,7 +391,10 @@ describe('a mark that says when its commit landed (ISS-1226)', () => {
   it('dates a closed issue at its landing through the correction, and the release then takes it', async () => {
     const run = await shipped('0.6.0', C1, 60);
     const id = await unmarked(240);
-    await db.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${id}`);
+    const changed = { section: 'Changed', title: 'Landing', userFacing: 'It landed code.' };
+    await db.execute(
+      sql`UPDATE issues SET merged_at = now(), release_notes = ${JSON.stringify(changed)}::jsonb WHERE id = ${id}`,
+    );
     await seedIssueStatus(id, 'closed');
     await db.execute(sql`
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, machine_version,

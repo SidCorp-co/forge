@@ -17,7 +17,7 @@ import {
   mergeSinceLastReopenSql,
   releasesThroughChangeRequestsSql,
 } from './host-landing.js';
-import { evidenceFreeMarkSql, markClaimsCommitSql } from './mark-trail.js';
+import { markClaimsCommitSql } from './mark-trail.js';
 import { releasedSql } from './release-evidence.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
@@ -72,15 +72,21 @@ export function outsideGitMarkSql(i: SQL): SQL {
 
 /** Closed on a bare mark, saying it changed no code: a Skip note, or no release recorded since. */
 export function noCodeClosedSql(i: SQL): SQL {
-  return sql`(CASE WHEN ${i}.status = 'closed' AND ${evidenceFreeMarkSql(i)}
-    THEN coalesce(${i}.release_notes ->> 'section' = 'Skip', false) OR EXISTS (
-      SELECT 1 FROM activity_log a
-       WHERE a.issue_id = ${i}.id AND a.action = ${SHIPPED_IN_NONE}
-         AND a.created_at > coalesce((
-           SELECT max(c.created_at) FROM kernel_transitions c
-            WHERE c.entity = 'issue' AND c.entity_id = ${i}.id AND c.to_status = 'closed'),
-           '-infinity'::timestamptz))
-    ELSE false END)`;
+  // CASE, not AND: the column reads settle nearly every row before the history reads run
+  return sql`(CASE WHEN ${i}.status <> 'closed' OR ${i}.merged_at IS NULL
+        OR coalesce(trim(${i}.merged_commit_sha), '') <> '' OR ${i}.merged_landing IS NOT NULL
+        OR ${i}.merged_artifacts IS NOT NULL OR ${i}.merged_paths IS NOT NULL THEN false
+      WHEN coalesce(${i}.release_notes ->> 'section' = 'Skip', false) THEN NOT ${markClaimsCommitSql(i)}
+      WHEN NOT EXISTS (SELECT 1 FROM activity_log a
+                        WHERE a.issue_id = ${i}.id AND a.action = ${SHIPPED_IN_NONE}) THEN false
+      ELSE NOT ${markClaimsCommitSql(i)} AND EXISTS (
+        SELECT 1 FROM activity_log a
+         WHERE a.issue_id = ${i}.id AND a.action = ${SHIPPED_IN_NONE}
+           AND a.created_at > coalesce((
+             SELECT max(c.created_at) FROM kernel_transitions c
+              WHERE c.entity = 'issue' AND c.entity_id = ${i}.id AND c.to_status = 'closed'),
+             '-infinity'::timestamptz))
+    END)`;
 }
 
 /**
