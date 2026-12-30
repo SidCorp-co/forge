@@ -17,12 +17,26 @@ import { supportActions } from '../db/schema-support.js';
  */
 export const FACT_MEANS_EXCHANGE_FROM = new Date('2026-12-24T16:34:00Z');
 
-type Point = { kind: string; state: string; placedAt?: Date | undefined };
+type Point = {
+  kind: string;
+  state: string;
+  placedAt?: Date | undefined;
+  owedBy?: string | null | undefined;
+};
 
-/** A point that asks nothing: a fact placed under the v6 teaching, or a point already closed or dropped. */
+/** Who a wait held with a member names: never the agent or the master, which owe the waits of the room (FB-1617). */
+const OF_THE_ROOM = new Set(['', 'agent', 'master']);
+export const heldWithMember = (owedBy: string | null | undefined): boolean =>
+  !OF_THE_ROOM.has((owedBy ?? '').trim().toLowerCase());
+
+/**
+ * A point that asks nothing of the master: a fact placed under the v6 teaching, a point already closed or dropped, or a
+ * wait one member owes another (`fields.owedBy`, guide-room-receiver v8), whose messages only move it on.
+ */
 export const asksNothingOfAnyone = (node: Point): boolean =>
   (node.kind === 'fact' &&
     (node.placedAt === undefined || node.placedAt >= FACT_MEANS_EXCHANGE_FROM)) ||
+  (node.kind === 'wait' && heldWithMember(node.owedBy)) ||
   node.state === 'closed' ||
   node.state === 'dropped';
 
@@ -41,5 +55,6 @@ export const placedAsExchange: SQL = sql`(
   EXISTS (SELECT 1 ${PLACED_POINTS})
   AND NOT EXISTS (SELECT 1 ${PLACED_POINTS}
     AND (cn.kind <> 'fact' OR cp.created_at < ${FACT_MEANS_EXCHANGE_FROM.toISOString()}::timestamptz)
+    AND NOT (cn.kind = 'wait' AND lower(trim(COALESCE(cn.fields->>'owedBy', ''))) NOT IN ('', 'agent', 'master'))
     AND cn.state NOT IN ('closed', 'dropped'))
 )`;

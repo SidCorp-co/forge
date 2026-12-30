@@ -14,6 +14,8 @@ export interface PlacedPoint {
   kind: string;
   state: string;
   placedAt: Date;
+  /** The person a wait is held with (`fields.owedBy`), where one member owes it another (FB-1617). */
+  owedBy?: string | null;
 }
 
 const OPEN = (p: PlacedPoint) => p.state !== 'closed' && p.state !== 'dropped';
@@ -42,7 +44,8 @@ export async function placedPointsOf(
   );
   const found = (await db.execute(sql`
     SELECT cm.conversation_id AS "conversationId", cm.external_id AS "externalId",
-           cn.project_id AS project, cn.kind, cn.state, cp.created_at AS "placedAt"
+           cn.project_id AS project, cn.kind, cn.state, cp.created_at AS "placedAt",
+           cn.fields->>'owedBy' AS "owedBy"
       FROM conversation_messages cm
       JOIN conversation_placements cp ON cp.message_id = cm.id
       JOIN conversation_nodes cn ON cn.id = cp.node_id
@@ -53,6 +56,7 @@ export async function placedPointsOf(
     kind: string;
     state: string;
     placedAt: Date | string;
+    owedBy: string | null;
   }[];
   for (const f of found) {
     const key = pointsKey(f);
@@ -61,6 +65,7 @@ export async function placedPointsOf(
       kind: f.kind,
       state: f.state,
       placedAt: f.placedAt instanceof Date ? f.placedAt : new Date(f.placedAt),
+      owedBy: f.owedBy,
     };
     out.set(key, [...(out.get(key) ?? []), point]);
   }

@@ -45,6 +45,7 @@ export async function treeFactsOf(
           kind: conversationNodes.kind,
           state: conversationNodes.state,
           placedAt: conversationPlacements.createdAt,
+          owedBy: sql<string | null>`${conversationNodes.fields}->>'owedBy'`,
         })
         .from(conversationPlacements)
         .innerJoin(conversationNodes, eq(conversationNodes.id, conversationPlacements.nodeId))

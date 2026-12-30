@@ -11,7 +11,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
         when: 'a person writes about you or your work what a colleague would call a complaint, in any wording: weary, sarcastic, “this one”, said to you or to someone else about you',
         do: 'record signal complaint with the id of that one message in `messages`: its thread goes into careful mode (you are told the thread’s decisions and the quote before you answer there, and say what you changed); you are not paused anywhere',
         watch:
-          'a message the agent wrote, or one that is no line of this room in its last 7 days, is refused ROOM_INCIDENT_MESSAGE_WRONG_WRITER or ROOM_INCIDENT_MESSAGE_UNKNOWN; the same message recorded twice is one incident',
+          'impatience is a complaint about you only where you are who the person waits on: a thread you never spoke in carries none. A message the agent wrote, or no line of this room in its last 7 days, is refused ROOM_INCIDENT_MESSAGE_WRONG_WRITER or ROOM_INCIDENT_MESSAGE_UNKNOWN',
       },
       {
         when: 'a person tells you they already answered what you ask, however they put it',
