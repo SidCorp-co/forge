@@ -5,7 +5,7 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 export const MASTER_LEDGER_REST_CARDS = {
   'POST /api/projects/:id/support/master-promises/:promise': {
     purpose:
-      'Hands a promise your owed line lists to the project whose it is, makes it wait on what Forge reads, or releases it, posting nothing in the room.',
+      'Hands a promise on, makes it wait on what Forge reads, puts it later, or releases it, posting nothing in the room.',
     situations: [
       {
         when: 'your owed line lists a promise another project made or must keep (its thread, its matter)',
@@ -17,7 +17,13 @@ export const MASTER_LEDGER_REST_CARDS = {
         when: 'it waits on somebody else’s act (an issue to close or ship, a merge only the owner makes, a release, a person’s answer)',
         do: 'give `waitsOn` in a hold’s words (`issue <key> closed`, `issue <key> live` once a release records it, `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release by its version, joined with `or`) and a `reason`: it is not due until that happens, and you are woken when it does',
         watch:
-          'words naming nothing Forge reads are refused SUPPORT_PROMISE_WAIT_UNREAD with the forms; `to` and `waitsOn` in one move SUPPORT_PROMISE_MOVE_ONE; where Forge cannot reach the repository the brief says so, and the promise comes due by its time alone',
+          'words naming nothing Forge reads are refused SUPPORT_PROMISE_WAIT_UNREAD with the forms, an issue key your project does not hold SUPPORT_PROMISE_WAIT_ISSUE_UNKNOWN; `to` and `waitsOn` in one move SUPPORT_PROMISE_MOVE_ONE; where Forge cannot reach the repository the brief says so, and the promise comes due by its time alone',
+      },
+      {
+        when: 'it is not yet yours to do (a person’s merge, another project’s release) and should come back later',
+        do: 'put it later: `until` (an ISO time) and a `reason`, with `waitsOn` where Forge reads what it waits on; it leaves your due line and is raised again at that time with what it waits on',
+        watch:
+          'a time already past or more than 30 days off is refused SUPPORT_PROMISE_UNTIL_INVALID; `until` with `to` SUPPORT_PROMISE_MOVE_ONE',
       },
       {
         when: 'nobody owes it any more (the person withdrew the ask, or it was done and said in the thread without naming the promise)',

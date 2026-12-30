@@ -4,7 +4,7 @@ export {
   type ProjectThreadRef,
 } from './daily-review.js';
 export { heldEventsOf } from './held-events-read.js';
-export { heldOnReadableEvents } from './hold-watch.js';
+export { eventsNamed, heldOnReadableEvents } from './hold-watch.js';
 export { composeOwedAtBoot } from './owed-cache.js';
 export { idleTopsOf, outageBoardOf } from './owed-idle.js';
 export { liveChecksOf } from './owed-live-checks.js';

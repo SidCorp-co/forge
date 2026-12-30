@@ -1,15 +1,16 @@
 // What a master promised a room, kept as data (ISS-1885): a post naming `promise` stores one owed item of its thread
 // before the words go out, and only a later delivered post naming it in `closes` settles it.
 
-import type {
-  SupportMasterPostRequest,
-  SupportMasterPromiseMoveRequest,
+import {
+  PROMISE_DUE_MAX_HOURS,
+  type SupportMasterPostRequest,
+  type SupportMasterPromiseMoveRequest,
 } from '@forge/contracts/support-channel';
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { activeIssuePrefix, heldIssuePrefixes } from '../issues/index.js';
-import { PROMISE_WAIT_FORMS, promiseWaitReadable } from '../masters/index.js';
+import { activeIssuePrefix, heldIssuePrefixes, issueIdOfKey } from '../issues/index.js';
+import { eventsNamed, PROMISE_WAIT_FORMS, promiseWaitReadable } from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -28,6 +29,8 @@ export interface PromiseOwed {
   /** Milliseconds past its time. */
   sinceMs: number;
   waitsOn: string | null;
+  /** Set where a move put it on a later time (FB-1610): at that time it is due, whatever it waits on. */
+  deferred: boolean;
 }
 
 export const promiseWaitRefusal = (
@@ -41,6 +44,29 @@ export const promiseWaitRefusal = (
         path,
         `Forge reads nothing to wait on in "${waitsOn}": name ${PROMISE_WAIT_FORMS}. Nothing was changed.`,
       );
+
+/**
+ * The refusal of a wait naming an issue the project does not hold (FB-1739): a key Forge cannot read
+ * would leave the promise due only by its time, so it is refused by name and nothing is changed.
+ */
+export async function promiseWaitIssueRefusal(
+  projectId: string,
+  waitsOn: string | undefined,
+  path: string,
+): Promise<Outcome<never> | null> {
+  const unread = promiseWaitRefusal(waitsOn, path);
+  if (unread || waitsOn === undefined) return unread;
+  for (const ref of eventsNamed(waitsOn).issue) {
+    const key = ref.split(' ')[0] ?? ref;
+    if (await issueIdOfKey(key, projectId)) continue;
+    return no(
+      'SUPPORT_PROMISE_WAIT_ISSUE_UNKNOWN',
+      path,
+      `${key} is no issue of this project, so Forge cannot tell when it is closed or live: name an issue of this project (\`issue <key> closed\` or \`issue <key> live\`), or another form: ${PROMISE_WAIT_FORMS}. Nothing was changed.`,
+    );
+  }
+  return null;
+}
 
 export interface PromiseWarning {
   code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING';
@@ -235,7 +261,12 @@ export async function roomPromisesOwed(
     )
     .orderBy(asc(sql`${supportActions.input}->>'dueAt'`));
   return rows.map((r) => {
-    const input = r.input as { what?: unknown; dueAt?: unknown; waitsOn?: unknown };
+    const input = r.input as {
+      what?: unknown;
+      dueAt?: unknown;
+      waitsOn?: unknown;
+      deferred?: unknown;
+    };
     return {
       id: r.id,
       rid: r.rid,
@@ -243,6 +274,7 @@ export async function roomPromisesOwed(
       what: String(input.what ?? ''),
       sinceMs: Math.max(0, now.getTime() - new Date(String(input.dueAt)).getTime()),
       waitsOn: typeof input.waitsOn === 'string' ? input.waitsOn : null,
+      deferred: input.deferred === true,
     };
   });
 }
@@ -252,6 +284,7 @@ export interface PromiseMoved {
   chargedTo: { id: string; slug: string } | null;
   released: boolean;
   waitsOn?: string;
+  until?: string;
 }
 
 /** Nothing is posted: the move is kept on the promise (`output.moves`, `output.released`) with who, when and why. */
@@ -295,6 +328,7 @@ export async function movePromise(
     );
   }
   const move = { by: actor.userId, from: owner, at: now.toISOString(), reason: input.reason };
+  if (input.until !== undefined) return putLater(promiseId, owner, siblings, move, input, now);
   if (input.waitsOn !== undefined)
     return waitOn(promiseId, owner, siblings, move, { ...input, waitsOn: input.waitsOn });
   if (input.to === undefined) {
@@ -350,7 +384,7 @@ async function waitOn(
       'a move either hands the promise over (`to`) or makes it wait (`waitsOn`): send them as two moves. Nothing was changed.',
     );
   }
-  const unread = promiseWaitRefusal(input.waitsOn, '/waitsOn');
+  const unread = await promiseWaitIssueRefusal(owner, input.waitsOn, '/waitsOn');
   if (unread) return unread;
   await db
     .update(supportActions)
@@ -367,6 +401,58 @@ async function waitOn(
       chargedTo: { id: owner, slug },
       released: false,
       waitsOn: input.waitsOn,
+    },
+  };
+}
+
+/**
+ * Put a promise on a later time (FB-1610), alone or beside what it waits on: it leaves the due line until
+ * then and is raised again at it, nothing posted. A time already past, or past the furthest a new promise
+ * may be set, is refused by name.
+ */
+async function putLater(
+  promiseId: string,
+  owner: string,
+  siblings: readonly { id: string; slug: string }[],
+  move: Record<string, string>,
+  input: SupportMasterPromiseMoveRequest,
+  now: Date,
+): Promise<Outcome<PromiseMoved>> {
+  const until = new Date(String(input.until));
+  const latest = new Date(now.getTime() + PROMISE_DUE_MAX_HOURS * 3_600_000);
+  if (input.to !== undefined) {
+    return no(
+      'SUPPORT_PROMISE_MOVE_ONE',
+      '/to',
+      'a move either hands the promise over (`to`) or puts it later (`until`, with `waitsOn` if it waits): send them as two moves. Nothing was changed.',
+    );
+  }
+  if (until.getTime() <= now.getTime() || until.getTime() > latest.getTime()) {
+    return no(
+      'SUPPORT_PROMISE_UNTIL_INVALID',
+      '/until',
+      `${input.until} is ${until.getTime() <= now.getTime() ? 'already past' : 'further off than a promise may be set'}: name a time after ${now.toISOString()} and no later than ${latest.toISOString()}. Nothing was changed.`,
+    );
+  }
+  const unread = await promiseWaitIssueRefusal(owner, input.waitsOn, '/waitsOn');
+  if (unread) return unread;
+  const waits = input.waitsOn ? { waitsOn: input.waitsOn } : {};
+  await db
+    .update(supportActions)
+    .set({
+      input: sql`${supportActions.input} || ${JSON.stringify({ dueAt: until.toISOString(), deferred: true, ...waits })}::jsonb`,
+      output: appendMove({ ...move, until: until.toISOString(), ...waits }),
+    })
+    .where(eq(supportActions.id, promiseId));
+  const slug = siblings.find((p) => p.id === owner)?.slug ?? owner;
+  return {
+    ok: true,
+    value: {
+      promise: promiseId,
+      chargedTo: { id: owner, slug },
+      released: false,
+      until: until.toISOString(),
+      ...waits,
     },
   };
 }

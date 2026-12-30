@@ -135,6 +135,39 @@ describe('ISS-2283 c116: a promise made to wait on a merge request is not due un
     expect(due?.question).toContain('what it waited on happened: merge request !351 (merged');
   });
 
+  it('FB-1610: a due promise waiting on a merge is put on the next day, leaves the due line, and comes back then', async () => {
+    const id = await promise({ what: 'tell bob when !352 is on production', dueInH: -3 });
+    expect(await dueIds()).toContain(id);
+    for (const until of [
+      new Date(Date.now() - HOUR).toISOString(),
+      new Date(Date.now() + 31 * 24 * HOUR).toISOString(),
+    ]) {
+      const refused = await api(w.owner, 'POST', door(id), { until, reason: 'later' });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+      expect(JSON.stringify(refused.body)).toContain('SUPPORT_PROMISE_UNTIL_INVALID');
+    }
+    const until = new Date(Date.now() + 24 * HOUR).toISOString();
+    // red before: the door took no time, so `until` was refused as an unknown key
+    const moved = await api(w.owner, 'POST', door(id), {
+      until,
+      waitsOn: 'merge request 352 merged',
+      reason: 'only the owner merges !352, tomorrow',
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    expect(moved.body).toMatchObject({ until, waitsOn: 'merge request 352 merged', released: false });
+    H.mr = 'open';
+    expect(await dueIds()).not.toContain(id);
+    const [kept] = await rows<{ moves: { until?: string; by?: string }[] }>(
+      sql`SELECT output->'moves' AS moves FROM support_actions WHERE id = ${id}::uuid AND output->'released' IS NULL`,
+    );
+    expect(kept?.moves.at(-1)).toMatchObject({ until, by: w.ownerId });
+    await db.execute(sql`
+      UPDATE support_actions SET input = jsonb_set(input, '{dueAt}', to_jsonb(${new Date(Date.now() - 60_000).toISOString()}::text))
+       WHERE id = ${id}::uuid`);
+    const back = (await promisesOwed()).find((p) => p.id === id);
+    expect(back?.question).toContain('its later time came; it still waits on merge request 352 merged');
+  });
+
   it('a request Forge cannot read is said on the promise, which comes due by its time alone', async () => {
     const id = await promise({ what: 'send the build notes', dueInH: -2 });
     await api(w.owner, 'POST', door(id), {
@@ -229,7 +262,7 @@ describe('FB-1739: a promise waiting on an issue is owed the moment that issue c
     );
   });
 
-  it('`issue <key> closed` is owed at the close, and a key the project does not hold comes due by its time, said', async () => {
+  it('`issue <key> closed` is owed at the close, and a key the project does not hold is refused by name', async () => {
     const { id: issue, key } = await createTestIssue(project, w.ownerId, 9324, {
       status: 'in_progress',
       createdAt: new Date(Date.now() - 72 * HOUR),
@@ -248,12 +281,18 @@ describe('FB-1739: a promise waiting on an issue is owed the moment that issue c
     await seedIssueStatus(issue, 'closed');
     expect(await dueIds()).toContain(id);
 
+    // FB-1739 c1: red before, the key was taken and the promise came due by its time alone
     const none = await promise({ what: 'tell the room about ISS-99999', dueInH: -1 });
-    await api(w.owner, 'POST', door(none), {
-      waitsOn: 'issue ISS-99999 closed',
+    const refused = await api(w.owner, 'POST', door(none), {
+      waitsOn: 'issue ISS-99999 closed or release 0.54.0',
       reason: 'the person waits on the close',
     });
-    const late = (await promisesOwed()).find((p) => p.id === none);
-    expect(late?.question).toContain('no issue ISS-99999 in this project');
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('SUPPORT_PROMISE_WAIT_ISSUE_UNKNOWN');
+    expect(JSON.stringify(refused.body)).toContain('ISS-99999 is no issue of this project');
+    const [row] = await rows<{ waits: string | null }>(
+      sql`SELECT input->>'waitsOn' AS waits FROM support_actions WHERE id = ${none}::uuid`,
+    );
+    expect(row?.waits).toBeNull();
   });
 });

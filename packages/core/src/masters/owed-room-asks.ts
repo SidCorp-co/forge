@@ -36,6 +36,9 @@ function basisNote(
   return '';
 }
 
+const LATER =
+  " One you cannot keep yet, put later with what it waits on, posting nothing (`'{\"until\":\"<ISO time>\",\"waitsOn\":\"merge request <number> merged\",\"reason\":\"…\"}'` at the same door): it is raised again at that time.";
+
 /**
  * Promises the master made in a room thread whose time is out (ISS-1885): each was recorded by the post that
  * made it, and only a later post the chat server delivered, naming it in `closes`, settles it. The master owes the
@@ -49,7 +52,7 @@ function promisesLine(all: readonly RoomAskOwed[]): string {
     (p) =>
       `${p.id} in thread ${p.thread} of room ${p.rid}, ${p.sinceMs > 0 ? `${hours(p.sinceMs)} h past its time` : 'before its time'}: "${p.question}"`,
   );
-  return ` Before other work in this pass, you promised ${all.length} thing${agrees(all.length, '', 's')} in a room you voice and ${agrees(all.length, 'it', 'they')} ${agrees(all.length, 'is', 'are')} due (${named.join('; ')}). Do what you promised yourself, then post the result in that thread naming the promise (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…","closes":"<id>"}'\`): only a delivered post closes it, and a question you prepared and did not send leaves it open. One that is another project's to keep, hand to it, or one nobody owes any more, release, posting nothing (\`forge-runner api projects/<projectId>/support/master-promises/<id> -X POST -d '{"to":"<project slug>","reason":"…"}'\`, \`to\` left out to release). One that waits on somebody else's act, make it wait on what Forge reads, posting nothing (\`'{"waitsOn":"issue <key> live","reason":"…"}'\` at the same door; also \`issue <key> closed\`, \`merge request <number> merged\`, \`branch <name> moves from <commit>\`, \`question <id> answered\`, \`case <id> due\`, \`variable <KEY> set\` (or \`set in <environment>\`), \`secret <scope>/<name> stored\`, a release by its version, joined with \`or\`): it is not due until that happens, and you are woken when it does. Every open promise, due or not: \`forge-runner api projects/<projectId>/support/master-promises\`.`;
+  return ` Before other work in this pass, you promised ${all.length} thing${agrees(all.length, '', 's')} in a room you voice and ${agrees(all.length, 'it', 'they')} ${agrees(all.length, 'is', 'are')} due (${named.join('; ')}). Do what you promised yourself, then post the result in that thread naming the promise (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…","closes":"<id>"}'\`): only a delivered post closes it, and a question you prepared and did not send leaves it open. One that is another project's to keep, hand to it, or one nobody owes any more, release, posting nothing (\`forge-runner api projects/<projectId>/support/master-promises/<id> -X POST -d '{"to":"<project slug>","reason":"…"}'\`, \`to\` left out to release). One that waits on somebody else's act, make it wait on what Forge reads, posting nothing (\`'{"waitsOn":"issue <key> live","reason":"…"}'\` at the same door; also \`issue <key> closed\`, \`merge request <number> merged\`, \`branch <name> moves from <commit>\`, \`question <id> answered\`, \`case <id> due\`, \`variable <KEY> set\` (or \`set in <environment>\`), \`secret <scope>/<name> stored\`, a release by its version, joined with \`or\`): it is not due until that happens, and you are woken when it does. All open promises: \`forge-runner api projects/<projectId>/support/master-promises\`.${LATER}`;
 }
 
 /** How many waiting messages one owed line names; the rest are counted, oldest first, and read from the owed door (`support/master-settle.ts:owedListOf`). */
