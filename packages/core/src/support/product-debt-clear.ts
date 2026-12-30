@@ -11,10 +11,14 @@ import { and, asc, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { feedback } from '../db/schema-feedback.js';
 import { issues } from '../db/schema-issues.js';
-import { APPROVE_FEEDBACK, addresseeOfAct, heldStewardOf } from '../steward/index.js';
+import { addresseeOfAct, heldStewardOf } from '../steward/index.js';
 import { feedbackIssueIds } from './product-debt-read.js';
 
-const RETARGET = { permission: APPROVE_FEEDBACK, what: 'retarget', door: 'feedback retarget' };
+const RETARGET = {
+  permission: 'feedback.approve' as const,
+  what: 'retarget',
+  door: 'feedback retarget',
+};
 
 export async function retargetHolderOf(projectId: string): Promise<ProductDebtRetargetHolder> {
   const to = await addresseeOfAct(projectId, RETARGET, await heldStewardOf(projectId));

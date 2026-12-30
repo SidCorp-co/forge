@@ -1,6 +1,5 @@
 export { heldStewardOf } from './account.js';
 export {
-  APPROVE_FEEDBACK,
   APPROVE_RELEASE,
   addresseeOfAct,
   masterHolds,

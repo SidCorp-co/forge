@@ -12,7 +12,13 @@ vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation"
 // ISS-2336: the list a person opens from the status page. A long group shows its first page and reads
 // the next one from where core's `more` says it starts, never by counting what the page drew.
 
-const item = (n: number) => ({ id: `f${n}`, key: `FB-${n}`, title: `Feedback ${n}`, at: `2026-12-0${n}T00:00:00.000Z` });
+const item = (n: number) => ({
+  id: `f${n}`,
+  key: `FB-${n}`,
+  title: `Feedback ${n}`,
+  at: `2026-12-0${n}T00:00:00.000Z`,
+  clear: { by: "issue" as const, issues: [`ISS-${n}`], door: "" },
+});
 const empty = { count: 0, items: [], more: null };
 const first: ProductDebtList = {
   asOf: "2026-12-27T00:00:00.000Z",
