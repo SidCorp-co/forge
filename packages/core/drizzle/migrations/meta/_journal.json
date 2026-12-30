@@ -5762,6 +5762,13 @@
       "when": 1863302400000,
       "tag": "0926_the_release_and_steward_prompts_are_taught_from_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 914,
+      "version": "7",
+      "when": 1863388800000,
+      "tag": "0927_the_records_guide_names_the_options_and_evidence_a_decision_carries",
+      "breakpoints": true
     }
   ]
 }

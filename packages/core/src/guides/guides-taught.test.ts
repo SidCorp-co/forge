@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/guides/
 // @direct-test-of packages/core/src/knowledge/teaching-slugs.ts
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
+// @direct-test-of packages/core/drizzle/migrations/0927_the_records_guide_names_the_options_and_evidence_a_decision_carries.sql
 // ISS-2026 (REQ-140 BC-1): every guide is a teaching text, read a page at a time inside the session
 // budget, and what it states of the kernel is what the kernel holds.
 import { BOX_LIMITS, BOX_READ_VERBS } from '@forge/contracts/boxes';
@@ -9,6 +10,7 @@ import { WORK_STEPS } from '@forge/contracts/issue-vocabulary';
 import { MOCKUP_KIND_MIMES, MOCKUP_KINDS, MOCKUP_LIMITS } from '@forge/contracts/mockups';
 import { PLAIN_DECISION_RULE } from '@forge/contracts/plain-decision';
 import { REASON_TEXT_MAX } from '@forge/contracts/reason-text';
+import { DECISION_RECORD_FIELDS } from '@forge/contracts/record-events';
 import { RELEASE_CLIP_MAX_BYTES, RELEASE_CLIP_MAX_SECONDS } from '@forge/contracts/release-page';
 import { RELEASE_TAG_CODES } from '@forge/contracts/releases';
 import { BREAKDOWN_SLA_WORKING_DAYS } from '@forge/contracts/requirements';
@@ -179,7 +181,10 @@ const FACTS: Record<string, readonly string[]> = {
     `at most ${MOCKUP_LIMITS.captionChars} characters`,
     `at most ${MOCKUP_LIMITS.commentsPerMockup}`,
   ],
-  'records-and-comments': ['verdict', 'review'].map((k) => code(RECORD_DESTINATIONS.get(k) ?? '')),
+  'records-and-comments': [
+    ...['verdict', 'review'].map((k) => code(RECORD_DESTINATIONS.get(k) ?? '')),
+    `${list(DECISION_RECORD_FIELDS)} and nothing else`,
+  ],
   'release-tags': [list(RELEASE_TAG_CODES)],
   'requirement-lifecycle': [EVIDENCE],
   'runs-and-masters': [
