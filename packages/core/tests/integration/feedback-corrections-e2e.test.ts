@@ -5,9 +5,6 @@
  * not, a re-triage keeps nothing twice, and each is about the item, `FB-n`. Through the app's own
  * feedback doors against real Postgres.
  *
- * ISS-2096 c32 (FB-1802): an item the lessons pass filed (`lesson-process/<lesson>`) corrects nothing when it
- * is declined or triaged: its words are a lesson already held, so it neither repeats one nor starts one.
- *
  * @direct-test-of packages/core/src/feedback/correction.ts
  * @direct-test-of packages/core/src/feedback/triage.ts
  * @direct-test-of packages/core/src/feedback/service.ts

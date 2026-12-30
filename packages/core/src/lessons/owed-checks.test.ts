@@ -1,6 +1,7 @@
 // ISS-2096 E7 (c22 to c24): a finding is the judging step working; a step's own errors count, once each.
 // @direct-test-of packages/core/src/lessons/owed-checks.ts
 
+import { randomUUID } from 'node:crypto';
 import type { CorrectionSource } from '@forge/contracts/lessons';
 import { describe, expect, it } from 'vitest';
 import { type OwedRow, owedOf } from './owed-checks.js';
@@ -9,14 +10,13 @@ const approvedAt = new Date('2026-12-01T00:00:00Z');
 const before = new Date('2026-11-20T00:00:00Z');
 const after = new Date('2026-12-20T00:00:00Z');
 
-let said = 0;
 const row = (
   source: CorrectionSource,
   reason: string,
   saidAt = before,
   stepReadAt: Date | null = null,
 ): OwedRow => ({
-  correctionId: `correction-${(said += 1)}`,
+  correctionId: randomUUID(),
   stepReadAt,
   id: 'lesson-1',
   number: 63,
@@ -94,8 +94,16 @@ describe('a lesson owes a Forge step item only for a step that erred', () => {
       row('self_audit', 'The gate ran last (3).', after, at),
     ];
     expect(owedOf(three(read)).owed).toEqual([]);
-    const newer = [...three(read), row('room', 'The gate ran last again.', new Date('2026-12-22'), read)];
+    const newer = [
+      ...three(read),
+      row('room', 'The gate ran last again.', new Date('2026-12-22'), read),
+    ];
     expect(owedOf(newer).owed).toMatchObject([{ number: 63, repeats: 2 }]);
-    expect(owedOf(newer).owed[0]?.corrections.map((c) => c.repeat)).toEqual([false, false, true, true]);
+    expect(owedOf(newer).owed[0]?.corrections.map((c) => c.repeat)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 });

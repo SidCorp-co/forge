@@ -44,7 +44,6 @@ import { stewardAccountOf } from './account.js';
 import { cardChoices } from './lessons-anchor.js';
 import { fileChecks } from './lessons-checks.js';
 import { ABOUT_WORDS, type Classifier, modelClassifier } from './lessons-classify.js';
-import { modelStepReader, REPLACED_DRAFT_WORDS, type StepReader } from './lessons-step.js';
 import {
   type Anchorer,
   CARD_CHOICES,
@@ -75,6 +74,7 @@ import {
   type SettleTally,
   settleLessons,
 } from './lessons-review.js';
+import { modelStepReader, REPLACED_DRAFT_WORDS, type StepReader } from './lessons-step.js';
 import { stewardStanceOf } from './policy.js';
 
 /** The longest rejection reason the grouping asks for; the store takes up to `REASON_SENTENCE_MAX`. */
@@ -327,9 +327,7 @@ export interface LessonsPassTally extends SettleTally, LifecycleTally {
   /** Lessons owed a check whose record does not say what they are about, and the steward gave none. */
   unclassified: number;
   findings: number;
-  /** Process lessons read and kept as knowledge: their corrections name no Forge step still to change. */
   knowledge: number;
-  /** Process lessons owed a reading the steward gave none for; read again next pass. */
   unread: number;
   /** Consolidation items opened for piles past their cap (one per pile; a standing one is not reopened). */
   consolidations: number;

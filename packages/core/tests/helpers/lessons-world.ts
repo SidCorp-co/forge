@@ -51,7 +51,6 @@ export async function correction(
       areaId: over.areaId ?? null,
       reason,
       by: { userId: w.ownerId, agency: 'human' },
-      // a chat or room correction carries the score its detector gave it, and only those do
       ...(over.source === 'chat' || over.source === 'room' ? { score: 0.9 } : {}),
       ...(over.at ? { at: over.at } : {}),
     }),
@@ -79,7 +78,6 @@ export async function pass(answer: {
   settle?: Answer<Doc, Doc>;
   /** What the steward says a lesson owed a check is about, where its record does not say. */
   classify?: Answer<Doc, Doc>;
-  /** What the steward reads in an owed process lesson's corrections: its errors and the Forge step they name. */
   step?: Answer<Doc, Doc>;
   /** The lifecycle steps' answers (ISS-1251): an anchor owed, a re-check, a fold, and a replay. */
   anchor?: Answer<Doc, Doc>;

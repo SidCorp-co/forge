@@ -1,6 +1,4 @@
-// ISS-2096 c30, c31, c33 (FB-1722, FB-1802, L-448): the steward's reading, the grouping and the triage
-// routing page state one rule: a lesson is knowledge, only one naming a Forge step still needing a
-// change is filed and then routed as work, and a draft turned down for its newer version alone is no error.
+// ISS-2096 c30, c31, c33 (FB-1722, FB-1802, L-448): the reading, the grouping and the triage page state one rule.
 // @direct-test-of packages/core/src/steward/lessons-step.ts
 // @direct-test-of packages/core/drizzle/migrations/0915_a_lesson_reaches_forge_only_for_a_step_and_a_lesson_born_item_corrects_nothing.sql
 
@@ -15,8 +13,18 @@ const owed = {
   number: 58,
   sentence: 'Before sending a conclusion, re-read the item it is about.',
   corrections: [
-    { id: 'c-1', source: 'suggestion_rejected' as const, reason: 'Wrong route and a Beta key.', repeat: false },
-    { id: 'c-2', source: 'suggestion_rejected' as const, reason: 'Replaced by version a353dc5a.', repeat: false },
+    {
+      id: 'c-1',
+      source: 'suggestion_rejected' as const,
+      reason: 'Wrong route and a Beta key.',
+      repeat: false,
+    },
+    {
+      id: 'c-2',
+      source: 'suggestion_rejected' as const,
+      reason: 'Replaced by version a353dc5a.',
+      repeat: false,
+    },
   ],
   reasons: ['Wrong route and a Beta key.', 'Replaced by version a353dc5a.'],
   repeats: 0,

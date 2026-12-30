@@ -1,6 +1,4 @@
-// Migration 0915 (ISS-2096 c31, c32, c33): a lesson gains `step_read_at`; a decline or triage of an item the
-// lessons pass filed, kept before, is set aside so it counts toward no lesson, and every other correction
-// stays; the triage routing page teaches what such an item is.
+// Migration 0915 (ISS-2096 c32): lesson-born items' kept corrections are set aside; the rest stay.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

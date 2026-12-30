@@ -6,9 +6,7 @@
  *   (whose original already said it) correct nothing;
  * - declined with a reason, the triager says what the report itself got wrong
  *   (`feedback_declined`), which is how an agent that files a non-issue learns not to.
- * An item whose reporter's words were deleted is kept as no correction: there is nothing left to say.
- * Neither is an item the lessons pass filed (ISS-2096 c32): its words are a lesson already held, so its
- * decline or triage would repeat that lesson, or start one, from the pass's own filing.
+ * An item whose reporter's words were deleted, or one the lessons pass filed (a lesson held), corrects nothing.
  */
 
 import { feedbackKey } from '@forge/contracts/feedback';

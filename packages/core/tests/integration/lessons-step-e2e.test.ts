@@ -1,6 +1,5 @@
-// ISS-2096 c23, c30, c31 (FB-1722, FB-1802, L-448): a lesson is knowledge; the pass files "A Forge step
-// keeps being corrected" only for corrections naming a Forge step that still needs changing, once, and a
-// draft turned down only for its newer version counts as no error. Real Postgres (`../helpers/lessons-world.ts`).
+// ISS-2096 c23, c30, c31 (FB-1722, FB-1802, L-448): only a named Forge step is filed, once; a replaced
+// draft is no error. The step judge is the test's own answer, as the model would give it.
 //
 // @direct-test-of packages/core/src/steward/lessons-checks.ts
 // @direct-test-of packages/core/src/steward/lessons-step.ts
@@ -34,7 +33,6 @@ const forgeHome = async () => {
   return home;
 };
 
-/** A lesson of its own project, drafted from `said` and approved in one pass whose step judge answers nothing. */
 async function approvedIn(project: string, sentence: string, said: Said[]) {
   const ids: string[] = [];
   for (const [source, reason] of said) ids.push(await correction(reason, { project, source }));
@@ -51,7 +49,6 @@ const routedOf = async (lessonId: string) =>
     SELECT f.title, f.body, f.where_seen FROM feedback f JOIN lessons l ON l.routed_feedback_id = f.id
      WHERE l.id = ${lessonId}`);
 
-/** The steward's reading, as the model would give it: every correction an error unless `notErrors` names it. */
 const reading =
   (step: string | null, asked: number[] = [], notErrors: string[] = []) =>
   (owed: Doc): Reading => {
@@ -60,35 +57,73 @@ const reading =
     return {
       errors: counted.filter((id) => !notErrors.includes(id)),
       step,
-      reason: step ? 'The corrections name a Forge step at fault.' : "They correct an agent's own judgement.",
+      reason: step
+        ? 'The corrections name a Forge step at fault.'
+        : "They correct an agent's own judgement.",
     };
   };
 
-describe("a lesson is knowledge: only a Forge step that still needs changing is filed (c31, L-448)", () => {
+describe('a lesson is knowledge: only a Forge step that still needs changing is filed (c31, L-448)', () => {
   it('files nothing for the lessons behind FB-1728, FB-1779 and FB-1786, and reads each once', async () => {
     await forgeHome();
     const { id: project } = await ownProject();
     const lessons = [
-      await approvedIn(project, 'Run the comment-budget check and lint on edited files before the full batch gate.', [
-        ['self_audit', "A master's audit of its own output failed: one_gate (the budget checker ran last, after a full gate)."],
-        ['self_audit', "A master's audit of its own output failed: one_gate (the gate went red on my own comment trims)."],
-        ['self_audit', "A master's audit of its own output failed: one_gate (the batch gate ran three times)."],
-      ]),
-      await approvedIn(project, 'Before recording a verdict, verify every reported count and observation time.', [
-        ['self_audit', "A steward's audit of its own output failed: state_true (ten conversations counted where the evidence lists eleven)."],
-        ['self_audit', "A steward's audit of its own output failed: claims_checked (a red case credited to the wrong rule)."],
-        ['self_audit', "A steward's audit of its own output failed: state_true (the observation time was read off the wrong run)."],
-      ]),
+      await approvedIn(
+        project,
+        'Run the comment-budget check and lint on edited files before the full batch gate.',
+        [
+          [
+            'self_audit',
+            "A master's audit of its own output failed: one_gate (the budget checker ran last, after a full gate).",
+          ],
+          [
+            'self_audit',
+            "A master's audit of its own output failed: one_gate (the gate went red on my own comment trims).",
+          ],
+          [
+            'self_audit',
+            "A master's audit of its own output failed: one_gate (the batch gate ran three times).",
+          ],
+        ],
+      ),
+      await approvedIn(
+        project,
+        'Before recording a verdict, verify every reported count and observation time.',
+        [
+          [
+            'self_audit',
+            "A steward's audit of its own output failed: state_true (ten conversations counted where the evidence lists eleven).",
+          ],
+          [
+            'self_audit',
+            "A steward's audit of its own output failed: claims_checked (a red case credited to the wrong rule).",
+          ],
+          [
+            'self_audit',
+            "A steward's audit of its own output failed: state_true (the observation time was read off the wrong run).",
+          ],
+        ],
+      ),
       await approvedIn(project, 'Before starting work on a request, acknowledge receiving it.', [
-        ['chat', 'The assistant should have reported when it received the request to fix the table title.'],
-        ['self_audit', "A steward's audit of its own output failed: read_first (FB-118 was re-read only after code reading)."],
-        ['self_audit', "A steward's audit of its own output failed: read_before_write (the second send went out without a fresh read)."],
+        [
+          'chat',
+          'The assistant should have reported when it received the request to fix the table title.',
+        ],
+        [
+          'self_audit',
+          "A steward's audit of its own output failed: read_first (FB-118 was re-read only after code reading).",
+        ],
+        [
+          'self_audit',
+          "A steward's audit of its own output failed: read_before_write (the second send went out without a fresh read).",
+        ],
       ]),
     ];
     const asked: number[] = [];
     const tally = await pass({ project, step: reading(null, asked) });
     expect(tally).toMatchObject({ checks: 0, knowledge: 3 });
-    for (const l of lessons) expect(await routedOf(l.id), `L-${l.number} files nothing`).toEqual([]);
+    for (const l of lessons)
+      expect(await routedOf(l.id), `L-${l.number} files nothing`).toEqual([]);
     expect(asked.sort()).toEqual(lessons.map((l) => l.number).sort());
     const again = await pass({ project, step: reading(null, asked) });
     expect(again).toMatchObject({ checks: 0, knowledge: 0 });
@@ -100,15 +135,26 @@ describe("a lesson is knowledge: only a Forge step that still needs changing is 
     const { id: project } = await ownProject();
     const step = 'The feedback triage revise card gives no type for diagnosis.recording.';
     const l = await approvedIn(project, 'Read the revise card before sending a triage revise.', [
-      ['self_audit', 'The revise card does not give the type of diagnosis.recording; it was learned from refusals.'],
+      [
+        'self_audit',
+        'The revise card does not give the type of diagnosis.recording; it was learned from refusals.',
+      ],
       ['room', 'The triage revise was refused three times for a field its card never names.'],
-      ['suggestion_rejected', 'The revise body guessed diagnosis.recording as text; the card says nothing.'],
+      [
+        'suggestion_rejected',
+        'The revise body guessed diagnosis.recording as text; the card says nothing.',
+      ],
       ['verdict_failed', 'Padding is 41px where the mockup says 20px.'],
     ]);
     const asked: number[] = [];
-    expect(await pass({ project, step: reading(step, asked) })).toMatchObject({ checks: 1, findings: 1 });
+    expect(await pass({ project, step: reading(step, asked) })).toMatchObject({
+      checks: 1,
+      findings: 1,
+    });
     const [routed] = await routedOf(l.id);
-    expect(routed?.title).toBe('A Forge step keeps being corrected: Read the revise card before sending a triage revise.');
+    expect(routed?.title).toBe(
+      'A Forge step keeps being corrected: Read the revise card before sending a triage revise.',
+    );
     expect(routed?.where_seen).toBe(step);
     expect(routed?.body).toContain(step);
     expect(routed?.body, "the judge's finding is no correction of the step").not.toContain('41px');
@@ -127,7 +173,11 @@ describe("a lesson is knowledge: only a Forge step that still needs changing is 
     const asked: number[] = [];
     await pass({ project, step: reading(null, asked) });
     const repeat = await correction('The reply named no door again.', { project, source: 'room' });
-    await pass({ project, links: [{ correction: repeat, lesson: l.number }], step: reading(null, asked) });
+    await pass({
+      project,
+      links: [{ correction: repeat, lesson: l.number }],
+      step: reading(null, asked),
+    });
     expect(asked).toEqual([l.number, l.number]);
   });
 });
@@ -150,9 +200,16 @@ describe('a draft turned down only for its newer version is no error of the step
       'suggestion_rejected',
       'Replaced by version a353dc5a: this one records no live check; the new one adds the source check, its cause and attachments.',
     ];
-    const l = await approvedIn(project, 'Before sending a conclusion, re-read the item it is about.', [wrong, replaced, audit]);
+    const l = await approvedIn(
+      project,
+      'Before sending a conclusion, re-read the item it is about.',
+      [wrong, replaced, audit],
+    );
     const notErrors = [l.said[1] as string];
-    expect(await pass({ project, step: reading(step, [], notErrors) })).toMatchObject({ checks: 0, knowledge: 1 });
+    expect(await pass({ project, step: reading(step, [], notErrors) })).toMatchObject({
+      checks: 0,
+      knowledge: 1,
+    });
     expect(await routedOf(l.id)).toEqual([]);
   });
 
@@ -163,7 +220,11 @@ describe('a draft turned down only for its newer version is no error of the step
       'suggestion_rejected',
       'Replaced by version a353dc5a: this one routed the item to the wrong requirement.',
     ];
-    const l = await approvedIn(project, 'Before sending a triage, re-read the item it routes.', [wrong, named, audit]);
+    const l = await approvedIn(project, 'Before sending a triage, re-read the item it routes.', [
+      wrong,
+      named,
+      audit,
+    ]);
     expect(await pass({ project, step: reading(step) })).toMatchObject({ checks: 1 });
     expect(await routedOf(l.id)).toHaveLength(1);
   });

@@ -23,9 +23,7 @@ export interface ChecksTally {
   checks: number;
   unclassified: number;
   findings: number;
-  /** Process lessons read and kept as knowledge: their corrections name no Forge step still to change. */
   knowledge: number;
-  /** Process lessons the steward gave no reading for this pass; asked again next pass. */
   unread: number;
 }
 

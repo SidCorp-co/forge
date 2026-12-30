@@ -101,10 +101,6 @@ export const CHAT_CORRECTION_THRESHOLD = 0.7;
 export const LESSON_PROPOSE_MIN = 2;
 /** Linked corrections that make a lesson a check (BC-6). */
 export const LESSON_CHECK_AFTER = 3;
-/**
- * The signal key of the Forge feedback the lessons pass files for a lesson naming a Forge step
- * (`steward/lessons-checks.ts`): declining or triaging that item corrects nothing (ISS-2096 c32).
- */
 export const LESSON_ROUTED_SIGNAL_PREFIX = "lesson-process/";
 export const lessonRoutedSignal = (lessonId: string): string =>
 	`${LESSON_ROUTED_SIGNAL_PREFIX}${lessonId}`;
