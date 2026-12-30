@@ -33,9 +33,9 @@ import {
   type UnmetInput,
 } from './close-in-scope.js';
 import { awaitingReleaseNoCriteriaFault } from './close-live-unmet.js';
-import { dropStrandFault } from './drop-strand-guard.js';
 import { designDeliveredGuard, readDesignDelivery } from './design-delivered-guard.js';
 import { designCheckOf } from './design-record.js';
+import { dropStrandFault } from './drop-strand-guard.js';
 import { type DropUndo, dropUndoVerdict } from './drop-undo.js';
 import {
   asksFailReturn,

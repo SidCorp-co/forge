@@ -36,6 +36,7 @@ import {
 } from '../helpers/factories.js';
 import { underStrict } from '../helpers/project-controls.js';
 import { resetScript, script } from '../helpers/scripted-chat.js';
+import { carriedElsewhere } from '../helpers/second-carrier.js';
 
 vi.mock('../../src/integrations/llm/chat.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/integrations/llm/chat.js')>()),
@@ -70,14 +71,6 @@ async function readyDraft(seq: number) {
   await completeIssueReadyRecord(projectId, ownerId, issue.id, reqSeq);
   // the requirement it delivers: the item its decision is asked on (REQ-68 BC-4)
   return { ...issue, req: `REQ-${reqSeq}` };
-}
-
-/** A second live issue carrying the draft's requirement, so a drop of the draft strands nothing (FB-1291). */
-async function carriedElsewhere(issueId: string) {
-  await rows(sql`
-    INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, requirement_id)
-    SELECT gen_random_uuid(), project_id, iss_seq + 1000, 'another carrier', 'open', created_by_id, requirement_id
-      FROM issues WHERE id = ${issueId}`);
 }
 
 const decide = (key: string, recommended: string, serious = false) => ({
@@ -464,14 +457,10 @@ describe('a draft that leaves draft by another route takes its steward decision 
   });
 
   it('lets a draft be dropped by the transition route with its reason, the decision voided naming it', async () => {
-    const issue = await readyDraft(191);
+    const issue = await carriedElsewhere(await readyDraft(191));
     const q = await asked(issue);
-    await carriedElsewhere(issue.id);
-    const moved = await transition(issue.id, {
-      toStatus: 'dropped',
-      reason: 'Covered by ISS-618.',
-    });
-    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const res = await transition(issue.id, { toStatus: 'dropped', reason: 'Covered by ISS-618.' });
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
     const [row] = await rows<{ status: string; void_reason: string | null }>(sql`
       SELECT status, void_reason FROM agent_questions WHERE id = ${q.id}`);
     expect(row?.status).toBe('void');
@@ -480,9 +469,8 @@ describe('a draft that leaves draft by another route takes its steward decision 
   });
 
   it('leaves a question that is not the steward decision open, and a drop still meets it', async () => {
-    const issue = await readyDraft(192);
+    const issue = await carriedElsewhere(await readyDraft(192));
     await asked(issue);
-    await carriedElsewhere(issue.id);
     const theirs = ok(
       await say('owner', 'POST', '/api/questions', {
         issueId: issue.id,
