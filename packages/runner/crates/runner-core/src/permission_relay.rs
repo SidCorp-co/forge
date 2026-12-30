@@ -39,6 +39,10 @@ pub const DENY: &str = "deny";
 /// The longest a prompt's input is shown to the person deciding, in characters.
 const INPUT_CHARS: usize = 1500;
 
+/// The longest question core takes in its plain words (`PLAIN_DECISION_MAX`, contracts'
+/// `plain-decision.ts`): a longer one is refused and nobody is asked (FB-1825).
+pub const PLAIN_CHARS: usize = 1000;
+
 /// One prompt as the hook received it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Prompt {
@@ -49,6 +53,8 @@ pub struct Prompt {
     pub asked: Asked,
     /// The tool's whole input, pretty-printed and clipped, for the person deciding.
     pub input: String,
+    /// How long the whole command is (the input where it names none), in characters, unclipped.
+    pub whole_chars: usize,
 }
 
 /// Read a `PermissionRequest` payload: `session_id, prompt_id, tool_name, tool_input, ...`
@@ -74,8 +80,27 @@ pub fn prompt_in(payload: &[u8]) -> Prompt {
         session_id: text("session_id"),
         prompt_id: text("prompt_id"),
         asked,
+        whole_chars: v
+            .pointer("/tool_input/command")
+            .and_then(serde_json::Value::as_str)
+            .map_or_else(|| input.chars().count(), |c| c.chars().count()),
         input: clip_chars(&input, INPUT_CHARS),
     }
+}
+
+/// What core is asked in plain words: the question and as much of the call's input as fits in
+/// [`PLAIN_CHARS`], its start kept and its whole length said where it was cut (FB-1825).
+pub fn plain_text(session: &str, p: &Prompt) -> String {
+    let head = format!("{}\n\nThe call's input:\n", question_text(session, p));
+    let note = format!("… (cut: the whole command is {} characters)", p.whole_chars);
+    let room = PLAIN_CHARS.saturating_sub(head.chars().count());
+    let input = if p.input.chars().count() <= room && !p.input.ends_with('…') {
+        p.input.clone()
+    } else {
+        let keep = room.saturating_sub(note.chars().count());
+        format!("{}{note}", p.input.chars().take(keep).collect::<String>())
+    };
+    format!("{head}{input}")
 }
 
 fn clip_chars(s: &str, max: usize) -> String {
@@ -357,6 +382,32 @@ mod tests {
         "tool_input":{"command":"rm -rf $D/nodes","description":"clean"},"permission_suggestions":[]}"#;
 
     #[test]
+    fn a_long_command_is_asked_cut_to_what_core_takes_keeping_its_start_and_length() {
+        for n in [700, 1000, 6000] {
+            let command = format!("python3 -c '{}'", "x".repeat(n));
+            let payload = serde_json::json!({
+                "session_id": "s-1", "prompt_id": "p-9", "tool_name": "Bash",
+                "tool_input": { "command": command },
+            });
+            let p = prompt_in(payload.to_string().as_bytes());
+            let plain = plain_text("forge-master-epod", &p);
+            assert!(
+                plain.chars().count() <= PLAIN_CHARS,
+                "{n}: {} chars",
+                plain.chars().count()
+            );
+            let q = question_text("forge-master-epod", &p);
+            assert!(q.contains("`python3 -c 'xxx"), "{q}");
+            let whole = command.chars().count();
+            assert!(
+                plain.ends_with(&format!("… (cut: the whole command is {whole} characters)")),
+                "{plain}"
+            );
+            assert!(plain.starts_with(&q), "{plain}");
+        }
+    }
+
+    #[test]
     fn a_prompt_is_read_with_its_session_prompt_and_input() {
         let p = prompt_in(RM);
         assert_eq!(p.session_id.as_deref(), Some("s-1"));
@@ -371,6 +422,10 @@ mod tests {
         assert_eq!(
             options(&p)[0]["fingerprint"],
             "permission-prompt:s-1:p-9:Bash:rm -rf $D/nodes"
+        );
+        assert_eq!(
+            plain_text("forge-master-x", &p),
+            format!("{q}\n\nThe call's input:\n{}", p.input)
         );
         let o = origin("forge-master-x", &p);
         assert_eq!(o["session"], "forge-master-x");

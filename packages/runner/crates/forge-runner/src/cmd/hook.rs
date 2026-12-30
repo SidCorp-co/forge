@@ -179,6 +179,8 @@ pub async fn run(ctx: Ctx, args: Args) {
     }
     if args.relay && args.event == Event::PermissionRequested.wire() {
         println!("{}", relay::run(&ctx, &payload).await);
+        // settled however it ended: the box stops reading the asker as stopped on it (FB-1825)
+        report_to_box(Event::PermissionSettled.wire(), &named_in(&payload)).await;
         return;
     }
     let token = session_tokens::token_from_env().ok();
@@ -230,6 +232,11 @@ pub async fn run(ctx: Ctx, args: Args) {
     if !report {
         return;
     }
+    report_to_box(&args.event, &names).await;
+}
+
+/// Tell this box's daemon what the session did, under its capability or as an adopted pane.
+async fn report_to_box(event: &str, names: &control::HookNames) {
     let Ok(cfg_path) = Config::path() else {
         return;
     };
@@ -237,11 +244,11 @@ pub async fn run(ctx: Ctx, args: Args) {
     if !sock.exists() {
         return;
     }
-    let Some(token) = token else {
-        report_adopted(&sock, &args.event, &names).await;
+    let Some(token) = session_tokens::token_from_env().ok() else {
+        report_adopted(&sock, event, names).await;
         return;
     };
-    let _ = control::request_agent_event(&sock, &token, &args.event, &names).await;
+    let _ = control::request_agent_event(&sock, &token, event, names).await;
 }
 
 /// A refusal goes to stderr, which the session keeps out of its turn; the hook still exits 0.

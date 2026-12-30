@@ -134,7 +134,7 @@ pub async fn relay(
     let id = uuid::Uuid::new_v4().to_string();
     let waiter = permission_relay::waiter(p, &id);
     let prompt = permission_relay::question_text(session, p);
-    let plain = format!("{prompt}\n\nThe call's input:\n{}", p.input);
+    let plain = permission_relay::plain_text(session, p);
     let ask = Ask {
         id: &id,
         project_id,

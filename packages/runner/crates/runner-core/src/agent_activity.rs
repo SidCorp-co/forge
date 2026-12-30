@@ -40,6 +40,10 @@ pub enum Event {
     SubagentStopped,
     TeammateWentIdle,
     Compacted,
+    /// A question a person was asked through the box's relay is settled: allowed, denied, run out
+    /// or never asked (FB-1825). Sent by the relay hook, never registered with Claude Code, whose
+    /// own waiting mark stays until the session's next prompt.
+    PermissionSettled,
 }
 
 impl Event {
@@ -53,6 +57,7 @@ impl Event {
             "SubagentStop" => Self::SubagentStopped,
             "TeammateIdle" => Self::TeammateWentIdle,
             "PostCompact" => Self::Compacted,
+            "ForgePermissionSettled" => Self::PermissionSettled,
             _ => return None,
         })
     }
@@ -67,10 +72,12 @@ impl Event {
             Self::SubagentStopped => "SubagentStop",
             Self::TeammateWentIdle => "TeammateIdle",
             Self::Compacted => "PostCompact",
+            Self::PermissionSettled => "ForgePermissionSettled",
         }
     }
 
-    /// Every event this daemon registers, in the order it registers them.
+    /// Every event this daemon registers with Claude Code, in the order it registers them; the
+    /// relay's own [`Event::PermissionSettled`] is none of them.
     pub const ALL: [Event; 8] = [
         Event::PromptSubmitted,
         Event::Stopped,
@@ -143,7 +150,9 @@ pub struct Activity {
     /// thing here a reader can age while a turn runs, since nothing this
     /// daemon registers fires between a turn's start and its end (ISS-1244).
     pub transcript: Option<String>,
-    awaiting_permission: bool,
+    /// Who stopped on a question a person owes, each until its relay settles it: the lead (`""`)
+    /// or a child by its agent id. A new prompt, a turn's end or a compaction clears them all.
+    awaiting_permission: std::collections::BTreeSet<String>,
     /// That the lead's last boundary this daemon saw ENDED its turn. Children
     /// this daemon holds without having seen that are still `Working`: after a
     /// restart the lead may be mid-turn behind them.
@@ -210,7 +219,7 @@ impl Activity {
     /// over its own running builder. Bounded as ISS-858 bounds it: an agent
     /// started [`BACKGROUND_END_CEILING_MS`] or longer ago no longer counts.
     pub fn doing_at(&self, now: i64) -> Doing {
-        if self.awaiting_permission {
+        if !self.awaiting_permission.is_empty() {
             return Doing::AwaitingPermission;
         }
         if self.turn_started_at.is_some() {
@@ -249,7 +258,8 @@ fn began_unprompted(a: &Activity, r: Report<'_>) -> bool {
         Event::PromptSubmitted
         | Event::SubagentStopped
         | Event::TeammateWentIdle
-        | Event::Compacted => false,
+        | Event::Compacted
+        | Event::PermissionSettled => false,
     }
 }
 
@@ -290,7 +300,7 @@ impl Activities {
             background: std::collections::BTreeMap::new(),
             conversation: None,
             transcript: None,
-            awaiting_permission: false,
+            awaiting_permission: std::collections::BTreeSet::new(),
             lead_ended: false,
             sequence: 0,
             turn_ended_failed: false,
@@ -304,7 +314,7 @@ impl Activities {
                 a.turn_started_at = None;
                 a.children.clear();
                 a.background.clear();
-                a.awaiting_permission = false;
+                a.awaiting_permission.clear();
                 a.lead_ended = false;
                 // The old conversation's file ages nothing about this one.
                 a.transcript = None;
@@ -339,16 +349,22 @@ impl Activities {
         match event {
             Event::PromptSubmitted => {
                 a.turn_started_at = Some(at);
-                a.awaiting_permission = false;
+                a.awaiting_permission.clear();
                 a.lead_ended = false;
                 a.prompts += 1;
                 a.turns += 1;
                 a.turn_began_at = Some(at);
             }
-            Event::PermissionRequested => a.awaiting_permission = true,
+            Event::PermissionRequested => {
+                a.awaiting_permission
+                    .insert(r.subject.unwrap_or_default().to_string());
+            }
+            Event::PermissionSettled => {
+                a.awaiting_permission.remove(r.subject.unwrap_or_default());
+            }
             Event::Stopped | Event::StoppedFailed | Event::Compacted => {
                 a.turn_started_at = None;
-                a.awaiting_permission = false;
+                a.awaiting_permission.clear();
                 a.turn_ended_failed = event == Event::StoppedFailed;
                 // A compaction ends nothing, so it leaves the lead where it stood.
                 if event != Event::Compacted {
@@ -564,5 +580,43 @@ mod tests {
         assert_eq!(working.doing_at(T0 + 3_500), Doing::Working);
         let asked = lead(&a, Event::PermissionRequested, T0 + 4_000);
         assert_eq!(asked.doing_at(T0 + 4_500), Doing::AwaitingPermission);
+    }
+
+    /// FB-1825: a relayed question once settled no longer reads as one, the lead's or a
+    /// background child's, with no next turn; one still unanswered goes on reading asked.
+    #[test]
+    fn a_settled_relayed_question_stops_reading_as_waiting_and_an_open_one_does_not() {
+        const T0: i64 = 1_793_498_400_000;
+        let a = Activities::new();
+        lead(&a, Event::PromptSubmitted, T0);
+        child(&a, Event::SubagentStarted, T0 + 100);
+        lead(&a, Event::Stopped, T0 + 1_000);
+        let other = |event, at| {
+            a.record(
+                "s",
+                Report {
+                    event,
+                    at,
+                    subject: Some("agent-2"),
+                    conversation: Some("c"),
+                    transcript: None,
+                },
+            )
+        };
+        let asked = child(&a, Event::PermissionRequested, T0 + 2_000);
+        assert_eq!(asked.doing_at(T0 + 2_500), Doing::AwaitingPermission);
+        other(Event::PermissionRequested, T0 + 2_600);
+        let one_left = child(&a, Event::PermissionSettled, T0 + 3_000);
+        assert_eq!(one_left.doing_at(T0 + 3_500), Doing::AwaitingPermission);
+        let settled = other(Event::PermissionSettled, T0 + 4_000);
+        assert_eq!(settled.doing_at(T0 + 4_500), Doing::AwaitingChildren);
+        assert_eq!(settled.turns, 1, "a settle begins no turn");
+        let ended = child(&a, Event::SubagentStopped, T0 + 5_000);
+        assert_eq!(ended.doing_at(T0 + 5_500), Doing::Idle);
+        assert!(!Event::ALL.contains(&Event::PermissionSettled));
+        assert_eq!(
+            Event::from_wire("ForgePermissionSettled"),
+            Some(Event::PermissionSettled)
+        );
     }
 }
