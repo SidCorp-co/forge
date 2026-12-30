@@ -36,8 +36,12 @@ describe('an owner records a decision on an issue unprompted', () => {
       options: ['REQ-26 first', 'REQ-27 first'],
       evidence: ['leads.ts:feed reads REQ-26', 'FB-12'],
     };
-    expect(commentCreateSchema.safeParse({ intent: 'decision', decision: fields }).success).toBe(true);
-    expect(createEntityCommentRequestSchema.safeParse({ intent: 'decision', decision: fields }).success).toBe(true);
+    expect(commentCreateSchema.safeParse({ intent: 'decision', decision: fields }).success).toBe(
+      true,
+    );
+    expect(
+      createEntityCommentRequestSchema.safeParse({ intent: 'decision', decision: fields }).success,
+    ).toBe(true);
     for (const body of [decisionBody(fields), entityDecisionBody(fields)]) {
       expect(body).toContain('REQ-26 first; REQ-27 first');
       expect(body).toContain('**Evidence:** leads.ts:feed reads REQ-26; FB-12');
