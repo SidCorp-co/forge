@@ -1,1 +1,1 @@
-**An uploaded HTML page comes back byte for byte.** Core reads every stored file from its file store as opaque bytes no hop may transform, so the edge in front of the store no longer hides email addresses or adds scripts.
+**An uploaded HTML page comes back byte for byte.** Core reads each stored file from its store as opaque bytes no hop may transform, so the edge in front of the store no longer hides email addresses or adds scripts.
