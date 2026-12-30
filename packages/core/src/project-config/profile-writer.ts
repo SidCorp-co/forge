@@ -1,6 +1,4 @@
-// Who writes a testing profile (ISS-2321 c14, FB-1726): project.admin, or outside strict the
-// project's master where the profile and every credential it newly names are of a tier its policy
-// opens for configuring. Anything past that is refused naming who makes the same call.
+// ISS-2321 c14: project.admin, or outside strict the master where every tier it touches opens configuring.
 
 import { loadProjectAccess } from '../lib/authz.js';
 import { RefusalError } from '../lib/refusal.js';
@@ -11,10 +9,8 @@ import { adminsSaid } from './secret-merger.js';
 import { credentialRefs, readTestingProfile } from './service.js';
 import { profileSignInTier, secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
 
-/** The check the parsed document still owes: each credential the master newly names. */
 export type ProfileGuard = (profile: TestingProfile) => Promise<void>;
 
-/** Null for a holder of project.admin; for the master, the guard its parsed document passes. */
 export async function requireProfileWriter(input: {
   projectId: string;
   profileId: string;

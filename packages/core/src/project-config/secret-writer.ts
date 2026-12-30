@@ -1,7 +1,4 @@
-// Who writes a project secret's whole value (ISS-2321 c7, c14; ISS-2095 c9, c63): project.admin, an
-// agent among them only where the secret's sign-in tier opens configuring; or outside strict the
-// project's master storing a NEW testing secret whose environments that tier opens. A stored value
-// stays an admin's to change: the master sets only its sign-in fields (`secret-merger.ts`).
+// ISS-2321 c14, ISS-2095 c9, c63: the master stores only a NEW testing secret; a stored value stays an admin's.
 
 import { secretRefOf } from '@forge/contracts/project-config';
 import { loadProjectAccess } from '../lib/authz.js';

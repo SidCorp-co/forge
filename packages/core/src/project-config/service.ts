@@ -355,7 +355,6 @@ export async function writeTestingProfile(input: {
   userId: string;
   baseRevision: number | null;
   raw: unknown;
-  /** The master's own check of what the document names (`profile-writer.ts`), thrown by name. */
   guard?: ((profile: TestingProfile) => Promise<void>) | null;
 }): Promise<WriteOutcome<TestingProfile>> {
   const { projectId, profileId, userId, baseRevision, raw } = input;
