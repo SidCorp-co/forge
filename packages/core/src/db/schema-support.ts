@@ -109,6 +109,18 @@ export const supportActions = pgTable(
   (t) => ({
     roomCreatedIdx: index('support_actions_room_created_idx').on(t.roomId, t.createdAt),
     projectCreatedIdx: index('support_actions_project_created_idx').on(t.projectId, t.createdAt),
+    // a thread's lines, a room's bot accounts and a master post by its message id (ISS-2304 r22, 0919)
+    roomThreadCreatedIdx: index('support_actions_room_thread_created_idx').on(
+      t.roomId,
+      t.thread,
+      t.createdAt,
+    ),
+    botKeyIdx: index('support_actions_bot_key_idx')
+      .on(t.roomId, t.actorKey)
+      .where(sql`kind = 'message_in' AND (input->>'bot') = 'true'`),
+    postExternalIdx: index('support_actions_post_external_idx')
+      .on(t.roomId, t.externalId)
+      .where(sql`tool = 'master_post'`),
     // the owed read's rows by the tool that wrote them, and its member lines by age (ISS-2304, 0877)
     toolCreatedIdx: index('support_actions_tool_created_idx')
       .on(t.tool, t.createdAt)
