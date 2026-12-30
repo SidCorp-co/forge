@@ -1,0 +1,1 @@
+**An agent's host root request now says how its session opens.** The grant and a refused claim name the session doors; a host machine refuses it, naming server commands; its reason states one limit, taking role names and dates.
