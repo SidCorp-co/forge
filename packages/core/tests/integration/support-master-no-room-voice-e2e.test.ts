@@ -201,3 +201,35 @@ describe("a master's words in a room are refused unless they are a named report 
     expect(release.status, JSON.stringify(release.body)).toBe(201);
   });
 });
+
+describe('a need whose technical thread is in a room the master voices (FB-1743, FB-1789)', () => {
+  it('names technical-needs, the thread and room ready to send and master-secret-links, and the post it names takes the permission wording', async () => {
+    const [b] = await rows<{ id: string }>(
+      sql`SELECT id FROM integration_bindings WHERE connection_id = ${w.rcConnectionId}::uuid`,
+    );
+    const bindingPath = `/api/projects/${w.projectId}/bindings/${String(b?.id)}`;
+    const got = await api(w.owner, 'GET', bindingPath);
+    const document = got.body.document as { target: Record<string, unknown> };
+    const put = await api(w.owner, 'PUT', bindingPath, {
+      baseRevision: got.body.revision,
+      document: { ...document, target: { ...document.target, masterVoice: { projects: [slug] } } },
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const res = await need();
+    expect(refusalCodes(res.body as Record<string, unknown>)).toEqual(['SUPPORT_RELAY_CLOSED']);
+    const said = refusalOf(res)?.detail ?? '';
+    expect(said).toContain('`technical-needs` is closed there');
+    expect(said).not.toContain('master-tells');
+    expect(said).toContain(`rid: "${chat.rid}", thread: "${thread}"`);
+    expect(said).toContain(`/api/projects/${w.projectId}/support/master-secret-links`);
+    const before = linesOfMaster().length;
+    const posted = await postWords({
+      rid: chat.rid,
+      thread,
+      text: 'Em chờ anh cấp quyền đọc log production cho sự cố hôm nay ạ.',
+      matter: 'quyền đọc log production',
+    });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    expect(linesOfMaster().length).toBe(before + 1);
+  });
+});

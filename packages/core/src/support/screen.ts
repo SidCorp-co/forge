@@ -26,7 +26,7 @@ import { readersOf, teamOnlyRoom } from './grants.js';
 import { refusedDraftsSince, withHandoff } from './guard-teaching.js';
 import { interimPostRefusal } from './interim-post.js';
 import type { Outcome } from './outcome.js';
-import { permissionTalkRefusal } from './permission-talk.js';
+import { type Poster, permissionTalkRefusal } from './permission-talk.js';
 import { processWordRefusal } from './process-words.js';
 import { type Refusal, refusalOf } from './refusals.js';
 import { isCoreThread } from './rules.js';
@@ -99,6 +99,7 @@ export async function screenForThread(
   tool: string,
   sharedThread: string | null = null,
   earlier: readonly Refusal[] = [],
+  by: Poster = 'session',
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
   // Records are written lowest priority first (the reply screen, the guards, the internal codes), so
   // the last refused record of a draft is its first refusal (`tell-outcome.ts` reads the last one).
@@ -137,10 +138,12 @@ export async function screenForThread(
     );
   }
   const taken: Refusal[][] = [];
-  for (const guard of [processWordRefusal, interimPostRefusal, permissionTalkRefusal]) {
+  for (const guard of [processWordRefusal, interimPostRefusal]) {
     const out = await guard(room, conversationId, thread, text, tool);
     taken.push(out && !out.ok ? out.refusals : []);
   }
+  const permissionOut = await permissionTalkRefusal(room, conversationId, thread, text, tool, by);
+  taken.push(permissionOut && !permissionOut.ok ? permissionOut.refusals : []);
   const [process, interim, permission] = taken as [Refusal[], Refusal[], Refusal[]];
   const codeRefusals: Refusal[] = [];
   const found = internalCodesIn(text, await keyPrefixesFor(room.projectId), webBaseUrl());

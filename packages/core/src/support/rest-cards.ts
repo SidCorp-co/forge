@@ -47,11 +47,11 @@ export const SUPPORT_REST_CARDS = {
         when: 'a post in a thread of a room you voice puts a question to a person',
         do: `name it in \`ask\` (\`person\`, \`subject\`, \`statement\`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s \`ask\` is its id. For an open Forge question, name its id in \`asks\` too: your brief then lists it asked, not to put again. ${TREE_ASK_OTHER_MATTER}`,
         watch:
-          'a person who holds an outstanding ask on the subject, in this room or any other, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask and its time, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED, an `asks` naming another project’s question SUPPORT_ASKS_OTHER_PROJECT',
+          'your project’s outstanding ask to the person on the subject, or any in this room when you name no `node` or `opensPoint`, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED, an `asks` naming another project’s question SUPPORT_ASKS_OTHER_PROJECT',
       },
       {
         when: 'a post asks a person something (an approval, a choice), or you are about to ask them again',
-        do: 'name it in `matter`, a few words, as the example does: the thread, or the room for a post opening one, is told it once, and the draft check lists what it was told. A new version of it edits that post: `PATCH /api/projects/:id/support/master-posts/:messageId`',
+        do: 'name it in `matter`, a few words, as the example does: the thread, or the room for a post opening one, is told it once, and the draft check lists what it was told. A new version of it edits that post: `PATCH /api/projects/:id/support/master-posts/:messageId`. A need of the owner’s (a grant, an approval) in a technical room you voice is asked here too, with `ask` and `matter`: the permission wording is not refused there',
         watch:
           'a second post naming a told matter is refused SUPPORT_POST_MATTER_TOLD naming the earlier post; a post naming no `matter` is never checked, so a re-ask without it posts again (an approval was asked six times)',
       },
@@ -238,17 +238,21 @@ export const SUPPORT_REST_CARDS = {
   },
   'POST /api/projects/:id/support/technical-needs': {
     purpose:
-      'Hands the agent of its project’s technical thread a need the master holds (a grant, an approval, a finding, an ask); the agent puts it to the owner.',
+      'Closed where your master voices the technical room: post the need there with `master-posts` (`ask`, `matter`). Elsewhere it hands it to the thread’s agent.',
     situations: [
       {
-        when: 'a task the owner gave you needs a grant or an approval you do not hold',
+        when: 'your project’s technical thread is in a room your master voices',
+        do: 'this door answers SUPPORT_RELAY_CLOSED there: post the need in that thread with `master-posts { rid, thread, text, ask, matter }`, the question in `ask` and the subject in `matter`; the permission wording is not refused there; a missing key or token with `master-secret-links`',
+      },
+      {
+        when: 'a task the owner gave you needs a grant or an approval you do not hold, in a room no master voices',
         do: 'hand it here as facts: what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back to you; react to the asker’s message with support.react, and tell its thread once, when the answer is in',
         watch:
           'a room post saying you lack it is refused SUPPORT_PERMISSION_TALK; support.technical is a room session’s door, refused to you',
       },
       {
-        when: 'a room should hear a need of the owner’s',
-        do: 'hand its facts here, never to `master-posts`: the technical thread’s agent is the one voice and puts it to the owner in one post',
+        when: 'a room no master voices should hear a need of the owner’s',
+        do: 'hand its facts here, never to `master-posts` there: the technical thread’s agent is the one voice and puts it to the owner in one post',
         watch: 'words naming no `report` are refused SUPPORT_MASTER_POST_NOT_A_REPORT in any room',
       },
     ],

@@ -6,6 +6,7 @@
 // granted the feedback list", "please grant me access"). The screen reads the agent's own
 // first-person claim, so an answer explaining a user's own access to a screen still posts.
 
+import { masterVoiceOf } from './master-voice.js';
 import { no, type Outcome } from './outcome.js';
 import { TECHNICAL_DOOR } from './room-conduct.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -44,14 +45,17 @@ const MAY_SAY_NEED: ReadonlySet<string> = new Set(['ask_owner', 'technical']);
 /** Whether a post of `tool` is screened for permission talk: every post in a work thread is. */
 export const screensPermissionTalk = (tool: string): boolean => !MAY_SAY_NEED.has(tool);
 
+/** Who wrote the post: a room's own session, or a project's master answering at a session's door (a check). */
+export type Poster = 'session' | 'master';
+
 /**
  * The door a poster raises the need at, one its own credential is accepted at (ISS-1405): a project
- * master's post (`master-post.ts:TOOL`, its edit too) goes to its own twin of the technical door,
- * since the room session's `support.technical` refuses every credential but that session's
- * (FB-813: the two refusals sent a master back and forth); every other post is a room session's.
+ * master's post (`master-post.ts:TOOL`, its edit too) and a master's check answer (FB-1743) go to its
+ * own twin of the technical door, since the room session's `support.technical` refuses every
+ * credential but that session's (FB-813); every other post is a room session's.
  */
-export const needDoorOf = (tool: string): string =>
-  tool === 'master_post'
+export const needDoorOf = (tool: string, by: Poster = 'session'): string =>
+  tool === 'master_post' || by === 'master'
     ? 'POST /api/projects/:id/support/technical-needs { need, text } (:id your project)'
     : `${TECHNICAL_DOOR} { thread, need, text }`;
 
@@ -65,10 +69,13 @@ export async function permissionTalkRefusal(
   thread: string,
   text: string,
   tool: string,
+  by: Poster = 'session',
 ): Promise<Outcome<never> | null> {
   if (!screensPermissionTalk(tool)) return null;
   const quote = permissionTalkIn(text);
   if (!quote) return null;
+  // a master says its need in a room it voices itself: no room session stands there to hand it to (FB-1743)
+  if (by === 'master' && (await masterVoiceOf(room))) return null;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -83,6 +90,6 @@ export async function permissionTalkRefusal(
   return no(
     'SUPPORT_PERMISSION_TALK',
     '/text',
-    `nothing was posted: the post tells the thread you lack a permission or wait on someone to grant one ("${quote}"). Hand that need over with ${needDoorOf(tool)}, which gives the agent of the project's technical thread the need as facts, react to the asker's message with support.react, and tell this thread the answer once, when it is in.`,
+    `nothing was posted: the post tells the thread you lack a permission or wait on someone to grant one ("${quote}"). Hand that need over with ${needDoorOf(tool, by)}, which gives the agent of the project's technical thread the need as facts, react to the asker's message with support.react, and tell this thread the answer once, when it is in.`,
   );
 }

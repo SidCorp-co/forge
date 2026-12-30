@@ -136,6 +136,13 @@ async function tellTargetOf(
   return { ok: true, value: { thread: ask.thread, rid: room?.rid } };
 }
 
+/** Where a need goes when the technical thread is in a room the master voices: the call, ready to send (FB-1743, FB-1789). */
+function needInVoicedThread(projectId: string, rid: string, thread: string): string {
+  const post = `POST /api/projects/${projectId}/support/master-posts { rid: "${rid}", thread: "${thread}", text, ask: { person, subject, statement }, matter }`;
+  const secret = `POST /api/projects/${projectId}/support/master-secret-links`;
+  return `Say the need yourself in your project's technical thread ${thread} of room ${rid}: ${post}; the permission wording is not refused there. A missing key or token: ${secret}.`;
+}
+
 /**
  * The master's facts, handed to the session of the room holding `thread`: recorded with who and when,
  * delivered at once, nothing posted. A thread the chat server does not hold in a room, or a room this
@@ -173,8 +180,10 @@ export async function tellRoomAgent(
   const { at } = found.value;
   const closed = await relayClosedRefusal(
     at.room,
-    '`master-tells`',
-    'Answer in the thread yourself: `master-posts` with `thread` and `text`.',
+    opts.need ? '`technical-needs`' : '`master-tells`',
+    opts.need
+      ? needInVoicedThread(actor.projectId, at.room.rid, input.thread)
+      : 'Answer in the thread yourself: `master-posts` with `thread` and `text`.',
   );
   if (closed) return closed;
   const unserved = opts.need

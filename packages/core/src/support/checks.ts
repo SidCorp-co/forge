@@ -157,7 +157,17 @@ export async function checkResult(
   const admitted =
     finding === null
       ? null
-      : await screenForThread(room, null, input.check, finding, door, 'check_result');
+      : await screenForThread(
+          room,
+          null,
+          input.check,
+          finding,
+          door,
+          'check_result',
+          null,
+          [],
+          input.master ? 'master' : 'session',
+        );
   if (admitted && !admitted.ok) return admitted;
   // where the finding lands, read before the firing's one result is claimed: a room with no thread
   // to take it refuses, recorded on the check, and the check can still be answered (ISS-933, ISS-1227)
