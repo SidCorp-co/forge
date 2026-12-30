@@ -8,6 +8,7 @@ import { logger } from '../lib/logger.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { RUN_NOT_ABORTED } from './abort-stamp.js';
 import { RECORDED_VERIFICATIONS, type RecordedVerification } from './plan.js';
+import type { NotJudged } from './record-not-judged.js';
 import { recordedSitesOf, type SiteRecord } from './release-sites.js';
 
 type FinishState = 'accepted' | 'verifying' | 'closing' | 'finished' | 'failed';
@@ -64,6 +65,8 @@ export interface ReleaseFinishRecord {
   /** Each production site this finish records shipped, with what it serves (ISS-1077); absent on a
    *  record written before sites were recorded. */
   sites?: SiteRecord[] | null;
+  /** Each closed issue with a criterion no judge passed (`record-not-judged.ts`); absent where none. */
+  notJudged?: NotJudged[];
 }
 
 const VERIFICATIONS: ReadonlySet<string> = new Set<string>(RECORDED_VERIFICATIONS);
@@ -130,6 +133,9 @@ export function readFinishRecord(metadata: unknown): ReleaseFinishRecord | null 
     finishedAt: str(r.finishedAt),
     shipped: shippedOf(r.shipped),
     sites: recordedSitesOf({ finish: r }),
+    ...(Array.isArray(r.notJudged) && r.notJudged.length > 0
+      ? { notJudged: r.notJudged as NotJudged[] }
+      : {}),
   };
 }
 

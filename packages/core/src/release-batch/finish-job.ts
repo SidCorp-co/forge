@@ -34,6 +34,7 @@ import {
   readFinishRecord,
   stamp,
 } from './finish-record.js';
+import { notJudgedOf } from './record-not-judged.js';
 import { RECORDED_VERIFICATION } from './recorded.js';
 import { FENCE_LOST, fenceLost, reasonOf, refuseRelease } from './refuse.js';
 import { admitSiteRecord, type SiteRecord } from './release-sites.js';
@@ -297,6 +298,14 @@ function mergeOutcome(
   return { closed, failed };
 }
 
+/** The outcome, naming each issue it closed with a criterion no judge passed, as a record's answer does. */
+async function withNotJudged(
+  outcome: Pick<ReleaseFinishRecord, 'closed' | 'failed'>,
+): Promise<Pick<ReleaseFinishRecord, 'closed' | 'failed' | 'notJudged'>> {
+  const notJudged = await notJudgedOf(outcome.closed ?? []);
+  return notJudged.length > 0 ? { ...outcome, notJudged } : outcome;
+}
+
 /** Throws the abort's refusal if somebody aborted this attempt's batch while it worked. */
 async function refuseIfAborted(runId: string): Promise<void> {
   const run = await readReleaseRun(runId);
@@ -355,8 +364,8 @@ async function runReleaseBatchFinish(runId: string): Promise<void> {
         if (aborted) throw await abortedError(runId);
       },
       onClosed: async (result) => {
-        await hold.commit((r) => ({
-          ...mergeOutcome(r, result),
+        await hold.commit(async (r) => ({
+          ...(await withNotJudged(mergeOutcome(r, result))),
           state: 'finished',
           owner: null,
           leaseUntil: null,
