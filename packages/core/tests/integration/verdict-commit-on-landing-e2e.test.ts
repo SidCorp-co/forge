@@ -2,11 +2,9 @@
  * ISS-981 (catalog-api FB-501): the verdict door took a commit verdict at any whole sha, and where the
  * issue's merge was recorded at another commit the weighing (`release-batch/landed-build-holds.ts`)
  * counted it for nothing in silence: catalog-api's verdict passed a CI job at a commit the landing does
- * not hold. With a merge recorded, a commit verdict is now refused by name, naming the landing, unless
- * its commit is the landing, a later commit holding it, or the commit a shipped release holding the
- * issue recorded shipping, a hotfix on another line included (ISS-2276 c55). An earlier commit the
- * landing descends from is refused, as is a commit another issue's earlier landing record places
- * before it (ISS-2282 at 17ad575f). With no merge recorded it is taken as before. What holds what is
+ * not hold. With a merge recorded, a commit verdict is refused by name unless it is the landing, a
+ * later commit holding it, or the commit a shipped release holding the issue recorded (ISS-2276 c55).
+ * With no merge recorded it is taken as before. What holds what is
  * Forge's recorded landings first, then the project's ancestry source, planted per case as the
  * release-hold ancestry test plants it. Through the app's own routes, against real Postgres.
  *
@@ -45,9 +43,7 @@ const UNRELATED = sha('d');
 const UNREAD = sha('e');
 /** A later landing Forge recorded on the same branch, which the host is never asked about. */
 const RECORDED_LATER = sha('f');
-/** Another issue's landing recorded earlier on the same branch: the records place it before LANDED. */
 const RECORDED_EARLIER = sha('9');
-/** The commit a release carrying the issue shipped, cut on another line: neither holds the landing. */
 const HOTFIX = sha('8');
 
 const HOLDS = new Set([`${LANDED}@${LATER}`, `${EARLIER}@${LANDED}`]);
@@ -117,7 +113,6 @@ async function issueLanded(seq: number, landing: string | null): Promise<string>
   return id;
 }
 
-/** A release batch that shipped at `commit`, carrying `issueId`. */
 async function shippedCarrying(issueId: string, commit: string, version: string): Promise<void> {
   const meta = {
     source: 'release-batch',

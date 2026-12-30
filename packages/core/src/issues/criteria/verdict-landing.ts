@@ -1,12 +1,8 @@
-// A commit verdict on an issue whose merge is recorded is held to that landing (ISS-981, catalog-api
-// FB-501) or to a build a release carrying the issue shipped (ISS-2276 c55, FB-1732): its landing, a
-// later commit holding it, or the exact commit such a release recorded shipping, a hotfix cut on
-// another line included. Any other commit judged a revision the issue's work never reached, and the
-// weighing (`release-batch/landed-build-holds.ts`) would count it for nothing in silence: an earlier
-// commit the landing descends from is one, since a build from before the change never held it, and
-// an unrelated build Forge's own landing records placed before the landing (17ad575f on ISS-2282) is
-// another. Where no merge is recorded, or the mark names no commit, a commit verdict is taken as
-// before: a builder records at its branch commit before it lands (ISS-845).
+// A commit verdict on an issue whose merge is recorded counts at its landing, a later commit holding
+// it, or the exact commit a shipped release holding the issue recorded (ISS-981, ISS-2276 c55): any
+// other judged a revision the work never reached, an earlier commit the landing descends from and
+// another issue's earlier landing record (17ad575f on ISS-2282) included. With no merge recorded, a
+// commit verdict is taken as before: a builder records at its branch commit before it lands (ISS-845).
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';

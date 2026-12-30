@@ -59,7 +59,6 @@ export interface CommentRefusal {
 	detail: string;
 }
 
-/** The most characters a comment body takes: the door, its card and the forge CLI say this one number. */
 export const COMMENT_BODY_MAX = 64_000;
 
 export {
