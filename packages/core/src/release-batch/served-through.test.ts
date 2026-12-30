@@ -12,8 +12,8 @@ import { turnOf } from './release-view.js';
 import { laterCarrierOf } from './served-through.js';
 
 const at = (day: number) => new Date(Date.UTC(2026, 10, day));
-const issue = (id: string, mergedAt: Date | null, target: string | null) =>
-  [id, { merged: { at: mergedAt, target } }] as const;
+const issue = (id: string, mergedAt: Date | null, target: string | null, status = 'open') =>
+  [id, { status, merged: { at: mergedAt, target } }] as const;
 
 const facts = (
   releases: Array<{ version: string; at: Date; issueIds: string[] }>,
@@ -41,6 +41,20 @@ describe('laterCarrierOf', () => {
       [issue('i1', at(3), 'main'), issue('i2', at(4), 'main')],
     );
     expect(laterCarrierOf(landed, f)).toBe('0.3.0');
+  });
+
+  it('reads a closed issue landed before a later shipped release as carried, off production branch too (ISS-2279 c46)', () => {
+    const closed = (when: number) =>
+      facts(
+        [{ version: '0.3.0', at: at(5), issueIds: [] }],
+        [
+          issue('i1', at(when), 'release/stg', 'closed'),
+          issue('i2', at(when), 'release/stg', 'closed'),
+        ],
+      );
+    expect(laterCarrierOf(landed, closed(3))).toBe('0.3.0');
+    // landed after the later release stamped: it cannot carry it
+    expect(laterCarrierOf(landed, closed(8))).toBeNull();
   });
 
   it('is null where no later release exists', () => {

@@ -52,8 +52,8 @@ function indexOf(releases: NonNullable<ReleaseFacts['production']>['releases']):
 
 /**
  * The highest later release production's branch took through which a landed release is served, or
- * null where none does: no later release, an empty roster (nothing to say), or an issue neither a
- * later release names nor landed on production's branch before one stamped.
+ * null where none does: no later release, an empty roster (nothing to say), or an issue no later
+ * release names, still open or landed off production's branch, or landed after every later one stamped.
  */
 export function laterCarrierOf(
   p: LandedPart,
@@ -75,12 +75,13 @@ export function laterCarrierOf(
   if (!highest) return null;
   const covered = p.issueIds.every((id) => {
     if (index.namedBy.get(id.toLowerCase())?.some(isLater)) return true;
-    const merged = facts.issues.get(id)?.merged;
+    const issue = facts.issues.get(id);
+    const merged = issue?.merged;
+    if (merged?.at == null || latestAt < merged.at.getTime()) return false;
+    // ISS-2279 c46: a closed issue landed before a later shipped release is that release's to carry
     return (
-      read.deploysFrom !== null &&
-      merged?.at != null &&
-      merged.target === read.deploysFrom &&
-      latestAt >= merged.at.getTime()
+      issue?.status === 'closed' ||
+      (read.deploysFrom !== null && merged.target === read.deploysFrom)
     );
   });
   return covered ? highest.version : null;
