@@ -25,7 +25,7 @@ import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
-import { kindsOf, viewsOf } from './command-views.js';
+import { beforeUnread, kindsOf, viewsOf } from './command-views.js';
 import {
   composeServiceOwnerFault,
   serviceOrderedFor,
@@ -38,13 +38,7 @@ import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { claimHandOver, cutHandedValues, orderSecretFault } from './order-secrets.js';
 import { orderParamsFault } from './order-shapes.js';
-import {
-  beforeUnread,
-  fittedObject,
-  withheldFailure,
-  withheldObject,
-  withheldText,
-} from './report-shapes.js';
+import { fittedObject, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
   agentHeld,
   approvedThrough,

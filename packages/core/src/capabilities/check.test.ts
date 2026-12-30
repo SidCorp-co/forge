@@ -18,7 +18,15 @@ const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 
 const HELD: Holdings = {
   intakeKeys: [],
-  accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'], unaddressed: null }],
+  accounts: [
+    {
+      profile: 'live',
+      actor: 'tester',
+      role: 'project-member',
+      environments: ['live'],
+      unaddressed: null,
+    },
+  ],
   strayTestSecrets: ['growth-admin'],
   secrets: ['ci/registry-token'],
   secretRoutes: {},
@@ -251,8 +259,20 @@ describe('a capability answer names the thing asked (ISS-2092 c9)', () => {
     const forge: Holdings = {
       ...HELD,
       accounts: [
-        { profile: 'dev', actor: 'owner', role: 'org-owner', environments: ['dev'], unaddressed: null },
-        { profile: 'dev', actor: 'member', role: 'project-member', environments: ['dev'], unaddressed: null },
+        {
+          profile: 'dev',
+          actor: 'owner',
+          role: 'org-owner',
+          environments: ['dev'],
+          unaddressed: null,
+        },
+        {
+          profile: 'dev',
+          actor: 'member',
+          role: 'project-member',
+          environments: ['dev'],
+          unaddressed: null,
+        },
       ],
       strayTestSecrets: [],
       secrets: [
@@ -424,7 +444,13 @@ describe('a test account with no sign-in address (ISS-2095 c60)', () => {
   const held: Holdings = {
     ...HELD,
     accounts: [
-      { profile: 'stg', actor: 'employee', role: 'project-member', environments: ['staging'], unaddressed: at },
+      {
+        profile: 'stg',
+        actor: 'employee',
+        role: 'project-member',
+        environments: ['staging'],
+        unaddressed: at,
+      },
     ],
   };
 
@@ -446,7 +472,9 @@ describe('a test account with no sign-in address (ISS-2095 c60)', () => {
     expect(namesNoSignInAddress(JSON.stringify(pw))).toBe(true);
     expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginUrl: 'https://a.test/' }))).toBe(true);
     expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginRoute: '/api/auth' }))).toBe(false);
-    expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginUrl: 'https://a.test/login' }))).toBe(false);
+    expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginUrl: 'https://a.test/login' }))).toBe(
+      false,
+    );
     expect(namesNoSignInAddress(JSON.stringify({ token: 'k' }))).toBe(false);
     expect(namesNoSignInAddress('plain-api-key')).toBe(false);
   });

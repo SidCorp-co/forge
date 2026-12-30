@@ -24,7 +24,15 @@ const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 /** The two cases of 2026-12-08: a Forge Box as the browser, and two test-scope secrets as a live account. */
 const HELD: Holdings = {
   intakeKeys: [],
-  accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'], unaddressed: null }],
+  accounts: [
+    {
+      profile: 'live',
+      actor: 'tester',
+      role: 'project-member',
+      environments: ['live'],
+      unaddressed: null,
+    },
+  ],
   strayTestSecrets: ['growth-admin'],
   secrets: [],
   secretRoutes: {},
@@ -213,7 +221,7 @@ describe('the capability index (ISS-1693)', () => {
 
   it('says a test account with no sign-in address cannot sign in yet, with the call that adds it (ISS-2095 c60)', () => {
     const at = { projectId: 'p-2095', scope: 'test', name: 'sim-hr' };
-    const held = { ...HELD, accounts: [{ ...HELD.accounts[0]!, unaddressed: at }] };
+    const held = { ...HELD, accounts: HELD.accounts.map((a) => ({ ...a, unaddressed: at })) };
     const master = holdingsLines(held, 'master').join('\n');
     expect(master).toContain('tester (project-member, cannot sign in yet)');
     expect(master).toContain(

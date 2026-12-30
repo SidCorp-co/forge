@@ -135,7 +135,11 @@ describe('an Auto grant of one service (ISS-2044)', () => {
       after,
       result,
     });
-    const again = await api(owner, 'GET', `/api/projects/${projectId}/servers/commands?server=${box}`);
+    const again = await api(
+      owner,
+      'GET',
+      `/api/projects/${projectId}/servers/commands?server=${box}`,
+    );
     expect(list(again.body, 'commands').find((c) => c.id === blind.id)).toMatchObject({
       mode: 'auto',
       grantId,

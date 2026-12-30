@@ -15,8 +15,9 @@ import {
   serverSessionLines,
   servers,
 } from '../db/schema-servers.js';
+import { shownBefore } from './command-views.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { shownBefore, withheldObject, withheldText } from './report-shapes.js';
+import { withheldObject, withheldText } from './report-shapes.js';
 
 /** The `backfill_markers` key set once the stored reports have been withheld. */
 export const WITHHOLD_STORED_REPORTS_KEY = 'servers-withhold-stored-reports';

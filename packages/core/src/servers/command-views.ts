@@ -4,7 +4,12 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { type serverCommands, servers } from '../db/schema-servers.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { shownBefore, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
+import {
+  type ReportContext,
+  withheldFailure,
+  withheldObject,
+  withheldText,
+} from './report-shapes.js';
 
 type Row = typeof serverCommands.$inferSelect;
 
@@ -75,4 +80,23 @@ export async function viewsOf(rows: Row[]): Promise<ServerCommandView[]> {
   const names = await namesOf(rows.flatMap((r) => [r.actorId, r.approverId]));
   const kinds = await kindsOf(rows.map((r) => r.serverName));
   return rows.map((r) => viewOf(r, names, kinds));
+}
+
+/** The row's `before` where the machine reported none (ISS-2095 c2): why it is unknown, never a bare null. */
+export function beforeUnread(action: string): { unread: string } {
+  return {
+    unread: `the machine's report of \`${action}\` carried no \`before\`, so what stood before it ran was not read`,
+  };
+}
+
+/** A stored `before` as shown: core's own unread reason for this action as written, any other
+ * value under the typed-shape rule (a machine's report was withheld at its write, so it cannot
+ * match core's sentence by sending it). */
+export function shownBefore<T>(before: T, ctx: ReportContext): T | { unread: string } {
+  const own = beforeUnread(ctx.action ?? '');
+  const o = before as Record<string, unknown> | null;
+  if (o && typeof o === 'object' && Object.keys(o).length === 1 && o.unread === own.unread) {
+    return own;
+  }
+  return withheldObject(before, ctx);
 }

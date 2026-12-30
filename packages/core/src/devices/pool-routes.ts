@@ -9,10 +9,7 @@
 import { REASON_LINE_MAX } from '@forge/contracts/comments';
 import { masterLimitRecordSchema } from '@forge/contracts/master-verdict';
 import { plainDecisionSchema } from '@forge/contracts/plain-decision';
-import {
-  QUESTION_ABOUT_SHAPE_SENTENCE,
-  questionAboutRequestSchema,
-} from '@forge/contracts/questions';
+import { questionAboutRequestSchema } from '@forge/contracts/questions';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -26,8 +23,9 @@ import {
 } from '../db/schema-questions.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
-import { noQuery, refuseFieldShape, zValidator } from '../middleware/zod-validator.js';
+import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresNoPermission } from '../permissions/index.js';
+import { askShapes } from './ask-shapes.js';
 import { assertDeviceBoundToProject } from './device-project.js';
 import { refuseDevice } from './refusals.js';
 import { notFound, sessionParamsSchema } from './route-errors.js';
@@ -345,16 +343,6 @@ function askAnswerOf(body: AskBody) {
     ),
     recommendedOptionId: body.recommendedOptionId ?? '',
   };
-}
-
-const PROJECT_ID_SHAPE =
-  "It takes the project's id, a uuid; `forge-runner question ask --project <slug>` resolves a slug the box binds to that id. Nothing was asked.";
-
-/** A wrong `projectId` (a slug where the id goes) or `about` answers under its own code, never a 500. */
-function askShapes(r: { success: boolean; error?: z.core.$ZodError; data?: unknown }): void {
-  if (r.success || !r.error) return;
-  refuseFieldShape(r.error.issues, r.data, 'projectId', 'QUESTION_PROJECT_ID_SHAPE', PROJECT_ID_SHAPE);
-  refuseFieldShape(r.error.issues, r.data, 'about', 'QUESTION_ABOUT_SHAPE', QUESTION_ABOUT_SHAPE_SENTENCE);
 }
 
 devicePoolRoutes.post(
