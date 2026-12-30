@@ -38,6 +38,32 @@ export interface ProductDebtItem {
 	at: string;
 }
 
+export const PRODUCT_DEBT_ISSUE_LINK =
+	"POST /api/projects/:id/requirements/:req/issues { issue }: link the item's issue to the requirement it delivers, which takes the item off the count with it";
+
+export const PRODUCT_DEBT_RETARGET =
+	"POST /api/projects/:id/feedback/:fb/retarget { requirement, reason }: move the item onto its requirement; it takes feedback.approve, held as heldBy says";
+
+export const PRODUCT_DEBT_HANDOVER = {
+	master:
+		"the project's placed master, from its own pane (seat lead) on a project that is not strict: a run or subagent returns the item to it with the requirement it belongs to, and never retargets",
+	people:
+		"one of these people, asked by name once, with the item and the requirement it belongs to, in the thread the master posts into",
+} as const;
+
+export type ProductDebtRetargetHolder =
+	| { who: "master"; handover: string }
+	| { who: "people"; names: string[]; handover: string }
+	| { who: "nobody"; why: string };
+
+export type ProductDebtFeedbackClear =
+	| { by: "issue"; issues: string[]; door: string }
+	| { by: "retarget"; door: string; heldBy: ProductDebtRetargetHolder };
+
+export interface ProductDebtFeedbackItem extends ProductDebtItem {
+	clear: ProductDebtFeedbackClear;
+}
+
 export interface ProductDebtTouch {
 	id: string;
 	key: string;
@@ -67,7 +93,7 @@ export interface ProductDebtList {
 	asOf: string;
 	total: number;
 	groups: {
-		feedback?: ProductDebtGroup;
+		feedback?: ProductDebtGroup<ProductDebtFeedbackItem>;
 		issues?: ProductDebtGroup;
 		requirements?: ProductDebtGroup;
 		designs?: ProductDebtDesignGroup;

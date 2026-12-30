@@ -3,9 +3,10 @@
 import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { DESIGN_UNCHANGED_FIELD } from '@forge/contracts/product-debt';
 import { recordAction } from '@forge/contracts/record-events';
+import { AGREED_STATUSES } from '@forge/contracts/requirements';
 import { and, count, eq, isNull, notInArray, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { feedback } from '../db/schema-feedback.js';
+import { feedback, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { issues } from '../db/schema-issues.js';
 import { requirements } from '../db/schema-requirements.js';
 import { type ProductDebt, type ProductDebtFacts, productDebtOf } from './product-debt.js';
@@ -20,11 +21,21 @@ export const openFeedback = (projectId: string): SQL =>
     isNull(feedback.duplicateOf),
   ) as SQL;
 
+export const feedbackIssueIds = sql`(SELECT ${feedback.issueId} UNION SELECT ${feedbackRouteIssues.issueId} FROM ${feedbackRouteIssues} WHERE ${feedbackRouteIssues.feedbackId} = ${feedback.id})`;
+
+const issueDeliversAgreed = sql`EXISTS (SELECT 1 FROM ${issues} JOIN ${requirements} ON ${requirements.id} = ${issues.requirementId}
+  WHERE ${issues.id} IN ${feedbackIssueIds} AND ${issues.status} <> 'dropped'
+    AND ${requirements.status} IN (${sql.join(
+      AGREED_STATUSES.map((s) => sql`${s}`),
+      sql`, `,
+    )}))`;
+
 export const unlinkedFeedback = (projectId: string): SQL =>
   and(
     openFeedback(projectId),
     isNull(feedback.requirementId),
     isNull(feedback.routedRequirementId),
+    sql`NOT ${issueDeliversAgreed}`,
   ) as SQL;
 
 export const openIssues = (projectId: string): SQL =>

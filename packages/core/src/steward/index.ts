@@ -1,5 +1,11 @@
 export { heldStewardOf } from './account.js';
-export { APPROVE_RELEASE, masterHolds, releaseNamerOf } from './ask-addressee.js';
+export {
+  APPROVE_FEEDBACK,
+  APPROVE_RELEASE,
+  addresseeOfAct,
+  masterHolds,
+  releaseNamerOf,
+} from './ask-addressee.js';
 export { STEWARD_REST_CARDS } from './cards.js';
 export { registerSteward } from './consumer.js';
 export { carryStewardDecision } from './decision-act.js';

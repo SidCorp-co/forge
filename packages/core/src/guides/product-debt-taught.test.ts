@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0884_the_product_debt_guide_teaches_handing_the_backfill_to_a_subagent_and_a_design_left_unchanged.sql
 // @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
 // @direct-test-of packages/core/drizzle/migrations/0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
+// @direct-test-of packages/core/drizzle/migrations/0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets.sql
 // ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
@@ -104,5 +105,22 @@ describe('the product debt section hands the backfill to a subagent (ISS-2289 c8
       'Each design write names in `issue` the issue its last revision was drawn under, which a write naming none is refused `WORKFLOW_DESIGN_ISSUE_REQUIRED` with',
     );
     expect(p).toContain("Never name an issue linked as the design's build.");
+  });
+});
+
+describe('the product debt section says who links feedback and how it is handed over (ISS-2286 c84)', () => {
+  const p = flat('guide-room-agent-record');
+  it('links feedback through its issue, and an item whose issue delivers an agreed requirement is not counted', () => {
+    expect(p).toContain(
+      'an item about an issue, or carried by one, that delivers an agreed requirement is not counted',
+    );
+    expect(p).toContain('`POST /api/projects/:id/requirements/:req/issues` `{ issue }`');
+  });
+  it('a retarget names its holder in clear.heldBy, and a subagent returns it to the master', () => {
+    expect(p).toContain('which takes feedback.approve, and its `clear.heldBy` names who holds that');
+    expect(p).toContain('from its own pane (seat lead) on a project that is not strict');
+    expect(p).toContain('never a run or subagent it dispatched');
+    expect(p).toContain('A retarget refused `PERMISSION_FORBIDDEN` is handed over that way');
+    expect(p).toContain('returns to the master each feedback item only a retarget links');
   });
 });

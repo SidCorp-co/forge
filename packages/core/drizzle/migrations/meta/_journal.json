@@ -5741,6 +5741,13 @@
       "when": 1862956800000,
       "tag": "0922_the_guides_teach_that_only_a_release_moves_an_issue_to_awaiting_release",
       "breakpoints": true
+    },
+    {
+      "idx": 910,
+      "version": "7",
+      "when": 1863043200000,
+      "tag": "0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ import { feedback } from '../db/schema-feedback.js';
 import { issues } from '../db/schema-issues.js';
 import { requirements } from '../db/schema-requirements.js';
 import { productDebtOf } from './product-debt.js';
+import { feedbackClearsOf } from './product-debt-clear.js';
 import {
   draftRequirements,
   readProductDebtFacts,
@@ -173,11 +174,15 @@ export async function readProductDebtList(
     });
   if (wanted.has('feedback')) {
     const rows = await rowsOf(FEEDBACK_ROW, unlinkedFeedback(projectId), at);
+    const clearOf = await feedbackClearsOf(
+      projectId,
+      rows.map((r) => r.id),
+    );
     groups.feedback = paged(
       projectId,
       'feedback',
       facts.feedbackUnlinked,
-      rows.map(keyed(feedbackKey)),
+      rows.map((r) => ({ ...keyed(feedbackKey)(r), clear: clearOf(r.id) })),
       at,
     );
   }
