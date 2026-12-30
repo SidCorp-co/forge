@@ -66,6 +66,19 @@ interface AttachmentRow {
 
 const iso = (at: Date | string) => new Date(at).toISOString();
 
+/** Each issue verdict's citations that name no id, as `[issue seq, file name]` keys. */
+function namedCitations(rows: readonly VerdictRow[]): Set<string> {
+  const named = new Set<string>();
+  for (const r of rows) {
+    for (const cite of r.cites ?? []) {
+      const name = cite.trim();
+      if (name.length === 0 || name.match(UUID)) continue;
+      named.add(JSON.stringify([Number(r.iss_seq), name]));
+    }
+  }
+  return named;
+}
+
 // an attachment carries no run, so one uploaded on the run's issues inside its window counts as its own
 export async function readRunWrites(args: {
   projectId: string;
@@ -99,14 +112,27 @@ export async function readRunWrites(args: {
       ),
     ),
   ];
+  // a name counts only for a file on the issue its verdict judges (ISS-2284 c96)
+  const citedNames = namedCitations(verdictRows);
   const seqs = [...args.issueSeqs];
-  const byCite =
+  const byId =
     citedIds.length > 0
       ? sql`a.id::text IN (${sql.join(
           citedIds.map((id) => sql`${id}`),
           sql`, `,
         )})`
       : sql`false`;
+  const byName =
+    citedNames.size > 0
+      ? sql`(i.iss_seq, a.name) IN (${sql.join(
+          [...citedNames].map((k) => {
+            const [seq, name] = JSON.parse(k) as [number, string];
+            return sql`(${seq}::int, ${name}::text)`;
+          }),
+          sql`, `,
+        )})`
+      : sql`false`;
+  const byCite = sql`(${byId} OR ${byName})`;
   const byWindow =
     seqs.length > 0
       ? sql`(i.iss_seq IN (${sql.join(
@@ -144,7 +170,8 @@ export async function readRunWrites(args: {
       name: r.name,
       url: `/api/attachments/${r.id}/download`,
       at: iso(r.created_at),
-      cited: citedIds.includes(r.id),
+      cited:
+        citedIds.includes(r.id) || citedNames.has(JSON.stringify([Number(r.iss_seq), r.name])),
     })),
   };
 }

@@ -176,4 +176,23 @@ describe('a judging run reads its writes back, and its close flags verdict ids t
       `/api/attachments/${cited}/download`,
     );
   });
+
+  it('reads a file cited by its name as cited, only on the issue its verdict judges (ISS-2284 c96)', async () => {
+    const run = await declared();
+    const named = await attachment(run.id, 'c1-by-name.png');
+    const left = await attachment(run.id, 'c1-left.png');
+    await verdictBy(run, run.sessionId, ['c1-by-name.png']);
+    const other = await declared();
+    const sameName = await attachment(other.id, 'c1-by-name.png');
+
+    const read = await standing(run.boxRunId);
+    const writes = (read.body as Doc).writes as { attachments: Doc[] };
+    expect(writes.attachments.map((a) => [a.id, a.cited]).sort()).toEqual(
+      [
+        [named, true],
+        [left, false],
+      ].sort(),
+    );
+    expect(writes.attachments.map((a) => a.id)).not.toContain(sameName);
+  });
 });
