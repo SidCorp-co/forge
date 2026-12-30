@@ -94,7 +94,7 @@ export const casesOwedPorts: Pick<
       at: r.createdAt.toISOString(),
       slips: r.slips,
     })),
-  ownerWaitsOwed: (projectId) => ownerWaitsPastADay(projectId),
+  ownerWaitsOwed: (projectId, keep) => ownerWaitsPastADay(projectId, new Date(), keep),
   productDebtOwed: (projectId) => masterProductDebtOwed(projectId),
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
   idleStretch: (projectId) => idleStretchOf(projectId),

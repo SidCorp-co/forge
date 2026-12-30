@@ -17,7 +17,12 @@ import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
 import { readUnprovenRooms } from './owed-unproven-rooms.js';
 import type { PassesQuiet } from './pass-read.js';
-import { type IssueHold, mastersPorts, type ReleaseHoldOwed } from './ports.js';
+import {
+  type IssueHold,
+  mastersPorts,
+  type OwnerWaitsKeep,
+  type ReleaseHoldOwed,
+} from './ports.js';
 import type { OwedWait } from './verdict.js';
 import { addedSince, issueLine, workLines } from './work-lines.js';
 import { workLinesAt } from './work-lines-seen.js';
@@ -83,58 +88,94 @@ async function roomsSaid(projectId: string) {
   return { roomIncidents, unprovenRooms };
 }
 
-export async function composeOwed(
-  deviceId: string,
-  projectId: string,
-  signal?: AbortSignal,
-): Promise<OwedComposed> {
+/** The parts that read room rows (`support_actions`): after a room write only these are read again over a kept composition (ISS-2304 r21); `roomsSaid` carries the incidents and the unproven rooms (ISS-2373). */
+export const ROOM_PARTS: ReadonlySet<string> = new Set([
+  'unhandledRoomMessages',
+  'roomAsks',
+  'requestSlips',
+  'ownerWaits',
+  'roomsSaid',
+]);
+
+export interface OwedReuse {
+  parts: OwedParts;
+  reread: ReadonlySet<string>;
+}
+
+export type OwedParts = Awaited<ReturnType<typeof readParts>>;
+
+const partsOf = new WeakMap<OwedComposed, OwedParts>();
+
+/** The parts a composition was assembled from, where this process composed it. */
+export const owedPartsOf = (composed: OwedComposed): OwedParts | undefined =>
+  partsOf.get(composed);
+
+function readParts(deviceId: string, projectId: string, signal?: AbortSignal, reuse?: OwedReuse) {
   const ports = mastersPorts();
-  void part('release-rosters', async () => ports.offerReleaseRosters?.(projectId));
-  const standingsRead = part('standings', () => watchedStandings(ports, projectId));
-  const contentLanguageRead = part('content-language', () => ports.contentLanguageOf(projectId));
-  const carriersRead = part('carriers', () => ports.draftCarriersWaiting(projectId));
-  const admittedOnlyRead = part(
+  const was = reuse?.parts as Record<string, unknown> | undefined;
+  const take = <T>(key: string, name: string, read: () => Promise<T>): Promise<T> =>
+    was && !reuse?.reread.has(key) ? Promise.resolve(was[key] as T) : part(name, read);
+  const ownerWaitsKeep: OwnerWaitsKeep = reuse?.parts.ownerWaitsKeep ?? {};
+  if (!reuse) void part('release-rosters', async () => ports.offerReleaseRosters?.(projectId));
+  const standingsRead = take('standings', 'standings', () => watchedStandings(ports, projectId));
+  const contentLanguageRead = take('contentLanguage', 'content-language', () =>
+    ports.contentLanguageOf(projectId),
+  );
+  const carriersRead = take('carriers', 'carriers', () => ports.draftCarriersWaiting(projectId));
+  const admittedOnlyRead = take(
+    'admittedOnly',
     'master-gate',
     async () => (await ports.masterGate(projectId)).mode === 'enforce',
   );
-  const p = await together({
-    admissible: part('admissible', () =>
+  return together({
+    admissible: take('admissible', 'admissible', () =>
       readAdmissibleIssues({ deviceId, projectId, holdOff: standingsRead.then(holdOffOf) }),
     ),
-    comments: part('comments', () => readOwedComments(projectId)),
-    channel: part('channel', () => ports.channelOwed(projectId)),
-    breakdowns: part('breakdowns', () => ports.breakdownsOwed(projectId)),
-    revisions: part('revisions', () => ports.revisionsOwed(projectId)),
-    triages: part('triages', () => triagesTheMasterTakes(projectId)),
-    confirms: part('confirms', () => ports.confirmsOwed(projectId)),
-    designs: part('designs', () => ports.designsOwed(projectId)),
-    designApprovals: part('design-approvals', () => ports.designApprovalsOwed(projectId)),
-    releaseNotes: part('release-notes', () => ports.releaseNotesOwed(projectId)),
-    unnamedReleases: part('unnamed-releases', () => releasesTheMasterNames(projectId)),
+    comments: take('comments', 'comments', () => readOwedComments(projectId)),
+    channel: take('channel', 'channel', () => ports.channelOwed(projectId)),
+    breakdowns: take('breakdowns', 'breakdowns', () => ports.breakdownsOwed(projectId)),
+    revisions: take('revisions', 'revisions', () => ports.revisionsOwed(projectId)),
+    triages: take('triages', 'triages', () => triagesTheMasterTakes(projectId)),
+    confirms: take('confirms', 'confirms', () => ports.confirmsOwed(projectId)),
+    designs: take('designs', 'designs', () => ports.designsOwed(projectId)),
+    designApprovals: take('designApprovals', 'design-approvals', () =>
+      ports.designApprovalsOwed(projectId),
+    ),
+    releaseNotes: take('releaseNotes', 'release-notes', () => ports.releaseNotesOwed(projectId)),
+    unnamedReleases: take('unnamedReleases', 'unnamed-releases', () =>
+      releasesTheMasterNames(projectId),
+    ),
     contentLanguage: contentLanguageRead,
-    stewardAsks: part('steward-asks', () => ports.stewardAsks(projectId)),
-    questions: part('questions', () => ports.questionsOwed(projectId)),
-    releaseMerges: part('release-merges', () => ports.releaseMergesOwed(projectId)),
-    releaseApprovals: part('release-approvals', () => ports.releaseApprovalsOwed(projectId)),
-    landedWork: part('landed-work', () => ports.landedWorkOwed(projectId)),
-    wedgedWork: part('wedged-work', () => ports.wedgedWorkOwed(projectId)),
-    merges: part('merges', () => ports.mergesOwed(projectId)),
-    releaseActs: part('release-acts', () => releaseActsRead(ports, projectId)),
+    stewardAsks: take('stewardAsks', 'steward-asks', () => ports.stewardAsks(projectId)),
+    questions: take('questions', 'questions', () => ports.questionsOwed(projectId)),
+    releaseMerges: take('releaseMerges', 'release-merges', () =>
+      ports.releaseMergesOwed(projectId),
+    ),
+    releaseApprovals: take('releaseApprovals', 'release-approvals', () =>
+      ports.releaseApprovalsOwed(projectId),
+    ),
+    landedWork: take('landedWork', 'landed-work', () => ports.landedWorkOwed(projectId)),
+    wedgedWork: take('wedgedWork', 'wedged-work', () => ports.wedgedWorkOwed(projectId)),
+    merges: take('merges', 'merges', () => ports.mergesOwed(projectId)),
+    releaseActs: take('releaseActs', 'release-acts', () => releaseActsRead(ports, projectId)),
     standings: standingsRead,
-    slots: part('run-slots', () => runSlotsOf(deviceId, projectId)),
-    held: part('held', () => ports.breakdownsHeldBySteward(projectId)),
+    slots: take('slots', 'run-slots', () => runSlotsOf(deviceId, projectId)),
+    held: take('held', 'held', () => ports.breakdownsHeldBySteward(projectId)),
     carriers: carriersRead,
-    intakeFailures: part('intake-failures', () => ports.intakeFailuresOwed(projectId)),
-    unhandledRoomMessages: part(
+    intakeFailures: take('intakeFailures', 'intake-failures', () =>
+      ports.intakeFailuresOwed(projectId),
+    ),
+    unhandledRoomMessages: take(
+      'unhandledRoomMessages',
       'unhandled-room',
       async () => (await ports.unhandledRoomMessagesOwed?.(projectId)) ?? [],
     ),
-    reviews: part('reviews', () => ports.reviewsOwed(projectId)),
-    liveChecks: part('live-checks', () => readLiveChecks(projectId)),
-    releaseHolds: part('release-holds', () => ports.releaseHoldsOwed(projectId)),
-    endedRunHolds: part('ended-run-holds', () => ports.endedRunHolds(projectId)),
+    reviews: take('reviews', 'reviews', () => ports.reviewsOwed(projectId)),
+    liveChecks: take('liveChecks', 'live-checks', () => readLiveChecks(projectId)),
+    releaseHolds: take('releaseHolds', 'release-holds', () => ports.releaseHoldsOwed(projectId)),
+    endedRunHolds: take('endedRunHolds', 'ended-run-holds', () => ports.endedRunHolds(projectId)),
     admittedOnly: admittedOnlyRead,
-    requests: part('requests', async () => {
+    requests: take('requests', 'requests', async () => {
       if (await admittedOnlyRead) return [];
       const [waiting, carriers] = await Promise.all([
         ports.requestsWaiting(projectId),
@@ -143,42 +184,84 @@ export async function composeOwed(
       const carried = new Set(carriers.map((c) => c.key));
       return waiting.filter((r) => r.kind !== 'issue' || !carried.has(r.key));
     }),
-    warnedNotes: part('warned-notes', async () =>
+    warnedNotes: take('warnedNotes', 'warned-notes', async () =>
       ports.releaseNotesWarned(projectId, await contentLanguageRead),
     ),
-    answers: part('answers', async () => {
+    answers: take('answers', 'answers', async () => {
       const lastPass = await part('last-pass', () => lastFinishedPassStart(projectId));
       return lastPass ? ports.answersSince(projectId, lastPass) : [];
     }),
-    mode: part('mode', () => ports.masterMode(projectId)),
-    cases: part('cases', async () => (await ports.casesOwed?.(projectId)) ?? []),
-    roomAsks: part('room-asks', async () => (await ports.roomAsksOwed?.(projectId, signal)) ?? []),
-    requestSlips: part(
+    mode: take('mode', 'mode', () => ports.masterMode(projectId)),
+    cases: take('cases', 'cases', async () => (await ports.casesOwed?.(projectId)) ?? []),
+    roomAsks: take(
+      'roomAsks',
+      'room-asks',
+      async () => (await ports.roomAsksOwed?.(projectId, signal)) ?? [],
+    ),
+    requestSlips: take(
+      'requestSlips',
       'request-slips',
       async () => (await ports.requestSlipsOwed?.(projectId)) ?? [],
     ),
-    ownerWaits: part('owner-waits', async () => (await ports.ownerWaitsOwed?.(projectId)) ?? []),
-    productDebt: part('product-debt', async () => (await ports.productDebtOwed?.(projectId)) ?? []),
-    roomsSaid: part('rooms-said', () => roomsSaid(projectId)),
-    staleWork: part('stale-work', async () => (await ports.staleWorkOwed?.(projectId)) ?? []),
-    unaskedWaits: part(
+    ownerWaitsKeep: Promise.resolve(ownerWaitsKeep),
+    ownerWaits: take(
+      'ownerWaits',
+      'owner-waits',
+      async () => (await ports.ownerWaitsOwed?.(projectId, ownerWaitsKeep)) ?? [],
+    ),
+    productDebt: take(
+      'productDebt',
+      'product-debt',
+      async () => (await ports.productDebtOwed?.(projectId)) ?? [],
+    ),
+    roomsSaid: take('roomsSaid', 'rooms-said', () => roomsSaid(projectId)),
+    staleWork: take(
+      'staleWork',
+      'stale-work',
+      async () => (await ports.staleWorkOwed?.(projectId)) ?? [],
+    ),
+    unaskedWaits: take(
+      'unaskedWaits',
       'unasked-waits',
       async () => (await ports.unaskedWaitsOwed?.(projectId)) ?? [],
     ),
-    personQuestions: part(
+    personQuestions: take(
+      'personQuestions',
       'person-questions',
       async () => (await ports.personQuestionsOwed?.(projectId)) ?? [],
     ),
-    parkAnswers: part('park-answers', async () => (await ports.parkAnswersOwed?.(projectId)) ?? []),
-    ruleFindings: part(
+    parkAnswers: take(
+      'parkAnswers',
+      'park-answers',
+      async () => (await ports.parkAnswersOwed?.(projectId)) ?? [],
+    ),
+    ruleFindings: take(
+      'ruleFindings',
       'rule-findings',
       async () => (await ports.ruleFindingsOwed?.(projectId)) ?? [],
     ),
-    stoppedDeploys: part(
+    stoppedDeploys: take(
+      'stoppedDeploys',
       'stopped-deploys',
       async () => (await ports.stoppedDeploysOwed?.(projectId)) ?? [],
     ),
   });
+}
+
+/** Composes what the master owes; with `reuse`, only the parts it names are read again and the rest are taken from it. */
+export async function composeOwed(
+  deviceId: string,
+  projectId: string,
+  signal?: AbortSignal,
+  reuse?: OwedReuse,
+): Promise<OwedComposed> {
+  const p = await readParts(deviceId, projectId, signal, reuse);
+  const composed = await assemble(projectId, p);
+  partsOf.set(composed, p);
+  return composed;
+}
+
+async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> {
   const held = new Set(p.held);
   const breakdownsDue = p.breakdowns.filter((b) => !held.has(b.key));
   const { requests, carriers, triages, confirms, revisions, intakeFailures, designs } = p;

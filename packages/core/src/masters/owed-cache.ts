@@ -10,7 +10,14 @@ import { logger } from '../lib/logger.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { residentMasters } from './live-master.js';
 import type { OwedComposed } from './owed-compose.js';
-import { BUILDER_RUN_ACT, composeOwed, type MasterRead, workOf } from './owed-compose.js';
+import {
+  BUILDER_RUN_ACT,
+  composeOwed,
+  type MasterRead,
+  owedPartsOf,
+  ROOM_PARTS,
+  workOf,
+} from './owed-compose.js';
 import {
   OWED_WRITTEN_TABLES,
   owedWrittenBetween,
@@ -30,6 +37,8 @@ export const OWED_BEHIND_AT_ONCE = 1;
 interface Kept {
   at: number;
   from: number;
+  /** Where the room parts were read again over the keep after a room write: from then on (ISS-2304 r21). */
+  roomsFrom?: number;
   composed: OwedComposed;
 }
 
@@ -43,6 +52,13 @@ export interface OwedCacheDeps {
   writtenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   askedSince?: (projectId: string, since: Date) => Promise<boolean>;
   roomWrittenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
+  /** The kept composition with its room parts read again now; null where it holds no parts to reuse. */
+  recomposeRooms?: (
+    deviceId: string,
+    projectId: string,
+    from: OwedComposed,
+    signal?: AbortSignal,
+  ) => Promise<OwedComposed | null>;
   settleMs?: number;
 }
 
@@ -191,6 +207,13 @@ const defaults: OwedCacheDeps = {
   writtenBetween: owedWrittenBetween,
   askedSince: roomAskSince,
   roomWrittenBetween,
+  recomposeRooms: async (deviceId, projectId, from, signal) => {
+    const parts = owedPartsOf(from);
+    if (!parts) return null;
+    return withReadMemo(() =>
+      composeOwed(deviceId, projectId, signal, { parts, reread: ROOM_PARTS }),
+    );
+  },
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
@@ -283,17 +306,33 @@ export async function readOwedKept(
   const served = await servable(deps, deviceId, projectId, deps.writtenBetween, 0);
   signal?.throwIfAborted();
   const asked = deps.now();
-  const held =
-    served &&
-    (!served.outdated ||
-      !(await writtenSince(deps.roomWrittenBetween, projectId, served.held.from, asked)))
-      ? served.held
-      : null;
+  const roomWritten =
+    served?.outdated === true &&
+    (await writtenSince(
+      deps.roomWrittenBetween,
+      projectId,
+      served.held.roomsFrom ?? served.held.from,
+      asked,
+    ));
   signal?.throwIfAborted();
-  if (held) {
-    if (served?.outdated) recomposeForReader(deps, deviceId, projectId);
+  if (served && !roomWritten) {
+    const { held } = served;
+    if (served.outdated) recomposeForReader(deps, deviceId, projectId);
     const composed = await asNow(deps, deviceId, projectId, held.composed);
     return { composed, composedAt: new Date(held.from) };
+  }
+  // a room write since the keep shows at once: the room parts are read again in the request over the kept rest, the rest composed behind as for any write (ISS-2304 r21)
+  const rooms =
+    served && deps.recomposeRooms
+      ? await deps.recomposeRooms(deviceId, projectId, served.held.composed, signal)
+      : null;
+  if (served && rooms) {
+    const key = keyOf(deviceId, projectId);
+    if (kept.get(key) === served.held) kept.set(key, { ...served.held, roomsFrom: asked, composed: rooms });
+    recomposeForReader(deps, deviceId, projectId);
+    signal?.throwIfAborted();
+    const composed = await asNow(deps, deviceId, projectId, rooms);
+    return { composed, composedAt: new Date(served.held.from) };
   }
   // a composition begun before a write is not waited on only to compose again after it (ISS-2304 c2)
   const begun = composingFrom.get(keyOf(deviceId, projectId));

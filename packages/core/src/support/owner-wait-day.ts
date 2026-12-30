@@ -27,6 +27,7 @@ export interface OwnerWaitPastADay {
 export async function ownerWaitsPastADay(
   projectId: string,
   now: Date = new Date(),
+  keep?: { waits?: Promise<unknown> },
 ): Promise<OwnerWaitPastADay[]> {
   const projectRead = Promise.resolve(
     db
@@ -62,7 +63,7 @@ export async function ownerWaitsPastADay(
   if (!project) return [];
   const decider = (await documentRead)?.document.productDecider?.userId;
   const waits = waitsOfTheOwner(
-    await projectWaits(projectId, project.slug, null, now),
+    await keptWaits(keep, () => projectWaits(projectId, project.slug, null, now)),
     decider,
     project.owner,
   );
@@ -129,4 +130,20 @@ function isToldOf(
   if (row.round !== null) return row.round === w.round;
   // a row from before rounds were kept: a case's wait is told apart by its start, another by its id
   return !w.id.startsWith('case:') || row.externalId === `owner-wait:${w.id}:${w.since}`;
+}
+
+// the people's waits read no room row, so a reading of the room parts alone takes them from the keep (ISS-2304 r21)
+function keptWaits(
+  keep: { waits?: Promise<unknown> } | undefined,
+  read: () => Promise<Wait[]>,
+): Promise<Wait[]> {
+  if (!keep) return read();
+  if (!keep.waits) {
+    const waits = read();
+    keep.waits = waits;
+    waits.catch(() => {
+      if (keep.waits === waits) keep.waits = undefined;
+    });
+  }
+  return keep.waits as Promise<Wait[]>;
 }
