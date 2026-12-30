@@ -12,6 +12,7 @@
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { decisionEndsAt } from '../lib/held-by-decision.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { blockedByUnsettledSql } from './blocked-by.js';
 import { projectCallNamesOf } from './call-names.js';
@@ -187,7 +188,8 @@ async function decidedWaits(
     seen.add(d.issueId);
     if (!decided.has(d.issueId) && d.until && d.until > now) unnamed.set(d.issueId, d.until);
     const project = projectOf.get(d.issueId);
-    if (!d.until && d.condition && project) {
+    const lapses = decisionEndsAt(d);
+    if (!d.until && d.condition && project && !(lapses && lapses <= now)) {
       conditions.set(project, (conditions.get(project) ?? new Map()).set(d.issueId, d.condition));
     }
   }

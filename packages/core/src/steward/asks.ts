@@ -10,6 +10,7 @@ import {
   type ReasonedDecision,
   reasonedDecisionsOn,
 } from '../issues/index.js';
+import { decisionEndsAt } from '../lib/held-by-decision.js';
 import { heldStewardOf } from './account.js';
 import { waitsOnPerson } from './ask-addressee.js';
 import { decisionSubjectOf } from './decision-subject-of.js';
@@ -98,7 +99,10 @@ export type AskedStanding = Pick<ItemStanding, 'subject' | 'basis' | 'since' | '
 
 export type AskAnswer = ItemDecision;
 
-const holds = (d: AskAnswer, now: Date) => d.until === null || d.until > now;
+const holds = (d: AskAnswer, now: Date) => {
+  const end = decisionEndsAt(d);
+  return end === null || end > now;
+};
 
 /** A decision bounded by a date or condition answers while the standing puts the same question, even through the wait turning stuck or overdue. */
 const boundsItself = (d: AskAnswer) => d.until !== null || d.condition !== null;

@@ -8,6 +8,7 @@
 // a scripted provider and the standing read a scripted one, as steward-ask-answered-e2e does.
 //
 // @direct-test-of packages/core/src/steward/asks.ts
+// @direct-test-of packages/core/src/lib/held-by-decision.ts
 // @direct-test-of packages/core/src/steward/standing-question.ts
 // @direct-test-of packages/core/src/issues/blocked-by.ts
 
@@ -285,6 +286,23 @@ describe("a dated decision on a dependent stands while its blocker moves inside 
     const { dependent } = pair;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(Date.parse(until) + 60_000));
+    await askRun(dependent, 'event');
+    vi.useRealTimers();
+    expect(await asksAbout(dependent.key)).toHaveLength(2);
+    standings = [];
+  });
+});
+
+describe('a condition naming a date answers until that date, as REQ-90 read (ISS-2096 c34)', () => {
+  it('asks nothing on the same standing before the date, and asks again once it has passed', async () => {
+    const day = nextWeek().slice(0, 10);
+    const req90 = `ISS-1885 is landed and live, or ${day}, whichever comes first`;
+    const { dependent } = await answeredPair(req90);
+    await askRun(dependent, 'event');
+    expect(lastTurn()).toContain('a decision answered it');
+    expect(await asksAbout(dependent.key)).toHaveLength(1);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(Date.parse(day) + 60_000));
     await askRun(dependent, 'event');
     vi.useRealTimers();
     expect(await asksAbout(dependent.key)).toHaveLength(2);

@@ -26,6 +26,9 @@ export function conditionLapsesAt(condition: string): Date | null {
   return latest === null ? null : new Date(latest);
 }
 
+export const decisionEndsAt = (d: { until: Date | null; condition: string | null }): Date | null =>
+  d.until ?? (d.condition ? conditionLapsesAt(d.condition) : null);
+
 /**
  * The decision holding a wait that began at `since`, where one does now (ISS-1078): one recorded
  * after the wait began with a date still to come, or a condition whose own date, if it names one, is
