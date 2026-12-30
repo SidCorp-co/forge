@@ -86,6 +86,7 @@
     "releases.held.waits": "Open decision",
     "releases.held.way.gate": "Waiting on the gate",
     "releases.held.way.live": "Needs a live pass",
+    "releases.held.way.unbuilt": "Not built yet",
     "releases.held.why": "Why",
     "releases.issuesCount": "Issues {n}",
     "releases.landing": "Landed on {branch} at {sha} — no environment, no version",

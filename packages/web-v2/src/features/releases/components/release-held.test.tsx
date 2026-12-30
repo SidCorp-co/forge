@@ -35,6 +35,15 @@ describe("the issues a release cut held", () => {
     expect(within(drawer.container).getByText(/5fa57727/)).toBeTruthy();
   });
 
+  it("reads a hold over criteria no landing claims as not built, apart from one awaiting a live pass (ISS-2383)", () => {
+    const unbuilt = { key: "ISS-2289", title: "Title of ISS-2289", code: "CLOSE_CRITERION_UNBUILT", reason: "criterion 93, criterion 94 have no verdict and no landing claims them" };
+    render(<ReleaseHeld r={{ held: [unbuilt] }} />);
+    const row = screen.getByTestId("release-held-row");
+    expect(within(row).getByText("Criteria 93, 94")).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button"));
+    expect(screen.getByTestId("release-held-reason")).toHaveTextContent("Not built yet");
+  });
+
   it("says nothing where the cut held none", () => {
     const { container } = render(<ReleaseHeld r={{ held: [] }} />);
     expect(container).toBeEmptyDOMElement();
