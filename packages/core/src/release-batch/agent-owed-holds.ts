@@ -13,6 +13,8 @@ export interface AgentOwedHold {
   key: string;
   code: string;
   waitingFor: string;
+  /** Closed already: no move takes it off the gate, so no line offers one (FB-1424). */
+  closed: boolean;
 }
 
 /**
@@ -28,6 +30,7 @@ export async function agentOwedHolds(projectId: string): Promise<AgentOwedHold[]
       code: releaseHolds.code,
       owes: releaseHolds.owes,
       waitingFor: releaseHolds.waitingFor,
+      status: issues.status,
     })
     .from(releaseHolds)
     .innerJoin(issues, eq(issues.id, releaseHolds.issueId))
@@ -51,5 +54,6 @@ export async function agentOwedHolds(projectId: string): Promise<AgentOwedHold[]
     key: keys.get(r.issueId) ?? r.issueId,
     code: r.code,
     waitingFor: r.waitingFor,
+    closed: r.status === 'closed',
   }));
 }

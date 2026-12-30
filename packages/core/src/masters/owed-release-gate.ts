@@ -66,9 +66,20 @@ export function releaseHoldsLine(
     line += ` ${shippedIn.length} issue${agrees(shippedIn.length, ' waits', 's wait')} at the release gate on the record of the release that shipped ${agrees(shippedIn.length, 'it', 'them')}, which you owe (${named(shippedIn)}): read each hold (\`forge-runner api issues/<id>\`, its \`releaseHold\` names the releases and the landing), check with git which shipped release contains the landing, and record it (\`forge-runner api projects/<projectId>/shipped-in-records -X POST -d '{"issueId":"<id>","version":"<the shipped release holding it>","evidence":"<the git command and its answer>"}'\`), which closes the issue into it; send \`"version":null\` where none holds it, and the next release takes it.`;
   }
   if (other.length > 0) {
-    line += ` ${other.length} issue${agrees(other.length, ' waits', 's wait')} at the release gate on a hold whose act is yours (${named(other)}): read each hold (\`forge-runner api issues/<id>\`, its \`releaseHold.reason\` names the act and its door) and take that act, or move the issue out of \`awaiting_release\` if it is not to ship, saying why; where the act waits on someone else, record why as a decision on the issue (\`forge-runner api issues/<id>/events -X POST\`) with a date to come or a condition naming what it waits on, and the row reads as held here until then.`;
+    line += ` ${other.length} issue${agrees(other.length, ' waits', 's wait')} at the release gate on a hold whose act is yours (${named(other)}): read each hold (\`forge-runner api issues/<id>\`, its \`releaseHold.reason\` names the act and its door) and take that act${outOfGate(other)}; where the act waits on someone else, record why as a decision on the issue (\`forge-runner api issues/<id>/events -X POST\`) with a date to come or a condition naming what it waits on, and the row reads as held here until then.`;
   }
   return endedRunHoldsLine(ended) + line + heldGateLine(held);
+}
+
+/** The way off the gate a line offers: a move for an open issue, never for a closed one (FB-1424). */
+function outOfGate(list: readonly ReleaseHoldOwed[]): string {
+  const closed = list.filter((h) => h.closed).map((h) => h.key);
+  const move =
+    closed.length === list.length
+      ? ''
+      : ', or move the issue out of `awaiting_release` if it is not to ship, saying why';
+  if (closed.length === 0) return move;
+  return `${move}; ${closed.join(', ')} ${agrees(closed.length, 'is', 'are')} closed, so no move takes ${agrees(closed.length, 'it', 'them')} off the gate: one that changed no code leaves by a shipped-in record with \`"version":null\` and its reason (\`forge-runner api projects/<projectId>/shipped-in-records -X POST\`)`;
 }
 
 function heldGateLine(held: readonly ReleaseHoldOwed[]): string {

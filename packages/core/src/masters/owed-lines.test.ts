@@ -224,6 +224,17 @@ describe('releaseHoldsLine: the release holds whose act is the master’s', () =
   };
   const owed = { ...none, releaseHolds: [shippedIn, criteria] };
 
+  it('offers no move out of awaiting_release for a closed issue, naming its no-release record (FB-1424)', () => {
+    const closed = { ...criteria, issueId: 'i90', key: 'ISS-90', closed: true };
+    const line = owedLine({ ...none, releaseHolds: [closed] });
+    expect(line).not.toContain('move the issue out of `awaiting_release`');
+    expect(line).toContain('ISS-90 is closed, so no move takes it off the gate');
+    expect(line).toContain('`"version":null`');
+    const both = owedLine({ ...none, releaseHolds: [criteria, closed] });
+    expect(both).toContain('move the issue out of `awaiting_release` if it is not to ship');
+    expect(both).toContain('ISS-90 is closed');
+  });
+
   it('names a shipped-in hold with the record that settles it', () => {
     const line = owedLine({ ...none, releaseHolds: [shippedIn] });
     expect(line).toContain(

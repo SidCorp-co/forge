@@ -347,6 +347,8 @@ export interface ReleaseHoldOwed {
   code: string;
   waitingFor: string;
   hold?: IssueHold;
+  /** Closed already, so no move out of `awaiting_release` is offered for it (FB-1424). */
+  closed?: boolean;
 }
 
 export interface DesignApprovalOwed {
