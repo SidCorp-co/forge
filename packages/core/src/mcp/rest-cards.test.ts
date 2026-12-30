@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/src/mcp/rest-cards.ts
+// @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
 // ISS-1251: a REST door's card names a write the published contract serves, and its example is a
 // body that write accepts as written, so an agent copying it is not refused.
 
@@ -37,6 +38,18 @@ describe('the REST doors’ capability cards (ISS-1251)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     const oriented = new Set(AFFORDANCE_CARDS.map((c) => c.id));
     expect(ids.filter((id) => oriented.has(id))).toEqual([]);
+  });
+
+  it('the issue comment card states the body limit its published door takes (ISS-2285 c40)', () => {
+    const door = 'POST /api/issues/:id/comments';
+    const schema = Object.values(operationOf(door)?.requestBody?.content ?? {})[0]?.schema as
+      | { properties?: { body?: { maxLength?: number } } }
+      | undefined;
+    const max = schema?.properties?.body?.maxLength;
+    expect(max).toBeGreaterThan(0);
+    const practice = AFFORDANCE_CARDS.find((c) => c.id === door)?.practice.join(' ') ?? '';
+    expect(practice).toContain(`A body is at most ${max?.toLocaleString('en-US')} characters`);
+    expect(practice).toContain('attached whole (POST /api/comments/:commentId/attachments)');
   });
 
   it('carries an example its door’s body accepts as written', () => {

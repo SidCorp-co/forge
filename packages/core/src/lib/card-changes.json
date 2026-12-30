@@ -245,9 +245,9 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/comments": {
-    "hash": "7291e75ccea2134f",
-    "on": "2026-11-22",
-    "by": "ISS-1409"
+    "hash": "c6f4ef8ce9b9d6a1",
+    "on": "2026-12-30",
+    "by": "ISS-2285"
   },
   "POST /api/issues/:id/contract-waits": {
     "hash": "35489ab6b288798b",

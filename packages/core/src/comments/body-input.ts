@@ -1,9 +1,9 @@
-import { decisionFieldsSchema } from '@forge/contracts/comments';
+import { COMMENT_BODY_MAX, decisionFieldsSchema } from '@forge/contracts/comments';
 import { writtenLangSchema } from '@forge/contracts/written-lang';
 import { z } from 'zod';
 import { BODY_FORMATS } from '../body/formats.js';
 
-export const COMMENT_BODY_MAX_CHARS = 64_000;
+export const COMMENT_BODY_MAX_CHARS = COMMENT_BODY_MAX;
 
 const BLANK_BODY =
   'the comment body is whitespace only — write the sentence somebody is meant to read';
