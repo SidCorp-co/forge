@@ -141,7 +141,7 @@ function keptWaits(
     const waits = read();
     keep.waits = waits;
     waits.catch(() => {
-      if (keep.waits === waits) keep.waits = undefined;
+      if (keep.waits === waits) delete keep.waits;
     });
   }
   return keep.waits as Promise<Wait[]>;
