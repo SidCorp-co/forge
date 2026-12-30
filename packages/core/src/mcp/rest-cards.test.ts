@@ -1,5 +1,5 @@
 // @direct-test-of packages/core/src/mcp/rest-cards.ts
-// @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
+// @direct-test-of packages/core/src/prompt/facts/comment-practice.ts
 // ISS-1251: a REST door's card names a write the published contract serves, and its example is a
 // body that write accepts as written, so an agent copying it is not refused.
 

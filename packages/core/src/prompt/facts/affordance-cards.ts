@@ -1,8 +1,8 @@
 // The REST doors' cards (ISS-1251), from which the orientation's affordance table is rendered.
 
 import type { CapabilityCard } from '@forge/contracts/capability-cards';
-import { COMMENT_BODY_MAX } from '@forge/contracts/comments';
 import { card } from './card-builder.js';
+import { COMMENT_PRACTICE } from './comment-practice.js';
 import { USER_VISIBLE_CARD } from './user-visible-card.js';
 
 export { card };
@@ -457,10 +457,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
         watch: 'a defect nobody owns',
       },
     ],
-    practice: [
-      'Name an extra fix under Extra fixes:, or the issue that owns it where it is out of reach.',
-      `A body is at most ${COMMENT_BODY_MAX.toLocaleString('en-US')} characters; output too long to read in one is attached whole (POST /api/comments/:commentId/attachments) and the comment names the file and its total count.`,
-    ],
+    practice: COMMENT_PRACTICE,
     example: {
       body: 'Extra fixes: the order cache was not cleared on reorder; fixed in orders/cache.ts.',
     },
