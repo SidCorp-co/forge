@@ -411,6 +411,7 @@ async function postReturn(tx: Tx, row: IssuePatternRow, actor: PatternActor, rea
         projectId: row.projectId,
         actor: { type: 'user', id: actor.userId, agency: actor.agency ?? 'human' },
         authored: actor.agency ?? 'human',
+        owesReply: false,
         commentId: notice.id,
         body: notice.body,
         parentId: notice.parentId,

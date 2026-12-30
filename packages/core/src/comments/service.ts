@@ -4,6 +4,7 @@ import {
   type CommentIntent,
   isCommentIntent,
 } from '@forge/contracts/record-events';
+import { ISSUE_TERMINAL_STATUSES, type IssueStatus } from '@forge/contracts/issue-machine';
 import type { WrittenLang } from '@forge/contracts/written-lang';
 import { eq } from 'drizzle-orm';
 import type { BodyFormat } from '../body/formats.js';
@@ -244,6 +245,10 @@ export async function insertComment(input: NewComment, tx: Tx = db): Promise<Wri
         projectId: context.projectId,
         actor: announce.actor,
         authored: announce.authored,
+        owesReply:
+          !byAnAgent &&
+          intent === 'question' &&
+          !ISSUE_TERMINAL_STATUSES.includes(context.stage as IssueStatus),
         commentId: written.id,
         body: written.body,
         parentId: written.parentId,

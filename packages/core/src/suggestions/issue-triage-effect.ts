@@ -78,6 +78,7 @@ export async function issueTriageEffect(
       projectId,
       actor: who,
       authored: row.producerKind === 'person' ? 'human' : 'agent',
+      owesReply: false,
       commentId: note.row.id,
       body: note.row.body,
       parentId: null,

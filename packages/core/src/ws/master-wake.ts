@@ -91,7 +91,7 @@ async function wakeMastersForDesign(args: {
   });
 }
 
-/** A person commented on one of this project's issues, and its master owes the thread a reply. */
+/** A person asked a question on one of this project's live issues, and its master owes the thread a reply. */
 async function wakeMastersForComment(args: {
   projectId: string;
   issueId: string;
@@ -372,12 +372,12 @@ export function registerMasterWakeSubscribers(): void {
     },
   });
 
-  // only a person's comment wakes: a master's own reply is agent-authored, so it can never
-  // wake the master that wrote it, whatever status the issue is at.
+  // only what is owed a reply wakes (`devices/comment-inbox.ts:readOwedComments`'s rule): a note,
+  // an agent's comment or a question on a closed or dropped issue is activity, never a wake
   consume('comment.created', {
     name: 'master-wake',
     handle: async (p) => {
-      if (p.authored !== 'human') return;
+      if (!p.owesReply) return;
       await wakeMastersForComment({
         projectId: p.projectId,
         issueId: p.issueId,

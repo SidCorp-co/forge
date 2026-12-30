@@ -2,7 +2,8 @@
  * Only a comment marked as a question is owed a reply: a note, a reply and an explicit note owe
  * nothing by any door, a PAT's comment with no intent is stored as a note and says so, an intent
  * outside the closed set is refused by name, and the project master owes a reply to exactly the
- * questions (`devices/comment-inbox.ts:readOwedComments`). A question waiting on a person is read in
+ * questions (`devices/comment-inbox.ts:readOwedComments`), and only those wake it
+ * (`ws/master-wake.ts`, by `comment.created`'s `owesReply`). A question waiting on a person is read in
  * Approvals and on its item; there is no Questions page (REQ-33 BC-8).
  *
  * @direct-test-of packages/core/src/comments/issue-comment.ts
@@ -152,5 +153,48 @@ describe('only a comment marked as a question is owed a reply', () => {
     );
     expect(count?.n).toBe(0);
     expect(await masterOwes(p.id)).toEqual([]);
+  });
+});
+
+describe('only a question owed a reply wakes the master', () => {
+  async function wakes(issueId: string, commentId: string): Promise<boolean> {
+    const [row] = await rows<{ owes: boolean | null }>(sql`
+      SELECT (payload->>'owesReply')::boolean AS owes FROM pipeline_outbox
+      WHERE type = 'comment.created' AND issue_id = ${issueId} AND payload->>'commentId' = ${commentId}`);
+    if (row?.owes == null) throw new Error(`no comment.created naming owesReply for ${commentId}`);
+    return row.owes;
+  }
+
+  it.each([
+    ['a question on an open issue', 'in_progress', 'question', true],
+    ['a question on a draft', 'draft', 'question', true],
+    ['a note on an open issue', 'in_progress', 'note', false],
+    ['a question on a dropped issue', 'dropped', 'question', false],
+  ] as const)('%s: owed %s', async (_, status, intent, owed) => {
+    const p = await project();
+    const issue = await issueIn(p.id, status);
+    const written = ok(
+      await say('member', 'POST', `/api/issues/${issue}/comments`, { intent, body: 'Is it live?' }),
+      201,
+    );
+    expect(await wakes(issue, written.id)).toBe(owed);
+  });
+
+  it("an agent's question wakes nothing", async () => {
+    const p = await project();
+    const issue = await issueIn(p.id);
+    const agent = await createTestUser({ kind: 'agent' });
+    await addProjectMember(p.id, agent.id, 'member');
+    const { signUserToken } = await import('../../src/credentials/jwt.js');
+    const { app } = await import('../../src/index.js');
+    const asAgent = requester(app, { member: await signUserToken(agent.id) });
+    const written = ok(
+      await asAgent('member', 'POST', `/api/issues/${issue}/comments`, {
+        intent: 'question',
+        body: 'Which board does this cover?',
+      }),
+      201,
+    );
+    expect(await wakes(issue, written.id)).toBe(false);
   });
 });

@@ -311,6 +311,8 @@ export interface OutboxEventPayloads
 		projectId: string;
 		actor: OutboxActor;
 		authored: "human" | "agent";
+		/** A person's `question` on an issue not closed or dropped: the one comment owed a reply, and the one that wakes the master (ISS-56). */
+		owesReply: boolean;
 		commentId: string;
 		body: string;
 		parentId?: string | null;

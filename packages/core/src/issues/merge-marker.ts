@@ -390,6 +390,7 @@ async function writeMarkTrail(
         projectId,
         actor,
         authored: 'agent',
+        owesReply: false,
         commentId: audit.id,
         body: audit.body,
         parentId: audit.parentId,
