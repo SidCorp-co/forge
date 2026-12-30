@@ -27,6 +27,7 @@ const HELD: Holdings = {
   accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
   strayTestSecrets: ['growth-admin'],
   secrets: [],
+  secretRoutes: {},
   variables: [],
   environments: [
     { name: 'live', tier: 'production', url: 'https://growth.example.test', testing: 'live' },
@@ -149,6 +150,7 @@ describe('the capability index (ISS-1693)', () => {
     })),
     strayTestSecrets: Array.from({ length: 9 }, (_, i) => `growth-admin-credential-${i}`),
     secrets: Array.from({ length: 30 }, (_, i) => `deploy/coolify-application-token-${i}`),
+    secretRoutes: {},
     environments: Array.from({ length: 10 }, (_, i) => ({
       name: `environment-number-${i}`,
       tier: i === 0 ? 'production' : 'staging',
@@ -195,6 +197,7 @@ describe('the capability index (ISS-1693)', () => {
         accounts: [],
         strayTestSecrets: [],
         secrets: [],
+        secretRoutes: {},
         variables: [],
         environments: [],
         boxes: [],

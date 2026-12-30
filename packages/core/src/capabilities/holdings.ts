@@ -3,11 +3,13 @@
 // document declares, and the Forge Box modes its bound devices serve. Read live, never written, and
 // holding no value: a name, a role and a place, so the same read can stand in a prompt.
 
+import type { ActingSecretReader } from '@forge/contracts/acting-secrets';
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
 import { TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
 import {
+  actingDeclarations,
   environmentsOf,
   listSecretNames,
   listTestingProfiles,
@@ -50,6 +52,11 @@ export interface HeldIntakeKey {
   prefix: string;
 }
 
+export interface SecretRoute {
+  acting: ActingSecretReader[] | null;
+  profiles: string[];
+}
+
 export interface Holdings {
   /** Live intake keys (scope `report`, ISS-1975): the grant a live check of a client app's report intake needs. */
   intakeKeys: HeldIntakeKey[];
@@ -58,6 +65,11 @@ export interface Holdings {
   strayTestSecrets: string[];
   /** Every other stored secret, by `scope/name`: held, never readable here. */
   secrets: string[];
+  /**
+   * How each of `secrets` is read, by `scope/name` (ISS-2219): the readers its acting declaration
+   * names, and the testing profiles naming it. A secret with neither has no read route.
+   */
+  secretRoutes: Record<string, SecretRoute>;
   variables: HeldVariable[];
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];
@@ -69,6 +81,7 @@ export const NO_HOLDINGS: Holdings = {
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
+  secretRoutes: {},
   variables: [],
   environments: [],
   boxes: [],
@@ -76,7 +89,7 @@ export const NO_HOLDINGS: Holdings = {
 };
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks] =
+  const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks, acting] =
     await Promise.all([
       readProjectDocument(projectId),
       listTestingProfiles(projectId),
@@ -85,6 +98,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
       capabilityPorts().liveIntakeKeysOf(projectId),
       listVariables(projectId),
       capabilityPorts().storeTracksOf(projectId),
+      actingDeclarations(projectId),
     ]);
   const environments = document ? environmentsOf(document.document) : [];
   const valued = new Set(stored.map((s) => s.ref));
@@ -108,16 +122,31 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
   );
   const strayTestSecrets: string[] = [];
   const secrets: string[] = [];
+  const secretRoutes: Record<string, SecretRoute> = {};
   for (const s of stored) {
     if (s.scope === TEST_SECRET_SCOPE) {
       if (!named.has(s.ref)) strayTestSecrets.push(s.name);
-    } else secrets.push(`${s.scope}/${s.name}`);
+      continue;
+    }
+    const key = `${s.scope}/${s.name}`;
+    secrets.push(key);
+    secretRoutes[key] = {
+      acting: acting.find((d) => d.secret === s.ref)?.readers ?? null,
+      profiles: profiles
+        .filter((p) =>
+          [...Object.values(p.document.actors), ...Object.values(p.document.services)].some(
+            (c) => c.credential === s.ref,
+          ),
+        )
+        .map((p) => p.profileId),
+    };
   }
   return {
     intakeKeys,
     accounts,
     strayTestSecrets,
     secrets,
+    secretRoutes,
     variables: variableRows
       .filter((v) => v.type === 'secret')
       .map((v) => ({ key: v.key, environment: v.environment })),

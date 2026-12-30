@@ -21,6 +21,7 @@ const HELD: Holdings = {
   accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
   strayTestSecrets: ['growth-admin'],
   secrets: ['ci/registry-token'],
+  secretRoutes: {},
   variables: [],
   environments: [
     { name: 'live', tier: 'production', url: 'https://growth.example.test', testing: 'live' },
@@ -33,6 +34,7 @@ const NONE: Holdings = {
   accounts: [],
   strayTestSecrets: [],
   secrets: [],
+  secretRoutes: {},
   variables: [],
   environments: [],
   boxes: [],
@@ -334,5 +336,43 @@ describe('an ask to read a secret value names who may reveal it (ISS-2289 c43, I
   it('says nothing of the reveal to an ask for a key that is no value read', () => {
     const a = answerOf(PROJECT, 'the Sentry secret', epod, 'master');
     expect(a.say).not.toContain('env.manage');
+  });
+});
+
+describe('a stored secret names how it is read (ISS-2219 c1, c2, c5)', () => {
+  const held: Holdings = {
+    ...NONE,
+    secrets: ['test-store/docs-key', 'test-store/runs-key', 'ci/judge-key', 'ops/loose-key'],
+    secretRoutes: {
+      'test-store/docs-key': { acting: ['master', 'runs'], profiles: [] },
+      'test-store/runs-key': { acting: ['runs'], profiles: [] },
+      'ci/judge-key': { acting: null, profiles: ['live'] },
+      'ops/loose-key': { acting: null, profiles: [] },
+    },
+  };
+  const door = (name: string) => {
+    const one = heldOf(held, PROJECT, 'master').find((h) => h.name === `secret://${name}`);
+    if (!one) throw new Error(`${name} is not listed`);
+    return one;
+  };
+
+  it('gives an acting secret its read address and permitted readers, never a testing profile', () => {
+    const docs = door('test-store/docs-key');
+    expect(docs.what).toContain("read by the project's master or a declared run");
+    expect(docs.door).toContain(`forge-runner api projects/${PROJECT}/acting-secrets/test-store/docs-key`);
+    expect(docs.door).toContain('with the box credential and no run id');
+    expect(docs.door).toContain('?run=<its run id>');
+    expect(`${docs.what} ${docs.door}`).not.toContain('testing profile that names it');
+    const runs = door('test-store/runs-key');
+    expect(runs.door).toContain('?run=<its run id>');
+    expect(runs.door).not.toContain("project's master reads");
+  });
+
+  it('sends a testing secret to its profile, and offers no route for one with neither', () => {
+    expect(door('ci/judge-key').door).toContain('testing profile live');
+    const loose = door('ops/loose-key');
+    expect(loose.door).toMatch(/^no read route/);
+    expect(loose.door).not.toContain('acting-secrets/');
+    expect(loose.door).not.toContain('testing-profiles/');
   });
 });

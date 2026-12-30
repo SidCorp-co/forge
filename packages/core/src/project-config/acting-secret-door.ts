@@ -160,10 +160,25 @@ async function declarationFor(
     const said = reader.kind === 'master' ? "the project's master" : 'a declared run';
     throw refuse(
       'ACTING_SECRET_READER_NOT_NAMED',
-      `${ref} is declared for ${found.readers.join(' and ')} to read, and this call is ${said}. Nothing was read.`,
+      `${ref} is declared for ${found.readers.join(' and ')} to read, and this call is ${said}. ${readersHow(projectId, ref, found.readers)} A project owner adds ${reader.kind} to its \`readers\` in the project document's \`actingSecrets\` (GET, then PUT /api/projects/${projectId}/config with the baseRevision read). Nothing was read.`,
     );
   }
   return found;
+}
+
+/** How each permitted reader reads `ref` at its acting address (ISS-2219 c3, c5). */
+export function readersHow(
+  projectId: string,
+  ref: string,
+  readers: readonly ActingSecretReader[],
+): string {
+  const named = parseSecretRef(ref);
+  const at = `forge-runner api projects/${projectId}/acting-secrets/${named ? `${named.scope}/${named.name}` : '<scope>/<name>'}`;
+  const how: Record<ActingSecretReader, string> = {
+    master: `The project's master reads it from its own pane with the box credential and no run id: \`${at}\`.`,
+    runs: `A live declared run working one of the project's issues reads it at the same address with its own run id: \`${at}?run=<its run id>\`.`,
+  };
+  return readers.map((r) => how[r]).join(' ');
 }
 
 async function sharedValueOf(projectId: string, ref: string) {

@@ -10,8 +10,9 @@ import type {
   CapabilityMissingGrant,
 } from '@forge/contracts/capability-check';
 import { logger } from '../lib/logger.js';
+import { readersHow } from '../project-config/index.js';
 import { countHeldAsk } from './held-asks.js';
-import { type Holdings, readHoldings } from './holdings.js';
+import { type Holdings, readHoldings, type SecretRoute } from './holdings.js';
 import { capabilityPorts, type DeployRoute } from './ports.js';
 
 /** What each kind's words look like; a plain reading of the agent's own sentence, reported back as read. */
@@ -138,6 +139,27 @@ export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
   );
 }
 
+const READER_NAMES = { master: "the project's master", runs: 'a declared run' } as const;
+
+/** A stored secret as its read route says (ISS-2219 c1, c2). */
+function secretWhat(route: SecretRoute | undefined): string {
+  if (route?.acting) {
+    return `an acting secret, read by ${route.acting.map((r) => READER_NAMES[r]).join(' or ')} with no testing profile`;
+  }
+  if (route && route.profiles.length > 0) {
+    return `a testing secret, read through testing profile ${route.profiles.join(', ')}`;
+  }
+  return 'a stored project secret that no acting declaration and no testing profile names: held, and no agent reads its value';
+}
+
+function secretDoor(projectId: string, ref: string, route: SecretRoute | undefined): string {
+  if (route?.acting) return readersHow(projectId, ref, route.acting);
+  if (route && route.profiles.length > 0) {
+    return `read it as an actor of testing profile ${route.profiles.join(', ')}: forge-runner api 'jobs/self/testing-profiles/<profile>/secrets?actor=<actor>'`;
+  }
+  return `no read route: a project owner declares it in the project document's \`actingSecrets\` or names it in a testing profile (GET, then PUT /api/projects/${projectId}/config)`;
+}
+
 /** What Forge holds of each kind, with the door that serves it for the agent that asked. */
 export function heldOf(
   holdings: Holdings,
@@ -177,12 +199,13 @@ export function heldOf(
     });
   }
   for (const s of holdings.secrets) {
+    const route = holdings.secretRoutes[s];
     held.push({
       kind: 'key',
       name: `secret://${s}`,
-      what: 'a stored project secret: held, its value is handed only to what a testing profile or a granted request names',
+      what: secretWhat(route),
       door: master
-        ? `GET /api/projects/${projectId}/variables lists names; a value is read through the testing profile that names it`
+        ? secretDoor(projectId, `secret://${s}`, route)
         : 'a room never holds a value: support.ask_master for what it needs done with it',
     });
   }

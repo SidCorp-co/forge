@@ -1,4 +1,4 @@
-export { actingSecretRefsOfSession } from './acting-secret-door.js';
+export { actingDeclarations, actingSecretRefsOfSession, readersHow } from './acting-secret-door.js';
 export { personGateOf, readApprovals } from './approvals.js';
 export { amendBindingConfig } from './binding-amend.js';
 export { encryptPlaintextBindingSecrets, setBindingInboundSecret } from './binding-store.js';

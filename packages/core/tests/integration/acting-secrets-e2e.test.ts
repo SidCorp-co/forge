@@ -200,6 +200,11 @@ describe('BC-2: the master reads an acting secret with its box credential', () =
     expect(res.status, JSON.stringify(res.body)).toBe(403);
     expect(codeOf(res.body)).toBe('ACTING_SECRET_READER_NOT_NAMED');
     expect(JSON.stringify(res.body)).not.toContain(RUNS_VALUE);
+    const said = JSON.stringify(res.body);
+    expect(said).toContain(
+      `acting-secrets/test-store/runs-only-key?run=<its run id>`,
+    );
+    expect(said).toContain('A project owner adds master to its');
   });
 
   it('refuses a box holding no live master of the project', async () => {
