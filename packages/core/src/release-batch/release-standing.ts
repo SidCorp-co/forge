@@ -23,6 +23,7 @@ import { pipelineRuns } from '../db/schema.js';
 import { innermostAct, waitNamesMaster } from '../lib/master-wait.js';
 import { releaseRunsByVersion, writeRunMetadata } from '../pipeline/index.js';
 import { liftDraftHold, writeDraftHold } from './draft-hold.js';
+import { draftedVersion, nextDraftVersion } from './draft-version.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
 import type { ReleaseStandingBody } from './release-standing-body.js';
@@ -209,7 +210,7 @@ const nothingOwed = (version: string, reads: string) =>
   );
 
 function heldStandingOf(
-  release: { waitingOn: WaitingOn },
+  act: string,
   body: Extract<ReleaseStandingBody, { decision: 'hold' }>,
   userId: string,
   now: Date,
@@ -232,13 +233,36 @@ function heldStandingOf(
     }
   }
   return {
-    act: innermostAct(release.waitingOn.says.act).key,
+    act,
     why: body.why,
     until: body.until === undefined ? null : new Date(body.until).toISOString(),
     condition: body.condition ?? null,
     actor: userId,
     at: now.toISOString(),
   };
+}
+
+/**
+ * A hold on the next cut before anything waits for it (ISS-2279 c28: a judge phase declared while no
+ * release is drafted), named by the version the next cut takes; any other version is not this one.
+ */
+async function holdAhead(args: {
+  projectId: string;
+  version: string;
+  userId: string;
+  body: Extract<ReleaseStandingBody, { decision: 'hold' | 'lift' }>;
+  now: Date;
+}): Promise<ReleaseStandingResult | null> {
+  const { projectId, version, userId, body, now } = args;
+  if ((await draftedVersion(projectId)) !== null) return null;
+  if (version !== (await nextDraftVersion(projectId))) return null;
+  if (body.decision === 'lift') {
+    await liftDraftHold({ projectId, version, userId, why: body.why });
+    return { version, standing: { settled: null, hold: null, promoted: null } };
+  }
+  const hold = heldStandingOf('standing.act.cut', body, userId, now);
+  await writeDraftHold(projectId, hold, []);
+  return { version, standing: { settled: null, hold, promoted: null } };
 }
 
 /** Record one decision on the release `version` of `projectId`, or refuse it by name and write nothing. */
@@ -258,7 +282,7 @@ export async function decideReleaseStanding(args: {
     const issueIds = release.contents.flatMap((g) => g.issues.map((i) => i.id));
     if (body.decision === 'hold') {
       if (release.attentionGroup === 'done') throw nothingOwed(version, release.state);
-      const hold = heldStandingOf(release, body, userId, now);
+      const hold = heldStandingOf(innermostAct(release.waitingOn.says.act).key, body, userId, now);
       await writeDraftHold(projectId, hold, issueIds);
       return { version, standing: { settled: null, hold, promoted: null } };
     }
@@ -268,10 +292,15 @@ export async function decideReleaseStanding(args: {
     }
     return declareDraftLive({ projectId, version, userId, body, issueIds, production });
   }
+  if (!run && !release && (body.decision === 'hold' || body.decision === 'lift')) {
+    const ahead = await holdAhead({ projectId, version, userId, body, now });
+    if (ahead) return ahead;
+  }
   if (!run || !release) {
+    const next = releases.some((r) => r.state === 'draft') ? null : await nextDraftVersion(projectId);
     throw refuseRelease(
       'RELEASE_STANDING_UNKNOWN',
-      `No release of this project wears ${version}: name the version the release page shows.`,
+      `No release of this project wears ${version}: name the version the release page shows${next ? `, or ${next} to hold the next cut before anything waits for it` : ''}.`,
       '/version',
     );
   }
@@ -335,7 +364,7 @@ export async function decideReleaseStanding(args: {
         `${release.state}${current.settled ? `, ${current.settled.kind}` : ''}`,
       );
     }
-    next.hold = heldStandingOf(release, body, userId, now);
+    next.hold = heldStandingOf(innermostAct(release.waitingOn.says.act).key, body, userId, now);
   } else {
     if (!current.hold) {
       throw refuseRelease('RELEASE_HOLD_NONE', `Release ${version} carries no hold to lift.`);

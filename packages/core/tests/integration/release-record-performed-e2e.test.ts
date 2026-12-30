@@ -298,7 +298,7 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     await releaseWorld(() => ({ projectId, ownerId: world.ownerId })).seedReleaseRunner();
   });
 
-  it('takes a condition hold, off the master’s line until lifted, naming who joins after it', async () => {
+  it('takes a condition hold, off the master’s line until an issue joins, which brings it back named (ISS-2279 c10)', async () => {
     await judgedAll(await landedIssue(8, F4), F4);
     const version = (await draftOf())?.version as string;
     expect(await owed(), JSON.stringify(await pageOf(version))).toMatchObject([{ version }]);
@@ -315,8 +315,8 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
     expect((await pageOf(version)).rule).toContain('while the owner says cut');
 
     await judgedAll(await landedIssue(9, F4), F4);
-    expect(await owed()).toEqual([]);
-    expect((await pageOf(version)).rule).toMatch(/joined since: \S+-9/);
+    expect((await owed())[0]?.act).toMatch(/-9 joined after the hold \(the owner cuts it\)/);
+    expect((await pageOf(version)).rule).toMatch(/\S+-9 joined after the hold/);
 
     const lifted = await standing(version, { decision: 'lift', why: 'the owner said' });
     expect(lifted.status, JSON.stringify(lifted.body)).toBeLessThan(300);

@@ -1,4 +1,4 @@
-// The hold on a drafted release (ISS-2156): a joiner brings the reminder back; a dated hold also stops holding the cut.
+// The hold on a drafted release (ISS-2156): a joiner brings the reminder back; a dated hold over a roster also stops holding the cut.
 
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,6 +12,8 @@ import type { HeldStanding } from './release-standing.js';
 export interface DraftHold {
   hold: HeldStanding;
   joined: string[];
+  /** Taken before anything waited (a judge phase declared ahead): what lands under it is what it holds. */
+  ahead: boolean;
 }
 
 const standingOf = (projectId: string) =>
@@ -45,6 +47,7 @@ export async function readDraftHold(
       at: row.heldAt.toISOString(),
     },
     joined: added.map((id) => keys.get(id) ?? id),
+    ahead: given.size === 0,
   };
 }
 

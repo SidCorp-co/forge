@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { RELEASE_REST_CARDS } from '../../src/release-batch/cards.js';
+import { nextDraftVersion } from '../../src/release-batch/draft-version.js';
 import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
 import { runScheduledReleaseCut } from '../../src/schedules/release-batch-run.js';
 import { api, userToken } from '../helpers/api.js';
@@ -128,6 +129,34 @@ describe('a held next cut (ISS-2279 c56)', () => {
       issuesCut: 1,
     });
     expect((await fx.stored(held)).claim).not.toBeNull();
+  });
+
+  it('is taken before anything waits, by the next cut’s version, and holds what lands under it (ISS-2279 c28)', async () => {
+    const next = await nextDraftVersion(projectId);
+    const wrong = await api(token, 'POST', `/api/projects/${projectId}/releases/9.9.9/standing`, {
+      decision: 'hold',
+      why: WHY,
+      condition: CONDITION,
+    });
+    expect(wrong.status).toBe(404);
+    expect(JSON.stringify(wrong.body)).toContain('RELEASE_STANDING_UNKNOWN');
+    expect(JSON.stringify(wrong.body)).toContain(`or ${next} to hold the next cut`);
+    await standing(next, {
+      decision: 'hold',
+      why: 'the judges read the served build',
+      until: new Date(Date.now() + DAY).toISOString(),
+    });
+
+    const held = await recorded();
+    expect(await sweepAutomaticReleases(new Date(Date.now() + MINUTE))).toMatchObject({
+      issuesCut: 0,
+    });
+    expect((await fx.holdOf(held))?.code).toBe('RELEASE_DRAFT_HELD');
+
+    await standing(await draftVersion(), { decision: 'lift', why: 'the judges are done' });
+    expect(await sweepAutomaticReleases(new Date(Date.now() + 2 * MINUTE))).toMatchObject({
+      issuesCut: 1,
+    });
   });
 
   it('lets a cut by hand through, saying a hold stood', async () => {
