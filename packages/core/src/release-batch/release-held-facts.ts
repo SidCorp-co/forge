@@ -27,7 +27,9 @@ async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promi
   const residue = await residueReleasesOf(projectId, draft.issueIds);
   const releases = draft.issueIds.map((id) => residue.get(id));
   if (releases.some((r) => r === undefined)) return null;
-  const [oldest] = releases.sort((a, b) => (a?.releasedAt.getTime() ?? 0) - (b?.releasedAt.getTime() ?? 0));
+  const [oldest] = releases.sort(
+    (a, b) => (a?.releasedAt.getTime() ?? 0) - (b?.releasedAt.getTime() ?? 0),
+  );
   return oldest?.version ?? null;
 }
 
@@ -43,9 +45,11 @@ export async function heldFactsOf(
   const promotedBy = new Map<string, number>();
   // a cut no door would take names no act, so every read that places a draft asks the head, from rows
   // the shipped read holds for every project at once; only a draft reads it (ISS-1645)
-  const [held, residueHeldBy] = parts.some((p) => p.state === 'draft')
-    ? await Promise.all([headHeldBy(projectId, 'records'), residueHeldByOf(projectId, parts)])
-    : [null, null];
+  const held = parts.some((p) => p.state === 'draft')
+    ? await headHeldBy(projectId, 'records')
+    : null;
+  // only a draft whose head is held would name the head's release; one of residue alone names its own
+  const residueHeldBy = held ? await residueHeldByOf(projectId, parts) : null;
   if (!withHeld) return { headHeldBy: held?.version ?? null, residueHeldBy, promotedBy };
   const deploysFrom = await deploysFromOf(projectId);
   if (deploysFrom !== null) {

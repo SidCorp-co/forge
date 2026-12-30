@@ -9,8 +9,9 @@
 
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
-import { pipelineRuns } from '../db/schema.js';
 import { rowsOf } from '../db/raw-sql.js';
+import { idOfParts, memoizedPerId, partsOf } from '../db/read-memo.js';
+import { pipelineRuns } from '../db/schema.js';
 import { accountActor, residueUnchangedSql } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { unclosedOf } from './close-failure.js';
@@ -102,29 +103,54 @@ export async function holdResidue(
   });
 }
 
+interface ResidueOf {
+  version: string;
+  releasedAt: Date;
+}
+
 /**
  * Of `issueIds`, each still the residue of a release that shipped it, with the oldest such release's
  * version: on its `rosterUnclosed`, never closed into it nor moved off it, and neither reopened nor
- * landed again since it was cut (FB-1630). Its record is `release-records` against that version.
+ * landed again since it was cut (FB-1630). Its record is `release-records` against that version. Read
+ * once a request for every project asked, as `pipeline/release-runs.ts:shippedReleasesOf` is.
  */
 export async function residueReleasesOf(
   projectId: string,
   issueIds: readonly string[],
-): Promise<Map<string, { version: string; releasedAt: Date }>> {
+): Promise<Map<string, ResidueOf>> {
   if (issueIds.length === 0) return new Map();
+  const held = await memoizedPerId(
+    'residueReleases',
+    issueIds.map((id) => idOfParts(projectId, id)),
+    readResidueReleases,
+  );
+  return new Map([...held].map(([key, r]) => [partsOf(key)[1] as string, r]));
+}
+
+async function readResidueReleases(keys: readonly string[]): Promise<Map<string, ResidueOf>> {
+  const pairs = keys.map(partsOf);
+  const projects = [...new Set(pairs.map(([p]) => p as string))];
+  const ids = [...new Set(pairs.map(([, i]) => i as string))];
   const listed = (key: string) => sql`(r.release_roster -> ${key}) @> to_jsonb(a.id)`;
-  const rows = rowsOf<{ id: string; version: string; at: Date | string }>(
+  const rows = rowsOf<{ id: string; project_id: string; version: string; at: Date | string }>(
     await db.execute(sql`
-      SELECT DISTINCT ON (a.id) a.id, r.release_version AS version, r.release_released_at AS at
+      SELECT DISTINCT ON (a.id, r.project_id) a.id, r.project_id::text AS project_id,
+             r.release_version AS version, r.release_released_at AS at
         FROM pipeline_runs r
-        JOIN unnest(${sql.param([...issueIds])}::text[]) AS a(id) ON ${listed('rosterUnclosed')}
-       WHERE r.project_id = ${projectId}::uuid
+        JOIN unnest(${sql.param(ids)}::text[]) AS a(id) ON ${listed('rosterUnclosed')}
+       WHERE r.project_id = ANY(${sql.param(projects)}::uuid[])
          AND r.release_version IS NOT NULL AND r.release_released_at IS NOT NULL
          AND NOT ${listed('rosterClosed')} AND NOT ${listed('rosterSuperseded')}
          AND ${residueUnchangedSql(sql`a.id`)}
-       ORDER BY a.id, r.release_released_at ASC, r.id`),
+       ORDER BY a.id, r.project_id, r.release_released_at ASC, r.id`),
   );
-  return new Map(rows.map((r) => [r.id, { version: r.version, releasedAt: new Date(r.at) }]));
+  const asked = new Set(keys);
+  return new Map(
+    rows.flatMap((r) => {
+      const key = idOfParts(r.project_id, r.id);
+      return asked.has(key) ? [[key, { version: r.version, releasedAt: new Date(r.at) }]] : [];
+    }),
+  );
 }
 
 /** A shipped release that still carries a residue, as a release-record against it closes into it. */

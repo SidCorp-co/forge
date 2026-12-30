@@ -19,7 +19,14 @@ import { heldFactsOf } from './release-held-facts.js';
 import type { Part } from './release-read-views.js';
 
 const part = (state: string, over: Partial<Part> = {}) =>
-  ({ state, version: '1.0.0', issueIds: [], landedOn: null, releasedAt: null, ...over }) as unknown as Part;
+  ({
+    state,
+    version: '1.0.0',
+    issueIds: [],
+    landedOn: null,
+    releasedAt: null,
+    ...over,
+  }) as unknown as Part;
 
 beforeEach(() => headHeldBy.mockReset());
 
@@ -50,6 +57,10 @@ describe('heldFactsOf', () => {
     expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBe('0.33.0');
     expect((await heldFactsOf('p', [draft(['a', 'c'])], false)).residueHeldBy).toBeNull();
     expect((await heldFactsOf('p', [draft([])], false)).residueHeldBy).toBeNull();
+    headHeldBy.mockResolvedValue(null);
+    residueReleasesOf.mockClear();
+    expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBeNull();
+    expect(residueReleasesOf, 'a draft whose head is free asks no residue').not.toHaveBeenCalled();
   });
 
   it('reads promotions only on the release page', async () => {
