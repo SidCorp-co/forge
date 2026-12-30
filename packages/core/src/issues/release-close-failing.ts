@@ -3,11 +3,9 @@
 // adminhub-api 0.31.0 closed ISS-256 over criterion 3's fail). Such an issue is not closed by the
 // release: it stays at `awaiting_release`, the release names it among those it could not close, and
 // the refusal says the way on. An open criterion, with no verdict yet, is the normal state at a
-// release (judged after it ships, REQ-45 BC-2) and closes as before where a landing claims it; one no
-// landing claims was never built, and holds the issue the same way (`release-close-unbuilt.ts`,
-// ISS-2383). A fail recorded at or before the
-// issue's latest reopen judged the build that reopen rejected (`release-evidence.ts:voidedUpTo`), so it
-// holds nothing back from the release that ships the fix.
+// release (judged after it ships, REQ-45 BC-2) unless no landing claims it (`release-close-unbuilt.ts`).
+// A fail recorded at or before the issue's latest reopen judged the build that reopen rejected
+// (`release-evidence.ts:voidedUpTo`), so it holds nothing back from the release that ships the fix.
 
 import type { Tx } from '../db/client.js';
 import { type CriterionWithVerdict, listCriteria } from './criteria/store.js';
@@ -41,8 +39,7 @@ function judgedOn(c: CriterionWithVerdict): string | null {
 
 /**
  * The refusal of a release's close over a live criterion failing this round, or an unjudged one no
- * landing on `runId` claims: each one named, the issue left at `awaiting_release`, and the ways on,
- * `destinations` naming where `unmet` may send one (`close-in-scope.ts:UNMET_DESTINATIONS`).
+ * landing on `runId` claims; `destinations` is `close-in-scope.ts:UNMET_DESTINATIONS`.
  */
 export async function releaseCloseFailing(
   ctx: GuardContext,

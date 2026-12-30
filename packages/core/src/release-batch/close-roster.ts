@@ -35,9 +35,8 @@ export interface RosterCloseResult {
 export type RosterFence = ((tx: Tx) => Promise<void>) | undefined;
 
 /**
- * Each claimed issue closed under the fence, its reason naming the criteria it closes unjudged
- * (`close-reason.ts:withUnjudgedSaid`); one that will not close is named with its reason. One
- * claimed already `closed` (met in scope, no shipped release holding it, `waitingForReleaseSql`) is
+ * Each claimed issue closed under the fence, its reason naming the criteria it closes unjudged; one
+ * that will not close is named with its reason. One already `closed` (`waitingForReleaseSql`) is
  * carried as it stands: the release moves no status, and its record is what reads it released.
  */
 export async function closeRoster(

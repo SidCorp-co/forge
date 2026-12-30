@@ -1,6 +1,3 @@
-// ISS-1538 criterion 2 (REQ-117 BC-2): a cut that held issues names them on the release page. The API
-// carried the list; the page read none of it, so dev.913 (all three held) read only "Failed".
-
 // @direct-test-of packages/web-v2/witness/release-held.witness.tsx (the witness measures the same list at 1440, 1366 and 390 px)
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -41,7 +38,7 @@ describe("the issues a release cut held", () => {
     const row = screen.getByTestId("release-held-row");
     expect(within(row).getByText("Criteria 93, 94")).toBeTruthy();
     fireEvent.click(within(row).getByRole("button"));
-    expect(screen.getByTestId("release-held-reason")).toHaveTextContent("Not built yet");
+    expect(screen.getByTestId("release-held-reason")).toHaveTextContent("Not built");
   });
 
   it("says nothing where the cut held none", () => {

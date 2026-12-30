@@ -6,10 +6,7 @@
  * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
  *   `failed` with the criterion and the way on, while the rest of its roster closes;
  * - a finished batch closes through the same move, and leaves it the same way;
- * - an issue open, passing or failed before its reopen closes, with no verdict written (ISS-2093);
- * - an unjudged criterion no landing claims (added after the issue last landed, named by no commit on
- *   the release's range) holds the issue the same way, while one its landing claims closes, its close
- *   reason naming it unjudged (ISS-2383, from 0.4.0-dev.1190).
+ * - an issue open, passing or failed before its reopen closes, with no verdict written (ISS-2093).
  *
  * @direct-test-of packages/core/src/issues/criteria/close-verdicts.ts
  * @direct-test-of packages/core/src/issues/release-close-failing.ts
@@ -73,10 +70,7 @@ afterAll(async () => {
 });
 
 let seq = 250;
-/**
- * An issue its run landed, at `awaiting_release` with its merge and release note recorded: `criteria`
- * live before it landed, `addedAfter` added once it had (an umbrella's later round, never built).
- */
+/** An issue landed at `awaiting_release`; `addedAfter` criteria came after its landing, never built. */
 async function landed(criteria: string[], addedAfter: string[] = []): Promise<string> {
   seq += 1;
   const id = randomUUID();
@@ -93,7 +87,6 @@ async function landed(criteria: string[], addedAfter: string[] = []): Promise<st
   return id;
 }
 
-/** A release run claiming `issueIds`, its kept range holding commits with these subjects. */
 async function claimedByRun(issueIds: string[], version: string, subjects: string[] = []) {
   const runId = randomUUID();
   const commits = subjects.map((subject, i) => ({
@@ -214,7 +207,6 @@ describe('a release record writes no verdict no judge read (ISS-2093)', () => {
   it('closes an issue with no verdict leaving its criteria unjudged, names them, and takes a skip after', async () => {
     const unjudged = await landed([]);
     await completeIssueReadyRecord(projectId, ownerId, unjudged, seq);
-    // its ready record was written before it landed, as a criterion its landing claims is (ISS-2383)
     await rows(sql`
       UPDATE issue_criteria SET created_at = created_at - interval '1 hour' WHERE issue_id = ${unjudged}`);
     const partly = await landed(['orders list the store', 'orders sort by store']);
@@ -267,7 +259,6 @@ describe('a release closes no issue over a criterion nobody built (ISS-2383)', (
     expect(reason).toContain('`unmet`');
     expect(reason).toContain('mark that landing');
     expect(await statusOf(umbrella)).toBe('awaiting_release');
-    // REQ-45 BC-2 unchanged: a criterion its landing claims closes with no verdict, said unjudged
     expect(await statusOf(built)).toBe('closed');
     expect(await closeReasonOf(built)).toContain('Went out unjudged: c1');
   });

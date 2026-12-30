@@ -371,8 +371,7 @@ export async function inScopeGuard(
   )) as unknown as Array<{ release_batch_run_id: string | null }>;
   const runId = rows[0]?.release_batch_run_id ?? null;
   if (runId) {
-    // its own criteria hold only where none fails this round (ISS-1397) and every unjudged one landed
-    // (ISS-2383): one that does not is not closed
+    // held where one fails this round (ISS-1397) or an unjudged one never landed (ISS-2383)
     return (
       (await criteriaTextUnread(ctx)) ??
       unmetUnread(ctx, 'a release claimed it') ??

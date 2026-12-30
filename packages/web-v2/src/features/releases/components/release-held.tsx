@@ -23,8 +23,7 @@ export function heldBadgeOf(r: Pick<ReleaseDetail, "state" | "issues"> & HeldRea
   return r.state === "shipped" && (r.held?.length ?? 0) > 0 && r.issues.length === 0;
 }
 
-/** The way on for a held issue, in plain words, from the refusal's code; the code is never shown. An
- *  unjudged criterion no landing claims reads as not built, apart from one awaiting its verdict (ISS-2383). */
+/** The way on for a held issue, in plain words, from the refusal's code; the code is never shown. */
 export function wayOf(code: string | null) {
   if (code === "CLOSE_CRITERION_UNBUILT") return "releases.held.way.unbuilt" as const;
   return code === "CLOSE_LIVE_CRITERION_UNMET" ? ("releases.held.way.live" as const) : ("releases.held.way.gate" as const);

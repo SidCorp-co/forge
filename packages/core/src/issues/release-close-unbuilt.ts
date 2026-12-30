@@ -1,10 +1,4 @@
-// Which of an issue's unjudged criteria a release may close (ISS-2383). An open criterion with no
-// verdict is judged after the ship (REQ-45 BC-2), but only where its work landed: 0.4.0-dev.1190
-// closed eight umbrella issues whose later criteria were added after their last landing and never
-// built. No record names the criteria a landing built, so a criterion is claimed by what the tracker
-// already holds: a mark (any round's, stamped or not) or a stamped landing made once it was live, an
-// add after landing (`late-add.ts`, `tie.ts` with `deliveredIn`), or a commit on the release's kept
-// range whose subject names it (`ISS-12 c3 c4`). One none of these claims is unbuilt.
+// No record names the criteria a landing built: a mark, an add after landing or a kept commit's subject (`ISS-12 c3 c4`) claims one.
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
@@ -14,19 +8,13 @@ import { TRACED_AFTER_LANDING } from './criteria/tie.js';
 import { issueDisplayIds } from './display-ids.js';
 import { MARK_RECORD } from './mark-trail.js';
 
-/** The unjudged live criteria a release carries: those a landing claims, and those none does. */
 export interface UnjudgedReading {
   unjudged: number[];
   unbuilt: number[];
 }
 
-/** The widest `cN-M` a subject is read as naming; a wider one is a typo, never a claim. */
 const RANGE_MAX = 200;
 
-/**
- * The criteria of `key` the subjects name: `key` followed by `c3`, `c3 c4`, `c3, c4` or `c3-5`.
- * Another key sharing its prefix (`ISS-12` in `ISS-123`) names none of them.
- */
 export function criteriaNamedIn(subjects: readonly string[], key: string): Set<number> {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const named = new RegExp(`(?<![\\w-])${escaped}((?:[ ,]+c\\d+(?:-c?\\d+)?)+)(?![\\w-])`, 'g');
@@ -44,7 +32,6 @@ export function criteriaNamedIn(subjects: readonly string[], key: string): Set<n
   return out;
 }
 
-/** The subjects of the commits a release run's kept range holds; none where it kept no commits. */
 async function rangeSubjectsOf(
   executor: Pick<Tx, 'execute'>,
   runId: string | null,
@@ -59,11 +46,6 @@ async function rangeSubjectsOf(
   return rows.flatMap((r) => (r.subject ? [r.subject] : []));
 }
 
-/**
- * The issue's live criteria with no verdict, split by whether a landing claims them. A criterion keeps
- * its claim through a refresh that re-adds it under its number (`tie.ts`): any row of that number not
- * moved out, live when the issue last landed, claims it.
- */
 export async function unjudgedAtRelease(
   executor: Pick<Tx, 'execute'>,
   issueId: string,
