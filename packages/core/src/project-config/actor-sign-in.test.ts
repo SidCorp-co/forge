@@ -231,6 +231,14 @@ describe('the keys a secret describes its sign-in with (ISS-1141)', () => {
     const set = (JSON.parse(GRAPHQL_SET) as { set: Record<string, unknown> }).set;
     expect(Object.keys(set).sort()).toEqual(['loginBody', 'loginRoute', 'tokenPath']);
   });
+
+  it('say who may make the call: the master on a test-scope secret, a project admin alone elsewhere (ISS-2095)', () => {
+    const test = loginRouteDoor({ projectId: 'p', scope: 'test', name: 'sim-employee' });
+    expect(test).toContain("Who makes it: the project's master or a project admin (project.admin)");
+    const other = loginRouteDoor({ projectId: 'p', scope: 'test-store', name: 'forge-bot' });
+    expect(other).toContain('a project admin (project.admin) alone, since the scope is not `test`');
+    expect(loginRouteDoor()).toContain("or the project's master where the secret's scope is `test`");
+  });
 });
 
 // ISS-1576: SID Growth's login admits only its web origin and answers 403 UNTRUSTED_ORIGIN to a

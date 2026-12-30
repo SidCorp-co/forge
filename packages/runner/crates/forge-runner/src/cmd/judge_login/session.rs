@@ -211,8 +211,27 @@ fn one_of<'a>(
     }
 }
 
+/// Who may make the call the missing-route refusal names, by the secret's scope (ISS-2095); core
+/// says the same (`actor-sign-in.ts`: `loginRouteWho`).
+pub(crate) fn login_route_who(scope: Option<&str>) -> String {
+    let admin = "a project admin (project.admin)";
+    match scope {
+        None => format!(
+            "Who makes it: {admin}, or the project's master where the secret's scope is `test`; \
+             a run asks its master."
+        ),
+        Some("test") => {
+            format!("Who makes it: the project's master or {admin}; a run asks its master.")
+        }
+        Some(_) => format!(
+            "Who makes it: {admin} alone, since the scope is not `test`; a master or run asks \
+             them, never retypes the value."
+        ),
+    }
+}
+
 /// The secret's sign-in, or the line refusing it. A refusal names keys and the kind, never a value.
-pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
+pub(crate) fn parse_secret(value: &str, place: Option<(&str, &str)>) -> Result<Secret, String> {
     let Ok(Value::Object(o)) = serde_json::from_str::<Value>(value) else {
         return Err(format!(
             "the secret is not the self-describing form judge-login signs in with ({SHAPE}); \
@@ -255,14 +274,17 @@ pub(crate) fn parse_secret(value: &str) -> Result<Secret, String> {
         None => (login_url_path(&o), true),
     };
     let Some(route) = route else {
+        let (scope, name) = place.unwrap_or(("<scope>", "<name>"));
+        let door = format!("PATCH /api/projects/<id>/variables/secrets/{scope}/{name}");
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
-             without retyping the value: PATCH /api/projects/<id>/variables/secrets/<scope>/<name> \
+             without retyping the value: {door} \
              {{\"set\":{{\"loginRoute\":\"<https URL or /path>\"}}}}; a sign-in that is no \
              `{{<account field>, password}}` POST also sets `loginBody` and `tokenPath`, a GraphQL \
-             one as PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {GRAPHQL_SET}",
-            keys_of(&o)
+             one as {door} {GRAPHQL_SET}. {}",
+            keys_of(&o),
+            login_route_who(place.map(|(scope, _)| scope))
         ));
     };
     for (key, refusal) in SIGN_IN_KEYS.iter().zip([
@@ -798,6 +820,7 @@ mod tests {
         let secret = parse_secret(
             &json!({ "loginRoute": "/api/auth/local", "email": "e@x.test", "password": "pw-959-secret" })
                 .to_string(),
+            None,
         )
         .unwrap();
         let shown = format!("{secret:?}");

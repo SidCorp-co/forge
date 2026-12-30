@@ -27,6 +27,7 @@
  */
 
 import { serviceRouting } from '@forge/contracts/criterion-probes';
+import { TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import { keySaid, type SignInBody, shown } from '../integrations/deploy/index.js';
 import type { JudgedDeployment } from './testing-secret-values.js';
 
@@ -261,7 +262,17 @@ export interface SecretAt {
 export function loginRouteDoor(at?: SecretAt): string {
   const [id, scope, name] = at ? [at.projectId, at.scope, at.name] : ['<id>', '<scope>', '<name>'];
   const door = `PATCH /api/projects/${id}/variables/secrets/${scope}/${name}`;
-  return `${door} {"set":{"loginRoute":"<https URL or /path>"}}; a sign-in that is no \`{<account field>, password}\` POST also sets \`loginBody\` and \`tokenPath\`, a GraphQL one as ${door} ${GRAPHQL_SET}`;
+  return `${door} {"set":{"loginRoute":"<https URL or /path>"}}; a sign-in that is no \`{<account field>, password}\` POST also sets \`loginBody\` and \`tokenPath\`, a GraphQL one as ${door} ${GRAPHQL_SET}. ${loginRouteWho(at?.scope)}`;
+}
+
+export function loginRouteWho(scope?: string): string {
+  const admin = 'a project admin (project.admin)';
+  if (scope === undefined) {
+    return `Who makes it: ${admin}, or the project's master where the secret's scope is \`${TEST_SECRET_SCOPE}\`; a run asks its master.`;
+  }
+  return scope === TEST_SECRET_SCOPE
+    ? `Who makes it: the project's master or ${admin}; a run asks its master.`
+    : `Who makes it: ${admin} alone, since the scope is not \`${TEST_SECRET_SCOPE}\`; a master or run asks them, never retypes the value.`;
 }
 
 /**

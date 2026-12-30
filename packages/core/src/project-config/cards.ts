@@ -16,11 +16,12 @@ export const PROJECT_CONFIG_REST_CARDS = {
     situations: [
       {
         when: 'judge-login is refused because a testing actor’s secret lacks how the app signs in',
-        do: 'patch the keys the refusal names (loginRoute and its kin) into that secret, as a project admin',
+        do: 'patch the keys the refusal names (loginRoute and its kin) into that secret: the master on a test-scope secret, else a project admin',
       },
     ],
     practice: [
       'Only the keys the door names are taken; the password is never retyped or read back.',
+      'The project master sets loginRoute, loginBody, tokenPath and signInOrigin on secret://test/<name> of its own project, a URL route only on an origin an environment declares; any other scope or key is asked of the project admin the refusal names.',
     ],
     example: { set: { loginRoute: '/api/auth/login' } },
     // ISS-1140: judge-login's refusal named a fix no door accepted, so masters asked for the password

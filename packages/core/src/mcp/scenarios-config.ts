@@ -233,8 +233,8 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
       'ISS-1140: judge-login’s refusal named a fix no door took, so masters asked for it again',
     situation: 'judge-login is refused because a testing actor’s secret lacks its sign-in route',
     bad: 'the master asked a person to retype the whole secret',
-    good: 'patch the keys the refusal names into that secret, as a project admin',
-    teaches: [/patch the keys the refusal names/i],
+    good: 'patch the keys the refusal names into that secret, the master itself on a test-scope secret',
+    teaches: [/patch the keys the refusal names/i, /the master on a test-scope secret/i],
   },
   {
     name: 'a person believed asked when nobody had been: ISS-1210',

@@ -308,6 +308,7 @@ export async function mergeSecret(input: {
   name: string;
   set: Record<string, unknown>;
   actor: { id: string; tokenId: string | null; agency: 'human' | 'agent' };
+  detail?: Record<string, unknown>;
 }): Promise<SecretMergeOutcome> {
   if (!isVaultConfigured()) return { ok: false, code: 'VAULT_NOT_CONFIGURED' };
   const ref = secretRefOf(input.scope, input.name);

@@ -189,6 +189,12 @@ fn secret(fields: Value) -> String {
     fields.to_string()
 }
 
+/// The same answer for sidpeak's shape of test account, stored under `secret://test/` (ISS-2095).
+fn in_test_scope(mut answered: Value) -> Value {
+    answered["secrets"][0]["ref"] = json!("secret://test/sim-employee");
+    answered
+}
+
 fn forge_secret() -> String {
     secret(json!({
         "kind": "forge-password",
@@ -520,7 +526,17 @@ fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value, &'static 
         (
             "no sign-in route",
             answer(api, &with(json!({ "loginRoute": null }))),
-            "add `loginRoute` without retyping the value: PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
+            "add `loginRoute` without retyping the value: PATCH /api/projects/<id>/variables/secrets/dev/qa {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
+        ),
+        (
+            "no sign-in route, outside the test scope: who may add it",
+            answer(api, &with(json!({ "loginRoute": null }))),
+            "Who makes it: a project admin (project.admin) alone, since the scope is not `test`",
+        ),
+        (
+            "no sign-in route on a test-scope secret: the master may add it",
+            in_test_scope(answer(api, &with(json!({ "loginRoute": null })))),
+            "secrets/test/sim-employee {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}; a sign-in that is no `{<account field>, password}` POST also sets `loginBody` and `tokenPath`, a GraphQL one as PATCH /api/projects/<id>/variables/secrets/test/sim-employee {\"set\":{\"loginRoute\":\"https://<host>/graphql\",\"loginBody\":{\"query\":\"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }\",\"variables\":{\"email\":\"$account\",\"password\":\"$password\"}},\"tokenPath\":\"/data/login/access_token\"}}. Who makes it: the project's master or a project admin (project.admin); a run asks its master.",
         ),
         (
             "a route under a key no real secret uses",

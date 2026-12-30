@@ -182,6 +182,12 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"SECRET_MERGE_TOO_LONG",
 	/** A merge into a stored secret this core cannot decrypt (ISS-1140). */
 	"SECRET_MERGE_UNREADABLE",
+	/** The project's master merges into a secret outside the `test` scope, whose sign-in is a project admin's to set (ISS-2095). */
+	"SECRET_SIGN_IN_SCOPE_NOT_TEST",
+	/** The project's master merges a key beyond a sign-in's route and shape, a value's included (ISS-2095). */
+	"SECRET_MERGE_KEY_NOT_MASTERS",
+	/** The project's master merges a `loginRoute` URL on an origin no environment of the project declares (ISS-2095). */
+	"SECRET_LOGIN_ROUTE_ORIGIN_UNDECLARED",
 	"BINDING_ID_MISMATCH",
 	"BINDING_TARGET_UNSUPPORTED",
 	"BINDING_NOT_REPRESENTABLE",
@@ -209,6 +215,8 @@ export const PROJECT_CONFIG_REFUSAL_STATUSES = {
 	GATES_NO_PROJECT_DOCUMENT: 409,
 	REVIEW_RUN_NOT_A_PERSON: 403,
 	MONITORING_RULES_REFUSED: 503,
+	SECRET_SIGN_IN_SCOPE_NOT_TEST: 403,
+	SECRET_MERGE_KEY_NOT_MASTERS: 403,
 } as const satisfies RefusalStatuses<ProjectConfigRefusalCode>;
 
 /** Reading an environment's deployed state through its binding. */
@@ -283,6 +291,9 @@ export function parseSecretRef(
 
 export const secretRefOf = (scope: string, name: string) =>
 	`secret://${scope}/${name}`;
+
+/** The scope a project's test accounts are stored under, whose sign-in its master sets too (ISS-2095). */
+export const TEST_SECRET_SCOPE = "test";
 
 const POLICY_QA_MODES = ["self", "independent"] as const;
 export type PolicyQaMode = (typeof POLICY_QA_MODES)[number];

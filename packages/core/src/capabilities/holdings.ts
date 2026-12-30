@@ -4,6 +4,7 @@
 // holding no value: a name, a role and a place, so the same read can stand in a prompt.
 
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
+import { TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
 import {
@@ -14,9 +15,6 @@ import {
   readProjectDocument,
 } from '../project-config/index.js';
 import { capabilityPorts } from './ports.js';
-
-/** The secret scope a person stores a testing account's credential under. */
-export const TEST_SECRET_SCOPE = 'test';
 
 export interface HeldAccount {
   /** The testing profile that names it. */

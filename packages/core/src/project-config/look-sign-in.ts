@@ -10,6 +10,7 @@
  * `why` names the actor, a key or a field, never a value, an account or a length.
  */
 
+import { parseSecretRef } from '@forge/contracts/project-config';
 import {
   originHint,
   type SignInAnswer,
@@ -198,7 +199,8 @@ export async function lookSignIn(
   const values = await decryptedValues(projectId, profileId, refs.wanted, environment);
   if (!values.ok) return unsigned(values.refusal.message);
   const value = values.secrets[0]?.value ?? '';
-  const parsed = parseActorSecret(value);
+  const stored = parseSecretRef(values.secrets[0]?.ref ?? '');
+  const parsed = parseActorSecret(value, stored ? { projectId, ...stored } : undefined);
   if ('why' in parsed) return unsigned(parsed.why);
   const deployment = judgedDeployment(document, environment);
   const target = signInUrl(parsed.secret.route, deployment);

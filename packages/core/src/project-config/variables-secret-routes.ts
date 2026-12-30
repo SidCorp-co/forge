@@ -9,13 +9,14 @@ import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
-import { requiresOnParam } from '../permissions/index.js';
+import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import {
   MERGEABLE_SECRET_KEYS,
   mergeSecret,
   mergeSetRefusals,
   writeSecret,
 } from './secret-write.js';
+import { MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
 import { SECRET_VALUE_MAX } from './service.js';
 import { requireAgentTier } from './tiers.js';
 
@@ -32,6 +33,11 @@ const secretParam = zValidator(
 const secretBody = z.strictObject({ value: z.string().min(1).max(SECRET_VALUE_MAX) });
 const mergeBody = z.strictObject({ set: z.record(z.string(), z.unknown()) });
 const ADMIN = requiresOnParam('project.admin', 'id');
+const MERGER = requiresByRule(
+  'project-config/secret-merger.ts:requireSecretMerger',
+  `project.admin, or outside strict the project's own master setting ${MASTER_MERGE_KEYS.join(', ')} on a test-scope secret (ISS-2095); every other merge is refused by name`,
+  { permission: 'project.write', param: 'id' },
+);
 
 const secretView = (s: { ref: string; scope: string; name: string; updatedAt: Date }) => ({
   ref: s.ref,
@@ -113,7 +119,7 @@ variableSecretRoutes.put(
 variableSecretRoutes.patch(
   '/:id/variables/secrets/:scope/:name',
   secretParam,
-  ADMIN,
+  MERGER,
   zValidator(
     'json',
     mergeBody,
@@ -126,24 +132,35 @@ variableSecretRoutes.patch(
     const { id, scope, name } = c.req.valid('param');
     const reservedAnswer = reservedScope(c, id, scope);
     if (reservedAnswer) return reservedAnswer;
-    await requireAgentTier(
-      id,
-      restActor(c).agency,
-      { kind: 'secret', name },
-      'configure',
-      'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
-    );
     const { set } = c.req.valid('json');
+    const actor = restActor(c);
+    const lane = await requireSecretMerger({
+      projectId: id,
+      userId: actor.id,
+      agency: actor.agency,
+      scope,
+      name,
+      set,
+    });
+    if (lane === 'admin') {
+      await requireAgentTier(
+        id,
+        actor.agency,
+        { kind: 'secret', name },
+        'configure',
+        'a project admin who is a person',
+        'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
+      );
+    }
     const bad = mergeSetRefusals(set);
     if (bad.length > 0) return refused(c, bad, 'CONFIG_REFUSED');
-    const actor = restActor(c);
     const outcome = await mergeSecret({
       projectId: id,
       scope,
       name,
       set,
       actor: { id: actor.id, tokenId: actor.tokenId, agency: actor.agency },
+      ...(lane === 'master' && { detail: { via: 'master-sign-in', keys: Object.keys(set).sort() } }),
     });
     if (!outcome.ok && 'refusals' in outcome) {
       return refused(c, outcome.refusals, 'CONFIG_REFUSED');

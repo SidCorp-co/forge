@@ -182,6 +182,15 @@ pub(crate) fn secret_of(answer: &Value) -> Result<&str, String> {
         .ok_or_else(|| "core's secret carries no `value`; nothing was written".to_string())
 }
 
+/// The scope and name of the one secret core answered, where its `ref` is a `secret://` one.
+pub(crate) fn place_of(answer: &Value) -> Option<(&str, &str)> {
+    let [secret] = answer.get("secrets")?.as_array()?.as_slice() else {
+        return None;
+    };
+    let rest = secret.get("ref")?.as_str()?.strip_prefix("secret://")?;
+    rest.split_once('/')
+}
+
 /// Sign in with the secret core answered and write the session into `dir`. Every refusal comes
 /// before the first write, so a refused sign-in leaves nothing on disk.
 pub(crate) async fn login_into(
@@ -191,7 +200,7 @@ pub(crate) async fn login_into(
     actor: &str,
     reach: session::Reach,
 ) -> Result<(SessionFiles, Session), String> {
-    let secret = session::parse_secret(secret_of(answer)?)?;
+    let secret = session::parse_secret(secret_of(answer)?, place_of(answer))?;
     let deployment = session::deployment_of(answer);
     let url = session::sign_in_url(secret.route(), deployment.as_ref())?;
     let signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;
