@@ -487,7 +487,7 @@ export async function linkBuildAs(input: {
       return {
         code: 'WORKFLOW_BUILD_ALREADY_LINKED',
         path: '/issue',
-        detail: alreadyLinkedHint(input.issue, other?.flow ?? held.workflowId, held.workflowId),
+        detail: alreadyLinkedHint(projectId, input.issue, held.workflowId, other?.flow),
       };
     }
     await linkBuild(tx, {

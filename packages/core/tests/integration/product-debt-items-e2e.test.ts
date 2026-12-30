@@ -169,7 +169,7 @@ describe('a mistaken build link is removed with a reason (ISS-2335)', () => {
     const twice = await link(wrong, issue.key);
     expect(codesOf(twice)).toEqual(['WORKFLOW_BUILD_ALREADY_LINKED']);
     expect(JSON.stringify(twice.json)).toContain(
-      `DELETE /api/projects/:id/workflows/${right}/builds`,
+      `DELETE /api/projects/${gitProject}/workflows/${right}/builds`,
     );
   });
 

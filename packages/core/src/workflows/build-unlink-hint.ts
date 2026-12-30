@@ -2,5 +2,10 @@
 export const UNLINK_BUILD_DOOR = 'DELETE /api/projects/:id/workflows/:workflow/builds';
 
 /** Where an issue already linked elsewhere is sent: the removal of its link, naming the design that holds it. */
-export const alreadyLinkedHint = (issueRef: string, flow: string, workflowId: string) =>
-  `${issueRef} already builds workflow ${flow}; an issue builds one workflow. Where that link was a mistake, remove it with ${UNLINK_BUILD_DOOR.replace(':workflow', workflowId)} { issue: "${issueRef}", reason }, then link it here.`;
+export const alreadyLinkedHint = (
+  projectId: string,
+  issueRef: string,
+  workflowId: string,
+  flow: string = workflowId,
+) =>
+  `${issueRef} already builds workflow ${flow}; an issue builds one workflow. Where that link was a mistake, remove it with ${UNLINK_BUILD_DOOR.replace(':id', projectId).replace(':workflow', workflowId)} { issue: "${issueRef}", reason }, then link it here.`;
