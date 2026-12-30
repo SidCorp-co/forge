@@ -22,6 +22,7 @@ import {
   acceptanceDecisionsOf,
   deliveredAmong,
   nodesOfDesign,
+  requirementHoldsOf,
   runnerBoundIn,
 } from '../requirements/index.js';
 import { feedbackDependents } from './dependents.js';
@@ -47,6 +48,7 @@ import { type ReleaseGate, releaseGateOf, shippedCarriersOf } from './list-relea
 import {
   issueFactsOf,
   requirementFactsIn,
+  requirementHeldIn,
   requirementIssuesOf,
   routedRequirementOf,
 } from './list-requirement.js';
@@ -109,9 +111,12 @@ export interface Linked extends StandingFacts, ReleaseGate {
       delivered: boolean;
       requirementAccepted: boolean;
       requirement: string | null;
+      requirementId: string | null;
       revision: number | null;
     }
   >;
+  /** The decision holding each requirement an item waits on now, by requirement id (FB-1756). */
+  requirementHolds?: Map<string, { why: string; until: string }>;
   roots: Map<string, Row>;
   names: Map<string, string>;
   /** Whether the one rule gives a new item's triage to the project's master (`who-owes.ts:whoOwes`, ISS-1132). */
@@ -213,9 +218,10 @@ export async function linkedOf(projectId: string, rows: Row[]): Promise<Linked> 
   );
   const providerIds = ids(rows.map((r) => r.contractProviderProjectId));
   const providerRows = await providerRowsOf(providerIds);
-  const [delivered, decided] = await Promise.all([
+  const [delivered, decided, requirementHolds] = await Promise.all([
     deliveredAmong(projectId, ids(suggestionRows.map((s) => s.requirementId))),
     acceptanceDecisionsOf(reqRows.map((r) => r.id)),
+    requirementHoldsOf(ids([...reqIds, ...suggestionRows.map((s) => s.requirementId)]), new Date()),
   ]);
   // an original read only as a root has its own standing read too: its duplicate reads it
   const carrying = new Set([...routeIssues.values()].flat());
@@ -278,12 +284,14 @@ export async function linkedOf(projectId: string, rows: Row[]): Promise<Linked> 
           delivered: s.requirementId !== null && delivered.has(s.requirementId),
           requirementAccepted: s.requirementStatus === 'accepted',
           requirement: s.requirementSeq === null ? null : requirementKey(s.requirementSeq),
+          requirementId: s.requirementId,
           revision: s.revision,
         },
       ]),
     ),
     roots: new Map(allRows.map((r) => [r.id, r])),
     names,
+    requirementHolds,
   };
   const shipped = allRows.flatMap((r) => {
     const phase = r.route === 'issue' ? phaseIn(r, linked) : null;
@@ -447,6 +455,7 @@ function ownStandingIn(r: Row, l: Linked, viewer: StandingViewer, now: Date) {
       shippedOwed: phase === 'resolved' ? shippedOwedOf(factsIn(r, l)) : [],
       reopenedCarriers: reopenedCarriersIn(r, l),
       ...requirementFactsIn(r, l),
+      requirementHeld: requirementHeldIn(r, l),
     },
     {
       since: l.decidedAt.get(r.id) ?? r.createdAt,

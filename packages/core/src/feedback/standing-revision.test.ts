@@ -85,18 +85,65 @@ describe('a revision-routed item waits on whoever owes the next act of its revis
     expect(w.rule).not.toContain('accepted and delivered');
   });
 
-  it('names no stage it cannot read: a revision route with no suggestion read falls back to the proposal', () => {
-    expect(revisionStageOf(null)).toBeNull();
-    const w = feedbackStandingOf(
+  it('says no proposal carries it where none is read, never that one waits to be accepted (FB-1756)', () => {
+    expect(revisionStageOf(null)).toEqual({ stage: 'none' });
+    for (const revision of [null, revisionStageOf(null)]) {
+      const w = feedbackStandingOf(
+        'planned',
+        'revision',
+        [],
+        'Reporter',
+        reader,
+        revision,
+        NO_STANDING_FACTS,
+        AT,
+      ).waitingOn;
+      expect(w.act).not.toBe('be accepted');
+      expect(w.rule).toContain('no revision proposal carries it');
+    }
+  });
+
+  it("follows its requirement's hold: waiting until its date, owed by nobody, never overdue (FB-1756)", () => {
+    const late = { ...AT, now: new Date('2026-12-30T00:00:00Z') };
+    const stage = revisionStageOf({
+      status: 'proposed',
+      revisionState: null,
+      delivered: false,
+      requirement: 'REQ-54',
+      revision: null,
+    });
+    const free = feedbackStandingOf(
       'planned',
       'revision',
       [],
-      'Reporter',
+      'R',
       reader,
-      null,
+      stage,
       NO_STANDING_FACTS,
-      AT,
-    ).waitingOn;
-    expect(w.kind).toBe('person');
+      late,
+    );
+    expect(Date.parse(free.times.dueAt ?? '')).toBeLessThan(late.now.getTime());
+    const held = feedbackStandingOf(
+      'planned',
+      'revision',
+      [],
+      'R',
+      { ...reader, canRoute: true },
+      stage,
+      {
+        ...NO_STANDING_FACTS,
+        requirementHeld: {
+          key: 'REQ-54',
+          why: 'pilot install not urgent',
+          until: 'until 2027-01-28',
+        },
+      },
+      late,
+    );
+    expect(held.waitingOn.act).toContain('held by a decision until 2027-01-28');
+    expect(held.waitingOn.rule).toContain('pilot install not urgent');
+    expect(held.waitingOn.dueAt).toBeNull();
+    expect([held.times.dueAt, held.times.stuck]).toEqual([null, null]);
+    expect(held.attentionGroup).not.toBe('needs_you');
   });
 });

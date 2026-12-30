@@ -23,6 +23,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'feedback.rule.masterCutLate',
   'feedback.rule.newRequirement',
   'feedback.rule.noReleaseModel',
+  'feedback.rule.noProposal',
   'feedback.rule.noRoute',
   'feedback.rule.nothingOwed',
   'feedback.rule.proposal',

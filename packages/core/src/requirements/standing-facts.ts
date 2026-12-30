@@ -15,6 +15,7 @@ import { memoizedPerId, rowsPerId } from '../db/read-memo.js';
 import { issues } from '../db/schema-issues.js';
 import { requirementCriterionVerdicts } from '../db/schema-requirement-verdicts.js';
 import { requirements } from '../db/schema-requirements.js';
+import { heldByDecision } from '../lib/held-by-decision.js';
 import { waivedOf } from './acceptance-waived.js';
 import { storedIssueCriteria } from './criteria-facts.js';
 import { everyVerdictRead, liveIssueCriteria } from './criteria-facts-live.js';
@@ -148,6 +149,21 @@ export async function acceptanceDecisionsOf(
   ids: readonly string[],
 ): Promise<Map<string, RequirementAcceptanceDecision>> {
   return (await statusFactsOf(ids)).decisions;
+}
+
+/** The decision holding each of `ids` now, as its own standing reads it (`standing.ts`, FB-1756). */
+export async function requirementHoldsOf(
+  ids: readonly string[],
+  now: Date,
+): Promise<Map<string, { why: string; until: string }>> {
+  const { since, held } = await statusFactsOf(ids);
+  return new Map(
+    [...held].flatMap(([id, d]) => {
+      const at = since.get(id);
+      const hold = at ? heldByDecision(d, at, now) : null;
+      return hold ? [[id, hold] as const] : [];
+    }),
+  );
 }
 
 /**

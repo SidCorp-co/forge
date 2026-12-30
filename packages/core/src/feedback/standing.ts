@@ -85,6 +85,7 @@ export function phaseOf(f: PhaseFacts): FeedbackPhase {
 
 export type RevisionStage =
   | { stage: 'proposal' }
+  | { stage: 'none' }
   | {
       stage: 'acceptance' | 'drafted' | 'delivery';
       revision: number | null;
@@ -100,7 +101,8 @@ export function revisionStageOf(
     revision: number | null;
   } | null,
 ): RevisionStage | null {
-  if (!s) return null;
+  // routed as a revision with no proposal read: it says so, never waits on accepting one (FB-1756)
+  if (!s) return { stage: 'none' };
   if (s.status !== 'accepted') return { stage: 'proposal' };
   const live = s.revisionState === 'current' || s.revisionState === 'superseded';
   return {
@@ -157,6 +159,8 @@ export interface StandingFacts {
   shippedOwed?: readonly string[];
   reopenedCarriers?: readonly string[];
   requirement?: RequirementOwed | null;
+  /** The decision holding the requirement this item waits on, where one does now (FB-1756). */
+  requirementHeld?: { key: string; why: string; until: string } | null;
 }
 
 export interface FeedbackTimesFacts {
@@ -195,11 +199,13 @@ function waitingOf(
       const rule =
         route === null
           ? say('feedback.rule.noRoute')
-          : facts.requirement
-            ? requirementGoneRule(facts.requirement)
-            : facts.specOnlyCarriers?.length
-              ? say('feedback.rule.carrierSpecOnly', { keys: facts.specOnlyCarriers.join(', ') })
-              : say('feedback.rule.carrierGone');
+          : route === 'revision'
+            ? say('feedback.rule.noProposal')
+            : facts.requirement
+              ? requirementGoneRule(facts.requirement)
+              : facts.specOnlyCarriers?.length
+                ? say('feedback.rule.carrierSpecOnly', { keys: facts.specOnlyCarriers.join(', ') })
+                : say('feedback.rule.carrierGone');
       if (masterTakesTriage(facts)) return theirs(wait('agent', MASTER, act, rule));
       return { wait: wait('person', routerOf(viewer), act, rule), yours: viewer.canRoute };
     }
@@ -212,6 +218,11 @@ function waitingOf(
       if (route === 'new_requirement' && facts.requirement) {
         const owed = requirementOwedWait(facts.requirement, viewer, facts, clock);
         if (owed) return owed;
+      }
+      if (route === 'revision' && (!revision || revision.stage === 'none')) {
+        const [act, rule] = [say('standing.act.triageAgain'), say('feedback.rule.noProposal')];
+        if (masterTakesTriage(facts)) return theirs(wait('agent', MASTER, act, rule));
+        return { wait: wait('person', routerOf(viewer), act, rule), yours: viewer.canRoute };
       }
       return theirs(plannedWait(route, carriers[0] ?? null, revision));
     case 'resolved':
@@ -325,7 +336,10 @@ function groupOf(phase: FeedbackPhase, owed: Owed, facts: StandingFacts): TurnGr
 
 // a revision-routed item waits on a person only while a person owes its revision an act; once the revision is current, the work delivers it
 function revisionWait(revision: RevisionStage | null): FeedbackWaitingOn {
-  if (!revision || revision.stage === 'proposal') {
+  if (!revision || revision.stage === 'none') {
+    return wait('agent', MASTER, say('standing.act.triageAgain'), say('feedback.rule.noProposal'));
+  }
+  if (revision.stage === 'proposal') {
     return wait(
       'person',
       say('standing.who.revisionProposal'),
@@ -362,6 +376,34 @@ function revisionWait(revision: RevisionStage | null): FeedbackWaitingOn {
   );
 }
 
+/**
+ * An item waiting on its requirement follows that requirement's hold: its wait leads with the
+ * decision and its date, is owed by nobody now and so is never overdue (FB-1756).
+ */
+function heldOwed(
+  phase: FeedbackPhase,
+  route: FeedbackRoute | null,
+  held: { key: string; why: string; until: string } | null,
+  owed: Owed,
+): Owed & { held: boolean } {
+  const onRequirement = route === 'revision' || route === 'new_requirement';
+  if (!held || !onRequirement || (phase !== 'triaged' && phase !== 'planned')) {
+    return { ...owed, held: false };
+  }
+  const w = owed.wait;
+  const act = say('standing.act.heldByDecision', { until: held.until, act: w.says.act });
+  const rule = say('requirements.rule.heldByDecision', {
+    rule: w.says.rule,
+    until: held.until,
+    why: held.why,
+  });
+  return {
+    wait: wait(w.kind, w.says.who, act, rule, { ref: held.key, dueAt: null }),
+    yours: false,
+    held: true,
+  };
+}
+
 export function feedbackStandingOf(
   phase: FeedbackPhase,
   route: FeedbackRoute | null,
@@ -377,10 +419,12 @@ export function feedbackStandingOf(
 } {
   const carrier = phase === 'planned' && route === 'issue' ? (facts.carrier ?? null) : null;
   const since = facts.clarification?.askedAt ?? carrier?.since ?? at.since;
-  const owed = waitingOf(phase, route, carriers, reporter, revision, viewer, facts, {
-    since,
-    now: at.now,
-  });
+  const owed = heldOwed(
+    phase,
+    route,
+    facts.requirementHeld ?? null,
+    waitingOf(phase, route, carriers, reporter, revision, viewer, facts, { since, now: at.now }),
+  );
   const waiting = owed.yours
     ? waitingOn(
         'you',
@@ -400,7 +444,7 @@ export function feedbackStandingOf(
       draftCarrier: phase === 'triaged' ? (facts.draftCarrier ?? null) : null,
       carried,
       now: at.now,
-      settled: at.settled === true,
+      settled: at.settled === true || owed.held,
     },
     'waiting',
   );
