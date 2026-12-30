@@ -26,6 +26,7 @@ import {
   dispatchOrderSql,
   issueWorkInFlightSql,
   patternReviewPendingSql,
+  reopenHeldOnOthersSql,
 } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { AUTONOMOUS_ENTRY_STATUS } from '../pipeline/index.js';
@@ -316,6 +317,9 @@ async function admissibleRows(
       -- a live run holds a module or contract its design names (issues/issue-scope.ts): the
       -- run-session open would refuse it ISSUE_SCOPE_HELD, so no master is handed it
       ${enforced(a, 'scope_hold', sql`AND NOT ${scopeHeldSql(sql`i.id`)}`)}
+      -- a reopen a person owes an answer, or whose landed fix round waits on its release alone, is
+      -- another's to move: it is no work to take, and no idle stretch names it (ISS-2093 c13)
+      AND NOT ${reopenHeldOnOthersSql(sql`i`)}
       -- one predicate for "is this issue being worked", shared with the orphan sweep that
       -- used to carry a verbatim copy of it (ISS-1109). The key is canonicalised and never
       -- the project's own prefix, or a run's issues silently stop being seen (ISS-992).

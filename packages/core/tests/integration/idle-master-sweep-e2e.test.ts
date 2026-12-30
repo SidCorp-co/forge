@@ -7,9 +7,12 @@
  * @direct-test-of packages/core/src/masters/owed-idle.ts
  * @direct-test-of packages/core/src/masters/owed.ts
  * @direct-test-of packages/core/src/devices/master-outage.ts
+ * @direct-test-of packages/core/src/devices/admissible.ts
+ * @direct-test-of packages/core/src/issues/reopen-held.ts
  */
 
 import { randomUUID } from 'node:crypto';
+import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -378,5 +381,62 @@ describe('a master that ended over a board its own read holds keep is no outage 
       WHERE issue_id = ${ids[0]}`);
     expect(await outageBoardOf(p)).toEqual({ waiting: true, quietlyHeld: false });
     expect(await opened(126), 'the hold has passed and no master serves').toBe(1);
+  });
+});
+
+describe("a reopen whose remaining work is a person's answer or its release is no work to take (ISS-2093 c13)", () => {
+  /** Project with one issue reopened an hour ago, its one criterion standing on `verdict`. */
+  const reopened = async (verdict: 'pass' | 'fail') => {
+    const { idleSentence, p } = await idleProject(0);
+    const { id } = await createTestIssue(p, ownerId, 1, {
+      status: 'reopen',
+      createdAt: new Date(T0 - 5 * 3_600_000),
+    });
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, machine_version,
+                                      actor_type, actor_agency, actor_id, source, created_at)
+      VALUES ('issue', ${id}, 'closed', 'reopen', ${ISSUE_MACHINE.shapes.length},
+              'user', 'human', ${ownerId}, 'test', now() - interval '60 minutes')`);
+    await db.execute(sql`
+      INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${id}, 1, 'it exports', 0)`);
+    await db.execute(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+      SELECT c.id, c.issue_id, ${verdict}, 'judged', 'agent', 'commit', ${'ef56'.repeat(10)}
+        FROM issue_criteria c WHERE c.issue_id = ${id}`);
+    const { readAdmissibleForProjects } = await import('../../src/devices/index.js');
+    const listed = async () =>
+      (await readAdmissibleForProjects([p], 20)).items.map((i) => i.issueKey);
+    return { id, idleSentence, listed };
+  };
+  const landedNow = (id: string) =>
+    db.execute(sql`UPDATE issues SET merged_at = now() - interval '10 minutes' WHERE id = ${id}`);
+
+  it('lists a reopen with a criterion still to build, and its idle stretch names it', async () => {
+    const { idleSentence, listed } = await reopened('fail');
+    expect(await listed()).toEqual(['ISS-1']);
+    expect(await idleSentence()).toContain('ISS-1 first');
+  });
+
+  it('withholds a reopen a person owes an answer, and raises no idle stretch over it', async () => {
+    const { id, idleSentence, listed } = await reopened('fail');
+    await db.execute(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps, created_at)
+      SELECT gen_random_uuid(), i.project_id, i.id, 'open', 'human', '[]'::jsonb, now() - interval '30 minutes'
+        FROM issues i WHERE i.id = ${id}`);
+    expect(await listed(), 'a reopen waiting on a person read as work to take').toEqual([]);
+    expect(await idleSentence()).toBe('');
+  });
+
+  it('withholds a reopen whose fix round landed and passes, and lists it while a criterion fails', async () => {
+    const passing = await reopened('pass');
+    await landedNow(passing.id);
+    expect(await passing.listed(), 'a reopen waiting on its release read as work to take').toEqual(
+      [],
+    );
+    expect(await passing.idleSentence()).toBe('');
+
+    const failing = await reopened('fail');
+    await landedNow(failing.id);
+    expect(await failing.listed()).toEqual(['ISS-1']);
   });
 });
