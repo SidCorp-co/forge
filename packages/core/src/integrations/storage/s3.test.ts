@@ -55,12 +55,7 @@ describe('S3Storage keeps every key under S3_PREFIX (ISS-1364)', () => {
   });
 });
 
-/**
- * A store behind an edge that rewrites HTML as Cloudflare does (ISS-2358): it keeps each object with
- * the type it was put with, honours S3's response-content-type and response-cache-control overrides
- * as MinIO does, and on the way out obfuscates each email address and adds a script to any answer
- * typed text/html that does not say no-transform.
- */
+// A store as MinIO answers it, behind an edge that rewrites HTML not marked no-transform as Cloudflare does.
 function rewritingEdge(): Server {
   const objects = new Map<string, { body: Buffer; type: string }>();
   return createServer((req, res) => {
@@ -132,7 +127,7 @@ describe('S3Storage reads a stored page back byte for byte through a rewriting e
   });
 
   it('asks the store for opaque bytes no hop may transform, on every read', () => {
-    expect(store.readInput('s3://shared/forge-dev/a.html')).toEqual({
+    expect(store.untransformedRead('s3://shared/forge-dev/a.html')).toEqual({
       Bucket: 'shared',
       Key: 'forge-dev/a.html',
       ResponseContentType: 'application/octet-stream',

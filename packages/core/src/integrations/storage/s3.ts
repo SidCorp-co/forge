@@ -155,7 +155,7 @@ export class S3Storage implements StorageAdapter {
 
   async get(path: string): Promise<Buffer> {
     try {
-      const out = await this.client.send(new GetObjectCommand(this.readInput(path)));
+      const out = await this.client.send(new GetObjectCommand(this.untransformedRead(path)));
       if (out.Body === undefined) throw missingObject(path);
       return Buffer.from(await out.Body.transformToByteArray());
     } catch (err) {
@@ -164,14 +164,7 @@ export class S3Storage implements StorageAdapter {
     }
   }
 
-  /**
-   * The read of the object `path` names, asking the store to answer it as opaque bytes that no hop
-   * may transform (ISS-2358). The store sits behind a Cloudflare-proxied host, and an answer typed
-   * `text/html` as stored came back with its email addresses obfuscated and two scripts added, so
-   * every stored page reached core already rewritten. The stored object and its type stay as put;
-   * the route serving it sets the type its reader sees.
-   */
-  readInput(path: string): GetObjectCommandInput {
+  untransformedRead(path: string): GetObjectCommandInput {
     return {
       Bucket: this.settings.bucket,
       Key: this.locate(path),

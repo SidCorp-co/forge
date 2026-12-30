@@ -73,13 +73,11 @@ describe('STORAGE_DRIVER=s3: getStorage() stores under S3_PREFIX (ISS-1364 crite
     expect(await objectSize('iss1364/a.txt')).toBeNull();
     expect((await storage.get(path)).equals(bytes)).toBe(true);
 
-    // ISS-2358: a page stored as text/html is read as opaque bytes no hop may transform, and the
-    // store honours that read, so an edge in front of it has no HTML answer to rewrite.
     const page = Buffer.from('<!doctype html><p>ana.nguyen@example.com</p>');
     const html = await storage.put('iss2358/page.html', page, 'text/html');
     expect((await storage.get(html.path)).equals(page)).toBe(true);
     const read = await minio.client.send(
-      new GetObjectCommand((storage as S3Storage).readInput(html.path)),
+      new GetObjectCommand((storage as S3Storage).untransformedRead(html.path)),
     );
     expect(read.ContentType).toBe('application/octet-stream');
     expect(read.CacheControl).toContain('no-transform');
