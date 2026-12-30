@@ -340,42 +340,62 @@ async function attemptOf(tx: Tx, row: CheckedRow): Promise<DeliveryCheckAttempt 
   };
 }
 
-function lastTriesOf(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
-  return memoizedPerId('deliveryLastTries', ids, lastTriesRead);
+interface CheckRuns {
+  checkedAt: string | null;
+  lastTry: DeliveryLastTry | null;
 }
 
-async function lastTriesRead(ids: readonly string[]): Promise<Map<string, DeliveryLastTry>> {
+// when each was last checked and its latest try, one statement for both: the standing read them in two steps (ISS-2304 c3)
+function checkRunsOf(ids: readonly string[]): Promise<Map<string, CheckRuns>> {
+  return memoizedPerId('deliveryCheckRuns', ids, checkRunsRead);
+}
+
+async function checkRunsRead(ids: readonly string[]): Promise<Map<string, CheckRuns>> {
   if (ids.length === 0) return new Map();
   const rows = rowsOf<{
     id: string;
-    state: string;
-    at: string | Date;
+    checked_at: string | Date | null;
+    state: string | null;
+    at: string | Date | null;
     failure: string | null;
     skip_reason: string | null;
   }>(
     await db.execute(sql`
-      SELECT DISTINCT ON (r.id) r.id, sr.state, sr.ended_at AS at, sr.failure, sr.skip_reason
+      SELECT r.id,
+             (SELECT max(sr.ended_at) FROM steward_runs sr
+               WHERE sr.subject_kind = 'requirement' AND sr.subject_id = r.id AND sr.state = 'done'
+                 AND sr.acts_to_run && ${CHECK_ACTS}
+                 AND sr.ended_at >= coalesce(rv.decided_at, rv.created_at)) AS checked_at,
+             lt.state, lt.at, lt.failure, lt.skip_reason
         FROM requirements r
         JOIN requirement_revisions rv
           ON rv.requirement_id = r.id AND rv.revision = r.current_revision
-        JOIN steward_runs sr
-          ON sr.subject_kind = 'requirement'
-         AND sr.subject_id = r.id
-         AND (sr.acts_to_run && ${CHECK_ACTS}
-              OR (sr.state IN ('queued', 'running') AND sr.follow_up && ${CHECK_ACTS}))
-         AND coalesce(sr.ended_at, now()) >= coalesce(rv.decided_at, rv.created_at)
-       WHERE r.id IN (${idList(ids)})
-       ORDER BY r.id, sr.state IN ('queued', 'running') DESC, coalesce(sr.ended_at, sr.queued_at) DESC`),
+        LEFT JOIN LATERAL (
+          SELECT sr.state, sr.ended_at AS at, sr.failure, sr.skip_reason
+            FROM steward_runs sr
+           WHERE sr.subject_kind = 'requirement'
+             AND sr.subject_id = r.id
+             AND (sr.acts_to_run && ${CHECK_ACTS}
+                  OR (sr.state IN ('queued', 'running') AND sr.follow_up && ${CHECK_ACTS}))
+             AND coalesce(sr.ended_at, now()) >= coalesce(rv.decided_at, rv.created_at)
+           ORDER BY sr.state IN ('queued', 'running') DESC, coalesce(sr.ended_at, sr.queued_at) DESC
+           LIMIT 1) lt ON true
+       WHERE r.id IN (${idList(ids)})`),
   );
-  const out = new Map<string, DeliveryLastTry>();
+  const out = new Map<string, CheckRuns>();
   for (const r of rows) {
-    if (r.state !== 'failed' && r.state !== 'skipped') continue;
-    const at = new Date(r.at);
+    const at = r.at === null ? null : new Date(r.at);
     out.set(r.id, {
-      state: r.state,
-      at: at.toISOString(),
-      why: r.failure ? (r.failure.split('\n')[0] ?? null) : r.skip_reason,
-      retryAt: new Date(at.getTime() + CHECK_RETRY_MS).toISOString(),
+      checkedAt: r.checked_at === null ? null : new Date(r.checked_at).toISOString(),
+      lastTry:
+        at && (r.state === 'failed' || r.state === 'skipped')
+          ? {
+              state: r.state,
+              at: at.toISOString(),
+              why: r.failure ? (r.failure.split('\n')[0] ?? null) : r.skip_reason,
+              retryAt: new Date(at.getTime() + CHECK_RETRY_MS).toISOString(),
+            }
+          : null,
     });
   }
   return out;
@@ -425,21 +445,20 @@ export async function deliveryHoldsOf(
     stewardOn(projectId),
   ]);
   if (gate.mode !== 'enforce') return new Map();
-  const [questions, checked] = await Promise.all([
+  const [questions, runs] = await Promise.all([
     openQuestionsOf(db, ids),
-    owed ? checkedAtOf(db, ids) : Promise.resolve(new Map<string, string>()),
+    owed ? checkRunsOf(ids) : Promise.resolve(new Map<string, CheckRuns>()),
   ]);
-  const tries = await lastTriesOf(ids.filter((id) => owed && !checked.has(id)));
   const out = new Map<string, DeliveryHold>();
   for (const id of ids) {
     const open = questions.get(id) ?? [];
-    const unchecked = owed && !checked.has(id);
+    const unchecked = owed && !runs.get(id)?.checkedAt;
     if (open.length === 0 && !unchecked) continue;
     out.set(id, {
       questions: open.length,
       person: open.some((q) => q.owedBy === 'person'),
       unchecked,
-      lastTry: tries.get(id) ?? null,
+      lastTry: unchecked ? (runs.get(id)?.lastTry ?? null) : null,
     });
   }
   return out;

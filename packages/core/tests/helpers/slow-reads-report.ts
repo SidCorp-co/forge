@@ -16,6 +16,8 @@ export interface Statement {
   execMs?: number;
   /** The `src/` frames that sent it, when SLOW_READS_STACKS asks for them. */
   site?: string | undefined;
+  /** The named part of the request that sent it. */
+  leg?: string;
 }
 
 export interface Measure {

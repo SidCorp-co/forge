@@ -1,0 +1,1 @@
+- A master's first owed read after a restart is served from the composition core made at boot, rather than read again; the standings and Needs you pages send one statement fewer.

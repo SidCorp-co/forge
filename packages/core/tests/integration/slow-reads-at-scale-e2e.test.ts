@@ -42,7 +42,7 @@ const PRODUCT = vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { currentQueryTiming } from '../../src/db/query-timing.js';
+import { currentLegName, currentQueryTiming } from '../../src/db/query-timing.js';
 import { closeWorld, type Doc, testEnv } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestUser, seedOrg } from '../helpers/factories.js';
 import { type Scale, seedAtScale } from '../helpers/scale-world.js';
@@ -190,7 +190,8 @@ async function measured(path: string, as: string = token): Promise<Measure> {
       if (!this.executed) {
         const started = performance.now();
         // kept in the order sent, its time filled in when it answers
-        const sent: Statement = { text: String(args[0]), params: args[1], ms: 0, site };
+        const leg = currentLegName() ?? 'unnamed';
+        const sent: Statement = { text: String(args[0]), params: args[1], ms: 0, site, leg };
         statements.push(sent);
         const done = (result?: unknown) => {
           sent.ms = performance.now() - started;
@@ -369,8 +370,9 @@ const NEEDS_YOU_STATEMENTS = 141;
 // carriers' failing criteria touched 3,931 buffers on this seed, every criterion holding `fail` under
 // its latest pass (rare on forge); priced until a stored latest verdict per criterion answers it.
 const READS = (p: string): Ceiling[] => [
-  { path: `/api/projects/${p}/needs-you`, statements: NEEDS_YOU_STATEMENTS, buffers: 47000 },
-  { path: `/api/projects/${p}/standings`, statements: 76, buffers: 21000 },
+  // ISS-2304 c3: a requirement's check runs read once (`delivery-check.ts:checkRunsRead`), 138 to 137 and 73 to 72
+  { path: `/api/projects/${p}/needs-you`, statements: 137, buffers: 47000 },
+  { path: `/api/projects/${p}/standings`, statements: 72, buffers: 21000 },
   {
     path: `/api/projects/${p}/needs-you/decisions`,
     statements: NEEDS_YOU_STATEMENTS,
@@ -519,7 +521,7 @@ async function judged(label: string, reads: Ceiling[], as: string): Promise<stri
     const every = process.env.SLOW_READS_EVERY
       ? heaviest.map(
           ({ own, s }, i) =>
-            `  #${String(i + 1).padStart(3)} ${s.ms.toFixed(1).padStart(7)} ms ${String(s.rows ?? '-').padStart(6)} rows ${String(own).padStart(6)} buf plan ${(s.planMs ?? 0).toFixed(1)} exec ${(s.execMs ?? 0).toFixed(1)}  ${s.site || s.text.replace(/\s+/g, ' ').slice(0, 160)}`,
+            `  #${String(i + 1).padStart(3)} ${s.leg ?? ''} ${s.ms.toFixed(1).padStart(7)} ms ${String(s.rows ?? '-').padStart(6)} rows ${String(own).padStart(6)} buf plan ${(s.planMs ?? 0).toFixed(1)} exec ${(s.execMs ?? 0).toFixed(1)}  ${s.site || s.text.replace(/\s+/g, ' ').slice(0, 160)}`,
         )
       : [];
     const line = [
