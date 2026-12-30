@@ -26,14 +26,23 @@ export type Routes = Hono<{ Variables: AuthVars }>;
 export const can = (level: 'project.read' | 'project.write'): MiddlewareHandler =>
   requiresOnParam(level, 'projectId');
 
+// a rate limit, a timeout or the host down: the same call may succeed later, where a 4xx refusal will not
+const TEMPORARY_STATUS = /^(408|429|5\d\d)$/;
+
 /**
  * The host's failure, said as HOST_UNAVAILABLE; a rate-limited read names when it may be asked
- * again, as a time in its sentence and as `retryAt` / `retryAfterSeconds` in its details (ISS-1144).
+ * again, as a time in its sentence and as `retryAt` / `retryAfterSeconds` in its details (ISS-1144);
+ * a temporary failure naming no time still says who may ask again (ISS-2215).
  */
 export function hostCallRefused(err: SourceHostCallError, now = Date.now()) {
   const said = err.detail ? ` The host said: ${scrubLogText(err.detail)}` : '';
   const retryAt = err.retryAt;
-  if (!retryAt) return refuse('HOST_UNAVAILABLE', `${scrubLogText(err.message)}.${said}`);
+  if (!retryAt) {
+    const again = TEMPORARY_STATUS.test(String(err.status))
+      ? ' It is temporary and named no time: the same caller may ask again, with the same call, in a minute.'
+      : '';
+    return refuse('HOST_UNAVAILABLE', `${scrubLogText(err.message)}.${said}${again}`);
+  }
   const retryAfterSeconds = Math.max(1, Math.ceil((retryAt.getTime() - now) / 1000));
   return refuse(
     'HOST_UNAVAILABLE',
