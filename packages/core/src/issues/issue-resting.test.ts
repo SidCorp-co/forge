@@ -75,6 +75,19 @@ describe('a run over an issue at rest', () => {
     },
   );
 
+  it('names the undo act for work still owed on a closed issue, never on a dropped one (ISS-2284 c95)', async () => {
+    rows = [issue(23, 'closed')];
+    const closed = await refusalOf([23]);
+    const detail = isRefusal(closed) ? (closed.refusals[0]?.detail ?? '') : '';
+    expect(detail).toContain(
+      `forge-runner api issues/id-23/undo -X POST -d '{"act":"close","reason":"<the work still owed>"}'`,
+    );
+    expect(detail).toContain('then declare the run again');
+    rows = [issue(23, 'dropped')];
+    const dropped = await refusalOf([23]);
+    expect(isRefusal(dropped) ? dropped.refusals[0]?.detail : '').not.toContain('/undo');
+  });
+
   it('teaches an on_hold pause the move that lifts it, by its real body field', async () => {
     rows = [issue(23, 'on_hold')];
     const err = await refusalOf([23]);

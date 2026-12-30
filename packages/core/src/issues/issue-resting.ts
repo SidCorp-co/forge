@@ -20,6 +20,8 @@ const AT_REST = 'ISSUE_AT_REST' satisfies IssueTakeRefusalCode;
 
 /** One issue a door was asked to take, as far as this refusal reads it. */
 export interface RestingCandidate {
+  /** The issue's id, which the undo door takes; absent, the act names `<issue id>`. */
+  id?: string;
   issueKey: string;
   status: IssueStatus;
 }
@@ -52,7 +54,12 @@ export function judgesOnly(role: string): boolean {
 export const JUDGE_ROUTES =
   'declare the run with `--role qa` for a criterion judged on the running build, or `--role reviewer` for a code-property criterion judged against the diff';
 
-function remedy(status: IssueStatus, role: string | undefined, issueKey: string): string {
+function remedy(
+  status: IssueStatus,
+  role: string | undefined,
+  issueKey: string,
+  id = '<issue id>',
+): string {
   if (status === 'on_hold') {
     return `A pause is lifted, not answered: return it with \`forge-runner api issues/${issueKey}/transition -X POST -d '{"toStatus":"<the status it left>","reason":"<why work resumes>"}'\` (the park's own record names the status it left), then declare again`;
   }
@@ -61,7 +68,12 @@ function remedy(status: IssueStatus, role: string | undefined, issueKey: string)
   }
   // never "reopen it to judge it" (forge-core-61, 2026-10-29, `VISION: state-never-lies`)
   const builds = role ? `A \`${role}\` run builds, and no build works an issue that is over. ` : '';
-  return `${builds}To judge it, ${JUDGE_ROUTES}: a judge carries it untaken, writes verdicts on it and moves no status, and a fail verdict reopens it through the finding path for a build to take`;
+  // work still owed past a close (a rollout outside the release) has the undo act (ISS-2284 c95)
+  const owed =
+    status === 'closed'
+      ? `. For work still owed on it (a rollout outside the release), undo the close with the reason: \`forge-runner api issues/${id}/undo -X POST -d '{"act":"close","reason":"<the work still owed>"}'\`, then declare the run again`
+      : '';
+  return `${builds}To judge it, ${JUDGE_ROUTES}: a judge carries it untaken, writes verdicts on it and moves no status, and a fail verdict reopens it through the finding path for a build to take${owed}`;
 }
 
 /** Every asked issue at rest, refused by name in one envelope; `null` where none is. */
@@ -76,7 +88,7 @@ export function restingRefusal(
     resting.map((i) => ({
       code: AT_REST,
       path: '',
-      detail: `${door} is refused. ${i.issueKey} is at \`${i.status}\` (${ISSUE_STATUS_LABELS[i.status]}), which is at rest: no run works an issue at ${ISSUE_RESTING_STATUSES.map((s) => `\`${s}\``).join(', ')}. ${remedy(i.status, role, i.issueKey)}. Nothing was recorded.`,
+      detail: `${door} is refused. ${i.issueKey} is at \`${i.status}\` (${ISSUE_STATUS_LABELS[i.status]}), which is at rest: no run works an issue at ${ISSUE_RESTING_STATUSES.map((s) => `\`${s}\``).join(', ')}. ${remedy(i.status, role, i.issueKey, i.id)}. Nothing was recorded.`,
     })),
     AT_REST,
   );
