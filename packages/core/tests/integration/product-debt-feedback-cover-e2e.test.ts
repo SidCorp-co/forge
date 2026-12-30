@@ -48,7 +48,12 @@ beforeAll(async () => {
   say = requester(app, {
     owner: await signUserToken(ownerId),
     agent: (
-      await mintPat({ permissions: ['*'], userId: agentId, name: 'master', projectIds: [projectId] })
+      await mintPat({
+        permissions: ['*'],
+        userId: agentId,
+        name: 'master',
+        projectIds: [projectId],
+      })
     ).plaintext,
   });
   req.agreed = await createTestRequirement(projectId, 8101, 'Leave balance');

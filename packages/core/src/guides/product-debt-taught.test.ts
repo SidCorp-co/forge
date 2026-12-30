@@ -117,7 +117,9 @@ describe('the product debt section says who links feedback and how it is handed 
     expect(p).toContain('`POST /api/projects/:id/requirements/:req/issues` `{ issue }`');
   });
   it('a retarget names its holder in clear.heldBy, and a subagent returns it to the master', () => {
-    expect(p).toContain('which takes feedback.approve, and its `clear.heldBy` names who holds that');
+    expect(p).toContain(
+      'which takes feedback.approve, and its `clear.heldBy` names who holds that',
+    );
     expect(p).toContain('from its own pane (seat lead) on a project that is not strict');
     expect(p).toContain('never a run or subagent it dispatched');
     expect(p).toContain('A retarget refused `PERMISSION_FORBIDDEN` is handed over that way');
