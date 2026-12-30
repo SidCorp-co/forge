@@ -1,7 +1,4 @@
-// ISS-1044: the steward's facts version moves when what a gateway act is told moves, or when the
-// revision naming a rewording outside those methods does, and holds otherwise, so a note written
-// under it reads stale exactly when core has reworded what it states.
-//
+// ISS-1044: a note reads stale exactly when what a gateway act is told, or the facts revision, moves.
 // @direct-test-of packages/core/src/steward/facts-version.ts
 // @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 
