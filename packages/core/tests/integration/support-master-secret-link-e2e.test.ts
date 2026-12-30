@@ -27,6 +27,7 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/secret-link.ts
 // @direct-test-of packages/core/src/support/secret-receipts.ts
 // @direct-test-of packages/core/src/support/master-voice-notes.ts
+// @direct-test-of packages/core/src/project-config/owed-slots.ts
 
 // ISS-2095 (FB-1492): a voiced room's master asks for a slot itself, and hears that it was filled.
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
