@@ -100,56 +100,6 @@ describe('the outstanding-asks ledger (BC-5)', () => {
     expect(detail(other)).toContain(askId);
   });
 
-  it('FB-1418: in a room two projects share, one project ask never refuses another, and a different matter opens its own point', async () => {
-    const [handle] = (await db.execute(
-      sql`SELECT user_id FROM conversation_participants WHERE conversation_id = ${w.groupA}::uuid AND kind = 'handle'`,
-    )) as unknown as { user_id: string }[];
-    const [shared] = await db
-      .insert(conversations)
-      .values({ adapter: 'rocketchat', externalId: `rc-${randomUUID()}`, shape: 'group' })
-      .returning({ id: conversations.id });
-    const rid = shared?.id ?? '';
-    const second = (await createTestUser({ kind: 'agent' })).id;
-    for (const [projectId, userId] of [
-      [w.project, handle?.user_id ?? ''],
-      [w.otherProject, second],
-    ] as const) {
-      await db
-        .insert(conversationParticipants)
-        .values({ conversationId: rid, kind: 'handle', userId, projectId, label: 'agent' });
-    }
-    await db
-      .insert(conversationParticipants)
-      .values({ conversationId: rid, kind: 'person', userId: w.ownerId, label: 'Owner' });
-    await say(rid, { userId: w.ownerId }, 'two projects share this room');
-    const asked = (project: string, subject: string, over: Record<string, unknown> = {}) =>
-      call(w.ownerTok, 'POST', room(rid, '/asks'), {
-        person: w.ownerId,
-        subject,
-        statement: `Asking about ${subject}`,
-        project,
-        ...over,
-      });
-    const a = await asked(w.project, 'Invoice template for March');
-    expect(a.status, detail(a)).toBe(201);
-    const b = await asked(w.otherProject, 'Courier for the April returns');
-    expect(b.status, detail(b)).toBe(201);
-    expect(b.body.node).toEqual(expect.any(String));
-    expect(b.body.node).not.toBe(a.body.node);
-
-    const named = await asked(w.project, 'Logo colour for the banner');
-    expect([named.status, code(named)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
-    expect(detail(named)).toContain(a.body.id as string);
-    expect(detail(named)).toContain('in this project');
-    expect(detail(named)).toContain('opensPoint: true');
-    const opened = await asked(w.project, 'Logo colour for the banner', { opensPoint: true });
-    expect(opened.status, detail(opened)).toBe(201);
-    expect(opened.body.node).not.toBe(a.body.node);
-    const same = await asked(w.project, 'invoice template for march', { opensPoint: true });
-    expect([same.status, code(same)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
-    expect(detail(same)).toContain(a.body.id as string);
-  });
-
   it('takes one slot under two parallel reserves', async () => {
     const subject = 'Which carrier to use this week';
     const both = await Promise.all([ask(w.groupA, { subject }), ask(w.groupB, { subject })]);
@@ -226,6 +176,58 @@ describe('the outstanding-asks ledger (BC-5)', () => {
       statement: 'A question in a room the member is not in',
     });
     expect(r.status).toBe(403);
+  });
+});
+
+describe('asks in a room two projects share (FB-1418)', () => {
+  it('FB-1418: in a room two projects share, one project ask never refuses another, and a different matter opens its own point', async () => {
+    const [handle] = (await db.execute(
+      sql`SELECT user_id FROM conversation_participants WHERE conversation_id = ${w.groupA}::uuid AND kind = 'handle'`,
+    )) as unknown as { user_id: string }[];
+    const [shared] = await db
+      .insert(conversations)
+      .values({ adapter: 'rocketchat', externalId: `rc-${randomUUID()}`, shape: 'group' })
+      .returning({ id: conversations.id });
+    const rid = shared?.id ?? '';
+    const second = (await createTestUser({ kind: 'agent' })).id;
+    for (const [projectId, userId] of [
+      [w.project, handle?.user_id ?? ''],
+      [w.otherProject, second],
+    ] as const) {
+      await db
+        .insert(conversationParticipants)
+        .values({ conversationId: rid, kind: 'handle', userId, projectId, label: 'agent' });
+    }
+    await db
+      .insert(conversationParticipants)
+      .values({ conversationId: rid, kind: 'person', userId: w.ownerId, label: 'Owner' });
+    await say(rid, { userId: w.ownerId }, 'two projects share this room');
+    const asked = (project: string, subject: string, over: Record<string, unknown> = {}) =>
+      call(w.ownerTok, 'POST', room(rid, '/asks'), {
+        person: w.ownerId,
+        subject,
+        statement: `Asking about ${subject}`,
+        project,
+        ...over,
+      });
+    const a = await asked(w.project, 'Invoice template for March');
+    expect(a.status, detail(a)).toBe(201);
+    const b = await asked(w.otherProject, 'Courier for the April returns');
+    expect(b.status, detail(b)).toBe(201);
+    expect(b.body.node).toEqual(expect.any(String));
+    expect(b.body.node).not.toBe(a.body.node);
+
+    const named = await asked(w.project, 'Logo colour for the banner');
+    expect([named.status, code(named)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
+    expect(detail(named)).toContain(a.body.id as string);
+    expect(detail(named)).toContain('in this project');
+    expect(detail(named)).toContain('opensPoint: true');
+    const opened = await asked(w.project, 'Logo colour for the banner', { opensPoint: true });
+    expect(opened.status, detail(opened)).toBe(201);
+    expect(opened.body.node).not.toBe(a.body.node);
+    const same = await asked(w.project, 'invoice template for march', { opensPoint: true });
+    expect([same.status, code(same)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
+    expect(detail(same)).toContain(a.body.id as string);
   });
 });
 
