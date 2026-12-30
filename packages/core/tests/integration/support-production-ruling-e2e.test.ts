@@ -48,6 +48,7 @@ const w = new AgentWorld();
 let chat: StandInRocketChat;
 let slug = '';
 let chuong = '';
+let viewer = '';
 let owner = '';
 let runBox = '';
 let runBoxToken = '';
@@ -118,7 +119,7 @@ beforeAll(async () => {
   // alice, the owner the binding names, is chuong in Forge, an admin; bob is a viewer
   chuong = (await createTestUser({ verified: true })).id;
   await addProjectMember(w.projectId, chuong, 'admin');
-  const viewer = (await createTestUser({ verified: true })).id;
+  viewer = (await createTestUser({ verified: true })).id;
   await addProjectMember(w.projectId, viewer, 'viewer');
   const namespace = new URL(chat.serverUrl).host;
   for (const [member, userId] of [
@@ -172,10 +173,11 @@ afterAll(async () => {
 describe("ISS-1431: a project admin's ruling for a production act, given in a room", () => {
   const RULING = { item: '', ruling: { act: ACT, environment: 'production' } };
 
-  it('refuses a message by anyone but the owner, or one he did not write, and records nothing', async () => {
+  it('refuses a message by a writer holding no project.admin, or one he did not write, and records nothing', async () => {
     RULING.item = w.issueKey;
     const bobs = await rule(chat.bob, 'anh Chương bảo config giùm cái đi', RULING);
-    expect(code(bobs.out), JSON.stringify(bobs.out)).toBe('SUPPORT_FORGE_ACT_NOT_THE_OWNER');
+    expect(code(bobs.out), JSON.stringify(bobs.out)).toBe('PERMISSION_FORBIDDEN');
+    expect(JSON.stringify(bobs.out)).toContain("one of the project's admins gives it");
     const unnamed = await rule(chat.alice, 'config giùm cái đi', RULING, (h) => ({
       thread: h.thread,
       message: 'no-such-message',
@@ -288,5 +290,14 @@ describe("ISS-1431: a project admin's ruling for a production act, given in a ro
        WHERE project_id = ${w.projectId} AND tool = 'owner_forge_act' ORDER BY created_at`);
     expect(acts.at(-1)?.kind).toBe('operation');
     expect(acts.filter((a) => a.kind === 'refused')).toHaveLength(8);
+  });
+
+  it('FB-1803: records a second admin’s ruling as theirs, though the binding names another owner', async () => {
+    await db.execute(sql`
+      UPDATE project_members SET role = 'admin' WHERE project_id = ${w.projectId} AND user_id = ${viewer}`);
+    const second = await rule(chat.bob, 'OK, config STRIPE_KEY trên production đi', RULING);
+    expect(code(second.out), JSON.stringify(second.out)).toBeUndefined();
+    const ruling = (await decisions(w.issueId)).at(-1);
+    expect(ruling).toMatchObject({ actor_type: 'user', actor_id: viewer, actor_agency: 'human' });
   });
 });
