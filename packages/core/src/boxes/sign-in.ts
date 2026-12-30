@@ -47,6 +47,21 @@ export function cookiesForPage(cookies: BrowserCookie[], page: URL): BrowserCook
   });
 }
 
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function placementFault(cookies: BrowserCookie[], page: URL): string | null {
+  const plain = page.protocol === 'http:' && !LOOPBACK.has(page.hostname);
+  for (const c of cookiesForPage(cookies, page)) {
+    if ((c.secure || c.name.startsWith('__Secure-')) && plain) {
+      return `cookie ${c.name} is Secure, and ${page.origin} is served over http, so the browser would drop it: its Secure flag cannot be placed there; open the environment at its https address`;
+    }
+    if (c.name.startsWith('__Host-') && (c.domain !== null || c.path !== '/')) {
+      return `cookie ${c.name} is a __Host- cookie, which a browser takes only host-only at path /, and it names ${c.domain !== null ? `domain ${c.domain}` : `path ${c.path}`}`;
+    }
+  }
+  return null;
+}
+
 /** The acts that put `session` in the box's browser, then open `url` signed in. */
 export function sessionSteps(session: BrowserSession, url: string): SessionStep[] {
   const page = urlOf(url);
@@ -250,11 +265,6 @@ async function attachShot(
   return { shot: { attachmentId: file.id, name }, shotWhy: null };
 }
 
-/**
- * Why a box of `mode` takes no sign-in, naming the step that signs its app in (FB-1792); null for a
- * browser box. A phone's or desktop's app reads its login from its own fields, which no step fills
- * without the secret standing in an act, so a person signs it in by holding the box.
- */
 export function modeSignInRefusal(mode: string): string | null {
   if (mode === 'browser') return null;
   return `a ${mode} box has no browser to place a session in, and no act fills an app's login, since the secret would stand on the record. The step that signs the app in is a person's: they take the box at its page, sign in and hand it back`;
@@ -317,6 +327,10 @@ export async function signInBoxAs(
       `actor ${signIn.actor} did not sign in: ${signIn.why}`,
       '/environment',
     );
+  }
+  const unplaced = placementFault(signIn.session.cookies, target);
+  if (unplaced !== null) {
+    throw refuse('BOX_SIGN_IN_FAILED', `actor ${signIn.actor} signed in, but ${unplaced}`, '/box');
   }
   const before = await boxShot(boxId).then((s) => (s.ok ? s.bytes : null));
   const why = await placeSession(actor, boxId, signIn.session, target.toString(), runId);

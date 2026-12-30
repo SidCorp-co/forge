@@ -24,7 +24,9 @@ vi.mock('./acts.js', () => ({
   },
 }));
 
-const { modeSignInRefusal, settledPage } = await import('./sign-in.js');
+const { modeSignInRefusal, placementFault, sessionSteps, settledPage } = await import(
+  './sign-in.js'
+);
 const actor = {} as never;
 const asked = new URL('https://app.shop.test/contacts/1');
 
@@ -72,5 +74,43 @@ describe('a box with no browser to sign in (FB-1792, ISS-2284 c93)', () => {
       expect(why, mode).toContain('The step that signs the app in is a person');
       expect(why, mode).toContain('would stand on the record');
     }
+  });
+});
+
+describe('a session with a refresh cookie scoped to an auth path (ISS-2061 c1, ISS-2284 c9)', () => {
+  const cookie = (over: Record<string, unknown>) => ({
+    name: 'refresh',
+    value: 'r-2061-value',
+    url: 'https://api.shop.test',
+    domain: null,
+    path: '/api/auth',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'Strict' as const,
+    ...over,
+  });
+
+  it('places it for the page at its own path, Secure kept, and opens the page asked', () => {
+    const page = new URL('https://app.shop.test/contacts');
+    expect(placementFault([cookie({})], page)).toBeNull();
+    const [set, open] = sessionSteps({ cookies: [cookie({})], storage: null } as never, page.href);
+    expect(set?.run).toEqual([
+      'cookies', 'set', 'refresh', 'r-2061-value', '--url', 'https://app.shop.test',
+      '--path', '/api/auth', '--http-only', '--secure', '--same-site', 'Strict',
+    ]);
+    expect(open?.run).toEqual(['open', page.href]);
+  });
+
+  it('refuses by name the part it cannot place, never the value', () => {
+    const plain = placementFault([cookie({})], new URL('http://app.shop.test/'));
+    expect(plain).toContain('cookie refresh is Secure');
+    expect(plain).toContain('Secure flag cannot be placed');
+    expect(placementFault([cookie({})], new URL('http://localhost:5173/'))).toBeNull();
+    const host = placementFault(
+      [cookie({ name: '__Host-sid', domain: 'shop.test' })],
+      new URL('https://app.shop.test/'),
+    );
+    expect(host).toContain('names domain shop.test');
+    expect(`${plain}${host}`).not.toContain('r-2061-value');
   });
 });
