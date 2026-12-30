@@ -23,7 +23,12 @@ import { callerBoxOf } from './caller-box.js';
 import { declaredRunOf } from './criteria/verdict-role.js';
 import { heldIssue, ISSUE_PROJECT } from './issue-route-ref.js';
 import { runOfCall } from './pattern-runs.js';
-import { isMasterSession, isParked, MASTER_RUN, masterSessionOn } from './user-visible-master.js';
+import {
+  isMasterSession,
+  MASTER_RUN,
+  marksAsMaster,
+  masterSessionOn,
+} from './user-visible-master.js';
 import { markUserVisible } from './user-visible-share.js';
 
 export const issueUserVisibleRoutes = new Hono<{ Variables: AuthVars }>();
@@ -88,14 +93,14 @@ issueUserVisibleRoutes.put(
       declared === null &&
       session !== null &&
       (await isMasterSession(session, issue.projectId));
-    if (byMaster && callBox !== null) await refuseMasterOffPark(issue, callBox);
+    if (byMaster && callBox !== null) await refuseMasterOffItsOwn(issue, callBox);
     // a box's credential is shared by every run on it, so a call that names no declared run (the
     // issue's lease on the box is none, or its run declared no role) cannot be told from its
     // builder's: it is refused, never passed as a person's (REQ-137 BC-1)
     if (!byMaster && resolved.value.box !== null && declared === null) {
       throw refuse(
         'USER_VISIBLE_RUN_UNKNOWN',
-        `this call carries a box's credential, which every run on that box shares, and it names no run declared with a role (this issue holds no lease on the box, or the run declared none), so it cannot be told from the building run's. Send \`run\` naming a live run of this box declared as a reviewer, a judge or the master; on a parked issue (needs_info or on_hold), which no run can be declared over, the master sends \`run: "${MASTER_RUN}"\` from its own session; or make the call with a person's credential. Nothing was written.`,
+        `this call carries a box's credential, which every run on that box shares, and it names no run declared with a role (this issue holds no lease on the box, or the run declared none), so it cannot be told from the building run's. Send \`run\` naming a live run of this box declared as a reviewer, a judge or the master; on a parked issue (needs_info or on_hold) or a draft, the master sends \`run: "${MASTER_RUN}"\` from its own session; or make the call with a person's credential. Nothing was written.`,
         '/run',
       );
     }
@@ -112,11 +117,11 @@ issueUserVisibleRoutes.put(
   },
 );
 
-async function refuseMasterOffPark(issue: { id: string; projectId: string }, box: string) {
-  if (!(await isParked(issue.id))) {
+async function refuseMasterOffItsOwn(issue: { id: string; projectId: string }, box: string) {
+  if (!(await marksAsMaster(issue.id))) {
     throw refuse(
       'USER_VISIBLE_RUN_UNKNOWN',
-      `the master's own session marks only a parked issue (needs_info or on_hold), which no run can be declared over; this issue is not parked, so declare a run over it as the master and name that run. Nothing was written.`,
+      `the master's own session marks only a parked issue (needs_info or on_hold) or a draft; this issue is neither, so declare a run over it in a role that does not build and name that run. Nothing was written.`,
       '/run',
     );
   }

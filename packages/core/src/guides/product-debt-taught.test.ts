@@ -3,6 +3,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
 // @direct-test-of packages/core/drizzle/migrations/0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
 // @direct-test-of packages/core/drizzle/migrations/0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets.sql
+// @direct-test-of packages/core/drizzle/migrations/0942_the_master_marks_a_draft_user_visible_from_its_own_session.sql
 // @direct-test-of packages/core/src/devices/run-requirement.ts
 // ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';
@@ -28,10 +29,11 @@ describe('the product debt section of the room agent guide', () => {
   });
   it('says which issues the master marks from its own session and how it marks any other (ISS-2325 c6)', () => {
     expect(p).toContain(
-      'On a parked issue (`needs_info` or `on_hold`), which no run can be declared over, it sends `run: "master"` from its own session.',
+      'On a parked issue (`needs_info` or `on_hold`) or a draft, it sends `run: "master"` from its own session, with no run declared over it.',
     );
+    expect(p, "a draft is the master's own since ISS-2283 c132").not.toContain('a draft included');
     expect(p).toContain(
-      'On any other open issue, a draft included, it declares a run over it in a role that does not build',
+      'On any other open issue, it declares a run over it in a role that does not build',
     );
     expect(p).toContain('names that run as `run` in the call, then closes the run');
   });

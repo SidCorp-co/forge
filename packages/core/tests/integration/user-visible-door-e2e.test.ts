@@ -78,6 +78,8 @@ beforeAll(async () => {
     [205, 'on_hold'],
     [206, 'in_progress'],
     [207, 'in_progress'],
+    [208, 'draft'],
+    [209, 'in_progress'],
   ] as const) {
     const issue = await createTestIssue(projectId, admin.id, seq, {
       status: 'in_progress',
@@ -210,6 +212,38 @@ describe('the master marks a parked issue from its box (ISS-2325 c3)', () => {
     const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string };
     expect(refusal.code).toBe('USER_VISIBLE_BY_BUILDER');
     expect(await markOf(207)).toBeNull();
+  });
+});
+
+describe('the master marks a draft from its box as its own session (ISS-2283 c132, FB-1664)', () => {
+  it('an unnamed box call on a draft is refused, naming run "master", and writes nothing', async () => {
+    const res = await put(box, 208, { userVisible: false });
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as {
+      code: string;
+      detail: string;
+    };
+    expect(refusal.code).toBe('USER_VISIBLE_RUN_UNKNOWN');
+    expect(refusal.detail).toContain('or a draft, the master sends `run: "master"`');
+    expect(await markOf(208)).toBeNull();
+  });
+
+  it('planted: run "master" on a draft keeps the mark and leaves it at draft', async () => {
+    const res = await put(box, 208, { userVisible: false, run: 'master' });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await markOf(208)).toBe(false);
+    const [row] = (await db.execute(
+      sql`SELECT status FROM issues WHERE id = ${ids.get(208)}`,
+    )) as unknown as Array<{ status: string }>;
+    expect(row?.status).toBe('draft');
+  });
+
+  it('a building run holding a draft on the box is refused by name, whatever run is named', async () => {
+    await declare('ISS-209', 'forge:runner');
+    await seedIssueStatus(ids.get(209) ?? '', 'draft');
+    const res = await put(box, 209, { userVisible: false, run: 'master' });
+    const refusal = ((res.body as Doc).error?.refusals ?? [])[0] as { code: string };
+    expect(refusal.code).toBe('USER_VISIBLE_BY_BUILDER');
+    expect(await markOf(209)).toBeNull();
   });
 });
 
