@@ -145,6 +145,20 @@ describe('an issue marked after a release that may hold it was cut', () => {
     expect(planted.calls).toBe(0);
   });
 
+  // ISS-2123 c2: landed before 0.65.0, marked after 0.79.0, it was asked to check every release
+  // between; only the first cut after the landing carries it, so it alone is owed
+  it('owes only the release that carries the landing, never the later ones', async () => {
+    await shipped('0.65.0', C1, 100);
+    await shipped('0.66.0', C1, 80);
+    await shipped('0.79.0', C1, 60);
+    const id = await markedLate(120);
+    await sweepAutomaticReleases();
+    const reason = (await fx.holdOf(id))?.reason ?? '';
+    expect(reason).toContain('0.65.0');
+    expect(reason).not.toContain('0.66.0');
+    expect(reason).not.toContain('0.79.0');
+  });
+
   it('owes nothing where the mark came before the cut, or the landing after it', async () => {
     await shipped('0.4.0-dev.1', C1, 60);
     const landedAfter = await markedLate(30);

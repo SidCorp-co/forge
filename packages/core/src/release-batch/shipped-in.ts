@@ -163,13 +163,14 @@ export async function heldBy<R extends CutRelease>(
     if (!asked.has(row.id) || !row.markedAt) continue;
     const markedAt = row.markedAt;
     if (row.noneAt && row.noneAt >= markedAt) continue;
-    const holding = releases.filter(
-      (r) =>
-        r.cutAt >= row.landedAt &&
-        (!opts.markedAfterCut || r.cutAt < markedAt) &&
-        !r.issueIds.includes(row.id),
-    );
-    if (holding.length > 0) out.set(row.id, { releases: holding, commit: row.commit });
+    // the release that carries the landing is the first cut at or after it; every later one holds
+    // it only through that one, so it alone is owed (ISS-2123 c2)
+    const carrier = [...releases]
+      .filter((r) => r.cutAt >= row.landedAt)
+      .sort((x, y) => x.cutAt.getTime() - y.cutAt.getTime())[0];
+    if (!carrier || carrier.issueIds.includes(row.id)) continue;
+    if (opts.markedAfterCut && carrier.cutAt >= markedAt) continue;
+    out.set(row.id, { releases: [carrier], commit: row.commit });
   }
   return out;
 }
