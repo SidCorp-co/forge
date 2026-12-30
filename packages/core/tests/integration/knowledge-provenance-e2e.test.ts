@@ -203,7 +203,7 @@ describe("the guide index line shows an entry's source", () => {
       source: 'scripts/check-memory-anchors.mjs:knowledgeAnchors',
     });
     expect(put.status, JSON.stringify(put.body)).toBe(200);
-    const preamble = renderStageFactsText(
+    const preamble = await renderStageFactsText(
       await loadProjectFactInputs(w.projectId),
       w.projectId,
       'plan',

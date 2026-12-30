@@ -5,12 +5,13 @@ const knowledge = vi.hoisted(() => ({
   rows: [] as { slug: string; injection: 'always' | 'on_demand'; body: string; org?: boolean }[],
   fail: false,
 }));
-vi.mock('../knowledge/index.js', () => {
+vi.mock('../knowledge/index.js', async (actual) => {
   const live = (projectId: string) => {
     if (knowledge.fail) throw new Error('knowledge store down');
     return projectId === 'p-1' ? knowledge.rows : [];
   };
   return {
+    ...(await actual<typeof import('../knowledge/index.js')>()),
     selectAlwaysInjectFromKnowledge: async (id: string) =>
       live(id)
         .filter((r) => r.injection === 'always' && !r.org)

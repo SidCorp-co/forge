@@ -224,7 +224,7 @@ describe('an approved lesson reaches every agent in its scope by retrieval, and 
       '../../src/prompt/facts/resolve.js'
     );
     const { servedCheckoutOrientation } = await import('../../src/prompt/checkout-orientation.js');
-    const preamble = renderStageFactsText(
+    const preamble = await renderStageFactsText(
       await loadProjectFactInputs(w.projectId),
       w.projectId,
       'plan',

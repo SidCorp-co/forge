@@ -176,7 +176,7 @@ describe('a box reporting its facts', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const [row] = res.body as unknown as Array<{ slug: string; orientation: string }>;
     expect(row?.orientation).toBe(
-      checkoutOrientation(project.id, project.slug, {
+      await checkoutOrientation(project.id, project.slug, {
         entries: [{ key: 'ui-copy-rule', text: rule }],
         guides: { project: ['build-commands'], org: [], sources: { 'build-commands': null } },
         // the agreements in force ride on every orientation since ISS-1112
@@ -215,7 +215,7 @@ describe('a box reporting its facts', () => {
       const served = res.body as unknown as Array<{ projectId: string; orientation: string }>;
       const of = (id: string) => served.find((r) => r.projectId === id)?.orientation;
       expect(of(healthy.id)).toBe(
-        checkoutOrientation(healthy.id, healthy.slug, {
+        await checkoutOrientation(healthy.id, healthy.slug, {
           entries: [],
           guides: { project: [], org: [], sources: {} },
           agreements: await readAgreements(healthy.id, null),
@@ -224,7 +224,7 @@ describe('a box reporting its facts', () => {
       );
       // the broken project keeps its entry, its orientation the named absence of its rules
       expect(of(broken.id)).toBe(
-        checkoutOrientation(broken.id, broken.slug, { unreadable: 'compose' }),
+        await checkoutOrientation(broken.id, broken.slug, { unreadable: 'compose' }),
       );
       expect(of(broken.id)).toContain('could not be composed');
       expect(reported).toHaveLength(1);
