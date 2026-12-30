@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { orderParamsFault } from './order-shapes.js';
 import {
+  beforeUnread,
+  shownBefore,
   isSecretNamed,
   withheldFailure,
   withheldMark,
@@ -488,5 +490,16 @@ describe('a JSON log line is read field by field (ISS-2095 c21, FB-1512)', () =>
     expect(withheldText(`CLOUDFLARE_API_TOKEN=${V}`, logs)).toContain('[withheld');
     const cut = `{"level":"warn","msg":"token ${V}","url":"https://cdn.epod.exam`;
     expect(withheldText(cut, logs)).toBe(withheldMark(logs, 'secret-shaped'));
+  });
+});
+
+describe("a command's before the machine did not report (ISS-2095 c2)", () => {
+  const ctx = { kind: 'coolify', action: 'restart', field: 'before' };
+  it("shows core's own reason for this action, and withholds any other unread text", () => {
+    expect(shownBefore(beforeUnread('restart'), ctx)).toEqual(beforeUnread('restart'));
+    expect(shownBefore({ unread: 'token=abc123 was here' }, ctx)).not.toEqual({
+      unread: 'token=abc123 was here',
+    });
+    expect(shownBefore(beforeUnread('deploy'), ctx)).not.toEqual(beforeUnread('deploy'));
   });
 });

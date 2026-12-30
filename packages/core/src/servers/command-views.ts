@@ -4,7 +4,7 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { type serverCommands, servers } from '../db/schema-servers.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { withheldFailure, withheldObject, withheldText } from './report-shapes.js';
+import { shownBefore, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 
 type Row = typeof serverCommands.$inferSelect;
 
@@ -57,7 +57,7 @@ function viewOf(
     decisionNote:
       row.decisionNote === null ? null : maskedByOrderRules(row.decisionNote, at('note')),
     grantId: row.grantId,
-    before: row.before === null ? null : withheldObject(row.before, at('before')),
+    before: row.before === null ? null : shownBefore(row.before, at('before')),
     after: row.after === null ? null : withheldObject(row.after, at('after')),
     result:
       row.result === null

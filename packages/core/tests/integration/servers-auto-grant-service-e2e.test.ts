@@ -124,6 +124,24 @@ describe('an Auto grant of one service (ISS-2044)', () => {
       after,
       result,
     });
+
+    // ISS-2095 c2: a report that carries no `before` leaves the row saying why, never a bare null
+    const blind = (await orderOn(box, 'shop-two', app)).body.command as { id: string };
+    const blindAt = `/api/projects/${projectId}/servers/commands/${blind.id}`;
+    const claimed = (await api(agent, 'POST', `${blindAt}/claim`, {})).body;
+    await api(agent, 'POST', `${blindAt}/report`, {
+      signature: claimed.signature,
+      ok: true,
+      after,
+      result,
+    });
+    const again = await api(owner, 'GET', `/api/projects/${projectId}/servers/commands?server=${box}`);
+    expect(list(again.body, 'commands').find((c) => c.id === blind.id)).toMatchObject({
+      mode: 'auto',
+      grantId,
+      before: { unread: expect.stringContaining('carried no `before`') },
+      after,
+    });
     await api(owner, 'DELETE', `/api/projects/${projectId}/servers/auto-grants/${grantId}`);
   });
 });

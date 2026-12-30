@@ -38,7 +38,13 @@ import { grantFor } from './grant-cover.js';
 import { machineStanding } from './machine-standing.js';
 import { claimHandOver, cutHandedValues, orderSecretFault } from './order-secrets.js';
 import { orderParamsFault } from './order-shapes.js';
-import { fittedObject, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
+import {
+  beforeUnread,
+  fittedObject,
+  withheldFailure,
+  withheldObject,
+  withheldText,
+} from './report-shapes.js';
 import {
   agentHeld,
   approvedThrough,
@@ -454,6 +460,7 @@ function exitCodeOf(report: ServerCommandReport): number | null {
 }
 
 /** The infra agent's result: the before and after it saw and what happened, under core's signature. */
+
 export async function reportCommand(
   projectId: string,
   id: string,
@@ -489,7 +496,7 @@ export async function reportCommand(
       .update(serverCommands)
       .set({
         state: report.ok ? 'succeeded' : 'failed',
-        before: kept(report.before, 'before'),
+        before: kept(report.before, 'before') ?? beforeUnread(row.action),
         after: kept(report.after, 'after'),
         result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
         exitCode: exitCodeOf(report),

@@ -16,7 +16,7 @@ import {
   servers,
 } from '../db/schema-servers.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
-import { withheldObject, withheldText } from './report-shapes.js';
+import { shownBefore, withheldObject, withheldText } from './report-shapes.js';
 
 /** The `backfill_markers` key set once the stored reports have been withheld. */
 export const WITHHOLD_STORED_REPORTS_KEY = 'servers-withhold-stored-reports';
@@ -78,7 +78,7 @@ export async function runWithholdStoredReportsOnce(
       const at = (field: string) => ({ kind: kinds.get(r.serverName), action: r.action, field });
       const next = {
         params: maskedObject(r.params, at('params')),
-        before: r.before === null ? null : withheldObject(r.before, at('before')),
+        before: r.before === null ? null : shownBefore(r.before, at('before')),
         after: r.after === null ? null : withheldObject(r.after, at('after')),
         result: r.result === null ? null : withheldText(r.result, at('result')),
         decisionNote:
