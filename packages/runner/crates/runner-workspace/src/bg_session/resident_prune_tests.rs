@@ -1,10 +1,8 @@
-//! A resident's ended sessions leave Claude Code's background list (ISS-2382), proven against the
-//! fake `claude` whose `rm` takes the entry off the list and keeps its conversation.
+//! ISS-2382 against the fake `claude`, whose `rm` unlists an entry and keeps its conversation.
 
 use super::*;
 use crate::bg_session::fake_claude::FakeClaude;
 
-/// One entry as `claude agents --json --all` prints it: `pid` present while a process runs it.
 fn entry(id: &str, sid: &str, name: &str, live: bool) -> String {
     let pid = if live { r#""pid":999999999,"# } else { "" };
     let state = if live { "working" } else { "blocked" };
@@ -24,8 +22,6 @@ fn launch_of(name: &str, fake: &FakeClaude) -> BgLaunch {
     }
 }
 
-/// Criterion 1: the session `kill` stopped is removed once it reads gone, and its conversation
-/// is kept.
 #[tokio::test]
 async fn a_killed_residents_stopped_entry_is_removed_and_its_conversation_kept() {
     let name = "forge-master-kill-rm";
@@ -42,8 +38,6 @@ async fn a_killed_residents_stopped_entry_is_removed_and_its_conversation_kept()
     assert!(fake.keeps_conversation("kill-rm-s1"));
 }
 
-/// Criterion 1: a removal Claude Code refuses is said by name, and neither the kill nor a later
-/// placement sweep asks again.
 #[tokio::test]
 async fn a_refused_removal_is_said_once_and_not_retried_by_the_next_sweep() {
     let name = "forge-master-kill-refused";
@@ -69,8 +63,6 @@ async fn a_refused_removal_is_said_once_and_not_retried_by_the_next_sweep() {
     );
 }
 
-/// Criterion 2: placing a resident with three ended entries of its name leaves one entry of that
-/// name, the one it started; another name's entries are not its to take.
 #[tokio::test]
 async fn placing_a_resident_over_three_stale_entries_leaves_one_entry_of_its_name() {
     let name = "forge-master-converge";
@@ -99,8 +91,6 @@ async fn placing_a_resident_over_three_stale_entries_leaves_one_entry_of_its_nam
     assert_eq!(rms, ["c1", "c2", "c3"]);
 }
 
-/// Criterion 2: the ended entry holding the conversation a placement resumes is kept and woken,
-/// the rest of its name removed.
 #[tokio::test]
 async fn the_sweep_keeps_the_entry_of_the_conversation_being_resumed() {
     let name = "forge-master-keep";
@@ -118,8 +108,6 @@ async fn the_sweep_keeps_the_entry_of_the_conversation_being_resumed() {
     assert_eq!(left[0].session_id, "keep-s2");
 }
 
-/// Criterion 3: a successor resuming its predecessor's conversation by session id still resumes
-/// once the predecessor's entry was removed, continuing that same conversation.
 #[tokio::test]
 async fn a_successor_resumes_its_predecessors_conversation_after_the_entry_is_removed() {
     let name = "forge-master-successor";

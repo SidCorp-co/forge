@@ -426,8 +426,6 @@ pub async fn stop(id: &str) -> Result<(), String> {
     claude(&["stop".into(), id.into()], None).await.map(drop)
 }
 
-/// Take the ended session `id` off the background list; its conversation is kept, and
-/// `claude --resume` still finds it ([`super::prune`]).
 pub async fn rm(id: &str) -> Result<(), String> {
     claude(&["rm".into(), id.into()], None).await.map(drop)
 }

@@ -111,8 +111,7 @@ pub fn incarnation_of(s: &BgSession) -> String {
 }
 
 /// Stop every live session named `name`, and answer for none running after: a stop that did not
-/// take is said, never read as taken (ISS-1208). Each session stopped is then taken off the
-/// background list, its conversation kept ([`super::prune`], ISS-2382).
+/// take is said, never read as taken (ISS-1208).
 pub async fn kill(name: &str) -> Result<(), String> {
     let all = roster::list().await.map_err(|e| e.to_string())?;
     let live: Vec<&BgSession> = all
@@ -152,8 +151,6 @@ pub async fn kill(name: &str) -> Result<(), String> {
     }
 }
 
-/// Take the sessions `stopped` off the background list once the roster reads them ended. The
-/// session is gone either way, so a roster that cannot be read here is said, not returned.
 async fn remove_stopped(name: &str, stopped: &[String]) {
     if stopped.is_empty() {
         return;
@@ -172,8 +169,6 @@ async fn remove_stopped(name: &str, stopped: &[String]) {
     }
 }
 
-/// Take every ended entry named `name` off the background list but the conversation `keep`'s
-/// ([`super::prune::stale`]), and answer the roster as it stands after.
 pub(crate) async fn sweep(name: &str, keep: Option<&str>) -> Result<Vec<BgSession>, RosterError> {
     let all = roster::list_all().await?;
     let gone = prune::remove(&prune::stale(&all, name, keep), |id| async move {
@@ -341,7 +336,6 @@ pub enum Placed {
 pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
     match presence(p.name).await {
         Presence::Alive(_) => {
-            // what an earlier runner left listed goes now, not at this resident's next placement
             if let Err(e) = sweep(p.name, None).await {
                 tracing::warn!("[master] {}: its ended sessions stay listed: {e}", p.name);
             }
@@ -386,10 +380,6 @@ pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
     begin(launch, p.resume, p.brief).await
 }
 
-/// Begin the resident `launch` names, its ended entries swept first: the stopped background
-/// session holding `resume` woken with its saved options where the list still holds it, else
-/// `launch` started, continuing `resume` under its own id where one is named (`claude --resume`
-/// finds a conversation whose entry was removed).
 pub(crate) async fn begin(
     launch: BgLaunch,
     resume: Option<&str>,

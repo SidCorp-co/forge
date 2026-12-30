@@ -366,9 +366,6 @@ impl Host {
         launch::output(cmd, verb).await
     }
 
-    /// Take every ended entry named `name` off the room's list but the conversation `keep`'s,
-    /// as a master's placement does ([`super::prune`], ISS-2382); a roster that cannot be read
-    /// leaves them, said.
     async fn sweep(&self, name: &str, keep: Option<&str>) {
         match self.roster().await {
             Ok(all) => {
@@ -378,7 +375,6 @@ impl Host {
         }
     }
 
-    /// `claude rm` each of `entries` in the room.
     async fn remove(&self, entries: &[&BgSession]) -> prune::Removal {
         prune::remove(entries, |id| async move {
             let args = ["rm".to_string(), id];
@@ -397,8 +393,7 @@ impl Host {
         roster::parse(&said)
     }
 
-    /// Start `l` in the room, and read back the session it became; the room's ended entries of
-    /// its name, but the conversation it continues, are taken off the list first.
+    /// Start `l` in the room, and read back the session it became.
     pub async fn start(&self, l: &BgLaunch) -> Result<Started, String> {
         self.sweep(&l.name, l.resume.as_deref()).await;
         let carried = l.carry()?;
@@ -465,8 +460,7 @@ impl Host {
         }
     }
 
-    /// Stop the session `id`, and take it off the room's list once the roster reads it ended;
-    /// its conversation is kept in the room (ISS-2382).
+    /// Stop the session `id`; its conversation is kept in the room.
     pub async fn stop(&self, id: &str) -> Result<(), String> {
         let args = ["stop", id].map(String::from);
         self.claude(&args, &self.dirs.root).await.map(drop)?;
@@ -500,7 +494,6 @@ impl Host {
         peer::resolve_in(&self.dirs.claude.join("sessions"), session_id).is_ok()
     }
 
-    /// Forget the sandbox: it is ending.
     pub fn forget(&self) {
         let _ = std::fs::remove_file(&self.dirs.host_file);
     }

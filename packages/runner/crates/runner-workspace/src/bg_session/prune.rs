@@ -1,17 +1,5 @@
-//! Taking a resident's ended sessions off Claude Code's background list (ISS-2382).
-//!
-//! `claude stop` keeps a session listed (`blocked`, `stopped`, `done`), and every placement starts
-//! or continues one more, so a box that stops and re-places its residents grows the list without
-//! end: 1075 entries on sid-xeon-1, 1054 of them stopped. `claude rm <id>` takes an entry off the
-//! list and keeps its conversation (`claude --resume` still finds it), so a successor that resumes
-//! the conversation by its session id is unaffected (measured on 2.1.354, `claude rm --help`).
-//!
-//! The rule, for masters ([`super::resident`]) and room agents ([`super::room`]) alike:
-//! - a session this box stopped is removed once the roster reads no process running it;
-//! - placing a resident removes every entry of its name no process runs, but the conversation it
-//!   resumes, so a box with leftovers holds one entry per resident name after one placement;
-//! - a removal Claude Code refuses (an unsafe worktree, unpushed commits) is said by name once in
-//!   the journal and never tried again by this runner.
+//! `claude stop` keeps a session listed forever; `claude rm <id>` unlists it and keeps its
+//! conversation resumable, so ended entries are removed (ISS-2382).
 
 use std::collections::HashSet;
 use std::future::Future;
@@ -19,20 +7,14 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 
 use super::roster::BgSession;
 
-/// The conversations whose removal Claude Code refused, never asked again by this process.
 static REFUSED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
 
-/// What one pass of removals did.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Removal {
-    /// The short ids taken off the list.
     pub removed: Vec<String>,
-    /// Each refusal, as the journal says it.
     pub refused: Vec<String>,
 }
 
-/// The entries named `name` in `roster` that no process runs, but the conversation `keep`'s:
-/// what placing the resident `name` takes off the list.
 pub fn stale<'a>(roster: &'a [BgSession], name: &str, keep: Option<&str>) -> Vec<&'a BgSession> {
     roster
         .iter()
@@ -41,8 +23,6 @@ pub fn stale<'a>(roster: &'a [BgSession], name: &str, keep: Option<&str>) -> Vec
         .collect()
 }
 
-/// The entries of `stopped` (short ids this box just stopped) that `roster` lists with no process
-/// running them: a stop that has not ended its process yet is left listed.
 pub fn ended<'a>(roster: &'a [BgSession], stopped: &[String]) -> Vec<&'a BgSession> {
     roster
         .iter()
@@ -50,9 +30,6 @@ pub fn ended<'a>(roster: &'a [BgSession], stopped: &[String]) -> Vec<&'a BgSessi
         .collect()
 }
 
-/// Take each of `entries` off the list with `rm` (`claude rm <id>`). A refusal is said once in
-/// the journal by its code, the session and what Claude Code printed, and that conversation is
-/// never asked again by this process; an entry with no short id cannot be removed and is skipped.
 pub async fn remove<M, Fut>(entries: &[&BgSession], rm: M) -> Removal
 where
     M: Fn(String) -> Fut,

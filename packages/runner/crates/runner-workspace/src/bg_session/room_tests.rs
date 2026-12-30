@@ -373,8 +373,6 @@ fn the_login_copy_is_renamed_into_place_and_a_whole_old_copy_is_seen() {
     assert!(dirs.login_carries_refresh_token());
 }
 
-/// A room whose sandbox reads as running (a `sleep` holding its place), its `claude` the test's
-/// fake ([`Host::claude`]).
 #[cfg(target_os = "linux")]
 fn hosted_room(tag: &str) -> (Host, std::process::Child) {
     let rooms = scratch(tag);
@@ -398,8 +396,6 @@ fn room_entry(id: &str, sid: &str, name: &str, live: bool) -> String {
     )
 }
 
-/// Criterion 4 of ISS-2382: a room agent's stopped session is taken off the room's list once it
-/// reads ended, its conversation kept for a later session to resume.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_room_agents_stopped_session_is_removed_from_the_rooms_list() {
@@ -419,8 +415,6 @@ async fn a_room_agents_stopped_session_is_removed_from_the_rooms_list() {
     let _ = holder.wait();
 }
 
-/// Criterion 4 of ISS-2382: starting a room agent over three ended entries of its name leaves
-/// one, the one started.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_room_agent_started_over_stale_entries_leaves_one_entry_of_its_name() {

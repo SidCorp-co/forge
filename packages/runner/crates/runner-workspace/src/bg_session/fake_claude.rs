@@ -2,11 +2,6 @@
 //! the box runs (`agents --json`, `stop`, `rm`, `--bg`) from files the test writes, and recording
 //! each call. Set as this thread's `claude` ([`super::FAKE_CLAUDE`]) while it lives, so a test never
 //! reaches this box's own background service.
-//!
-//! Two shapes of roster: a whole `roster.json` the test swaps ([`FakeClaude::new`]), or a list
-//! kept as one file per entry ([`FakeClaude::listing`]), where `stop`, `rm` and `--bg` change the
-//! entries as Claude Code does: `rm` takes the entry off the list and keeps its conversation, and
-//! `--bg --resume <session>` continues a kept conversation under its own id (ISS-2382).
 
 use std::path::{Path, PathBuf};
 
@@ -80,7 +75,6 @@ esac
 "#;
 
 impl FakeClaude {
-    /// A fake whose roster is `roster` (the JSON `claude agents --json` prints).
     pub(crate) fn new(tag: &str, roster: &str) -> Self {
         use std::os::unix::fs::PermissionsExt as _;
         let dir = std::env::temp_dir().join(format!(
@@ -126,8 +120,7 @@ impl FakeClaude {
         );
     }
 
-    /// A fake whose roster is kept one entry a file, each of `entries` (one JSON object, its
-    /// short `id` set) with its conversation kept, so `stop`, `rm` and `--bg` change it.
+    /// One file per entry, so `stop`, `rm` and `--bg` change the list as Claude Code does.
     pub(crate) fn listing(tag: &str, entries: &[String]) -> Self {
         let fake = Self::new(tag, "[]");
         for dir in [
@@ -145,7 +138,6 @@ impl FakeClaude {
         fake
     }
 
-    /// Add or replace one entry of a [`FakeClaude::listing`], its conversation kept.
     pub(crate) fn entry(&self, entry: &str) {
         let v: serde_json::Value = serde_json::from_str(entry).unwrap();
         let id = v["id"].as_str().expect("an entry with a short id");
@@ -155,21 +147,16 @@ impl FakeClaude {
         }
     }
 
-    /// The entry `claude stop <id>` leaves in a [`FakeClaude::listing`]; without one, a stop
-    /// takes nothing.
     pub(crate) fn on_stop_entry(&self, entry: &str) {
         let v: serde_json::Value = serde_json::from_str(entry).unwrap();
         let id = v["id"].as_str().expect("an entry with a short id");
         self.write(&format!("on-stop/{id}.json"), entry);
     }
 
-    /// `claude rm <id>` refuses, printing `said` and exiting 1, as Claude Code does for an
-    /// unsafe worktree or unpushed commits.
     pub(crate) fn refuse_rm(&self, id: &str, said: &str) {
         self.write(&format!("rm-refused/{id}"), said);
     }
 
-    /// The short ids a [`FakeClaude::listing`] lists now, sorted.
     pub(crate) fn listed_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = std::fs::read_dir(self.at("entries"))
             .unwrap()
@@ -185,7 +172,6 @@ impl FakeClaude {
         ids
     }
 
-    /// Whether the conversation `session_id` is still kept (a `claude --resume` finds it).
     pub(crate) fn keeps_conversation(&self, session_id: &str) -> bool {
         self.at(&format!("conversations/{session_id}")).is_file()
     }
@@ -203,7 +189,6 @@ impl FakeClaude {
         self.write("on-stop.json", roster_after);
     }
 
-    /// Replace the roster `claude agents --json` prints.
     pub(crate) fn roster(&self, roster: &str) {
         self.write("roster.json", roster);
     }
