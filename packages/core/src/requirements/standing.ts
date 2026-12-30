@@ -429,7 +429,6 @@ export function deriveStanding(raw: StandingInput): RequirementStanding {
       feedbackOpen: input.feedback.open,
       feedbackUntriaged: input.feedback.untriaged.length,
     },
-    // a task a decision holds is not overdue while the hold stands (ISS-2096 c34)
     tasks: tasksOf(input, live, coverage).map((t) =>
       held && t.overdue ? { ...t, overdue: false } : t,
     ),

@@ -145,11 +145,7 @@ describe('an agreed requirement whose issues shipped and whose criteria all pass
   });
 });
 
-// ISS-2096 c34 (roto, 2026-12-30): REQ-158, held by a decision until 2027-01-06, still opened its act
-// line with "break down now; overdue since 2026-12-29", against its own record. While a decision holds
-// it, the act leads with that decision and when it lapses; overdue returns once the decision lapses.
 describe('a requirement a live decision holds', () => {
-  // REQ-158 as it stood on 2026-12-30: agreed 2026-12-27, its one issue dropped by the fold, no breakdown
   const req158 = (
     decision: { until: Date | null; condition: string | null },
     now = at('2026-12-30T03:30:00Z'),
@@ -194,7 +190,6 @@ describe('a requirement a live decision holds', () => {
     expect(s.times.stuck).toBeNull();
     expect(s.attentionGroup).not.toBe('overdue');
     expect(s.tasks.find((t) => t.kind === 'breakdown')).toMatchObject({ overdue: false });
-    // the class of the act owed after the hold is kept: the master's plan, never a take
     expect(s.times.actClass).toBe('master_plan');
   });
 

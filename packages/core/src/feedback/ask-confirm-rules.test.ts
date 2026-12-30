@@ -57,9 +57,6 @@ describe('a reproduction answer names its attempt', () => {
   });
 });
 
-// ISS-2096 c35 (FB-1808): FB-1807's triage gave the call made, the refusal seen and the code read, and
-// one honest line on what was left unproven; "not tried" anywhere in it refused the whole answer, and
-// the refusal quoted only its first 80 characters
 describe('a reproduction answer is judged by whether it names an attempt, not by a phrase in it', () => {
   const FB1807 =
     "Reproduced on forge-dev, 2026-12-30. (1) Asked for a box with mode ios on the live service (POST boxes): refused 409 BOX_MODE_UNAVAILABLE, 'no box serves ios yet: iOS needs a Mac or a device cloud no runner reports (the owner put iOS out of scope on 2026-11-17)'. Nothing was written. (2) Read the code on dev at 0dbe3c44: the refusal holds for every project and device. Not tried: installing SidPeak's simulator build on a Mac; this run had no Mac to use.\nCause: a left-out capability, not a fault. packages/contracts/src/boxes.ts:BOX_UNSERVED_MODES lists ios, packages/core/src/boxes/rules.ts:modeFault refuses it before any device is read, and packages/runner/crates/runner-box/src/modes.rs:ios always reports it as not served, on a Mac too.";

@@ -61,7 +61,6 @@ const WORDS: Readonly<Record<string, Words>> = {
     act: 'issues.releaseHold.act.releaseQueuedBehind',
     actor: 'release',
   },
-  // ISS-2279: the master holds the next cut (`release-batch/draft-hold-cut.ts`)
   RELEASE_DRAFT_HELD: {
     cause: 'issues.releaseHold.cause.releaseDraftHeld',
     act: 'issues.releaseHold.act.releaseDraftHeld',

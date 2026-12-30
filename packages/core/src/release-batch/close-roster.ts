@@ -43,7 +43,6 @@ export async function closeRoster(
   runId: string,
   actor: TransitionActor,
   fence: RosterFence,
-  /** The kernel move's reason, naming the release (`close-reason.ts`); absent, none is written. */
   reason?: string,
 ): Promise<RosterCloseResult> {
   await recordRoster(runId, claimed);

@@ -88,11 +88,6 @@ interface Proposal {
   supersedesId: string | null;
 }
 
-/**
- * What a proposed feedback triage stores that its accept would refuse, said when it is written
- * (ISS-2096 c35, FB-1808): a `reproduced` answer naming no attempt was stored without a word and
- * refused only at the accept. It is a warning, never a refusal: a reviewer may still revise it.
- */
 function triageWarnings(triage: { answers?: unknown }): SuggestionWarning[] {
   const empty = reproductionRefusal(triage.answers);
   return empty ? [{ ...empty, path: `/payload${empty.path}` }] : [];

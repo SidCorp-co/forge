@@ -1,14 +1,5 @@
-/**
- * ISS-2096 c35 (FB-1808): FB-1807's triage was proposed with a reproduction that said what it tried and
- * named what it left unproven, stored without a word, and refused at its accept as naming no attempt.
- * A proposal whose reproduction the accept would refuse is warned when written, quoting the words the
- * check matched, and an honest limit beside an attempt is accepted. Through the app's own routes,
- * against real Postgres.
- *
- * @direct-test-of packages/core/src/feedback/triage-checklist.ts
- * @direct-test-of packages/core/src/suggestions/propose.ts
- */
-
+// @direct-test-of packages/core/src/feedback/triage-checklist.ts
+// @direct-test-of packages/core/src/suggestions/propose.ts
 import { beforeEach, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
 import type { Doc } from '../helpers/ecosystem-world.js';
@@ -48,8 +39,6 @@ async function fileBug(title: string): Promise<string> {
 const statusOf = async (fb: string) => (await ok(on('GET', `/feedback/${fb}`))).feedback.status;
 
 describe('a proposed triage is warned when its accept would refuse its reproduction', () => {
-  // ISS-2096 c35 (FB-1808): a proposal whose reproduction its accept would refuse was stored without
-  // a word; it is warned when written, and an honest limit beside an attempt is no such answer
   it('warns a proposal whose reproduction names no attempt, quoting the words, and accepts one naming a limit', async () => {
     const fb = await fileBug('Boxes refuse ios');
     const written = await ok(

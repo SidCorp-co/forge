@@ -1,10 +1,3 @@
-/**
- * ISS-2096 c34 (roto, 2026-12-30): REQ-158, held by a decision until 2027-01-06, still opened its act
- * line with "break down now; overdue since 2026-12-29" on its page and in the standings read, against
- * its own record. While a decision holds an agreed requirement, its act leads with that decision and
- * when it lapses and says neither "now" nor "overdue"; once the newest decision has lapsed, the overdue
- * line returns. Through the app's own routes, against real Postgres.
- */
 // @direct-test-of packages/core/src/requirements/standing-held.ts
 // @direct-test-of packages/core/src/requirements/standing.ts
 
@@ -32,7 +25,6 @@ beforeEach(async () => {
   ownerId = (await createTestUser({ verified: true })).id;
   projectId = (await createTestProject(ownerId)).id;
   token = await userToken(ownerId);
-  // a runner is bound, so a wait on the master reads as the master's (FB-77)
   await bindTestRunner(projectId, await createTestDevice(ownerId));
 });
 
@@ -50,10 +42,6 @@ async function ok(r: Promise<Answer>) {
 
 const DAY = 86_400_000;
 
-/**
- * An agreed requirement with no issue, read five days after its agree (a baseline is insert-only, so
- * the clock moves instead), so its breakdown of two working days is overdue.
- */
 async function agreedLongAgo(): Promise<string> {
   const created = await ok(
     onProject('POST', '/requirements', {
@@ -88,7 +76,6 @@ const decide = (key: string, reversedWhen: string) =>
     }),
   );
 
-/** The wait on the requirement's own page and in the project's standings read. */
 async function waitsOf(key: string): Promise<{ page: Wait; standings: Wait }> {
   const page = (
     (await ok(onProject('GET', `/requirements/${key}`))).standing as {
@@ -105,7 +92,6 @@ async function waitsOf(key: string): Promise<{ page: Wait; standings: Wait }> {
 }
 
 const OVERDUE = /\bnow\b|overdue/i;
-// as REQ-158 carried it: a date followed by what to do then, read as a condition
 const REQ158_UNTIL =
   '2027-01-06: if no requirement verdict has been recorded by then, undo the drop of ISS-2334 (issues.undo) and remove c56-c62 from ISS-2276';
 

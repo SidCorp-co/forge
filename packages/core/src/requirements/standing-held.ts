@@ -82,7 +82,6 @@ export function heldTurn(
 
 export { heldByDecision } from '../lib/held-by-decision.js';
 
-/** The longest a condition is quoted in the act line; the rule beside it quotes it whole. */
 const ACT_UNTIL_CHARS = 64;
 
 function clipped(text: string): string {
@@ -92,12 +91,6 @@ function clipped(text: string): string {
   return `${(space > ACT_UNTIL_CHARS / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/u, '')}…`;
 }
 
-/**
- * The act a held wait names (ISS-2096 c34, roto REQ-158): the decision and when it lapses lead, and
- * nothing in it says the act is owed now or overdue. A master's act is said after the hold, a breakdown
- * without its "now" and date; the BA's check keeps its own key, which Needs you opens it by, the hold
- * in place of its date.
- */
 function heldAct(w: RequirementWaitingOn, until: string): Said | null {
   const act = w.says.act;
   if (act.key === 'standing.act.check') {
@@ -111,7 +104,6 @@ function heldAct(w: RequirementWaitingOn, until: string): Said | null {
   return say('standing.act.heldByDecision', { until: clipped(until), act: then });
 }
 
-/** The rule under a hold, without the words that say the act is owed now or overdue. */
 function untimedRule(rule: Said): Said {
   if (rule.key === 'requirements.rule.breakdownDue') return say('requirements.rule.noIssue');
   if (rule.key === 'requirements.rule.check' && rule.vars?.overdue) {
@@ -125,11 +117,7 @@ function untimedRule(rule: Said): Said {
   return rule;
 }
 
-/**
- * The wait a decision holds: its act leads with the decision and when it lapses, its rule names the
- * decision, and it carries no due date while the hold stands. Once the decision lapses the wait is
- * read without it, overdue again where its date passed (`heldByDecision` answers null).
- */
+/** A held wait leads with its decision and lapse, due nothing until it lapses (ISS-2096 c34). */
 export function heldWait(
   w: RequirementWaitingOn,
   held: { why: string; until: string },

@@ -1,18 +1,7 @@
-/**
- * ISS-2279 c56 (FB-1773): a master's hold on its next release cut stops every unattended cut. The
- * hold was written (`draft-hold.ts:writeDraftHold`) and read only for the release page and the
- * master's reminders, so on a project whose production deploys on landing the sweep cut the held
- * draft the moment its trigger was met. Planted against real Postgres: a draft held on a condition,
- * production `on-land`, the trigger met at once. Neither the sweep nor a scheduled tick cuts it, the
- * held issue says it waits on that hold and why, a cut by hand goes through and says a hold stood,
- * and the sweep cuts again once the hold is lifted or its date passes.
- *
- * @direct-test-of packages/core/src/release-batch/draft-hold-cut.ts
- * @direct-test-of packages/core/src/release-batch/create.ts
- * @direct-test-of packages/core/src/release-batch/release-sweep.ts
- * @direct-test-of packages/core/src/schedules/release-batch-run.ts
- */
-
+// @direct-test-of packages/core/src/release-batch/draft-hold-cut.ts
+// @direct-test-of packages/core/src/release-batch/create.ts
+// @direct-test-of packages/core/src/release-batch/release-sweep.ts
+// @direct-test-of packages/core/src/schedules/release-batch-run.ts
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -61,7 +50,6 @@ beforeEach(async () => {
 
 let landings = 0;
 
-/** A recording: an issue landed at a commit of its own and moved to `awaiting_release`. */
 async function recorded(): Promise<string> {
   const id = await fx.insertIssue('awaiting_release', undefined, true, ['it works']);
   landings += 1;
@@ -133,7 +121,6 @@ describe('a held next cut (ISS-2279 c56)', () => {
     });
     expect((await fx.holdOf(held))?.code).toBe('RELEASE_DRAFT_HELD');
 
-    // the clock the cut reads is the server's own, so the lapse is planted on the hold itself
     await db.execute(sql`
       UPDATE release_draft_holds SET until = now() - interval '1 minute'
        WHERE project_id = ${projectId} AND lifted_at IS NULL`);

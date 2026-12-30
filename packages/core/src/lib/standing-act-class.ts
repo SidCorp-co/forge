@@ -74,7 +74,6 @@ const BY_KEY: Readonly<Record<string, StandingActClass>> = {
   'issues.standing.act.landedWaitsJudge': 'judge',
 };
 
-/** A held act (`standing.act.heldByDecision`) keeps the class of the act owed once the hold lapses. */
 const WRAPS: ReadonlySet<string> = new Set([
   ...ACTS_ON_ANOTHER_RECORD,
   'standing.act.heldByDecision',

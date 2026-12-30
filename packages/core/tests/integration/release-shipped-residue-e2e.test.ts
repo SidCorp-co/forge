@@ -295,7 +295,6 @@ describe('adminhub-api 0.9.0: approved, merged, deployed, 12 of 13 closed, one h
     expect(closed.status, JSON.stringify(closed.body)).toBe(201);
     expect(closed.body).toMatchObject({ runId, version, closed: [held], failed: [] });
     expect(await statusOf(held)).toBe('closed');
-    // the later close names the release in a short reason, never empty and never the account (ISS-2276 c64)
     const [close] = await rows<{ reason: string | null }>(sql`
       SELECT reason FROM kernel_transitions
        WHERE entity = 'issue' AND entity_id = ${held} AND to_status = 'closed'`);
