@@ -5797,6 +5797,13 @@
       "when": 1863907200000,
       "tag": "0933_the_judging_guide_reads_requirement_verdicts_back_from_its_standing",
       "breakpoints": true
+    },
+    {
+      "idx": 923,
+      "version": "7",
+      "when": 1864166400000,
+      "tag": "0936_an_android_box_sets_a_real_keyboard_a_viewport_and_a_store_build_and_the_boxes_guide_teaches_it",
+      "breakpoints": true
     }
   ]
 }

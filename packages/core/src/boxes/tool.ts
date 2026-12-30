@@ -47,13 +47,13 @@ const inputSchema = z.strictObject({
   viewport: z
     .strictObject({ width: z.number().int(), height: z.number().int() })
     .optional()
-    .describe('open: a browser box’s size, e.g. 390×844'),
+    .describe('open: a browser box’s size, e.g. 390×844, or an android box’s in dp, e.g. 360×720'),
   url: z.string().optional().describe('open: where a browser box starts'),
   app: z
     .string()
     .optional()
     .describe(
-      'open: an ios box’s simulator build to install and launch: a path on its device or an https URL of a .app, .zip or .tar.gz',
+      'open: the build to install and launch: a path on the box’s device or an https URL of an ios box’s .app, .zip or .tar.gz, or an android box’s .apk',
     ),
   record: z
     .boolean()
@@ -88,7 +88,7 @@ export const BOX_CARDS = {
       },
     ],
     practice: [
-      'Name the mode (browser, android, desktop, ios), the issue and the criterion; a browser box takes a viewport such as 390×844 and a url, an ios box on a Mac the `app` it installs (its simulator build). A mode the device lacks is refused BOX_MODE_UNAVAILABLE naming what it lacks.',
+      'Name the mode (browser, android, desktop, ios), the issue and the criterion. A browser box takes a viewport (390×844) and a url; an android box a viewport in dp (360×720) and its store .apk as `app`; an ios box its simulator build as `app`. A mode the device lacks is refused BOX_MODE_UNAVAILABLE.',
       'Nothing records unless asked: leave `record` off and mark a span for each criterion you show, which records its own clip; `record: true` only when the whole session is evidence.',
       'It reads opening until its screen answers: read it until agent. One failed BOX_DEVICE_GONE names the box its request goes on as. Close the box once the criterion is shown.',
     ],
@@ -133,7 +133,7 @@ export const BOX_CARDS = {
     practice: [
       'The answer carries `personActed` after a hand-back: read that feed before your next write.',
       'A slow command answers `pending`; read it later in GET /api/boxes/:id/acts. No act is refused for the box’s tier: an undeclared box is development, and such a write is kept with a `warning`.',
-      'After each change, screenshot and look: layout, copy, the empty, error and loading states, and phone width (`set viewport 390 844`).',
+      'After each change, screenshot and look: layout, copy, the empty, error and loading states, and phone width (`set viewport 390 844`). On android, `set keyboard gboard` and `set viewport 360 720` (dp), then `phone shot --keyboard`, which fails on a hidden keyboard.',
     ],
     example: { boxId: '<box id>', command: ['click', '@e22'], runId: '<your run>' },
     restExample: { command: ['click', '@e22'], runId: '<your run>' },

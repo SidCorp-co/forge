@@ -366,7 +366,7 @@
             "type": "string"
           },
           "app": {
-            "description": "open: an ios box’s simulator build to install and launch: a path on its device or an https URL of a .app, .zip or .tar.gz",
+            "description": "open: the build to install and launch: a path on the box’s device or an https URL of an ios box’s .app, .zip or .tar.gz, or an android box’s .apk",
             "type": "string"
           },
           "as": {
@@ -447,7 +447,7 @@
           },
           "viewport": {
             "additionalProperties": false,
-            "description": "open: a browser box’s size, e.g. 390×844",
+            "description": "open: a browser box’s size, e.g. 390×844, or an android box’s in dp, e.g. 360×720",
             "properties": {
               "height": {
                 "maximum": 9007199254740991,
@@ -5774,5 +5774,5 @@
       }
     }
   ],
-  "version": "17.15.0"
+  "version": "17.15.1"
 }

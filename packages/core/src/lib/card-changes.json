@@ -1245,9 +1245,9 @@
     "by": "ISS-1251"
   },
   "box.act": {
-    "hash": "94f9a914d8a261f7",
-    "on": "2026-12-28",
-    "by": "ISS-2340"
+    "hash": "30ce14a26fff814c",
+    "on": "2026-12-30",
+    "by": "ISS-2284"
   },
   "box.attach": {
     "hash": "bebc4e6d10793522",
@@ -1260,9 +1260,9 @@
     "by": "ISS-2340"
   },
   "box.open": {
-    "hash": "cf8862ac670d3de3",
+    "hash": "abc664539c537a5d",
     "on": "2026-12-30",
-    "by": "ISS-2378"
+    "by": "ISS-2284"
   },
   "box.read": {
     "hash": "3683c65bab6be935",

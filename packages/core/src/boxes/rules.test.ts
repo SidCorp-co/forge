@@ -42,6 +42,28 @@ describe('a box mode', () => {
     expect(appFault('browser', undefined)).toBeNull();
   });
 
+  // ISS-2284 c105: an android box installs the store build's .apk; an .aab no device installs is refused by name
+  it('takes an .apk on an android box and refuses an .aab naming the universal .apk to ask for', () => {
+    expect(appFault('android', 'https://expo.dev/artifacts/eas/owner.apk')).toBeNull();
+    expect(appFault('android', '/home/qa/builds/orvio-owner.apk?sig=1')).toBeNull();
+    expect(appFault('android', 'https://expo.dev/artifacts/eas/owner.aab')).toMatchObject({
+      code: 'BOX_APP_INVALID',
+      detail: expect.stringContaining('is an .aab, the bundle a store takes, which no device installs'),
+    });
+    expect(appFault('android', '/home/qa/owner.zip')?.detail).toBe(
+      "an android box installs an .apk, and /home/qa/owner.zip is none: hand it the store build's .apk",
+    );
+    expect(appFault('desktop', '/home/qa/owner.apk')?.code).toBe('BOX_APP_INVALID');
+  });
+
+  // ISS-2284 c106 c107: the phone read answers while a person holds the box; setting keyboard or viewport is a write
+  it('reads `phone` on an android box and writes `set keyboard` and `set viewport`', () => {
+    expect(actKindOf('android', ['phone', 'shot', '--keyboard'])).toBe('read');
+    expect(actKindOf('android', ['set', 'keyboard', 'gboard'])).toBe('write');
+    expect(actKindOf('android', ['set', 'viewport', '360', '720'])).toBe('write');
+    expect(actKindOf('browser', ['phone'])).toBe('write');
+  });
+
   it('reads an app only as an absolute path on the device or an https URL', () => {
     const app = (v: string) => openBoxRequestSchema.safeParse({ mode: 'ios', app: v }).success;
     expect(app('https://expo.dev/artifacts/eas/abc.tar.gz')).toBe(true);

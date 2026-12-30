@@ -1,0 +1,1 @@
+**An Android box judges a phone flow as a person uses it.** It takes a 360×720 dp viewport and the store build's .apk, opens it, switches to a real keyboard, and its keyboard screenshot fails when the keyboard is hidden.

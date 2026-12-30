@@ -30,10 +30,15 @@ export function modeFault(mode: string): BoxFault | null {
 
 export function appFault(mode: BoxMode, app: string | undefined): BoxFault | null {
   if (app === undefined || mode === 'ios') return null;
-  return {
-    code: 'BOX_APP_INVALID',
-    detail: `a ${mode} box installs no app: \`app\` hands an ios box its iPhone simulator build. Open the ${mode} box without it`,
-  };
+  const bare = app.split(/[?#]/)[0]?.toLowerCase() ?? '';
+  if (mode === 'android' && bare.endsWith('.apk')) return null;
+  const detail =
+    mode !== 'android'
+      ? `a ${mode} box installs no app: \`app\` hands an ios box its iPhone simulator build, or an android box its .apk. Open the ${mode} box without it`
+      : bare.endsWith('.aab')
+        ? `${app} is an .aab, the bundle a store takes, which no device installs: hand the android box a universal .apk (\`bundletool build-apks --mode=universal\`, or an EAS build whose profile sets "android": { "buildType": "apk" })`
+        : `an android box installs an .apk, and ${app} is none: hand it the store build's .apk`;
+  return { code: 'BOX_APP_INVALID', detail };
 }
 
 /** Whether the device's last report serves `mode`, and if not, what it lacks and the fix. */

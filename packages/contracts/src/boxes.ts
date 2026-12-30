@@ -414,7 +414,7 @@ export interface BoxSpanRecord {
  */
 export const BOX_READ_VERBS = {
 	browser: ["snapshot", "get", "is", "screenshot", "wait", "console", "errors"],
-	android: ["snapshot", "get", "is", "screenshot", "wait", "logs"],
+	android: ["snapshot", "get", "is", "screenshot", "wait", "logs", "phone"],
 	desktop: ["snapshot", "get", "is", "screenshot", "wait"],
 	ios: ["snapshot", "get", "is", "screenshot", "wait", "logs"],
 } as const satisfies Record<BoxMode, readonly string[]>;
@@ -446,7 +446,7 @@ const viewportSchema = z.strictObject({
  * Open a box. `record` asks for the session's recording from the start; without it nothing records
  * until a span or a person starts it. `mode` is any string so that a mode this Forge does not know is
  * refused `BOX_MODE_UNAVAILABLE` by name rather than as a malformed body. `app` is an ios box's
- * simulator build (ISS-2378), any other mode refused `BOX_APP_INVALID`. `runId` is the agent's run, which
+ * simulator build (ISS-2378) or an android box's .apk (ISS-2284), any other mode refused `BOX_APP_INVALID`. `runId` is the agent's run, which
  * holds it; a person's open (`asPerson`) holds it as that person from the start ("Open a box to test
  * by hand"). `deviceId` pins a device; absent, the run's device, else the project's device with the
  * most headroom that serves the mode.
@@ -465,7 +465,7 @@ export const openBoxRequestSchema = z.strictObject({
 		.max(BOX_LIMITS.url)
 		.regex(
 			/^(https:\/\/|\/)\S+$/,
-			"an absolute path on the box's device or an https:// URL, of a .app, its .zip or a .tar.gz",
+			"an absolute path on the box's device or an https:// URL, of an ios box's .app, its .zip or a .tar.gz, or an android box's .apk",
 		)
 		.optional(),
 	asPerson: z.boolean().optional(),
