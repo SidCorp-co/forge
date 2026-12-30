@@ -241,6 +241,7 @@ describe('a note is a reason, not a value (criterion 2)', () => {
       'khởi động lại sau khi đổi mật khẩu', // i18n-allow: a Vietnamese reason is the case
       'das Passwort wurde rotiert, bitte neu starten',
       'approved for REQ-126 on 2026-12-18',
+      'the crm_app role lost its grants on 28/12', // ISS-2377: a role name and a short date are words
       '重启之后再检查',
     ]) {
       expect(proseFault(note, '/note'), note).toBeNull();

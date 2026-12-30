@@ -716,6 +716,8 @@ export const SERVER_ACCESS_LIMITS = {
 	sshPublicKey: 1200,
 	sshPrincipal: 32,
 	certificate: 6000,
+	/** A root_session's reason: prose of two words at least, up to this many characters (the note cap of every server reason). */
+	reason: SERVER_COMMAND_LIMITS.note,
 } as const;
 
 export const SERVER_ACCESS_STATES = [
@@ -741,7 +743,7 @@ export const serverAccessRequestSchema = z.strictObject({
 	standingDays: z.number().int().min(1).max(30).optional(),
 });
 export type ServerAccessRequest = z.infer<typeof serverAccessRequestSchema>;
-export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days (not taken for ssh_cert, whose scope is { publicKey: one OpenSSH public key line, principal: the login on the machine } and which lasts ${SERVER_ACCESS_LIMITS.sshCertMinutes} minutes, renewed for standingDays: 1 to 30 when given) | root_session { reason: why host root is needed } (waits for approval, ends within ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes) }`;
+export const SERVER_ACCESS_REQUEST_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), kind: ${SERVER_ACCESS_KINDS.join(" | ")}, scope: db_readonly { database: one database's name } | app_token { apps: 1 to ${SERVER_ACCESS_LIMITS.apps} application names, operations?: ${SERVER_APP_OPERATIONS.join(" and/or ")} }, expiresAt: an ISO time within ${SERVER_ACCESS_LIMITS.maxDays} days (not taken for ssh_cert, whose scope is { publicKey: one OpenSSH public key line, principal: the login on the machine } and which lasts ${SERVER_ACCESS_LIMITS.sshCertMinutes} minutes, renewed for standingDays: 1 to 30 when given) | root_session { reason: why host root is needed, prose of two words at least and up to ${SERVER_ACCESS_LIMITS.reason} characters, where an issue key, a date (2026-12-28 or 28/12), a version, a short number and a lower-case name (crm_app) are taken and a token, a URL or a credential is refused } (waits for approval, ends within ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes, opened with POST /api/projects/<id>/servers/sessions { grantId }; an agent is refused one on a host machine, where core runs no session line, and orders POST /api/projects/<id>/servers/commands instead) }`;
 
 /** What the infra agent reports after minting: an opaque handle and where the grantee reads it, never the credential. */
 export const SERVER_ACCESS_HANDLE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;
@@ -797,6 +799,8 @@ export type ServerAccessGrantView = {
 	createdAt: string;
 	/** A standing ssh_cert: the day it stops being renewed, and the chain its renewals share. */
 	standing: { until: string; chainId: string } | null;
+	/** How the grantee uses it where that is no credential: a root_session names the doors that open its session and what that machine's session runs. Null for every other kind. */
+	use: string | null;
 };
 export type ServerAccessGrantListResponse = { grants: ServerAccessGrantView[] };
 export type ServerAccessGrantResponse = { grant: ServerAccessGrantView };

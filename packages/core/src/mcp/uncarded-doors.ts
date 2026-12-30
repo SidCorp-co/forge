@@ -318,7 +318,6 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
   debt: [
     'POST /api/devices/me/run-sessions/:sessionId/still-working',
     'POST /api/projects/:id/servers',
-    'POST /api/projects/:id/servers/access-grants',
     'DELETE /api/projects/:id/servers/access-grants/:grant',
     'POST /api/projects/:id/servers/access-grants/:grant/approve',
     'POST /api/projects/:id/servers/access-grants/:grant/claim',

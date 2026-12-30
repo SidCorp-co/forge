@@ -1,7 +1,10 @@
 // What a reason is made of: words, a few labels, and a length cap (ISS-1889). Its own file so the
 // order door and the report withholder both read it without importing each other.
 
-export const NOTE_MAX = 200;
+import { SERVER_COMMAND_LIMITS } from '@forge/contracts/servers';
+
+/** One cap for every server reason, a command's note and a root_session's reason alike (ISS-2377). */
+export const NOTE_MAX = SERVER_COMMAND_LIMITS.note;
 
 const PROSE_WORD = /^[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*$/u;
 const IDEOGRAPH = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;

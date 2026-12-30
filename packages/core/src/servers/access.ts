@@ -23,7 +23,16 @@ import { env } from '../lib/env.js';
 import type { Refusal } from '../lib/refusal.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
 import { listProjectHeads } from '../projects/index.js';
-import { ledger, type Outcome, one, rowOf, signedOf, stateOf, viewsOf } from './access-rows.js';
+import {
+  ledger,
+  machineKinds,
+  type Outcome,
+  one,
+  rowOf,
+  signedOf,
+  stateOf,
+  viewsOf,
+} from './access-rows.js';
 import {
   accessExpiryRefusal,
   accessKindRefusal,
@@ -34,11 +43,13 @@ import {
   accessSelfApprovalRefusal,
   accessSignatureRefusal,
   accessUnknownRefusal,
+  agentRootRefusal,
   appsOwnershipRefusal,
   certExpiryRefusal,
   expiryRequiredRefusal,
   reportCertificateRefusal,
   rootExpiryRefusal,
+  rootNotClaimedRefusal,
   scopeFault,
   shellNotHeldRefusal,
   standingKindRefusal,
@@ -162,7 +173,11 @@ export async function requestAccess(
   const found = await resolveServer(projectId, request.server, request.service);
   if (!found.ok) return found;
   const { server } = found;
-  const unsupported = accessKindRefusal(server.name, server.kind, request.kind);
+  const unsupported =
+    accessKindRefusal(server.name, server.kind, request.kind) ??
+    (request.kind === 'root_session' && actor.agency === 'agent'
+      ? agentRootRefusal(server.name, server.kind, server.environment)
+      : null);
   if (unsupported) return { ok: false, refusals: [unsupported] };
   const scoped = scopeFault(request.kind, request.scope);
   if ('refusal' in scoped) return { ok: false, refusals: [scoped.refusal] };
@@ -293,6 +308,10 @@ export async function claimAccess(
 ): Promise<ServerOutcome<ServerAccessClaimResponse>> {
   const row = await rowOf(projectId, id);
   if (!row) return { ok: false, refusals: [accessUnknownRefusal(id)] };
+  if (row.kind === 'root_session') {
+    const kind = (await machineKinds([row.serverId])).get(row.serverId ?? '') ?? null;
+    return { ok: false, refusals: [rootNotClaimedRefusal(id, stateOf(row, now), kind)] };
+  }
   if (row.state !== 'approved' || stateOf(row, now) !== 'approved') {
     return { ok: false, refusals: [accessNotReadyRefusal(id, stateOf(row, now))] };
   }

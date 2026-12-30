@@ -6,12 +6,59 @@ import {
   SERVER_ACCESS_KIND_SERVERS,
   SERVER_ACCESS_LIMITS,
   SERVER_APP_OPERATIONS,
+  SERVER_SESSION_LINE_KIND_OF,
   type ServerAccessKind,
+  type ServerEnvironment,
   type ServerKind,
+  serverActionsOf,
 } from '@forge/contracts/servers';
 import type { Refusal } from '../lib/refusal.js';
 import { keyShown as keyStep } from './order-shapes.js';
 import { textSecretFault } from './rules.js';
+
+const SESSIONS_DOOR = 'POST /api/projects/<id>/servers/sessions { grantId }';
+const LINES_DOOR = 'POST /api/projects/<id>/servers/session-lines { sessionId, line }';
+const COMMANDS_DOOR = 'POST /api/projects/<id>/servers/commands';
+
+/** What a root_session's reason is, stated once for the request's shape, its refusal and its card. */
+export const ROOT_REASON_RULE = `a root_session names why host root is needed in prose, two words at least and up to ${SERVER_ACCESS_LIMITS.reason} characters, so the approver decides on it and the history keeps it`;
+
+/**
+ * How a root_session is used, by the kind of machine it is on (ISS-2377): it mints no credential, so
+ * its handle, handoffPath and certificate stay null and it is never claimed; its grantee opens the
+ * recorded session and orders lines in it, and the machine's kind says what a line may do there.
+ */
+export function rootSessionUse(serverKind: ServerKind | null): string {
+  const none =
+    'A root session mints no credential (handle, handoffPath and certificate stay null) and is never claimed.';
+  const line = serverKind ? SERVER_SESSION_LINE_KIND_OF[serverKind] : null;
+  if (!line) {
+    return `${none} Once approved it is active: ${SESSIONS_DOOR} opens the recorded session, and on a ${serverKind ?? 'no longer declared'} machine core runs no session line, so the session records what a person types over their own ssh certificate; an agent orders its work with ${COMMANDS_DOOR}.`;
+  }
+  const writes =
+    line === 'kubectl'
+      ? `a kubectl line that writes is refused (order the write with ${COMMANDS_DOOR})`
+      : 'an exec line that writes becomes an exec command waiting for its own approval';
+  return `${none} Once approved it is active: ${SESSIONS_DOOR} opens the recorded session, then ${LINES_DOOR} orders each ${line} line in it; on this ${serverKind} machine a read-only line runs at once and ${writes}.`;
+}
+
+/**
+ * An agent's root_session on a machine whose session runs no line would be approved and opened and then
+ * run nothing (ISS-2377), so it is refused before anyone approves it, naming the door that does the job.
+ */
+export function agentRootRefusal(
+  serverName: string,
+  serverKind: ServerKind,
+  environment: ServerEnvironment,
+): Refusal | null {
+  if (SERVER_SESSION_LINE_KIND_OF[serverKind]) return null;
+  const acts = serverActionsOf(serverKind, environment).map((a) => a.action);
+  return {
+    code: 'SERVER_ACCESS_KIND_UNSUPPORTED',
+    path: '/kind',
+    detail: `server ${serverName} is a ${serverKind} machine, where core runs no session line: an agent's root_session there would be approved and opened and then run nothing, so it is refused before anyone approves it. Order the work with ${COMMANDS_DOOR} (${acts.join(', ')} on this machine), naming any secret as secret://<name>`,
+  };
+}
 
 const DATABASE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 /** One OpenSSH public key line: its type, the base64 key, and an optional comment (dropped). */
@@ -118,16 +165,10 @@ function rootScope(
     };
   }
   const reason = typeof scope.reason === 'string' ? scope.reason.trim() : '';
-  if (reason.length < 5 || reason.length > 300) {
-    return {
-      refusal: denied(
-        '/scope/reason',
-        'a root_session names why host root is needed (5 to 300 characters), so the approver decides on it and the history keeps it',
-      ),
-    };
-  }
+  if (reason === '') return { refusal: denied('/scope/reason', ROOT_REASON_RULE) };
+  // one rule for the reason: the prose check holds the length and the words, under this door's code
   const leak = textSecretFault(reason, '/scope/reason');
-  if (leak) return { refusal: leak };
+  if (leak) return { refusal: denied('/scope/reason', `${ROOT_REASON_RULE}; ${leak.detail}`) };
   return { scope: { reason } };
 }
 
@@ -341,6 +382,14 @@ export const accessNotReadyRefusal = (id: string, state: string) =>
     'SERVER_ACCESS_NOT_READY',
     '/grant',
     `access grant ${id} is ${state}; only an approved, unrevoked, unexpired grant is claimed to mint its credential, once`,
+  );
+
+/** A claim of a root_session: there is nothing to mint, so the refusal says how the grant is used instead. */
+export const rootNotClaimedRefusal = (id: string, state: string, serverKind: ServerKind | null) =>
+  at(
+    'SERVER_ACCESS_NOT_READY',
+    '/grant',
+    `access grant ${id} is a root_session (${state}); a claim mints a credential and a root session has none to mint. ${rootSessionUse(serverKind)}`,
   );
 
 export const accessNotIssuingRefusal = (id: string, state: string) =>

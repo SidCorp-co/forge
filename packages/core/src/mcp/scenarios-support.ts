@@ -231,6 +231,16 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/the vault holds the secret/i],
   },
   {
+    name: 'an agent claimed its approved root session and found no way in',
+    card: 'POST /api/projects/:id/servers/access-grants',
+    source:
+      'FB-1797 and FB-1796, epod ISS-521 2026-12-30: a root_session approved for an agent stood active with no handle, its claim refused SERVER_ACCESS_NOT_READY; four tries to word the reason (ISS-2377)',
+    situation: 'an agent needs root on a service of its project to check a database role',
+    bad: 'it claimed the approved grant, read the empty handle as a fault and was told a root session is for people only',
+    good: 'open the session with the sessions door under the grant and order a read-only line with session-lines; on a host machine order the work with the commands door',
+    teaches: [/servers\/sessions \{ grantId \}/, /session-lines/, /never claimed/i, /crm_app/],
+  },
+  {
     name: 'a master asked for a shell to read a site’s status',
     card: 'POST /api/projects/:id/servers/data-reads',
     source:

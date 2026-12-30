@@ -2,6 +2,7 @@
 // holder of servers.approve and ends within the hour; a machine that is not the project's, or a project
 // with no machine, is refused by core by name and the refusal is shown as it came.
 
+import { SERVER_ACCESS_LIMITS } from "@forge/contracts/servers";
 import { useState } from "react";
 import { Banner, Button, Field, Input, PageTitle, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
@@ -34,7 +35,7 @@ export function RootRequestScreen({ projectId, slug, server }: { projectId: stri
           <Input value={service} maxLength={64} onChange={(e) => setService(e.target.value)} disabled={sent} />
         </Field>
         <Field label={t("servers.root.reason")} required>
-          <Textarea rows={3} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} disabled={sent} />
+          <Textarea rows={3} value={reason} maxLength={SERVER_ACCESS_LIMITS.reason} onChange={(e) => setReason(e.target.value)} disabled={sent} />
         </Field>
         {ask.isError ? <Banner tone="danger">{formatApiError(ask.error)}</Banner> : null}
         {sent ? <Banner tone="success">{t("servers.root.sent")}</Banner> : null}

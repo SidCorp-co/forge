@@ -1,11 +1,16 @@
 // What the access grant files share: the row, its view, the history line a grant leaves, and the
 // finders (ISS-1847, REQ-126 BC-27, BC-28).
 
-import type { ServerAccessGrantView, ServerAccessState } from '@forge/contracts/servers';
+import type {
+  ServerAccessGrantView,
+  ServerAccessState,
+  ServerKind,
+} from '@forge/contracts/servers';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
-import { serverAccessGrants, serverCommands } from '../db/schema-servers.js';
+import { serverAccessGrants, serverCommands, servers } from '../db/schema-servers.js';
+import { rootSessionUse } from './access-rules.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { withheldText } from './report-shapes.js';
 import type { ServerOutcome } from './service.js';
@@ -25,6 +30,9 @@ export async function viewsOf(rows: Row[], now: Date): Promise<ServerAccessGrant
           .from(users)
           .where(inArray(users.id, ids as string[]));
   const names = new Map(named.map((u) => [u.id, u.name ?? u.email ?? u.id]));
+  const kinds = await machineKinds(
+    rows.filter((r) => r.kind === 'root_session').map((r) => r.serverId),
+  );
   return rows.map((r) => ({
     id: r.id,
     projectId: r.projectId,
@@ -60,7 +68,19 @@ export async function viewsOf(rows: Row[], now: Date): Promise<ServerAccessGrant
       r.standingUntil && r.standingId
         ? { until: r.standingUntil.toISOString(), chainId: r.standingId }
         : null,
+    use: r.kind === 'root_session' ? rootSessionUse(kinds.get(r.serverId ?? '') ?? null) : null,
   }));
+}
+
+/** The kind of each machine named, read once for a page of grants; a machine no longer declared is absent. */
+export async function machineKinds(ids: (string | null)[]): Promise<Map<string, ServerKind>> {
+  const wanted = [...new Set(ids.filter((x): x is string => x !== null))];
+  if (wanted.length === 0) return new Map();
+  const found = await db
+    .select({ id: servers.id, kind: servers.kind })
+    .from(servers)
+    .where(inArray(servers.id, wanted));
+  return new Map(found.map((m) => [m.id, m.kind]));
 }
 
 /** Where a grant stands: a revoke ends it at once and an expiry as the clock passes it. */

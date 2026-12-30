@@ -694,6 +694,11 @@
     "on": "2026-12-24",
     "by": "ISS-2147"
   },
+  "POST /api/projects/:id/servers/access-grants": {
+    "hash": "85bd01455c6c542d",
+    "on": "2026-12-30",
+    "by": "ISS-2377"
+  },
   "POST /api/projects/:id/servers/broker/:app/deploy": {
     "hash": "1a86e4fda1914979",
     "on": "2026-12-22",

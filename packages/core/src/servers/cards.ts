@@ -3,6 +3,7 @@
 // into the door catalog by `mcp/rest-cards.ts`.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
+import { SERVER_ACCESS_LIMITS } from '@forge/contracts/servers';
 
 export const SERVERS_REST_CARDS = {
   'POST /api/projects/:id/servers/resolve': {
@@ -63,6 +64,44 @@ export const SERVERS_REST_CARDS = {
     scenarios: ['a master put a credential in a server order’s params'],
     family: 'setup',
     audience: ['master'],
+  },
+  'POST /api/projects/:id/servers/access-grants': {
+    purpose:
+      'Asks for scoped access on one of the project’s machines: a read-only database account, an app token, an ssh certificate, or an hour of host root.',
+    situations: [
+      {
+        when: 'an agent needs a look inside a docker, coolify or k8s service that no declared read or data read answers',
+        do: 'ask for kind root_session with scope { reason }; once approved it is active, mints no credential and is never claimed: POST projects/<id>/servers/sessions { grantId } opens it and POST projects/<id>/servers/session-lines orders each line, a read-only line running at once',
+      },
+      {
+        when: 'an agent has work on a host machine',
+        do: 'order it with POST projects/<id>/servers/commands; an agent’s root_session on a host is refused SERVER_ACCESS_KIND_UNSUPPORTED, since core runs no session line there',
+      },
+      {
+        when: 'an agent deploys or reads the logs of its own coolify app',
+        do: 'ask for kind app_token with scope { apps: [<service name>] } and expiresAt, then call the broker doors under it',
+      },
+      {
+        when: 'a person needs a shell or a database login of their own',
+        do: 'a person asks for ssh_cert (servers.shell, no approval) or db_readonly { database }, each read on the host; host root for a person is a root_session too',
+      },
+    ],
+    practice: [
+      `A root_session reason is prose of two words at least, up to ${SERVER_ACCESS_LIMITS.reason} characters: an issue key, a date (28/12), a version and a name like crm_app are taken; a token, URL or credential is refused SERVER_ACCESS_SCOPE_DENIED.`,
+      `Every kind but ssh_cert waits for a holder of servers.approve who did not ask; root_session and ssh_cert last at most ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes, the others name expiresAt within ${SERVER_ACCESS_LIMITS.maxDays} days.`,
+      'The answer’s grant.use says how a root_session is used on that machine; a writing exec line waits for its own approval and a writing kubectl line is refused.',
+    ],
+    example: {
+      server: 'rke2',
+      service: 'adminhub-api',
+      kind: 'root_session',
+      scope: { reason: 'check the crm_app role grants changed on 28/12' },
+    },
+    redFlag:
+      'Claiming an approved root_session, or waiting for its handle: a root session has no credential, and its session door is how it is used.',
+    scenarios: ['an agent claimed its approved root session and found no way in'],
+    family: 'setup',
+    audience: ['master', 'run'],
   },
   'POST /api/projects/:id/servers/data-reads': {
     purpose:

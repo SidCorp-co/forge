@@ -330,11 +330,16 @@ function unsetFault(at: string, where: string, value: unknown): Refusal | null {
 // ---- Prose: a reason, not a value --------------------------------------------------------------
 
 const VERSION = /^v?\d{1,4}(?:\.\d{1,4}){1,3}$/;
+// a day and month written the short way (28/12, 28/12/2026), and a lower-case name of letters joined by
+// underscores (a role or table such as crm_app): words a reason names, never a value (ISS-2377)
+const SHORT_DATE = /^\d{1,2}\/\d{1,2}(?:\/(?:\d{2}|\d{4}))?$/;
+const SNAKE_NAME = /^[a-z]+(?:_[a-z]+){1,3}$/;
 
 function isNoteWord(raw: string): boolean {
   if (isProseWord(raw)) return true;
   const w = raw.replace(/^[("'“‘`]+/, '').replace(/[.,;:!?)"'”’`]+$/, '');
-  if (VERSION.test(w)) return true;
+  if (VERSION.test(w) || SHORT_DATE.test(w)) return true;
+  if (SNAKE_NAME.test(w) && w.length <= 32) return true;
   if (/^[\p{L}\p{M}-]+(?::[\p{L}\p{M}-]+)+$/u.test(w)) {
     return w.split(':').every((part) => isProseWord(part));
   }
@@ -376,7 +381,7 @@ export function proseFault(text: string | undefined, where: string, minWords = 2
         : `the token ${shownToken(offending)} reads as a value`;
     return refuse(
       where,
-      `${field} write a reason, not a value: ${named}. A note is prose of at least ${minWords === 1 ? 'one word' : 'two words'} (letters, with an issue key, a date, a version number, a short number, or a command like migrate:status), up to ${NOTE_MAX} characters. A token with digits mixed into letters, symbols, a URL, an assignment or a single bare word reads as a value, so it is refused; keep any credential on the machine and name it by secret://<name>`,
+      `${field} write a reason, not a value: ${named}. A note is prose of at least ${minWords === 1 ? 'one word' : 'two words'} (letters, with an issue key, a date like 2026-12-28 or 28/12, a version number, a short number, a lower-case name like crm_app, or a command like migrate:status), up to ${NOTE_MAX} characters. A token with digits mixed into letters, symbols, a URL, an assignment or a single bare word reads as a value, so it is refused; keep any credential on the machine and name it by secret://<name>`,
     );
   }
   return null;
