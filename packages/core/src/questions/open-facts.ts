@@ -14,7 +14,6 @@ export interface QuestionAsked {
   thread: string;
   messageId: string;
   replied: boolean;
-  /** The asked person's line after the ask, by its chat message id (ISS-2288 c138). */
   reply?: AskedReply;
 }
 

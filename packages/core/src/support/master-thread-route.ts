@@ -1,5 +1,3 @@
-// The route of the master's thread read (`master-thread-read.ts`): the newest posts, those before a time, or from a message on.
-
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';

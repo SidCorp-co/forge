@@ -68,7 +68,6 @@ export function rulingRefusalForMaster(
   );
 }
 
-/** The master's own picture read, led with where a master calls the session's picture door (ISS-2288 c140). */
 export async function imageRefusalForMaster(
   err: unknown,
   projectId: string,

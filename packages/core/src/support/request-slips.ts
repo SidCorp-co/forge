@@ -33,7 +33,6 @@ export interface RequestSlipRow {
   rid: string;
   thread: string;
   messageId: string | null;
-  /** Who wrote it, as the chat server named them, and its words (ISS-2288 c120). */
   author: string | null;
   text: string;
   createdAt: Date;

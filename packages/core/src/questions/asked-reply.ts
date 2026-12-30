@@ -1,6 +1,4 @@
-// ISS-2288 c138 (FB-1752): a question put to a person reads as replied only where that person wrote in its
-// thread after the ask, and the brief names that message. The person is read from the ask the post made
-// (its tree ask) or the names the post's words mention; with neither, any member's later line counts.
+// ISS-2288 c138: the asked person is read from the post's tree ask or its mentions; with neither, any member's line counts.
 
 import { and, asc, eq, gt, inArray, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -11,7 +9,6 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 const MASTER_POST = 'master_post';
 
 export interface AskedReply {
-  /** The chat message id of the asked person's first line after the ask. */
   message: string;
   by: string | null;
 }
@@ -42,7 +39,6 @@ async function askedPersonOf(messageId: string): Promise<{ keys: string[]; label
   };
 }
 
-/** The asked person's first line in the ask's thread after it, or null where they wrote none. */
 export async function askedReplyOf(ask: {
   rid: string;
   thread: string;
