@@ -1,1 +1,0 @@
-**Dropping a requirement's only issue is refused.** The refusal names each agreed requirement it would strand and the ways on: link another issue, record a decision at the requirement, or judge its BCs there.
