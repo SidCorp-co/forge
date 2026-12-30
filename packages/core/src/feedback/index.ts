@@ -15,6 +15,7 @@ export type { ConfirmWaitRequest } from './confirm-wait-facts.js';
 export { confirmWaitMetsOf, confirmWaitsOf } from './confirm-wait-read.js';
 export { fileContractChangeIn } from './contract-change.js';
 export { provideFeedbackDependents } from './dependents.js';
+export { proposedDiagnosisRefusal } from './diagnosis-rule.js';
 export { feedbackEgress, type ReadDoor } from './egress.js';
 export {
   embedFeedback,

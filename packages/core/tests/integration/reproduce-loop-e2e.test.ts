@@ -1,3 +1,5 @@
+// @direct-test-of packages/core/src/feedback/diagnosis-rule.ts
+// @direct-test-of packages/core/src/suggestions/propose.ts
 /**
  * REQ-41 r1 BC-19, BC-20: the assistant reads
  * what a reproduce recorded as its timeline only and proposes a cause and a fix that the item's own
@@ -16,6 +18,7 @@ import {
   type Doc,
   ok,
   type Reply,
+  refusal,
   requester,
   startQueue,
   testEnv,
@@ -263,6 +266,54 @@ describe('the assistant reads the recording and proposes a cause and a fix (BC-1
     ).rejects.toMatchObject({
       refusals: [expect.objectContaining({ code: 'FEEDBACK_DIAGNOSIS_INVALID' })],
     });
+  });
+
+  // FB-1827: a steward sent an attachment's id with route new_requirement, and the proposal was stored
+  it('refuses at the proposal, new or revised, a diagnosis its accept would refuse', async () => {
+    const fb = await createTestFeedback(projectId, people.ann, 54);
+    const propose = (payload: Doc) =>
+      say('owner', 'POST', at('/suggestions'), {
+        kind: 'feedback_triage',
+        feedback: fb,
+        baseRevision: null,
+        payload,
+      });
+    const notARecording = crypto.randomUUID();
+    const cause = { cause: 'x', fix: 'y' };
+    const offRoute = await propose({
+      route: 'new_requirement',
+      title: 'Orders keep their currency',
+      answers: TRIAGE_ANSWERS,
+      diagnosis: { recording: notARecording, ...cause },
+    });
+    expect(refusal(offRoute)).toEqual(['FEEDBACK_DIAGNOSIS_INVALID /payload/diagnosis']);
+    const noRecording = await propose({
+      route: 'issue',
+      answers: TRIAGE_ANSWERS,
+      diagnosis: { recording: notARecording, ...cause },
+    });
+    expect(refusal(noRecording)).toEqual([
+      'FEEDBACK_DIAGNOSIS_INVALID /payload/diagnosis/recording',
+    ]);
+    const detail = JSON.stringify(noRecording.json);
+    expect(detail).toContain(`GET /api/projects/${projectId}/feedback/${fb}/recordings`);
+    expect(detail).toContain('never an attachment');
+    expect(detail).toContain('leave diagnosis out');
+    const plain = ok(await propose({ route: 'issue', answers: TRIAGE_ANSWERS }), 201);
+    const revised = await say(
+      'owner',
+      'POST',
+      at(`/suggestions/${(plain.suggestion as Doc).id}/revise`),
+      {
+        payload: {
+          route: 'issue',
+          answers: TRIAGE_ANSWERS,
+          diagnosis: { recording: notARecording, ...cause },
+        },
+        reason: 'adds a cause',
+      },
+    );
+    expect(refusal(revised)).toEqual(['FEEDBACK_DIAGNOSIS_INVALID /payload/diagnosis/recording']);
   });
 
   it('the pressed answer files the issue carrying the cause and the fix, the recording as evidence', async () => {

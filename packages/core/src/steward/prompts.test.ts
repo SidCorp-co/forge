@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/knowledge/taught-body.ts
 // @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
+// @direct-test-of packages/core/drizzle/migrations/0945_the_triage_teaching_says_what_a_diagnosis_is_and_a_governing_text_is_rewritten_from_understanding.sql
 import { createEntityCommentRequestSchema } from '@forge/contracts/comments';
 import { STEWARD_ACTS } from '@forge/contracts/steward';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -59,6 +60,19 @@ describe('a steward act is told a goal, not a script', () => {
       "the root of the nearest hit: the hit's own `duplicateOf` when the hit is itself a duplicate, never the hit",
     );
     expect(triage).not.toContain('`duplicateOf` the original');
+  });
+
+  // FB-1827: the brief asked for a diagnosis on every triage; one with no recording is left out
+  it('asks for a diagnosis only on route issue, naming a recording of the item', async () => {
+    const triage = (await actPrompt('triage_draft')).replace(/\s+/g, ' ');
+    expect(triage).not.toContain('with `diagnosis` {recording, cause, fix} and the route');
+    expect(triage).toContain(
+      '`diagnosis` {recording, cause, fix} is optional and rides route `issue` only',
+    );
+    expect(triage).toContain('`GET /api/projects/<project>/feedback/<key>/recordings`');
+    expect(triage).toContain(
+      'With no recording, leave `diagnosis` out: what you ran and saw goes in `answers.reproduced`',
+    );
   });
 
   // ISS-1006 (owner 2026-11-05): every door that asks is taught the plain text, the ask door too

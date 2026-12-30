@@ -31,18 +31,18 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { feedback, feedbackRouteIssues } from '../db/schema-feedback.js';
 import { suggestions } from '../db/schema-suggestions.js';
-import { isRefusal, type Refusal } from '../lib/refusal.js';
+import type { Refusal } from '../lib/refusal.js';
 import { movedRow, transition } from '../lifecycle/index.js';
 import {
   type PermissionFacts,
   permissionRefusal,
   requireDeclaredOn,
 } from '../permissions/index.js';
-import { readRecording } from '../previews/index.js';
 import { personGateOf } from '../project-config/index.js';
 import { carryAfterTriage } from './carry-files.js';
 import { feedbackTriageRecord } from './checklist-record.js';
 import { keepTriageAsCorrection } from './correction.js';
+import { diagnosisRefusal } from './diagnosis-rule.js';
 import { phaseOfRow } from './list-read.js';
 import {
   type FeedbackActor,
@@ -61,11 +61,9 @@ import {
   contractUnnamedRefusal,
   decideActRefusal,
   type Replan,
-  refusal,
   routeRuleRefusal,
   routeShapeRefusal,
   triagePhaseRefusal,
-  triageShapeOf,
 } from './rules.js';
 import {
   answer,
@@ -152,56 +150,6 @@ async function declineTriageIn(
     refusals: null,
     effect: { feedback: feedbackKey(row.fbSeq), route: 'decline', carriers: [] },
   };
-}
-
-/**
- * A diagnosis (REQ-41 BC-19) rides the issue route only, and names a recording of this very item
- * that still holds its timeline: the reproduction the cause was read from. Read as the triager,
- * so a recording they may not read is refused as unknown, never trusted.
- */
-async function diagnosisRefusal(
-  t: FeedbackTriage,
-  route: FeedbackTriageRoute,
-  row: Row,
-  actor: FeedbackActor,
-): Promise<Refusal | null> {
-  const d = t.diagnosis;
-  if (!d) return null;
-  if (route !== 'issue') {
-    return refusal(
-      'FEEDBACK_DIAGNOSIS_INVALID',
-      '/diagnosis',
-      `a diagnosis is the cause and fix of a reproduced bug, carried by the issue that builds the fix: send it with route issue, not ${route}, or leave it out.${triageShapeOf(route)}`,
-    );
-  }
-  const key = feedbackKey(row.fbSeq);
-  let recording: Awaited<ReturnType<typeof readRecording>>;
-  try {
-    recording = await readRecording(d.recording, actor);
-  } catch (err) {
-    if (!isRefusal(err)) throw err;
-    const why = err.refusals.map((r) => r.detail).join('; ');
-    return refusal(
-      'FEEDBACK_DIAGNOSIS_INVALID',
-      '/diagnosis/recording',
-      `recording ${d.recording} cannot be read as ${key}'s reproduction (${why}): name a recording of ${key}`,
-    );
-  }
-  if (recording.feedbackId !== row.id) {
-    return refusal(
-      'FEEDBACK_DIAGNOSIS_INVALID',
-      '/diagnosis/recording',
-      `recording ${d.recording} is a reproduction of another item, not ${key}: name a recording of ${key}`,
-    );
-  }
-  if (recording.state === 'redacted') {
-    return refusal(
-      'FEEDBACK_DIAGNOSIS_INVALID',
-      '/diagnosis/recording',
-      `recording ${d.recording} was deleted with ${key}'s reporter data, so it evidences nothing: name a recording that stands`,
-    );
-  }
-  return null;
 }
 
 /** What a diagnosis says on the item's history when the triager wrote no note of their own. */

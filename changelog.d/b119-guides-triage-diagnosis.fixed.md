@@ -1,0 +1,1 @@
+A feedback triage suggestion whose diagnosis its accept would refuse (a route other than issue, or no reproduce recording of the item) is now refused when proposed or revised, and the steward brief and triage guides say diagnosis is optional.

@@ -16,6 +16,7 @@ import { suggestions } from '../db/schema-suggestions.js';
 import {
   rowIn as feedbackRowIn,
   nearestFeedbackOf,
+  proposedDiagnosisRefusal,
   proposedTriageRefusal,
   reproductionRefusal,
   secondIssueRefusal,
@@ -91,6 +92,20 @@ interface Proposal {
 function triageWarnings(triage: { answers?: unknown }): SuggestionWarning[] {
   const empty = reproductionRefusal(triage.answers);
   return empty ? [{ ...empty, path: `/payload${empty.path}` }] : [];
+}
+
+/** A triage's diagnosis its accept would refuse is refused when it is proposed, by the same rule (FB-1827). */
+async function diagnosisAtProposal(
+  projectId: string,
+  kind: SuggestionKind,
+  target: SuggestionTarget,
+  payload: unknown,
+  actor: SuggestionActor,
+): Promise<Refusal | null> {
+  if (kind !== 'feedback_triage' || target.type !== 'feedback') return null;
+  const triage = SUGGESTION_PAYLOADS.feedback_triage.schema.parse(payload);
+  if (!triage.diagnosis) return null;
+  return proposedDiagnosisRefusal(triage, await feedbackRowIn(db, projectId, target.id), actor);
 }
 
 /** start -> proposed inside the caller's transaction, which holds the target's lock and checked the
@@ -247,6 +262,8 @@ export async function createSuggestion(input: {
   const invalid = payloadRefusal(kind, target.type, input.payload);
   if (invalid) return { ok: false, refusals: [invalid] };
   const parsed = SUGGESTION_PAYLOADS[kind].schema.parse(input.payload);
+  const undiagnosed = await diagnosisAtProposal(projectId, kind, target, parsed, input.actor);
+  if (undiagnosed) return { ok: false, refusals: [undiagnosed] };
   // step triage takes the nearest item as an input: core stamps it, or says dedup did not run
   const payload =
     kind === 'feedback_triage' && target.type === 'feedback'
@@ -333,6 +350,8 @@ export async function reviseSuggestion(input: {
   const fingerprint = fingerprintOf(first.kind, payload);
   const unchanged = unchangedRevisionRefusal(first.fingerprint, fingerprint, first.id);
   if (unchanged) return { ok: false, refusals: [unchanged] };
+  const undiagnosed = await diagnosisAtProposal(projectId, first.kind, target, payload, actor);
+  if (undiagnosed) return { ok: false, refusals: [undiagnosed] };
   let id = '';
   let warnings: SuggestionWarning[] = [];
   const stale: { reason: string | null } = { reason: null };
