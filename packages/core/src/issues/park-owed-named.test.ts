@@ -35,9 +35,8 @@ describe('a pause that names a person is that person’s wait, the owner by name
     });
     expect(stated).toMatchObject({ blockerKind: 'master_or_peer', waitsOnName: 'thanhnh' });
     expect(stated.because).toContain('no project member');
-    // the sidcorp-mail ISS-62 words: the owner named beside a non-member is the owner's
-    const words = parkOwedBy({ ...resource, needs: 'the OK of thanhnh or chuongld' });
-    expect(words).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-owner' });
+    const ownerBesideNonMember = parkOwedBy({ ...resource, needs: 'the OK of thanhnh or chuongld' });
+    expect(ownerBesideNonMember).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-owner' });
   });
 
   it('c4: the sid-sso ISS-21 shape and a stated admin are a person’s, said back by name', () => {
