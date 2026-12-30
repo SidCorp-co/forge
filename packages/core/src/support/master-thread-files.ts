@@ -35,7 +35,7 @@ async function threadRoomAsMaster(
   }
   let at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
   if (!at) {
-    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
+    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing, true);
     if (reach && !reach.ok) return reach;
     const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
     if (reach?.ok) at = reach.value;

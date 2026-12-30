@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { heldBindingWithConnection } from '../integrations/index.js';
+import { openIssueIds, reasonedDecisionsOn } from '../issues/index.js';
+import { citedChatIds } from '../lib/chat-ids.js';
 import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { rootOf } from './master-post-root.js';
 import { no, type Outcome } from './outcome.js';
@@ -58,6 +60,40 @@ export async function placedConversation(
   return found[0]?.conversation_id ?? null;
 }
 
+/** A thread an open promise of this project, or a hold on one of its open issues, cites (ISS-2251): it reads it. */
+export async function citedByOwnRecord(
+  room: RoomRow,
+  thread: string,
+  projectId: string,
+): Promise<boolean> {
+  const promised = (await db.execute(sql`
+    SELECT 1 FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+     WHERE r.rid = ${room.rid} AND a.thread = ${thread} AND a.tool = 'master_promise'
+       AND COALESCE(a.input->>'for', a.project_id::text) = ${projectId}
+       AND a.output->'released' IS NULL
+       AND NOT EXISTS (SELECT 1 FROM support_actions c WHERE c.tool = 'master_post'
+         AND c.external_id IS NOT NULL AND c.input->>'closes' = a.id::text)
+     LIMIT 1`)) as unknown as unknown[];
+  if (promised.length > 0) return true;
+  const issues = await openIssueIds(projectId);
+  const cited = new Set(
+    (await reasonedDecisionsOn(issues)).flatMap((d) =>
+      citedChatIds([d.decision ?? '', d.why, d.condition ?? ''].join('\n')),
+    ),
+  );
+  if (cited.size === 0) return false;
+  if (cited.has(thread)) return true;
+  const held = (await db.execute(sql`
+    SELECT 1 FROM support_actions a JOIN support_rooms r ON r.id = a.room_id
+     WHERE r.rid = ${room.rid} AND a.thread = ${thread}
+       AND a.external_id IN (${sql.join(
+         [...cited].map((id) => sql`${id}`),
+         sql`, `,
+       )})
+     LIMIT 1`)) as unknown as unknown[];
+  return held.length > 0;
+}
+
 export async function projectReadsThread(
   room: RoomRow,
   thread: string,
@@ -78,21 +114,25 @@ export async function sharedThreadRefusal(
   room: RoomRow,
   thread: string,
   nothing = 'Nothing was posted.',
+  reads = false,
 ): Promise<Outcome<never>> {
   const whose = (await recordersOf(room, thread)).join(' and ') || 'another project';
+  const cites = reads
+    ? ', or a thread an open promise of this project or a hold on one of its open issues cites by a message id'
+    : '';
   const own = await topLevelThreadOf(room, projectId, true);
   const shared = `${room.rid} is an operations room every project of the organization shares, one thread per project`;
   if (!own.ok) {
     return no(
       'SUPPORT_THREAD_UNKNOWN',
       '/thread',
-      `thread ${thread} of ${room.rid} is another project's (${whose}'s): ${shared}, and its binding records no thread for this project. Name a thread a member wrote in that no project records as \`thread\`, or ${recordAdvice(room)}. ${nothing}`,
+      `thread ${thread} of ${room.rid} is another project's (${whose}'s): ${shared}, and its binding records no thread for this project. Name a thread a member wrote in that no project records as \`thread\`${cites}, or ${recordAdvice(room)}. ${nothing}`,
     );
   }
   return no(
     'SUPPORT_THREAD_UNKNOWN',
     '/thread',
-    `thread ${thread} of ${room.rid} is another project's (${whose}'s): ${shared}, and this project's own there is ${own.value}. Name it as \`thread\`, name none, or name a thread a member wrote in. ${nothing}`,
+    `thread ${thread} of ${room.rid} is another project's (${whose}'s): ${shared}, and this project's own there is ${own.value}. Name it as \`thread\`, name none, or name a thread a member wrote in${cites}. ${nothing}`,
   );
 }
 
@@ -138,14 +178,18 @@ export async function sharedReach<T extends { room: RoomRow }>(
   rid: string | undefined,
   thread: string,
   nothing: string,
+  reads = false,
 ): Promise<Outcome<T> | null> {
   const shared = followed.filter((f) => isSharedOps(f.room) && (!rid || f.room.rid === rid));
   for (const at of shared) if (await standingIn(at.room, thread)) return { ok: true, value: at };
   // a message of the thread placed on this project: it owes it, so it reads it (ISS-2227)
   for (const at of shared)
     if (await placedOn(at.room, thread, projectId)) return { ok: true, value: at };
+  if (reads)
+    for (const at of shared)
+      if (await citedByOwnRecord(at.room, thread, projectId)) return { ok: true, value: at };
   const elsewhere = await firstRecordingElsewhere(shared, thread);
-  if (elsewhere) return sharedThreadRefusal(projectId, elsewhere.room, thread, nothing);
+  if (elsewhere) return sharedThreadRefusal(projectId, elsewhere.room, thread, nothing, reads);
   const named = rid ? shared[0] : undefined;
   return named ? unrecordedThreadRefusal(projectId, named, thread, nothing) : null;
 }

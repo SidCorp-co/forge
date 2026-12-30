@@ -357,7 +357,7 @@ export async function readThreadAsMaster(
   let at = recording;
   if (!at) {
     // another project's shared operations room shows this project's own thread alone (ISS-1242)
-    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
+    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing, true);
     if (reach && !reach.ok) return reach;
     const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
     if (reach?.ok) at = reach.value;

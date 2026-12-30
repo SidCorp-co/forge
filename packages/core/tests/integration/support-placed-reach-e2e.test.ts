@@ -15,7 +15,13 @@ import { readThreadAsMaster } from '../../src/support/master-thread-read.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
-import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  bindTestRunner,
+  createTestIssue,
+  createTestProject,
+  rows,
+} from '../helpers/factories.js';
 import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -161,6 +167,70 @@ describe('ISS-2227 c1: a second placement opens the thread to the project it nam
       report: 'placed-answer',
     } as never);
     expect(JSON.stringify(post)).not.toContain('SUPPORT_THREAD_UNKNOWN');
+  });
+});
+
+async function unplaced(thread: string, external: string, text: string) {
+  await db.execute(sql`
+    INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, created_at)
+    VALUES (${epodRoom}::uuid, ${epod}::uuid, ${thread}, 'message_in', 'member', 'u-owner', 'owner',
+            ${JSON.stringify({ text })}::jsonb, ${external}, now() - interval '5 minutes')`);
+}
+
+describe('ISS-2288 c48 (ISS-2251): a master reads a thread its own open promise or hold cites', () => {
+  it('reads another project’s thread once a promise or a hold of its own cites it; a thread neither cites stays refused naming both', async () => {
+    const PROMISED = 'PROMthread0000001';
+    const HELD = 'HOLDthread0000001';
+    const NEITHER = 'NONEthread0000001';
+    await record({
+      [await slugOf(epod)]: PROMISED,
+      [`${await slugOf(epod)}-2`]: HELD,
+      [`${await slugOf(epod)}-3`]: NEITHER,
+      [await slugOf(mail)]: 'MAILthread0000001',
+    });
+    await unplaced(PROMISED, 'PROMmsg0000000001', 'PROMISED-TEXT mail hứa trả lời');
+    await unplaced(HELD, 'HOLDmsg0000000001', 'HELD-TEXT chờ chị Lan trả lời');
+    await unplaced(NEITHER, 'NONEmsg0000000001', 'NEITHER-TEXT của riêng EPOD');
+    const read = (thread: string) =>
+      readThreadAsMaster({ userId: w.ownerId, projectId: mail }, { thread, rid: chat.rid3 });
+
+    for (const thread of [PROMISED, HELD, NEITHER]) {
+      const before = await read(thread);
+      expect(before.ok, thread).toBe(false);
+      expect(JSON.stringify(before)).toContain('SUPPORT_THREAD_UNKNOWN');
+      expect(JSON.stringify(before)).toContain(
+        'a thread an open promise of this project or a hold on one of its open issues cites by a message id',
+      );
+    }
+
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
+      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${PROMISED}, 'routed', 'session', 'master_promise',
+              ${JSON.stringify({ what: 'trả lời', by: 'master', voice: 'master', dueAt: new Date(now + 3_600_000).toISOString(), for: mail })}::jsonb)`);
+    const { id: issue } = await createTestIssue(mail, w.ownerId, 9101, {
+      status: 'on_hold',
+      createdAt: new Date(now - 3_600_000),
+    });
+    const fields = [
+      { key: 'decision', value: 'hold until Lan answers' },
+      { key: 'why', value: 'asked in chat by message HOLDmsg0000000001; no answer yet' },
+    ];
+    const held = await api(w.owner, 'POST', `/api/issues/${issue}/events`, {
+      kind: 'decision',
+      contract: 1,
+      fields,
+    });
+    expect(held.status, JSON.stringify(held.body)).toBe(201);
+
+    for (const [thread, text] of [
+      [PROMISED, 'PROMISED-TEXT'],
+      [HELD, 'HELD-TEXT'],
+    ] as const) {
+      const after = await read(thread);
+      expect(after.ok, JSON.stringify(after)).toBe(true);
+      if (after.ok) expect(after.value.posts.some((p) => p.text.includes(text))).toBe(true);
+    }
+    expect(JSON.stringify(await read(NEITHER))).toContain('SUPPORT_THREAD_UNKNOWN');
   });
 });
 
