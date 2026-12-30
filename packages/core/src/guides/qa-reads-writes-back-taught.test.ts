@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/drizzle/migrations/0900_the_judging_guide_reads_its_writes_back_before_it_reports.sql
 // @direct-test-of packages/core/drizzle/migrations/0905_the_judging_guide_reads_writes_whole_from_both_doors.sql
+// @direct-test-of packages/core/drizzle/migrations/0933_the_judging_guide_reads_requirement_verdicts_back_from_its_standing.sql
 // ISS-2351 c1, c2 (FB-1742): a judging run reported verdict ids and files it never wrote. The qa guide
 // tells it to read each verdict and attachment back by id in one call before it reports, and names it.
 import { describe, expect, it } from 'vitest';
@@ -36,5 +37,14 @@ describe('the qa guide has a judge read its writes back before it reports (ISS-2
     );
     expect(qa).toContain('read its `writes` key whole');
     expect(qa).toContain('a cut that shows no `writes` has not read them');
+  });
+  // ISS-2381 c3 (FB-1822): a requirement judge read writes.verdicts empty and confirmed each requirement's list
+  it('reads requirement verdicts back in the same standing, never from each requirement’s list', () => {
+    const qa = flat('guide-qa');
+    expect(qa).toContain(
+      'every verdict it recorded at a requirement through `POST /api/projects/:id/requirements/:req/verdicts` (`id`, `requirement`, `criterion` by its code, `verdict`)',
+    );
+    expect(qa).toContain('That one read covers both kinds of verdict');
+    expect(qa).toContain("never read each requirement's verdict list to confirm your own writes");
   });
 });

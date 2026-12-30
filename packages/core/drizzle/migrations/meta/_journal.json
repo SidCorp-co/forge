@@ -5790,6 +5790,13 @@
       "when": 1863820800000,
       "tag": "0932_the_master_rooms_guide_teaches_opening_any_file_a_member_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 920,
+      "version": "7",
+      "when": 1863907200000,
+      "tag": "0933_the_judging_guide_reads_requirement_verdicts_back_from_its_standing",
+      "breakpoints": true
     }
   ]
 }
