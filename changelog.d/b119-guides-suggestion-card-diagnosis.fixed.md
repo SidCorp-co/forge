@@ -1,1 +1,1 @@
-The suggestion card now says what a triage diagnosis is: optional, issue route only, naming a reproduce recording already on the item, never command output or an attachment; without one, what was run goes in the answers.
+**The suggestion card says what a triage diagnosis is.** Optional, issue route only, naming a reproduce recording already on the item; without one, what was run goes in the answers.

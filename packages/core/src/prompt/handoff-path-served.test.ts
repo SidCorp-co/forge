@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/prompt/facts/handoff-phrase.ts
 // @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
 // @direct-test-of packages/core/src/ecosystem/cards.ts
 // @direct-test-of packages/core/src/ecosystem/channel-tool.cards.ts

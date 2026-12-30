@@ -1,1 +1,1 @@
-Opening a case that seats another project by its short name is now refused naming where that project's id is read, `GET /api/projects/<id>/ecosystems`, and how to get an unlisted project linked; the case-opening card teaches the same.
+**A case seat named by a short name says where the id is read.** The refusal and the case-opening card name `GET /api/projects/<id>/ecosystems` and how an unlisted project gets linked.
