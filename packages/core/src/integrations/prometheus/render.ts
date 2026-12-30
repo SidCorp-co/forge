@@ -56,6 +56,8 @@ export function ruleExpression(slug: string, rule: MonitoringRule): string {
       return `rate(node_pressure_cpu_waiting_seconds_total${sel()}[${RATE_WINDOW}]) > ${t}`;
     case 'series_above':
       return `${m}${sel()} > ${t}`;
+    case 'series_below':
+      return `${m}${sel()} < ${t}`;
   }
 }
 

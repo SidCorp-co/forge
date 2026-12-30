@@ -134,3 +134,38 @@ describe('host memory and CPU pressure (FB-1535)', () => {
     );
   });
 });
+
+describe('a falling gauge (ISS-2095 c15)', () => {
+  const series = (kind: string, metric: string, threshold: number) => ({
+    name: `${kind.replaceAll('_', '-')}-${metric.replaceAll('_', '-')}`,
+    kind,
+    target: 'agent',
+    metric,
+    threshold,
+    for: '2m',
+    severity: 'high',
+  });
+
+  it('fires when a container-up series falls to 0, and series_above renders exactly as before', () => {
+    const config = parse({
+      agent: { enabled: true },
+      rules: [
+        series('series_below', 'container_up', 1),
+        series('series_above', 'queue_depth', 100),
+      ],
+    });
+    expect(monitoringConfigFaults(config)).toEqual([]);
+    expect(renderRuleGroup('epod', config)?.rules.map((r) => r.expr)).toEqual([
+      'container_up{forge_project="epod"} < 1',
+      'queue_depth{forge_project="epod"} > 100',
+    ]);
+  });
+
+  it('refuses series_below with no metric, naming the field', () => {
+    const config = parse({
+      agent: { enabled: true },
+      rules: [{ ...series('series_below', 'container_up', 1), metric: undefined }],
+    });
+    expect(monitoringConfigFaults(config)).toMatchObject([{ path: '/rules/0/metric' }]);
+  });
+});

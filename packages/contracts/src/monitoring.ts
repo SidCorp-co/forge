@@ -25,6 +25,8 @@ export const MONITORING_RULE_KINDS = [
 	"memory_available_below",
 	"cpu_pressure_above",
 	"series_above",
+	/** A named series falling under its threshold: a container-up gauge reaching 0 is `series_below` 1 (ISS-2095 c15). */
+	"series_below",
 ] as const;
 export type MonitoringRuleKind = (typeof MONITORING_RULE_KINDS)[number];
 
@@ -161,6 +163,7 @@ const KIND_NEEDS: Record<
 	},
 	cpu_pressure_above: { metric: false, quantile: false, threshold: "ratio" },
 	series_above: { metric: true, quantile: false, threshold: "any" },
+	series_below: { metric: true, quantile: false, threshold: "any" },
 };
 
 /** Which registered names a kind's `target` may name. */
@@ -175,6 +178,7 @@ const KIND_TARGETS: Record<MonitoringRuleKind, "scrape" | "probe" | "series"> =
 		memory_available_below: "series",
 		cpu_pressure_above: "series",
 		series_above: "series",
+		series_below: "series",
 	};
 
 function thresholdFault(
