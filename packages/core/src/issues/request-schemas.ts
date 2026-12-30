@@ -6,6 +6,7 @@
 
 import { ISSUE_CREATE_ATTACHMENTS_MAX } from '@forge/contracts/attachments';
 import { ISSUE_INITIAL_STATUSES } from '@forge/contracts/issue-machine';
+import { ISSUE_CATEGORY_LABELS } from '@forge/contracts/issue-vocabulary';
 import { ReleaseNotesWriteSchema } from '@forge/contracts/release-notes';
 import { writtenLangSchema } from '@forge/contracts/written-lang';
 import { z } from 'zod';
@@ -23,13 +24,20 @@ import { sessionContextExpectSchema, sessionContextSchema } from './session-cont
 import { issueSortValues } from './sort.js';
 import { ATTENTION_FILTERS, STANDING_SORT, WAITING_ON_FILTERS } from './standing-filter.js';
 
+const ISSUE_KINDS = Object.keys(ISSUE_CATEGORY_LABELS) as [string, ...string[]];
+
+// a kind the Issues page names, so a change never stores one the open move then reads as none (FB-1412)
+const issueKindSchema = z.enum(ISSUE_KINDS, {
+  error: (i) => `"${String(i.input)}" is no issue kind; one of: ${ISSUE_KINDS.join(', ')}`,
+});
+
 export const issuePatchSchema = z
   .object({
     title: z.string().trim().min(1).max(500).optional(),
     description: z.string().max(100_000).nullable().optional(),
     descriptionFormat: z.enum(BODY_FORMATS).optional(),
     priority: z.enum(issuePriorities).optional(),
-    category: z.string().trim().min(1).max(100).nullable().optional(),
+    category: issueKindSchema.nullable().optional(),
     complexity: z.enum(issueComplexities).nullable().optional(),
     plan: z.string().max(200_000).nullable().optional(),
     acceptanceCriteria: z.string().max(100_000).nullable().optional(),

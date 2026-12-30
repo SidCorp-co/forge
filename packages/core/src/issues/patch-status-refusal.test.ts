@@ -60,3 +60,13 @@ describe('PATCH /api/issues/:id with a status (R-1)', () => {
     expect(res.body.code).toBe('BAD_REQUEST');
   });
 });
+
+describe('PATCH /api/issues/:id with a category (FB-1412)', () => {
+  it('refuses a kind the Issues page does not name, listing the kinds it takes, before any read', async () => {
+    const res = await patch({ category: 'zzz-unknown' });
+    expect(res.status).toBe(400);
+    const rows = (res.body.error as Refusals).refusals;
+    expect(rows.map((r) => r.path)).toEqual(['/category']);
+    expect(rows[0]?.detail).toContain('"zzz-unknown" is no issue kind; one of: feature, bug');
+  });
+});
