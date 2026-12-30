@@ -1,7 +1,4 @@
-// The box a queued release job waits on (ISS-2244, FB-1427): the job panes it holds against its
-// `max_job_panes`, and the job's place among the release jobs queued there, oldest first. While one
-// waits, the box refuses every other prepare (`devices/release-waits.ts`), so it starts on the next
-// pane freed; this read says so on the release's page instead of "waiting for a free slot".
+// ISS-2244: the box refuses every other prepare while a release job waits (`devices/release-waits.ts`).
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import type { ReleaseJobWaitView } from '@forge/contracts/releases';
@@ -16,7 +13,6 @@ const TERMINAL = sql.join(
   sql`, `,
 );
 
-/** A live master of `project` on `device`: the box a release job of that project waits on. */
 const masterOn = (project: ReturnType<typeof sql>, device: ReturnType<typeof sql>) => sql`EXISTS (
   SELECT 1 FROM agent_sessions m
    WHERE m.project_id = ${project} AND m.device_id = ${device}

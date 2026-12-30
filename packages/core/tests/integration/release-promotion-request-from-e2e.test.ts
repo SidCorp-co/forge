@@ -1,14 +1,7 @@
-/**
- * ISS-2264 (FB-1393, gwork): gwork promotes from a branch cut per release, `release/<version>`, into
- * production (0.87.0 through #526); the hotfix 0.87.1 came from `release/0.87.1`. A promotion took only
- * a request from its `from` branch, and `release/<version>` was refused as a branch name, so the cut
- * named #566 and was refused RELEASE_PROMOTION_MISSING. A project names the shape as
- * `requestFrom`, and then only a request from a branch of that shape is the promotion.
- *
- * @direct-test-of packages/core/src/release-batch/promotion-standing.ts
- * @direct-test-of packages/core/src/release-batch/promotion-release.ts
- * @direct-test-of packages/core/src/project-config/schema.ts
- */
+// ISS-2264 (gwork release/0.87.1): only a request from a branch of the `requestFrom` shape is the promotion.
+// @direct-test-of packages/core/src/release-batch/promotion-standing.ts
+// @direct-test-of packages/core/src/release-batch/promotion-release.ts
+// @direct-test-of packages/core/src/project-config/schema.ts
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectDocumentSchema } from '../../src/project-config/schema.js';

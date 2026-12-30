@@ -37,7 +37,6 @@ export const codeOf = (body: unknown) => {
 export async function seedPromotionWorld(
   environment: Record<string, unknown>,
   delivery: Record<string, unknown> = { verdictsRequired: false },
-  /** Beside the promotion's own fields, such as gwork's `requestFrom: 'release/<version>'` (ISS-2264). */
   promotion: Record<string, unknown> = {},
 ) {
   await truncateAll();

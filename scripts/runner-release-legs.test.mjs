@@ -1,8 +1,5 @@
 // @direct-test-of scripts/runner-release-legs.mjs
-//
-// ISS-2337 c3 (debt 2300e023): a dev pre-release whose macOS leg GitHub gave no machine is published
-// with Linux alone only through the named switch, its notes naming the missing platform; a stable
-// release requires every platform and is refused naming the missing leg.
+// ISS-2337 c3: Linux alone only through the named switch on a dev pre-release; a stable one is refused.
 
 import { describe, expect, it } from 'vitest';
 import { LINUX, releaseLegs, SWITCH } from './runner-release-legs.mjs';

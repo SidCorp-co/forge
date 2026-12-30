@@ -387,10 +387,6 @@ function heldOverIssues(f: RunFacts, since: Date | null): Derived | null {
   };
 }
 
-/**
- * Who a queued run waits on: a release job, the box's next free job pane, which no master dispatches
- * (ISS-2244, FB-1427); any other job, the box where its slots are full, else its master.
- */
 function queuedWaitOf(f: RunFacts, ctx: StandingContext) {
   const slots = ctx.slots;
   const full = slots !== null && slots.inUse >= slots.max;

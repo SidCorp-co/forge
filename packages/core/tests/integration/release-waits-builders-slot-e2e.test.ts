@@ -1,11 +1,5 @@
 /**
- * ISS-2244 (FB-1361, sid-sso 2026-12-24; FB-1427, sid-growth 12-25): an approved release run waited
- * queued while builders held every job pane on its box, and each freed pane went to the next builder.
- * Planted: a box whose `max_job_panes` builders fill, a release job queued for another project, and a
- * builder queued behind it. The builder's prepare is refused RELEASE_WAITS_ON_THIS_BOX naming the
- * release job, before and after a pane frees, so the release takes the next one; the release's own
- * prepare is let through, and its page and its run's standing name the box, its ceiling and its place.
- *
+ * ISS-2244 (sid-sso 12-24, sid-growth 12-25): builders filling a box's panes never take the next pane from a queued release.
  * @direct-test-of packages/core/src/devices/release-waits.ts
  * @direct-test-of packages/core/src/release-batch/release-job-wait.ts
  * @direct-test-of packages/core/src/release-batch/release-job.ts
@@ -72,7 +66,6 @@ async function run(projectId: string, kind: string, version: string | null = nul
   return id;
 }
 
-/** A status written as the kernel writes it: the case is what a prepare reads, not how the job ended. */
 async function kernel(statement: ReturnType<typeof sql>) {
   const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
   await withKernelMarker(db, (tx) => tx.execute(statement));
@@ -108,7 +101,6 @@ beforeAll(async () => {
   await master(world.release.projectId);
   world.builders.sessionId = await master(world.builders.projectId);
   world.builders.runId = await run(world.builders.projectId, 'interactive');
-  // the cap full of builders: both of the box's job panes held by the next wave's work
   world.builders.held = [
     await job(world.builders.projectId, world.builders.runId, 'custom', 'dispatched'),
     await job(world.builders.projectId, world.builders.runId, 'custom', 'dispatched'),

@@ -1,5 +1,4 @@
-// FB-1502: a person's wait an aborted release named outlives its agent's shipped-in record. The record
-// settles which release shipped the issue, never that wait; a hand cut or a move off the gate ends it.
+// FB-1502: a shipped-in record settles which release shipped the issue, never the person's wait an abort named.
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -12,13 +11,11 @@ import {
 
 const PERSON_WAIT_KEPT = ' Once that record is made, a person still owes this: ';
 
-/** The agent's shipped-in hold, keeping the person's wait an aborted release named beside it. */
 export function keepingPersonWait(owed: ReleaseHold, person: ReleaseHold | undefined): ReleaseHold {
   if (person === undefined) return owed;
   return { ...owed, reason: `${owed.reason}${PERSON_WAIT_KEPT}${person.waitingFor}.` };
 }
 
-/** Each row's standing abort hold, or the newest one its standing shipped-in hold keeps. */
 export async function personWaitsOf(
   issueIds: readonly string[],
 ): Promise<Map<string, ReleaseHold>> {
@@ -41,7 +38,6 @@ export async function personWaitsOf(
   return out;
 }
 
-/** After a no-release record: the person's wait stands alone, or no hold does; what comes next. */
 export async function settleNoRelease(
   projectId: string,
   row: { id: string; issSeq: number; status: string },

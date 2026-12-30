@@ -161,7 +161,6 @@ export function heldOver<T extends { waitingOn: WaitingOn }>(
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
-/** A held draft leaves the master's line until an issue joins it; a joiner brings the wait back, named, whether the hold has a date or a condition. */
 export function heldDraft<T extends { waitingOn: WaitingOn }>(
   base: T,
   hold: HeldStanding | null,
@@ -246,10 +245,6 @@ function heldStandingOf(
   };
 }
 
-/**
- * A hold on the next cut before anything waits for it (ISS-2279 c28: a judge phase declared while no
- * release is drafted), named by the version the next cut takes; any other version is not this one.
- */
 async function holdAhead(args: {
   projectId: string;
   version: string;

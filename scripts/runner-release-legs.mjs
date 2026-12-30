@@ -1,16 +1,5 @@
 #!/usr/bin/env node
-/**
- * Which `forge-runner` build legs a runner release publishes (ISS-2337, debt 2300e023). A leg
- * GitHub gave no machine runs no step, so its start marker is absent; one that started and left
- * no binary ran and broke, and nothing is published. Linux is required always.
- *
- * A leg with no machine is published around only through the named switch
- * `linux_only_when_unacquired`, and only on a dev pre-release (`X.Y.Z-dev.N`): its notes name the
- * missing platform. A stable release requires every platform and is refused naming the missing leg.
- *
- * --dist <dir> --version <v> --prerelease <true|false> --linux-only-when-unacquired <true|false>
- * [--output <file>]: appends `note` to the step's `$GITHUB_OUTPUT`, or exits 1 on a refusal.
- */
+// ISS-2337: a leg with no start marker got no machine; only a dev pre-release under `linux_only_when_unacquired` publishes around it.
 import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runsDirectly } from './lib/entrypoint.mjs';
@@ -21,11 +10,6 @@ export const SWITCH = 'linux_only_when_unacquired';
 
 const isDev = (version) => /^\d+\.\d+\.\d+-dev\.\d+$/.test(version);
 
-/**
- * What a release publishes from the legs that finished: `{ publish: true, note }` or
- * `{ publish: false, error }`. `built` and `started` are the targets with a binary and with a
- * start marker; `switchOn` is the named switch.
- */
 export function releaseLegs({ built, started, version, prerelease, switchOn }) {
   const present = TARGETS.filter((t) => built.includes(t));
   const ran = TARGETS.filter((t) => !built.includes(t) && started.includes(t));

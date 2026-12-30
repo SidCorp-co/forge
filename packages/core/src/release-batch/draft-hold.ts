@@ -12,7 +12,6 @@ import type { HeldStanding } from './release-standing.js';
 export interface DraftHold {
   hold: HeldStanding;
   joined: string[];
-  /** Taken before anything waited (a judge phase declared ahead): what lands under it is what it holds. */
   ahead: boolean;
 }
 
