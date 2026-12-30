@@ -33,6 +33,7 @@ import {
   type UnmetInput,
 } from './close-in-scope.js';
 import { awaitingReleaseNoCriteriaFault } from './close-live-unmet.js';
+import { dropStrandFault } from './drop-strand-guard.js';
 import { designDeliveredGuard, readDesignDelivery } from './design-delivered-guard.js';
 import { designCheckOf } from './design-record.js';
 import { type DropUndo, dropUndoVerdict } from './drop-undo.js';
@@ -45,12 +46,7 @@ import {
 } from './fail-return.js';
 import { filingReleasedGuard } from './filing-close-guard.js';
 import type { IssueGates } from './gates.js';
-import {
-  HOLD_OVERRIDES,
-  heldTakeGuard,
-  holderGuard,
-  notTheHolder,
-} from './holder-guards.js';
+import { HOLD_OVERRIDES, heldTakeGuard, holderGuard, notTheHolder } from './holder-guards.js';
 import { mergeNotRecorded } from './merged-at.js';
 import type { ObservedMerge } from './observed-merges.js';
 import { isOpsDelivery, opsDeliveryGuard, readOpsDelivery } from './ops-delivery.js';
@@ -328,6 +324,7 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
       return refusalOf(await inScopeGuard(ctx, held, base.closeMoves, input.tx));
     },
     ops_delivery: async (input) => refusalOf(await opsDeliveryGuard(ctxOf(input))),
+    requirement_carried: async (input) => refusalOf(await dropStrandFault(ctxOf(input))),
     design_delivered: async (input) => refusalOf(await designDeliveredGuard(ctxOf(input))),
     filing_released: async (input) =>
       refusalOf(await filingReleasedGuard(ctxOf(input), base.facts.filing ?? null)),

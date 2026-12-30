@@ -64,6 +64,8 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"AWAITING_RELEASE_NOTE_MISSING",
 	/** The holding run's move into awaiting_release of an issue with no live criterion: a release could not close it (ISS-1748). */
 	"AWAITING_RELEASE_NO_CRITERIA",
+	/** A drop of the only live issue carrying an agreed requirement (FB-1291). */
+	"DROP_STRANDS_REQUIREMENT",
 	"CLOSE_REQUIRES_SHIPPED",
 	/** A draft filed for an owed merge closes only on the release that shipped it (ISS-774). */
 	"CLOSE_ONLY_BY_RELEASE",
@@ -279,6 +281,7 @@ export const ISSUE_GUARDS = [
 	"undone",
 	"drop_undone",
 	"ops_delivery",
+	"requirement_carried",
 ] as const;
 export type IssueGuard = (typeof ISSUE_GUARDS)[number];
 
@@ -323,7 +326,13 @@ const sideExits = (from: IssueStatus): IssueEdge[] => [
 		guards: [],
 	},
 	{ from, to: "on_hold", act: "paused", permission: MOVE, guards: [] },
-	{ from, to: "dropped", act: "not.work", permission: MOVE, guards: [] },
+	{
+		from,
+		to: "dropped",
+		act: "not.work",
+		permission: MOVE,
+		guards: ["requirement_carried"],
+	},
 ];
 
 /** A park returns to the status it left; `left_status` refuses any other of these. */
@@ -366,6 +375,7 @@ export const ISSUE_MACHINE = defineMachine({
 		"a346678a",
 		"eed0b72c",
 		"d3c8be98",
+		"f709b350",
 	],
 	design: { flow: "issue-lifecycle", revision: 31 },
 	states: ISSUE_STATUSES,
@@ -394,7 +404,7 @@ export const ISSUE_MACHINE = defineMachine({
 			to: "dropped",
 			act: "not.work",
 			permission: MOVE,
-			guards: [],
+			guards: ["requirement_carried"],
 		},
 
 		{
@@ -494,7 +504,7 @@ export const ISSUE_MACHINE = defineMachine({
 			to: "dropped",
 			act: "not.work",
 			permission: MOVE,
-			guards: [],
+			guards: ["requirement_carried"],
 		},
 
 		...parkReturns("on_hold", "lifted"),
@@ -510,7 +520,7 @@ export const ISSUE_MACHINE = defineMachine({
 			to: "dropped",
 			act: "not.work",
 			permission: MOVE,
-			guards: [],
+			guards: ["requirement_carried"],
 		},
 
 		{
