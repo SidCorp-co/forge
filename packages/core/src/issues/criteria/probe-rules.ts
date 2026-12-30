@@ -11,17 +11,24 @@
  *   a server-side check keeps no probe: no replay reaches inside   VERDICT_PROBE_SERVER_SIDE
  *   a pass or short on an observable criterion rests on a probe   VERDICT_PROBE_REQUIRED
  *   a request names the origin that answers its path               VERDICT_PROBE_ROUTE
+ *   an ops reading observed the build the verdict names, already   VERDICT_PROBE_OPS_BUILD
  *
  * A criterion no design classes owes no probe, nor does a server-side one, which is judged from the
  * capture its verdict cites (REQ-36 BC-21, `clip-citation.ts`): the verdict's record says so
  * (`probeNote`), so the exemption is read on every verdict it covers rather than assumed.
+ *
+ * An ops reading (`kind: "ops"`, ISS-2093 c12) is the other evidence a pass or short on an observable
+ * criterion may rest on: a forge-ops read of pod state or a log line, recorded on the verdict's own
+ * record (who, when, what, the answer, the build it observed) and never kept or replayed.
  */
 
 import {
-  type CriterionProbe,
+  OPS_READING_SHAPE,
+  type OpsReading,
   type ProbeRefusalCode,
   type ProbeRouting,
   probeRouteFault,
+  type VerdictProbe,
 } from '@forge/contracts/criterion-probes';
 import type { CriterionClass } from '@forge/contracts/issue-design';
 import { verdictEarns, verdictExercised } from '@forge/contracts/verdict-identity';
@@ -50,7 +57,7 @@ function stringsIn(value: unknown, at: readonly (string | number)[]): [string, s
 }
 
 /** Each place `probe` holds a credential, at its JSON pointer under `/probe`. */
-export function probeSecretRefusals(probe: CriterionProbe): ProbeRefusal[] {
+export function probeSecretRefusals(probe: VerdictProbe): ProbeRefusal[] {
   const out: ProbeRefusal[] = [];
   const headers = probe.kind === 'request' ? (probe.request.headers ?? {}) : {};
   for (const [name, value] of Object.entries(headers)) {
@@ -76,7 +83,7 @@ export function probeSecretRefusals(probe: CriterionProbe): ProbeRefusal[] {
  * path another origin answers would fail there and reopen an issue that holds.
  */
 export function probeRouteRefusal(
-  probe: CriterionProbe,
+  probe: VerdictProbe,
   routing: ProbeRouting,
 ): ProbeRefusal | null {
   if (probe.kind !== 'request') return null;
@@ -94,15 +101,17 @@ export interface ProbeFacts {
   /** The class the issue's design gives the criterion, or null where no design classes it. */
   readonly criterionClass: CriterionClass | null;
   readonly verdict: string;
-  /** Whether this verdict sends a probe. */
+  /** Whether this verdict sends a probe or an ops reading. */
   readonly sent: boolean;
+  /** Whether what it sends is an ops reading, which is never replayed. */
+  readonly ops?: boolean;
   /** Whether the criterion already keeps one. */
   readonly kept: boolean;
 }
 
 /** Why this verdict's probe, or its lack of one, is refused; null where it may be written. */
 export function probeRuleFault(facts: ProbeFacts): ProbeRefusal | null {
-  const { criterion, criterionClass, verdict, sent, kept } = facts;
+  const { criterion, criterionClass, verdict, sent, kept, ops = false } = facts;
   if (sent && criterionClass === 'code_property') {
     return {
       code: 'VERDICT_PROBE_CODE_PROPERTY',
@@ -110,7 +119,8 @@ export function probeRuleFault(facts: ProbeFacts): ProbeRefusal | null {
       detail: `criterion ${criterion} is a code property in the issue's design: the review judges it against the diff, so it keeps no probe of the running build. Leave \`probe\` out, or reclass it (PUT /api/issues/:id/design)`,
     };
   }
-  if (sent && criterionClass === 'server_side') {
+  // an ops reading is a capture of what ran inside the server, never a replay, so it is taken there
+  if (sent && !ops && criterionClass === 'server_side') {
     return {
       code: 'VERDICT_PROBE_SERVER_SIDE',
       path: '/probe',
@@ -121,10 +131,61 @@ export function probeRuleFault(facts: ProbeFacts): ProbeRefusal | null {
     return {
       code: 'VERDICT_PROBE_REQUIRED',
       path: '/probe',
-      detail: `criterion ${criterion} is observable on the running build, and a \`${verdict}\` on it rests on a kept probe; none was sent and none is kept on it. Send \`probe\` with the verdict (POST /api/issues/:id/verdicts)`,
+      detail: `criterion ${criterion} is observable on the running build, and a \`${verdict}\` on it rests on a kept probe or a recorded ops reading; neither was sent and no probe is kept on it. Send \`probe\` with the verdict (POST /api/issues/:id/verdicts): a request or command a later judge can replay, or, where only an operator's read shows it (a pod's state, a log line), the forge-ops reading you made, recorded as ${OPS_READING_SHAPE}. A reading told in \`reason\` or \`evidence\` is prose, and no record`,
     };
   }
   return null;
+}
+
+/** How a verdict's record names the ops reading it rests on. */
+export const opsReadingNote = (reading: OpsReading): string =>
+  `ops reading of ${reading.ops.read} by ${reading.ops.reader} at ${reading.ops.readAt}`;
+
+/**
+ * The build a verdict names, as an ops reading must name it: its commit, runtime ref or release
+ * version; null where it names none of those.
+ */
+export interface NamedBuild {
+  readonly kind: 'commit' | 'runtime' | 'release';
+  readonly value: string;
+}
+
+const READ_AHEAD_MS = 5 * 60 * 1000;
+
+/**
+ * Why an ops reading cannot rest the verdict, or null: the reading must have observed the very build
+ * the verdict names (a reading of another build proves nothing about this one), and it must have been
+ * made already (a few minutes of clock skew allowed).
+ */
+export function opsReadingFault(
+  criterion: number,
+  reading: OpsReading,
+  build: NamedBuild | null,
+  now: Date,
+): ProbeRefusal | null {
+  const { readAt, build: observed } = reading.ops;
+  if (Date.parse(readAt) > now.getTime() + READ_AHEAD_MS) {
+    return {
+      code: 'VERDICT_PROBE_OPS_BUILD',
+      path: '/probe/ops/readAt',
+      detail: `criterion ${criterion}'s ops reading says it was read at ${readAt}, which is later than now (${now.toISOString()}); send the time the reading was made`,
+    };
+  }
+  if (build === null) {
+    return {
+      code: 'VERDICT_PROBE_OPS_BUILD',
+      path: '/identity',
+      detail: `criterion ${criterion}'s ops reading observed build \`${observed}\`, and the verdict names no build it was judged on: send \`identity\` as the build the reading observed, \`{ kind: "commit", sha }\`, \`{ kind: "runtime", ref }\` or \`{ kind: "release", version }\``,
+    };
+  }
+  const same =
+    build.kind === 'release' ? observed === build.value : observed.toLowerCase() === build.value;
+  if (same) return null;
+  return {
+    code: 'VERDICT_PROBE_OPS_BUILD',
+    path: '/probe/ops/build',
+    detail: `criterion ${criterion}'s ops reading observed build \`${observed}\`, and the verdict is judged on ${build.kind} \`${build.value}\`: a reading proves only the build it observed. Read the build the verdict names, or name the build the reading observed in \`identity\``,
+  };
 }
 
 /** Whether a verdict that sends no probe rests on the criterion's kept one. */
@@ -140,8 +201,10 @@ export function probeNote(
   verdict: string,
   criterionClass: CriterionClass | null,
   probeId: string | null,
+  ops: OpsReading | null = null,
 ): string | null {
   if (probeId) return probeId;
+  if (ops) return opsReadingNote(ops);
   if (!verdictEarns(verdict)) return null;
   return criterionClass === 'code_property'
     ? 'not owed: a code property is judged against the diff'

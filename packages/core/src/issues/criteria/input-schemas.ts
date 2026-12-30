@@ -3,7 +3,7 @@
 // `verdict-input.ts:verdictDraftFault` (VERDICT_VALUE_UNKNOWN), not by a schema's generic 400.
 
 import { REASON_TEXT_MAX } from '@forge/contracts/comments';
-import { criterionProbeSchema } from '@forge/contracts/criterion-probes';
+import { verdictProbeSchema } from '@forge/contracts/criterion-probes';
 import { criterionTitleSchema } from '@forge/contracts/criterion-title';
 import { CRITERION_JUDGES, ISSUE_CRITERIA_MAX } from '@forge/contracts/issue-design';
 import { INTEGRATION_PROOFS } from '@forge/contracts/release-page';
@@ -167,8 +167,11 @@ export const verdictPostSchema = z
       .optional(),
     /** Recorded as QA's judgement of the running build (the default) or as the review's. */
     judge: z.enum(CRITERION_JUDGES).optional(),
-    /** The probe this verdict keeps on its criterion: what it runs against the build and expects. */
-    probe: criterionProbeSchema.optional(),
+    /**
+     * The probe this verdict keeps on its criterion (what it runs against the build and expects), or
+     * the forge-ops reading it rests on alone (`kind: "ops"`, ISS-2093 c12).
+     */
+    probe: verdictProbeSchema.optional(),
     /** Why a judgement of an observable criterion cites no screen clip (REQ-40 BC-4). */
     withoutClip: z.string().trim().min(1).max(REASON_TEXT_MAX).optional(),
     /** The run recording it, on a box whose runs share one credential: the box's run id, or core's session or run id (ISS-475). */

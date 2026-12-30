@@ -19,7 +19,7 @@
  * `commit_unresolved` is not an identity a writer can name: it exists only on backfilled rows.
  */
 
-import type { CriterionProbe } from '@forge/contracts/criterion-probes';
+import type { VerdictProbe } from '@forge/contracts/criterion-probes';
 import type { CriterionJudge } from '@forge/contracts/issue-design';
 import type { VerdictRefusalCode } from '@forge/contracts/issues';
 import type { IntegrationProof } from '@forge/contracts/release-page';
@@ -79,8 +79,11 @@ export interface VerdictDraft {
    * the recording run's own role's from a comment's verdict fence (`verdict-record.ts:recordVerdict`).
    */
   readonly judge?: CriterionJudge | undefined;
-  /** The probe this verdict keeps on its criterion (ISS-469); only the REST door sends one. */
-  readonly probe?: CriterionProbe | undefined;
+  /**
+   * The probe this verdict keeps on its criterion (ISS-469), or the ops reading it rests on alone
+   * (ISS-2093 c12); only the REST door sends one.
+   */
+  readonly probe?: VerdictProbe | undefined;
   /**
    * Why a judgement of an observable criterion cites no screen clip (REQ-40 BC-4): what the clip could
    * not show, or why none could be recorded. Absent, an observable verdict cites one in `evidence`.

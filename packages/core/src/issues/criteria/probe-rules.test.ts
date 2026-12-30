@@ -1,6 +1,17 @@
-import { type CriterionProbe, criterionProbeSchema } from '@forge/contracts/criterion-probes';
+import {
+  type CriterionProbe,
+  criterionProbeSchema,
+  type OpsReading,
+  verdictProbeSchema,
+} from '@forge/contracts/criterion-probes';
 import { describe, expect, it } from 'vitest';
-import { probeNote, probeRuleFault, probeSecretRefusals, restsOnKept } from './probe-rules.js';
+import {
+  opsReadingFault,
+  probeNote,
+  probeRuleFault,
+  probeSecretRefusals,
+  restsOnKept,
+} from './probe-rules.js';
 
 const request = (over: Partial<Extract<CriterionProbe, { kind: 'request' }>['request']> = {}) =>
   criterionProbeSchema.parse({
@@ -71,6 +82,21 @@ describe('probeRuleFault', () => {
     expect(probeRuleFault({ ...facts, criterionClass: null })).toBeNull();
   });
 
+  it('names the ops reading to declare when it refuses a pass with no probe (ISS-2093 c12)', () => {
+    const fault = probeRuleFault({ ...facts, criterionClass: 'observable' });
+    expect(fault?.detail).toContain('kind: "ops"');
+    expect(fault?.detail).toMatch(/reader.*readAt.*read: "pod" \| "log".*target.*answer.*build/u);
+  });
+
+  it('takes an ops reading where a probe is owed, and refuses one on a code property', () => {
+    const ops = { ...facts, sent: true, ops: true } as const;
+    expect(probeRuleFault({ ...ops, criterionClass: 'observable' })).toBeNull();
+    expect(probeRuleFault({ ...ops, criterionClass: 'server_side' })).toBeNull();
+    expect(probeRuleFault({ ...ops, criterionClass: 'code_property' })?.code).toBe(
+      'VERDICT_PROBE_CODE_PROPERTY',
+    );
+  });
+
   it('refuses a probe on a server-side check and owes none on it (REQ-36 BC-21)', () => {
     const server = { ...facts, criterionClass: 'server_side' } as const;
     expect(probeRuleFault({ ...server, sent: true })?.code).toBe('VERDICT_PROBE_SERVER_SIDE');
@@ -100,5 +126,77 @@ describe('what a verdict rests on and records', () => {
       'not owed: a server-side check is judged from its capture',
     );
     expect(probeNote('fail', null, null)).toBeNull();
+  });
+});
+
+describe('an ops reading (ISS-2093 c12)', () => {
+  const sha = '056e23fd3c4b2a1f0e9d8c7b6a5f4e3d2c1b0a99';
+  const now = new Date('2026-12-31T09:00:00Z');
+  const reading = (over: Partial<OpsReading['ops']> = {}): OpsReading =>
+    verdictProbeSchema.parse({
+      kind: 'ops',
+      ops: {
+        reader: 'forge-ops, qa run 7f3a',
+        readAt: '2026-12-31T08:55:00Z',
+        read: 'pod',
+        target: 'kubectl get pod -l app=forge-core',
+        answer: 'forge-core-7d9 Running, restarts 0',
+        build: sha,
+        ...over,
+      },
+    }) as OpsReading;
+
+  it('is a probe kind the verdict door takes, and never a kept one', () => {
+    expect(reading().kind).toBe('ops');
+    expect(criterionProbeSchema.safeParse(reading()).success).toBe(false);
+  });
+
+  it('refuses a reading that names no who, when, what or answer, at its path', () => {
+    const { ops } = reading();
+    for (const field of ['reader', 'readAt', 'read', 'target', 'answer', 'build']) {
+      const parsed = verdictProbeSchema.safeParse({
+        kind: 'ops',
+        ops: Object.fromEntries(Object.entries(ops).filter(([k]) => k !== field)),
+      });
+      expect(parsed.success, field).toBe(false);
+      expect(parsed.error?.issues[0]?.path).toEqual(['ops', field]);
+    }
+    expect(verdictProbeSchema.safeParse({ kind: 'ops', ops: { ...ops, readAt: 'yesterday' } }).success).toBe(false);
+  });
+
+  it('passes where it observed the build the verdict names', () => {
+    expect(opsReadingFault(3, reading(), { kind: 'commit', value: sha }, now)).toBeNull();
+    expect(
+      opsReadingFault(3, reading({ build: sha.toUpperCase() }), { kind: 'commit', value: sha }, now),
+    ).toBeNull();
+    expect(
+      opsReadingFault(3, reading({ build: '0.4.0-dev.1192' }), { kind: 'release', value: '0.4.0-dev.1192' }, now),
+    ).toBeNull();
+  });
+
+  it('refuses a reading of another build, or of no named build, by name', () => {
+    const other = opsReadingFault(3, reading(), { kind: 'commit', value: 'a'.repeat(40) }, now);
+    expect([other?.code, other?.path]).toEqual(['VERDICT_PROBE_OPS_BUILD', '/probe/ops/build']);
+    expect(other?.detail).toContain(sha);
+    const unnamed = opsReadingFault(3, reading(), null, now);
+    expect([unnamed?.code, unnamed?.path]).toEqual(['VERDICT_PROBE_OPS_BUILD', '/identity']);
+  });
+
+  it('refuses a reading dated after now, past a few minutes of skew', () => {
+    const later = opsReadingFault(3, reading({ readAt: '2026-12-31T09:30:00Z' }), { kind: 'commit', value: sha }, now);
+    expect([later?.code, later?.path]).toEqual(['VERDICT_PROBE_OPS_BUILD', '/probe/ops/readAt']);
+    expect(
+      opsReadingFault(3, reading({ readAt: '2026-12-31T09:02:00Z' }), { kind: 'commit', value: sha }, now),
+    ).toBeNull();
+  });
+
+  it('is named on the verdict record, and a credential in it is refused unechoed', () => {
+    expect(probeNote('pass', 'observable', null, reading())).toBe(
+      'ops reading of pod by forge-ops, qa run 7f3a at 2026-12-31T08:55:00Z',
+    );
+    const leaked = probeSecretRefusals(
+      reading({ answer: 'token=ghp_0123456789abcdefghijABCDEFGHIJ0123456789' }),
+    );
+    expect(leaked.map((r) => [r.code, r.path])).toEqual([['VERDICT_PROBE_SECRET', '/probe/ops/answer']]);
   });
 });

@@ -6,6 +6,7 @@ import type {
   CriterionProbe,
   CriterionProbeView,
   ProbeRouting,
+  VerdictProbe,
 } from '@forge/contracts/criterion-probes';
 import type { CriterionClass } from '@forge/contracts/issue-design';
 import { desc, eq, inArray } from 'drizzle-orm';
@@ -14,6 +15,8 @@ import { criterionProbes } from '../../db/schema-issue-criteria.js';
 import { RefusalError } from '../../lib/refusal.js';
 import { type IssueProjectDocument, readProjectDocument } from '../ports.js';
 import {
+  type NamedBuild,
+  opsReadingFault,
   probeRouteRefusal,
   probeRuleFault,
   probeSecretRefusals,
@@ -58,7 +61,8 @@ export async function keptProbeIdOf(tx: Tx, criterionId: string): Promise<string
  * The probe a verdict rests on, kept first where the verdict sends one; null where it rests on none.
  * Refuses, before anything is written, a probe holding a credential, a probe on a code property or
  * a server-side check, a request the production origin it names does not answer, and a pass or short on an observable criterion that neither sends a probe nor finds one
- * kept.
+ * kept. An ops reading is checked against the build the verdict names and kept nowhere but the
+ * verdict's own record: nothing replays it, so a later verdict never rests on it.
  */
 export async function probeOfVerdict(
   tx: Tx,
@@ -67,7 +71,10 @@ export async function probeOfVerdict(
     projectId: string;
     criterion: { id: string; n: number; class: CriterionClass | null };
     verdict: string;
-    probe: CriterionProbe | null;
+    probe: VerdictProbe | null;
+    /** The build the verdict names, which an ops reading must have observed. */
+    build: NamedBuild | null;
+    now?: Date;
   },
 ): Promise<string | null> {
   const { criterion, verdict, probe } = args;
@@ -78,11 +85,17 @@ export async function probeOfVerdict(
     verdict,
     sent: probe !== null,
     kept: kept !== null,
+    ops: probe?.kind === 'ops',
   });
+  const unread =
+    probe?.kind === 'ops'
+      ? opsReadingFault(criterion.n, probe, args.build, args.now ?? new Date())
+      : null;
   const routing = probe?.kind === 'request' ? await productionRouting(args.projectId) : null;
   const service = probe && routing ? probeRouteRefusal(probe, routing) : null;
   const refusals = [
     ...(fault ? [fault] : []),
+    ...(unread ? [unread] : []),
     ...(probe ? probeSecretRefusals(probe) : []),
     ...(service ? [service] : []),
   ];
@@ -92,6 +105,7 @@ export async function probeOfVerdict(
     const owesNone = criterion.class === 'code_property' || criterion.class === 'server_side';
     return kept && !owesNone && restsOnKept(verdict) ? kept : null;
   }
+  if (probe.kind === 'ops') return null;
   const [row] = await tx
     .insert(criterionProbes)
     .values({ criterionId: criterion.id, issueId: args.issueId, kind: probe.kind, spec: probe })
