@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { waitNamesMaster } from '../lib/master-wait.js';
 import { releaseOwesOf } from './release-owes.js';
 import {
+  heldDraft,
   holdingAt,
   type ReleaseStandingRecord,
   readReleaseStanding,
@@ -147,6 +148,25 @@ describe('a hold on the act a release waits on', () => {
   it('holds the act it was recorded on and no other', () => {
     const t = landed(HOLD({ act: 'standing.act.cut' }));
     expect(t.waitingOn.says.rule.key).toBe('releases.rule.landedOwesPromotion');
+  });
+});
+
+describe('a held draft an issue joins (ISS-2279 c10)', () => {
+  const base = landed(NONE);
+  const act = base.waitingOn.says.act.key;
+  const hold = (over: object) => HOLD({ act, ...over }).hold;
+
+  it('keeps the wait held while nothing joined', () => {
+    const t = heldDraft(base, hold({ until: null, condition: 'ISS-246 ships' }), [], NOW);
+    expect(t.waitingOn.says.rule.key).toBe('releases.rule.heldByDecision');
+  });
+
+  it('brings the wait back naming the joiner, under a condition as under a date', () => {
+    for (const over of [{ until: null, condition: 'ISS-246 ships' }, {}]) {
+      const t = heldDraft(base, hold(over), ['ISS-9'], NOW);
+      expect(t.waitingOn.says.rule.key).toBe('releases.rule.joinedSinceHold');
+      expect(t.waitingOn.rule).toContain('ISS-9 joined after the hold');
+    }
   });
 });
 

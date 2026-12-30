@@ -1,4 +1,4 @@
-// The hold on a drafted release (ISS-2156): a condition stands until lifted, a date ends on a joiner.
+// The hold on a drafted release (ISS-2156): a joiner brings the reminder back; a dated hold also stops holding the cut.
 
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';

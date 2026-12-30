@@ -160,6 +160,7 @@ export function heldOver<T extends { waitingOn: WaitingOn }>(
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
+/** A held draft leaves the master's line until an issue joins it; a joiner brings the wait back, named, whether the hold has a date or a condition. */
 export function heldDraft<T extends { waitingOn: WaitingOn }>(
   base: T,
   hold: HeldStanding | null,
@@ -170,15 +171,10 @@ export function heldDraft<T extends { waitingOn: WaitingOn }>(
   if (!hold || innermostAct(w.says.act).key !== hold.act) return base;
   const held = holdingAt(hold, now);
   if (!held) return base;
-  const issues = joined.join(', ');
   const rule =
-    joined.length > 0 && hold.until
-      ? say('releases.rule.joinedSinceHold', { issues, why: held.why })
-      : say('releases.rule.heldByDecision', {
-          rule: w.says.rule,
-          until: held.until,
-          why: joined.length > 0 ? `${held.why}; joined since: ${issues}` : held.why,
-        });
+    joined.length > 0
+      ? say('releases.rule.joinedSinceHold', { issues: joined.join(', '), why: held.why })
+      : say('releases.rule.heldByDecision', { rule: w.says.rule, until: held.until, why: held.why });
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
