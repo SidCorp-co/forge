@@ -716,7 +716,6 @@ export const SERVER_ACCESS_LIMITS = {
 	sshPublicKey: 1200,
 	sshPrincipal: 32,
 	certificate: 6000,
-	/** A root_session's reason: prose of two words at least, up to this many characters (the note cap of every server reason). */
 	reason: SERVER_COMMAND_LIMITS.note,
 } as const;
 
@@ -799,7 +798,6 @@ export type ServerAccessGrantView = {
 	createdAt: string;
 	/** A standing ssh_cert: the day it stops being renewed, and the chain its renewals share. */
 	standing: { until: string; chainId: string } | null;
-	/** How the grantee uses it where that is no credential: a root_session names the doors that open its session and what that machine's session runs. Null for every other kind. */
 	use: string | null;
 };
 export type ServerAccessGrantListResponse = { grants: ServerAccessGrantView[] };

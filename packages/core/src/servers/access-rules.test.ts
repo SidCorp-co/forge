@@ -1,8 +1,7 @@
 // @direct-test-of packages/core/src/servers/access-rules.ts
 // @direct-test-of packages/core/src/servers/order-shapes.ts
 // @direct-test-of packages/core/src/servers/cards.ts
-// ISS-2377: a root_session states one reason limit everywhere, takes a role name and a date, and tells
-// its grantee, before and after approval, how it is used on that kind of machine.
+// ISS-2377: one reason limit everywhere, and a root_session says how it is used on each machine kind.
 
 import { SERVER_ACCESS_LIMITS, SERVER_ACCESS_REQUEST_SHAPE } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';

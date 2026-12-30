@@ -1,13 +1,7 @@
-/**
- * An agent's root_session (ISS-2377, FB-1797, FB-1796), through the app against real Postgres: its
- * reason takes a role name and a date and states one limit, the grant as asked and as read back names
- * the doors that open its session, a claim of it is refused naming them, and on a host machine, where
- * core runs no session line, an agent is refused before approval naming the commands door.
- *
- * @direct-test-of packages/core/src/servers/access.ts
- * @direct-test-of packages/core/src/servers/access-rows.ts
- * @direct-test-of packages/core/src/servers/access-rules.ts
- */
+// An agent's root_session (ISS-2377, FB-1797, FB-1796) through the app against real Postgres.
+// @direct-test-of packages/core/src/servers/access.ts
+// @direct-test-of packages/core/src/servers/access-rows.ts
+// @direct-test-of packages/core/src/servers/access-rules.ts
 
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';

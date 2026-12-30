@@ -72,7 +72,6 @@ export async function viewsOf(rows: Row[], now: Date): Promise<ServerAccessGrant
   }));
 }
 
-/** The kind of each machine named, read once for a page of grants; a machine no longer declared is absent. */
 export async function machineKinds(ids: (string | null)[]): Promise<Map<string, ServerKind>> {
   const wanted = [...new Set(ids.filter((x): x is string => x !== null))];
   if (wanted.length === 0) return new Map();

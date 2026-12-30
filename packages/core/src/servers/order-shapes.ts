@@ -330,8 +330,6 @@ function unsetFault(at: string, where: string, value: unknown): Refusal | null {
 // ---- Prose: a reason, not a value --------------------------------------------------------------
 
 const VERSION = /^v?\d{1,4}(?:\.\d{1,4}){1,3}$/;
-// a day and month written the short way (28/12, 28/12/2026), and a lower-case name of letters joined by
-// underscores (a role or table such as crm_app): words a reason names, never a value (ISS-2377)
 const SHORT_DATE = /^\d{1,2}\/\d{1,2}(?:\/(?:\d{2}|\d{4}))?$/;
 const SNAKE_NAME = /^[a-z]+(?:_[a-z]+){1,3}$/;
 
