@@ -77,7 +77,7 @@ export { reporterMasterProject } from './reporter-master.js';
 export { shippedNotice, verifyAskNotice } from './reporter-notices.js';
 export { requirementFeedbackAs } from './requirement-feedback.js';
 export { sweepDeclinedFeedback } from './retention.js';
-export { joinRoundToSpecFeedback, linkIssueToFeedback } from './round-link.js';
+export { joinRoundToSpecFeedback, linkIssueToFeedback, routedRequirementOf } from './round-link.js';
 export { proposedTriageRefusal } from './rules.js';
 export { liveIntakeKeysOf } from './server-keys.js';
 export { createFeedback, lockFeedback, reopenFeedback, verifyFeedback } from './service.js';

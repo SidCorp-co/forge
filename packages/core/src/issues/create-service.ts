@@ -51,7 +51,8 @@ import {
   writeIssueRelations,
 } from './relations-service.js';
 import { refuseBadReleaseNote, releaseNoteWarnings } from './release-note-door.js';
-import { linkIssueToFeedback } from './round-feedback-link.js';
+import { linkIssueToRequirement, requirementToLink } from './requirement-link.js';
+import { linkIssueToFeedback, routedRequirementOf } from './round-feedback-link.js';
 import { leaseWriteTakes } from './session-claim.js';
 import { splitSessionContext, writeSplitSessionContext } from './work-state.js';
 
@@ -82,8 +83,10 @@ export type CreateIssueInput = {
   attachments?: readonly Base64AttachmentInput[] | undefined;
   detectorKey?: string | null | undefined;
   relations?: readonly IssueRelationInput[] | undefined;
-  /** The Feedback (`FB-n`) the issue serves; an agent's `feature` issue names one (REQ-133 BC-8). */
+  /** The Feedback (`FB-n`) the issue serves; an agent's `feature` issue names it or a requirement (REQ-133 BC-8). */
   feedback?: string | undefined;
+  /** The agreed requirement (`REQ-n`) the issue delivers, linked in the birth's own transaction (ISS-2289). */
+  requirement?: string | undefined;
   plan?: string | null | undefined;
   acceptanceCriteria?: string | null | undefined;
   sessionContext?: unknown;
@@ -305,6 +308,8 @@ async function writeBirth(tx: Tx, birth: Birth) {
   const { input, writer, labelIds, prepared } = birth;
   const split =
     input.sessionContext === undefined ? null : splitSessionContext(input.sessionContext);
+  // read and locked before the row, so a requirement the link door refuses leaves no issue
+  const requirementId = input.requirement ? await namedRequirementId(tx, input, writer) : null;
   const inserted = await insertIssueRow(
     tx,
     {
@@ -333,6 +338,10 @@ async function writeBirth(tx: Tx, birth: Birth) {
     },
     { actor: writer.actor, labelIds: labelIds.map((l) => l.labelId) },
   );
+  // linked before its criteria are read, so a `(REQ-n BC-m)` trace to that requirement resolves
+  if (requirementId) {
+    await linkIssueToRequirement(tx, inserted.id, requirementId, { plannedRevision: null });
+  }
   if (inserted.acceptanceCriteria) {
     await syncCriteriaFromText(tx, inserted.id, inserted.acceptanceCriteria);
   }
@@ -375,7 +384,7 @@ async function writeBirth(tx: Tx, birth: Birth) {
 }
 
 const FEATURE_PATH =
-  'a feature starts as what a person asked for: record it as Feedback (`POST /api/projects/:id/feedback`, kind idea or change_request), triage it to an issue, and file the issue naming it as `feedback: "FB-n"`, or let the triage file it; an agreed requirement\'s issues are filed by its breakdown suggestion (`POST /api/projects/:id/suggestions` with kind breakdown, then accept it), and `POST /api/projects/:id/requirements/REQ-n/issues` only links an issue that already exists. A defect or technical item is category `bug` or `chore`, and a change the lead or a reviewer confirmed not user-visible (`PUT /api/issues/:id/user-visible`) goes straight to an issue with no requirement (REQ-137 BC-1).';
+  'file an agreed requirement\'s issue by this create with `requirement: "REQ-n"`, or by its breakdown suggestion (`POST /api/projects/:id/suggestions` kind breakdown, then accept it). A person\'s ask starts as Feedback (`POST /api/projects/:id/feedback`, kind idea or change_request), triaged to an issue: name it as `feedback: "FB-n"`, or let the triage file it. `POST /api/projects/:id/requirements/REQ-n/issues` only links an issue that already exists. A defect or technical item is category `bug` or `chore`, and a change the lead or a reviewer confirmed not user-visible (`PUT /api/issues/:id/user-visible`) goes straight to an issue with no requirement (REQ-137 BC-1).';
 
 /** Whether this create is an agent's `feature` issue, which must name the Feedback it serves (REQ-133 BC-8). */
 function isAgentFeature(input: CreateIssueInput, writer: IssueCreateWriter): boolean {
@@ -383,24 +392,67 @@ function isAgentFeature(input: CreateIssueInput, writer: IssueCreateWriter): boo
 }
 
 /**
- * REQ-133 BC-8: an agent's `feature` issue with no Feedback behind it is refused by name. A person's
- * own filing, an issue born of a feedback triage or a requirement breakdown (they write through
- * `insertIssueRow`), and an agent's feature naming a live Feedback item routed to issues stay allowed.
+ * REQ-133 BC-8: an agent's `feature` issue with neither a requirement nor a Feedback behind it is
+ * refused by name. A person's own filing, an issue born of a feedback triage or a requirement
+ * breakdown (they write through `insertIssueRow`), an agent's feature naming the requirement it
+ * delivers, and one naming a live Feedback item routed to issues stay allowed.
  */
-function refuseAgentFeatureWithoutFeedback(input: CreateIssueInput, writer: IssueCreateWriter) {
-  if (!isAgentFeature(input, writer) || input.feedback) return;
+function refuseAgentFeatureWithoutSource(input: CreateIssueInput, writer: IssueCreateWriter) {
+  if (!isAgentFeature(input, writer) || input.feedback || input.requirement) return;
   throw refuse(
     'FEATURE_ISSUE_NEEDS_REQUIREMENT',
     `an agent files no \`feature\` issue with no requirement and no Feedback behind it: ${FEATURE_PATH}`,
-    '/feedback',
+    '/requirement',
   );
 }
 
-/** The named Feedback is linked in the birth's transaction; one that is not live and routed to issues refuses the birth. */
+/**
+ * The named requirement's id. A person's create naming one, one the project does not hold, and one
+ * the link door refuses each refuse the birth: an agent keeps a requirement's issues (REQ-68 BC-6).
+ */
+async function namedRequirementId(
+  tx: Tx,
+  input: CreateIssueInput,
+  writer: IssueCreateWriter,
+): Promise<string> {
+  const ref = input.requirement ?? '';
+  if (writer.actor.agency !== 'agent') {
+    const forbidden = {
+      code: 'REQUIREMENT_ISSUE_ACT_FORBIDDEN',
+      path: '/requirement',
+      detail: `a person links no issue to a requirement: the project's agents keep a requirement's issues, so file it without \`requirement\` and the master links it to ${ref}`,
+    };
+    throw new RefusalError([forbidden], forbidden.code);
+  }
+  const found = await requirementToLink(tx, input.projectId, ref);
+  if (found === 'unknown') {
+    throw refuse(
+      'ISSUE_REQUIREMENT_UNKNOWN',
+      `this project holds no requirement ${ref}, so no issue is filed for it: name a requirement of this project by its key (GET /api/projects/:id/requirements lists them); one of another project is delivered by an issue filed there`,
+      '/requirement',
+    );
+  }
+  if (Array.isArray(found)) throw new RefusalError(found, found[0]?.code ?? 'ISSUE_CREATE_REFUSED');
+  return found.id;
+}
+
+/**
+ * The named Feedback is linked in the birth's transaction; one that is not live and routed to issues
+ * refuses the birth, and one routed to a requirement names that requirement and the call that files
+ * the issue against it.
+ */
 async function linkNamedFeedback(tx: Tx, input: CreateIssueInput, issueId: string) {
   if (!input.feedback) return;
   const seq = Number(input.feedback.slice(3));
   if (await linkIssueToFeedback(tx, input.projectId, issueId, seq)) return;
+  const routed = await routedRequirementOf(tx, input.projectId, seq);
+  if (routed) {
+    throw refuse(
+      'FEATURE_ISSUE_NEEDS_REQUIREMENT',
+      `${input.feedback} was routed to ${routed}, so its issue is filed against that requirement: send this same create with \`requirement: "${routed}"\` in place of \`feedback\`.`,
+      '/feedback',
+    );
+  }
   throw refuse(
     'FEATURE_ISSUE_NEEDS_REQUIREMENT',
     `${input.feedback} is not a Feedback item of this project that was triaged to issues, so the issue is not linked to it: ${FEATURE_PATH}`,
@@ -413,7 +465,7 @@ export async function createIssue(
   writer: IssueCreateWriter,
 ): Promise<CreateIssueResult> {
   await refuseChatDoorFiling(input.projectId);
-  refuseAgentFeatureWithoutFeedback(input, writer);
+  refuseAgentFeatureWithoutSource(input, writer);
   refuseBirthStatus(input.status);
   refuseBadReleaseNote(input.releaseNotes);
   const admit = await asksAdmission(

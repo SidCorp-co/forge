@@ -41,6 +41,7 @@ export {
   linkWorkflow,
   plannedRevisionFor,
   requirementOfIssue,
+  requirementToLink,
   unlinkWorkflow,
 } from './issue-links.js';
 export { issueNamingOf, linkedIssuesOf, namedIssue } from './issue-projects.js';

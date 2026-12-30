@@ -28,8 +28,13 @@ import { permissionFactsOf, permissionRefusal, requireDeclaredOn } from '../perm
 import { gateOf } from '../project-config/index.js';
 import { projectsOf, requirementNamed } from './issue-projects.js';
 import { planDriftOf } from './plan-drift.js';
-import { type RequirementActor, rowIn, signerRefusal } from './read.js';
-import { designWithdrawnRefusal, linkIssueRefusal, refuseRequirement } from './rules.js';
+import { type RequirementActor, requirementIdIn, rowIn, signerRefusal } from './read.js';
+import {
+  designWithdrawnRefusal,
+  linkIssueRefusal,
+  type RequirementRefusal,
+  refuseRequirement,
+} from './rules.js';
 import { answer, inTx, lockRequirements, type RequirementOutcome } from './write-tx.js';
 
 /**
@@ -126,6 +131,27 @@ export async function linkIssue(input: {
     return null;
   });
   return answer(projectId, row.id, actor, refusals);
+}
+
+/**
+ * The requirement an issue create names (`requirement: "REQ-n"`), read under the lock and the rule
+ * this door links by, before the issue is written: so the link is made in the birth's transaction,
+ * and a requirement the door would refuse leaves no issue behind (`issues/create-service.ts`).
+ */
+export async function requirementToLink(
+  tx: Tx,
+  projectId: string,
+  ref: string,
+): Promise<{ id: string } | 'unknown' | RequirementRefusal[]> {
+  await lockRequirements(tx, projectId);
+  const id = await requirementIdIn(tx, projectId, ref);
+  if (!id) return 'unknown';
+  const row = await rowIn(tx, projectId, id);
+  const refusal = linkIssueRefusal(
+    row.status as RequirementStatus,
+    await gateOf(projectId, 'link_requirement_agreed'),
+  );
+  return refusal ? [{ ...refusal, path: '/requirement' }] : { id };
 }
 
 export async function unlinkIssue(input: {

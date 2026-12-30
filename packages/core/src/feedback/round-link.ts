@@ -6,10 +6,12 @@
  * (`issues/round-feedback-link.ts`), since issues imports no feedback.
  */
 
+import { requirementKey } from '@forge/contracts/requirements';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { feedback, feedbackRouteIssues } from '../db/schema-feedback.js';
+import { requirements } from '../db/schema-requirements.js';
 import { SPEC_ISSUE_CATEGORIES } from '../lib/spec-issue.js';
 
 /** The feedback ids the new round `issueId` joined, one per item that one of `specIds` carries. */
@@ -71,4 +73,26 @@ export async function linkIssueToFeedback(
     .values({ feedbackId: item.id, issueId })
     .onConflictDoNothing();
   return item.id;
+}
+
+/** The key of the requirement the live item `fbSeq` was routed to as a new one, which its issue is filed against; null where none. */
+export async function routedRequirementOf(
+  tx: Tx,
+  projectId: string,
+  fbSeq: number,
+): Promise<string | null> {
+  const [row] = await tx
+    .select({ seq: requirements.reqSeq })
+    .from(feedback)
+    .innerJoin(requirements, eq(requirements.id, feedback.routedRequirementId))
+    .where(
+      and(
+        eq(feedback.projectId, projectId),
+        eq(feedback.fbSeq, fbSeq),
+        eq(feedback.route, 'new_requirement'),
+        eq(requirements.projectId, projectId),
+      ),
+    )
+    .limit(1);
+  return row ? requirementKey(row.seq) : null;
 }

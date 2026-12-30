@@ -1,6 +1,23 @@
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
+import { portSlot } from '../lib/port-slot.js';
+import type { Refusal } from '../lib/refusal.js';
+
+const slot = portSlot<{
+  /**
+   * The requirement `ref` (REQ-n) names in the project, under the link door's lock and rule, for an
+   * issue its create names (`create-service.ts:writeBirth`): its id, `unknown` where the project holds
+   * none, or the refusals the link door gives it. Requirements' own, filled at boot (`work-ports.ts`).
+   */
+  requirementToLink: (
+    tx: Tx,
+    projectId: string,
+    ref: string,
+  ) => Promise<{ id: string } | 'unknown' | Refusal[]>;
+}>('issues requirement-link', 'provideRequirementLinkPort');
+export const provideRequirementLinkPort = slot.provide;
+export const requirementToLink = slot.port('requirementToLink');
 
 type PlannedAgainst = {
   plannedRevision: number | null;

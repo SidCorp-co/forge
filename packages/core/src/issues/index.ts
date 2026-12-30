@@ -342,6 +342,7 @@ export { draftFeedbackCarriers, draftIssuesPeopleFiled } from './requests-waitin
 export {
   adoptIssuePlan,
   linkIssueToRequirement,
+  provideRequirementLinkPort,
   unlinkIssueFromRequirement,
 } from './requirement-link.js';
 export {

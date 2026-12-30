@@ -655,9 +655,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/requirements/:req/issues": {
-    "hash": "97a15bd2a26573a9",
-    "on": "2026-11-16",
-    "by": "ISS-1251"
+    "hash": "c526e980524462f9",
+    "on": "2026-12-30",
+    "by": "ISS-2289"
   },
   "POST /api/projects/:id/requirements/:req/mark-delivered": {
     "hash": "b57cf81c38b45462",

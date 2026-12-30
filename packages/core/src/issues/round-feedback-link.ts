@@ -28,10 +28,13 @@ const slot = portSlot<{
     issueId: string,
     fbSeq: number,
   ) => Promise<string | null>;
+  /** The key (REQ-n) of the requirement the live item `fbSeq` was routed to as a new one; null where it was not. */
+  routedRequirementOf: (tx: Tx, projectId: string, fbSeq: number) => Promise<string | null>;
 }>('issues round-feedback', 'provideRoundFeedbackPort');
 export const provideRoundFeedbackPort = slot.provide;
 const joinRoundToSpecFeedback = slot.port('joinRoundToSpecFeedback');
 export const linkIssueToFeedback = slot.port('linkIssueToFeedback');
+export const routedRequirementOf = slot.port('routedRequirementOf');
 
 /**
  * The feedback ids the round `roundId` joined through an edge to `specId`. `blocks` reads from → to:

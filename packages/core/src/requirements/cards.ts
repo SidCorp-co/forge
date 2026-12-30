@@ -97,7 +97,7 @@ export const REQUIREMENT_REST_CARDS = {
     situations: [
       {
         when: 'you break an agreed requirement down into issues',
-        do: 'link each issue that delivers it; a sibling project’s issue is named by its uuid',
+        do: 'file each issue linked at once: issue create with `requirement: "REQ-n"`, or a breakdown suggestion, accepted; this door links an issue that already exists, a sibling project’s by its uuid',
         watch:
           'an issue serves one requirement: REQUIREMENT_ISSUE_LINKED_ELSEWHERE names the holder to unlink first',
       },

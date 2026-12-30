@@ -126,6 +126,12 @@ export const issueCreateSchema = z
       .trim()
       .regex(/^FB-[1-9]\d*$/, 'a feedback key looks like FB-12')
       .optional(),
+    // the agreed requirement the issue delivers, `REQ-n` of this project: linked in the same act (ISS-2289)
+    requirement: z
+      .string()
+      .trim()
+      .regex(/^REQ-[1-9]\d*$/, 'a requirement key looks like REQ-12')
+      .optional(),
     status: z.enum(ISSUE_INITIAL_STATUSES).optional(),
     writtenLang: writtenLangSchema.optional(),
     // the criteria filed on the record with it, numbered `1. …`: a list only in the description is

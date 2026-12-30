@@ -294,6 +294,13 @@ describe('no product MCP door moves an issue', () => {
     expect(door.description).toContain('No door here admits, moves or links an issue');
     expect(forgeMcpInstructions()).not.toContain('MCP_FILES_FEEDBACK_NOT_ISSUES');
   });
+
+  it("takes an agent's `requirement` on the issues door's create, linked in the same act (ISS-2289 c93)", () => {
+    if (!door) throw new Error('the product MCP server lists no forge_issues door');
+    const props = (door.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+    expect(Object.keys(props)).toContain('requirement');
+    expect(door.description).toContain("an agent's create links one to the requirement it names");
+  });
 });
 
 describe("no issue's standing says a person's act on a question (fix round 2)", () => {

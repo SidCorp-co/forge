@@ -53,6 +53,7 @@ import {
   joinRoundToSpecFeedback,
   linkIssueToFeedback,
   listFeedbackAs,
+  routedRequirementOf,
   sendMessage as sendFeedbackMessage,
   triageOutcomesOf,
 } from './feedback/index.js';
@@ -75,6 +76,7 @@ import {
   provideIssuePorts,
   provideReleasedLineReads,
   provideRequestHeadPort,
+  provideRequirementLinkPort,
   provideRoundFeedbackPort,
 } from './issues/index.js';
 import {
@@ -184,6 +186,7 @@ import {
   requirementOfIssue,
   rowIn as requirementRowIn,
   requirementStatesOf,
+  requirementToLink,
   setRequirementModule,
   tracedCodesOf,
   traceWordingsOf,
@@ -286,7 +289,8 @@ function provideIssueSidePorts(): void {
   provideBetaProvenancePort({
     betaKeysOfIssue: async (issueId) => betaKeysOf(issueId, await feedbackIdsRoutingTo(issueId)),
   });
-  provideRoundFeedbackPort({ joinRoundToSpecFeedback, linkIssueToFeedback });
+  provideRoundFeedbackPort({ joinRoundToSpecFeedback, linkIssueToFeedback, routedRequirementOf });
+  provideRequirementLinkPort({ requirementToLink });
   provideBetaPortPorts({
     createFeedback,
     triageOutcomesOf,
