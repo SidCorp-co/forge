@@ -101,6 +101,11 @@ pub struct Android {
 }
 
 impl Android {
+    #[cfg(test)]
+    pub(crate) fn adopt_emulator(&self, child: tokio::process::Child) {
+        *self.emulator.lock().unwrap_or_else(|p| p.into_inner()) = Some(child);
+    }
+
     pub fn new(
         box_id: &str,
         tools: Tools,
@@ -305,10 +310,7 @@ impl Android {
     pub async fn alive(&self) -> Result<(), String> {
         let gone = |what: String| format!("{what}; emulator log tail: {}", self.log_tail());
         if let Some(status) = self.exited() {
-            return Err(gone(format!(
-                "the emulator on {} exited {status}",
-                self.serial
-            )));
+            return Err(self.gone(status));
         }
         let within = Duration::from_secs(5);
         let state = self.adb(&["get-state"], within).await.map_err(gone)?;
@@ -350,7 +352,20 @@ impl Android {
         *self.size.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    fn exited(&self) -> Option<String> {
+    pub(crate) fn gone(&self, status: String) -> String {
+        let oom = if status.contains("SIGKILL") {
+            " (killed: the kernel's OOM killer does this when memory and swap run out)"
+        } else {
+            ""
+        };
+        format!(
+            "the emulator on {} exited {status}{oom}; emulator log tail: {}",
+            self.serial,
+            self.log_tail()
+        )
+    }
+
+    pub(crate) fn exited(&self) -> Option<String> {
         let mut guard = self.emulator.lock().unwrap_or_else(|p| p.into_inner());
         let child = guard.as_mut()?;
         child.try_wait().ok().flatten().map(|s| s.to_string())

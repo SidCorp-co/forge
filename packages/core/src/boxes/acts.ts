@@ -112,6 +112,7 @@ export async function agentAct(
       row.state === 'person' && row.heldSince
         ? { name: holder ?? row.heldBy ?? 'a person', since: row.heldSince }
         : null,
+      row,
     );
     const seq = row.actSeq + 1;
     await tx.update(boxes).set({ actSeq: seq }).where(eq(boxes.id, row.id));

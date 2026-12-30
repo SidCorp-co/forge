@@ -67,7 +67,14 @@ export function actFault(
   state: BoxState,
   kind: 'read' | 'write',
   held: { name: string; since: Date } | null,
+  failed?: { failure: string | null; detail: string | null },
 ): BoxFault | null {
+  if (state === 'failed' && failed?.failure) {
+    return {
+      code: 'BOX_CLOSED',
+      detail: `the box failed ${failed.failure}: ${failed.detail ?? 'no detail'}`,
+    };
+  }
   if (state === 'closed' || state === 'failed') {
     return { code: 'BOX_CLOSED', detail: `the box is ${state}: open a new one to go on` };
   }

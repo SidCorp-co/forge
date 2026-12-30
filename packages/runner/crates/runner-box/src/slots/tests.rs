@@ -111,6 +111,7 @@ pub(super) fn plant_browser(b: &Boxes, root: &Scratch, id: &str, port: u16) -> P
             recorder: Default::default(),
             warm: false,
             closing: false,
+            misses: 0,
             attach: None,
         },
     );

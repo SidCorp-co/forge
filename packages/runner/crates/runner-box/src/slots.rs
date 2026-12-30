@@ -21,6 +21,7 @@ use recording::recording_failed;
 
 /// How long a box's processes get to stop on TERM before KILL.
 const REAP_GRACE: Duration = Duration::from_secs(5);
+const LIVE_MISSES: u8 = 3;
 
 pub(crate) struct Slot {
     pub(crate) running: Option<Arc<Running>>,
@@ -34,6 +35,7 @@ pub(crate) struct Slot {
     warm: bool,
     /// Core closed it while it was still opening: the open stops it when it returns.
     closing: bool,
+    misses: u8,
     /// A browser box's CDP proxy, the attach door's endpoint (ISS-1322); gone with the slot.
     attach: Option<crate::cdp::Proxy>,
 }
@@ -198,6 +200,7 @@ impl Boxes {
                     recorder: Default::default(),
                     warm: f.warm,
                     closing: false,
+                    misses: 0,
                     attach: None,
                 },
             );
@@ -384,9 +387,9 @@ impl Boxes {
         }
     }
 
-    /// Every warm box whose device no longer answers is failed by name, so none is handed out
-    /// (ISS-1324). The heartbeat runs it; one sweep at a time.
-    pub async fn sweep_warm(&self) {
+    /// A box whose device is gone is failed by name (ISS-1324, ISS-2284): warm at its first failed check, live
+    /// once its device process exited or at its `LIVE_MISSES`th failed check in a row. One sweep at a time.
+    pub async fn sweep_devices(&self) {
         if self
             .0
             .sweeping
@@ -394,20 +397,47 @@ impl Boxes {
         {
             return;
         }
-        let warm: Vec<(String, Arc<Running>)> = self
+        let running: Vec<(String, Arc<Running>, bool)> = self
             .slots()
             .iter()
-            .filter(|(_, s)| s.warm)
-            .filter_map(|(id, s)| Some((id.clone(), s.running.clone()?)))
+            .filter(|(_, s)| !s.closing)
+            .filter_map(|(id, s)| Some((id.clone(), s.running.clone()?, s.warm)))
             .collect();
-        for (id, running) in warm {
-            if let Err(why) = running.alive(&self.0.ctx).await {
+        for (id, running, warm) in running {
+            let gone = match running.exited() {
+                Some(why) => Some(why),
+                None => match running.alive(&self.0.ctx).await {
+                    Ok(()) => {
+                        self.missed(&id, false);
+                        None
+                    }
+                    Err(why) if warm || self.missed(&id, true) >= LIVE_MISSES => Some(why),
+                    Err(why) => {
+                        tracing::warn!("[box] {id}: its device did not answer this sweep: {why}");
+                        None
+                    }
+                },
+            };
+            if let Some(why) = gone {
                 self.device_gone(&id, &why).await;
             }
         }
         self.0
             .sweeping
             .store(false, std::sync::atomic::Ordering::Release);
+    }
+
+    fn missed(&self, id: &str, missed: bool) -> u8 {
+        let mut slots = self.slots();
+        let Some(slot) = slots.get_mut(id) else {
+            return 0;
+        };
+        slot.misses = if missed {
+            slot.misses.saturating_add(1)
+        } else {
+            0
+        };
+        slot.misses
     }
 
     /// The box's device is gone: said in the log, failed `BOX_DEVICE_GONE` with what the check
@@ -499,6 +529,8 @@ mod attach;
 mod recording;
 
 // every test in these three drives tools that are shell scripts, so neither compiles elsewhere
+#[cfg(all(test, unix))]
+mod live_tests;
 #[cfg(all(test, unix))]
 mod race_tests;
 #[cfg(all(test, unix))]

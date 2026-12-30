@@ -9,7 +9,7 @@ use crate::testkit::{box_id, Scratch};
 use std::path::Path;
 
 /// adb as a script: emulator-5556 is gone, emulator-5554 is booted and answers.
-fn fake_adb(root: &Scratch) -> PathBuf {
+pub(super) fn fake_adb(root: &Scratch) -> PathBuf {
     root.script(
         "bin/adb",
         r#"case "$2" in
@@ -24,7 +24,7 @@ exit 0"#,
 }
 
 /// A warm android box on `port`, planted as the runner holds one after its open.
-fn plant_android(b: &Boxes, root: &Scratch, id: &str, port: u16, adb: &Path) {
+pub(super) fn plant_android(b: &Boxes, root: &Scratch, id: &str, port: u16, adb: &Path) {
     let tools = Tools {
         emulator: root.path().join("bin/emulator"),
         adb: adb.to_path_buf(),
@@ -53,12 +53,13 @@ fn plant_android(b: &Boxes, root: &Scratch, id: &str, port: u16, adb: &Path) {
             recorder: Default::default(),
             warm: true,
             closing: false,
+            misses: 0,
             attach: None,
         },
     );
 }
 
-fn failed_of(said: &Said, id: &str) -> Option<Value> {
+pub(super) fn failed_of(said: &Said, id: &str) -> Option<Value> {
     said.0
         .lock()
         .unwrap()
@@ -112,7 +113,7 @@ async fn the_sweep_fails_the_dead_warm_box_and_hands_out_the_live_one() {
     plant_android(&b, &root, dead, 5556, &adb);
     plant_android(&b, &root, live, 5554, &adb);
 
-    b.sweep_warm().await;
+    b.sweep_devices().await;
     assert_eq!(
         failed_of(&said, dead).map(|k| k["failure"].clone()),
         Some(json!("BOX_DEVICE_GONE"))
@@ -159,7 +160,7 @@ async fn a_warm_browser_box_whose_daemon_pid_names_no_process_is_failed_device_g
     std::fs::write(dir.join("b.pid"), "2147483646").unwrap();
     b.slots().get_mut(dead).unwrap().warm = true;
 
-    b.sweep_warm().await;
+    b.sweep_devices().await;
     let failed = failed_of(&said, dead).expect("failed by name");
     assert_eq!(failed["failure"], "BOX_DEVICE_GONE");
     let detail = failed["detail"].as_str().unwrap();

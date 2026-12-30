@@ -88,6 +88,16 @@ describe("an agent's act while a person holds the box", () => {
     expect(actFault('opening', 'read', null)?.code).toBe('BOX_NOT_READY');
     expect(actFault('closed', 'read', null)?.code).toBe('BOX_CLOSED');
   });
+
+  it('tells an act on a failed box the failure and what the device found (ISS-2284 c123)', () => {
+    const detail =
+      'the emulator on emulator-5554 exited signal: 9 (SIGKILL). Its request goes on as box b2: read that one';
+    const fault = actFault('failed', 'read', null, { failure: 'BOX_DEVICE_GONE', detail });
+    expect(fault).toEqual({
+      code: 'BOX_CLOSED',
+      detail: `the box failed BOX_DEVICE_GONE: ${detail}`,
+    });
+  });
 });
 
 describe('an attach (ISS-1322)', () => {

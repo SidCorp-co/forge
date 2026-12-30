@@ -257,6 +257,13 @@ impl Running {
         }
     }
 
+    pub fn exited(&self) -> Option<String> {
+        match self {
+            Self::Android(a) => a.exited().map(|status| a.gone(status)),
+            _ => None,
+        }
+    }
+
     /// Start recording into the live file (ISS-1321): nothing records until this is asked.
     pub async fn record_on(&self) -> Result<(), String> {
         match self {

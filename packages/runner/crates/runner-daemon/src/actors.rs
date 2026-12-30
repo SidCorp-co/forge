@@ -348,9 +348,9 @@ async fn heartbeat(
     let period = std::time::Duration::from_secs(heartbeat::INTERVAL_SECS);
     let mut ticks = Ticks::new(period, cancel);
     while ticks.next().await.is_some() {
-        // a warm box whose device stopped answering is failed before an open can take it (ISS-1324)
+        // a box whose device stopped answering is failed by name: a warm one before an open can take it (ISS-1324), a live one so it never stands at agent with its emulator gone (ISS-2284)
         let sweep = boxes.clone();
-        tokio::spawn(async move { sweep.sweep_warm().await });
+        tokio::spawn(async move { sweep.sweep_devices().await });
         let conditions = heartbeat::Conditions {
             disk: disk.borrow().clone(),
             chat_rooms: runner_agent::claude_code::room::chat_room_facts(),

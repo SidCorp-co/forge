@@ -72,6 +72,7 @@ mod tests {
                 recorder: Default::default(),
                 warm: false,
                 closing: false,
+                misses: 0,
                 attach: None,
             },
         );
