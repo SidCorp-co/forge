@@ -1,1 +1,1 @@
-A run's silent clock counts a commit, a file written in its checkout or its transcript growing, never its process being read alive, and the suspect notice names the last real sign.
+**A silent run is judged by its real work.** Its clock counts a commit, a checkout write or transcript growth, never a process read alive, and the suspect notice names the last sign.

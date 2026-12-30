@@ -1,1 +1,1 @@
-`run declare` over an issue a live run holds is refused before any worktree or run is made, as the open would refuse it; one lost in the gap gives its cut tree back.
+**A declare over a held issue is refused before anything is made.** No worktree or run is left behind, and one that loses the issue before its open gives its cut tree back.
