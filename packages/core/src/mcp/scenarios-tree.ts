@@ -33,7 +33,7 @@ export const TREE_SCENARIOS: readonly CardScenario[] = [
       /looked up the precedents/i,
       /Reserve before you send/i,
       /TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, or name the point in `node`/i,
-      /a different matter now, name the point it belongs to in `node`/i,
+      /a different matter now, send `opensPoint: true`/i,
     ],
   },
   {
@@ -45,8 +45,8 @@ export const TREE_SCENARIOS: readonly CardScenario[] = [
     bad: 'the reworded question passed the check and reached the person a second time',
     good: 'read the refusal naming the earlier ask, wait for that answer, and name a node only for a different question',
     teaches: [
-      /any in this room when you name no `node`/i,
-      /No node and none outstanding opens its own point/i,
+      /any of your project in this room when you name no `node`/i,
+      /No node and none outstanding, or `opensPoint: true`, opens its own point/i,
     ],
   },
   {

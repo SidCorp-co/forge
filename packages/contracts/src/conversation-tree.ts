@@ -221,9 +221,9 @@ export const placeRequestSchema = z.strictObject({
 export type PlaceRequest = z.infer<typeof placeRequestSchema>;
 
 export const RESERVE_ASK_SHAPE =
-	"{ person: <participant id, user id or external key>, subject, statement, project?, node? }";
+	"{ person: <participant id, user id or external key>, subject, statement, project?, node?, opensPoint?: true }";
 export const TREE_ASK_OTHER_MATTER =
-	"To ask this person about a different matter now, name the point it belongs to in `node` (`ask.node` on a master post): an ask on a point is checked only against asks on that point";
+	"Another project's ask never holds yours. To ask this person about a different matter now, send `opensPoint: true` (`ask.opensPoint` on a master post), or name its point in `node`";
 
 export const reserveAskRequestSchema = z.strictObject({
 	person: z.string().trim().min(1).max(200),
@@ -237,6 +237,8 @@ export const reserveAskRequestSchema = z.strictObject({
 	statement: statementSchema,
 	project: z.uuid().optional(),
 	node: z.uuid().optional(),
+	/** A different matter from the person's outstanding ask in this project: the ask opens its own point. */
+	opensPoint: z.literal(true).optional(),
 });
 export type ReserveAskRequest = z.infer<typeof reserveAskRequestSchema>;
 

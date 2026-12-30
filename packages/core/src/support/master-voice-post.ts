@@ -5,7 +5,7 @@
 // at the room's top level: how a master asks a person for an approval (FB-1130).
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
-import { markAskSent, reserveAsk, settleAsk } from '../conversations/index.js';
+import { derivedScope, markAskSent, reserveAsk, settleAsk } from '../conversations/index.js';
 import { FIXED_REPLY_CONSTANT } from '../integrations/rocketchat/index.js';
 import {
   checkPostImages,
@@ -19,7 +19,7 @@ import {
   closesRefusal,
   forgetPromise,
   type PromiseWarning,
-  promiseWaitRefusal,
+  promiseWaitIssueRefusal,
   promiseWaitWarning,
   recordPromise,
 } from './master-promise.js';
@@ -49,14 +49,20 @@ async function incidentsOf(
 }
 
 async function reservedBefore(
-  actor: { userId: string },
+  actor: { userId: string; projectId: string },
   room: RoomRow,
   thread: string,
   ask: NonNullable<SupportMasterPostRequest['ask']>,
 ): Promise<Outcome<{ conversationId: string; askId: string }>> {
   const { namespace } = await roomAuth(room);
   const conversation = await threadConversationOf(room, namespace, thread);
-  const reserved = await reserveAsk(actor.userId, conversation.id, ask);
+  // the ask is the master's own project's where the room lists it: a shared room names no single one (FB-1418)
+  const own = (await derivedScope(conversation.id)).includes(actor.projectId);
+  const reserved = await reserveAsk(
+    actor.userId,
+    conversation.id,
+    own && !ask.project ? { ...ask, project: actor.projectId } : ask,
+  );
   if (!reserved.ok) {
     return {
       ok: false,
@@ -105,7 +111,7 @@ export async function postInVoicedThread(
   const files = await stagedFiles(actor, room, input.attachments);
   if (!files.ok) return files;
   const unkept =
-    promiseWaitRefusal(input.promise?.waitsOn, '/promise/waitsOn') ??
+    (await promiseWaitIssueRefusal(actor.projectId, input.promise?.waitsOn, '/promise/waitsOn')) ??
     (await closesRefusal(room, input.thread, input.closes, actor.projectId));
   if (unkept) return unkept;
   const slot = input.ask ? await reservedBefore(actor, room, input.thread, input.ask) : null;

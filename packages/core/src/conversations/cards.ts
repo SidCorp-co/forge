@@ -65,7 +65,7 @@ export const CONVERSATION_TREE_REST_CARDS = {
     ],
     practice: [
       'A question remains only for money, credentials, an irreversible production act or direction; anything else is decided on a precedent or on your reading, with the assumption stated.',
-      'A person holding an outstanding ask on the subject, or any in this room when you name no `node`, refuses TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, or name the point in `node`. No node and none outstanding opens its own point.',
+      'Your project’s ask on the subject, or any of your project in this room when you name no `node`, refuses TREE_ASK_OUTSTANDING naming the earlier ask and its time: wait for it, or name the point in `node`. No node and none outstanding, or `opensPoint: true`, opens its own point.',
       'Reserve before you send: a crash between the two leaves a slot a person can read and settle, never a question sent twice.',
     ],
     example: {
