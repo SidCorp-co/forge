@@ -228,6 +228,17 @@ export async function settledPage(
   return { landed, signedIn: true, why: null };
 }
 
+export async function lostOnReopen(
+  actor: BoxActor,
+  boxId: string,
+  asked: URL,
+  runId?: string,
+): Promise<string | null> {
+  await agentAct(actor, boxId, ['open', asked.toString()], runId);
+  const again = await settledPage(actor, boxId, asked, runId);
+  return again.signedIn ? null : `reopening ${asked.pathname} without signing in again, ${again.why}`;
+}
+
 const FRESH_TRIES = 6;
 const FRESH_PAUSE_MS = 500;
 
@@ -344,6 +355,10 @@ export async function signInBoxAs(
       `actor ${signIn.actor} signed in and the session was placed, but ${settled.why}`,
       '/box',
     );
+  }
+  const lost = await lostOnReopen(actor, boxId, target, runId);
+  if (lost !== null) {
+    throw refuse('BOX_SIGN_IN_FAILED', `actor ${signIn.actor} signed in once, but ${lost}`, '/box');
   }
   const landed = settled.landed;
   const kept = await attachShot(row, before);

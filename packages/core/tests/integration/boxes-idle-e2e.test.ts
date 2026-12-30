@@ -4,9 +4,6 @@
  * an agent's box nothing used for `BOX_LIMITS.agentIdleSeconds`, on the record, tells the device to
  * reap it, and its record says why it closed; a box its caller closed says so too.
  *
- * FB-1717 (ISS-2284 c88): an act whose result never came back stops reading pending at the sweep
- * once the longest a command runs has passed, saying the result is unknown, never that it did not run.
- *
  * @direct-test-of packages/core/src/boxes/acts.ts
  * @direct-test-of packages/core/src/boxes/allocate.ts
  * @direct-test-of packages/core/src/boxes/read.ts

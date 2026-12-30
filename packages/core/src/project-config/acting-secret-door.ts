@@ -166,7 +166,6 @@ async function declarationFor(
   return found;
 }
 
-/** How each permitted reader reads `ref` at its acting address (ISS-2219 c3, c5). */
 export function readersHow(
   projectId: string,
   ref: string,

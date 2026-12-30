@@ -202,13 +202,10 @@ const offerSchema = z.strictObject({
  *   tool's words in `detail`), after `box.recording.set` or a span's `recording`.
  * - `cdp`: what sessions attached to a browser box's CDP did (ISS-1322): each method that is not a
  *   read, in order, a run of one method as one line with its `count`, `refused` where the person's
- *   hold refused it. Core writes each into the act feed `via: cdp`, or `via: adb` where the report
- *   says so: an android box's attached adb, each line a service and its verb, or `via: x11`, a
- *   desktop box's attached X tools, each line an input request's name (ISS-2284).
+ *   hold refused it. Core writes each into the act feed by the report's `via` (cdp, adb or x11).
  *
- * A browser box's `ready` carries `attach.cdp`, the loopback URL of the device's CDP proxy, and an
- * android box's `attach.adb` and `serial`, its adb proxy's socket, and a desktop box's
- * `attach.display`, its X proxy; core hands each only to an agent on that device (`BOX_ROUTES.attach`).
+ * A box's `ready` carries `attach`, its device's loopback proxy (CDP, adb or X), which core hands
+ * only to an agent on that device (`BOX_ROUTES.attach`).
  */
 export const boxReportSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -300,7 +297,6 @@ export const boxReportSchema = z.discriminatedUnion("kind", [
 	}),
 ]);
 export type BoxReport = z.infer<typeof boxReportSchema>;
-/** Where a box's attach proxy answers on its device, as its `ready` said. */
 export type BoxAttachAt = NonNullable<Extract<BoxReport, { kind: "state" }>["attach"]>;
 
 // ---------- the tunnel: one stream per viewer or input socket ----------

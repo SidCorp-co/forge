@@ -1,17 +1,7 @@
-//! The attach door's X11 proxy (ISS-2284 c2, beside the CDP and adb proxies): what an agent on this
-//! device is handed by `forge-runner box attach` / forge_box `attach` for a desktop box, so its own
-//! X tools (`DISPLAY=127.0.0.1:<n> xdotool …`) drive the display the live view shows, while the
-//! person's hold still binds and the feed still sees it.
-//!
-//! It listens on a loopback X port of its own and relays the X protocol to the box's Xvfb socket,
-//! reading each request's header: the requests that put input on the display (XTEST `FakeInput`,
-//! `SendEvent`, `WarpPointer`, `SetInputFocus`) are writes, every other request passes. While a
-//! person holds the box (`box.take` until `box.release`) a write never reaches Xvfb: it is sent on
-//! as `GetInputFocus`, which keeps the connection's request count, and that request's reply comes
-//! back to the client as an X `Access` error on the refused request, which X tools print as
-//! `BadAccess` (the attach answer says this is `BOX_HELD_BY_PERSON`). Every write, passed or
-//! refused, is reported into the act feed `via: x11` by its request name. XTEST's opcode is the
-//! one the server answered the client's own `QueryExtension` with.
+//! The attach door's X11 proxy (ISS-2284 c2): a desktop box's own X display on this device, relaying
+//! to its Xvfb. While a person holds the box an input request (XTEST FakeInput, SendEvent, WarpPointer,
+//! SetInputFocus) is sent on as GetInputFocus, whose reply returns as BadAccess on the refused request,
+//! keeping the connection's request count. Each input is reported `via: x11` by its request name.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -25,26 +15,21 @@ use tokio::task::JoinSet;
 use crate::cdp::Seen;
 use crate::core::Core;
 
-/// The X displays the proxy may listen as (`127.0.0.1:<n>`, port 6000 + n), above any a box takes.
 const DISPLAYS: std::ops::RangeInclusive<u16> = 200..=299;
 const SEND_EVENT: u8 = 25;
 const WARP_POINTER: u8 = 41;
 const SET_INPUT_FOCUS: u8 = 42;
 const GET_INPUT_FOCUS: u8 = 43;
 const QUERY_EXTENSION: u8 = 98;
-/// XTEST's `FakeInput` minor opcode.
 const FAKE_INPUT: u8 = 2;
-/// X's `Access` error code: printed `BadAccess`.
 const BAD_ACCESS: u8 = 10;
 
-/// A running proxy. Dropping it stops the listener and every attached connection.
 pub struct Proxy {
     display: u16,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl Proxy {
-    /// What an agent is handed: the `DISPLAY` its X tools take.
     pub fn display(&self) -> String {
         format!("127.0.0.1:{}", self.display)
     }
@@ -56,8 +41,6 @@ impl Drop for Proxy {
     }
 }
 
-/// Start the proxy for box `box_id`, whose Xvfb answers at the unix socket `upstream`: `held` is
-/// the hold core said, and the writes it sees are reported to `core`.
 pub async fn serve(
     box_id: &str,
     upstream: PathBuf,
@@ -104,14 +87,11 @@ pub async fn serve(
     Ok(Proxy { display, task })
 }
 
-/// What both directions of one connection share: the client's byte order, XTEST's opcode once
-/// the server named it, the request asking for it, and the requests refused while held.
 #[derive(Default)]
 struct Shared {
     big_endian: bool,
     xtest: Option<u8>,
     asked_xtest: Option<u16>,
-    /// Refused requests by their sequence number, with their major and minor opcodes.
     refused: BTreeMap<u16, (u8, u8)>,
 }
 
@@ -142,7 +122,6 @@ impl Shared {
     }
 }
 
-/// The request's name where it puts input on the display; None for every other request.
 pub(crate) fn input_name(opcode: u8, minor: u8, xtest: Option<u8>) -> Option<&'static str> {
     match opcode {
         SEND_EVENT => Some("SendEvent"),
@@ -173,7 +152,6 @@ async fn relay(
     }
 }
 
-/// The client's setup, then each request: weighed, and passed, or sent on as `GetInputFocus`.
 async fn requests(
     mut from: impl AsyncRead + Unpin,
     mut to: impl AsyncWrite + Unpin,
@@ -256,8 +234,6 @@ async fn requests(
     }
 }
 
-/// The server's setup reply, then each reply, event and error: XTEST's opcode is read from the
-/// answer to the client's own question, and a refused request's stand-in reply becomes its error.
 async fn replies(
     mut from: impl AsyncRead + Unpin,
     mut to: impl AsyncWrite + Unpin,

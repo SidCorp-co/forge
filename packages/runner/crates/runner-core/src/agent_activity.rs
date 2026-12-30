@@ -40,9 +40,6 @@ pub enum Event {
     SubagentStopped,
     TeammateWentIdle,
     Compacted,
-    /// A question a person was asked through the box's relay is settled: allowed, denied, run out
-    /// or never asked (FB-1825). Sent by the relay hook, never registered with Claude Code, whose
-    /// own waiting mark stays until the session's next prompt.
     PermissionSettled,
 }
 
@@ -76,8 +73,7 @@ impl Event {
         }
     }
 
-    /// Every event this daemon registers with Claude Code, in the order it registers them; the
-    /// relay's own [`Event::PermissionSettled`] is none of them.
+    /// Every event this daemon registers with Claude Code, in the order it registers them.
     pub const ALL: [Event; 8] = [
         Event::PromptSubmitted,
         Event::Stopped,
@@ -150,8 +146,6 @@ pub struct Activity {
     /// thing here a reader can age while a turn runs, since nothing this
     /// daemon registers fires between a turn's start and its end (ISS-1244).
     pub transcript: Option<String>,
-    /// Who stopped on a question a person owes, each until its relay settles it: the lead (`""`)
-    /// or a child by its agent id. A new prompt, a turn's end or a compaction clears them all.
     awaiting_permission: std::collections::BTreeSet<String>,
     /// That the lead's last boundary this daemon saw ENDED its turn. Children
     /// this daemon holds without having seen that are still `Working`: after a
@@ -582,8 +576,6 @@ mod tests {
         assert_eq!(asked.doing_at(T0 + 4_500), Doing::AwaitingPermission);
     }
 
-    /// FB-1825: a relayed question once settled no longer reads as one, the lead's or a
-    /// background child's, with no next turn; one still unanswered goes on reading asked.
     #[test]
     fn a_settled_relayed_question_stops_reading_as_waiting_and_an_open_one_does_not() {
         const T0: i64 = 1_793_498_400_000;

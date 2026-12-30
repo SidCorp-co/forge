@@ -210,8 +210,7 @@ async function closeIdle(row: BoxRow, since: Date, actor: KernelActor): Promise<
 
 /**
  * The sweep: idle holds expire, idle agent boxes close, boxes that never came up fail, recordings a
- * device never sent say why (ISS-1338), ended issues' recordings go, acts whose result was lost on
- * the way back stop reading pending (FB-1717).
+ * device never sent say why (ISS-1338), ended issues' recordings go, lost act results settle.
  */
 export async function sweepBoxes(now = new Date()): Promise<{ moved: number }> {
   let moved = 0;

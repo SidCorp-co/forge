@@ -36,8 +36,7 @@ pub(crate) struct Slot {
     /// Core closed it while it was still opening: the open stops it when it returns.
     closing: bool,
     misses: u8,
-    /// The attach door's endpoint: a browser box's CDP proxy (ISS-1322) or an android box's adb
-    /// proxy (ISS-2284); gone with the slot.
+    /// The attach door's proxy (ISS-1322, ISS-2284); gone with the slot.
     attach: Option<attach::Door>,
 }
 

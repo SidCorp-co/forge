@@ -5,10 +5,9 @@
 //! lock no tool has, refusing a write `BOX_HELD_BY_PERSON` while a person holds the box, and
 //! records every act. It prints what the driver printed and exits with its exit code.
 //!
-//! `attach` (ISS-1322, ISS-2284) asks core for a browser box's CDP URL, an android box's adb
-//! socket or a desktop box's X display, which core hands only to a credential bound to the box's own device: the device's proxy
-//! serves it, where the person's hold binds and every write reaches the act feed. It prints the
-//! endpoint alone on stdout.
+//! `attach` (ISS-1322, ISS-2284) asks core for a box's CDP URL, adb socket or X display, which core
+//! hands only to a credential bound to the box's own device: the device's proxy serves it, where the
+//! person's hold binds and every write reaches the act feed. It prints the endpoint alone.
 
 use std::time::Duration;
 
@@ -73,9 +72,8 @@ pub enum Command {
         clear: bool,
     },
     /// For an agent on the box's device: print a browser box's CDP URL for Playwright
-    /// (`connectOverCDP`) or chrome-devtools-mcp (`--browserUrl`), an android box's adb socket
-    /// (`ADB_SERVER_SOCKET`) or a desktop box's X display (`DISPLAY`). Elsewhere it is refused
-    /// BOX_ATTACH_REMOTE; an ios box BOX_ATTACH_UNAVAILABLE.
+    /// (`connectOverCDP`), an android box's `ADB_SERVER_SOCKET` or a desktop box's `DISPLAY`.
+    /// Elsewhere BOX_ATTACH_REMOTE; an ios box BOX_ATTACH_UNAVAILABLE.
     Attach {
         /// The box's id.
         #[arg(name = "BOX")]
@@ -204,8 +202,7 @@ async fn attach(ctx: &Ctx, box_id: &str, run: Option<String>) -> anyhow::Result<
     Ok(())
 }
 
-/// The endpoint `attach` answered, and the line saying how to use it: a browser box's CDP URL, an
-/// android box's adb server socket or a desktop box's X display (ISS-2284).
+/// The endpoint `attach` answered, and the line saying how to use it.
 fn attach_lines(answer: &Value) -> anyhow::Result<(String, String)> {
     let at = &answer["attach"];
     if let (Some(socket), Some(serial)) = (at["adb"].as_str(), at["serial"].as_str()) {

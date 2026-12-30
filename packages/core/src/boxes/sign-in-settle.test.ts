@@ -24,7 +24,8 @@ vi.mock('./acts.js', () => ({
   },
 }));
 
-const { modeSignInRefusal, placementFault, sessionSteps, settledPage } = await import(
+const { lostOnReopen, modeSignInRefusal, placementFault, sessionSteps, settledPage } =
+  await import(
   './sign-in.js'
 );
 const actor = {} as never;
@@ -112,5 +113,21 @@ describe('a session with a refresh cookie scoped to an auth path (ISS-2061 c1, I
     );
     expect(host).toContain('names domain shop.test');
     expect(`${plain}${host}`).not.toContain('r-2061-value');
+  });
+});
+
+describe('a sign-in judged again on reopening the page (ISS-2085 c1, c2; ISS-2284 c10, c11)', () => {
+  it('passes a page that stays signed in when reopened', async () => {
+    answers.url = ['https://app.shop.test/contacts/1'];
+    expect(await lostOnReopen(actor, 'box', asked)).toBeNull();
+    expect(ran[0]).toEqual(['open', asked.toString()]);
+  });
+
+  it('fails one that reopens on its sign-in page or its signed-out screen', async () => {
+    answers.url = ['https://app.shop.test/login'];
+    expect(await lostOnReopen(actor, 'box', asked)).toContain('reopening /contacts/1');
+    answers.url = ['https://app.shop.test/contacts/1'];
+    answers.text = 'You are not signed in';
+    expect(await lostOnReopen(actor, 'box', asked)).toContain('not-signed-in screen');
   });
 });

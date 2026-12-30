@@ -179,7 +179,6 @@ pub async fn run(ctx: Ctx, args: Args) {
     }
     if args.relay && args.event == Event::PermissionRequested.wire() {
         println!("{}", relay::run(&ctx, &payload).await);
-        // settled however it ended: the box stops reading the asker as stopped on it (FB-1825)
         report_to_box(Event::PermissionSettled.wire(), &named_in(&payload)).await;
         return;
     }
@@ -235,7 +234,6 @@ pub async fn run(ctx: Ctx, args: Args) {
     report_to_box(&args.event, &names).await;
 }
 
-/// Tell this box's daemon what the session did, under its capability or as an adopted pane.
 async fn report_to_box(event: &str, names: &control::HookNames) {
     let Ok(cfg_path) = Config::path() else {
         return;

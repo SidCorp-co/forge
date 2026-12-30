@@ -1,10 +1,8 @@
 // The attach door (ISS-1322, ISS-2284): an agent on a box's own device takes the mode's native
-// endpoint and drives the box with a tool it already uses (Playwright `connectOverCDP`,
-// chrome-devtools-mcp `--browserUrl`, its own `adb` or X tools), on the same screen the person
-// watches. The device serves it through its CDP, adb or X proxy, which refuses an attached session's
-// writes while a person holds the box and reports each write; core writes those into the act feed
-// `via: cdp`, `adb` or `x11`, beside the act door's acts and the person's input, so one feed says
-// what reached the box. The act door stays the default.
+// endpoint (CDP, adb or X) and drives the box with a tool it already uses, on the screen the person
+// watches. The device's proxy refuses an attached session's writes while a person holds the box and
+// reports each write; core writes those into the act feed `via` that endpoint, beside the act door's
+// acts and the person's input, so one feed says what reached the box. The act door stays the default.
 
 import type { BoxReport } from '@forge/contracts/box-wire';
 import {

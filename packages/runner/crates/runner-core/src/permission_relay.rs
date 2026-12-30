@@ -39,8 +39,6 @@ pub const DENY: &str = "deny";
 /// The longest a prompt's input is shown to the person deciding, in characters.
 const INPUT_CHARS: usize = 1500;
 
-/// The longest question core takes in its plain words (`PLAIN_DECISION_MAX`, contracts'
-/// `plain-decision.ts`): a longer one is refused and nobody is asked (FB-1825).
 pub const PLAIN_CHARS: usize = 1000;
 
 /// One prompt as the hook received it.
@@ -53,7 +51,6 @@ pub struct Prompt {
     pub asked: Asked,
     /// The tool's whole input, pretty-printed and clipped, for the person deciding.
     pub input: String,
-    /// How long the whole command is (the input where it names none), in characters, unclipped.
     pub whole_chars: usize,
 }
 
@@ -88,8 +85,6 @@ pub fn prompt_in(payload: &[u8]) -> Prompt {
     }
 }
 
-/// What core is asked in plain words: the question and as much of the call's input as fits in
-/// [`PLAIN_CHARS`], its start kept and its whole length said where it was cut (FB-1825).
 pub fn plain_text(session: &str, p: &Prompt) -> String {
     let head = format!("{}\n\nThe call's input:\n", question_text(session, p));
     let note = format!("… (cut: the whole command is {} characters)", p.whole_chars);

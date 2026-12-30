@@ -340,9 +340,7 @@ async fn respond(sock: &mut TcpStream, status: &str, kind: &str, body: &str) -> 
 }
 
 /// The writes attached sessions made, gathered for [`FLUSH`] and reported in order, a run of one
-/// method collapsed into one line with its count, `via` the endpoint they came through (`cdp`
-/// reports bare, as cores before the adb door read it). Ends once the proxy and its connections
-/// are gone.
+/// method collapsed into one line with its count, `via` its endpoint. Ends with the proxy.
 pub(crate) async fn report(
     box_id: String,
     mut feed: mpsc::UnboundedReceiver<Seen>,

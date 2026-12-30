@@ -112,7 +112,6 @@ const attachable = (mode: BoxMode): mode is (typeof BOX_ATTACH_MODES)[number] =>
 const ACT_DOOR =
   'Drive it through the act door instead (`forge-runner box act <box> -- <command>`, forge_box act), which works from anywhere and where the hold binds';
 
-/** The endpoint each attachable mode's device reports, as the refusal names it. */
 const ENDPOINT = {
   browser: ['cdp', 'CDP endpoint', 'ISS-1322'],
   android: ['adb', 'adb endpoint', 'ISS-2284'],

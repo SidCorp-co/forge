@@ -71,9 +71,8 @@ export const boxes = pgTable(
     app: text('app'),
     view: jsonb('view').$type<{ codec: BoxViewCodec; width: number; height: number }>(),
     /**
-     * Where the device's proxy answers for a browser box's CDP (ISS-1322) or an android box's adb
-     * (ISS-2284), as its `ready` said: a loopback address, handed only to an agent on that device
-     * (`attachBox`), never on the record.
+     * Where the device's attach proxy answers (ISS-1322, ISS-2284), as its `ready` said: a
+     * loopback address, handed only to an agent on that device (`attachBox`), never on the record.
      */
     attach: jsonb('attach').$type<BoxAttachAt>(),
     recordingState: text('recording_state', { enum: BOX_RECORDING_STATES }),

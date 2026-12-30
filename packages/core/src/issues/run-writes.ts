@@ -66,7 +66,6 @@ interface AttachmentRow {
 
 const iso = (at: Date | string) => new Date(at).toISOString();
 
-/** Each issue verdict's citations that name no id, as `[issue seq, file name]` keys. */
 function namedCitations(rows: readonly VerdictRow[]): Set<string> {
   const named = new Set<string>();
   for (const r of rows) {

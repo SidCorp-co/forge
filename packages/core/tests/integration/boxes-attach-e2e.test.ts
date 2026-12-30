@@ -1,6 +1,6 @@
 /**
  * ISS-1322: an agent on a box's own device attaches its own tools to a browser box's CDP, served by
- * the device's proxy. Core hands the endpoint only to a caller on that device (`BOX_ATTACH_REMOTE`
+ * the device's proxy; ISS-2284 c1: an android box's adb the same way, its writes in the feed `via: adb`. Core hands the endpoint only to a caller on that device (`BOX_ATTACH_REMOTE`
  * elsewhere), never for a mode whose endpoint a take cannot revoke (`BOX_ATTACH_UNAVAILABLE`), and
  * writes what attached sessions did into the act feed `via: cdp`, beside the act door's acts.
  *
@@ -26,7 +26,10 @@ afterAll(async () => {
 });
 
 /** Open a box and bring it up as the device would; `attach` is what its `ready` carries. */
-async function runningBox(mode: 'browser' | 'android', attach?: { cdp: string }): Promise<string> {
+async function runningBox(
+  mode: 'browser' | 'android',
+  attach?: { cdp: string } | { adb: string; serial: string },
+): Promise<string> {
   await w.beat(healthy());
   const opened = await w.say('agent', 'POST', `/api/projects/${w.projectId}/boxes`, {
     mode,
@@ -157,14 +160,35 @@ describe('attach (ISS-1322)', () => {
     expect(late.json).toMatchObject({ code: 'BOX_CLOSED' });
   });
 
-  it('refuses an android box, and a browser box whose device reported no endpoint, BOX_ATTACH_UNAVAILABLE', async () => {
+  it('hands an android box its adb socket and writes what the attached adb did via adb (ISS-2284 c1)', async () => {
+    const at = { adb: 'tcp:127.0.0.1:41801', serial: 'emulator-5556' };
+    const id = await runningBox('android', at);
+    const attached = await w.say('checkout', 'POST', `/api/boxes/${id}/attach`, { runId: 'run-a' });
+    expect(attached.status, JSON.stringify(attached.json)).toBe(200);
+    expect(attached.json.attach).toEqual({ mode: 'android', ...at });
+    const said = await w.say('device', 'POST', `/api/boxes/${id}/report`, {
+      kind: 'cdp',
+      via: 'adb',
+      acts: [
+        { method: 'shell input', count: 1, refused: false },
+        { method: 'shell input', count: 1, refused: true },
+      ],
+    });
+    expect(said.status, JSON.stringify(said.json)).toBe(200);
+    expect((await feed(id)).map((a) => [a.via, a.command, a.state, a.refusal])).toEqual([
+      ['adb', ['attach'], 'done', null],
+      ['adb', ['shell input'], 'done', null],
+      ['adb', ['shell input'], 'refused', 'BOX_HELD_BY_PERSON'],
+    ]);
+    await w.say('agent', 'POST', `/api/boxes/${id}/close`, {});
+  });
+
+  it('refuses an android box whose runner reported no adb endpoint, and such a browser box, BOX_ATTACH_UNAVAILABLE', async () => {
     const android = await runningBox('android');
     const a = await w.say('checkout', 'POST', `/api/boxes/${android}/attach`, {});
     expect(a.status).toBe(409);
     expect(a.json).toMatchObject({ code: 'BOX_ATTACH_UNAVAILABLE' });
-    expect(String(a.json.message)).toContain(
-      'adb serial cannot be taken back when a person takes the box',
-    );
+    expect(String(a.json.message)).toContain('the device reported no adb endpoint for this box');
 
     const old = await runningBox('browser');
     const b = await w.say('checkout', 'POST', `/api/boxes/${old}/attach`, {});

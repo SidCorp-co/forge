@@ -20,7 +20,6 @@ const AT_REST = 'ISSUE_AT_REST' satisfies IssueTakeRefusalCode;
 
 /** One issue a door was asked to take, as far as this refusal reads it. */
 export interface RestingCandidate {
-  /** The issue's id, which the undo door takes; absent, the act names `<issue id>`. */
   id?: string;
   issueKey: string;
   status: IssueStatus;
@@ -68,7 +67,6 @@ function remedy(
   }
   // never "reopen it to judge it" (forge-core-61, 2026-10-29, `VISION: state-never-lies`)
   const builds = role ? `A \`${role}\` run builds, and no build works an issue that is over. ` : '';
-  // work still owed past a close (a rollout outside the release) has the undo act (ISS-2284 c95)
   const owed =
     status === 'closed'
       ? `. For work still owed on it (a rollout outside the release), undo the close with the reason: \`forge-runner api issues/${id}/undo -X POST -d '{"act":"close","reason":"<the work still owed>"}'\`, then declare the run again`

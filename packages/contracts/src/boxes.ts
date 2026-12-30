@@ -185,11 +185,7 @@ export const BOX_LIMITS = {
 	viewFpsMax: TUNNEL_BOX_FPS.max,
 	/** How long an act's REST call waits for the runner's result before answering `pending`. */
 	actWaitSeconds: 60,
-	/**
-	 * The longest an act runs on the device (the runner's `act::DEADLINE`). An act still pending a
-	 * minute past it had its result lost on the way back: the sweep settles it `failed`, result
-	 * unknown (FB-1717).
-	 */
+	/** The longest an act runs on the device (the runner's `act::DEADLINE`). */
 	actRunSeconds: 300,
 	actArgs: 64,
 	actArgChars: 4000,
@@ -345,9 +341,7 @@ export interface BoxRecord {
 /**
  * How an act reached the box: `act`, an agent's command through the act door (`forge-runner box
  * act`, forge_box `act`); `input`, a person's input socket; `cdp`, a session an agent attached to a
- * browser box's CDP (`attach`, ISS-1322), whose writes the device reports by method name; `adb`, an
- * agent's own adb attached to an android box (ISS-2284), whose writes it reports by service and verb;
- * `x11`, an agent's own X tools attached to a desktop box's display, reported by request name.
+ * box's CDP, adb or X display (`attach`, ISS-1322, ISS-2284), whose writes the device reports.
  */
 export const BOX_ACT_VIA = ["act", "input", "cdp", "adb", "x11"] as const;
 export type BoxActVia = (typeof BOX_ACT_VIA)[number];
@@ -374,8 +368,7 @@ export interface BoxActRecord {
 	/**
 	 * The driver argv for an agent's act; for a person's input, its `BoxInput` as JSON; for an
 	 * attached session (`via: cdp`), the CDP method and, where it ran several times in a row, `×n`
-	 * (`attach` itself reads `["attach"]`); for an attached adb (`via: adb`), the service and its
-	 * verb (`shell input`), never its arguments.
+	 * (`attach` itself reads `["attach"]`).
 	 */
 	command: string[];
 	state: "pending" | "done" | "failed" | "refused";
@@ -590,8 +583,7 @@ export const BOX_REFUSAL_CODES = [
 	"BOX_ATTACH_REMOTE",
 	/**
 	 * The box hands out no native endpoint: its mode's (a simulator) cannot be taken back when a
-	 * person takes the box, or its device reported none (a runner older than ISS-1322, or for an
-	 * android or desktop box older than ISS-2284).
+	 * person takes the box, or its device reported none (an older runner).
 	 */
 	"BOX_ATTACH_UNAVAILABLE",
 	/**
@@ -649,8 +641,7 @@ export const BOX_ROUTES = {
 	spans: "/api/boxes/:id/spans",
 	/**
 	 * POST: the mode's native endpoint for an agent on the box's own device (ISS-1322): a browser
-	 * box's CDP URL, an android box's adb server socket or a desktop box's X display (ISS-2284),
-	 * served by the device's proxy where the person's hold binds. `BoxAttachAnswer`.
+	 * box's CDP URL, an android box's adb socket or a desktop box's X display. `BoxAttachAnswer`.
 	 */
 	attach: "/api/boxes/:id/attach",
 	/**
@@ -679,17 +670,11 @@ export const BOX_ROUTES = {
 
 /**
  * The modes whose native endpoint an agent may attach to: those whose device takes back what an
- * attached tool sends when a person takes the box. A browser's CDP, an android box's adb and a
- * desktop box's X display go through the device's proxies; a simulator has no such door yet, so an
- * ios box attaches nothing.
+ * attached tool sends when a person takes the box, through the device's proxy.
  */
 export const BOX_ATTACH_MODES = ["browser", "android", "desktop"] as const satisfies readonly BoxMode[];
 
-/**
- * What `attach` answers: the box, and for a browser box the URL `connectOverCDP` or `--browserUrl`
- * takes; for an android box the `ADB_SERVER_SOCKET` its adb takes and the emulator's serial; for a
- * desktop box the `DISPLAY` its X tools take.
- */
+/** What `attach` answers: the box, and the endpoint its mode's own tools take. */
 export interface BoxAttachAnswer {
 	box: BoxRecord;
 	attach:

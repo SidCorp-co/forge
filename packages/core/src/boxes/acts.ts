@@ -166,10 +166,8 @@ async function handOverNow(deviceId: string, frame: BoxControlFrames['box.act'])
     .where(and(eq(boxActs.id, frame.actId), eq(boxActs.state, 'pending')));
 }
 
-/** Why an act whose result never came back failed: the device took it, so it may have run. */
 export const RESULT_LOST = `the device took the command but no result came back within the ${BOX_LIMITS.actRunSeconds}s a command may run: the result is unknown and it may have run, so read the box (snapshot, screenshot) before sending it again`;
 
-/** Acts still pending a minute past the longest a command runs: their result was lost (FB-1717). */
 export async function settleLostActs(now: Date): Promise<number> {
   const before = new Date(now.getTime() - (BOX_LIMITS.actRunSeconds + 60) * 1000);
   const lost = await db

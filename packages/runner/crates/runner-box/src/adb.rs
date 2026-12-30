@@ -1,18 +1,7 @@
-//! The attach door's adb proxy (ISS-2284 c1, beside ISS-1322's CDP proxy): what an agent on this
-//! device is handed by `forge-runner box attach` / forge_box `attach` for an android box, so its own
-//! `adb` (`ADB_SERVER_SOCKET=tcp:127.0.0.1:<port>`, or `adb -H 127.0.0.1 -P <port>`) drives the
-//! emulator the live view shows, while the person's hold still binds and the feed still sees it.
-//!
-//! It listens on its own loopback port and speaks the adb server's host protocol (a 4-hex-digit
-//! length, then the request) to the device's shared adb server. Only the box's own serial is
-//! reachable: a transport to any device is pinned to it, one naming another is refused, and the
-//! requests that would end or rewire the shared server (`kill`, `connect`, `disconnect`, …) are
-//! refused. The service asked on the device is weighed by [`is_read`]: while a person holds the box
-//! (`box.take` until `box.release`) a write is answered `FAIL` naming `BOX_HELD_BY_PERSON` and never
-//! reaches the emulator, and a write stream already open (an interactive shell) is cut when the
-//! hold begins; a read passes. Every write, passed or refused, is reported into the box's act feed
-//! `via: adb` by its service and verb (`shell input`), never its arguments, since `input text`
-//! carries what was typed.
+//! The attach door's adb proxy (ISS-2284 c1): an android box's own adb endpoint on this device, relaying
+//! the adb host protocol to the shared adb server for the box's serial alone. While a person holds
+//! the box a write service is answered `FAIL BOX_HELD_BY_PERSON` and an open write stream is cut;
+//! reads pass. Each write is reported `via: adb` by service and verb, never its arguments.
 
 use std::sync::Arc;
 
@@ -24,19 +13,15 @@ use tokio::task::JoinSet;
 use crate::cdp::Seen;
 use crate::core::Core;
 
-/// The longest request the adb protocol carries (its length is four hex digits).
 const REQUEST_BYTES: usize = 0xffff;
-/// The longest feed line reported (`box-wire.ts` `cdp.acts.method`).
 const METHOD_CHARS: usize = 120;
 
-/// A running proxy. Dropping it stops the listener and every attached connection.
 pub struct Proxy {
     port: u16,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl Proxy {
-    /// What an agent is handed: the `ADB_SERVER_SOCKET` its adb takes.
     pub fn socket(&self) -> String {
         format!("tcp:127.0.0.1:{}", self.port)
     }
@@ -48,7 +33,6 @@ impl Drop for Proxy {
     }
 }
 
-/// The port the device's shared adb server answers on: `ANDROID_ADB_SERVER_PORT`, else 5037.
 pub fn server_port() -> u16 {
     std::env::var("ANDROID_ADB_SERVER_PORT")
         .ok()
@@ -56,8 +40,6 @@ pub fn server_port() -> u16 {
         .unwrap_or(5037)
 }
 
-/// Start the proxy for box `box_id`, whose emulator is `serial` on the adb server at `upstream`:
-/// `held` is the hold core said, and the writes it sees are reported to `core`.
 pub async fn serve(
     box_id: &str,
     serial: &str,
@@ -103,20 +85,14 @@ pub async fn serve(
     Ok(Proxy { port, task })
 }
 
-/// What the first request of a connection is, once weighed against the box's serial.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Host {
-    /// A transport switch, rewritten to the box's serial: the service request follows it.
     Transport { request: String, tport: bool },
-    /// The device list, answered with the box's device alone.
     Devices(String),
-    /// A host request that is passed as asked and then relayed.
     Pass(String),
-    /// Refused, with the words the client prints.
     Refuse(String),
 }
 
-/// Weigh a connection's first request: only the box's `serial` is reachable through the proxy.
 pub(crate) fn host(request: &str, serial: &str) -> Host {
     let other = |named: &str| {
         Host::Refuse(format!(
@@ -153,7 +129,6 @@ pub(crate) fn host(request: &str, serial: &str) -> Host {
         };
     }
     if let Some(rest) = request.strip_prefix("host-serial:") {
-        // A serial may hold a colon (`host:port` of a networked device); the box's never names one.
         return match rest.strip_prefix(&format!("{serial}:")) {
             Some(_) => Host::Pass(request.to_string()),
             None => other(rest.split(':').next().unwrap_or(rest)),
@@ -180,7 +155,6 @@ pub(crate) fn host(request: &str, serial: &str) -> Host {
     }
 }
 
-/// The shell verbs that only read: a screenshot, the view tree, the system's state and logs.
 const READ_VERBS: &[&str] = &[
     "screencap",
     "dumpsys",
@@ -199,8 +173,6 @@ const READ_VERBS: &[&str] = &[
     "pidof",
 ];
 
-/// The service's feed line: `shell input`, `exec screencap`, or the service's own name (`sync`,
-/// `reboot`), never its arguments.
 pub(crate) fn line_of(service: &str) -> String {
     let (name, rest) = split_service(service);
     let mut line = name.to_string();
@@ -216,17 +188,14 @@ pub(crate) fn line_of(service: &str) -> String {
     line.chars().take(METHOD_CHARS).collect()
 }
 
-/// The service's name (`shell`, `exec`, `sync`, …) and what it runs, options dropped.
 fn split_service(service: &str) -> (&str, &str) {
     let (head, rest) = service.split_once(':').unwrap_or((service, ""));
     let name = head.split(',').next().unwrap_or(head);
     (name, rest)
 }
 
-/// Whether a device service only reads: a shell or exec whose command is a read verb (`uiautomator
-/// dump`, `pm list|path`, `wm size|density` and `settings get` with nothing set), the framebuffer,
-/// debugger lists, or a device-state query. Everything else is a write: input, `am`, an install,
-/// a push (`sync:` carries pushes as well as pulls), a reboot, an interactive shell.
+/// A read: a shell or exec of a read verb, the framebuffer, a device-state query. Everything else
+/// writes: input, `am`, an install, a push (`sync:` carries pushes as well as pulls), a shell.
 pub fn is_read(service: &str) -> bool {
     let (name, rest) = split_service(service);
     match name {
@@ -277,7 +246,6 @@ impl Conn {
             .map_err(|e| format!("the device's adb server at port {}: {e}", self.upstream))
     }
 
-    /// The device list with the box's own device alone in it.
     async fn devices(&self, sock: &mut TcpStream, request: &str) -> Result<(), String> {
         let mut server = self.server().await?;
         write_request(&mut server, request).await?;
@@ -304,7 +272,6 @@ impl Conn {
         write_request(sock, &mine).await
     }
 
-    /// A transport to the box's device, then its one service, weighed against the hold.
     async fn transport(
         &self,
         mut sock: TcpStream,
@@ -355,8 +322,6 @@ impl Conn {
     }
 }
 
-/// Relay both ways until either side closes; a write stream (`hold` given) is cut once a person
-/// takes the box, so nothing it sends after the take reaches the device.
 async fn pipe(
     sock: TcpStream,
     server: TcpStream,
@@ -388,7 +353,6 @@ async fn pipe_rest(sock: &mut TcpStream, mut server: TcpStream) -> Result<(), St
         .map_err(|e| e.to_string())
 }
 
-/// One request: four hex digits of length, then that many bytes.
 pub(crate) async fn read_request(sock: &mut TcpStream) -> Result<String, String> {
     let mut len = [0u8; 4];
     sock.read_exact(&mut len)
@@ -413,7 +377,6 @@ pub(crate) async fn write_request(sock: &mut TcpStream, body: &str) -> Result<()
         .map_err(|e| e.to_string())
 }
 
-/// `FAIL` and the words, as the adb server refuses: the client prints them.
 async fn fail(sock: &mut TcpStream, why: &str) -> Result<(), String> {
     let why: String = why.chars().take(REQUEST_BYTES / 4).collect();
     sock.write_all(b"FAIL").await.map_err(|e| e.to_string())?;
