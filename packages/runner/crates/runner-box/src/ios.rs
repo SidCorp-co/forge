@@ -542,7 +542,7 @@ impl Shooter {
     }
 }
 
-async fn download(url: &str, at: &Path) -> Result<(), String> {
+pub(crate) async fn download(url: &str, at: &Path) -> Result<(), String> {
     let said = |e: reqwest::Error| format!("the build at {url} did not download: {e}");
     let mut resp = reqwest::get(url)
         .await

@@ -116,14 +116,7 @@ impl Running {
                     dir.join("session.webm"),
                     dir.join("device"),
                 );
-                let opened = a
-                    .open(
-                        &s.android_avd,
-                        &s.android_snapshot,
-                        spec.url.as_deref(),
-                        spec.within,
-                    )
-                    .await;
+                let opened = a.open(&s.android_avd, &s.android_snapshot, spec).await;
                 ctx.emulator_ports.release(port);
                 opened.map(|()| Self::Android(a))
             }
@@ -183,6 +176,13 @@ impl Running {
             i.stop(false).await;
         }
         opened.map(|()| Self::Ios(i))
+    }
+
+    pub async fn own_act(&self, command: &[String]) -> Option<crate::act::Outcome> {
+        match self {
+            Self::Android(a) => android::phone::act(a, command).await,
+            _ => None,
+        }
     }
 
     pub fn mode(&self) -> &'static str {

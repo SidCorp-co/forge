@@ -10,6 +10,8 @@ use std::time::{Duration, SystemTime};
 
 use crate::{act, proc, record};
 
+pub mod phone;
+
 /// The console ports the adb server finds emulators on by itself: 5554, 5556 … 5584.
 pub const PORTS: std::ops::RangeInclusive<u16> = 5554..=5584;
 
@@ -98,6 +100,8 @@ pub struct Android {
     state_dir: PathBuf,
     emulator: Mutex<Option<tokio::process::Child>>,
     rotating: tokio::sync::Mutex<()>,
+    real_keyboard: std::sync::atomic::AtomicBool,
+    app: Mutex<Option<String>>,
 }
 
 impl Android {
@@ -123,6 +127,8 @@ impl Android {
             state_dir,
             emulator: Mutex::new(None),
             rotating: tokio::sync::Mutex::new(()),
+            real_keyboard: Default::default(),
+            app: Mutex::new(None),
         }
     }
 
@@ -153,7 +159,7 @@ impl Android {
                 .map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
                 .unwrap_or_default(),
         );
-        cmd.args(args)
+        cmd.args(phone::driver_args(self, args))
             .args(["--platform", "android", "--serial", &self.serial])
             .env("AGENT_DEVICE_STATE_DIR", &self.state_dir)
             .env("ANDROID_HOME", &self.tools.sdk)
@@ -162,15 +168,15 @@ impl Android {
         cmd
     }
 
-    /// Boot the emulator, wait for Android, push scrcpy's server, open `url` where one is named.
-    /// Nothing records until asked (`start_recording`, ISS-1321).
+    /// Boot the emulator, wait for Android, push scrcpy's server, then set the viewport, install and
+    /// open the app and open `url`, each where named (`phone::ready`). Nothing records until asked.
     pub async fn open(
         &self,
         avd: &str,
         snapshot: &str,
-        url: Option<&str>,
-        within: Duration,
+        ask: &crate::mode::Spec,
     ) -> Result<(), String> {
+        let within = ask.within;
         let until = tokio::time::Instant::now() + within;
         for dir in [self.recording.parent(), Some(self.state_dir.as_path())]
             .into_iter()
@@ -216,10 +222,8 @@ impl Android {
             Duration::from_secs(60),
         )
         .await?;
-        if let Some(url) = url {
-            self.navigate(url).await?;
-        }
-        Ok(())
+        let (app, url) = (ask.app.as_deref(), ask.url.as_deref());
+        self.ready(ask.viewport, app, url, until).await
     }
 
     /// Start recording the screen into the live file (ISS-1321).

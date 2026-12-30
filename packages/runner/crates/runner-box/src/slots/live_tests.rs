@@ -76,3 +76,22 @@ async fn a_live_box_whose_adb_stops_answering_is_failed_at_its_third_missed_swee
     assert!(failed_of(&said, live).is_none(), "{:?}", said.kinds());
     assert!(b.slots().contains_key(live));
 }
+
+#[tokio::test]
+async fn an_android_box_answers_its_own_phone_verbs_on_the_runner_and_never_hands_them_to_agent_device(
+) {
+    let id = box_id();
+    let root = Scratch::new("own");
+    let said = Arc::new(Said::default());
+    let b = boxes(&root, said.clone());
+    let adb = fake_adb(&root);
+    plant_android(&b, &root, id, 5554, &adb);
+    go_live(&b, id);
+    let act = json!({ "boxId": id, "actId": "1c9e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a7c", "command": ["phone", "bogus"], "kind": "read" });
+    b.handle("box.act", act).await.unwrap();
+    let k = said.kinds();
+    let report = k.iter().find(|k| k["kind"] == "act").expect("act report");
+    assert_eq!(report["exitCode"], 2);
+    let stderr = report["stderr"].as_str().unwrap();
+    assert!(stderr.contains("`phone shot --keyboard`"), "{stderr}");
+}

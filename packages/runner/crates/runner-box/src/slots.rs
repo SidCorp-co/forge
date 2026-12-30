@@ -330,7 +330,10 @@ impl Boxes {
     async fn act(&self, f: frames::Act) {
         let started = std::time::Instant::now();
         let outcome = match self.running(&f.box_id) {
-            Some(r) => act::run(r.driver(&f.command), act::DEADLINE).await,
+            Some(r) => match r.own_act(&f.command).await {
+                Some(o) => o,
+                None => act::run(r.driver(&f.command), act::DEADLINE).await,
+            },
             None => act::Outcome::failed(
                 format!("box {} is not running on this device", f.box_id),
                 started,
