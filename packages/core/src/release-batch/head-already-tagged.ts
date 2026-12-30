@@ -25,17 +25,30 @@ import { productionHead } from './sweep-head.js';
  * the release that shipped them with an empty roster. Forge reads no commit to place them: the way on
  * is each issue's agent recording the release that shipped it, or a cut once new work has landed.
  */
-/** Whether every issue landed (merged mark) at or before `cutAt`: its work is in the release cut then. */
-async function landedBy(issueIds: readonly string[], cutAt: Date): Promise<boolean> {
-  if (issueIds.length === 0) return false;
+/** Each issue's landing time (its merged mark), one row per issue found. */
+async function landingTimes(issueIds: readonly string[]): Promise<Array<Date | null>> {
+  if (issueIds.length === 0) return [];
   const rows = await db
     .select({ at: issues.mergedAt })
     .from(issues)
     .where(inArray(issues.id, [...issueIds]));
+  return rows.map((r) => r.at);
+}
+
+/** Whether every issue landed (merged mark) at or before `cutAt`: its work is in the release cut then. */
+async function landedBy(issueIds: readonly string[], cutAt: Date): Promise<boolean> {
+  const at = await landingTimes(issueIds);
   return (
-    rows.length === issueIds.length &&
-    rows.every((r) => r.at !== null && r.at.getTime() <= cutAt.getTime())
+    at.length > 0 &&
+    at.length === issueIds.length &&
+    at.every((t) => t !== null && t.getTime() <= cutAt.getTime())
   );
+}
+
+/** Whether every issue landed after `cutAt`: the release cut then cannot hold its work (FB-1411). */
+export async function landedAfter(issueIds: readonly string[], cutAt: Date): Promise<boolean> {
+  const at = await landingTimes(issueIds);
+  return at.length > 0 && at.every((t) => t !== null && t.getTime() > cutAt.getTime());
 }
 
 /** The shipped release whose commit is the head a cut would carry, and how it holds it. */
@@ -174,15 +187,18 @@ export async function assertHeadNotTagged(
   if (!held) return;
   if (await landedBy(issueIds, held.cutAt))
     throw allLiveRefusal(projectId, held.version, held.head, issueIds.length);
+  const record = (await landedAfter(issueIds, held.cutAt))
+    ? `Every issue it names landed after ${held.version} was cut, so ${held.version} cannot hold their work: one that changed no code is recorded as shipped in no release, POST /api/projects/${projectId}/shipped-in-records { issueId, version: null, evidence }, which takes it off the draft.`
+    : `Where a roster issue's work is in ${held.version}, its agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${held.version}", evidence }.`;
   if (held.kind === 'tagged') {
     throw refuseRelease(
       'RELEASE_HEAD_ALREADY_TAGGED',
-      `${held.headWord}, is already tagged \`${held.tagName}\` by the release before this one (${held.version}), so a release cut now has nothing past it to ship and no run was started. Where a roster issue's work is in ${held.version}, its agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${held.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
+      `${held.headWord}, is already tagged \`${held.tagName}\` by the release before this one (${held.version}), so a release cut now has nothing past it to ship and no run was started. ${record} Otherwise land the work this roster waits on, then cut again.`,
     );
   }
   throw refuseRelease(
     'RELEASE_HEAD_ALREADY_SHIPPED',
-    `${held.headWord}, is the commit release ${held.version} already shipped, so a release cut now has nothing past it to ship and no run was started; the issues this call names would be claimed into a new draft and ${held.version} would stay without them. Where their work is in ${held.version}, each issue's agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${held.version}", evidence }. Otherwise land the work this roster waits on, then cut again.`,
+    `${held.headWord}, is the commit release ${held.version} already shipped, so a release cut now has nothing past it to ship and no run was started; the issues this call names would be claimed into a new draft and ${held.version} would stay without them. ${record} Otherwise land the work this roster waits on, then cut again.`,
   );
 }
 

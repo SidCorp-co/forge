@@ -2003,6 +2003,10 @@ export const SAID = {
 		en: "release {v} shipped this unclosed work: record it there with {route}",
 		vars: { v: "version", route: "code" },
 	},
+	"releases.rule.headHeldLate": {
+		en: "release {v} holds this head, cut before this work landed: record work that changed no code as shipped in no release (version: null) with {route}",
+		vars: { v: "version", route: "code" },
+	},
 	"releases.rule.landedPromoted": {
 		en: "landed on {branch}; promotion !{number} merged: record the served release with {route}",
 		vars: { branch: "name", number: "count", route: "code" },

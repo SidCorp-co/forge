@@ -116,6 +116,8 @@ export interface Shared {
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
   residueHeldBy?: string | null;
+  /** Whether every draft issue landed after that release was cut, so it cannot hold them (FB-1411). */
+  headHeldLate?: boolean;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
   promotedBy?: ReadonlyMap<string, number>;
   viewer: ViewerFacts | null;

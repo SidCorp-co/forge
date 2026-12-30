@@ -1,7 +1,7 @@
 // The release holding a draft's head or its residue (ISS-1645, FB-1630) and a landed release's promotion (ISS-1731).
 
 import { readReleasePath } from '../project-config/index.js';
-import { headHeldBy } from './head-already-tagged.js';
+import { headHeldBy, landedAfter } from './head-already-tagged.js';
 import { mergedPromotionOf } from './promotion-standing.js';
 import type { Part } from './release-read-views.js';
 import { residueReleasesOf } from './residue.js';
@@ -35,6 +35,7 @@ export async function heldFactsOf(
 ): Promise<{
   headHeldBy: string | null;
   residueHeldBy: string | null;
+  headHeldLate: boolean;
   promotedBy: Map<string, number>;
 }> {
   const promotedBy = new Map<string, number>();
@@ -42,7 +43,13 @@ export async function heldFactsOf(
     ? await headHeldBy(projectId, 'records')
     : null;
   const residueHeldBy = held ? await residueHeldByOf(projectId, parts) : null;
-  if (!withHeld) return { headHeldBy: held?.version ?? null, residueHeldBy, promotedBy };
+  // a release cut before every draft issue landed cannot hold them: the draft names the no-release
+  // record, never a record on it (FB-1411)
+  const draftIds = parts.filter((p) => p.state === 'draft').flatMap((p) => p.issueIds);
+  const headHeldLate = held ? await landedAfter(draftIds, held.cutAt) : false;
+  if (!withHeld) {
+    return { headHeldBy: held?.version ?? null, residueHeldBy, headHeldLate, promotedBy };
+  }
   const deploysFrom = await deploysFromOf(projectId);
   if (deploysFrom !== null) {
     for (const p of parts) {
@@ -51,5 +58,5 @@ export async function heldFactsOf(
       if (n !== null) promotedBy.set(p.version, n);
     }
   }
-  return { headHeldBy: held?.version ?? null, residueHeldBy, promotedBy };
+  return { headHeldBy: held?.version ?? null, residueHeldBy, headHeldLate, promotedBy };
 }

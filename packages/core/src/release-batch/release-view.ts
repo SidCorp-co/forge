@@ -59,6 +59,7 @@ interface TurnFacts {
   headHeldBy?: string | null;
   /** The shipped release whose residue is this draft's whole roster: the release that names it, not the head's (FB-1630). */
   residueHeldBy?: string | null;
+  headHeldLate?: boolean;
   promotedBy?: number | null;
   required: boolean;
   /** Where the gate is not enforced a pending ask holds nothing, so the release waits on the master. Absent reads as enforced. */
@@ -181,7 +182,7 @@ function draftTurn(f: TurnFacts): Turn {
   // the cut door refuses this draft: naming that cut as the act would repeat every pass
   if (f.headHeldBy) {
     return doneOn(
-      say('releases.rule.headHeld', {
+      say(f.headHeldLate ? 'releases.rule.headHeldLate' : 'releases.rule.headHeld', {
         v: f.headHeldBy,
         route: `POST /api/projects/${f.projectId}/shipped-in-records`,
       }),
