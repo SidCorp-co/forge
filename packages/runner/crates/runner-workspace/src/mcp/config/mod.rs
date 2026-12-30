@@ -593,9 +593,6 @@ fn borrowed_credential_from(
     Ok(Some(borrowed))
 }
 
-/// What a pane handed a slug-keyed credential path is told once the runner keyed the credential by
-/// its project's id and no link at the old path stands (ISS-2386): where it is now, and the call
-/// that re-places the pane.
 fn moved_since_placed(path: &Path, project_id: Option<&str>, slug: Option<&str>) -> Option<String> {
     let dir = path.parent()?;
     let master = dir.parent()?;

@@ -1,9 +1,5 @@
-//! A pane placed before a daemon start that keys its checkout credential by the project's id keeps
-//! answering on the path it was handed, and so does a subagent inheriting its environment (ISS-2386).
-//! On sid-xeon-1, 2026-12-30, the dev.87 start moved 28 credentials from `master/<slug>/` to
-//! `checkout/<id>/`, and every live master's `forge-runner api` failed on its `$FORGE_BORROW_FROM`;
-//! a later sweep removed the links put back by hand. The pane here is a live process carrying the
-//! environment `terminal::pane_env_in` builds, and the sweep is the one the daemon runs.
+//! A pane placed before a daemon start that keys its checkout credential by id keeps its path, as
+//! its subagent does (ISS-2386: dev.87 on sid-xeon-1 stranded every live master, 2026-12-30).
 #![cfg(unix)]
 
 use std::io::{Read, Write};
@@ -37,7 +33,6 @@ impl Drop for Pane {
     }
 }
 
-/// A core that answers 200 to the checkout credential and 401 to anything else, logging each bearer.
 fn stand_in_core() -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -79,7 +74,6 @@ fn write(path: &Path, body: &str) {
     std::fs::write(path, body).unwrap();
 }
 
-/// A box whose `forge` checkout credential still sits under its slug, as a runner before ISS-2369 left it.
 fn a_box(core: &str) -> (Scratch, PathBuf) {
     let root = std::env::temp_dir().join(format!("frmv-{}", uuid::Uuid::new_v4().simple()));
     let daemon = root.join("xdg/forge-runner");
@@ -109,7 +103,6 @@ fn in_pane_env(cmd: &mut Command, root: &Path, env: &[(String, String)]) {
         .current_dir(root);
 }
 
-/// `forge-runner api <route>` from the pane, and from a subagent's shell the pane started.
 fn calls(root: &Path, env: &[(String, String)], route: &str) -> [Output; 2] {
     let bin = env!("CARGO_BIN_EXE_forge-runner");
     let mut pane = Command::new(bin);

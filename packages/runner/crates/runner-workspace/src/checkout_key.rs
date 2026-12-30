@@ -161,8 +161,7 @@ pub fn adopt(base: &Path, project_id: &str, found: Found) -> (PathBuf, Option<St
     }
 }
 
-/// `from` moved to `to`, with a link left at `from` for a pane already handed that path (ISS-2386):
-/// whether the link stands.
+/// Whether a link to `to` stands at `from` for a pane already handed that path (ISS-2386).
 fn move_leaving_link(from: &Path, to: &Path) -> std::io::Result<bool> {
     #[cfg(unix)]
     if std::fs::hard_link(from, to).is_ok() {
@@ -172,7 +171,6 @@ fn move_leaving_link(from: &Path, to: &Path) -> std::io::Result<bool> {
     Ok(link_over(to, from).is_ok())
 }
 
-/// `at` replaced in one rename by a link to `target`, so a reader of `at` never finds it missing.
 #[cfg(unix)]
 fn link_over(target: &Path, at: &Path) -> std::io::Result<()> {
     let tmp = at.with_extension(format!("link.{}", std::process::id()));
@@ -188,9 +186,7 @@ fn link_over(_target: &Path, _at: &Path) -> std::io::Result<()> {
     Err(std::io::ErrorKind::Unsupported.into())
 }
 
-/// The credential a project left under the slug `key`, once its id-keyed copy stands: removed where
-/// no live pane names it, else kept as a link to that copy, so the one credential has one live path
-/// and a pane placed before the move keeps reading the path it was handed until it ends.
+/// A slug-keyed leftover: removed once no live pane names it, else kept as a link to the one credential.
 pub(crate) fn settle_leftover(
     base: &Path,
     project_id: &str,
