@@ -50,12 +50,3 @@ describe('a client-facing design file is a comparison sheet read at a glance (IS
     expect(prose('mockups')).toContain(line);
   });
 });
-
-describe("the mockups guide leads an MCP client to a mockup's content (ISS-2289 c97, FB-1766)", () => {
-  it('serves the mockup_content card and a mockup_get card that sends the content there', () => {
-    const guide = prose('mockups');
-    expect(guide).toContain('Reads the content of a mockup (MK-n)');
-    expect(guide).toContain('its content is mockup_content’s, as its url opens only on the web');
-    expect(guide).not.toContain('its content is at the url it names');
-  });
-});

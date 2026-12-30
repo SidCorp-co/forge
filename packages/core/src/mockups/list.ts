@@ -101,7 +101,6 @@ export async function mockupBytes(
   return file.ok ? { ...file, bytes: await file.read() } : file;
 }
 
-/** The file of a mockup by id, as a download ticket names it; the ticket was minted past its gate. */
 export async function mockupFileOf(mockupId: string) {
   const [row] = await db.select().from(mockups).where(eq(mockups.id, mockupId));
   if (!row) return null;

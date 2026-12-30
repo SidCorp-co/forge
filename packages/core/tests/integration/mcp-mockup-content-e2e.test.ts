@@ -1,14 +1,6 @@
-/**
- * ISS-2289 c96 (FB-1766): an agent holding only an MCP token reads a mockup's content by its key.
- * Before, mockup_get answered its name, size and a web url that answers an MCP token 401. Through
- * `/mcp` against real Postgres: an HTML page and a wireframe come back as text framed as data, an
- * image and a sketch as a picture block, every read with a download link that opens with no
- * credential, a mockup over the inline cap with that link and why, the read held to the record's
- * permission, and a project keeping its data from every provider refusing it by name.
- *
- * @direct-test-of packages/core/src/product-door/mockup-content.ts
- * @direct-test-of packages/core/src/uploads/attachment-lookup.ts
- */
+// @direct-test-of packages/core/src/product-door/mockup-content.ts
+// @direct-test-of packages/core/src/uploads/attachment-lookup.ts
+// ISS-2289 c96, c97 (FB-1766): a mockup's content read by its key through `/mcp` alone.
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { api, type Body, patToken } from '../helpers/api.js';
@@ -17,7 +9,6 @@ import { addProjectMember, createTestUser } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { BOARD, openPictureWorld, pictureDoors } from '../helpers/requirement-picture-world.js';
 
-// the inline cap is read once per process, so this file's is set before anything reads it
 vi.hoisted(() => {
   process.env.UPLOADS_INLINE_MAX_BYTES = '4096';
 });
@@ -89,7 +80,6 @@ const file = (kind: string, name: string, mime: string, bytes: Buffer) => ({
   contentBase64: bytes.toString('base64'),
 });
 
-/** The download link with no credential at all: the ticket in its path is the credential. */
 async function download(url: unknown) {
   expect(String(url)).toMatch(/^https?:\/\/[^/]+\/api\/uploads\/download\/[0-9a-f-]{36}$/);
   return api(null, 'GET', new URL(String(url)).pathname);
@@ -200,7 +190,17 @@ describe('a mockup read over MCP alone (ISS-2289 c96)', () => {
     expect(found.actions[0]).toMatch(/^design\.mockup_content — /);
   });
 
-  // last: it turns the project's policy to no_egress for good
+  it('is taught by the mockups guide, which serves its card and sends mockup_get there (c97)', async () => {
+    const guide = await api(null, 'GET', '/api/guides/mockups.md');
+    expect(guide.status).toBe(200);
+    const text = String((guide.body as { text?: string }).text);
+    expect(text).toContain('design.mockup_content');
+    expect(text).not.toContain('its content is at the url it names');
+    expect(text).toContain('### `design.mockup_content`');
+    expect(text).toContain('read its content by its key');
+    expect(text).toContain('its content is mockup_content’s, as its url opens only on the web');
+  });
+
   it('is refused by name on a project that keeps its data from every provider', async () => {
     const mk = await propose(file('html', 'closed.html', 'text/html', Buffer.from(PAGE)));
     await seedProjectDocument(w.projectId, w.ownerId, {

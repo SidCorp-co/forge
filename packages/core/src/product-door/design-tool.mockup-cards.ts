@@ -25,7 +25,7 @@ export const MOCKUP_CARDS = {
     scenarios: ['a requirement’s mockups listed before another is proposed'],
   },
   mockup_get: {
-    purpose: 'Reads one mockup (MK-n): its kind, caption, status and content url.',
+    purpose: 'Reads one mockup’s record (MK-n): its kind, caption and status.',
     situations: [
       {
         when: 'a person names a mockup, or asks what one shows or whether it was accepted',
@@ -62,7 +62,6 @@ export const MOCKUP_CARDS = {
       'downloadUrl opens without signing in until downloadExpiresAt: never log it or paste it into a comment.',
     ],
     example: { projectId: '<project uuid>', mockup: 'MK-3' },
-    // FB-1766: an MCP client read MK-8 by mockup_get and opened its url, which answers 401 to an MCP token
     redFlag:
       'Opening the url mockup_get names: the web serves it, and an MCP token is answered 401.',
     family: 'design',

@@ -1,6 +1,4 @@
-// `design.mockup_content` (ISS-2289): a mockup's content over MCP, behind the gate its REST content
-// route passes (project.read, then the `mockup.content` egress rule), so a client holding only an
-// MCP token reads what the web url would answer it 401.
+// `design.mockup_content` (ISS-2289): a mockup's content behind the gate its REST content route passes.
 
 import { MCP_DOOR } from '../lib/data-egress.js';
 import { env } from '../lib/env.js';
@@ -12,8 +10,7 @@ import { mockupFileAs } from '../mockups/index.js';
 import { createDownloadTicket } from '../uploads/index.js';
 import { actorOf } from './context.js';
 
-/** The mimes an MCP client shows as a picture; an SVG is markup, read as text. */
-const PICTURE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+const RASTER_PICTURE_MIMES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
 const downloadUrlOf = (ticketId: string) =>
   `${(env.PUBLIC_API_BASE_URL ?? env.APP_BASE_URL).replace(/\/+$/, '')}/api/uploads/download/${ticketId}`;
@@ -55,7 +52,7 @@ export async function mockup_content(
   }
   const bytes = await file.read();
   const source = `mockup ${key} name="${row.name}" mime="${row.mime}"`;
-  if (PICTURE_MIMES.has(row.mime)) {
+  if (RASTER_PICTURE_MIMES.has(row.mime)) {
     return {
       _mcpContent: [
         { type: 'text', text: markUntrusted(`${key}, a ${row.kind}.`, { source }) },
