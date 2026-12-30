@@ -355,6 +355,8 @@ export async function writeTestingProfile(input: {
   userId: string;
   baseRevision: number | null;
   raw: unknown;
+  /** The master's own check of what the document names (`profile-writer.ts`), thrown by name. */
+  guard?: ((profile: TestingProfile) => Promise<void>) | null;
 }): Promise<WriteOutcome<TestingProfile>> {
   const { projectId, profileId, userId, baseRevision, raw } = input;
   return writeDocument({
@@ -364,6 +366,7 @@ export async function writeTestingProfile(input: {
     schema: testingProfileSchema,
     what: 'testing profile',
     async check(profile) {
+      await input.guard?.(profile);
       const refusals: ApiRefusal[] = [];
       if (profile.id !== profileId) {
         refusals.push({

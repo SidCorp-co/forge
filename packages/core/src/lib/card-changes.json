@@ -1185,9 +1185,9 @@
     "by": "ISS-2035"
   },
   "PUT /api/projects/:id/testing-profiles/:profileId": {
-    "hash": "0e87033a2f84ea12",
+    "hash": "64eec0acc95441eb",
     "on": "2026-12-30",
-    "by": "ISS-2095"
+    "by": "ISS-2321"
   },
   "PUT /api/projects/:id/variables/:variable": {
     "hash": "ecc63aac2cd0ded6",

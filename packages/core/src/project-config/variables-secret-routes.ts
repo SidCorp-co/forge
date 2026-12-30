@@ -9,12 +9,13 @@ import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { refused } from '../lib/refusal.js';
 import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
-import { requiresByRule, requiresOnParam } from '../permissions/index.js';
+import { requiresByRule } from '../permissions/index.js';
 import { MERGEABLE_SECRET_KEYS, mergeSetRefusals } from './secret-merge-set.js';
-import { MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
+import { adminsSaid, MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
 import { mergeSecret, writeSecret } from './secret-write.js';
 import { SECRET_VALUE_MAX } from './service.js';
-import { requireAgentTier } from './tiers.js';
+import { secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
+import { callerOf, requireWriter } from './variables-service.js';
 
 export const variableSecretRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -28,7 +29,12 @@ const secretParam = zValidator(
 );
 const secretBody = z.strictObject({ value: z.string().min(1).max(SECRET_VALUE_MAX) });
 const mergeBody = z.strictObject({ set: z.record(z.string(), z.unknown()) });
-const ADMIN = requiresOnParam('project.admin', 'id');
+/** A direct write of a sensitive value: env.manage, or the project's own master outside strict (`requireWriter`). */
+const WRITER = requiresByRule(
+  'project-config/variables-service.ts:requireWriter',
+  "env.manage, person or agent; or the project's own master outside strict (ISS-2359, ISS-2321 c14, c21); the service refuses every other write by name",
+  { permission: 'project.write', param: 'id' },
+);
 const MERGER = requiresByRule(
   'project-config/secret-merger.ts:requireSecretMerger',
   `project.admin, or outside strict the project's own master setting ${MASTER_MERGE_KEYS.join(', ')} on a test-scope secret (ISS-2095); every other merge is refused by name`,
@@ -75,7 +81,7 @@ const vaultUnset = (code: string) =>
 variableSecretRoutes.put(
   '/:id/variables/secrets/:scope/:name',
   secretParam,
-  ADMIN,
+  WRITER,
   zValidator(
     'json',
     secretBody,
@@ -88,14 +94,11 @@ variableSecretRoutes.put(
     const { id, scope, name } = c.req.valid('param');
     const reservedAnswer = reservedScope(c, id, scope);
     if (reservedAnswer) return reservedAnswer;
-    await requireAgentTier(
-      id,
-      restActor(c).agency,
-      { kind: 'secret', name },
-      'configure',
-      'a project admin who is a person',
-      'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
-    );
+    // one writer rule for every sensitive value (ISS-2359): env.manage, or the master outside strict
+    await requireWriter(await callerOf(id, c.get('userId')), `writing ${secretRefOf(scope, name)}`, {
+      environment: null,
+      sensitive: true,
+    });
     const actor = restActor(c);
     const outcome = await writeSecret({
       projectId: id,
@@ -138,15 +141,17 @@ variableSecretRoutes.patch(
       name,
       set,
     });
-    if (lane === 'admin') {
-      await requireAgentTier(
-        id,
-        actor.agency,
-        { kind: 'secret', name },
-        'configure',
-        'a project admin who is a person',
-        'A person writes this secret, or declares it in a tier the project lets an agent configure (`declared` in the `tier-policy` text, PUT /api/projects/:id/teaching/tier-policy).',
-      );
+    if (lane === 'admin' && actor.agency === 'agent') {
+      const ref = secretRefOf(scope, name);
+      const denied = signInTierRefusal({
+        projectId: id,
+        read: await secretSignInTier(id, ref),
+        what: ref,
+        none: "no environment's testing profile names it",
+        act: `setting its sign-in fields`,
+        grantors: `${await adminsSaid(id)}, a person, with this same PATCH`,
+      });
+      if (denied) throw denied;
     }
     const bad = mergeSetRefusals(set);
     if (bad.length > 0) return refused(c, bad, 'CONFIG_REFUSED');

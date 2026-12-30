@@ -7,7 +7,7 @@ import { envelopeOf } from '../lib/write-envelope.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { parseBearerHeader } from '../middleware/bearer.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
-import { requiresOnParam } from '../permissions/index.js';
+import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import { listBindings, readBinding, removeBinding, writeBinding } from './bindings.js';
 import { buildEffectiveConfig } from './effective.js';
 import {
@@ -18,6 +18,7 @@ import {
   writeGates,
 } from './gates.js';
 import { withOwed } from './owed-slots.js';
+import { requireProfileWriter } from './profile-writer.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
 import { signInStandings } from './secret-write.js';
 import {
@@ -87,6 +88,11 @@ function answer<T>(c: Context, outcome: WriteOutcome<T>) {
 
 const READ = requiresOnParam('project.read', 'id');
 const ADMIN = requiresOnParam('project.admin', 'id');
+const PROFILE_WRITER = requiresByRule(
+  'project-config/profile-writer.ts:requireProfileWriter',
+  "project.admin, or outside strict the project's own master where every environment using the profile, and every credential it newly names, is of a tier its policy opens for configuring (ISS-2321 c14); every other write is refused by name",
+  { permission: 'project.write', param: 'id' },
+);
 
 projectConfigRoutes.get('/:id/config', paramOf(idParam), READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
@@ -247,15 +253,28 @@ projectConfigRoutes.get(
 projectConfigRoutes.put(
   '/:id/testing-profiles/:profileId',
   paramOf(profileParam),
-  ADMIN,
+  PROFILE_WRITER,
   zValidator('json', z.unknown()),
   async (c) => {
     const { id, profileId } = c.req.valid('param');
     const userId = c.get('userId');
     const { baseRevision, document } = envelopeOf(c.req.valid('json'));
+    const guard = await requireProfileWriter({
+      projectId: id,
+      profileId,
+      userId,
+      agency: restActor(c).agency,
+    });
     return answer(
       c,
-      await writeTestingProfile({ projectId: id, profileId, userId, baseRevision, raw: document }),
+      await writeTestingProfile({
+        projectId: id,
+        profileId,
+        userId,
+        baseRevision,
+        raw: document,
+        guard,
+      }),
     );
   },
 );
