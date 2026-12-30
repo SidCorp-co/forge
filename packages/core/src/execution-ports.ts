@@ -98,7 +98,7 @@ import {
   buildChatPreamble,
   buildPipelinePreambleStructured,
   servedCheckoutOrientation,
-  TOOL_REFERENCE,
+  stepToolReferenceText,
 } from './prompt/index.js';
 import {
   type AskInput,
@@ -359,7 +359,7 @@ export function provideExecutionPorts(): void {
 
   provideAgentSessionsPorts({
     buildChatPreamble,
-    toolReference: () => TOOL_REFERENCE,
+    toolReference: stepToolReferenceText,
     attachments: () => getStorage(),
     callFastModel,
     foreignScriptChars,

@@ -1,0 +1,1 @@
+**Run instructions and the checkout orientation are taught from knowledge.** What each step, drive run and chat is told, and each checkout's orientation, now read from teaching texts, so an edit takes effect with no release. The words are unchanged.

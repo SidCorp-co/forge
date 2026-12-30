@@ -19,7 +19,7 @@ const document = {
 } as unknown as ProjectDocument;
 
 const told = {
-  'the test-creds fact': renderTestCreds('p1', document) ?? '',
+  'the test-creds fact': (await renderTestCreds('p1', document)) ?? '',
   'the QA guide': QA_GUIDE.body,
 };
 
@@ -49,17 +49,19 @@ describe('a judge is told to sign in through judge-login and handed only a sessi
     });
   }
 
-  it('says nothing where no environment names a testing profile', () => {
-    expect(renderTestCreds('p1', null)).toBeUndefined();
+  it('says nothing where no environment names a testing profile', async () => {
+    expect(await renderTestCreds('p1', null)).toBeUndefined();
   });
 });
+
+const VARIABLES_FACT = (await renderTestCreds('p1', document)) ?? '';
 
 // REQ-80 BC-12 (ISS-1429): a run refused a protected variable asks a project admin for the ruling,
 // once, naming the act and the environment; no text teaching around the refusal says to turn its
 // protection off, which is what a room agent asked an owner for over 37 hours.
 describe('a withheld variable is taught as a ruling to ask for, never protection to drop', () => {
   const taught = {
-    'the variables fact': renderTestCreds('p1', document) ?? '',
+    'the variables fact': VARIABLES_FACT,
     // ISS-1429 reopen: the situation left the proposals card, whose door could turn protection off
     'the transition card':
       AFFORDANCE_CARDS.find((c) => c.id === 'POST /api/issues/:id/transition')?.situations.find(

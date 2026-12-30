@@ -10,6 +10,7 @@ import {
   selectLessonEntries,
   selectOnDemandSlugsFromKnowledge,
   selectOnDemandSourcesFromKnowledge,
+  taughtBody,
 } from '../knowledge/index.js';
 import { moduleMapLines } from '../labels/index.js';
 import { lessonsMapText, proposedSituations, restLessonDoors } from '../lessons/index.js';
@@ -60,11 +61,11 @@ export type OrientationRules =
   | { unreadable: 'read' | 'compose' };
 
 /** The rules block, or a named absence: a box told nothing would read a project with no rules. */
-function rulesText(projectId: string, rules: OrientationRules): string | null {
-  if ('unreadable' in rules)
-    return `## Project rules (always applied)
-
-The project's knowledge could not be ${rules.unreadable === 'read' ? 'read' : 'composed into this orientation'} when this orientation was written, so its rules and working agreements are not here. Read them before you work: \`GET /api/projects/${projectId}/knowledge?injection=always\` and \`GET /api/projects/${projectId}/agreements\`.`;
+async function rulesText(projectId: string, rules: OrientationRules): Promise<string | null> {
+  if ('unreadable' in rules) {
+    const unreadable = rules.unreadable === 'read' ? 'read' : 'composed into this orientation';
+    return taughtBody('prompt-orientation-rules-unreadable', { unreadable, projectId }, projectId);
+  }
   // a master and the runs it declares build issues, breakdowns, designs and revisions, and work
   // across areas, so the map names every area lesson labelled with its area (REQ-50 BC-3)
   const lessons = lessonsMapText(
@@ -104,40 +105,33 @@ The project's knowledge could not be ${rules.unreadable === 'read' ? 'read' : 'c
  * The orientation a box writes into a checkout of project `slug` for a person's `claude` session
  * and for every run a master declares there, served on every provision and assignment read so the
  * box writes what it is sent. The affordances table is the one pipeline prompts carry
- * (`OPERATING_AFFORDANCES_TEXT`), and the project's always-applied knowledge entries are the block a
+ * (`operatingAffordancesText`), and the project's always-applied knowledge entries are the block a
  * pipeline preamble carries (`projectRulesText`), so neither can drift from what a core-built prompt
  * says (REQ-43 BC-12). Deterministic for a project and its rules, so a re-provision writes
  * byte-identical output.
  */
-export function checkoutOrientation(
+export async function checkoutOrientation(
   projectId: string,
   slug: string,
   rules: OrientationRules,
-): string {
-  const projectRules = rulesText(projectId, rules);
-  return `# Forge orientation — ${slug}
-
-${ORIENTATION_GENERATED_LINE}
-
-This repo is managed by **Forge** — the control plane for its issues, pipeline, and durable
-memory. In a session the box started for it, use \`forge-runner api <path>\` (REST) or \`forge\`; else the
-Forge server in \`.mcp.json\`, which also holds what neither covers.
-
-- **projectId:** \`${projectId}\`  ·  **slug:** \`${slug}\`
-- **Before you design or fix, recall what earlier work settled** — memory is not loaded for you:
-  \`POST /api/memory/search { "projectId": "${projectId}", "query": <topic>, "topK": 5 }\`. A hit is
-  point-in-time: an \`unverified\` \`standing\` is a lead to check against live code/git, never a fact.
-- **When you need the project's own words** (build commands, a rule, a guide):
-  \`GET /api/projects/${projectId}/knowledge\` or \`forge knowledge\`.
-- **When you work an issue**, read it, its comments and its edges first: \`/api/issues/<id>\`
-  (\`forge issue\`, \`forge comment\`); the project's list is \`/api/projects/${projectId}/issues\`.
-- **When a Forge door, guide or skill fails you** (it refused what it should take, missed what you
-  needed, or taught you wrong), say so: \`POST /api/forge/feedback/doors { verdict, door, what }\`
-  (\`did_not_help\`, \`unclear\` or \`missing\`) files it on the feature that owns the door.
-- **Before you write or tune this project's pipeline skills**, read the \`forge-skills\` MCP prompt.
-
-${operatingAffordancesText('unreadable' in rules ? undefined : rules.proposed)}
-${capabilitiesBlock(rules)}${modulesBlock(rules)}${projectRules ? `\n${projectRules.trimEnd()}\n` : ''}`;
+): Promise<string> {
+  const [projectRules, affordances] = await Promise.all([
+    rulesText(projectId, rules),
+    operatingAffordancesText('unreadable' in rules ? undefined : rules.proposed, projectId),
+  ]);
+  return taughtBody(
+    'prompt-checkout-orientation',
+    {
+      slug,
+      generatedLine: ORIENTATION_GENERATED_LINE,
+      projectId,
+      affordances,
+      capabilities: capabilitiesBlock(rules),
+      modules: modulesBlock(rules),
+      rules: projectRules ? `\n${projectRules.trimEnd()}\n` : '',
+    },
+    projectId,
+  );
 }
 
 /** The capability index, as its own block after the affordances; nothing where it could not be composed. */
@@ -198,10 +192,14 @@ export async function servedCheckoutOrientation(projectId: string, slug: string)
  * the named absence of the rules. That throw is a Forge defect, so it is reported to the error
  * tracker as well as logged; the named absence itself composes no rule and never throws.
  */
-function composedOrNamedAbsence(projectId: string, slug: string, rules: OrientationRules): string {
+async function composedOrNamedAbsence(
+  projectId: string,
+  slug: string,
+  rules: OrientationRules,
+): Promise<string> {
   if ('unreadable' in rules) return checkoutOrientation(projectId, slug, rules);
   try {
-    return checkoutOrientation(projectId, slug, rules);
+    return await checkoutOrientation(projectId, slug, rules);
   } catch (err) {
     logger.error(
       { err: (err as Error).message, projectId },

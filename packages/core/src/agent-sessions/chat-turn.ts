@@ -413,7 +413,7 @@ async function boxFrame(
       ...common,
       prompt: await coldStartPrompt(args, plan),
       preBuilt: args.preBuilt ?? false,
-      systemPrompt: ports.toolReference(),
+      systemPrompt: await ports.toolReference(args.project.id),
     },
   };
 }

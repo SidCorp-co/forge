@@ -15,8 +15,8 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 const prose = (text: string) => text.replace(/\s+/g, ' ');
 
 describe('which sessions reach the project over REST (FB-1457)', () => {
-  it('is said on the page written into a checkout', () => {
-    const page = checkoutOrientation('p', 'demo', {
+  it('is said on the page written into a checkout', async () => {
+    const page = await checkoutOrientation('p', 'demo', {
       entries: [],
       lessons: [],
       guides: [],

@@ -5776,6 +5776,13 @@
       "when": 1863475200000,
       "tag": "0928_a_rejected_suggestion_on_a_lesson_born_item_corrects_nothing",
       "breakpoints": true
+    },
+    {
+      "idx": 918,
+      "version": "7",
+      "when": 1863734400000,
+      "tag": "0931_the_run_prompts_and_the_checkout_orientation_are_taught_from_knowledge",
+      "breakpoints": true
     }
   ]
 }

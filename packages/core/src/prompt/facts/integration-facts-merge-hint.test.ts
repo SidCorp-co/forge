@@ -18,8 +18,8 @@ const row = (provider: string): IntegrationRow => ({
 });
 
 describe.each(['gitlab', 'github'])('the %s binding facts', (provider) => {
-  it('name the merge door and the approved release it is a step of', () => {
-    const text = renderIntegrations([row(provider)], 'p1');
+  it('name the merge door and the approved release it is a step of', async () => {
+    const text = await renderIntegrations([row(provider)], 'p1');
     expect(text).toContain('POST /api/issues/:id/merge-pull-request { pullRequest }');
     expect(text).toMatch(/release cut naming its issues and approved/);
   });

@@ -55,7 +55,7 @@ function parseEntries(reason: string | null): PlatformInvariantEntry[] {
  * bundle item 11 until the next deploy.
  */
 async function ensurePolicyLandedFor(projectId: string): Promise<boolean> {
-  const set = buildPlatformInvariantSet();
+  const set = await buildPlatformInvariantSet();
   const previous = await lastSnapshotFor(projectId);
   if (previous?.digest === set.digest) return false;
 
@@ -82,14 +82,11 @@ async function ensurePolicyLandedFor(projectId: string): Promise<boolean> {
  * Never throws: a sweep problem must not fail boot.
  */
 export async function sweepPolicyLanded(): Promise<PolicyLandedSweepResult> {
-  const set = buildPlatformInvariantSet();
-  const result: PolicyLandedSweepResult = {
-    digest: set.digest,
-    projectsStamped: 0,
-    changed: false,
-  };
+  const result: PolicyLandedSweepResult = { digest: '', projectsStamped: 0, changed: false };
 
   try {
+    const set = await buildPlatformInvariantSet();
+    result.digest = set.digest;
     const rows = await db.select({ id: projects.id }).from(projects);
 
     for (const project of rows) {
@@ -98,7 +95,7 @@ export async function sweepPolicyLanded(): Promise<PolicyLandedSweepResult> {
 
     result.changed = result.projectsStamped > 0;
     logger.info(
-      { digest: set.digest, projectsStamped: result.projectsStamped },
+      { digest: result.digest, projectsStamped: result.projectsStamped },
       'policy-landed: invariant sweep complete',
     );
   } catch (err) {

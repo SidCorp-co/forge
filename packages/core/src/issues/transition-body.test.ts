@@ -16,11 +16,11 @@ import { listGuides } from '../guides/registry.js';
 import { cardText } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import {
-  DRIVE_RULES_TEXT,
-  DRIVE_TOOL_REFERENCE_TEXT,
-  STEP_TOOL_REFERENCE_TEXT,
+  driveRulesText,
+  driveToolReferenceText,
+  stepToolReferenceText,
 } from '../prompt/facts/drive-rules.js';
-import { FORGE_FACTS, OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
+import { FORGE_FACTS, operatingAffordancesText } from '../prompt/facts/registry.js';
 import {
   refuseUnknownTransitionKeys,
   TRANSITION_BODY_FIELDS,
@@ -168,11 +168,11 @@ function lacked(f: Finding): boolean {
 /** Every text served to a reader that may teach the move: each guide, and each prompt text a run is handed. */
 const SERVED: ReadonlyArray<readonly [string, string]> = [
   ...listGuides().map(({ slug }) => [slug, guideAsRead(slug)?.body ?? ''] as const),
-  ...FORGE_FACTS.map((f) => [`fact ${f.id}`, f.render()] as const),
-  ['drive rules', DRIVE_RULES_TEXT],
-  ['drive tool reference', DRIVE_TOOL_REFERENCE_TEXT],
-  ['step tool reference', STEP_TOOL_REFERENCE_TEXT],
-  ['operating affordances', OPERATING_AFFORDANCES_TEXT],
+  ...(await Promise.all(FORGE_FACTS.map(async (f) => [`fact ${f.id}`, await f.render()] as const))),
+  ['drive rules', await driveRulesText()],
+  ['drive tool reference', await driveToolReferenceText()],
+  ['step tool reference', await stepToolReferenceText()],
+  ['operating affordances', await operatingAffordancesText()],
   // a door's card is served teaching too (ISS-1251): the transition card names its fields
   ...servedDoorCatalog()
     .doors.filter((d) => d.card)

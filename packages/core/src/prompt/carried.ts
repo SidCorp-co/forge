@@ -54,7 +54,7 @@ export async function orientationCarried(projectId: string): Promise<RunContextS
     readAgreements(projectId, null),
   ]);
   return carriedIn(
-    checkoutOrientation(projectId, '', { entries, lessons, agreements }),
+    await checkoutOrientation(projectId, '', { entries, lessons, agreements }),
     entries,
     lessons,
     agreements,

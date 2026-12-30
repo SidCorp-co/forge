@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { listFacts, renderFact } from './registry.js';
+import { listFacts } from './registry.js';
 
 export interface PlatformInvariantEntry {
   id: string;
@@ -22,18 +22,20 @@ function sha8(text: string): string {
 /**
  * Snapshot the currently-effective platform invariant set.
  *
- * Pure and deterministic: same code → same digest, which is what lets the boot
- * sweep tell "nothing changed" from "a new invariant landed".
+ * Deterministic: the same code and the same platform teaching give the same digest, which is what
+ * lets the boot sweep tell "nothing changed" from "a new invariant landed", a taught edit included.
  */
-export function buildPlatformInvariantSet(): PlatformInvariantSet {
-  const entries = listFacts({ tier: 'mandatory' })
-    .map((fact) => ({
-      id: fact.id,
-      title: fact.title,
-      version: fact.version,
-      sha: sha8(renderFact(fact.id, {}) ?? ''),
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+export async function buildPlatformInvariantSet(): Promise<PlatformInvariantSet> {
+  const entries = (
+    await Promise.all(
+      listFacts({ tier: 'mandatory' }).map(async (fact) => ({
+        id: fact.id,
+        title: fact.title,
+        version: fact.version,
+        sha: sha8(await fact.render({})),
+      })),
+    )
+  ).sort((a, b) => a.id.localeCompare(b.id));
 
   const digest = sha8(entries.map((e) => `${e.id}@${e.version}:${e.sha}`).join('|'));
   const summary = `${entries.length} platform invariant(s) in force: ${entries

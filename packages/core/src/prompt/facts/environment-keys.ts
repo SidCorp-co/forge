@@ -1,4 +1,5 @@
 import { JUDGING_JOB_TYPES, SELF_JOB } from '@forge/contracts/project-config';
+import { taughtBody } from '../../knowledge/index.js';
 import type { ProjectDocument, TestingProfile } from '../../project-config/index.js';
 import { environmentsOf } from '../../project-config/index.js';
 
@@ -16,10 +17,10 @@ export function renderTestUrls(document: ProjectDocument | null): string | undef
 }
 
 /** Where each environment's testers get in: the profile it names, and never a credential. */
-export function renderTestCreds(
+export async function renderTestCreds(
   projectId: string,
   document: ProjectDocument | null,
-): string | undefined {
+): Promise<string | undefined> {
   if (!document) return undefined;
   const lines = environmentsOf(document).flatMap(({ name, declaration }) =>
     declaration.testing
@@ -29,14 +30,19 @@ export function renderTestCreds(
       : [],
   );
   if (lines.length === 0) return undefined;
-  const route = `GET /api/jobs/${SELF_JOB}/testing-profiles/<profile>/secrets`;
-  lines.push(
-    `- To act as an actor, a ${JUDGING_JOB_TYPES.join(', ')} job on a box runs \`forge-runner judge-login <profile> <actor> --run <run>\`: it signs in itself at the deployment judged and writes only a session (a header file for \`curl -H @<file>\` and a Playwright storage state), printing their paths; the password never reaches the job, so never open, print or measure either file, and a sign-in it cannot make is refused by name, never worked around by reading the value. The value is read at \`${route}?actor=<actor>\` (or \`?service=<service>\`, or \`?ref=<secret ref>\`), which answers it whole; a read naming none is refused. A job sends its credential (\`Authorization: Bearer $FORGE_PAT\`). The route answers only the job that credential runs, and only for the profile of the environment deploying the branch its issue's merge mark landed on; every other caller and profile is refused by name. A run a master declared reads under its box's credential, not \`$FORGE_PAT\`: \`forge-runner api jobs/${SELF_JOB}/testing-profiles/<profile>/secrets?actor=<actor>\` from inside its own checkout goes out on that credential with the run's id in place of \`${SELF_JOB}\`; from anywhere else, send the run id itself. Each read is audited and each value scrubbed from this job's output. Never write a credential into a comment, a commit or a prompt.`,
-  );
-  lines.push(
-    `- The project's environment variables are listed by name at \`GET /api/projects/${projectId}/variables\`; a run receives the values effective on the environment it targets with \`GET /api/jobs/${SELF_JOB}/variables/<environment>\` (optionally \`?key=KEY\`, repeated), under the credential above. A change a run needs is handed to the project's master, which writes it directly (a secret on any environment); never ask a person to approve a value. A key under \`withheld\` is protected, and \`withheldWhy\` names which run reads it and the ruling this run lacks: land an issue on that branch, or ask the project admin it names once, in plain words, naming the act and the environment.`,
-  );
-  return lines.join('\n');
+  const [acting, variables] = await Promise.all([
+    taughtBody(
+      'prompt-test-creds-acting',
+      {
+        judgingJobs: JUDGING_JOB_TYPES.join(', '),
+        secretsRoute: `GET /api/jobs/${SELF_JOB}/testing-profiles/<profile>/secrets`,
+        selfJob: SELF_JOB,
+      },
+      projectId,
+    ),
+    taughtBody('prompt-test-creds-variables', { projectId, selfJob: SELF_JOB }, projectId),
+  ]);
+  return [...lines, acting, variables].join('\n');
 }
 
 /** What each named testing profile says its environment does NOT have. */

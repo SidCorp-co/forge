@@ -57,8 +57,8 @@ describe('a decision inside the work is the agent’s, never parked on a person'
     expect(guide).not.toContain('a tradeoff awaiting a call are both');
   });
 
-  it('every pipeline prompt says a tradeoff is the agent’s to decide', () => {
-    const rules = flat(renderFact('pipeline-rules'));
+  it('every pipeline prompt says a tradeoff is the agent’s to decide', async () => {
+    const rules = flat(await renderFact('pipeline-rules'));
     expect(rules).toContain('A tradeoff or a scope call inside the work is yours');
     expect(rules).toContain(
       'or what cannot be undone, real money, credentials, a new expectation no requirement holds yet (never a screen or wording choice), or a check that needs their own account or device',
@@ -174,8 +174,8 @@ describe('verdicts come from the judge after landing, unless a gate holds them b
     expect(guide).not.toContain('Verdicts are owed before the merge, never after it');
   });
 
-  it('pipeline rules say a recorded landing refuses no landing that happened', () => {
-    const rules = flat(renderFact('pipeline-rules'));
+  it('pipeline rules say a recorded landing refuses no landing that happened', async () => {
+    const rules = flat(await renderFact('pipeline-rules'));
     expect(rules).toContain('refuses no landing that happened');
     expect(rules).not.toContain(
       'asks a pass on each live criterion judged at the very commit it records',
@@ -267,8 +267,8 @@ describe('an issue is one outcome, and each defect seen has one place', () => {
     expect(guide).not.toContain('`closed` claims the work shipped');
   });
 
-  it('the orientation every prompt carries routes a standalone defect to the debt ledger', () => {
-    const table = flat(renderFact('pipeline-rules'));
+  it('the orientation every prompt carries routes a standalone defect to the debt ledger', async () => {
+    const table = flat(await renderFact('pipeline-rules'));
     expect(table).toContain('debt for the Audit, `projects/<id>/debts -X POST` with its evidence');
     expect(table).not.toContain('`closed` says it shipped');
   });

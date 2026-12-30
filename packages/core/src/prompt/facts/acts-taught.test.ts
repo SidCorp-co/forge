@@ -18,13 +18,12 @@ import { type CatalogDoor, cardText } from '../../lib/door-catalog.js';
 import { servedDoorCatalog } from '../../mcp/door-catalog.js';
 import { releaseBatchStatePrompt } from '../state-prompts/release-batch.js';
 import { affordanceRows } from './affordance-cards.js';
-import {
-  DRIVE_RULES_TEXT,
-  DRIVE_TOOL_REFERENCE_TEXT,
-  STEP_TOOL_REFERENCE_TEXT,
-} from './drive-rules.js';
+import { driveRulesText, driveToolReferenceText, stepToolReferenceText } from './drive-rules.js';
 
 const RELEASE_STATE = await releaseBatchStatePrompt();
+const DRIVE_RULES_TEXT = await driveRulesText();
+const DRIVE_TOOL_REFERENCE_TEXT = await driveToolReferenceText();
+const STEP_TOOL_REFERENCE_TEXT = await stepToolReferenceText();
 
 const CODES = new Set<string>([
   ...QUESTION_REFUSAL_CODES,

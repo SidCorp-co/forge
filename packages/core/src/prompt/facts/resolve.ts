@@ -12,6 +12,7 @@ import {
   selectLessonEntries,
   selectOnDemandSlugsFromKnowledge,
   selectOnDemandSourcesFromKnowledge,
+  taughtBody,
 } from '../../knowledge/index.js';
 import { lessonsMapText, restLessonDoors } from '../../lessons/index.js';
 import { logger } from '../../lib/logger.js';
@@ -45,7 +46,7 @@ import {
 } from './registry.js';
 
 /** Resolves a `{{project:<key>}}` reference to its text, or undefined if unknown. */
-type ProjectVarResolver = (key: string) => string | undefined;
+type ProjectVarResolver = (key: string) => Promise<string | undefined>;
 
 interface ProjectFactInputs {
   /** The happy-path status ladder (`registry.ts:CANONICAL_LADDER`). */
@@ -94,19 +95,20 @@ function makeProjectResolver(src: {
   profiles: ReadonlyMap<string, TestingProfile>;
   integrations: IntegrationRow[];
 }): ProjectVarResolver {
-  const reserved: Record<(typeof RESERVED_PROJECT_FACT_KEYS)[number], () => string | undefined> = {
+  const reserved: Record<
+    (typeof RESERVED_PROJECT_FACT_KEYS)[number],
+    () => string | undefined | Promise<string | undefined>
+  > = {
     'base-branch': () => src.baseBranch ?? undefined,
     'live-branch': () => src.deploysFrom ?? undefined,
-    'production-branch': () =>
-      '⚠️ `{{project:production-branch}}` was retired when a project gained a declared release model (ISS-1046). Use `{{project:live-branch}}`, which resolves only where the promotions of the project document carry a landed change on to the branch its production environment deploys from. Update this skill body.',
-    'repo-path': () =>
-      '⚠️ `{{project:repo-path}}` was retired with the project checkout column (ISS-14): a checkout is a path on one box, named by that device binding, and a step already runs inside it — use the working directory. Update this skill body.',
+    'production-branch': () => taughtBody('prompt-retired-production-branch', {}, src.projectId),
+    'repo-path': () => taughtBody('prompt-retired-repo-path', {}, src.projectId),
     'test-urls': () => renderTestUrls(src.document),
     'test-creds': () => renderTestCreds(src.projectId, src.document),
     'test-notes': () => renderTestNotes(src.document, src.profiles),
     integrations: () => renderIntegrations(src.integrations, src.projectId),
   };
-  return (key) =>
+  return async (key) =>
     key in reserved ? reserved[key as keyof typeof reserved]() : unreservedProjectKeyRefusal(key);
 }
 
@@ -226,13 +228,13 @@ function demoteHeadings(text: string): string {
   return text.replace(/^## /gm, '### ');
 }
 
-export function renderStageFactsText(
+export async function renderStageFactsText(
   inputs: ProjectFactInputs,
   projectId: string,
   stage: JobType,
   /** Each always-on rule a working agreement restates, by slug, to the agreement's name (REQ-90). */
   restatedBy?: ReadonlyMap<string, string>,
-): string {
+): Promise<string> {
   const ctx: FactRenderContext = {
     projectId,
     stage,
@@ -241,14 +243,16 @@ export function renderStageFactsText(
     contentLanguage: inputs.contentLanguage,
   };
 
-  const forgeText = FORGE_FACTS.filter(
-    (f) =>
-      f.tier === 'contextual' &&
-      (!f.appliesTo || f.appliesTo.includes(stage)) &&
-      (f.relevant?.(ctx) ?? true),
-  )
-    .map((f) => demoteHeadings(f.render(ctx)))
-    .join('\n\n');
+  const forgeText = (
+    await Promise.all(
+      FORGE_FACTS.filter(
+        (f) =>
+          f.tier === 'contextual' &&
+          (!f.appliesTo || f.appliesTo.includes(stage)) &&
+          (f.relevant?.(ctx) ?? true),
+      ).map(async (f) => demoteHeadings(await f.render(ctx))),
+    )
+  ).join('\n\n');
 
   const projectParts: string[] = [];
 
@@ -280,7 +284,7 @@ export function renderStageFactsText(
   );
   if (lessons) projectParts.push(lessons);
 
-  const integrations = inputs.project('integrations');
+  const integrations = await inputs.project('integrations');
   if (integrations) projectParts.push(demoteHeadings(integrations));
 
   // Fetch-on-demand index excludes always-inject slugs — their bodies are
@@ -293,7 +297,7 @@ export function renderStageFactsText(
     projectParts.push(
       [
         '### Project guides (fetch on demand)',
-        "This project's knowledge store could not be read while this prompt was built, so this index is missing rather than empty. Do not conclude that this project has no guides: list them yourself with `forge-runner api projects/<projectId>/knowledge` before deciding anything rests on their absence.",
+        await taughtBody('prompt-facts-unavailable', {}, projectId),
       ].join('\n'),
     );
   } else {

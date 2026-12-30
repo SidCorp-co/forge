@@ -34,7 +34,8 @@ vi.mock('../capabilities/index.js', async () => ({
     )
   ).capabilityIndexUnavailable,
 }));
-vi.mock('../knowledge/index.js', () => ({
+vi.mock('../knowledge/index.js', async (actual) => ({
+  ...(await actual<typeof import('../knowledge/index.js')>()),
   selectAlwaysInjectFromKnowledge: store.read,
   selectLessonEntries: store.lessons,
   selectOnDemandSlugsFromKnowledge: store.guides,
@@ -54,7 +55,7 @@ import {
 } from './checkout-orientation.js';
 import { GUIDE_INDEX_MAX_CHARS } from './facts/guide-index.js';
 import { projectRulesText } from './facts/project-rules.js';
-import { OPERATING_AFFORDANCES_TEXT } from './facts/registry.js';
+import { operatingAffordancesText } from './facts/registry.js';
 
 const UI_COPY_RULE = {
   key: 'ui-copy-rule',
@@ -79,7 +80,7 @@ beforeEach(() => {
 });
 
 describe("the master's map carries one line per module (ISS-1256)", () => {
-  it('names each module and the REST read of its tree, and says nothing where the project has none', () => {
+  it('names each module and the REST read of its tree, and says nothing where the project has none', async () => {
     const lines = [
       {
         slug: 'execution',
@@ -90,12 +91,12 @@ describe("the master's map carries one line per module (ISS-1256)", () => {
         openIssues: 3,
       },
     ];
-    const body = checkoutOrientation('p-1', 'forge', { ...RULES, modules: lines });
+    const body = await checkoutOrientation('p-1', 'forge', { ...RULES, modules: lines });
     expect(body).toContain('### Modules');
     expect(body).toContain(
       '- Execution (`execution`): agent, run, master; 2 terms, 1 rules, 3 open → GET /api/projects/:id/modules/execution/map',
     );
-    expect(checkoutOrientation('p-1', 'forge', { ...RULES, modules: [] })).not.toContain(
+    expect(await checkoutOrientation('p-1', 'forge', { ...RULES, modules: [] })).not.toContain(
       '### Modules',
     );
   });
@@ -207,37 +208,38 @@ describe('every module keeps its line on the map, shortened past the cap, never 
   });
 });
 
-describe('core serves the orientation a box writes into a checkout', () => {
-  const body = checkoutOrientation('p-1', 'forge', RULES);
+const SERVED_BODY = await checkoutOrientation('p-1', 'forge', RULES);
+const AFFORDANCES = await operatingAffordancesText();
 
+describe('core serves the orientation a box writes into a checkout', () => {
   it('opens the way the runner recognises a generated orientation (orientation.rs:is_generated)', () => {
-    expect(body.startsWith('# Forge orientation — forge\n')).toBe(true);
-    expect(body.split('\n').slice(0, 4)).toContain(ORIENTATION_GENERATED_LINE);
+    expect(SERVED_BODY.startsWith('# Forge orientation — forge\n')).toBe(true);
+    expect(SERVED_BODY.split('\n').slice(0, 4)).toContain(ORIENTATION_GENERATED_LINE);
   });
 
   it('carries the one affordances table pipeline prompts carry, so the two cannot drift', () => {
-    expect(body).toContain(OPERATING_AFFORDANCES_TEXT);
-    expect(body.match(/## Operating affordances/g)).toHaveLength(1);
+    expect(SERVED_BODY).toContain(AFFORDANCES);
+    expect(SERVED_BODY.match(/## Operating affordances/g)).toHaveLength(1);
   });
 
-  it('names its project, and is byte-identical for the same project and rules', () => {
-    expect(body).toContain('**projectId:** `p-1`');
-    expect(checkoutOrientation('p-1', 'forge', RULES)).toBe(body);
-    expect(checkoutOrientation('p-2', 'forge', RULES)).not.toBe(body);
+  it('names its project, and is byte-identical for the same project and rules', async () => {
+    expect(SERVED_BODY).toContain('**projectId:** `p-1`');
+    expect(await checkoutOrientation('p-1', 'forge', RULES)).toBe(SERVED_BODY);
+    expect(await checkoutOrientation('p-2', 'forge', RULES)).not.toBe(SERVED_BODY);
   });
 });
 
 describe('a run a master declares on a box reads the rules a core-built prompt carries (REQ-43 BC-12)', () => {
-  it('carries every always-applied knowledge entry verbatim under its slug, in the order read', () => {
-    const body = checkoutOrientation('p-1', 'forge', RULES);
+  it('carries every always-applied knowledge entry verbatim under its slug, in the order read', async () => {
+    const body = await checkoutOrientation('p-1', 'forge', RULES);
     expect(body).toContain(`### ui-copy-rule\n${UI_COPY_RULE.text}`);
     expect(body).toContain(`### dev-delivery-checks\n${DELIVERY.text}`);
     expect(body.indexOf('### ui-copy-rule')).toBeLessThan(body.indexOf('### dev-delivery-checks'));
     expect(body.match(/## Project rules \(always applied\)/g)).toHaveLength(1);
   });
 
-  it('renders the block the preamble renders, one heading level up', () => {
-    const body = checkoutOrientation('p-1', 'forge', RULES);
+  it('renders the block the preamble renders, one heading level up', async () => {
+    const body = await checkoutOrientation('p-1', 'forge', RULES);
     expect(body).toContain(projectRulesText(RULES.entries, 2).trimEnd());
     expect(projectRulesText([DELIVERY], 3)).toBe(
       '### Project rules (always applied)\n\nHard rules for this project — always-injected by the project owner. Follow them exactly.\n\n#### dev-delivery-checks\nProve each criterion once, red first.',
@@ -257,14 +259,14 @@ describe('a run a master declares on a box reads the rules a core-built prompt c
     expect(projectRulesText([DELIVERY], 2)).not.toContain('Past their');
   });
 
-  it('carries no rules heading for a project with no always-applied entry', () => {
-    const body = checkoutOrientation('p-1', 'forge', { entries: [] });
+  it('carries no rules heading for a project with no always-applied entry', async () => {
+    const body = await checkoutOrientation('p-1', 'forge', { entries: [] });
     expect(body).not.toContain('Project rules');
-    expect(body.endsWith(`${OPERATING_AFFORDANCES_TEXT}\n`)).toBe(true);
+    expect(body.endsWith(`${AFFORDANCES}\n`)).toBe(true);
   });
 
-  it('says where to read the rules when the knowledge store could not be read', () => {
-    const body = checkoutOrientation('p-1', 'forge', { unreadable: 'read' });
+  it('says where to read the rules when the knowledge store could not be read', async () => {
+    const body = await checkoutOrientation('p-1', 'forge', { unreadable: 'read' });
     expect(body).toContain('## Project rules (always applied)');
     expect(body).toContain('could not be read when');
     expect(body).toContain('`GET /api/projects/p-1/knowledge?injection=always`');
@@ -290,7 +292,7 @@ describe('the orientation core serves reads the rules from the knowledge store',
     expect(body).not.toContain('could not be read');
     expect(body).toContain(RULES.entries[0]?.text as string);
     expect(body).toBe(
-      checkoutOrientation('p-1', 'forge', {
+      await checkoutOrientation('p-1', 'forge', {
         ...RULES,
         guides: { project: [], org: [], sources: {} },
         agreements: INHERITED,
@@ -303,7 +305,7 @@ describe('the orientation core serves reads the rules from the knowledge store',
     const body = await servedCheckoutOrientation('p-1', 'forge');
     expect(store.read).toHaveBeenCalledWith('p-1');
     expect(body).toBe(
-      checkoutOrientation('p-1', 'forge', {
+      await checkoutOrientation('p-1', 'forge', {
         ...RULES,
         guides: { project: [], org: [], sources: {} },
         agreements: INHERITED,
@@ -345,7 +347,7 @@ describe('the orientation core serves reads the rules from the knowledge store',
     expect(body).not.toContain('Another project only');
     expect(body).not.toContain('A deleted project learned this');
     expect(body).not.toContain('Not a situation');
-    expect(checkoutOrientation('p-1', 'forge', RULES)).not.toContain('(proposed)');
+    expect(await checkoutOrientation('p-1', 'forge', RULES)).not.toContain('(proposed)');
   });
 
   it("names the project's approved lessons beside its rules, each with when it applies and its gist (ISS-867, ISS-1251)", async () => {
@@ -363,7 +365,7 @@ describe('the orientation core serves reads the rules from the knowledge store',
     const body = await servedCheckoutOrientation('p-1', 'forge');
     expect(store.lessons).toHaveBeenCalledWith('p-1');
     expect(body).toBe(
-      checkoutOrientation('p-1', 'forge', {
+      await checkoutOrientation('p-1', 'forge', {
         ...RULES,
         lessons: [lesson],
         guides: { project: [], org: [], sources: {} },
@@ -420,8 +422,8 @@ describe('the orientation core serves reads the rules from the knowledge store',
     }));
     const project = Array.from({ length: 300 }, (_, i) => `project-guide-number-${i}`);
     const org = Array.from({ length: 300 }, (_, i) => `org-guide-number-${i}`);
-    const bare = checkoutOrientation('p-1', 'forge', RULES);
-    const full = checkoutOrientation('p-1', 'forge', {
+    const bare = await checkoutOrientation('p-1', 'forge', RULES);
+    const full = await checkoutOrientation('p-1', 'forge', {
       ...RULES,
       lessons,
       guides: {
@@ -452,7 +454,7 @@ describe('the orientation core serves reads the rules from the knowledge store',
   it('serves a named absence, not a failed read, when the store throws', async () => {
     store.read.mockRejectedValueOnce(new Error('connection refused'));
     const body = await servedCheckoutOrientation('p-1', 'forge');
-    expect(body).toBe(checkoutOrientation('p-1', 'forge', { unreadable: 'read' }));
+    expect(body).toBe(await checkoutOrientation('p-1', 'forge', { unreadable: 'read' }));
   });
 });
 

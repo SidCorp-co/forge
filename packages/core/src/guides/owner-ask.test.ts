@@ -42,7 +42,7 @@ describe('every text that lists what a person is asked lists the same cases', ()
       'guides/agent-setup': await served('agent-setup'),
       'guides/product-role': await served('product-role'),
       'guides/dispatch': await served('dispatch'),
-      'facts/pipeline-rules': flat(renderFact('pipeline-rules') ?? ''),
+      'facts/pipeline-rules': flat((await renderFact('pipeline-rules')) ?? ''),
     };
     expect(drifted(texts)).toEqual([]);
   });
@@ -85,7 +85,7 @@ describe('no served text carries a shorter list of what a person is asked', () =
     const found: Record<string, string[]> = {};
     for (const { slug } of listGuides()) found[`guides/${slug}`] = shortLists(await served(slug));
     for (const fact of listFacts())
-      found[`facts/${fact.id}`] = shortLists(renderFact(fact.id) ?? '');
+      found[`facts/${fact.id}`] = shortLists((await renderFact(fact.id)) ?? '');
     expect(report(found)).toEqual([]);
   });
 

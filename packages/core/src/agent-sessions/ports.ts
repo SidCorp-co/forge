@@ -26,8 +26,8 @@ interface AgentSessionsPorts {
     userId?: string | null,
     forceLenses?: readonly MemberLens[] | null,
   ): Promise<string>;
-  /** The tool reference a resumed chat turn is handed as its system prompt. */
-  toolReference(): string;
+  /** The tool reference a resumed chat turn is handed as its system prompt, taught for its project. */
+  toolReference(projectId: string): Promise<string>;
   attachments(): AttachmentStore;
   /** The deployment's fast model; null when none is configured or the call failed. */
   callFastModel(scope: EgressScope, prompt: string, maxTokens: number): Promise<string | null>;

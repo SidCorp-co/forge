@@ -1,16 +1,16 @@
 import type { JobType } from '../../db/schema.js';
-import { DRIVE_RULES_TEXT, DRIVE_TOOL_REFERENCE_TEXT } from './drive-rules.js';
-import { renderFact } from './registry.js';
+import { driveRulesText, driveToolReferenceText, stepToolReferenceText } from './drive-rules.js';
+import { pipelineRulesText } from './registry.js';
 
-export const PIPELINE_RULES = renderFact('pipeline-rules') ?? '';
-
-export const TOOL_REFERENCE = renderFact('mcp-tool-reference') ?? '';
-
-export function mandatoryPreambleBlocks(step: JobType | null): {
-  pipelineRules: string;
-  toolReference: string;
-} {
-  return step === 'drive'
-    ? { pipelineRules: DRIVE_RULES_TEXT, toolReference: DRIVE_TOOL_REFERENCE_TEXT }
-    : { pipelineRules: PIPELINE_RULES, toolReference: TOOL_REFERENCE };
+/** The rules and the tool reference a step is handed, each read from the taught texts. */
+export async function mandatoryPreambleBlocks(
+  step: JobType | null,
+  projectId?: string,
+): Promise<{ pipelineRules: string; toolReference: string }> {
+  const drive = step === 'drive';
+  const [pipelineRules, toolReference] = await Promise.all([
+    drive ? driveRulesText(projectId) : pipelineRulesText(projectId),
+    drive ? driveToolReferenceText(projectId) : stepToolReferenceText(projectId),
+  ]);
+  return { pipelineRules, toolReference };
 }

@@ -24,37 +24,9 @@
       "literals": 8,
       "bytes": 9787
     },
-    "packages/core/src/prompt/checkout-orientation.ts": {
-      "literals": 2,
-      "bytes": 1579
-    },
     "packages/core/src/prompt/facts/affordance-cards.ts": {
       "literals": 7,
       "bytes": 2212
-    },
-    "packages/core/src/prompt/facts/drive-rules.ts": {
-      "literals": 5,
-      "bytes": 11005
-    },
-    "packages/core/src/prompt/facts/environment-keys.ts": {
-      "literals": 2,
-      "bytes": 1913
-    },
-    "packages/core/src/prompt/facts/integration-facts.ts": {
-      "literals": 1,
-      "bytes": 293
-    },
-    "packages/core/src/prompt/facts/registry.ts": {
-      "literals": 6,
-      "bytes": 14798
-    },
-    "packages/core/src/prompt/facts/resolve.ts": {
-      "literals": 2,
-      "bytes": 602
-    },
-    "packages/core/src/prompt/system.ts": {
-      "literals": 6,
-      "bytes": 2854
     },
     "packages/core/src/support/case-reuse.ts": {
       "literals": 1,

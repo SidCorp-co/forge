@@ -5,12 +5,14 @@
 import { describe, expect, it } from 'vitest';
 import { guideAsRead } from '../../../tests/helpers/room-agent-guide.fixture.js';
 import { ABOUT_WORDS } from '../../steward/lessons-classify.js';
-import { DRIVE_RULES_TEXT } from './drive-rules.js';
+import { driveRulesText } from './drive-rules.js';
 import { issueDoorCards } from './issue-doors.js';
-import { OPERATING_AFFORDANCES_TEXT, renderFact } from './registry.js';
+import { operatingAffordancesText, renderFact } from './registry.js';
 
-const PIPELINE_RULES = renderFact('pipeline-rules') ?? '';
-const STEP_HANDOFF = renderFact('handoff', { stage: 'code' }) ?? '';
+const PIPELINE_RULES = (await renderFact('pipeline-rules')) ?? '';
+const STEP_HANDOFF = (await renderFact('handoff', { stage: 'code' })) ?? '';
+const DRIVE_RULES_TEXT = await driveRulesText();
+const OPERATING_AFFORDANCES_TEXT = await operatingAffordancesText();
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
 describe('a step and a drive run are handed no output ritual', () => {

@@ -12,7 +12,7 @@ import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guid
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
-import { OPERATING_AFFORDANCES_TEXT } from '../prompt/facts/registry.js';
+import { operatingAffordancesText } from '../prompt/facts/registry.js';
 import { RELEASE_REST_CARDS } from '../release-batch/cards.js';
 import type { GuideSlug } from './guide-ref.js';
 import { getGuide, listGuides } from './registry.js';
@@ -338,11 +338,12 @@ describe('the master guide teaches production reads through what is already gran
   });
 });
 
+const ORIENTATION = flat(await operatingAffordancesText());
+
 // REQ-133 BC-3, BC-4, BC-7, BC-9, BC-10: the orientation every checkout reads, the master skill and
 // the guides say one thing, and none of them tells an agent to ask a person to pick between layout,
 // column, wording or order choices that can be undone.
 describe('one way of writing the master decides what can be undone (REQ-133)', () => {
-  const ORIENTATION = flat(OPERATING_AFFORDANCES_TEXT);
   const ISSUE_GUIDE = served('what-is-an-issue');
   const TEXTS = { SKILL: flat(SKILL), MASTER, ORIENTATION, ISSUE_GUIDE };
 

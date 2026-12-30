@@ -92,7 +92,7 @@ vi.mock('./ports.js', () => ({
       state.frames.push({ deviceId, envelope });
       return state.delivered;
     },
-    toolReference: () => 'TOOLS',
+    toolReference: async () => 'TOOLS',
   }),
 }));
 vi.mock('./session-events.js', () => ({
