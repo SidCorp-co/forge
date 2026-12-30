@@ -8,18 +8,6 @@
       "literals": 4,
       "bytes": 2922
     },
-    "packages/core/src/memory/consolidation.ts": {
-      "literals": 1,
-      "bytes": 1689
-    },
-    "packages/core/src/memory/extraction.ts": {
-      "literals": 1,
-      "bytes": 1293
-    },
-    "packages/core/src/memory/reconcile.ts": {
-      "literals": 1,
-      "bytes": 1396
-    },
     "packages/core/src/onboarding/prompt.ts": {
       "literals": 8,
       "bytes": 9787
@@ -27,10 +15,6 @@
     "packages/core/src/prompt/facts/affordance-cards.ts": {
       "literals": 7,
       "bytes": 2152
-    },
-    "packages/core/src/support/case-reuse.ts": {
-      "literals": 1,
-      "bytes": 548
     },
     "packages/core/src/support/ops-prompt.ts": {
       "literals": 5,

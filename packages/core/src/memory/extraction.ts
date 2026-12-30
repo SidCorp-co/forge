@@ -9,55 +9,13 @@ import { embedForIndex, heldSubject, indexMemory } from './indexer.js';
 import { factCategory, parseFencedJson, shortHash } from './model-output.js';
 import { memoryIssueReads } from './ports.js';
 import { foreignScriptChars } from './script-guard.js';
+import { taughtBody } from '../knowledge/index.js';
 
 const EXTRACTION_JOB_TYPES: ReadonlySet<JobType> = new Set(['review', 'test', 'fix']);
 const MAX_FACTS = 3;
 const MAX_COMMENTS = 8;
 const MAX_COMMENT_CHARS = 500;
 const MAX_EXISTING_FOR_PROMPT = 20;
-
-// Ported Vietnamese prompt examples — the original deployment served
-// Vietnamese-speaking teams and the "preserve the original language" rule
-// depends on non-English examples being present.
-const VI_EXAMPLE_CONVENTION = 'title format: [$page] mô tả ngắn gọn'; // i18n-allow: ported prompt example
-const VI_EXAMPLE_GOOD = 'trang /employee lọc tìm kiếm cần tìm theo họ, tên đệm, tên'; // i18n-allow: ported prompt example
-
-/**
- * Ported verbatim where possible — the pass/fail examples are battle-tested.
- * Placeholders: {existing_memories}, {issue_title}, {comments}.
- */
-const EXTRACTION_PROMPT = `Extract reusable facts from this software-pipeline activity.
-
-## Rules
-- A fact must pass: "Would knowing this change how an agent works on a FUTURE issue?"
-- Preserve the original language. Do not translate. Vietnamese facts stay Vietnamese.
-- Max ${MAX_FACTS} facts. If nothing qualifies, output {"facts":[]}
-
-## Categories
-- preference: someone explicitly requested a behavior ("respond in Vietnamese", "sort by priority")
-- correction: a wrong assumption was corrected ("no, deploy branch is master not main")
-- convention: team/project rule or naming convention ("${VI_EXAMPLE_CONVENTION}")
-- tool_pattern: a working command/API pattern that resolved an issue
-
-## Good examples (extract these)
-- "${VI_EXAMPLE_GOOD}" → convention
-- "always use bullet points" → preference
-- "API endpoint is /v2 not /v1" → correction
-- "permission filter in backend, not chat filter" → correction
-
-## Bad examples (output empty arrays for these)
-- "review passed" → status, not a rule
-- "fixed the failing test" → one-time action, not reusable
-- "ISS-1 is the first issue" → trivial, no behavioral impact
-- "the test job took 4 minutes" → narration of what happened
-
-## Output JSON only:
-{"facts":[{"fact":"...","category":"preference|correction|convention|tool_pattern"}]}
-
-{existing_memories}
-Issue: {issue_title}
-Recent activity:
-{comments}`;
 
 function hasMemoryWorthyContent(texts: string[]): boolean {
   const bodies = texts.map((t) => t.trim()).filter(Boolean);
@@ -219,9 +177,16 @@ async function runExtractionForIssue(
     .map((b) => `- ${b.slice(0, MAX_COMMENT_CHARS)}`)
     .join('\n');
 
-  const prompt = EXTRACTION_PROMPT.replace('{existing_memories}', existingStr)
-    .replace('{issue_title}', issue?.title ?? 'unknown')
-    .replace('{comments}', commentsStr);
+  const prompt = await taughtBody(
+    'memory-extraction-prompt',
+    {
+      MAX_FACTS: String(MAX_FACTS),
+      existing_memories: existingStr,
+      issue_title: issue?.title ?? 'unknown',
+      comments: commentsStr,
+    },
+    projectId,
+  );
 
   const raw = await callFastModel({ surface: 'issue.comments' }, prompt, 400);
   if (!raw) return { facts: 0, refused: 0, skipped: 'llm-failed' };

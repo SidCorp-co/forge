@@ -8,7 +8,7 @@ import {
   embed,
   fastModelConfigured,
 } from '../integrations/llm/index.js';
-import { searchKnowledge } from '../knowledge/index.js';
+import { searchKnowledge, taughtBody } from '../knowledge/index.js';
 import { duplicateThresholds } from '../lib/duplicate-thresholds.js';
 import { logger } from '../lib/logger.js';
 import { curationOf } from './curation.js';
@@ -50,55 +50,6 @@ const SIGNAL_WINDOW_MS = 24 * 60 * 60 * 1000;
 const CONSOLIDATABLE_SOURCES = ['note', 'knowledge'] as const;
 
 const runningProjects = new Set<string>();
-
-const CONSOLIDATION_PROMPT = `You are a memory consolidation agent for a software project management AI pipeline.
-
-## Your Task
-Review existing memories and recent pipeline activity, then output consolidation actions.
-
-## Current Memories
-{memories}
-
-## Recent Agent Comments (last 24h)
-{recent_comments}
-
-## Recent Status Changes (last 24h)
-{status_changes}
-
-## Reopen Cycles (pipeline failures — highest-value signal)
-{reopen_cycles}
-
-## Actions You Can Take
-
-1. **CREATE** — New reusable pattern discovered from the activity that existing memories do not capture.
-   - Only create if genuinely new and reusable across future issues.
-   - Categories: preference, correction, convention, tool_pattern
-
-2. **UPDATE** — Merge duplicate/overlapping memories into one cleaner version.
-   - Use when two memories say the same thing differently.
-   - Keep the most specific, actionable version.
-
-3. **ARCHIVE** — Hide memories that are:
-   - About specific closed issues (not reusable patterns)
-   - Contradicted by newer information
-   - One-time fixes with no reusable insight
-   - Duplicates of another memory (after merging via UPDATE)
-
-4. **SKIP** — If nothing qualifies, return empty arrays.
-
-## Rules
-- Max ${MAX_CREATES} creates, ${MAX_UPDATES} updates, ${MAX_ARCHIVES} archives per run.
-- Preserve the original language (Vietnamese facts stay Vietnamese).
-- Convert relative dates to absolute.
-- Be conservative — only act when the signal is clear.
-
-## Output JSON only (no markdown, no explanation):
-{
-  "create": [{ "content": "...", "category": "preference|correction|convention|tool_pattern" }],
-  "update": [{ "id": "<memory id>", "newContent": "..." }],
-  "archive": ["<memory id>", "..."],
-  "summary": "one-line summary of what changed"
-}`;
 
 interface ConsolidationActions {
   create?: Array<{ content?: unknown; category?: unknown }>;
@@ -345,10 +296,19 @@ async function consolidate(projectId: string): Promise<ConsolidationResult> {
   const byId = new Map(memoryRows.map((m) => [m.id, m]));
   const [memoriesStr, commentsStr, statusStr, reopenStr] = promptSections(memoryRows, signal);
 
-  const prompt = CONSOLIDATION_PROMPT.replace('{memories}', memoriesStr)
-    .replace('{recent_comments}', commentsStr)
-    .replace('{status_changes}', statusStr)
-    .replace('{reopen_cycles}', reopenStr);
+  const prompt = await taughtBody(
+    'memory-consolidation-prompt',
+    {
+      MAX_CREATES: String(MAX_CREATES),
+      MAX_UPDATES: String(MAX_UPDATES),
+      MAX_ARCHIVES: String(MAX_ARCHIVES),
+      memories: memoriesStr,
+      recent_comments: commentsStr,
+      status_changes: statusStr,
+      reopen_cycles: reopenStr,
+    },
+    projectId,
+  );
 
   const raw = await callFastModel({ surface: 'issue' }, prompt, 2000);
   if (!raw) return emptyResult('llm-failed', 'LLM call failed');

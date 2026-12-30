@@ -4,7 +4,7 @@
 // issues, the owner's `precedent-*` rules) share and does not own a store of its own: a hand-over is one
 // `operation` row of the room's action log, read back by `reuseHitsPerCase`. Core hands over, counts and
 // writes nothing for the agent; the weekly consolidation is the steward's, taught by
-// `CASE_CONSOLIDATION_BRIEF` and shown the groups `caseDuplicateGroups` names.
+// the `case-consolidation-brief` taught text and shown the groups `caseDuplicateGroups` names.
 
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -156,11 +156,3 @@ export function caseDuplicateGroups(records: readonly CaseRecordRef[]): CaseReco
   });
   return groups;
 }
-
-/**
- * What the steward is told for its weekly pass over the room agent's kept cases: the text of a `prompt`
- * schedule, never a step core takes. It merges by the doors it already has and decides nothing for the
- * agent.
- */
-export const CASE_CONSOLIDATION_BRIEF =
-  'Weekly: consolidate the room agent’s kept cases. List the project’s knowledge entries whose slug starts `case-` and group the ones that settle the same problem. Rewrite each group as the one entry that holds the problem, cause, fix and steps, keeping the one that carries the `[reusable:` line and its scope and recheck date, then delete the twins; never add a mark you did not see, and never touch a `precedent-` rule, which is the owner’s. An entry with no mark that nothing confirmed in a month is deleted. Say what you merged in one line.';

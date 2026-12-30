@@ -20,6 +20,7 @@ import { memoryIssueReads, type ReleasedIssue } from './ports.js';
 import { recheckForLanding } from './recheck.js';
 import { type MemoryHit, searchMemories } from './search.js';
 import { recordUpkeep, upkeepRecorded } from './upkeep.js';
+import { taughtBody } from '../knowledge/index.js';
 
 // Closes the code→memory loop that the nightly consolidation cannot:
 // that pass only reacts to comments/status-changes/reopens from the last
@@ -51,38 +52,6 @@ const RECONCILE_MAX_CANDIDATES = 10;
 const RECONCILE_SOURCES = ['note', 'knowledge'] as const;
 
 const runningReconciles = new Set<string>();
-
-const RECONCILE_PROMPT = `You are a memory reconciliation agent for a software project management AI pipeline.
-
-An issue just released. Decide which existing memories the release text CONTRADICTS.
-
-## Release ({issue_ref})
-{release_summary}
-
-{release_text}
-
-## Candidate memories (semantically related, pre-dating this release)
-{candidates}
-
-## Classify EACH candidate id into exactly one bucket
-- **contradicted** — the release text DIRECTLY invalidates this memory (e.g. it describes a
-  structure/flow/field the release removed or replaced). Include one-sentence \`evidence\`
-  quoting or paraphrasing the specific release fact that disproves it.
-- **possiblyStale** — the release plausibly affects this memory's area, but you cannot be sure
-  it is actually wrong now (default here when uncertain). Give one-sentence \`reason\` naming the
-  release fact and the claim of the memory it bears on; a candidate you cannot give a reason for
-  is **unaffected**.
-- **unaffected** — the release does not bear on this memory at all.
-
-Be conservative: only use \`contradicted\` when you are confident the release text disproves the
-memory outright. When unsure, prefer \`possiblyStale\` over \`contradicted\`.
-
-## Output JSON only (no markdown, no explanation):
-{
-  "contradicted": [{ "id": "<memory id>", "evidence": "..." }],
-  "possiblyStale": [{ "id": "<memory id>", "reason": "..." }],
-  "unaffected": ["<memory id>", "..."]
-}`;
 
 interface ReconcileActions {
   contradicted?: Array<{ id?: unknown; evidence?: unknown }>;
@@ -311,10 +280,16 @@ async function reconcile(projectId: string, issueId: string): Promise<ReconcileR
     [releaseNotes?.userFacing, releaseNotes?.technical].filter(Boolean).join(' — ') ||
     issueRow.title;
 
-  const prompt = RECONCILE_PROMPT.replace('{issue_ref}', issRef)
-    .replace('{release_summary}', releaseSummary)
-    .replace('{release_text}', releaseText.slice(0, 4000))
-    .replace('{candidates}', candidatesStr);
+  const prompt = await taughtBody(
+    'memory-reconcile-prompt',
+    {
+      issue_ref: issRef,
+      release_summary: releaseSummary,
+      release_text: releaseText.slice(0, 4000),
+      candidates: candidatesStr,
+    },
+    projectId,
+  );
 
   const raw = await callFastModel({ surface: 'memory' }, prompt, 1500);
   if (!raw) return emptyReconcileResult('llm-failed', 'LLM call failed');

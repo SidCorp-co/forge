@@ -11,7 +11,7 @@ import {
   supportKeepRequestSchema,
 } from '@forge/contracts/support-keep';
 import { describe, expect, it } from 'vitest';
-import { CASE_CONSOLIDATION_BRIEF, caseDuplicateGroups, matchCommonIssues } from './case-reuse.js';
+import { caseDuplicateGroups, matchCommonIssues } from './case-reuse.js';
 
 describe('which common issue the person’s words repeat', () => {
   const issues = [
@@ -49,10 +49,6 @@ describe('the duplicates the steward merges weekly', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.map((r) => r.slug)).toEqual(['case-a', 'case-b']);
     expect(caseDuplicateGroups([rec('case-c', 'x')])).toEqual([]);
-  });
-  it('tells the steward to keep the confirmed one and never touch a precedent', () => {
-    expect(CASE_CONSOLIDATION_BRIEF).toContain('carries the `[reusable:` line');
-    expect(CASE_CONSOLIDATION_BRIEF).toContain('never touch a `precedent-` rule');
   });
 });
 
