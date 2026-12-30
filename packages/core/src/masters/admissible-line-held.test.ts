@@ -89,6 +89,14 @@ describe('a held row on the master line', () => {
     expect(line).toContain('park the issue');
   });
 
+  it('says a standing hold needs no new record, and a new one names its waiter again (ISS-2283 c135)', () => {
+    const line = admissibleLine([row('2', 'medium', true)], FREE);
+    expect(line).toContain('one whose reason stands, its date still to come, needs no new record');
+    expect(line).toContain('says again whom or what it waits on (`waits on <who>`');
+    expect(line).toContain('only the newest decision is read');
+    expect(line).not.toContain('record which on the issue');
+  });
+
   it('a conditional hold names its condition; a hold with none names that', () => {
     expect(holdEnds({ ...hold, until: null, condition: 'ISS-5 ships' })).toBe('while ISS-5 ships');
     expect(holdEnds({ ...hold, until: null })).toBe('with no end named');

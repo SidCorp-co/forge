@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { staleWorkLine } from '../masters/owed-stale.js';
 import { namesGoneBy } from './call-names.js';
 import { heldByDecision, namesWhatItWaitsOn } from './stale.js';
+import { DATE_ONLY_WORDS, holdSaysWhatItWaitsOn } from './wait-words.js';
 
 const now = new Date('2026-12-27T20:41:00Z');
 const until = new Date('2026-12-29T09:00:00Z');
@@ -127,5 +128,66 @@ describe('a dated decision naming the owner by his handle holds its issue (c110,
       why: 'Only a release shows it',
     };
     expect(namesWhatItWaitsOn(nobody, owner)).toBe(false);
+  });
+});
+
+describe('a hold on its date alone leaves the unnamed-hold line until that date (ISS-2283 c134, FB-1823)', () => {
+  // Sidcorp Mail ISS-76, as its master wrote it on 2026-12-30 10:18Z
+  const iss76 = {
+    issueId: 'ISS-76',
+    until: new Date('2027-01-06T01:00:00Z'),
+    condition: null,
+    decision: 'hold until the mail-tester report expires',
+    why: 'waits on no person, only the date: the mail-tester report expires',
+  };
+  const at = (why: string, decision: string | null = null) => ({ ...iss76, decision, why });
+  const silent16h = new Date('2026-12-31T02:00:00Z');
+
+  it('reads a hold on its date alone, or on what falls due by then, as saying what it waits on', () => {
+    for (const d of [
+      iss76,
+      at('waits only on its date'),
+      at(`${DATE_ONLY_WORDS.replace('<what falls due by then>', 'the certificate renews')}`),
+      at('Waits on nobody: the vendor quota resets by then.'),
+    ])
+      expect([d.why, holdSaysWhatItWaitsOn(d, people)]).toEqual([d.why, true]);
+  });
+
+  it('still lists a queue note, a release wait and a bare carry-on (c110, c135)', () => {
+    for (const why of [
+      'queued behind the next batch',
+      'Waits on no person: read on the next release.',
+      'Carries on the hold of 2026-12-29T11:40Z; its reason stands.',
+      'waits on no person',
+    ])
+      expect([why, holdSaysWhatItWaitsOn(at(why), people)]).toEqual([why, false]);
+    expect(holdSaysWhatItWaitsOn({ ...iss76, until: null }, people)).toBe(false);
+  });
+
+  it('holds ISS-76 off the list until 2027-01-06T01:00Z, then lists it again', () => {
+    const read = (now: Date) =>
+      heldByDecision([iss76], now, (d) => holdSaysWhatItWaitsOn(d, people));
+    expect([...read(silent16h)]).toEqual(['ISS-76']);
+    expect([...read(new Date('2027-01-06T01:00:01Z'))]).toEqual([]);
+    expect([...heldByDecision([iss76], silent16h, (d) => namesWhatItWaitsOn(d, people))]).toEqual(
+      [],
+    );
+  });
+
+  it('the held line teaches the date-only wording and that a standing hold needs no new record', () => {
+    const line = staleWorkLine([
+      {
+        issueId: 'q',
+        key: 'ISS-31',
+        status: 'open',
+        hours: 30,
+        lastActivityAt: '2026-12-26T14:00:00.000Z',
+        holder: 'the project master',
+        heldUntil: until.toISOString(),
+      },
+    ]);
+    expect(line).toContain(`\`${DATE_ONLY_WORDS}\``);
+    expect(line).toContain('needs no new record while that date is to come');
+    expect(line).toContain('it is yours to move');
   });
 });

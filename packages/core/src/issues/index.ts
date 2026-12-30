@@ -407,6 +407,7 @@ export {
 } from './unlanded-read.js';
 export { emitIssueFieldUpdate } from './update-hook.js';
 export { updateIssueFields } from './update-service.js';
+export { DATE_ONLY_WORDS } from './wait-words.js';
 export {
   adoptionOnlyMarkSql,
   closedUnreleasedSql,

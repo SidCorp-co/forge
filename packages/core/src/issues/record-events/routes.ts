@@ -29,6 +29,7 @@ import type { Actor } from '../activity.js';
 import { issueDisplayIds } from '../display-ids.js';
 import { heldIssue, ISSUE_PROJECT } from '../issue-route-ref.js';
 import { decisionUntilWarnings } from './decision-until.js';
+import { holdWaiterWarnings } from './decision-waiter.js';
 import { settleDecision } from './settle.js';
 import { listRecordEvents, type RecordEvent } from './store.js';
 import { withdrawRecordEvent } from './withdraw.js';
@@ -89,7 +90,16 @@ recordEventRoutes.post(
       ...draft,
     });
     const written = serializeRecordEvent(event);
-    const warnings = decisionUntilWarnings(event.kind, event.fields, event.createdAt, issue.status);
+    const warnings = [
+      ...decisionUntilWarnings(event.kind, event.fields, event.createdAt, issue.status),
+      ...(await holdWaiterWarnings(
+        issue.projectId,
+        event.kind,
+        event.fields,
+        event.createdAt,
+        issue.status,
+      )),
+    ];
     return c.json(warnings.length > 0 ? { ...written, warnings } : written, 201);
   },
 );

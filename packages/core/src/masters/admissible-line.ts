@@ -9,6 +9,7 @@
 // the wait once instead. A row a decision holds is listed apart, with its hold (`masters/owed-held.ts:withHolds`).
 
 import { readSlotHolders, readSubagentSlots, URGENT_PRIORITIES } from '../devices/index.js';
+import { DATE_ONLY_WORDS } from '../issues/index.js';
 import { agrees } from '../lib/plural.js';
 import { watchWords } from './hold-watch.js';
 import { holdEnds } from './owed-held.js';
@@ -102,7 +103,7 @@ function heldLine(held: readonly AdmissibleNamed[]): string {
   const named = held.slice(0, HELD_NAMED).map(holdWords);
   const more =
     held.length > HELD_NAMED ? `, and ${held.length - HELD_NAMED} more held the same way` : '';
-  return ` ${held.length} open issue${agrees(held.length, ' is', 's are')} held by your own decision and stay${agrees(held.length, 's', '')} on your line (${named.join('; ')}${more}). Read each hold now: carry on if its reason stands, supersede it with a new decision if the reason has gone, park the issue with the person it waits on, or drop it, and record which on the issue (\`forge-runner api issues/<id>/events -X POST\`). ${WATCHED}`;
+  return ` ${held.length} open issue${agrees(held.length, ' is', 's are')} held by your own decision and stay${agrees(held.length, 's', '')} on your line (${named.join('; ')}${more}). Read each hold now: one whose reason stands, its date still to come, needs no new record. Where the reason has gone, supersede it with a new decision (a new date or a new reason) that says again whom or what it waits on (\`waits on <who>\`, or \`${DATE_ONLY_WORDS}\`), since only the newest decision is read (\`forge-runner api issues/<id>/events -X POST\`); or park the issue with the person it waits on, or drop it. ${WATCHED}`;
 }
 
 /** A critical or high issue the last pass ended over without a run or a decision is named, so the next pass takes it or says why not. */

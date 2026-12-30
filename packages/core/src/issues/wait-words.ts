@@ -37,6 +37,43 @@ export const namesWhatItWaitsOn = (
   agents: readonly string[] = [],
 ): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`, people, agents);
 
+// "waits only on its date", or "waits on no person, only the date: <what falls due>" (ISS-2283 c134, FB-1823).
+const NOBODY = '(?:no (?:one|person|people|body)|nobody|no-one)';
+const THE_DATE = '(?:the|its|that|this) (?:date|until)';
+const DATE_ONLY = [
+  new RegExp(
+    String.raw`\bwait(?:s|ing)? (?:only |just )?(?:on|for) (?:only |just )?${THE_DATE}\b`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`\bwait(?:s|ing)? (?:on|for) ${NOBODY}\b[^.;]{0,40}?\b(?:only|but|just) (?:on |for )?${THE_DATE}\b`,
+    'i',
+  ),
+  new RegExp(
+    String.raw`\bwait(?:s|ing)? (?:on|for) ${NOBODY}\b[^.;]{0,60}?\b(?:by|on|at) (?:then|${THE_DATE})\b`,
+    'i',
+  ),
+];
+
+/** The wording read as a hold on its date alone, which a warning or a brief line quotes to the master. */
+export const DATE_ONLY_WORDS = 'waits only on its date: <what falls due by then>';
+
+/** Whether a decision's words say it waits on no person, only on its own date or what falls due by then. */
+export const waitsOnlyOnItsDate = (d: { decision: string | null; why: string }): boolean => {
+  const text = `${d.decision ?? ''} ${d.why}`;
+  return DATE_ONLY.some((re) => re.test(text));
+};
+
+/**
+ * Whether a hold says what it waits on, as the stale list reads it: a person or a condition, or, for
+ * one with a date to come, that date alone. The events door warns on a write this reads false (c135).
+ */
+export const holdSaysWhatItWaitsOn = (
+  d: { condition: string | null; decision: string | null; why: string; until: Date | null },
+  people: readonly string[] = [],
+  agents: readonly string[] = [],
+): boolean => namesWhatItWaitsOn(d, people, agents) || (d.until !== null && waitsOnlyOnItsDate(d));
+
 function claimsAWait(text: string, people: readonly string[], agents: readonly string[]): boolean {
   const { may, until } = waitPatterns(people);
   if (until.test(text) || roomNameIn(text, agents) !== null) return true;

@@ -1,4 +1,5 @@
 import { OWNER_ASK_LIST } from '../guides/index.js';
+import { DATE_ONLY_WORDS } from '../issues/index.js';
 import { agrees } from '../lib/plural.js';
 import type { PersonQuestionOwed, StaleWorkOwed, UnaskedWaitOwed } from './ports.js';
 
@@ -16,7 +17,7 @@ export function staleWorkLine(stale: readonly StaleWorkOwed[] | undefined): stri
   const heldLine =
     held.length === 0
       ? ''
-      : ` ${held.length} issue${agrees(held.length, ' is', 's are')} held by a dated decision that does not say whom ${agrees(held.length, 'it waits', 'they wait')} on (${held.map((s) => `${at(s)} until ${s.heldUntil}`).join('; ')}): where it waits on a person, record the decision again naming them (\`waits on <who>\`) with its \`until\`, and it leaves this list; where it only queues the issue for you, it is yours to move.`;
+      : ` ${held.length} issue${agrees(held.length, ' is', 's are')} held by a dated decision that does not say whom ${agrees(held.length, 'it waits', 'they wait')} on (${held.map((s) => `${at(s)} until ${s.heldUntil}`).join('; ')}): where it waits on a person, record the decision again naming them (\`waits on <who>\`) with its \`until\`; where it waits on no person, only on its date or on what falls due by then, record it again saying so (\`${DATE_ONLY_WORDS}\`) with the same \`until\`. Either leaves this list until its date, and needs no new record while that date is to come. Where it only queues the issue for you, it is yours to move.`;
   const parkLine =
     parked.length === 0
       ? ''

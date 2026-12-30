@@ -1,0 +1,1 @@
+**A hold on its date alone stays quiet until that date.** A decision saying it waits on no person, only its date, leaves the unnamed-hold line and the owner digest; a dated hold naming no waiter is warned at once.
