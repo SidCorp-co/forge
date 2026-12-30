@@ -17,6 +17,6 @@ export async function unheldRulesOf(
     count: unheld.length,
     total: rules.length,
     rules: unheld,
-    detail: `${unheld.length} of ${rules.length} rules hold no spec card, so only a prompt line or a memory holds them: write each one's card (violation, sensor, level, threshold, red test, owner) on its rule entry; an org ruling takes its card from a project entry written under its slug.`,
+    detail: `${unheld.length} of ${rules.length} rules hold no spec card, so only a prompt line or a memory holds them. How a card is written: GET /api/guides/memory-and-knowledge.md, 'A rule's spec card'. A project rule's card goes on its own entry, PUT /api/projects/${projectId}/knowledge/<slug> with \`ruleCard\`; an organization rule's card is written by an org admin, PUT /api/orgs/<orgId>/knowledge/<slug>, and a project write to its slug is refused.`,
   };
 }

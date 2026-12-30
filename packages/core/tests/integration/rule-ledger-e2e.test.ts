@@ -43,7 +43,11 @@ const status = async () => {
   const res = await api(w.admin, 'GET', `/api/projects/${w.projectId}/status?days=7`);
   expect(res.status, JSON.stringify(res.body)).toBe(200);
   return res.body as {
-    unheldRules?: { count: number; rules: { slug: string; level: string; owner: string }[] };
+    unheldRules?: {
+      count: number;
+      detail: string;
+      rules: { slug: string; level: string; owner: string }[];
+    };
   };
 };
 const metadata = async (slug: string) => {
@@ -72,6 +76,12 @@ describe('the rules ledger', () => {
     expect(put.status, JSON.stringify(put.body)).toBe(200);
     const read = await status();
     expect(read.unheldRules?.rules.map((r) => r.slug)).toContain('zz-planted-no-card');
+    // ISS-2286 c6: the line names the guide that teaches the card, and sends an org rule's card to
+    // the org door, never to a project entry the knowledge door refuses
+    const detail = read.unheldRules?.detail ?? '';
+    expect(detail).toContain('/api/guides/memory-and-knowledge.md');
+    expect(detail).toContain('PUT /api/orgs/<orgId>/knowledge/<slug>');
+    expect(detail).not.toMatch(/takes its card from a project entry/);
   });
 
   it('moves the rule out of the list once its card is written, and logs who, when and why', async () => {
