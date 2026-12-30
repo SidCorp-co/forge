@@ -151,3 +151,60 @@ describe('an earlier ask still unanswered is shown, and a draft asking it again 
     ).toEqual([]);
   });
 });
+
+// FB-1801, 29 December in Forge-Dev: a second numbered ask went into a thread whose first was unanswered, and the owner's bare "1" landed on both.
+const FIRST_ASK =
+  'Anh cho em kiểm thật việc đặt giá trị bí mật vào biến trên staging AdminHub nhé?\n1. Thêm 1 biến thử trên stg — vài phút, xoá ngay.\n2. Chỉ test tự động — chưa chứng minh trên máy thật.\nĐề xuất 1 vì chỉ máy thật chứng minh giá trị thật được đặt vào.\nAnh trả lời 1 hoặc 2.'; // i18n-allow: FB-1801's first ask, 06:41 UTC, as posted
+const SECOND_ASK =
+  'Anh có muốn đổi mật khẩu DB của SSO (tài khoản new_sid_sso) không? Nó bị lộ trong container rác trên sid-xeon-1, em đã xoá và sửa chỗ gây ra.\n1. Đổi ngay — vài phút, cập nhật app SSO.\n2. Giữ nguyên — chỉ người vào được máy này thấy.\nĐề xuất 1 vì mật khẩu đã nằm trong nhật ký phiên làm việc.\nAnh trả lời 1 hoặc 2.'; // i18n-allow: FB-1801's second ask, 08:33 UTC, as posted
+const REPORT_ONLY = 'Mật khẩu DB của SSO đã đổi, app SSO chạy bình thường.'; // i18n-allow: a planted report that asks nothing
+const FOLDED =
+  '1. Kiểm thật biến bí mật trên staging AdminHub?\na) Thêm 1 biến thử trên stg — vài phút\nb) Chỉ test tự động — chưa chứng minh\n2. Đổi mật khẩu DB của SSO?\na) Đổi ngay — vài phút\nb) Giữ nguyên — vẫn lộ\nĐề xuất 1a 2a vì chỉ máy thật chứng minh, mật khẩu đã lộ.\nAnh trả lời 1a 2a.'; // i18n-allow: the two asks folded into one lettered block
+const UNNUMBERED = 'Anh xem giúp em trang staging AdminHub nhé?'; // i18n-allow: an earlier ask with no numbered options
+const firstAsk = line({ at: new Date('2026-12-29T06:41:06Z'), kind: 'routed', text: FIRST_ASK });
+const SECOND = 'ROOM_REPLY_SECOND_OPEN_ASK';
+const secondFlags = (out: Awaited<ReturnType<typeof check>>) =>
+  (out?.flags ?? []).filter((f) => f.startsWith(SECOND));
+
+describe('a second numbered ask while the first is unanswered is advised to fold or wait (ISS-2287 c51, FB-1801)', () => {
+  it('names the earlier question and advises one lettered block or waiting, refusing nothing', async () => {
+    m.rows.mockResolvedValue([firstAsk]);
+    const out = await check(SECOND_ASK);
+    expect(out).not.toBeNull();
+    expect(repeatFlags(out)).toEqual([]);
+    const [flag] = secondFlags(out);
+    expect(flag).toContain('2026-12-29T06:41:06.000Z');
+    expect(flag).toContain('staging AdminHub');
+    expect(flag).toContain('Reply 1a 2b');
+    expect(flag).toMatch(/wait/u);
+    expect(flag).toContain('nothing is refused');
+  });
+
+  it('gives no such advice once the first was answered', async () => {
+    m.rows.mockResolvedValue([said('chuongld', '2026-12-29T07:10:00Z', '1'), firstAsk]);
+    expect(secondFlags(await check(SECOND_ASK))).toEqual([]);
+  });
+
+  it('gives no such advice to a draft that asks nothing', async () => {
+    m.rows.mockResolvedValue([firstAsk]);
+    expect(secondFlags(await check(REPORT_ONLY))).toEqual([]);
+  });
+
+  it('gives no such advice to the folded block itself, nor calls it a repeat', async () => {
+    m.rows.mockResolvedValue([firstAsk]);
+    const folded = FOLDED;
+    const out = await check(folded);
+    expect(secondFlags(out)).toEqual([]);
+    expect(repeatFlags(out)).toEqual([]);
+  });
+
+  it('gives no such advice when the earlier unanswered post asked no numbered question', async () => {
+    m.rows.mockResolvedValue([
+      line({
+        at: new Date('2026-12-29T06:41:06Z'),
+        text: UNNUMBERED,
+      }),
+    ]);
+    expect(secondFlags(await check(SECOND_ASK))).toEqual([]);
+  });
+});

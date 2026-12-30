@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/support/reply-shape.ts
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
+// @direct-test-of packages/core/drizzle/migrations/0921_the_room_reply_guide_keeps_one_numbered_question_per_thread.sql
 
 import { describe, expect, it } from 'vitest';
 import { FORGE_MASTER_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
@@ -85,6 +86,19 @@ describe('every writer to a room is sent to the guide (ISS-2045 criterion 1)', (
     expect(body).toContain('master-draft-checks');
     expect(body).toContain('standing');
     expect(body).not.toContain("keeps what it finds on the room's record");
+  });
+});
+
+describe('the guide keeps one numbered question per thread at a time (ISS-2287 c51, FB-1801)', () => {
+  it('teaches, beside its question block, to fold a second ask into lettered options or wait', async () => {
+    const body = (await getGuide('room-reply'))?.body ?? '';
+    const block = body.slice(
+      body.indexOf('### A question to a person'),
+      body.indexOf('### A list'),
+    );
+    expect(block).toContain('a bare "1" lands on both');
+    expect(block).toContain('`Reply 1a 2b`, or wait for the first answer');
+    expect(block).toContain('ROOM_REPLY_SECOND_OPEN_ASK');
   });
 });
 

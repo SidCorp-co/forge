@@ -3,19 +3,21 @@
 // the agent makes in its own drafting step, answered as facts and kept nowhere. It names the draft's
 // lines against the 3-line shape (`reply-audit/hard-shape.ts`, an operations room's bar), the guide
 // `room-reply`'s shape (`reply-shape.ts`), a code left in for a product role (ISS-2040) and the thread's
-// one-post-per-fifteen-minutes standing (`post-budget.ts`). Core refuses nothing here or at the post: shortening, folding, editing the last post or holding is the agent's.
+// one-post-per-fifteen-minutes standing (`post-budget.ts`) and a second numbered ask beside its own unanswered one
+// (`master-draft-repeat.ts`, FB-1801). Core refuses nothing here or at the post: shortening, folding, editing the last post or holding is the agent's.
 
 import {
   SUPPORT_ASK_DECISIONS_MAX,
   SUPPORT_POST_BUDGET_MINUTES,
 } from '@forge/contracts/support-edit';
 import type { SupportDraftCheck } from '@forge/contracts/support-reply-audit';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
 import { ISSUE_KEY, internalCodesIn } from '../messaging/internal-codes.js';
 import { writerRoles } from './channel-read.js';
+import { type OpenAsk, secondOpenAskFlag, unansweredAsks } from './master-draft-repeat.js';
 import { knownThread, type Outcome, threadUnknown } from './outcome.js';
 import { lastPost } from './post-budget.js';
 import { longReplyIn } from './reply-audit/hard-shape.js';
@@ -54,6 +56,40 @@ async function askerRoles(room: RoomRow, thread: string): Promise<readonly strin
   return (await writerRoles(room.projectId, room.rid)).get(last.label.toLowerCase()) ?? [];
 }
 
+const THREAD_LINES_READ = 100;
+
+/** The agent's own asks in the thread that nobody it asked has answered since. */
+async function ownOpenAsks(room: RoomRow, thread: string): Promise<OpenAsk[]> {
+  const rows = await db
+    .select({
+      kind: supportActions.kind,
+      actorKind: supportActions.actorKind,
+      label: supportActions.actorLabel,
+      at: supportActions.createdAt,
+      text: sql<string | null>`${supportActions.input}->>'text'`,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.thread, thread),
+        inArray(supportActions.kind, ['reply', 'message_in']),
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(THREAD_LINES_READ);
+  const lines = rows.map((r) => ({
+    ...r,
+    tool: null,
+    projectId: room.projectId,
+    forProject: null,
+  }));
+  return unansweredAsks(
+    lines.filter((l) => l.kind === 'reply'),
+    lines,
+  );
+}
+
 const minutesAgo = (at: Date, now: Date) =>
   Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
 
@@ -69,6 +105,8 @@ export function draftFacts(input: {
   pictures?: readonly ReplayVisual[] | undefined;
   voice?: PictureVoice;
   post?: PicturePost;
+  /** The poster's own asks still unanswered in the thread (`master-draft-repeat.ts`). */
+  open?: readonly OpenAsk[];
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;
   const chars = input.text.trim().length;
@@ -94,6 +132,8 @@ export function draftFacts(input: {
       );
     }
   }
+  const second = secondOpenAskFlag(input.text, input.open ?? []);
+  if (second) flags.push(second);
   const p = input.previous;
   let budget = `no post of yours stands in this thread: a post is within the budget of one per ${SUPPORT_POST_BUDGET_MINUTES} minutes`;
   if (p) {
@@ -135,6 +175,7 @@ export async function draftCheck(
       roles: await askerRoles(room, input.thread),
       keyPrefixes: await keyPrefixesFor(room.projectId),
       pictures: input.attached,
+      open: await ownOpenAsks(room, input.thread),
     }),
   };
 }

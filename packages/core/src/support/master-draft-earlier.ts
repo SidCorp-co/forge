@@ -9,6 +9,7 @@ import {
   openAsksOf,
   type PostedLine,
   repeatedAskFlag,
+  secondOpenAskFlag,
 } from './master-draft-repeat.js';
 
 export const EARLIER_SHOWN = 5;
@@ -47,14 +48,16 @@ export function earlierNoteOf(
   const waiting = open
     .slice(0, EARLIER_SHOWN)
     .map((a) => `at ${a.at.toISOString()} "${openAskShown(a)}"`);
-  const flag = repeatedAskFlag(draft, open);
+  const flags = [repeatedAskFlag(draft, open), secondOpenAskFlag(draft, open)].filter(
+    (f): f is string => f !== null,
+  );
   return {
     note: `You posted in this thread already (newest first): ${shown.join('; ')}. Say nothing those said: edit one, or post only what is new.${
       waiting.length > 0
         ? ` Still unanswered by whom it asked: ${waiting.join('; ')}. Wait for that answer, or follow up on that post; never ask it again.`
         : ''
     }`,
-    flags: flag ? [flag] : [],
+    flags,
   };
 }
 

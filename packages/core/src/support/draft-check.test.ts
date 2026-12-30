@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { draftFacts, readsProductTerms } from './draft-check.js';
+import { type PostedLine, unansweredAsks } from './master-draft-repeat.js';
 
 const NOW = new Date('2026-12-20T10:00:00Z');
 const ago = (min: number) => new Date(NOW.getTime() - min * 60_000);
@@ -98,5 +99,45 @@ describe('the draft check before a post', () => {
     });
     expect(wrote.flags).toEqual([]);
     expect(late.flags).toEqual([]);
+  });
+});
+
+describe("a room agent's second numbered ask beside its own unanswered one (ISS-2287 c51, FB-1801)", () => {
+  const asked: PostedLine = {
+    kind: 'reply',
+    actorKind: 'session',
+    label: null,
+    tool: null,
+    projectId: 'p',
+    forProject: null,
+    at: ago(30),
+    text: 'Which export do you want?\n1) CSV - opens in Excel\n2) PDF - prints as is\nI recommend 1 because you edit it.\nReply 1 or 2',
+  };
+  const second =
+    'Should the report go out daily?\n1) Daily - more mail\n2) Weekly - a week late\nI recommend 2 because it is shorter.\nReply 1 or 2';
+  const facts = (lines: PostedLine[]) =>
+    draftFacts({
+      ...base,
+      operations: false,
+      text: second,
+      open: unansweredAsks(
+        lines.filter((l) => l.kind === 'reply'),
+        lines,
+      ),
+    }).flags.filter((f) => f.startsWith('ROOM_REPLY_SECOND_OPEN_ASK'));
+
+  it('planted red: names the open question and advises one lettered block or waiting', () => {
+    const [flag] = facts([asked]);
+    expect(flag).toContain('Which export do you want?');
+    expect(flag).toContain('Reply 1a 2b');
+  });
+
+  it('says nothing once a member answered it', () => {
+    expect(
+      facts([
+        asked,
+        { ...asked, kind: 'message_in', actorKind: 'member', label: 'ana', at: ago(5), text: '1' },
+      ]),
+    ).toEqual([]);
   });
 });
