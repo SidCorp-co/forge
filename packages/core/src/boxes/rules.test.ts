@@ -17,7 +17,7 @@ describe('a box mode', () => {
     expect(deviceModeFault('ios', linux, true)).toEqual({
       code: 'BOX_MODE_UNAVAILABLE',
       detail:
-        'this device cannot serve a ios box: it lacks a macOS host with the iOS Simulator. Fix: `forge-runner setup` on the device',
+        'this device cannot serve an ios box: it lacks a macOS host with the iOS Simulator. Fix: `forge-runner setup` on the device',
     });
     expect(deviceModeFault('ios', { ...linux, serves: true, lacks: [] }, true)).toBeNull();
   });
@@ -83,8 +83,11 @@ describe('a box mode', () => {
       versions: {},
     };
     expect(deviceModeFault('android', report, true)?.detail).toBe(
-      'this device cannot serve a android box: it lacks adb, kvm group. Fix: `forge-runner setup`',
+      'this device cannot serve an android box: it lacks adb, kvm group. Fix: `forge-runner setup`',
     );
+    expect(
+      deviceModeFault('desktop', { ...report, mode: 'desktop', lacks: ['xvfb'] }, true)?.detail,
+    ).toBe('this device cannot serve a desktop box: it lacks xvfb. Fix: `forge-runner setup`');
     expect(deviceModeFault('android', { ...report, serves: true }, true)).toBeNull();
     expect(deviceModeFault('android', null, false)?.code).toBe('BOX_MODE_UNAVAILABLE');
   });

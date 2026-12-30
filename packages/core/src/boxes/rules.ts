@@ -63,7 +63,7 @@ export function deviceModeFault(
   const lacks = report.lacks.length > 0 ? report.lacks.join(', ') : 'something it did not name';
   return {
     code: 'BOX_MODE_UNAVAILABLE',
-    detail: `this device cannot serve a ${mode} box: it lacks ${lacks}. Fix: ${report.fix ?? '`forge-runner setup` on the device'}`,
+    detail: `this device cannot serve ${/^[aeiou]/.test(mode) ? 'an' : 'a'} ${mode} box: it lacks ${lacks}. Fix: ${report.fix ?? '`forge-runner setup` on the device'}`,
   };
 }
 

@@ -176,7 +176,7 @@ describe('a box mode', () => {
     expect(ios.status).toBe(409);
     expect(ios.json).toMatchObject({ code: 'BOX_MODE_UNAVAILABLE' });
     expect(JSON.stringify(ios.json)).toContain(
-      'this device cannot serve a ios box: it lacks a macOS host with the iOS Simulator',
+      'this device cannot serve an ios box: it lacks a macOS host with the iOS Simulator',
     );
     const desktop = await say('agent', 'POST', `/api/projects/${projectId}/boxes`, {
       mode: 'desktop',
