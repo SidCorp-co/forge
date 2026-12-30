@@ -1,1 +1,0 @@
-**Product debt no longer counts feedback whose issue already delivers an agreed requirement.** Each feedback item it lists says how it is cleared, through its issue or a retarget, and who holds the retarget and how to hand it over.

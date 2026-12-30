@@ -1,1 +1,0 @@
-**A master's hold on the next release cut now stops it.** Neither the automatic sweep nor a scheduled cut takes the held work, each held issue says why, and a cut by hand goes through naming the hold.

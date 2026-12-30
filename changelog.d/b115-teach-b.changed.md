@@ -1,1 +1,0 @@
-**Release and steward instructions are taught from knowledge.** What a release run and each steward act are told now reads from the platform's teaching texts, so an edit there takes effect with no core release. The words are unchanged.

@@ -1,1 +1,0 @@
-**Only a release moves an issue to awaiting release.** A hand move is refused; dropping an agreed requirement's only issue is refused naming the requirement; `forge-runner run declare --dry-run` runs every check and records nothing.

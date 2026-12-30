@@ -9,6 +9,31 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1190] - 2026-12-30
+
+Truthful statuses and releases, faster pages, clearer room replies, and iPhone simulator boxes
+
+### Added
+
+- **An iOS box judges an iPhone app on a Mac.** A box in mode ios takes the simulator build as its app, installs and launches it, and a judge taps, types, scrolls and takes PNG screenshots.
+- **A master's hold on the next release cut now stops it.** Neither the automatic sweep nor a scheduled cut takes the held work, each held issue says why, and a cut by hand goes through naming the hold.
+
+### Changed
+
+- **Only a release moves an issue to awaiting release.** A hand move is refused; dropping an agreed requirement's only issue is refused naming the requirement; `forge-runner run declare --dry-run` runs every check and records nothing.
+- **The assistant's prompt texts are taught from knowledge.** Each chat door, the room question briefs, the open-gate block and the session title prompt are read as platform teaching, so an edit there changes them with no release.
+- **Release and steward instructions are taught from knowledge.** What a release run and each steward act are told now reads from the platform's teaching texts, so an edit there takes effect with no core release. The words are unchanged.
+
+### Fixed
+
+- **A testing actor can be declared before its secret exists.** Its slot reads owed, never held, until a first value is written, and the master's secret link asks for that value, so no placeholder is needed.
+- **A master's owed read right after a room message stays fast.** Its room parts read each waiting message's own placements and thread, never every project's placements or the room's whole history.
+- **Product debt no longer counts feedback whose issue already delivers an agreed requirement.** Each feedback item it lists says how it is cleared, through its issue or a retarget, and who holds the retarget and how to hand it over.
+- **A requirement held by a decision says so first, and a triage may name what it left unproven.** Its act line names the decision and when it lapses, never overdue; a reproduction is refused only when it names no attempt.
+- **A release closing an issue it shipped earlier now names that release in the close.** A later record, repair or late mark no longer leaves the close reason empty.
+- **One open question per thread; the replay sees every room change.** A second numbered question beside an unanswered one is advised to fold into one lettered block or wait; a range changing room-reply code is replayed (ISS-2287).
+- **An issue landed on dev keeps its dev mark once the work is carried to main.** A later merge into main no longer replaces it, so verdicts at dev builds are taken again.
+
 ## [0.4.0-dev.1188] - 2026-12-30
 
 Run secrets stay masked, box keys follow their projects, room replies read stricter

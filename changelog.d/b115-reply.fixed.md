@@ -1,1 +1,0 @@
-**One open question per thread; the replay sees every room change.** A second numbered question beside an unanswered one is advised to fold into one lettered block or wait; a range changing room-reply code is replayed (ISS-2287).
