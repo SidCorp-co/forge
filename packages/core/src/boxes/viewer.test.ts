@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoxRow } from '../db/schema-boxes.js';
 import { recordPersonInput } from './acts.js';
 import { boxById } from './read.js';
-import { followHold, holderLine, viewerBytesFor } from './viewer.js';
+import { followHold, holderLine, inOrder, viewerBytesFor } from './viewer.js';
 
 vi.mock('./acts.js', () => ({ recordPersonInput: vi.fn() }));
 vi.mock('./read.js', async (importOriginal) => ({
@@ -86,5 +86,29 @@ describe('a viewer follows the hold until the box stops running', () => {
       type: 'closed',
       why: 'the box is closed',
     });
+  });
+});
+
+describe('a holder’s lines reach the box in the order they were sent (ISS-2284 c121)', () => {
+  it('forwards typed text in order where an earlier line is recorded more slowly than a later one', async () => {
+    let release: () => void = () => undefined;
+    vi.mocked(recordPersonInput).mockClear();
+    vi.mocked(recordPersonInput)
+      .mockImplementationOnce(() => new Promise((done) => (release = () => done(true))))
+      .mockResolvedValueOnce(true);
+    const forwarded: string[] = [];
+    const to = {
+      refuse: vi.fn(),
+      forward: (l: string) => forwarded.push(l),
+      notHeld: vi.fn(),
+      unrecorded: vi.fn(),
+    };
+    const next = inOrder();
+    const lines = ['\u1ebf', 'a'].map((text) => JSON.stringify({ t: 'text', text }));
+    for (const line of lines) next(() => holderLine('box-1', 'user-1', line, to));
+    await vi.waitFor(() => expect(recordPersonInput).toHaveBeenCalledTimes(1));
+    release();
+    await vi.waitFor(() => expect(forwarded).toHaveLength(2));
+    expect(forwarded).toEqual(lines.map((l) => `${l}\n`));
   });
 });

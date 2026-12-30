@@ -141,7 +141,7 @@ describe("a box's live view in full screen", () => {
     // the holder's input socket, entered with its own input ticket, is the page's
     await waitFor(() => expect(FakeSocket.opened.some((s) => s.url.includes("/ws/boxes/input"))).toBe(true));
     fireEvent.pointerDown(layer, { pointerId: 1, clientX: 195, clientY: 422 });
-    fireEvent.keyDown(layer, { key: "a" });
+    fireEvent.input(layer, { target: { value: "a" } });
     expect(inputSent()).toEqual([
       { t: "pointer", action: "down", x: 0.5, y: 0.5 },
       { t: "text", text: "a" },

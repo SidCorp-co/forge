@@ -5,6 +5,7 @@
 
 import type { BoxInput } from "@forge/contracts/box-wire";
 
+const TEXT_CHARS = 500;
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Where on the view a point falls, 0..1 each way. */
@@ -15,25 +16,33 @@ export function pointOn(rect: { left: number; top: number; width: number; height
   };
 }
 
-/** Keys that are a key, not text: the rest of a one-character key is typed as text. */
 const NAMED_KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"]);
 
-/** A key pressed while the view holds focus, as the box takes it; null for a key it does not take. */
-export function keyInput(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): BoxInput | null {
-  if (NAMED_KEYS.has(e.key)) return { t: "key", key: e.key, action: "press" };
-  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return { t: "text", text: e.key };
-  return null;
+/** A key the box takes as a key, else null: text reaches it from the field's input events. */
+export function keyInput(e: { key: string }): BoxInput | null {
+  return NAMED_KEYS.has(e.key) ? { t: "key", key: e.key, action: "press" } : null;
+}
+
+/** Typed text as the box takes it: a line end is the Enter key, and no line carries more than the wire holds. */
+export function textLines(text: string): BoxInput[] {
+  const lines: BoxInput[] = [];
+  for (const [i, part] of text.replace(/\r\n?/g, "\n").split("\n").entries()) {
+    if (i > 0) lines.push({ t: "key", key: "Enter", action: "press" });
+    const chars = Array.from(part);
+    for (let at = 0; at < chars.length; at += TEXT_CHARS) lines.push({ t: "text", text: chars.slice(at, at + TEXT_CHARS).join("") });
+  }
+  return lines;
 }
 
 export interface InputSocket {
-  send: (input: BoxInput) => void;
+  send: (input: BoxInput) => boolean;
   close: () => void;
 }
 
-/** The holder's input socket; `refused` hears core's refusal of a line or the socket's end. */
-export function openInput(url: string, refused: (why: string) => void): InputSocket {
+/** The holder's input socket, opened with the lines kept for it; `send` answers false once it has closed. */
+export function openInput(url: string, refused: (why: string) => void, kept: readonly BoxInput[] = []): InputSocket {
   const ws = new WebSocket(url);
-  const queued: string[] = [];
+  const queued: string[] = kept.map((input) => JSON.stringify(input));
   ws.onopen = () => {
     for (const line of queued.splice(0)) ws.send(line);
   };
@@ -53,6 +62,8 @@ export function openInput(url: string, refused: (why: string) => void): InputSoc
       const line = JSON.stringify(input);
       if (ws.readyState === WebSocket.OPEN) ws.send(line);
       else if (ws.readyState === WebSocket.CONNECTING) queued.push(line);
+      else return false;
+      return true;
     },
     close: () => ws.close(1000),
   };

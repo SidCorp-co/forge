@@ -281,24 +281,37 @@ async function serveInput(ws: WebSocket, boxId: string, deviceId: string, userId
   });
   ws.on('close', () => stream.end());
   stream.on('error', () => ws.close(1011, 'box input stream ended'));
+  const next = inOrder();
   ws.on('message', (data, isBinary) => {
     if (isBinary) return;
-    void holderLine(boxId, userId, data.toString(), {
-      refuse: (detail) => ws.send(JSON.stringify({ type: 'refused', detail })),
-      forward: (line) => stream.write(line),
-      notHeld: end,
-      unrecorded: () => {
-        stream.end();
-        ws.close(1011, 'box input could not be recorded');
-      },
-    });
+    const text = data.toString();
+    next(() =>
+      holderLine(boxId, userId, text, {
+        refuse: (detail) => ws.send(JSON.stringify({ type: 'refused', detail })),
+        forward: (line) => stream.write(line),
+        notHeld: end,
+        unrecorded: () => {
+          stream.end();
+          ws.close(1011, 'box input could not be recorded');
+        },
+      }),
+    );
   });
 }
 
+/** The holder's lines one at a time, so text masked for secrets reaches the box in the order typed. */
+export function inOrder(): (step: () => Promise<void>) => void {
+  let last: Promise<void> = Promise.resolve();
+  return (step) => {
+    last = last.then(step).catch((err: unknown) => {
+      logger.warn({ err }, 'box input: a holder line failed; the next one goes on');
+    });
+  };
+}
+
 /**
- * One line the holder sent: refused back where it is no `BoxInput`, else recorded and only then
- * forwarded; the socket ends where the hold is over, or where the record could not be written, so an
- * input is never forwarded unrecorded and a failed write never escapes the socket's handler.
+ * One line the holder sent: refused where it is no `BoxInput`, else recorded and only then forwarded;
+ * the socket ends where the hold is over or the record could not be written, never escaping its handler.
  */
 export async function holderLine(
   boxId: string,

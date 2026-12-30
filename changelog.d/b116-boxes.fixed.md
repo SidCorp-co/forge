@@ -1,0 +1,1 @@
+**Typing reaches a box you hold.** While you hold a box, what you type arrives as your clicks do, Vietnamese letters typed through an input method and pasted text included, in the order you typed it; a dropped connection is opened again with what you typed in the gap.
