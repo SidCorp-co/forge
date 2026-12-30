@@ -1046,6 +1046,14 @@ export const SAID = {
 	"standing.act.beDelivered": { en: "be delivered" },
 	"standing.act.beResolved": { en: "be resolved" },
 	"standing.act.breakDown": { en: "break down" },
+	"standing.act.heldByDecision": {
+		en: "held by a decision {until}; then {act}",
+		vars: { until: "text", act: "said" },
+	},
+	"standing.heldByDecision": {
+		en: "held by a decision {until}",
+		vars: { until: "text" },
+	},
 	"standing.act.startDelivery": { en: "move it into delivery" },
 	"standing.act.markDelivered": { en: "mark it delivered" },
 	"standing.act.moveByRule": {

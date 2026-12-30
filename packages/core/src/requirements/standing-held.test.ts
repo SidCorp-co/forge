@@ -144,3 +144,70 @@ describe('an agreed requirement whose issues shipped and whose criteria all pass
     );
   });
 });
+
+// ISS-2096 c34 (roto, 2026-12-30): REQ-158, held by a decision until 2027-01-06, still opened its act
+// line with "break down now; overdue since 2026-12-29", against its own record. While a decision holds
+// it, the act leads with that decision and when it lapses; overdue returns once the decision lapses.
+describe('a requirement a live decision holds', () => {
+  // REQ-158 as it stood on 2026-12-30: agreed 2026-12-27, its one issue dropped by the fold, no breakdown
+  const req158 = (
+    decision: { until: Date | null; condition: string | null },
+    now = at('2026-12-30T03:30:00Z'),
+  ) =>
+    deriveStanding({
+      ...input([{ ...issue(2334, 'dropped', false), displayId: 'ISS-2334' }]),
+      status: 'in_delivery',
+      revisions: [
+        {
+          ...input([]).revisions[0]!,
+          revision: 1,
+          createdAt: at('2026-12-27T19:45:51Z'),
+          proposedAt: at('2026-12-27T19:46:00Z'),
+          decidedAt: at('2026-12-27T19:54:41Z'),
+        },
+      ],
+      currentRevision: 1,
+      agreedAt: at('2026-12-27T19:54:41Z'),
+      updatedAt: at('2026-12-30T02:50:09Z'),
+      statusSince: at('2026-12-27T22:50:31Z'),
+      decision: {
+        at: at('2026-12-30T02:59:40Z'),
+        why: 'An issue serves one requirement and ISS-2276 serves REQ-151, so the fold cannot carry the trace.',
+        ...decision,
+      },
+      now,
+    });
+  const condition =
+    '2027-01-06: if no requirement verdict has been recorded by then, undo the drop of ISS-2334 (issues.undo) and remove c56-c62 from ISS-2276';
+  const overdueWords = /\bnow\b|overdue/i;
+
+  it('reads the decision first, as the reversedWhen REQ-158 carried, with no overdue wording', () => {
+    const s = req158({ until: null, condition });
+    expect(s.waitingOn.act).toMatch(/^held by a decision while 2027-01-06: if no requirement verdict/);
+    expect(s.waitingOn.act).toMatch(/…; then break down$/);
+    expect(s.waitingOn.act).not.toMatch(overdueWords);
+    expect(s.waitingOn.rule).not.toMatch(overdueWords);
+    expect(s.waitingOn.rule).toContain(`a decision holds it while ${condition}`);
+    expect(s.waitingOn.dueAt).toBeNull();
+    expect(s.times.stuck).toBeNull();
+    expect(s.attentionGroup).not.toBe('overdue');
+    expect(s.tasks.find((t) => t.kind === 'breakdown')).toMatchObject({ overdue: false });
+    // the class of the act owed after the hold is kept: the master's plan, never a take
+    expect(s.times.actClass).toBe('master_plan');
+  });
+
+  it('reads a dated decision as until that date', () => {
+    const s = req158({ until: at('2027-01-06T00:00:00Z'), condition: null });
+    expect(s.waitingOn.act).toBe('held by a decision until 2027-01-06; then break down');
+    expect(s.waitingOn.act).not.toMatch(overdueWords);
+  });
+
+  it('says break down now and overdue again once the decision lapses', () => {
+    const s = req158(
+      { until: at('2027-01-06T00:00:00Z'), condition: null },
+      at('2027-01-07T00:00:00Z'),
+    );
+    expect(s.waitingOn.act).toBe('break down now; overdue since 2026-12-29');
+    expect(s.tasks.find((t) => t.kind === 'breakdown')).toMatchObject({ overdue: true });
+  });
+});

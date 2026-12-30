@@ -19,11 +19,12 @@ export function waitNamesMaster(w: Pick<WaitingOn, 'kind' | 'says'>): boolean {
   return w.kind === 'agent' && MASTER_WHO.has(w.says.who.key);
 }
 
-/** The wrappers a wait's act may sit in: another record's act (an issue's, a release's), "… and N more", nobody holding it. */
+/** The wrappers a wait's act may sit in: another record's act (an issue's, a release's), "… and N more", nobody holding it, a decision holding it. */
 const WRAPS: ReadonlySet<string> = new Set([
   'standing.act.andMore',
   ...ACTS_ON_ANOTHER_RECORD,
   'standing.act.noHolder',
+  'standing.act.heldByDecision',
 ]);
 
 /** A wait's act and every act it wraps, outermost first: the last is the act's identity. */

@@ -66,7 +66,7 @@ function counted(item: ItemStanding): boolean {
   return waitNamesMaster(w) && !actChain(w.says.act).some((a) => Object.hasOwn(LEFT_OUT, a.key));
 }
 
-/** The rule a requirement's standing names where a decision on it holds its wait (`requirements/standing-held.ts:heldRule`). */
+/** The rule a requirement's standing names where a decision on it holds its wait (`requirements/standing-held.ts:heldWait`). */
 const HELD_RULE = 'requirements.rule.heldByDecision';
 
 type Decided = Parameters<typeof heldByDecision>[0] & {

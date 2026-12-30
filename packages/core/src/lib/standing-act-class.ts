@@ -74,9 +74,12 @@ const BY_KEY: Readonly<Record<string, StandingActClass>> = {
   'issues.standing.act.landedWaitsJudge': 'judge',
 };
 
-/** A wait on another record's act (an issue's, a release's) names that act inside its own. */
+/** A held act (`standing.act.heldByDecision`) keeps the class of the act owed once the hold lapses. */
+const WRAPS: ReadonlySet<string> = new Set([...ACTS_ON_ANOTHER_RECORD, 'standing.act.heldByDecision']);
+
+/** A wait on another record's act (an issue's, a release's), or a held one, names that act inside its own. */
 function innerAct(act: Said): Said {
-  const inner = ACTS_ON_ANOTHER_RECORD.has(act.key) ? act.vars?.act : undefined;
+  const inner = WRAPS.has(act.key) ? act.vars?.act : undefined;
   return inner && typeof inner === 'object' && 'key' in inner ? innerAct(inner) : act;
 }
 

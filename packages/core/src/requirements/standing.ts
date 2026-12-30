@@ -46,7 +46,7 @@ import {
   signerInsteadOfMaster,
   signerWait,
 } from './standing-gates.js';
-import { type DeliveryHold, heldByDecision, heldRule } from './standing-held.js';
+import { type DeliveryHold, heldByDecision, heldWait } from './standing-held.js';
 import { moveTurn, ruleTurn } from './standing-moves.js';
 import { issuesNamed } from './standing-names.js';
 import { criteriaNamed, proofTurn, releaseAsksOf } from './standing-proof.js';
@@ -387,7 +387,7 @@ export function deriveStanding(raw: StandingInput): RequirementStanding {
   }
   const since = turn.since ?? input.statusSince;
   const held = heldByDecision(input.decision ?? null, since, input.now);
-  if (held) waitingOn = { ...waitingOn, ...heldRule(waitingOn, held) };
+  if (held) waitingOn = heldWait(waitingOn, held);
   const timed = withTimes(
     { group, waitingOn },
     {
@@ -429,7 +429,8 @@ export function deriveStanding(raw: StandingInput): RequirementStanding {
       feedbackOpen: input.feedback.open,
       feedbackUntriaged: input.feedback.untriaged.length,
     },
-    tasks: tasksOf(input, live, coverage),
+    // a task a decision holds is not overdue while the hold stands (ISS-2096 c34)
+    tasks: tasksOf(input, live, coverage).map((t) => (held && t.overdue ? { ...t, overdue: false } : t)),
     shownRevision,
     coverage,
     owner: input.owner,
