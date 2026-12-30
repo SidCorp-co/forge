@@ -433,12 +433,10 @@ describe('a test account whose sign-in wants an Origin it does not hold (ISS-222
   it('says nothing of it to a want for something else', () => {
     const a = answerOf(PROJECT, 'an API key for Sentry', wanting, 'master');
     expect(a.say).not.toContain('live/admin');
-    });
   });
 });
 
-// FB-1709: a test account whose secret holds only `username` and `password` was offered as one that
-// "signs in on staging", while judge-login and a box sign-in both refused it.
+// FB-1709: an account holding only username and password was offered as one that signs in.
 describe('a test account with no sign-in address (ISS-2095 c60)', () => {
   const at = { projectId: PROJECT, scope: 'test', name: 'sim-employee' };
   const held: Holdings = {

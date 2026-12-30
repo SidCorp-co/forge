@@ -43,8 +43,7 @@ async function declaredOrigins(projectId: string): Promise<string[]> {
   return [...new Set(origins)].sort();
 }
 
-/** What `ref` is used for that keeps its sign-in an admin's: declared for acting, or signed in with
- * by a production environment's testing profile. The use decides, never the scope it is stored under. */
+/** The use that keeps `ref`'s sign-in an admin's (acting, or production's sign-in), whatever its scope. */
 async function useBeyondTest(projectId: string, ref: string): Promise<string | null> {
   const document = (await readProjectConfig(projectId))?.document;
   if (document?.actingSecrets?.some((a) => a.secret === ref)) {

@@ -51,7 +51,6 @@ export const QUESTION_REFUSAL_CODES = [
 	/** A park waiting on a design revision's decision: the approver's decision answers it, never a business answer. */
 	"QUESTION_ABOUT_ON_DESIGN_WAIT",
 	"QUESTION_ABOUT_SHAPE",
-	/** A box's ask whose `projectId` is no project id, a slug or name sent in its place (ISS-2095 c31). */
 	"QUESTION_PROJECT_ID_SHAPE",
 	/** An ask on no issue names what it is about: with neither, it would stand on nothing a person reads it from. */
 	"QUESTION_SUBJECT_REQUIRED",

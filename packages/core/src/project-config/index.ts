@@ -1,4 +1,5 @@
 export { actingDeclarations, actingSecretRefsOfSession, readersHow } from './acting-secret-door.js';
+export { loginRouteDoor, type SecretAt } from './actor-sign-in.js';
 export { personGateOf, readApprovals } from './approvals.js';
 export { amendBindingConfig } from './binding-amend.js';
 export { encryptPlaintextBindingSecrets, setBindingInboundSecret } from './binding-store.js';
@@ -94,7 +95,6 @@ export {
 } from './schema.js';
 export { lastFills, listVariables, type SlotFill, type VariableRow } from './secret-fills.js';
 export { type ProjectSecretRead, readProjectSecrets } from './secret-read.js';
-export { loginRouteDoor, type SecretAt } from './actor-sign-in.js';
 export { rewriteSecretAsCore, signInStandings, writeSecret } from './secret-write.js';
 /** The policy layer of the effective config, on its own: dispatch reads it before any project document. */
 export {

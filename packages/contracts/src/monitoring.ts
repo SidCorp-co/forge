@@ -25,7 +25,6 @@ export const MONITORING_RULE_KINDS = [
 	"memory_available_below",
 	"cpu_pressure_above",
 	"series_above",
-	/** A named series falling under its threshold: a container-up gauge reaching 0 is `series_below` 1 (ISS-2095 c15). */
 	"series_below",
 ] as const;
 export type MonitoringRuleKind = (typeof MONITORING_RULE_KINDS)[number];

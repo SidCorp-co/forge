@@ -93,13 +93,16 @@ pub struct AskArgs {
     /// This round's material is private to whoever asked.
     #[arg(long)]
     pub sensitive: bool,
-    /// The project rule, by its slug or words, that makes this act a person's: core admits an ask
-    /// naming one on any profile (the door's `rule`).
-    #[arg(long, value_name = "RULE")]
+    #[arg(
+        long,
+        value_name = "RULE",
+        help = "The project rule that makes this act a person's; core admits an ask naming one on any profile"
+    )]
     pub rule: Option<String>,
-    /// The decision is serious (the door's `serious`): on a strict project a run asks a person only
-    /// for such a decision.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "The decision is serious; on a strict project a run asks a person only for such a one"
+    )]
     pub serious: bool,
 }
 
@@ -202,9 +205,6 @@ fn project_id_of(cfg: &Config, project: &str) -> String {
         .unwrap_or_else(|| project.to_string())
 }
 
-/// The id of the project this box serves under `slug` as core names it now: a project renamed
-/// after this box bound it keeps its old key in the config, and core's `/me/runners` names the
-/// current slug (FB-1761).
 fn project_id_by_current_slug(served: &[runners::MeRunner], slug: &str) -> Option<String> {
     served
         .iter()
@@ -212,7 +212,6 @@ fn project_id_by_current_slug(served: &[runners::MeRunner], slug: &str) -> Optio
         .map(|r| r.project_id.clone())
 }
 
-/// [`project_id_of`], and where that leaves a name that is no id, the id core serves it under now.
 async fn project_id_resolved(client: &CoreClient, cfg: &Config, project: &str) -> String {
     let local = project_id_of(cfg, project);
     if local != project || uuid::Uuid::parse_str(project).is_ok() {

@@ -81,7 +81,6 @@ const choiceQuery = z.strictObject({
   // the project a master reads for, where its credential names none (ISS-1659): a master outside any
   // job or declared run, under a box credential that is fenced to no one project
   project: z.uuid().optional(),
-  // what the secret holds, by field name and length, and no value (ISS-2095 c61)
   fields: z.literal('true').optional(),
 });
 

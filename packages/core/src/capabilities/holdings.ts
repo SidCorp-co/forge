@@ -29,9 +29,7 @@ export interface HeldAccount {
   /** The environments whose `testing` names that profile. */
   environments: string[];
   needsOrigin?: true;
-  /** Where its secret is stored when that secret names no sign-in address (no `loginRoute`, no
-   * `loginUrl` with a path): it cannot sign in yet (ISS-2095 c60). null where it names one, or is no
-   * `{account, password}` sign-in at all, or could not be read. */
+  /** Where its secret is, when it names no sign-in address and so cannot sign in yet (ISS-2095 c60). */
   unaddressed: SecretAt | null;
 }
 
@@ -191,8 +189,6 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
   };
 }
 
-/** Whether a stored value names where to sign in: judge-login reads `loginRoute`, else the path of
- * `loginUrl` (`judge_login/session.rs`: `login_url_path`). Only a value naming a password is a sign-in. */
 export function namesNoSignInAddress(value: string): boolean {
   let o: unknown;
   try {
@@ -217,7 +213,6 @@ export function namesNoSignInAddress(value: string): boolean {
   return !(path !== null && path.length > 1 && !path.startsWith('//'));
 }
 
-/** Each ref whose value names no sign-in address, with where it is stored; read in core, never shown. */
 async function unaddressedOf(projectId: string, refs: string[]): Promise<Map<string, SecretAt>> {
   const out = new Map<string, SecretAt>();
   const unique = [...new Set(refs)];

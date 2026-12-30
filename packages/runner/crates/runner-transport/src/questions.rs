@@ -70,9 +70,7 @@ pub struct Ask<'a> {
     pub permission_prompt: Option<serde_json::Value>,
     /// The asker's own plain text a person decides from.
     pub plain: Option<&'a str>,
-    /// The project rule naming the person's act asked for (ISS-869): it admits the ask on any profile.
     pub rule: Option<&'a str>,
-    /// The asker judged the decision serious (REQ-79 BC-13).
     pub serious: bool,
 }
 
