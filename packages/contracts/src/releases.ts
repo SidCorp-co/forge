@@ -186,13 +186,24 @@ export const RELEASE_PROOF_TONES: Record<ReleaseProof, IssueStatusTone> = {
 export interface ReleaseCriteriaTotals {
 	/** Proven by the verified rule: a pass it counts. */
 	proven: number;
-	/** A fail or a short: a short is not verified and holds an issue's close as a fail does (ISS-1989). */
+	/** A fail or a short (`releaseCriterionCountOf`): a short holds an issue's close as a fail does (ISS-1989). */
 	failing: number;
 	/** Not judged on the build: no verdict, skipped, or unresolved. */
 	open: number;
 	/** Judged and not proven: a pass the verified rule does not count, or one accepted on an owner's decision (REQ-36 BC-22). */
 	unproven: number;
 	total: number;
+}
+
+export type ReleaseCriterionCount = Exclude<ReleaseProof, "unrecorded">;
+
+export function releaseCriterionCountOf(c: {
+	proven: boolean;
+	standing: string | null;
+}): ReleaseCriterionCount {
+	if (c.proven) return "proven";
+	if (c.standing === "fail" || c.standing === "short") return "failing";
+	return c.standing === "pass" || c.standing === "accepted" ? "unproven" : "open";
 }
 
 export interface ReleaseContentIssue {

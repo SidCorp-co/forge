@@ -121,26 +121,28 @@ describe("the release page in the report shape (ISS-1001)", () => {
   });
 
   it("names the unproven criteria and an unapproved release under Needs attention, with no count of them (REQ-40 BC-8)", async () => {
-    const issue = (standing: "fail" | "short" | "not_judged", statement: string) => ({ issueKey: "ISS-1", requirementKey: null, bc: null, statement, standing, reason: null, elsewhere: null });
+    const issue = (standing: "fail" | "short" | "accepted" | "not_judged", statement: string) => ({ issueKey: "ISS-1", requirementKey: null, bc: null, statement, standing, reason: null, elsewhere: null });
     serve(
       userPage({
         actionRequired: [],
-        knownIssues: [issue("fail", "The page prints."), issue("short", "The list loads."), issue("not_judged", "A phone reads it.")],
+        knownIssues: [issue("fail", "The page prints."), issue("short", "The list loads."), issue("accepted", "The chart reads."), issue("not_judged", "A phone reads it.")],
         header: { ...userPage().header, state: "awaiting_approval", approval: { required: true, state: "pending", by: null, at: null } },
       }),
     );
     renderWithQuery(<ReleasePage projectId="p1" slug="forge" version="0.4.0" />);
     const items = await screen.findAllByTestId("page-attention-item");
     expect(items.map((i) => i.textContent)).toEqual(["Criteria failing", "Criteria unproven", "Criteria not judged", "Not approved"]);
-    fireEvent.click(within(items[2]).getByRole("button"));
-    expect(screen.getByTestId("page-attention-detail")).toHaveTextContent("A phone reads it.");
+    fireEvent.click(within(items[0]).getByRole("button"));
+    expect(screen.getByTestId("page-attention-detail").textContent).toBe("The page prints.\nThe list loads.");
+    expect(screen.getByRole("listitem", { name: "The list loads." })).toHaveAttribute("data-count", "failing");
+    expect(screen.getByRole("listitem", { name: "The chart reads." })).toHaveAttribute("data-count", "unproven");
     // the toggle beside the marks still shows only the unproven ones, and says no number
     expect(screen.getByTestId("criterion-filter").textContent).not.toMatch(/\d/);
     const all = screen.getAllByTestId("criterion-mark").length;
     fireEvent.click(screen.getByTestId("criterion-filter"));
     const opened = screen.getAllByTestId("criterion-mark");
     expect(opened.length).toBeLessThanOrEqual(all);
-    for (const m of opened) expect(m).toHaveAttribute("data-proven", "false");
+    for (const m of opened) expect(m).not.toHaveAttribute("data-count", "proven");
   });
 
   it("leaves Needs attention out entirely when nothing needs it", async () => {

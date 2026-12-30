@@ -1,7 +1,8 @@
-import type {
-  ReleaseCriteriaTotals,
-  ReleaseCriterionView,
-  ReleaseProof,
+import {
+  type ReleaseCriteriaTotals,
+  type ReleaseCriterionView,
+  type ReleaseProof,
+  releaseCriterionCountOf,
 } from '@forge/contracts/releases';
 
 // A release's criteria counted by the verified rule, split from `release-view.ts` (its turn) for size.
@@ -9,15 +10,8 @@ import type {
 /** One criterion as the release counts it (`release-facts.ts:criteriaAt`). */
 export type CountedCriterion = Pick<ReleaseCriterionView, 'standing' | 'proven'>;
 
-/** Standings judged and not proven: a pass the verified rule does not count, or one an owner's
- *  decision accepts on another proof (REQ-36 BC-22), which owes no live verdict. */
-const judgedUnproven = (c: CountedCriterion) =>
-  !c.proven && (c.standing === 'pass' || c.standing === 'accepted');
-
-/** A fail or a short: judged and not met. A short holds an issue's close as a fail does
- *  (`issues/close-live-unmet.ts:liveUnmetFault`, ISS-1742), so the feed counts it as failing (ISS-1989). */
-const judgedUnmet = (c: CountedCriterion) =>
-  !c.proven && (c.standing === 'fail' || c.standing === 'short');
+const judgedUnproven = (c: CountedCriterion) => releaseCriterionCountOf(c) === 'unproven';
+const judgedUnmet = (c: CountedCriterion) => releaseCriterionCountOf(c) === 'failing';
 
 /**
  * A release's, or one issue's, criteria counted by the verified rule (contracts `verified-rule.ts:verifiedOf`):

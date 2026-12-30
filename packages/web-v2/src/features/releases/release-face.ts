@@ -1,4 +1,5 @@
 import type { ReleasePage } from "@forge/contracts/release-page";
+import { releaseCriterionCountOf } from "@forge/contracts/releases";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { releaseStandingOf } from "./release-standing";
 import type { ReleaseDetail } from "./types";
@@ -52,15 +53,15 @@ export function byScreen<T extends { screen?: string | null | undefined }>(chang
   return [...groups].map(([screen, list]) => ({ screen, changes: list })).sort((a, b) => Number(a.screen === null) - Number(b.screen === null));
 }
 
-const STANDINGS = [
-  { key: "failing", words: "releaseFace.attention.failing", of: ["fail"] },
-  { key: "unproven", words: "releaseFace.attention.unproven", of: ["short", "accepted"] },
-  { key: "notJudged", words: "releaseFace.attention.notJudged", of: ["not_judged", "skipped"] },
+const ATTENTION = [
+  { key: "failing", words: "releaseFace.attention.failing", count: "failing" },
+  { key: "unproven", words: "releaseFace.attention.unproven", count: "unproven" },
+  { key: "notJudged", words: "releaseFace.attention.notJudged", count: "open" },
 ] as const;
 
 export function unprovenAttentionOf(page: Pick<ReleasePage, "knownIssues">, t: Copy, words: (statement: string) => string) {
-  return STANDINGS.flatMap((s) => {
-    const named = page.knownIssues.filter((k) => (s.of as readonly string[]).includes(k.standing)).map((k) => words(k.statement));
+  return ATTENTION.flatMap((s) => {
+    const named = page.knownIssues.filter((k) => releaseCriterionCountOf({ proven: false, standing: k.standing }) === s.count).map((k) => words(k.statement));
     return named.length > 0 ? [{ key: s.key, text: t(s.words), detail: [...new Set(named)].join("\n") }] : [];
   });
 }
