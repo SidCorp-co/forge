@@ -390,3 +390,29 @@ describe('thanks, a receipt or the post’s own contents is no outcome, whatever
     expect(rules(`${first}\nTry it again.`)).toEqual([]);
   });
 });
+
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const J33 = { bare: ['Đề xuất: 1, ngay', 'Đề xuất: 1 - Ngay', 'Đề xuất: 1 (ngay)', 'Recommend: 1, now', 'I recommend 1 - Remap', 'Đề xuất 1: remap, minutes'], reasoned: ['Đề xuất: 1, máy đang rảnh tối nay.', 'I recommend 1 (it can be undone).'], receipts: ['Đã nhận được tin của anh ạ.', 'Em đã nhận được yêu cầu của chị rồi ạ.', 'Tin nhắn của anh em đã nhận được rồi ạ.', 'Dạ em hiểu rồi ạ.', 'Your message was received.', 'Your request has been received.', 'Got it.', 'Noted, thanks.', 'We have received your request.', 'Mình nhận được ảnh rồi nhé.'], contents: ['Nội dung chính gồm ba phần.', 'Bài này được chia làm hai phần.', 'Sau đây là tóm tắt hôm nay.', 'This report is split into three parts.', 'This update comes in two parts.', 'This is a quick summary of today.', 'Dưới đây là báo cáo tuần.', 'Here is today’s summary.'], topics: ['Về lỗi in hóa đơn hôm qua.', 'Liên quan đến đơn hàng của chị.', 'About yesterday’s invoice printing error.', 'Regarding the export.', 'Còn về chuyện máy in.', 'As for the printer issue.'], courtesies: ['Em rất vui được hỗ trợ anh.', 'Rất vui được giúp chị ạ.', 'Hân hạnh được phục vụ anh.', 'Happy to help.', 'Glad to help with this!', 'It is a pleasure to help you.', 'We are happy to assist.', 'Rất hân hạnh được hỗ trợ chị.', 'My pleasure.'], kept: ['Your order left the store at noon.', 'The driver brought the parcel at 9.', 'Your refund was sent this morning.', 'About 20 orders failed overnight.', 'Đơn của chị đã được giao lúc 9 giờ.', 'Về cơ bản bản sửa đã lên dev.', 'Khách đã nhận được tin nhắn xác nhận.', 'Em đã sửa lỗi in hóa đơn.', 'Hóa đơn hôm qua đã in lại xong.', 'Em đã nhận tiền hoàn của khách.', 'We received the payment at 10.', 'The parcel arrived at 3pm.'] } as const; // i18n-allow: planted Vietnamese replies, the J33 judge's and steward's among them
+
+describe('a recommendation that only names the pick again gives no reason (ISS-2318 c2, J33)', () => {
+  it.each(J33.bare)('names %s, a pick restated as its reason', (rec) => {
+    expect(rules(block('Remap or wait?', rec))).toEqual(['ROOM_REPLY_NO_REASON']);
+  });
+
+  it.each(J33.reasoned)('passes %s, a reason after the pick', (rec) => {
+    expect(rules(block('Remap or wait?', rec))).not.toContain('ROOM_REPLY_NO_REASON');
+  });
+});
+
+describe('a receipt, the post’s contents, a topic or a courtesy is no outcome, in either language (ISS-2318 c3, J33)', () => {
+  it.each([...J33.receipts, ...J33.contents, ...J33.topics, ...J33.courtesies])(
+    'names %s above the outcome',
+    (lead) => {
+      expect(rules(`${lead}\n${J30.outcome}`)).toEqual(['ROOM_REPLY_OUTCOME_NOT_FIRST']);
+    },
+  );
+
+  it.each(J33.kept)('passes a first line that states the outcome: %s', (first) => {
+    expect(rules(`${first}\nTry it again.`)).toEqual([]);
+  });
+});
