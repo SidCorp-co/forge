@@ -370,6 +370,7 @@ const NEEDS_YOU_STATEMENTS = 141;
 // its latest pass (rare on forge); priced until a stored latest verdict per criterion answers it.
 const READS = (p: string): Ceiling[] => [
   { path: `/api/projects/${p}/needs-you`, statements: NEEDS_YOU_STATEMENTS, buffers: 47000 },
+  { path: `/api/projects/${p}/standings`, statements: 76, buffers: 21000 },
   {
     path: `/api/projects/${p}/needs-you/decisions`,
     statements: NEEDS_YOU_STATEMENTS,

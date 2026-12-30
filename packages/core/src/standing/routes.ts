@@ -6,7 +6,7 @@ import { idParamSchema } from '../middleware/route-errors.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { pendingConditionsOf } from './pending-conditions.js';
-import { openStandings } from './read.js';
+import { pageStandings } from './read.js';
 
 export const standingRoutes = new Hono<{ Variables: AuthVars }>();
 standingRoutes.use('/:id/standings', requireAuth(), assertEmailVerified());
@@ -26,7 +26,7 @@ standingRoutes.get(
     const agency = c.get('agency');
     if (!agency) throw new Error('standings: a request reached its handler without an auth gate');
     const { value, observed } = await withPageReads(async () => {
-      const standings = await openStandings(projectId);
+      const standings = await pageStandings(projectId);
       return { standings, pendingConditions: await pendingConditionsOf(standings) };
     });
     return c.json(

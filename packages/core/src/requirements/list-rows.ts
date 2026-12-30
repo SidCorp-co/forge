@@ -71,3 +71,17 @@ export function requirementStandingsOf(projectId: string) {
     }),
   );
 }
+
+export function requirementWaitRowsOf(projectId: string) {
+  return memoizedRead(`requirementWaitRows:${projectId}`, async () => {
+    const { rows, runnerBound } = await listRowsOf(projectId);
+    const known = { runnerBound, waitsOnly: true };
+    const standings = await standingsOf(projectId, rows, null, undefined, known);
+    return rows.flatMap((r) => {
+      const s = standings.get(r.id);
+      if (!s) return [];
+      const standing = { attentionGroup: s.attentionGroup, waitingOn: s.waitingOn, times: s.times };
+      return [{ id: r.id, key: requirementKey(r.reqSeq), title: r.title, standing }];
+    });
+  });
+}

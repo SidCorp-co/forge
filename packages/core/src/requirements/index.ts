@@ -52,7 +52,7 @@ export {
   requirementSecretRefsOfSession,
 } from './judge-run-secrets.js';
 export { drawKeptPreview, type KeptPreviewAbout, liveCriteriaOf } from './kept-preview.js';
-export { listRowsOf, requirementStandingsOf } from './list-rows.js';
+export { listRowsOf, requirementStandingsOf, requirementWaitRowsOf } from './list-rows.js';
 export { setRequirementModule } from './module-field.js';
 export type { ProposeDuplicate } from './near-duplicate.js';
 export { owedBreakdowns } from './owed-breakdowns.js';

@@ -38,7 +38,7 @@ import { feedbackCountsOf, feedbackLinksOf } from './feedback-links.js';
 import { type IssueNaming, issueNamingOf, linkedIssuesOf, namedIssue } from './issue-projects.js';
 import { changedTracedOf } from './plan-drift.js';
 import { staleContractPinsOf, stalePinsOf } from './rules.js';
-import { deriveStanding } from './standing.js';
+import { deriveStanding, TURN_BEFORE_PROOF } from './standing.js';
 import { besideFactsOf } from './standing-beside.js';
 import type { RequirementViewer } from './standing-draft.js';
 import {
@@ -263,6 +263,32 @@ function standingIssueOf(
 const ownOf = (s: IssueStanding | undefined): OwnStanding | null =>
   s ? { waitingOn: s.waitingOn, since: new Date(s.times.since), stuck: s.times.stuck } : null;
 
+// the live build needs only the issues' criteria and the requirement's own verdicts: it is asked as
+// soon as they are read, beside the work and holds, never after the deepest of them (ISS-1070 r17)
+function proofOf(
+  projectId: string,
+  ids: readonly string[],
+  linked: readonly { requirementId: string | null; id: string }[],
+  asReturned: readonly string[] | undefined,
+) {
+  const issueIds = linked.map((i) => i.id);
+  const criteriaRead = issueCriteriaOf(issueIds, db, asReturned);
+  const ownRead = requirementVerdictsIn(projectId, ids);
+  const of = groupedBy();
+  const buildsRead = Promise.all([criteriaRead, ownRead]).then(([traced, verdicts]) => {
+    const byIssue = criteriaIndexOf(traced);
+    const tracedOf = (id: string) => of(linked, id).map((i) => i.id);
+    const asks = ids.map((id) => ({
+      id,
+      traced: criteriaOn(byIssue, traced, tracedOf(id)),
+      own: of(verdicts, id),
+    }));
+    return liveBuildsOf(projectId, asks);
+  });
+  buildsRead.catch(() => undefined);
+  return { criteriaRead, ownRead, buildsRead };
+}
+
 /** The standing of each requirement in `rows`, keyed by id; all rows belong to `projectId`. */
 export async function standingsOf(
   projectId: string,
@@ -270,10 +296,10 @@ export async function standingsOf(
   viewer: RequirementViewer | null,
   held?: StandingPreload,
   /**
-   * Facts about the project the caller read in a statement it sends anyway; absent, read here.
-   * `asReturned`: issues read as if back from their reopen now, the way back's guard (ISS-760).
+   * Facts the caller read in a statement it sends anyway, absent read here. `asReturned`: issues read as
+   * if back from their reopen (ISS-760); `waitsOnly`: a `TURN_BEFORE_PROOF` row reads no proof (ISS-2304).
    */
-  known: { runnerBound?: boolean; asReturned?: readonly string[] } = {},
+  known: { runnerBound?: boolean; asReturned?: readonly string[]; waitsOnly?: boolean } = {},
 ): Promise<Map<string, RequirementStanding>> {
   if (rows.length === 0) return new Map();
   const now = new Date();
@@ -317,25 +343,13 @@ export async function standingsOf(
     readOwedPolicy(projectId),
     verdictsRequiredIn(projectId),
   ]);
-  const linkedIds = linked.map((i) => i.id);
-  // the live build needs only the issues' criteria and the requirement's own verdicts: it is asked as
-  // soon as they are read, beside the work and holds, never after the deepest of them (ISS-1070 r17)
-  const criteriaRead = issueCriteriaOf(linkedIds, db, known.asReturned);
-  const ownRead = requirementVerdictsIn(projectId, ids);
+  const proven = known.waitsOnly ? rows.filter((r) => !TURN_BEFORE_PROOF.has(r.status)) : rows;
+  const provenIds = new Set(proven.map((r) => r.id));
+  const provenLinked = known.waitsOnly
+    ? linked.filter((i) => i.requirementId !== null && provenIds.has(i.requirementId))
+    : linked;
+  const proof = proofOf(projectId, [...provenIds], provenLinked, known.asReturned);
   const of = groupedBy();
-  const buildsRead = Promise.all([criteriaRead, ownRead]).then(([traced, verdicts]) => {
-    const byIssue = criteriaIndexOf(traced);
-    const idsOf = (id: string) => of(linked, id).map((i) => i.id);
-    return liveBuildsOf(
-      projectId,
-      rows.map((r) => ({
-        id: r.id,
-        traced: criteriaOn(byIssue, traced, idsOf(r.id)),
-        own: of(verdicts, r.id),
-      })),
-    );
-  });
-  buildsRead.catch(() => undefined);
   const [
     people,
     issueCriteria,
@@ -349,12 +363,12 @@ export async function standingsOf(
     beside,
   ] = await Promise.all([
     peopleOf([...revisions.map((r) => r.authorId), ...rows.map((r) => r.ownerId)]),
-    criteriaRead,
+    proof.criteriaRead,
     feedbackLinksOf(projectId, ids),
-    closedAtOf(closedAtAsked(rows, linked)),
-    changedTracedOf(db, replannableOf(linked)),
-    workFactsOf(projectId, rows, linked, viewer, now),
-    ownRead,
+    closedAtOf(closedAtAsked(proven, provenLinked)),
+    changedTracedOf(db, replannableOf(provenLinked)),
+    workFactsOf(projectId, proven, provenLinked, viewer, now),
+    proof.ownRead,
     issueNamingOf(projectId, prefix, linked),
     deliveryHoldsOf(projectId, rows),
     besideRead,
@@ -362,7 +376,7 @@ export async function standingsOf(
   const { issueWaits, release, claims } = work;
   const feedbackBy = feedbackCountsOf(feedbackLinks);
   const criteriaByIssue = criteriaIndexOf(issueCriteria);
-  const builds = await buildsRead;
+  const builds = await proof.buildsRead;
   const out = new Map<string, RequirementStanding>();
   for (const row of rows) {
     const mine = of(linked, row.id)

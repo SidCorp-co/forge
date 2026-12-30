@@ -21,7 +21,7 @@ import { memoizedRead } from '../db/read-memo.js';
 import { feedbackStandingsOf } from '../feedback/index.js';
 import { listIssueStanding } from '../issues/index.js';
 import { masterServingOf } from '../masters/index.js';
-import { requirementStandingsOf } from '../requirements/index.js';
+import { requirementStandingsOf, requirementWaitRowsOf } from '../requirements/index.js';
 import { currentNoteRowsOf, notesOf } from '../steward-notes/index.js';
 import { type WorkflowStanding, workflowStandingsOf } from '../workflows/index.js';
 
@@ -41,8 +41,11 @@ function itemOf(subject: StandingSubject, title: string, s: Sliced): ItemStandin
 
 const open = (i: ItemStanding) => i.group !== 'done';
 
-async function requirementItems(projectId: string): Promise<ItemStanding[]> {
-  return (await requirementStandingsOf(projectId)).map((r) =>
+async function requirementItems(projectId: string, waitsOnly = false): Promise<ItemStanding[]> {
+  const rows = waitsOnly
+    ? await requirementWaitRowsOf(projectId)
+    : await requirementStandingsOf(projectId);
+  return rows.map((r) =>
     itemOf({ kind: 'requirement', id: r.id, key: r.key }, r.title, r.standing),
   );
 }
@@ -93,9 +96,14 @@ const KEY_ORDER = new Intl.Collator('en', { numeric: true });
 export const openStandingsUnnoted = (projectId: string): Promise<ItemStanding[]> =>
   memoizedRead(`openStandingsUnnoted:${projectId}`, () => readOpenStandings(projectId));
 
-async function readOpenStandings(projectId: string): Promise<ItemStanding[]> {
+export const pageStandings = (projectId: string): Promise<ItemStanding[]> =>
+  memoizedRead(`pageStandings:${projectId}`, async () =>
+    withNotes(projectId, await readOpenStandings(projectId, true)),
+  );
+
+async function readOpenStandings(projectId: string, waitsOnly = false): Promise<ItemStanding[]> {
   const [requirements, feedback, issues, workflows] = await Promise.all([
-    requirementItems(projectId),
+    requirementItems(projectId, waitsOnly),
     // a duplicate stands as its original does: one item for the steward and the status, the root
     feedbackItems(projectId, true),
     issueItems(projectId),

@@ -170,6 +170,13 @@ function feedbackTurn(input: StandingInput): Turn | null {
   );
 }
 
+export const TURN_BEFORE_PROOF: ReadonlySet<string> = new Set([
+  'accepted',
+  'dropped',
+  'refused',
+  'deferred',
+]);
+
 // Whose turn it is: the first rule that matches wins, so the order of the checks is the contract.
 function turnOf(
   input: StandingInput,
