@@ -137,6 +137,13 @@ export const ORCHESTRATOR_CASE_DOOR =
 	'the orchestrator holds no case seat: it reads the owner\'s Needs you, so a case reaches it by waiting on { role: "owner" } with options and a recommendation; an issue that needs it is parked naming the orchestrator in `needs`';
 const NAMES_THE_ORCHESTRATOR = /^(?:orchestrator|operator)$/i;
 
+/**
+ * What a seat's project that is no id is answered (FB-1744): where another project's id is read,
+ * and, where the project is not listed there, the linking the handoff refusal HANDOFF_NOT_LINKED names.
+ */
+export const CASE_SEAT_PROJECT_READ =
+	"a seat names another project by its uuid, never its slug or name: GET /api/projects/<id>/ecosystems (`<id>` your own project) lists each project linked to yours as `memberships[].peers[].project.id`. A project not listed there is linked first, as HANDOFF_NOT_LINKED says: an admin of the organization stewarding your ecosystem invites it (POST /api/ecosystems/<ecosystem>/invitations) and an admin of that project accepts; ask for that, then seat it";
+
 /** A seat: a role, and for a peer master the project it acts for. */
 export const caseSeatSchema = z.strictObject({
 	role: z.enum(CASE_ROLES, {
@@ -148,7 +155,12 @@ export const caseSeatSchema = z.strictObject({
 					: ""
 			}`,
 	}),
-	projectId: z.uuid().optional(),
+	projectId: z
+		.uuid({
+			error: (issue) =>
+				`${JSON.stringify(issue.input)} is no project id: ${CASE_SEAT_PROJECT_READ}`,
+		})
+		.optional(),
 });
 export type CaseSeat = z.infer<typeof caseSeatSchema>;
 
