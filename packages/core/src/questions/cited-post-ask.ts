@@ -1,9 +1,10 @@
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
+import { askedReplyOf } from './asked-reply.js';
 import type { QuestionAsked } from './open-facts.js';
 
 // support's tool name, read as written (ISS-2282 c53): support imports this module
@@ -46,27 +47,14 @@ export async function citedPostAsksOf(
     const p = posts.find((x) => x.messageId && ids.has(x.messageId));
     if (!p?.messageId) continue;
     const thread = p.thread ?? p.messageId;
-    const [reply] = await db
-      .select({ id: supportActions.id })
-      .from(supportActions)
-      .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-      .where(
-        and(
-          eq(supportRooms.rid, p.rid),
-          eq(supportActions.thread, thread),
-          eq(supportActions.kind, 'message_in'),
-          eq(supportActions.actorKind, 'member'),
-          gt(supportActions.createdAt, p.at),
-        ),
-      )
-      .orderBy(desc(supportActions.createdAt))
-      .limit(1);
+    const reply = await askedReplyOf({ rid: p.rid, thread, at: p.at, messageId: p.messageId });
     out.set(id, {
       at: p.at.toISOString(),
       rid: p.rid,
       thread,
       messageId: p.messageId,
       replied: Boolean(reply),
+      ...(reply ? { reply } : {}),
     });
   }
   return out;

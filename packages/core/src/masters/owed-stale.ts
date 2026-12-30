@@ -43,6 +43,9 @@ export const PERSON_QUESTIONS_LISTED_MAX = 8;
 
 function askedFact(asked: NonNullable<PersonQuestionOwed['facts']['asked']>): string {
   const where = `asked ${asked.at} in thread ${asked.thread} of room ${asked.rid} by message ${asked.messageId}`;
+  if (asked.reply) {
+    return `${where}, answered there by ${asked.reply.by ?? 'the person asked'} in message ${asked.reply.message}: read it with \`forge-runner api 'projects/<projectId>/support/master-posts/threads/${asked.thread}?rid=${asked.rid}&message=${asked.reply.message}'\``;
+  }
   return asked.replied
     ? `${where}, a reply in that thread since: read it`
     : `${where}, no answer yet`;

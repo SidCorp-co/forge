@@ -146,7 +146,14 @@ export interface PersonQuestionOwed {
     namedDecider: boolean;
     onIssue: boolean;
     heardSince: number | null;
-    asked: { at: string; rid: string; thread: string; messageId: string; replied: boolean } | null;
+    asked: {
+      at: string;
+      rid: string;
+      thread: string;
+      messageId: string;
+      replied: boolean;
+      reply?: { message: string; by: string | null };
+    } | null;
   };
 }
 
@@ -180,6 +187,9 @@ export interface RequestSlipOwed {
   rid: string;
   thread: string;
   at: string;
+  messageId?: string | null;
+  author?: string | null;
+  text?: string;
   slips: ('no-reaction-in-10-min' | 'no-result-yet' | 'more-than-one-result')[];
 }
 

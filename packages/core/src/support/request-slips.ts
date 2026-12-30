@@ -33,6 +33,9 @@ export interface RequestSlipRow {
   rid: string;
   thread: string;
   messageId: string | null;
+  /** Who wrote it, as the chat server named them, and its words (ISS-2288 c120). */
+  author: string | null;
+  text: string;
   createdAt: Date;
   reactedAt: Date | null;
   results: string[];
@@ -79,6 +82,7 @@ export async function projectRequestSlips(
 
 type Asked = HeardRow & {
   rid: string;
+  actorLabel: string | null;
   conversationId: string | null;
   retracted: boolean;
   actorKind: string;
@@ -101,6 +105,7 @@ async function owedOnce(scope: SlipScope, now: Date, windowMs: number, forProjec
       rid: supportRooms.rid,
       thread: supportActions.thread,
       actorKey: supportActions.actorKey,
+      actorLabel: supportActions.actorLabel,
       actorKind: supportActions.actorKind,
       conversationId: supportActions.conversationId,
       externalId: supportActions.externalId,
@@ -228,6 +233,8 @@ async function slipsWhere(
         rid: a.rid,
         thread: a.thread,
         messageId: a.externalId,
+        author: a.actorLabel,
+        text: String((a.input as { text?: unknown } | null)?.text ?? ''),
         createdAt: a.createdAt,
         reactedAt,
         results,

@@ -1,9 +1,10 @@
 import { questionDecisionId } from '@forge/contracts/needs-you-decisions';
-import { and, desc, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { type AskedReply, askedReplyOf } from './asked-reply.js';
 
 export const QUESTION_ASKED_TOOL = 'question_asked';
 
@@ -13,6 +14,8 @@ export interface QuestionAsked {
   thread: string;
   messageId: string;
   replied: boolean;
+  /** The asked person's line after the ask, by its chat message id (ISS-2288 c138). */
+  reply?: AskedReply;
 }
 
 export interface QuestionFacts {
@@ -212,27 +215,14 @@ export async function questionAsksOf(
   );
   for (const m of marks) {
     if (out.has(m.of) || !m.messageId) continue;
-    const [reply] = await db
-      .select({ id: supportActions.id })
-      .from(supportActions)
-      .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
-      .where(
-        and(
-          eq(supportRooms.rid, m.rid),
-          eq(supportActions.thread, m.thread),
-          eq(supportActions.kind, 'message_in'),
-          eq(supportActions.actorKind, 'member'),
-          gt(supportActions.createdAt, m.at),
-        ),
-      )
-      .orderBy(desc(supportActions.createdAt))
-      .limit(1);
+    const reply = await askedReplyOf({ ...m, messageId: m.messageId });
     out.set(m.of, {
       at: m.at.toISOString(),
       rid: m.rid,
       thread: m.thread,
       messageId: m.messageId,
       replied: Boolean(reply),
+      ...(reply ? { reply } : {}),
     });
   }
   return out;

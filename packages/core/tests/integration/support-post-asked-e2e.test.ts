@@ -105,6 +105,49 @@ describe('ISS-2282 c49: an earlier post that put an open question without naming
     expect(await questionMarks(q)).toHaveLength(1);
   });
 
+  // ISS-2288 c138 (FB-1752): another member's posts are no reply; the asked person's is, named past 20 posts
+  it('reads as replied only once the asked person writes after the ask, and names that message, however many posts followed', async () => {
+    const posted = await post({ rid: chat.rid, text: '@bob anh duyệt proxy mới giúp em nhé?' });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    const { messageId, thread } = posted.body as { messageId: string; thread: string };
+    const q = await openQuestion(w.projectId, 'Bob approves the new proxy?');
+    expect((await askedBy(messageId, { asks: q })).status).toBe(201);
+    const [{ room = '' } = {}] = await rows<{ room: string }>(
+      sql`SELECT room_id AS room FROM support_actions WHERE tool = 'master_post' AND external_id = ${messageId}`,
+    );
+    let n = 0;
+    const lines = async (who: { userId: string; username: string }, count: number) => {
+      const ids: string[] = [];
+      for (let i = 0; i < count; i += 1) {
+        n += 1;
+        const ext = `askReply${String(n).padStart(9, '0')}`;
+        ids.push(ext);
+        await db.execute(sql`
+          INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, created_at)
+          VALUES (${room}::uuid, ${w.projectId}::uuid, ${thread}, 'message_in', 'member', ${who.userId}, ${who.username},
+                  ${JSON.stringify({ text: `${who.username} ${n}` })}::jsonb, ${ext}, now() + ${`${n} seconds`}::interval)`);
+      }
+      return ids;
+    };
+    await lines(chat.alice, 21);
+    const before = await line();
+    expect(before).toContain(`by message ${messageId}, no answer yet)`);
+
+    const [bobs] = await lines(chat.bob, 1);
+    await lines(chat.alice, 21);
+    const after = await line();
+    expect(after).toContain(`answered there by bob in message ${bobs}`);
+    expect(after).toContain(`threads/${thread}?rid=${chat.rid}&message=${bobs}`);
+    const read = await api(
+      w.owner,
+      'GET',
+      `${project(`master-posts/threads/${thread}`)}?rid=${chat.rid}&message=${bobs}`,
+    );
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    expect((read.body.posts as { message: string }[])[0]?.message).toBe(bobs);
+    expect(String(read.body.earlier)).toContain('older posts were left out');
+  });
+
   it('refuses by name a message that is no master post, another project’s post, and another project’s question', async () => {
     const q = await openQuestion(w.projectId, 'Which proxy goes live?');
     const member = await chat.say(chat.bob, 'Em hỏi chút về proxy ạ?');
