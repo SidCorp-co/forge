@@ -4,7 +4,7 @@
 // @direct-test-of packages/core/src/standing/read.ts
 // @direct-test-of packages/core/src/requirements/read.ts
 // @direct-test-of packages/core/src/requirements/standing-share.ts
-// @direct-test-of packages/core/src/requirements/wait-list.ts
+// @direct-test-of packages/core/src/requirements/wait-list-read.ts
 // @direct-test-of packages/core/src/development/needs-you.ts
 // ISS-2304: `/standings` and Needs you read no proof of an ended requirement, and list each one as the
 // full read does; a release still reads an ended requirement's coverage whole.
@@ -126,7 +126,7 @@ const viewer = () => ({ userId: ownerId, agency: 'human' as const });
 
 describe('Needs you over requirements in every state', () => {
   it('its requirement read asks no ended requirement’s proof, and the rest’s', async () => {
-    const { listRequirementWaitsAs } = await import('../../src/requirements/wait-list.js');
+    const { listRequirementWaitsAs } = await import('../../src/requirements/wait-list-read.js');
     const sent: string[] = [];
     const client = (db as unknown as { $client: { unsafe: Unsafe } }).$client;
     const unsafe = client.unsafe;
@@ -152,7 +152,7 @@ describe('Needs you over requirements in every state', () => {
 
   it('reads each requirement’s wait as the full standing read derives it', async () => {
     const { listRequirementsAs } = await import('../../src/requirements/read.js');
-    const { listRequirementWaitsAs } = await import('../../src/requirements/wait-list.js');
+    const { listRequirementWaitsAs } = await import('../../src/requirements/wait-list-read.js');
     const { TURN_BEFORE_PROOF } = await import('../../src/requirements/standing.js');
     const full = await withReadMemo(() => listRequirementsAs(viewer(), projectId));
     const waits = await withReadMemo(() => listRequirementWaitsAs(viewer(), projectId));
@@ -180,7 +180,7 @@ describe('Needs you over requirements in every state', () => {
   });
 
   it('a release beside it reads an ended requirement’s state and coverage whole', async () => {
-    const { listRequirementWaitsAs } = await import('../../src/requirements/wait-list.js');
+    const { listRequirementWaitsAs } = await import('../../src/requirements/wait-list-read.js');
     const { completionStandingsOf } = await import('../../src/requirements/standing-share.js');
     const { standingsOf } = await import('../../src/requirements/standing-read.js');
     const { TURN_BEFORE_PROOF } = await import('../../src/requirements/standing.js');

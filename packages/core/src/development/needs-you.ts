@@ -21,7 +21,7 @@ import { listFeedbackAs } from '../feedback/list-page-read.js';
 import { listIssueStanding } from '../issues/standing-read.js';
 import { listReleases, listReleasesInPlay } from '../release-batch/release-list-read.js';
 import { listRequirementsAs } from '../requirements/read.js';
-import { listRequirementWaitsAs, type RequirementWait } from '../requirements/wait-list.js';
+import { listRequirementWaitsAs, type RequirementWait } from '../requirements/wait-list-read.js';
 import { designRowOf, designSettlerOf, repinRowOf } from './needs-you-design.js';
 import { answeredHoldRowsOf, questionRowsOf } from './needs-you-question.js';
 import { designHealthOf, designRepinsOf, observedAttention, timedArea } from './ports.js';
