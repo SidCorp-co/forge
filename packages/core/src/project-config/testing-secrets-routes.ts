@@ -12,7 +12,7 @@ import { forbidden } from '../middleware/route-errors.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOwnCredential } from '../permissions/index.js';
 import { readTestingProfile } from './service.js';
-import type { SecretChoice } from './testing-secret-values.js';
+import { fieldsOf, type SecretChoice } from './testing-secret-values.js';
 import { resolveTestingSecrets } from './testing-secrets.js';
 
 export const jobTestingSecretsRoutes = new Hono();
@@ -81,6 +81,8 @@ const choiceQuery = z.strictObject({
   // the project a master reads for, where its credential names none (ISS-1659): a master outside any
   // job or declared run, under a box credential that is fenced to no one project
   project: z.uuid().optional(),
+  // what the secret holds, by field name and length, and no value (ISS-2095 c61)
+  fields: z.literal('true').optional(),
 });
 
 /** The one secret the query names, null where it names none, or the refusal of more than one. */
@@ -117,7 +119,7 @@ jobTestingSecretsRoutes.get(
     'query',
     choiceQuery,
     invalid(
-      'the query names one secret, once: actor=<actor name> or service=<service name> as the testing profile declares them, or ref=secret://<scope>/<name> (both parts ^[a-z][a-z0-9-]{0,62}$) or var://<KEY> the profile names; and environment=<environment name> (^[a-z][a-z0-9-]{0,62}$) it reads, for a declared run over an issue with nothing landed or a master outside any run; and, for a master under a box credential that names no one project, project=<project uuid>',
+      'the query names one secret, once: actor=<actor name> or service=<service name> as the testing profile declares them, or ref=secret://<scope>/<name> (both parts ^[a-z][a-z0-9-]{0,62}$) or var://<KEY> the profile names; and environment=<environment name> (^[a-z][a-z0-9-]{0,62}$) it reads, for a declared run over an issue with nothing landed or a master outside any run; and, for a master under a box credential that names no one project, project=<project uuid>; and fields=true for its field names and lengths, no value',
       'SECRET_REF_SHAPE',
     ),
   ),
@@ -149,6 +151,13 @@ jobTestingSecretsRoutes.get(
     }
     c.header('Cache-Control', 'no-store');
     const profile = await readTestingProfile(outcome.reader.projectId, outcome.resolved.profileId);
-    return c.json({ ...outcome.resolved, csrf: profile?.document.csrf ?? null });
+    const csrf = profile?.document.csrf ?? null;
+    if (query.fields === undefined) return c.json({ ...outcome.resolved, csrf });
+    const { secrets, ...rest } = outcome.resolved;
+    return c.json({
+      ...rest,
+      csrf,
+      secrets: secrets.map(({ ref, value }) => ({ ref, ...fieldsOf(value) })),
+    });
   },
 );

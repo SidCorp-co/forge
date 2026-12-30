@@ -28,6 +28,8 @@ interface ResolvedTestingSecrets {
   run?: { session: string; id: string };
   /** The project's master, where it read outside any job or run (ISS-1659). */
   master?: { session: string };
+  /** The project the profile is the testing profile of, so a refusal can name its secret's door whole. */
+  projectId: string;
   /** The environment judged; null for a review run whose profile no one environment names. */
   environment: string | null;
   profileId: string;
@@ -271,4 +273,32 @@ async function variableValues(
     if (enc) stored.set(ref, enc);
   }
   return { ok: true, stored };
+}
+
+/** One field a stored secret holds, by name and length: never its value (ISS-2095 c61). */
+export interface SecretField {
+  name: string;
+  length: number;
+}
+
+/** What `value` holds, as `?fields=true` answers it: each top-level field of a JSON object with its
+ * length (a string's characters, else its JSON text's), or null fields and the whole length for a
+ * value that is no object. Nothing of any value is in it. */
+export function fieldsOf(value: string): { fields: SecretField[] | null; length: number } {
+  let o: unknown;
+  try {
+    o = JSON.parse(value);
+  } catch {
+    o = null;
+  }
+  if (o === null || typeof o !== 'object' || Array.isArray(o)) {
+    return { fields: null, length: value.length };
+  }
+  return {
+    fields: Object.entries(o as Record<string, unknown>).map(([name, v]) => ({
+      name,
+      length: typeof v === 'string' ? v.length : JSON.stringify(v).length,
+    })),
+    length: value.length,
+  };
 }

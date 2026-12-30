@@ -70,7 +70,7 @@ export function profileValueDoor(
   return {
     route,
     doors,
-    says: `a value is read one actor or service at a time, at ${route} (or service=<service>), by the running job or declared run that judges with it; ${RUN_ID_IS}. No other route serves a value. ${judgeExecWords(readerRunner)}`,
+    says: `ask first what a secret holds with ${route}&fields=true, which answers its field names and each one's length and no value; \`forge-runner judge-login\` signs in with it without showing it. ${judgeExecWords(readerRunner)} The value itself is read one actor or service at a time at ${route} (or service=<service>), by the running job or declared run that judges with it; ${RUN_ID_IS}. No other route serves a value.`,
   };
 }
 

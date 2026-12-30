@@ -126,6 +126,7 @@ export async function resolveForMaster(args: {
     resolved: {
       jobId: null,
       master: { session },
+      projectId,
       environment,
       profileId,
       secrets: values.secrets,

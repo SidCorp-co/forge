@@ -216,6 +216,7 @@ async function resolveRead(args: TestingRead): Promise<TestingSecretsOutcome> {
     },
     resolved: {
       jobId,
+      projectId: job.projectId,
       environment,
       profileId,
       secrets,
@@ -402,6 +403,7 @@ async function resolveForDeclaredRun(args: {
     resolved: {
       jobId: null,
       run: { session: run.sessionId, id: run.runId },
+      projectId: run.projectId,
       environment,
       profileId,
       secrets: values.secrets,

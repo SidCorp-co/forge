@@ -1,0 +1,1 @@
+**A judge can ask what a testing secret holds without its value.** Adding `fields=true` to the secret read answers each field's name and length; the read's own words name it and judge-exec ahead of the value.

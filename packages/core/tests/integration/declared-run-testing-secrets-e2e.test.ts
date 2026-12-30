@@ -320,6 +320,9 @@ describe('a judge looking for a testing secret is pointed at the one door by eve
     };
     // one door per actor: no pointer reads the whole profile (ISS-868)
     expect(profile.valueDoor?.route).toBe(`GET ${TEMPLATE}`);
+    const says = (profile.valueDoor as { says?: string }).says ?? '';
+    expect(says.indexOf('&fields=true')).toBeGreaterThan(-1);
+    expect(says.indexOf('judge-exec')).toBeLessThan(says.indexOf('The value itself'));
     expect(profile.valueDoor?.doors).toEqual([`GET ${AT}?actor=admin`]);
     for (const [path, door] of [
       ['/testing-profiles/stg/credentials', TEMPLATE],
@@ -443,6 +446,41 @@ describe('a run receives only the one secret it names', () => {
     expect((byRef.body as { secrets: unknown[] }).secrets).toEqual([
       { ref: VIEWER_REF, value: VIEWER },
     ]);
+  });
+
+  it('answers what a secret holds by field name and length, and no value, when asked fields=true (ISS-2095 c61)', async () => {
+    const account = { username: 'sim-hr@adminhub.test', password: 'Planted-Fields-Pass-2095' };
+    await ok(
+      api(
+        await userToken(world.ownerId),
+        'PUT',
+        `/api/projects/${world.projectId}/variables/secrets/test/stg-viewer`,
+        { value: JSON.stringify(account) },
+      ),
+    );
+    const { boxRunId } = await run();
+    const res = await secrets(world.boxToken, boxRunId, 'actor=viewer&fields=true');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({
+      projectId: world.projectId,
+      secrets: [
+        {
+          ref: VIEWER_REF,
+          fields: [
+            { name: 'username', length: account.username.length },
+            { name: 'password', length: account.password.length },
+          ],
+        },
+      ],
+    });
+    const text = JSON.stringify(res.body);
+    for (const v of [account.username, account.password]) expect(text).not.toContain(v);
+    const plain = await secrets(world.boxToken, boxRunId, 'service=store&fields=true');
+    expect((plain.body as { secrets: unknown[] }).secrets).toEqual([
+      { ref: STORE_REF, fields: null, length: STORE.length },
+    ]);
+    const whole = await secrets(world.boxToken, boxRunId, 'actor=viewer');
+    expect(JSON.stringify(whole.body)).toContain(account.password);
   });
 
   it('refuses a name the profile does not declare, listing the valid names and no value', async () => {
