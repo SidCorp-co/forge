@@ -34,12 +34,7 @@ import { masterVoiceOf } from './master-voice.js';
 import { ENDED, standingOfSession } from './room-session.js';
 import { ASK_TOOL, askSession } from './room-session-ask-note.js';
 import { letGoOfEndedSession, roomIsBound } from './rooms.js';
-import {
-  insertAction,
-  type RoomRow,
-  roomById,
-  roomsHoldingSessions,
-} from './store.js';
+import { insertAction, type RoomRow, roomById, roomsHoldingSessions } from './store.js';
 import { settlesThread } from './thread-answer.js';
 import { sessionOwes } from './turn-retry.js';
 import { warmSupportRoom } from './warm.js';

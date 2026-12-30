@@ -98,7 +98,9 @@ export async function sessionOwes<T extends ThreadMessage & { thread: string }>(
 ): Promise<T[]> {
   const threads = new Map<string, { messages: ThreadMessage[]; replied: boolean }>();
   const kept: T[] = [];
-  for (const m of rows.filter((r) => owesAnswer({ thread: r.thread, input: r.input as never }, answers))) {
+  for (const m of rows.filter((r) =>
+    owesAnswer({ thread: r.thread, input: r.input as never }, answers),
+  )) {
     let t = threads.get(m.thread);
     if (!t) {
       t = {

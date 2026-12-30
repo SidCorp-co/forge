@@ -271,8 +271,13 @@ describe('ISS-2288 c147: the unanswered alarm owes only what the room session ow
     expect(await handed('room-unanswered', 'M-c147-core')).toEqual([]);
   });
 
-  it("planted: the talk of a thread opened to someone else raises no alarm", async () => {
-    await planted('T-c147-jarvis', 'M-c147-asked', { addressed: 'others', text: '@jarvis đơn 13?' }, 8);
+  it('planted: the talk of a thread opened to someone else raises no alarm', async () => {
+    await planted(
+      'T-c147-jarvis',
+      'M-c147-asked',
+      { addressed: 'others', text: '@jarvis đơn 13?' },
+      8,
+    );
     await planted('T-c147-jarvis', 'M-c147-reply', { addressed: 'nobody', text: 'Dạ đã giao' });
     await alarmUnanswered();
     expect(await handed('room-unanswered', 'M-c147-asked')).toEqual([]);

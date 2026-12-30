@@ -116,8 +116,7 @@ async function unansweredSince(now: Date): Promise<Waiting[]> {
         (a.tool === REACT_TOOL
           ? a.messageId === v.messageId
           : !voiced(v) && (a.thread === v.thread || answersOfRow(a.named).includes(v.id))),
-    ) &&
-    (voiced(v) ? owed.get(v.id) === false : bySession.has(v.id));
+    ) && (voiced(v) ? owed.get(v.id) === false : bySession.has(v.id));
   const unheld = await firstWrittenBeforeHorizon(
     messages.filter((v) => v.every((r) => r.edit)),
     horizon,
