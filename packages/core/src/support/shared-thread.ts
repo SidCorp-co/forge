@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { heldBindingWithConnection } from '../integrations/index.js';
+import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { openIssueIds, reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
-import type { RocketChatBindingConfig } from '../integrations/rocketchat/index.js';
 import { rootOf } from './master-post-root.js';
 import { no, type Outcome } from './outcome.js';
 import type { Postable } from './post-reach.js';
