@@ -7,16 +7,11 @@ import { withReadMemo } from '../db/read-memo.js';
 import { onTableWrite } from '../db/table-writes.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
-import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
+import { type RunSlotsNow, runSlotsOf } from './admissible-line.js';
 import { residentMasters } from './live-master.js';
+import { asNow, roomsAsNow, roomsWrittenSince } from './owed-cache-now.js';
 import type { OwedComposed } from './owed-compose.js';
-import {
-  BUILDER_RUN_ACT,
-  composeOwed,
-  type MasterRead,
-  recomposeRoomParts,
-  workOf,
-} from './owed-compose.js';
+import { composeOwed, type MasterRead, recomposeRoomParts, workOf } from './owed-compose.js';
 import {
   OWED_WRITTEN_TABLES,
   owedWrittenBetween,
@@ -33,7 +28,7 @@ export const OWED_WRITE_SETTLE_MS = 1_000;
 export const OWED_BEHIND_CONNECTIONS = 3;
 export const OWED_BEHIND_AT_ONCE = 1;
 
-interface Kept {
+export interface Kept {
   at: number;
   from: number;
   roomsFrom?: number;
@@ -209,31 +204,6 @@ const defaults: OwedCacheDeps = {
     recomposeRoomParts(deviceId, projectId, from, signal),
 };
 
-// a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
-async function asNow(
-  deps: OwedCacheDeps,
-  deviceId: string,
-  projectId: string,
-  composed: OwedComposed,
-): Promise<OwedComposed> {
-  const runs = composed.owedNow.builderRuns ?? [];
-  const [open, slots] = await Promise.all([
-    runs.length > 0 ? deps.openBuilderRuns(projectId) : null,
-    slotsFull(composed.slots) ? deps.slots(deviceId, projectId) : null,
-  ]);
-  if (!open && !slots) return composed;
-  const still = new Set(open ?? []);
-  const gone = new Set(open ? runs.filter((r) => !still.has(r.id)).map((r) => r.id) : []);
-  return {
-    ...composed,
-    ...(slots ? { slots } : {}),
-    owedNow: open
-      ? { ...composed.owedNow, builderRuns: runs.filter((r) => !gone.has(r.id)) }
-      : composed.owedNow,
-    waits: composed.waits.filter((w) => !(w.act === BUILDER_RUN_ACT && gone.has(w.on))),
-  };
-}
-
 export async function readMasterWorkForVerdict(
   deviceId: string,
   projectId: string,
@@ -243,8 +213,10 @@ export async function readMasterWorkForVerdict(
 ): Promise<MasterRead> {
   const served = await servable(deps, deviceId, projectId, deps.decidedBetween, OWED_FRESH_MS);
   const held = served?.outdated ? null : served?.held;
-  if (held) {
-    const served = await asNow(deps, deviceId, projectId, held.composed);
+  const ids = { deviceId, projectId, key: keyOf(deviceId, projectId) };
+  const rooms = held && (await roomsAsNow(deps, ids, held, kept, OWED_FRESH_MS));
+  if (held && rooms !== 'unread') {
+    const served = await asNow(deps, deviceId, projectId, rooms || held.composed);
     return workOf(served, projectId, lastDigest, whole);
   }
   const fresh = await runningPredatesAsk(deps, deviceId, projectId);
@@ -261,7 +233,8 @@ export async function readMasterWorkForVerdict(
   if (
     last &&
     !(await askedSince(deps, projectId, last.roomsFrom ?? last.from)) &&
-    !(await writtenSince(deps.decidedBetween, projectId, last.from, deps.now() - OWED_FRESH_MS))
+    !(await writtenSince(deps.decidedBetween, projectId, last.from, deps.now() - OWED_FRESH_MS)) &&
+    !(await roomsWrittenSince(deps, projectId, last, OWED_FRESH_MS).catch(() => true))
   ) {
     return workOf(
       await asNow(deps, deviceId, projectId, last.composed),

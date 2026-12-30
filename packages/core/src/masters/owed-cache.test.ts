@@ -169,6 +169,57 @@ describe('a decision written after the keep and over 30 s before the nudge is re
   });
 });
 
+// ISS-2283 c107 (FB-1627): the SidSSO master started 08:58:04Z was handed the 08:53:04Z request as owed,
+// answered and settled at 08:55:33Z. Planted red: the keep was served as it was, the settled message in it.
+describe('a room act more than 30 s before the verdict reads the rooms again over the keep (c107)', () => {
+  beforeEach(async () => {
+    resetOwedCache();
+    const { workOf } = await import('./owed-compose.js');
+    vi.mocked(workOf).mockImplementation(
+      async (c) => ({ work: { admissible: c.admissibleNow.length } }) as never,
+    );
+  });
+
+  const setup = () => {
+    const clock = { t: 1_000 };
+    const settledAt = { at: Number.POSITIVE_INFINITY };
+    const roomWrittenBetween = vi.fn(
+      async (_p: string, since: Date, until: Date) =>
+        settledAt.at > since.getTime() && settledAt.at <= until.getTime(),
+    );
+    const recomposeRooms = vi.fn(async () => composed(0));
+    const deps = {
+      compose: vi.fn(async () => composed(settledAt.at <= clock.t ? 0 : 1)),
+      now: () => clock.t,
+      budgetMs: 50,
+      roomWrittenBetween,
+      recomposeRooms,
+      ...current,
+    };
+    return { clock, settledAt, deps };
+  };
+
+  it('a settle 25 s after the reading, the master started 2 to 3 minutes later, is not handed as owed', async () => {
+    const { clock, settledAt, deps } = setup();
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(1);
+    settledAt.at = clock.t + 25_000;
+    clock.t += 150_000;
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(0);
+    expect(deps.recomposeRooms).toHaveBeenCalledTimes(1);
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(0);
+    expect(deps.recomposeRooms).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves the keep with no room act, or one inside the last 30 s', async () => {
+    const { clock, settledAt, deps } = setup();
+    await readMasterWorkForVerdict('d', 'p', null, false, deps);
+    clock.t += 60_000;
+    settledAt.at = clock.t - 10_000;
+    expect((await readMasterWorkForVerdict('d', 'p', null, false, deps)).work.admissible).toBe(1);
+    expect(deps.recomposeRooms).not.toHaveBeenCalled();
+  });
+});
+
 describe('the owed read answers from the keep under the verdict rule, with no lag (ISS-2304 r13)', () => {
   beforeEach(resetOwedCache);
 

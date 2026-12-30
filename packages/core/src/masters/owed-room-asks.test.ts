@@ -210,6 +210,17 @@ describe('the tree and the attachments in the pushed text (ISS-2041, ISS-2081)',
     );
     expect(line).toContain('past the 60000000 bytes Forge keeps for a room document');
   });
+  it('says when the thread was read, never "as recorded now" of an older reading (ISS-2283 c107)', () => {
+    const at = '2026-12-27T08:53:04.000Z';
+    const line = roomAsksLine(
+      pushed({}).map((o) => ({
+        ...o,
+        heard: { ...o.heard, pushed: { posts: [], linked: [], decisions: [], readAt: at } },
+      })),
+    );
+    expect(line).toContain(`Context handed with thread t1 of room r1, as read at ${at}:`);
+    expect(roomAsksLine(pushed({}))).not.toContain('as recorded now');
+  });
 });
 
 describe('what the owed line teaches about settling and claiming (judge 14, ISS-2193 c7, ISS-2227 c3)', () => {

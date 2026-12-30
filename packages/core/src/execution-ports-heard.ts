@@ -15,7 +15,8 @@ import {
 
 export async function heardWithContext(projectId: string, signal?: AbortSignal) {
   const out: RoomAskOwed[] = [];
-  const owed = await roomMessagesOwed(projectId, new Date(), signal);
+  const readAt = new Date();
+  const owed = await roomMessagesOwed(projectId, readAt, signal);
   signal?.throwIfAborted();
   const listed = new Set(
     owed
@@ -54,7 +55,7 @@ export async function heardWithContext(projectId: string, signal?: AbortSignal) 
         messageId: m.messageId,
         edit: m.edit,
         ...(m.basis ? { basis: m.basis } : {}),
-        ...(pushedHere ? { pushed: pushedHere } : {}),
+        ...(pushedHere ? { pushed: { ...pushedHere, readAt: readAt.toISOString() } } : {}),
         ...(asked ? { asked } : {}),
         ...(m.answeredBy ? { answeredBy: m.answeredBy } : {}),
         ...(m.claimedBy?.length ? { claimedBy: m.claimedBy } : {}),

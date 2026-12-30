@@ -142,7 +142,8 @@ function pushedBlock(rid: string, thread: string, c: PushedRoomContext): string 
     `records this thread is linked to: ${linked.length ? linked.join(' | ') : 'none'}`,
     `decisions recorded for it: ${decided.length ? decided.join(' | ') : 'none'}`,
   ];
-  return ` Context handed with thread ${thread} of room ${rid}, as recorded now: ${markUntrusted(parts.join('\n'), { source: 'a room thread and its records' })}`;
+  const read = c.readAt ? `as read at ${c.readAt}` : 'as read when this brief was composed';
+  return ` Context handed with thread ${thread} of room ${rid}, ${read}: ${markUntrusted(parts.join('\n'), { source: 'a room thread and its records' })}`;
 }
 
 /**
