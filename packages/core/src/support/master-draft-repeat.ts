@@ -1,5 +1,4 @@
-// An ask on line 3 of an earlier post sat past the first-words cut, and the same person was asked twice (FB-1737);
-// a second numbered ask beside an unanswered one made a bare "1" answer both (FB-1801).
+// An unanswered ask was asked again (FB-1737), and a second numbered ask beside it made a bare "1" answer both (FB-1801).
 
 import { REPLY_SHAPE_LINE } from './reply-audit/hard-shape.js';
 import { asksIn, optionLinesIn } from './reply-shape.js';
@@ -64,7 +63,6 @@ export function openAsksOf(projectId: string, lines: readonly PostedLine[]): Ope
   );
 }
 
-/** The poster's own posts that ask, still unanswered by whom they asked (anyone, where they named nobody). */
 export function unansweredAsks(
   own: readonly PostedLine[],
   lines: readonly PostedLine[],
@@ -95,11 +93,9 @@ const askWordsOf = (a: OpenAsk): Set<string> =>
 const sharesSubject = (words: Set<string>, a: OpenAsk): boolean =>
   [...words].filter((w) => askWordsOf(a).has(w)).length >= SHARED_WORDS;
 
-/** A question whose options are numbered lines: a bare "1" is its answer. */
 export const numberedAskIn = (text: string): boolean =>
   asksIn(text) && optionLinesIn(text).length >= 2;
 
-/** Several questions in one block, answered "1a 2b": the fold this check advises. */
 const foldedAskIn = (text: string): boolean =>
   text.split('\n').some((l) => REPLY_SHAPE_LINE.test(l) && LETTERED_ANSWER.test(l));
 
@@ -117,7 +113,6 @@ export function repeatedAskFlag(draft: string, open: readonly OpenAsk[]): string
   return `${REPEATED_ASK}: you asked ${who} the same at ${hit.at.toISOString()} and no answer came: wait, or follow up on that post instead of asking again; nothing is refused`;
 }
 
-/** A second, different numbered question while one of the same poster waits in the thread (ISS-2287 c51). */
 export function secondOpenAskFlag(draft: string, open: readonly OpenAsk[]): string | null {
   if (!numberedAskIn(draft)) return null;
   const asked = mentionsIn(draft);

@@ -116,7 +116,6 @@ describe('the release replay runs as core’s own step on a shipped release', ()
     ]);
   });
 
-  // 0.4.0-dev.1188: its two issues touched owed-cache.ts and owed-written.ts; its range 3efc392097..ddf9ae750f carried ISS-2318's last round.
   const RANGE_1188 = {
     base: '3efc392097'.padEnd(40, '0'),
     head: 'ddf9ae750f'.padEnd(40, '0'),

@@ -1,0 +1,7 @@
+{
+  "firstAsk": "Anh cho em kiểm thật việc đặt giá trị bí mật vào biến trên staging AdminHub nhé?\n1. Thêm 1 biến thử trên stg — vài phút, xoá ngay.\n2. Chỉ test tự động — chưa chứng minh trên máy thật.\nĐề xuất 1 vì chỉ máy thật chứng minh giá trị thật được đặt vào.\nAnh trả lời 1 hoặc 2.",
+  "secondAsk": "Anh có muốn đổi mật khẩu DB của SSO (tài khoản new_sid_sso) không? Nó bị lộ trong container rác trên sid-xeon-1, em đã xoá và sửa chỗ gây ra.\n1. Đổi ngay — vài phút, cập nhật app SSO.\n2. Giữ nguyên — chỉ người vào được máy này thấy.\nĐề xuất 1 vì mật khẩu đã nằm trong nhật ký phiên làm việc.\nAnh trả lời 1 hoặc 2.",
+  "reportOnly": "Mật khẩu DB của SSO đã đổi, app SSO chạy bình thường.",
+  "folded": "1. Kiểm thật biến bí mật trên staging AdminHub?\na) Thêm 1 biến thử trên stg — vài phút\nb) Chỉ test tự động — chưa chứng minh\n2. Đổi mật khẩu DB của SSO?\na) Đổi ngay — vài phút\nb) Giữ nguyên — vẫn lộ\nĐề xuất 1a 2a vì chỉ máy thật chứng minh, mật khẩu đã lộ.\nAnh trả lời 1a 2a.",
+  "unnumbered": "Anh xem giúp em trang staging AdminHub nhé?"
+}

@@ -3,8 +3,7 @@
 // the agent makes in its own drafting step, answered as facts and kept nowhere. It names the draft's
 // lines against the 3-line shape (`reply-audit/hard-shape.ts`, an operations room's bar), the guide
 // `room-reply`'s shape (`reply-shape.ts`), a code left in for a product role (ISS-2040) and the thread's
-// one-post-per-fifteen-minutes standing (`post-budget.ts`) and a second numbered ask beside its own unanswered one
-// (`master-draft-repeat.ts`, FB-1801). Core refuses nothing here or at the post: shortening, folding, editing the last post or holding is the agent's.
+// one-post-per-fifteen-minutes standing (`post-budget.ts`), a second numbered ask beside its own open one (FB-1801). Core refuses nothing here or at the post: shortening, folding, editing the last post or holding is the agent's.
 
 import {
   SUPPORT_ASK_DECISIONS_MAX,
@@ -58,7 +57,6 @@ async function askerRoles(room: RoomRow, thread: string): Promise<readonly strin
 
 const THREAD_LINES_READ = 100;
 
-/** The agent's own asks in the thread that nobody it asked has answered since. */
 async function ownOpenAsks(room: RoomRow, thread: string): Promise<OpenAsk[]> {
   const rows = await db
     .select({
@@ -105,7 +103,6 @@ export function draftFacts(input: {
   pictures?: readonly ReplayVisual[] | undefined;
   voice?: PictureVoice;
   post?: PicturePost;
-  /** The poster's own asks still unanswered in the thread (`master-draft-repeat.ts`). */
   open?: readonly OpenAsk[];
 }): SupportDraftCheck {
   const lines = input.text.split('\n').filter((l) => l.trim().length > 0).length;

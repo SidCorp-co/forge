@@ -53,7 +53,6 @@ export interface ReplayDeps {
   threads?: readonly ReplayThread[];
   /** The issues' changed paths; read from `issues.merged_paths` where not given. */
   pathsOf?: (issueIds: readonly string[]) => Promise<Map<string, string[]>>;
-  /** The release run's kept range and the files it changed, null where unread; read from the run where not given. */
   rangeOf?: (runId: string) => Promise<ShippedRange | null>;
   reopen?: (input: { issueId: string; what: string }) => Promise<'reopened' | 'stays' | 'unknown'>;
   system?: string;
