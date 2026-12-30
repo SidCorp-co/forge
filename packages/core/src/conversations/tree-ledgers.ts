@@ -42,6 +42,7 @@ import {
 import {
   abort,
   abortedRefusals,
+  answerInRoom,
   askView,
   channelOf,
   decisionView,
@@ -272,15 +273,12 @@ export async function settleAsk(
           `ask ${ask.id} was settled as ${ask.state} at ${when(ask.settledAt)}`,
         );
       }
-      if (req.message) {
-        const m = await messageOf(tx, conversationId, req.message);
-        if (!m) {
-          return refuse(
-            'TREE_MESSAGE_UNKNOWN',
-            '/message',
-            `${req.message} is no message of this room: name the transcript message that answered, or leave \`message\` out`,
-          );
-        }
+      if (req.message && !(await answerInRoom(tx, conversationId, req.message))) {
+        return refuse(
+          'TREE_MESSAGE_UNKNOWN',
+          '/message',
+          `${req.message} is no message of this chat room, in this thread or another of it: name the transcript message that answered, or leave \`message\` out`,
+        );
       }
       const now = new Date();
       const [row] = await tx
@@ -314,12 +312,12 @@ export async function settleAsk(
 export async function recordDecision(
   actorUserId: string,
   conversationId: string,
-  req: RecordDecisionRequest,
+  req: RecordDecisionRequest & { within?: string[] },
 ): Promise<TreeOutcome<TreeDecisionView & { already: boolean; replaced: string | null }>> {
   try {
     return await db.transaction(async (tx) => {
       await lockXact(tx, 'conversationTree', conversationId);
-      const channel = await channelOf(tx, conversationId);
+      const channel = await channelOf(tx, conversationId, req.within);
       if (!channel) {
         return refuse(
           'TREE_NODE_UNKNOWN',

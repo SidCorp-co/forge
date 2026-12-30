@@ -250,7 +250,11 @@ describe('ISS-2227 c1: the tree doors answer the placed project by its own crede
     expect(outside.status).toBe(403);
     expect(JSON.stringify(outside.body)).toContain('reaches only the messages placed on project');
     expect((await api(mailToken, 'GET', `${base}/branch?message=${otherMsg.id}`)).status).toBe(403);
-    expect((await api(mailToken, 'GET', `${base}/nodes`)).status).toBe(404);
+    const points = await api(mailToken, 'GET', `${base}/nodes`);
+    expect(points.status, JSON.stringify(points.body)).toBe(200);
+    expect((points.body.nodes as { project: string | null }[]).map((n) => n.project)).not.toContain(
+      epod,
+    );
     const [epodNode] = await rows<{ id: string }>(
       sql`SELECT id FROM conversation_nodes WHERE conversation_id = ${conv}::uuid AND project_id = ${epod}::uuid ORDER BY created_at LIMIT 1`,
     );
@@ -422,5 +426,109 @@ describe('ISS-2288 c128: a placed master closes and reads its own point opened i
       sql`SELECT state FROM conversation_nodes WHERE id = ${mailPoint}::uuid`,
     );
     expect(state).toBe('closed');
+  });
+});
+
+// @direct-test-of packages/core/src/conversations/tree-placed.ts
+// @direct-test-of packages/core/src/conversations/tree-routes.ts
+describe('ISS-2288 c38-c40, c114, c133, c139: a placed master finishes its own ask and records its decision', () => {
+  it('reads its points, marks its ask sent, settles it with an answer from another thread, records a decision; another project’s ask is refused by name', async () => {
+    const one = await roomThread('FINISHroom', 'finishOne', [epod]);
+    const two = await roomThread('FINISHroom', 'finishTwo', [epod]);
+    const elsewhere = await roomThread('FINISHother', 'finishOne', [epod]);
+    const msg = await said(one, 'FINISH mail hỏi chị Lan');
+    const mailPoint = await pointOn(one, msg, mail, 'mail asks Lan');
+    const epodPoint = await pointOn(one, msg, epod, 'EPOD keeps its own part');
+    await placeOn(one, msg, mailPoint);
+    await db.execute(sql`
+      INSERT INTO conversation_participants (conversation_id, kind, external_key, label)
+      VALUES (${one}::uuid, 'person', 'u-lan', 'lan')`);
+    const lanSays = async (conv: string, text: string) =>
+      String(
+        (
+          await rows<{ id: string }>(
+            sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_key)
+                VALUES (${conv}::uuid, (SELECT COALESCE(MAX(seq), 0) + 1 FROM conversation_messages WHERE conversation_id = ${conv}::uuid), 'user', ${text}, ${`ext-${conv}-${text}`}, 'u-lan') RETURNING id`,
+          )
+        )[0]?.id,
+      );
+    const base = `/api/conversations/${one}/tree`;
+    const mailToken = await tokenOf(mail, 'mail-finish-c133');
+
+    const nodes = await api(mailToken, 'GET', `${base}/nodes`);
+    expect(nodes.status, JSON.stringify(nodes.body)).toBe(200);
+    const seen = (nodes.body.nodes as { id: string }[]).map((n) => n.id);
+    expect(seen).toContain(mailPoint);
+    expect(seen).not.toContain(epodPoint);
+
+    const reserve = await api(mailToken, 'POST', `${base}/asks`, {
+      person: 'u-lan',
+      subject: 'mail sender name',
+      statement: 'Lan, should mail send as Sidcorp Mail?',
+      node: mailPoint,
+    });
+    expect(reserve.status, JSON.stringify(reserve.body)).toBe(201);
+    const ask = String(reserve.body.id);
+    const sent = await api(mailToken, 'POST', `${base}/asks/${ask}/sent`, {});
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    await db.execute(
+      sql`UPDATE conversation_nodes SET state = 'closed' WHERE id = ${mailPoint}::uuid`,
+    );
+    const far = await lanSays(elsewhere, 'FINISH answer in another room');
+    const wrongRoom = await api(mailToken, 'POST', `${base}/asks/${ask}/settle`, {
+      state: 'answered',
+      message: far,
+    });
+    expect(wrongRoom.status, JSON.stringify(wrongRoom.body)).toBe(404);
+    expect(JSON.stringify(wrongRoom.body)).toContain('TREE_MESSAGE_UNKNOWN');
+    const answer = await lanSays(two, 'FINISH yes, Sidcorp Mail');
+    const settled = await api(mailToken, 'POST', `${base}/asks/${ask}/settle`, {
+      state: 'answered',
+      message: answer,
+    });
+    expect(settled.status, JSON.stringify(settled.body)).toBe(200);
+    expect(settled.body).toMatchObject({ state: 'answered' });
+
+    const epodAsk = await api(w.owner, 'POST', `${base}/asks`, {
+      person: 'u-lan',
+      subject: 'EPOD own question',
+      statement: 'Lan, EPOD asks its own thing?',
+      project: epod,
+      node: epodPoint,
+    });
+    expect(epodAsk.status, JSON.stringify(epodAsk.body)).toBe(201);
+    const notOurs = await api(mailToken, 'POST', `${base}/asks/${epodAsk.body.id}/settle`, {
+      state: 'withdrawn',
+    });
+    expect(notOurs.status, JSON.stringify(notOurs.body)).toBe(403);
+    expect(JSON.stringify(notOurs.body)).toContain("which is another project's");
+    const [{ state = '' } = { state: '' }] = await rows<{ state: string }>(
+      sql`SELECT state FROM conversation_asks WHERE id = ${String(epodAsk.body.id)}::uuid`,
+    );
+    expect(state).toBe('reserved');
+
+    await db.execute(
+      sql`UPDATE conversation_nodes SET state = 'open' WHERE id = ${mailPoint}::uuid`,
+    );
+    const evidence = await lanSays(one, 'FINISH mail sends as Sidcorp Mail from now on');
+    const decided = await api(mailToken, 'POST', `${base}/decisions`, {
+      decidedBy: 'u-lan',
+      subject: 'mail sender name',
+      statement: 'Mail sends as Sidcorp Mail',
+      evidence: [evidence],
+      basis: 'stated',
+    });
+    expect(decided.status, JSON.stringify(decided.body)).toBe(201);
+    expect(decided.body).toMatchObject({ project: mail });
+    const named = await api(mailToken, 'POST', `${base}/decisions`, {
+      decidedBy: 'u-lan',
+      subject: 'EPOD sender',
+      statement: 'EPOD sends as EPOD',
+      evidence: [evidence],
+      basis: 'stated',
+      project: epod,
+    });
+    expect(named.status, JSON.stringify(named.body)).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(named.body)).toContain('TREE_PROJECT_INVALID');
   });
 });

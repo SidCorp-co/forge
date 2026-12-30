@@ -1,7 +1,11 @@
 // ISS-2227: a project a message was placed on reads that message, its branch and its decisions, and places it on, by its own credential.
 import { and, eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { conversationNodes, conversationPlacements } from '../db/schema-conversation-tree.js';
+import {
+  conversationAsks,
+  conversationNodes,
+  conversationPlacements,
+} from '../db/schema-conversation-tree.js';
 import { forbidden } from '../middleware/route-errors.js';
 import { actorFor, can, type ProjectPermission, projectResource } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
@@ -102,4 +106,48 @@ export async function nodeOfPlaced(
     )
     .limit(1);
   return Boolean(row);
+}
+
+async function askProjectsOf(conversationId: string, askId?: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ project: conversationAsks.projectId })
+    .from(conversationAsks)
+    .where(
+      and(
+        eq(conversationAsks.conversationId, conversationId),
+        askId ? eq(conversationAsks.id, askId) : undefined,
+      ),
+    );
+  return rows.flatMap((r) => (r.project ? [r.project] : []));
+}
+
+const writes = async (userId: string, project: string) =>
+  can(actorFor(userId), 'project.write', projectResource(project));
+
+/**
+ * Who may mark an ask sent or settle it (ISS-2288 c38, c133): a writer in the room, or a writer of the
+ * ask's own project, a placed master included after the points placed on it there closed. A project
+ * with a placement or an ask here is refused another project's ask by name; an unknown ask is the
+ * ledger's to refuse.
+ */
+export async function writableAsk(
+  id: string,
+  askId: string,
+  userId: string,
+  onBehalfOf?: string | null,
+): Promise<void> {
+  const [own] = await askProjectsOf(id, askId);
+  const notOurs = `ask ${askId}, which is another project's`;
+  let placed: PlacedReach | null;
+  try {
+    ({ placed } = await writableOrPlaced(id, userId, onBehalfOf));
+  } catch (err) {
+    if (own && (await writes(userId, own))) return;
+    for (const p of own ? await askProjectsOf(id) : [])
+      if (await writes(userId, p))
+        throw forbidden(`conversation ${id}: ${notOurs}; settle only your project's asks here`);
+    throw err;
+  }
+  if (!placed || !own || placed.projects.includes(own) || (await writes(userId, own))) return;
+  outsidePlacement(id, placed, notOurs);
 }

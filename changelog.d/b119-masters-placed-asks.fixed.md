@@ -1,0 +1,1 @@
+**A master placed in a shared room finishes its own asks.** It reads its points, marks its ask sent, settles it with an answer from any thread of that room, and records decisions; another project's ask is refused by name.

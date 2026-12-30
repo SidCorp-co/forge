@@ -89,6 +89,8 @@ type NodesOptions = {
   archived?: 'include' | 'only' | undefined;
   across?: 'room' | undefined;
   after?: string | undefined;
+  /** A placed reader sees only the points of the projects it is placed on (ISS-2288 c114). */
+  projects?: readonly string[] | undefined;
 };
 
 export async function readNodePage(viewer: Channel, opts: NodesOptions): Promise<TreeNodesView> {
@@ -106,6 +108,7 @@ export async function readNodePage(viewer: Channel, opts: NodesOptions): Promise
         inArray(conversationNodes.state, states as TreeNodeState[]),
         archivedFilter(opts.archived),
         after,
+        opts.projects ? inArray(conversationNodes.projectId, [...opts.projects]) : undefined,
       ),
     )
     .orderBy(asc(conversationNodes.createdAt), asc(conversationNodes.id))

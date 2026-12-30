@@ -42,6 +42,7 @@ import {
   outsidePlacement,
   type PlacedReach,
   readableOrPlaced,
+  writableAsk,
   writableOrPlaced,
 } from './tree-placed.js';
 import {
@@ -64,6 +65,10 @@ const READ_PLACED = requiresByRule(
 const WRITE_PLACED = requiresByRule(
   'conversations/tree-placed.ts:writableOrPlaced',
   "a writer in the room, or a writer of a project a message of it is placed on, placing that message and touching only its project's points",
+);
+const WRITE_OWN_ASK = requiresByRule(
+  'conversations/tree-placed.ts:writableAsk',
+  "a writer in the room, a writer of a project a message of it is placed on, or a writer of the ask's own project, for that project's asks alone",
 );
 const READ = requiresByRule(
   'conversations/access.ts:readableConversation',
@@ -155,14 +160,17 @@ conversationTreeRoutes.post(
 conversationTreeRoutes.get(
   '/:id/tree/nodes',
   roomParam,
-  READ,
+  READ_PLACED,
   zValidator('query', treeNodesQuerySchema, invalid(`invalid query: ${TREE_NODES_SHAPE}`)),
   async (c) => {
     const { id } = c.req.valid('param');
-    await readableConversation(id, c.get('userId'), c.get('onBehalfOf'));
+    const { placed } = await readableOrPlaced(id, c.get('userId'), c.get('onBehalfOf'));
     const { state, archived, across, after } = c.req.valid('query');
     const states = state === undefined ? undefined : Array.isArray(state) ? state : [state];
-    return c.json(await readNodePage(await viewerOf(id), { states, archived, across, after }));
+    const projects = placed?.projects;
+    return c.json(
+      await readNodePage(await viewerOf(id, placed), { states, archived, across, after, projects }),
+    );
   },
 );
 
@@ -279,11 +287,11 @@ conversationTreeRoutes.post(
 conversationTreeRoutes.post(
   '/:id/tree/asks/:askId/sent',
   askParam,
-  WRITE,
+  WRITE_OWN_ASK,
   strictBody(sentAskRequestSchema, SENT_ASK_SHAPE),
   async (c) => {
     const { id, askId } = c.req.valid('param');
-    await writableConversation(id, c.get('userId'), c.get('onBehalfOf'));
+    await writableAsk(id, askId, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await markAskSent(id, askId, c.req.valid('json')));
   },
 );
@@ -291,11 +299,11 @@ conversationTreeRoutes.post(
 conversationTreeRoutes.post(
   '/:id/tree/asks/:askId/settle',
   askParam,
-  WRITE,
+  WRITE_OWN_ASK,
   strictBody(settleAskRequestSchema, SETTLE_ASK_SHAPE),
   async (c) => {
     const { id, askId } = c.req.valid('param');
-    await writableConversation(id, c.get('userId'), c.get('onBehalfOf'));
+    await writableAsk(id, askId, c.get('userId'), c.get('onBehalfOf'));
     return answer(c, await settleAsk(id, askId, c.req.valid('json')));
   },
 );
@@ -311,13 +319,17 @@ conversationTreeRoutes.get('/:id/tree/decisions', roomParam, READ_PLACED, noQuer
 conversationTreeRoutes.post(
   '/:id/tree/decisions',
   roomParam,
-  WRITE,
+  WRITE_PLACED,
   strictBody(recordDecisionRequestSchema, RECORD_DECISION_SHAPE),
   async (c) => {
     const { id } = c.req.valid('param');
     const userId = c.get('userId');
-    await writableConversation(id, userId, c.get('onBehalfOf'));
-    const outcome = await recordDecision(userId, id, c.req.valid('json'));
+    const body = c.req.valid('json');
+    const { placed } = await writableOrPlaced(id, userId, c.get('onBehalfOf'));
+    if (placed && body.node && !(await nodeOfPlaced(id, body.node, placed)))
+      outsidePlacement(id, placed, `point ${body.node}`);
+    const within = placed ? { within: placed.projects } : {};
+    const outcome = await recordDecision(userId, id, { ...body, ...within });
     return answer(c, outcome, outcome.ok && !outcome.value.already);
   },
 );

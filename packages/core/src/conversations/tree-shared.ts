@@ -124,6 +124,14 @@ export async function channelOf(
   };
 }
 
+// the answer may stand in another thread of the same chat room (ISS-2288 c133), never in another room
+export async function answerInRoom(tx: Executor, conversationId: string, message: string) {
+  if (await messageOf(tx, conversationId, message)) return true;
+  const room = await channelOf(tx, conversationId);
+  for (const thread of room?.siblings ?? []) if (await messageOf(tx, thread, message)) return true;
+  return false;
+}
+
 export interface InboundMessage {
   id: string;
   seq: number;
