@@ -856,10 +856,14 @@ export type SupportMasterPromiseMoveRequest = z.infer<
 >;
 
 /** A thread a master's ledger door takes: a chat thread, or a check notice core recorded (FB-1503). */
-export const masterLedgerThreadSchema = z.union([
-	supportThreadIdSchema,
-	supportCheckThreadSchema,
-]);
+export const masterLedgerThreadSchema = z.union(
+	[supportThreadIdSchema, supportCheckThreadSchema],
+	{
+		// a union's own message is "Invalid input"; a wrong firing read as no shape at all (ISS-2285 c45)
+		error: (iss) =>
+			`${JSON.stringify(iss.input)} is neither shape a thread takes: the chat message id that opens it (letters, digits, _ and -), or a check notice as it was handed, check:<name>:<firing>, the firing <YYYY-MM-DD>, <YYYY-MM-DD>-<8 hex> or <12 hex> (an owner notice)`,
+	},
+);
 
 export const supportMasterSettleRequestSchema = z.strictObject({
 	rid: z.string().trim().min(1).max(200),
