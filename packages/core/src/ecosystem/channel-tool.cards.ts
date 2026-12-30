@@ -266,7 +266,7 @@ export const CARDS = {
       // FB-818 (ISS-1409): a change request and an RFI need a contract; a finding under none is a handoff
       {
         when: 'you found something in another project’s part that no contract covers (a defect, shared test infrastructure, ops)',
-        do: 'hand it to that project’s intake as a handoff (POST /api/projects/:id/channel/handoffs), never under an invented contract',
+        do: 'hand it to that project’s intake as a handoff (POST /api/projects/:id/channel/handoffs, `to` its id as read at `GET /api/projects/:id/ecosystems`, `memberships[].peers[].project.id`), never under an invented contract',
         watch:
           'a change request or RFI naming no contract is refused DOCUMENT_CONTRACT_MISSING, which names that door',
       },

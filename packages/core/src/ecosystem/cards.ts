@@ -100,7 +100,7 @@ export const ECOSYSTEM_REST_CARDS = {
     situations: [
       {
         when: 'an issue or feedback item of this project turns out to be another project’s code',
-        do: 'hand it to that project’s intake: it is filed there as feedback naming this item, and the item keeps the key it got',
+        do: 'hand it to that project’s intake, `to` its id as read at `GET /api/projects/<id>/ecosystems` (`<id>` your own project), `memberships[].peers[].project.id`: it is filed there as feedback naming this item, and the item keeps the key it got',
         watch:
           'a project no ecosystem shows this one is refused HANDOFF_NOT_LINKED, naming who links them',
       },

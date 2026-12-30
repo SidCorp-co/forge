@@ -87,7 +87,9 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     situation: NO_CONTRACT_SITUATION,
     bad: NO_CONTRACT_BAD,
     good: 'hand the finding to that project’s intake as a handoff; a change request only for a part under a shared contract',
-    teaches: [/a finding goes as a handoff \(`channel\/handoffs`\)/i],
+    teaches: [
+      /a finding goes as a handoff \(`projects\/<id>\/channel\/handoffs`, `<id>` your own project; the receiving project’s id is read at `GET \/api\/projects\/<id>\/ecosystems`/i,
+    ],
   },
   {
     name: 'a steward note saying more than the item’s standing: STEWARD_NOTE_CONTRADICTS',

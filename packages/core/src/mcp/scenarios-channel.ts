@@ -93,7 +93,7 @@ export const CHANNEL_SCENARIOS: readonly CardScenario[] = [
     bad: NO_CONTRACT_BAD,
     good: 'hand the finding to that project’s intake through the handoff door; no change request, no invented contract',
     teaches: [
-      /as a handoff \(POST \/api\/projects\/:id\/channel\/handoffs\)/i,
+      /as a handoff \(POST \/api\/projects\/:id\/channel\/handoffs, `to` its id as read at `GET \/api\/projects\/:id\/ecosystems`/i,
       /never under an invented contract/i,
       /DOCUMENT_CONTRACT_MISSING/,
     ],

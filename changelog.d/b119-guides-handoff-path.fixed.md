@@ -1,0 +1,1 @@
+Every text that tells an agent to hand a finding to another project now names the served path, `projects/<id>/channel/handoffs`, and says where the receiving project's id is read: `GET /api/projects/<id>/ecosystems`.
