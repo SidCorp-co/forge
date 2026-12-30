@@ -1,1 +1,0 @@
-**A box watches an ops session it did not start.** `forge-runner session adopt` watches a tmux Claude session read-only; Forge shows it alive, waiting, stuck on a named dialog, or gone, with its attach command. A closed dialog clears stuck.

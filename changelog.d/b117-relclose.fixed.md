@@ -1,1 +1,0 @@
-**A release no longer closes work nobody built.** A criterion added after the issue last landed, with no verdict and no commit naming it, keeps the issue waiting; the release page reads it as not built yet.

@@ -1,1 +1,0 @@
-**A judging run reads its requirement verdicts back with its issue verdicts.** `runs/standing/<run>` lists them under `writes.verdicts`, and a requirement's verdict list names the run by the id that standing takes (ISS-2381).

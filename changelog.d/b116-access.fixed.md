@@ -1,1 +1,0 @@
-**A project's master can finish a test account's sign-in.** On its own test-scope secrets it sets the sign-in route, body and token path, never the password, logged. judge-login now says who can add a missing route.

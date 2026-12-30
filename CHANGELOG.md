@@ -9,6 +9,33 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1191] - 2026-12-30
+
+Rooms, releases, boxes and intake say truthfully what happened and who acts next
+
+### Added
+
+- **A master opens any file a member posts in a room it voices, not only pictures.** The thread and context reads name each file with a read handing it over whole; one too large is refused by name.
+- **A decision can record the options weighed and its evidence.** An issue decision record takes `options` and `evidence` beside `decision` and `why`, and a comment decision takes `evidence`, written out in its body.
+- **A box watches an ops session it did not start.** `forge-runner session adopt` watches a tmux Claude session read-only; Forge shows it alive, waiting, stuck on a named dialog, or gone, with its attach command. A closed dialog clears stuck.
+- **An Android box judges a phone flow as a person uses it.** It takes a 360×720 dp viewport and the store build's .apk, opens it, switches to a real keyboard, and its keyboard screenshot fails when the keyboard is hidden.
+
+### Changed
+
+- **Run instructions and the checkout orientation are taught from knowledge.** What each step, drive run and chat is told, and each checkout's orientation, now read from teaching texts, so an edit takes effect with no release. The words are unchanged.
+
+### Fixed
+
+- **A project's master can finish a test account's sign-in.** On its own test-scope secrets it sets the sign-in route, body and token path, never the password, logged. judge-login now says who can add a missing route.
+- **Boxes answer as you use them.** Typing reaches a box you hold, input-method letters included; the project bar counts running and held boxes; an Android box whose emulator dies ends, naming why.
+- **A decision lapses at the date its condition names.** A requirement held "…, or 2026-12-24, whichever comes first" reads overdue once that date passes; rejecting a lesson-born item's triage teaches no lesson; a reason for not trying is no reproduction.
+- **A release page names a short criterion as failing.** Needs attention lists it under failing and its mark draws as failing, matching the page's count.
+- **A judging run reads its requirement verdicts back with its issue verdicts.** `runs/standing/<run>` lists them under `writes.verdicts`, and a requirement's verdict list names the run by the id that standing takes (ISS-2381).
+- **The unanswered-message alarm skips talk meant for someone else, and is the one notice per waiting message.** A message @-naming another person raises no alarm, and a failed turn's notice is not sent again where the alarm told it.
+- **A run declared with no issue and no requirement is refused pointing at the product debt guide.** The refusal names its two ways: stale designs under one design-only issue, links and drafts one run over the requirements.
+- **A release no longer closes work nobody built.** A criterion added after the issue last landed, with no verdict and no commit naming it, keeps the issue waiting; the release page reads it as not built yet.
+- **A re-placed master or room agent leaves no stopped entry behind.** A box now removes each session it stops from Claude Code's background list, and placing one clears earlier leftovers of its name; the conversation is kept.
+
 ## [0.4.0-dev.1190] - 2026-12-30
 
 Truthful statuses and releases, faster pages, clearer room replies, and iPhone simulator boxes

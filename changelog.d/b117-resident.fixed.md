@@ -1,1 +1,0 @@
-**A re-placed master or room agent leaves no stopped entry behind.** A box now removes each session it stops from Claude Code's background list, and placing one clears earlier leftovers of its name; the conversation is kept.

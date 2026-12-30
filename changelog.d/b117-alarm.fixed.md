@@ -1,1 +1,0 @@
-**The unanswered-message alarm skips talk meant for someone else, and is the one notice per waiting message.** A message @-naming another person raises no alarm, and a failed turn's notice is not sent again where the alarm told it.

@@ -1,1 +1,0 @@
-**A run declared with no issue and no requirement is refused pointing at the product debt guide.** The refusal names its two ways: stale designs under one design-only issue, links and drafts one run over the requirements.

@@ -1,1 +1,0 @@
-**A decision lapses at the date its condition names.** A requirement held "…, or 2026-12-24, whichever comes first" reads overdue once that date passes; rejecting a lesson-born item's triage teaches no lesson; a reason for not trying is no reproduction.
