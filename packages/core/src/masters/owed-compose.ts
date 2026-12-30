@@ -1,6 +1,7 @@
 import type { MasterMode } from '@forge/contracts/master-mode';
 import type { MasterWork } from '@forge/contracts/master-verdict';
 import { withQueryLeg } from '../db/query-timing.js';
+import { withReadMemo } from '../db/read-memo.js';
 import { readAdmissibleIssues, readOwedComments } from '../devices/index.js';
 import { type RunSlotsNow, runSlotsOf, slotsFull } from './admissible-line.js';
 import { withHandover } from './carried.js';
@@ -106,7 +107,6 @@ export type OwedParts = Awaited<ReturnType<typeof readParts>>;
 
 const partsOf = new WeakMap<OwedComposed, OwedParts>();
 
-/** The parts a composition was assembled from, where this process composed it. */
 export const owedPartsOf = (composed: OwedComposed): OwedParts | undefined => partsOf.get(composed);
 
 function readParts(deviceId: string, projectId: string, signal?: AbortSignal, reuse?: OwedReuse) {
@@ -247,7 +247,6 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
   });
 }
 
-/** Composes what the master owes; with `reuse`, only the parts it names are read again and the rest are taken from it. */
 export async function composeOwed(
   deviceId: string,
   projectId: string,
@@ -258,6 +257,20 @@ export async function composeOwed(
   const composed = await assemble(projectId, p);
   partsOf.set(composed, p);
   return composed;
+}
+
+/** `from` with its room parts read again now; null where this process did not compose it. */
+export async function recomposeRoomParts(
+  deviceId: string,
+  projectId: string,
+  from: OwedComposed,
+  signal?: AbortSignal,
+): Promise<OwedComposed | null> {
+  const parts = partsOf.get(from);
+  if (!parts) return null;
+  return withReadMemo(() =>
+    composeOwed(deviceId, projectId, signal, { parts, reread: ROOM_PARTS }),
+  );
 }
 
 async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> {

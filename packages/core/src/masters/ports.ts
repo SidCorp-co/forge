@@ -419,7 +419,6 @@ export interface MastersPorts {
   roomAsksOwed?(projectId: string, signal?: AbortSignal): Promise<RoomAskOwed[]>;
   requestSlipsOwed?(projectId: string): Promise<RequestSlipOwed[]>;
   productDebtOwed?(projectId: string): Promise<ProductDebtOwed[]>;
-  /** `keep` holds the people's waits read once, so a read of the room parts alone takes them again (ISS-2304 r21). */
   ownerWaitsOwed?(projectId: string, keep?: OwnerWaitsKeep): Promise<OwnerWaitOwed[]>;
   parkAnswersOwed?(projectId: string): Promise<ParkAnswerOwed[]>;
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;

@@ -14,8 +14,7 @@ import {
   BUILDER_RUN_ACT,
   composeOwed,
   type MasterRead,
-  owedPartsOf,
-  ROOM_PARTS,
+  recomposeRoomParts,
   workOf,
 } from './owed-compose.js';
 import {
@@ -37,7 +36,6 @@ export const OWED_BEHIND_AT_ONCE = 1;
 interface Kept {
   at: number;
   from: number;
-  /** Where the room parts were read again over the keep after a room write: from then on (ISS-2304 r21). */
   roomsFrom?: number;
   composed: OwedComposed;
 }
@@ -52,7 +50,6 @@ export interface OwedCacheDeps {
   writtenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
   askedSince?: (projectId: string, since: Date) => Promise<boolean>;
   roomWrittenBetween?: (projectId: string, since: Date, until: Date) => Promise<boolean>;
-  /** The kept composition with its room parts read again now; null where it holds no parts to reuse. */
   recomposeRooms?: (
     deviceId: string,
     projectId: string,
@@ -208,13 +205,7 @@ const defaults: OwedCacheDeps = {
   writtenBetween: owedWrittenBetween,
   askedSince: roomAskSince,
   roomWrittenBetween,
-  recomposeRooms: async (deviceId, projectId, from, signal) => {
-    const parts = owedPartsOf(from);
-    if (!parts) return null;
-    return withReadMemo(() =>
-      composeOwed(deviceId, projectId, signal, { parts, reread: ROOM_PARTS }),
-    );
-  },
+  recomposeRooms: recomposeRoomParts,
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)

@@ -117,7 +117,6 @@ async function decide(): Promise<void> {
 
 const ISO = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g;
 const CLOCKED = new Set(['hours', 'ageMinutes', 'sinceMs', 'lastActivityAt', 'since', 'at']);
-/** A composition as text with its clock readings out: two compositions a moment apart compare equal. */
 function said(value: unknown): string {
   return JSON.stringify(value, (key, v) =>
     CLOCKED.has(key) ? '<clock>' : typeof v === 'string' ? v.replace(ISO, '<clock>') : v,

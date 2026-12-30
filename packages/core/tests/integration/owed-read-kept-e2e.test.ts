@@ -122,7 +122,6 @@ describe('the owed read from the kept composition', () => {
       RETURNING created_at`)) as unknown as Array<{ created_at: string }>;
     const after = await owed();
     const written = Date.parse(String(row?.created_at));
-    // the write's own recompose behind may land first on a slow box: then the read is that fresh keep
     if (Date.parse(after.body.composedAt) > written) return;
     expect(after.body.composedAt).toBe(kept.body.composedAt);
     expect(after.timing).toMatch(/owed-room-asks;dur=[\d.]+;desc="[1-9]/);
