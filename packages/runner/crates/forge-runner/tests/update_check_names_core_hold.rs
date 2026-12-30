@@ -1,6 +1,4 @@
-//! `forge-runner update --check` read through the binary against a manifest core answered with a
-//! `hold`: the build core keeps back, its code and what ends it are printed where the operator or
-//! master reads the check, not only in core's log (ISS-2385 c2).
+//! ISS-2385 c2: `update --check` prints the build core holds back, its code and what ends it.
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -17,7 +15,6 @@ impl Drop for Scratch {
 
 const HOLD: &str = r#""hold":{"version":"0.18.0-dev.87","code":"RUNNER_SOAK_MISSING","detail":"runner 0.18.0-dev.87 is held from auto-update: it changes packages/runner/crates/forge-runner/src/cmd/judge_login.rs, and runner-v0.18.0-dev.87 has no SOAK asset. Record a soak through one token expiry with zero login failures.","at":"2026-12-30T21:40:00.000Z"}"#;
 
-/// Serves `body` as the manifest to every request until the process ends; returns its URL.
 fn serve(body: String) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!(

@@ -62,10 +62,6 @@ async function readReleaseHold(): Promise<RunnerReleaseHold | null> {
   };
 }
 
-/**
- * What keeps the refetch from serving a newer build than `published`, or null. One read for the
- * account device lists and the box's own `/install/latest.json`, so `update --check` says the same.
- */
 export async function servedReleaseHold(
   published: ReferenceBuild['published'],
 ): Promise<RunnerReleaseHold | null> {
