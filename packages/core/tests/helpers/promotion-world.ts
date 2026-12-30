@@ -37,6 +37,8 @@ export const codeOf = (body: unknown) => {
 export async function seedPromotionWorld(
   environment: Record<string, unknown>,
   delivery: Record<string, unknown> = { verdictsRequired: false },
+  /** Beside the promotion's own fields, such as gwork's `requestFrom: 'release/<version>'` (ISS-2264). */
+  promotion: Record<string, unknown> = {},
 ) {
   await truncateAll();
   world.ownerId = (await createTestUser({ verified: true })).id;
@@ -45,7 +47,7 @@ export async function seedPromotionWorld(
   world.token = await userToken(world.ownerId);
   await seedProjectDocument(world.projectId, world.ownerId, {
     environments: { production: environment as never },
-    promotions: [{ from: STG, to: PROD, via: 'merge' } as never],
+    promotions: [{ from: STG, to: PROD, via: 'merge', ...promotion } as never],
     defaultBranch: STG,
     source: {
       type: 'git',

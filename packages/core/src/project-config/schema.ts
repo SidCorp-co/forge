@@ -50,6 +50,12 @@ const PROJECT_DESCRIPTION_MAX = 280;
 export const uuid = () => z.string().regex(UUID);
 export const slug = () => z.string().regex(SLUG);
 const gitRef = () => z.string().min(1).max(200).regex(GIT_REF);
+/** A release branch per version (gwork's `release/<version>`, ISS-2264): one `<version>` in a branch name. */
+export const RELEASE_BRANCH_SHAPE = /^(?!\/)[A-Za-z0-9._/-]*<version>[A-Za-z0-9._/-]*$/;
+const PROMOTION_REQUEST_FROM =
+  'promotions[].requestFrom is the branch name a release request comes from, with `<version>` where the version goes, such as `release/<version>`';
+const PROMOTION_FROM_REF =
+  'promotions[].from is the branch a promotion leaves from, a branch name; a request from a branch cut per release is declared beside it as `requestFrom: "release/<version>"`';
 
 export const GIT_REPOSITORY =
   /^(?:[a-z0-9.-]+\.[a-z]{2,}\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+|[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}:[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+|(?:\/(?!\.\.?(?:\/|$))[^/\s]+)+\/?)$/;
@@ -230,9 +236,14 @@ const projectDocumentObject = z.strictObject({
     z
       .array(
         z.strictObject({
-          from: gitRef(),
+          from: z.string().min(1).max(200).regex(GIT_REF, { message: PROMOTION_FROM_REF }),
           to: gitRef(),
           via: z.enum(['merge', 'cherry-pick']),
+          requestFrom: z
+            .string()
+            .max(200)
+            .regex(RELEASE_BRANCH_SHAPE, { message: PROMOTION_REQUEST_FROM })
+            .optional(),
         }),
       )
       .max(5),

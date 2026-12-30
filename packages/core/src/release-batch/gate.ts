@@ -36,7 +36,8 @@ export type ReleaseDeclaration =
       path: ReleasePath;
       defaultBranch: string | null;
       production: NamedEnvironment;
-      promotion: { from: string; to: string };
+      /** `requestFrom`: the branch shape a release request comes from, where the project names one (ISS-2264). */
+      promotion: { from: string; to: string; requestFrom?: string };
     }
   /**
    * Production is deployed outside Forge by the door its environment names (`deployment.target`)
@@ -177,7 +178,11 @@ async function declarationOf(projectId: string): Promise<ReleaseDeclaration> {
       path,
       defaultBranch: path.defaultBranch,
       production: path.production,
-      promotion: { from: path.crossing.from, to: path.crossing.to },
+      promotion: {
+        from: path.crossing.from,
+        to: path.crossing.to,
+        ...(path.crossing.requestFrom ? { requestFrom: path.crossing.requestFrom } : {}),
+      },
     };
   }
   const target = bindingOf(path.production) === null ? externalTarget(path.production) : null;

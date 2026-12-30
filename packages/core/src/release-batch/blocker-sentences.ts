@@ -348,7 +348,7 @@ function sentenceFor(code: ReleaseBlockerCode, details?: Record<string, unknown>
   if (code === 'RELEASE_PROMOTION_MISSING') {
     const across =
       typeof details?.from === 'string' && typeof details?.to === 'string'
-        ? `from \`${details.from}\` into \`${details.to}\``
+        ? `from \`${typeof details.requestFrom === 'string' ? details.requestFrom : details.from}\` into \`${details.to}\``
         : 'across its declared promotion';
     const named = isNamedPromotionRead(details?.request) ? details.request : null;
     const said = remedy.replace('{promotion}', across);

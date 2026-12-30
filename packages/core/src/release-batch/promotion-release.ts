@@ -40,10 +40,18 @@ import { oweReleaseTag } from './release-tag.js';
 /** Where the named request goes into production from a branch that is not the promotion, that sentence. */
 async function otherBranchOf(projectId: string, across: Across, number: number): Promise<string> {
   const other = await requestFromOtherBranch(projectId, across, number);
-  return other
-    ? ` !${number} goes into \`${across.to}\` from \`${other}\`, which carries no head \`${across.from}\` is recorded holding: it is not this release's promotion.`
-    : '';
+  if (!other) return '';
+  const why = across.requestFrom
+    ? `which is not a branch named \`${across.requestFrom}\``
+    : `which carries no head \`${across.from}\` is recorded holding`;
+  return ` !${number} goes into \`${across.to}\` from \`${other}\`, ${why}: it is not this release's promotion.`;
 }
+
+/** The shape of request this release's promotion takes, as the refusal names it. */
+const acceptedShape = (across: Across) =>
+  across.requestFrom
+    ? `one from a branch named \`${across.requestFrom}\` (such as \`${across.requestFrom.replace('<version>', '1.2.3')}\`)`
+    : `one from \`${across.from}\`, or from a branch pinning a head \`${across.from}\` is recorded holding,`;
 
 /** The cut's own run opener (`create.ts:openClaimedRun`), handed in so neither module imports the other. */
 type OpenRun = (args: {
@@ -85,7 +93,7 @@ export async function cutPromotionRelease(
   openClaimedRun: OpenRun,
 ) {
   const { projectId, issueIds, userId } = args;
-  const across = `\`${decl.promotion.from}\` into \`${decl.promotion.to}\``;
+  const across = `\`${decl.promotion.requestFrom ?? decl.promotion.from}\` into \`${decl.promotion.to}\``;
   const held = await requestsAcross(projectId, decl.promotion);
   if (!args.promotion) {
     const open = held.map((r) => label(r)).join(', ');
@@ -100,7 +108,7 @@ export async function cutPromotionRelease(
     const open = held.map((r) => label(r)).join(', ');
     throw refuseRelease(
       'RELEASE_PROMOTION_REQUEST_UNKNOWN',
-      `!${args.promotion.request} is not a change request this project holds across its promotion ${across}: one from \`${decl.promotion.from}\`, or from a branch pinning a head \`${decl.promotion.from}\` is recorded holding, into \`${decl.promotion.to}\`, open or merged and not yet released${open ? `; those are ${open}` : ''}.${await otherBranchOf(projectId, decl.promotion, args.promotion.request)} ${args.named ? namedPromotionSentence(args.named, across) : 'Name one of them.'}`,
+      `!${args.promotion.request} is not a change request this project holds across its promotion ${across}: ${acceptedShape(decl.promotion)} into \`${decl.promotion.to}\`, open or merged and not yet released${open ? `; those are ${open}` : ''}.${await otherBranchOf(projectId, decl.promotion, args.promotion.request)} ${args.named ? namedPromotionSentence(args.named, across) : 'Name one of them.'}`,
       '/promotion/request',
     );
   }

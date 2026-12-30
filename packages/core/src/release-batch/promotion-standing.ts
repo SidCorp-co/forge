@@ -50,7 +50,22 @@ const shippedSince = (
  * branch into production (adminhub-api !5066, `fix/shipresolve-webhook-auth`, open beside the
  * promotion) carries something else there, and is never the release's promotion (ISS-1001).
  */
-const carriesSource = (projectId: string, from: string) => sql`(
+/** The head-branch pattern `requestFrom` names, as an anchored regular expression (ISS-2264). */
+export function requestFromPattern(shape: string): string {
+  const [before = '', after = ''] = shape.split('<version>').map((p) => p.replace(/[.]/g, '\\.'));
+  return `^${before}[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?${after}$`;
+}
+
+/**
+ * Where the project names the branch a release request comes from (`requestFrom`, gwork's
+ * `release/<version>`, ISS-2264), only a request from a branch of that shape is the promotion.
+ */
+const carriesSource = (projectId: string, across: Pick<Across, 'from' | 'requestFrom'>) =>
+  across.requestFrom
+    ? sql`(${repoPullRequests.headRef} ~ ${requestFromPattern(across.requestFrom)})`
+    : carriesFrom(projectId, across.from);
+
+const carriesFrom = (projectId: string, from: string) => sql`(
   ${repoPullRequests.headRef} = ${from}
   or lower(${repoPullRequests.headSha}) in (
     select lower(s.head_sha) from repo_pull_requests s
@@ -80,7 +95,7 @@ export async function requestsAcross(projectId: string, across: Across) {
       and(
         eq(repoPullRequests.projectId, projectId),
         eq(repoPullRequests.baseRef, across.to),
-        carriesSource(projectId, across.from),
+        carriesSource(projectId, across),
         or(
           eq(repoPullRequests.state, 'open'),
           and(
@@ -115,7 +130,7 @@ export async function mergedPromotionOf(
         eq(repoPullRequests.baseRef, to),
         eq(repoPullRequests.state, 'merged'),
         gte(repoPullRequests.mergedAt, since),
-        carriesSource(projectId, from),
+        carriesFrom(projectId, from),
       ),
     )
     .orderBy(desc(repoPullRequests.mergedAt))
@@ -140,7 +155,7 @@ export async function requestFromOtherBranch(
         eq(repoPullRequests.projectId, projectId),
         eq(repoPullRequests.baseRef, across.to),
         eq(repoPullRequests.number, number),
-        not(carriesSource(projectId, across.from)),
+        not(carriesSource(projectId, across)),
       ),
     )
     .limit(1);
