@@ -336,7 +336,7 @@
     "personQuestions": [],
     "productDebt": [
       {
-        "day": "2026-12-29",
+        "day": "<clock>",
         "figures": "143 of 173 open feedback and 0 of 320 open issues have no requirement (71% linked), 14 requirements are still draft against 60 agreed, 0 workflows were touched by an issue and not updated since",
         "total": 157
       }

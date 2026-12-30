@@ -191,7 +191,7 @@ const SHAPE_REPEATS_MAX = 4;
 const PIN = new URL('../fixtures/owed-composed-at-scale.json', import.meta.url);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISO = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g;
-const CLOCKED = new Set(['hours', 'ageMinutes', 'sinceMs', 'lastActivityAt', 'since', 'at']);
+const CLOCKED = new Set(['hours', 'ageMinutes', 'sinceMs', 'lastActivityAt', 'since', 'at', 'day']);
 
 // lists are pinned as sets: rows the seed writes at one instant tie on every order a part sorts by
 function pinned(value: unknown, keys: ReadonlyMap<string, string>, field = ''): unknown {

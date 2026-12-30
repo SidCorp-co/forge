@@ -205,7 +205,8 @@ const defaults: OwedCacheDeps = {
   writtenBetween: owedWrittenBetween,
   askedSince: roomAskSince,
   roomWrittenBetween,
-  recomposeRooms: recomposeRoomParts,
+  recomposeRooms: (deviceId, projectId, from, signal) =>
+    recomposeRoomParts(deviceId, projectId, from, signal),
 };
 
 // a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
