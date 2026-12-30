@@ -385,7 +385,6 @@ describe('a master that ended over a board its own read holds keep is no outage 
 });
 
 describe("a reopen whose remaining work is a person's answer or its release is no work to take (ISS-2093 c13)", () => {
-  /** Project with one issue reopened an hour ago, its one criterion standing on `verdict`. */
   const reopened = async (verdict: 'pass' | 'fail') => {
     const { idleSentence, p } = await idleProject(0);
     const { id } = await createTestIssue(p, ownerId, 1, {

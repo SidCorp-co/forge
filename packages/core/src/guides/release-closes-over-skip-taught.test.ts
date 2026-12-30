@@ -1,9 +1,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0954_the_guides_say_a_release_closes_over_a_skip_and_an_open_question_keeps_an_issue_open.sql
 // @direct-test-of packages/core/src/release-batch/cards.ts
 // @direct-test-of packages/core/src/issues/criteria/probe-rules.ts
-// ISS-2093 c30 (FB-1679), c32 (FB-1817): sid-growth ISS-210 closed by release 0.173.7, its criteria
-// skipped half an hour later under a decision asking to keep it open; Proxy ISS-31 closed by a record
-// over a criterion nobody judged. The guides said a skip holds a close; the release closes over it.
+// ISS-2093 c12, c30, c32 (FB-1679, FB-1817; sid-growth ISS-210, Proxy ISS-31): what a close reads.
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { everyCard } from '../mcp/card-ledger.js';
@@ -87,7 +85,6 @@ describe('what a master reads before recording a release says what the record do
   });
 });
 
-// ISS-2093 c12: the verdict door takes a recorded forge-ops reading; the guides a judge reads name it.
 describe('the proving and judging guides name the ops reading an observable verdict may rest on (ISS-2093 c12)', () => {
   it('gives its shape, its build, and the refusals around it', () => {
     const prove = guide('issue-flow');
