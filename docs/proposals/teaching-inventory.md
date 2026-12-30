@@ -36,7 +36,7 @@ Measured beside the piles. These texts have no cap constant, so they are listed 
 | `forge-master` skill, whole (read every master pass) | 33 699 | 9 201 | its method moved to core: the `forge-master` guide, the `dispatch` guide and the master map |
 | `forge_support` description | about 27 000 | 12 047 | each act's entry is its card's purpose |
 | Pipeline rules (`pipeline-rules` fact) | 18 892 | 15 892 | the door bullets are rendered from the cards |
-| Drive rules (`drive-rules.ts:DRIVE_RULES_TEXT`) | 10 017 | 11 816 | the issue's doors' cards are now carried, where two bullets restated part of them |
+| Drive rules (`drive-rules.ts:driveRulesText`) | 10 017 | 11 816 | the issue's doors' cards are now carried, where two bullets restated part of them |
 | Doors with a card | 228 at 4efa1e10 | 233 of 596 | carding is the cards builder's |
 
 How each figure was read:
@@ -67,7 +67,7 @@ a step for it is converted or written up (§3). Paths are under `packages/core/s
 | Reply audit's tool text | `support/reply-audit/teach.ts` | rewritten (round 2): only the rubric, read off the contract, beside the card |
 | Pipeline rules | `prompt/facts/registry.ts` (`pipeline-rules`) | rewritten (round 2). Park, `needs_info`, merge stamp and blocker bullets deleted; transition, merge and dependency cards rendered (`prompt/facts/issue-doors.ts`). Kept: kernel and conduct lines no door owns |
 | Drive rules | `prompt/facts/drive-rules.ts` | rewritten (round 2): "verify a merge" and "a blocker releases you" deleted, the same cards rendered |
-| Run tool reference | `prompt/facts/drive-rules.ts` (`DRIVE_TOOL_REFERENCE_TEXT`) | rewritten (round 1): reads only, pointing at the run's map and cards |
+| Run tool reference | `prompt/facts/drive-rules.ts` (`driveToolReferenceText`) | rewritten (round 1): reads only, pointing at the run's map and cards |
 | Operating affordances table | `prompt/facts/registry.ts`, `prompt/facts/affordance-cards.ts` | rendered (round 1) from the REST cards |
 | Run's map | `prompt/door-map.ts` | rewritten (round 1): Tier 0 from the cards |
 | Lessons map | `lessons/block.ts` | rewritten (round 2): the frame spells the project path once and each situation once. Forge's map names 8 of 82 lessons where it named 1 |
