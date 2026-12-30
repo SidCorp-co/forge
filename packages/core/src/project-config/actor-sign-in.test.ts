@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TOKEN_PATHS, tokenIn, trySignIn } from '../integrations/deploy/sign-in-probe.js';
 import {
+  ACCOUNT_FIELD_KEY,
   ACCOUNT_FIELDS,
   GRAPHQL_SET,
   loginRouteDoor,
@@ -55,6 +56,45 @@ describe('the account fields a secret may name', () => {
   it("are each named in judge-login's refusal", () => {
     const said = runnerFieldsSaid();
     for (const field of ACCOUNT_FIELDS) expect(said).toContain(`\`${field}\``);
+  });
+});
+
+describe('a secret naming its account under two fields (FB-1680, ISS-2284 c83)', () => {
+  const at = { projectId: 'p-1', scope: 'test', name: 'growth-admin' };
+  const two = {
+    email: 'judge@example.test',
+    login: 'judge-login-name',
+    password: 'pw-value-Zx9',
+    loginRoute: '/api/auth/login',
+  };
+
+  it('is refused naming both fields, the call that settles it and who may make it, never a value', () => {
+    const parsed = parseActorSecret(JSON.stringify(two), at);
+    const why = 'why' in parsed ? parsed.why : '';
+    expect(why).toContain('the secret names `email` and `login` at once');
+    expect(why).toContain(
+      `PATCH /api/projects/p-1/variables/secrets/test/growth-admin {"set":{"${ACCOUNT_FIELD_KEY}":"<the field the sign-in route reads>"}}`,
+    );
+    expect(why).toContain("Who makes it: the project's master or a project admin");
+    for (const v of Object.values(two).filter((v) => !v.startsWith('/'))) {
+      expect(why).not.toContain(v);
+    }
+  });
+
+  it('signs in with the field its accountField declares, and refuses one it does not carry', () => {
+    const parsed = parseActorSecret(JSON.stringify({ ...two, accountField: 'login' }), at);
+    expect('secret' in parsed && parsed.secret.field).toBe('login');
+    expect('secret' in parsed && parsed.secret.account).toBe('judge-login-name');
+    const absent = parseActorSecret(JSON.stringify({ ...two, accountField: 'username' }), at);
+    expect('why' in absent ? absent.why : '').toContain('names no account under it');
+    const bad = parseActorSecret(JSON.stringify({ ...two, accountField: 'phone' }), at);
+    expect('why' in bad ? bad.why : '').toContain('one of email, username, login, identifier');
+  });
+
+  it('is read the same way by judge-login', () => {
+    expect(readFileSync(SESSION_RS, 'utf8')).toContain(
+      `const ACCOUNT_FIELD_KEY: &str = "${ACCOUNT_FIELD_KEY}";`,
+    );
   });
 });
 

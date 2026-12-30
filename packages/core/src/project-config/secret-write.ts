@@ -27,6 +27,8 @@ import { projectVariableEvents } from '../db/schema-project-variables.js';
 import { type SignInAnswer, trySignIn } from '../integrations/deploy/index.js';
 import { encryptSecret, fingerprintSecret, isVaultConfigured } from '../integrations/index.js';
 import {
+  ACCOUNT_FIELD_KEY,
+  accountFieldRefusal,
   GRAPHQL_SET,
   loginBodyRefusal,
   loginRouteRefusal,
@@ -242,9 +244,14 @@ export async function writeSecret(input: {
 }
 
 /** The keys a merge may set on a stored secret: the sign-in route (ISS-1140), the body, token
- * pointer and Origin of a sign-in the secret describes (ISS-1141, ISS-1576), and the browser session it describes
- * (ISS-1145) with the origin it is written for (ISS-1146). */
-export const MERGEABLE_SECRET_KEYS = ['loginRoute', ...SIGN_IN_KEYS, ...STORAGE_KEYS] as const;
+ * pointer and Origin of a sign-in the secret describes (ISS-1141, ISS-1576), the browser session it describes
+ * (ISS-1145) with the origin it is written for (ISS-1146), and which account field it signs in with (FB-1680). */
+export const MERGEABLE_SECRET_KEYS = [
+  'loginRoute',
+  ...SIGN_IN_KEYS,
+  ...STORAGE_KEYS,
+  ACCOUNT_FIELD_KEY,
+] as const;
 
 /** Each mergeable key's check and the code its refusal carries. */
 const MERGE_CHECKS: Record<
@@ -264,6 +271,7 @@ const MERGE_CHECKS: Record<
   storageKey: { code: 'SECRET_STORAGE_INVALID', why: storageKeyRefusal },
   storage: { code: 'SECRET_STORAGE_INVALID', why: storageRefusal },
   storageOrigin: { code: 'SECRET_STORAGE_INVALID', why: storageOriginRefusal },
+  accountField: { code: 'SECRET_ACCOUNT_FIELD_INVALID', why: accountFieldRefusal },
 };
 
 /** The refusals a merge's `set` earns before the stored value is read; none where it is usable. */

@@ -61,6 +61,9 @@ pub(crate) use storage::state_says;
 /// write-time check reads the same list (`project-config/actor-sign-in.ts`: `ACCOUNT_FIELDS`), and
 /// its test fails when the two differ.
 const ACCOUNT_FIELDS: [&str; 4] = ["email", "username", "login", "identifier"];
+/// The key that settles which account field a secret naming two signs in with (FB-1680). Core's
+/// write-time check reads the same key (`project-config/actor-sign-in.ts`: `ACCOUNT_FIELD_KEY`).
+const ACCOUNT_FIELD_KEY: &str = "accountField";
 /// The list as a refusal names it.
 const FIELDS_SAID: &str = "`email`, `username`, `login` or `identifier`";
 /// The keys a sign-in route may be named by.
@@ -202,13 +205,46 @@ fn one_of<'a>(
         [] => Ok(None),
         [one] => Ok(Some(*one)),
         more => Err(format!(
-            "the secret names {} at once; it names one",
+            "the secret names {} at once",
             more.iter()
                 .map(|(k, _)| format!("`{k}`"))
                 .collect::<Vec<_>>()
                 .join(" and ")
         )),
     }
+}
+
+/// The account the sign-in sends: the one field the secret names it under, or where it names more,
+/// the one its `accountField` settles. Two unsettled are refused naming both, the call that settles
+/// it without reading or retyping the value, and who may make it (FB-1680); none is picked in silence.
+fn account_of<'a>(
+    o: &'a Map<String, Value>,
+    place: Option<(&str, &str)>,
+) -> Result<Option<(&'static str, &'a str)>, String> {
+    if let Some(declared) = o.get(ACCOUNT_FIELD_KEY) {
+        let Some(field) = declared
+            .as_str()
+            .and_then(|d| ACCOUNT_FIELDS.iter().find(|f| **f == d))
+        else {
+            return Err(format!(
+                "the secret's `{ACCOUNT_FIELD_KEY}` names the field the sign-in sends the account under, one of {}",
+                ACCOUNT_FIELDS.join(", ")
+            ));
+        };
+        return match o.get(*field).and_then(Value::as_str).map(str::trim) {
+            Some(v) if !v.is_empty() => Ok(Some((field, v))),
+            _ => Err(format!(
+                "the secret's `{ACCOUNT_FIELD_KEY}` is `{field}`, and the secret names no account under it"
+            )),
+        };
+    }
+    one_of(o, &ACCOUNT_FIELDS).map_err(|both| {
+        let (scope, name) = place.unwrap_or(("<scope>", "<name>"));
+        format!(
+            "{both}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/<id>/variables/secrets/{scope}/{name} {{\"set\":{{\"{ACCOUNT_FIELD_KEY}\":\"<the field the sign-in route reads>\"}}}}. {}",
+            login_route_who(place.map(|(scope, _)| scope))
+        )
+    })
 }
 
 pub(crate) fn login_route_who(scope: Option<&str>) -> String {
@@ -253,7 +289,7 @@ pub(crate) fn parse_secret(value: &str, place: Option<(&str, &str)>) -> Result<S
             keys_of(&o)
         ));
     };
-    let Some((field, account)) = one_of(&o, &ACCOUNT_FIELDS)? else {
+    let Some((field, account)) = account_of(&o, place)? else {
         let vague = ["account", "user"].into_iter().find(|k| o.contains_key(*k));
         return Err(match vague {
             Some(k) => format!(
@@ -826,5 +862,33 @@ mod tests {
             !shown.contains("pw-959-secret") && !shown.contains("e@x.test"),
             "{shown}"
         );
+    }
+
+    /// FB-1680: two account fields sign in with the one `accountField` declares, never one picked.
+    #[test]
+    fn an_account_field_settles_two_accounts_and_none_is_picked_without_it() {
+        let two = json!({ "loginRoute": "/api/auth/local", "email": "e@x.test",
+                          "login": "judge-name", "password": "pw-1680" });
+        let refused = parse_secret(&two.to_string(), Some(("test", "growth-admin"))).unwrap_err();
+        assert!(
+            refused.contains("names `email` and `login` at once"),
+            "{refused}"
+        );
+        assert!(refused.contains("secrets/test/growth-admin"), "{refused}");
+        assert!(
+            !refused.contains("judge-name") && !refused.contains("pw-1680"),
+            "{refused}"
+        );
+        let mut settled = two.clone();
+        settled["accountField"] = "login".into();
+        let secret = parse_secret(&settled.to_string(), None).unwrap();
+        assert_eq!(
+            (secret.field, secret.account.as_str()),
+            ("login", "judge-name")
+        );
+        settled["accountField"] = "phone".into();
+        assert!(parse_secret(&settled.to_string(), None)
+            .unwrap_err()
+            .contains("one of email, username, login, identifier"));
     }
 }

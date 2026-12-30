@@ -35,6 +35,20 @@ import type { JudgedDeployment } from './testing-secret-values.js';
  * reads the same list (`session.rs`: `ACCOUNT_FIELDS`), held equal by `actor-sign-in.test.ts`. */
 export const ACCOUNT_FIELDS = ['email', 'username', 'login', 'identifier'] as const;
 
+/**
+ * The key that settles which account field a sign-in sends where a secret names two (FB-1680): one
+ * of `ACCOUNT_FIELDS`, set without reading the value through the merge door. judge-login reads the
+ * same key (`session.rs`: `ACCOUNT_FIELD_KEY`).
+ */
+export const ACCOUNT_FIELD_KEY = 'accountField';
+
+/** Why `field` is no `accountField`; null where it is one. */
+export function accountFieldRefusal(field: unknown): string | null {
+  return typeof field === 'string' && (ACCOUNT_FIELDS as readonly string[]).includes(field)
+    ? null
+    : `\`${ACCOUNT_FIELD_KEY}\` names the field the sign-in sends the account under, one of ${ACCOUNT_FIELDS.join(', ')}`;
+}
+
 /** The list as a refusal names it: `email`, `username`, `login` or `identifier`. */
 const FIELDS_SAID = `${ACCOUNT_FIELDS.slice(0, -1)
   .map((f) => `\`${f}\``)
@@ -234,6 +248,32 @@ function oneOf(o: Record<string, unknown>, keys: readonly string[]): OneOf {
   return { one: found[0] ?? null };
 }
 
+/**
+ * The account the sign-in sends: the one field the secret names it under, or, where it names more,
+ * the one its `accountField` settles. Two unsettled are refused naming both, the call that settles it
+ * without reading or retyping the value, and who may make it (FB-1680); none is picked in silence.
+ */
+function accountOf(o: Record<string, unknown>, at?: SecretAt): OneOf {
+  const declared = o[ACCOUNT_FIELD_KEY];
+  if (declared !== undefined) {
+    const why = accountFieldRefusal(declared);
+    if (why) return { why: `the secret's ${why}` };
+    const value = o[declared as string];
+    if (typeof value !== 'string' || value.trim() === '') {
+      return {
+        why: `the secret's \`${ACCOUNT_FIELD_KEY}\` is \`${declared as string}\`, and the secret names no account under it`,
+      };
+    }
+    return { one: { key: declared as string, value: value.trim() } };
+  }
+  const found = oneOf(o, ACCOUNT_FIELDS);
+  if (!('why' in found)) return found;
+  const [id, scope, name] = at ? [at.projectId, at.scope, at.name] : ['<id>', '<scope>', '<name>'];
+  return {
+    why: `${found.why}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/${id}/variables/secrets/${scope}/${name} {"set":{"${ACCOUNT_FIELD_KEY}":"<the field the sign-in route reads>"}}. ${loginRouteWho(at?.scope)}`,
+  };
+}
+
 /** A URL a password may be sent to: https, or http to this machine only, with no user part. */
 function sendable(url: URL, said: string): { url: URL } | { why: string } {
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
@@ -303,7 +343,7 @@ export function parseActorSecret(
       why: `the secret${kind} names no \`password\` (it holds ${keysOf(obj)}), so it is the credential itself and no sign-in`,
     };
   }
-  const account = oneOf(obj, ACCOUNT_FIELDS);
+  const account = accountOf(obj, at);
   if ('why' in account) return account;
   if (!account.one) {
     return {
