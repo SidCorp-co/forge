@@ -14,6 +14,8 @@
  * @direct-test-of packages/core/src/pipeline/runs-cascade.ts
  * @direct-test-of packages/core/src/pipeline/run-failure.ts
  * @direct-test-of packages/core/src/pipeline/runs-rollup.ts
+ * @direct-test-of packages/core/src/release-batch/system-ended-runs.ts
+ * @direct-test-of packages/core/src/masters/owed-release-runs-ended.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -21,12 +23,14 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import type { TransitionActor } from '../../src/issues/index.js';
+import { releaseRunsEndedLine } from '../../src/masters/owed-release-runs-ended.js';
 import { closeRun, closeRunIfOneShot, readRunFailure } from '../../src/pipeline/index.js';
 import { loadPipelineRunSummary } from '../../src/pipeline/runs-rollup.js';
 import { askQuestion } from '../../src/questions/index.js';
 import { claimRoster } from '../../src/release-batch/claim-conflicts.js';
 import { finishReleaseBatch } from '../../src/release-batch/finish.js';
 import { endRecordRun } from '../../src/release-batch/recorded.js';
+import { releaseRunsEndedSince } from '../../src/release-batch/system-ended-runs.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
@@ -185,5 +189,44 @@ describe('every failed end of a release run names its code and reason', () => {
     expect(run).toMatchObject({ status: 'failed', released: null });
     expect(run.failure).toMatchObject({ code: 'release_cancelled_without_abort' });
     expect(run.failure?.detail).toContain('0.7.4');
+  });
+});
+
+describe("the project's master is told a release run the system ended, once (ISS-2249 c2)", () => {
+  it('a system cancel mid-deploy names the run, the cancel and its last step, in the first pass after it only', async () => {
+    const before = new Date(Date.now() - 1000);
+    const runId = await openRelease('0.7.5');
+    await db.execute(sql`UPDATE pipeline_runs SET current_step = 'deploy' WHERE id = ${runId}`);
+    await closeRunIfOneShot(runId, 'cancelled');
+    const told = await releaseRunsEndedSince(projectId, before);
+    expect(told).toEqual([
+      expect.objectContaining({
+        runId,
+        version: '0.7.5',
+        code: 'release_cancelled_without_abort',
+        step: 'deploy',
+      }),
+    ]);
+    const line = releaseRunsEndedLine(told);
+    for (const said of [runId, '0.7.5', 'release_cancelled_without_abort', 'at step deploy']) {
+      expect(line).toContain(said);
+    }
+    // a pass that began after the end has been handed it: the next one is not
+    expect(await releaseRunsEndedSince(projectId, new Date(Date.now() + 1000))).toEqual([]);
+  });
+
+  it("a person's abort is not told back to the master, nor a shipped release", async () => {
+    const before = new Date(Date.now() - 1000);
+    const aborted = await openRelease('0.7.6');
+    await db.execute(sql`
+      UPDATE pipeline_runs SET metadata = metadata || '{"abort":{"by":"u","reason":"stop"}}'::jsonb
+       WHERE id = ${aborted}`);
+    await closeRunIfOneShot(aborted, 'cancelled');
+    const shipped = await openRelease('0.7.7');
+    await db.execute(
+      sql`UPDATE pipeline_runs SET release_released_at = now() WHERE id = ${shipped}`,
+    );
+    await closeRunIfOneShot(shipped, 'completed');
+    expect(await releaseRunsEndedSince(projectId, before)).toEqual([]);
   });
 });

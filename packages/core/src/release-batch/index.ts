@@ -140,6 +140,11 @@ export {
   shippedReleaseRuns,
 } from './shipped-releases.js';
 export { stewardReleaseFacts } from './steward-release-facts.js';
+export {
+  type ReleaseRunEndedOwed,
+  releaseEndsOwedPorts,
+  releaseRunsEndedSince,
+} from './system-ended-runs.js';
 export { releaseToolView } from './tool-view.js';
 export { recoverUnstartedReleaseBatches } from './unstarted-recovery.js';
 export { type CommitPlacement, commitPlacedOnLanding } from './verdict-commit-placement.js';

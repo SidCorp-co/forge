@@ -58,6 +58,9 @@ export type OwedComposed = {
 };
 
 /** One part of the composition, named on the request's `Server-Timing` with the statements it sends (ISS-2304). */
+/** Where the master never finished a pass, a release run that ended in the last day is told. */
+const DAY_MS = 24 * 60 * 60_000;
+
 const part = <T>(name: string, read: () => Promise<T>): Promise<T> =>
   withQueryLeg(`owed-${name}`, read);
 
@@ -243,6 +246,10 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
       'stopped-deploys',
       async () => (await ports.stoppedDeploysOwed?.(projectId)) ?? [],
     ),
+    releaseRunsEnded: take('releaseRunsEnded', 'release-runs-ended', async () => {
+      const since = (await lastFinishedPassStart(projectId)) ?? new Date(Date.now() - DAY_MS);
+      return (await ports.releaseRunsEndedOwed?.(projectId, since)) ?? [];
+    }),
   });
 }
 
@@ -329,6 +336,7 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
     ruleFindings: p.ruleFindings,
     productDebt: p.productDebt,
     stoppedDeploys: p.stoppedDeploys,
+    releaseRunsEnded: p.releaseRunsEnded,
     reviews: p.reviews,
     ...p.liveChecks,
     ...heldApart(p.releaseHolds, p.standings),

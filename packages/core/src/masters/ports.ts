@@ -16,6 +16,15 @@ export interface StoppedDeployOwed {
   closes: string;
 }
 
+export interface ReleaseRunEndedOwed {
+  runId: string;
+  version: string;
+  endedAt: string;
+  code: string;
+  detail: string;
+  step: string | null;
+}
+
 export interface IssueHold {
   decision: string | null;
   why: string;
@@ -430,6 +439,7 @@ export interface MastersPorts {
   idleStretch?(projectId: string): Promise<Pick<IdleOwed, 'idleSince' | 'minutes'> | null>;
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   stoppedDeploysOwed?(projectId: string): Promise<StoppedDeployOwed[]>;
+  releaseRunsEndedOwed?(projectId: string, since: Date): Promise<ReleaseRunEndedOwed[]>;
   reviewsOwed(projectId: string): Promise<ReviewOwed[]>;
   liveChecksOwed(projectId: string): Promise<{
     checks: LiveCheckOwed[];

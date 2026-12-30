@@ -124,11 +124,11 @@ import {
   releaseActsHeld,
   releaseActsOwed,
   releaseApprovalsOwed,
+  releaseEndsOwedPorts,
   releaseMergesOwed,
   releasesNamed,
   shippedForJudging,
   shippedReleaseRuns,
-  stoppedLandingDeploys,
   unnamedReleases,
   warnedReleaseNotes,
 } from './release-batch/index.js';
@@ -468,7 +468,7 @@ export function provideExecutionPorts(): void {
     breakdownsHeldBySteward,
     landedWorkOwed,
     wedgedWorkOwed,
-    stoppedDeploysOwed: stoppedLandingDeploys,
+    ...releaseEndsOwedPorts,
     mergesOwed: async (projectId) => ({
       marks: (await owedMarks(projectId)).map((m) => ({
         issueId: m.issueId,

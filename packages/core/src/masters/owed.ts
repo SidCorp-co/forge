@@ -29,6 +29,7 @@ import { ownerWaitsHeldLine, ownerWaitsToRaiseLine } from './owed-owner-waits.js
 import { parkAnswersLine } from './owed-parks.js';
 import { productDebtLine } from './owed-product-debt.js';
 import { recordingsLine, releaseHoldsLine, releasesLine } from './owed-release-gate.js';
+import { releaseRunsEndedLine } from './owed-release-runs-ended.js';
 import { requestSlipsLine } from './owed-request-slips.js';
 import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
@@ -59,6 +60,7 @@ import type {
   ReleaseActOwed,
   ReleaseHoldOwed,
   ReleaseMergeOwed,
+  ReleaseRunEndedOwed,
   RequestSlipOwed,
   ReviewOwed,
   RoomAskOwed,
@@ -169,6 +171,8 @@ export interface Owed {
   ruleFindings?: RuleFindingOwed[];
   productDebt?: ProductDebtOwed[];
   stoppedDeploys?: StoppedDeployOwed[];
+  /** Release runs ended unshipped with no person's abort since the last pass (ISS-2249 c2). */
+  releaseRunsEnded?: ReleaseRunEndedOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -222,6 +226,7 @@ export function owedLine(owed: Owed): string {
     personQuestionsLine(owed.personQuestions) +
     staleWorkLine(owed.staleWork) +
     stoppedDeploysLine(owed.stoppedDeploys) +
+    releaseRunsEndedLine(owed.releaseRunsEnded) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
     answersLine(owed.answers) +

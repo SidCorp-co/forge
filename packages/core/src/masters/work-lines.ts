@@ -58,6 +58,7 @@ const OWED_KEYS: OwedKeys = {
   ruleFindings: (r) => `rule-card:${r.slug}`,
   productDebt: (d) => `product-debt:${d.day}`,
   stoppedDeploys: (s) => `deploy-stopped:${s.bindingId}|${s.openedAt}`,
+  releaseRunsEnded: (r) => `release-run-ended:${r.runId}`,
   reviews: (r) => `review:${r.issueId}|${r.status}|${r.criteria.join(',')}`,
   liveChecks: (c) => `live-check:${c.version}|${c.issueId}`,
   releaseHolds: (h) => `release-hold:${h.issueId}|${h.code}`,
