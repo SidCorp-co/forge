@@ -1,1 +1,1 @@
-**Two members' exchange on work one owes the other no longer wakes the master.** That wait is held with the member who owes it; only a message asking the master is owed, and impatience is a complaint only toward the agent.
+**Two members' exchange on work one owes the other no longer wakes the master.** That wait is held with the member who owes it; only a message asking the master is owed. Impatience is a complaint only toward the agent.
