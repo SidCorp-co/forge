@@ -43,7 +43,7 @@ export async function holderGuard(ctx: GuardContext): Promise<GuardFault | null>
     : '';
   return {
     code: 'NO_HOLDER',
-    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.${ctx.from === 'reopen' ? ' Held, with its landing marked, it waits for the release that carries it.' : ''}${route}`,
+    detail: `\`in_progress\` says a run is working this issue, and nothing holds it: no live lease on its work state, no live run session over it, and no job or run over it. To take it, ${claimDoor(ctx.issue.id)}, or declare a run session over it; an issue nobody holds stays at ${quote(ctx.from)} where a master can take it.${ctx.from === 'reopen' ? ' Held, with its landing marked, the release that carries it moves it to `awaiting_release`.' : ''}${route}`,
     details: { from: ctx.from, to: ctx.to },
   };
 }

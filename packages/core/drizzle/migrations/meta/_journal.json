@@ -5715,6 +5715,13 @@
       "breakpoints": true
     },
     {
+      "idx": 904,
+      "version": "7",
+      "when": 1862524800000,
+      "tag": "0917_the_guides_teach_that_only_a_release_moves_an_issue_to_awaiting_release",
+      "breakpoints": true
+    },
+    {
       "idx": 906,
       "version": "7",
       "when": 1862697600000,

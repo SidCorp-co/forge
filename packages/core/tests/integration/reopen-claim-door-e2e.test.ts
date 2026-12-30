@@ -117,17 +117,13 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
     }
   });
 
-<<<<<<< HEAD
   it('closes from reopen on those passes, nothing new having landed (ISS-2093 c10)', async () => {
     await reopenedAllPassing();
     const res = await move('closed');
     expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
   });
 
-  it('reaches awaiting_release by following the advice: claim, move to in_progress, then on', async () => {
-=======
   it('reaches awaiting_release by following the advice: claim, move to in_progress, then release', async () => {
->>>>>>> 5f31410a0a (fix(issues,release): a release moves an ops delivery whoever holds it, the undo and park returns keep the holder rule, and each refusal names the release as the way on (ISS-2324))
     await reopenedAllPassing();
     const lease = {
       holder: 'judge-run',
