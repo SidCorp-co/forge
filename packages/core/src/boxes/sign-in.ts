@@ -251,6 +251,16 @@ async function attachShot(
 }
 
 /**
+ * Why a box of `mode` takes no sign-in, naming the step that signs its app in (FB-1792); null for a
+ * browser box. A phone's or desktop's app reads its login from its own fields, which no step fills
+ * without the secret standing in an act, so a person signs it in by holding the box.
+ */
+export function modeSignInRefusal(mode: string): string | null {
+  if (mode === 'browser') return null;
+  return `a ${mode} box has no browser to place a session in, and no act fills an app's login, since the secret would stand on the record. The step that signs the app in is a person's: they take the box at its page, sign in and hand it back`;
+}
+
+/**
  * Sign a running browser box in to `req.environment` as `req.as` (else the profile's least
  * privileged actor) and open `req.path` there. Refused `BOX_SIGN_IN_NOT_HELD` naming what the
  * project's environments hold where the environment, its testing profile or the actor is not held,
@@ -264,9 +274,8 @@ export async function signInBoxAs(
   runId?: string,
 ): Promise<BoxSignInAnswer> {
   const row = await ownedRow(boxId, actor, 'sign a box in');
-  if (row.mode !== 'browser') {
-    throw refuse('BOX_MODE_UNAVAILABLE', `a ${row.mode} box has no browser to sign in`, '/box');
-  }
+  const unsigned = modeSignInRefusal(row.mode);
+  if (unsigned) throw refuse('BOX_MODE_UNAVAILABLE', unsigned, '/box');
   if (!(BOX_RUNNING_STATES as readonly string[]).includes(row.state) || row.state === 'warm') {
     throw refuse('BOX_NOT_READY', `the box is ${row.state}: sign it in once it stands at agent`);
   }

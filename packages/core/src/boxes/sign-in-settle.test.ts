@@ -24,7 +24,7 @@ vi.mock('./acts.js', () => ({
   },
 }));
 
-const { settledPage } = await import('./sign-in.js');
+const { modeSignInRefusal, settledPage } = await import('./sign-in.js');
 const actor = {} as never;
 const asked = new URL('https://app.shop.test/contacts/1');
 
@@ -60,5 +60,17 @@ describe('settledPage', () => {
     const r = await settledPage(actor, 'box', asked);
     expect(r.signedIn).toBe(false);
     expect(r.why).toMatch(/not-signed-in/);
+  });
+});
+
+describe('a box with no browser to sign in (FB-1792, ISS-2284 c93)', () => {
+  it('is refused naming the step that signs its app in and why no act does', () => {
+    expect(modeSignInRefusal('browser')).toBeNull();
+    for (const mode of ['android', 'desktop', 'ios']) {
+      const why = modeSignInRefusal(mode) ?? '';
+      expect(why, mode).toContain(`a ${mode} box has no browser`);
+      expect(why, mode).toContain('The step that signs the app in is a person');
+      expect(why, mode).toContain('would stand on the record');
+    }
   });
 });
