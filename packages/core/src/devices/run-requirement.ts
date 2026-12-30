@@ -21,7 +21,7 @@ export async function requirementSubject(args: {
       throw refused(
         'RUN_SESSION_REFUSED',
         '/issueKeys',
-        'a run carries at least one issue, or the requirements it works (`requirements`)',
+        'a run carries at least one issue, or the requirements it works (`requirements`). Product debt no open issue covers is handed over as the Product debt section of `forge-runner api guides/room-agent-record.md` says: stale designs under one design-only issue, links and drafts one run over the requirements it works, naming its role. Nothing was recorded',
       );
     }
     return [];

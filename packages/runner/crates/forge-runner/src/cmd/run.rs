@@ -837,6 +837,8 @@ mod tests {
         );
         assert!(control::DECLARE_NO_SUBJECT
             .contains("Product debt section of `forge-runner api guides/room-agent-record.md`"));
+        assert!(control::DECLARE_NO_SUBJECT.contains("stale designs under one design-only issue"));
+        assert!(!control::DECLARE_NO_SUBJECT.contains("with no issue filed"));
     }
 
     #[test]

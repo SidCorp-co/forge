@@ -3,8 +3,10 @@
 // @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
 // @direct-test-of packages/core/drizzle/migrations/0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
 // @direct-test-of packages/core/drizzle/migrations/0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets.sql
+// @direct-test-of packages/core/src/devices/run-requirement.ts
 // ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';
+import { requirementSubject } from '../devices/run-requirement.js';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 
 const flat = (slug: string) => (seededTeaching().get(slug)?.body ?? '').split(/\s+/).join(' ');
@@ -67,6 +69,17 @@ describe('the product debt section hands the backfill to a subagent (ISS-2289 c8
       'file one design-only issue for the whole lot, declare one run over it (`--issue`)',
     );
     expect(p).toContain('close it once their revisions are approved (`design_delivered`)');
+  });
+  it('c86: a run declared over no issue and no requirement is refused pointing at that section', async () => {
+    const refusal = await requirementSubject({ projectId: 'p', issueKeys: [] }).catch(
+      (e: Error) => e.message,
+    );
+    expect(refusal).toContain('RUN_SESSION_REFUSED');
+    expect(refusal).toContain(
+      'the Product debt section of `forge-runner api guides/room-agent-record.md`',
+    );
+    expect(refusal).toContain('stale designs under one design-only issue');
+    expect(refusal).toContain('over the requirements it works, naming its role');
   });
   it('c86, c89: linking and draft requirements are one run over those requirements, naming the role', () => {
     expect(p).toContain(

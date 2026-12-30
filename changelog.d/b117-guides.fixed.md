@@ -1,0 +1,1 @@
+**A run declared over no issue and no requirement is refused pointing at the product debt section.** Core and the runner both name the Product debt section of the room agent guide and its two ways: stale designs under one design-only issue, links and drafts one run over the requirements. The runner no longer says no issue is filed.
