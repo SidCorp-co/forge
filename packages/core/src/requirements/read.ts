@@ -164,10 +164,14 @@ export function listRequirementsAs(
   viewer: RequirementActor,
   projectId: string,
 ): Promise<RequirementSummary[]> {
-  return offerStandings(projectId, () => listAs(viewer, projectId));
+  return offerStandings(projectId, () => listSummariesAs(viewer, projectId));
 }
 
-async function listAs(viewer: RequirementActor, projectId: string): Promise<RequirementSummary[]> {
+export async function listSummariesAs(
+  viewer: RequirementActor,
+  projectId: string,
+  waitsOnly = false,
+): Promise<RequirementSummary[]> {
   await requireDeclaredOn(projectId, viewer.userId, 'project.read');
   const { rows, areas, runnerBound } = await listRowsOf(projectId);
   if (rows.length === 0) return [];
@@ -196,7 +200,7 @@ async function listAs(viewer: RequirementActor, projectId: string): Promise<Requ
       (r) => r.requirementId,
     ),
     standingViewer(viewer, projectId).then((v) =>
-      standingsOf(projectId, rows, v, undefined, { runnerBound }),
+      standingsOf(projectId, rows, v, undefined, { runnerBound, waitsOnly }),
     ),
   ]);
   const latestBy = new Map(latest.map((l) => [l.requirementId, l]));

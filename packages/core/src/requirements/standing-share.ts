@@ -17,11 +17,12 @@ const keyOf = (projectId: string) => `requirementStandings:${projectId}`;
 export function offerStandings<L extends { id: string; standing: RequirementStanding }>(
   projectId: string,
   list: () => Promise<L[]>,
+  proven: (row: L) => boolean = () => true,
 ): Promise<L[]> {
   let listed: Promise<L[]> | undefined;
   const offered = offerRead(keyOf(projectId), async () => {
     listed = list();
-    const read = await listed;
+    const read = (await listed).filter(proven);
     return new Map<string, CompletionStanding>(
       read.map((r) => [r.id, { state: r.standing.state, coverage: r.standing.coverage }]),
     );

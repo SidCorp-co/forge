@@ -115,7 +115,7 @@ interface Facts {
       proposed: number | null;
       head: number | null;
       current: number | null;
-      criteria: { passing: number; total: number };
+      criteria: { passing: number; total: number } | null;
       /** The proposed and the current revision's own words, what a sign-off's press records (REQ-4 BC-16). */
       proposedWords: string | null;
       currentWords: string | null;
@@ -217,7 +217,7 @@ function classify(row: AttentionRow, area: NeedsYouAreaKey, f: Facts): Classifie
       return repinDecision(row, area, f.projectId, req.head);
     }
     if (SUGGESTION_ACTS.has(act.key)) return { folded: true };
-    if (act.key === 'standing.act.check' && req?.current) {
+    if (act.key === 'standing.act.check' && req?.current && req.criteria) {
       return acceptDecision(row, area, f.projectId, req.current, req.criteria);
     }
     return { reason: 'work' };
@@ -391,7 +391,10 @@ export async function decisionsOf(
           proposed: r.standing.facts.proposedRevision,
           head: r.latestRevision?.revision ?? r.currentRevision,
           current: r.currentRevision,
-          criteria: { passing: r.standing.facts.passing, total: r.standing.facts.criteria },
+          criteria:
+            r.standing.facts.passing === null
+              ? null
+              : { passing: r.standing.facts.passing, total: r.standing.facts.criteria },
           proposedWords: wordsOf(r.id, r.standing.facts.proposedRevision),
           currentWords: wordsOf(r.id, r.currentRevision),
         },

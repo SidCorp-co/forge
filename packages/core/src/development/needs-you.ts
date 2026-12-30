@@ -21,6 +21,7 @@ import { listFeedbackAs } from '../feedback/list-page-read.js';
 import { listIssueStanding } from '../issues/standing-read.js';
 import { listReleases, listReleasesInPlay } from '../release-batch/release-list-read.js';
 import { listRequirementsAs } from '../requirements/read.js';
+import { listRequirementWaitsAs, type RequirementWait } from '../requirements/wait-list.js';
 import { designRowOf, designSettlerOf, repinRowOf } from './needs-you-design.js';
 import { answeredHoldRowsOf, questionRowsOf } from './needs-you-question.js';
 import { designHealthOf, designRepinsOf, observedAttention, timedArea } from './ports.js';
@@ -95,6 +96,7 @@ export function readAttention(projectId: string, viewer: NeedsYouViewer, now: Da
       viewer,
       now,
       timedArea('ny-releases', () => listReleases(projectId, viewer)),
+      () => listRequirementsAs(viewer, projectId),
     ),
   );
 }
@@ -117,6 +119,7 @@ export function readNeedsYouAttention(
         viewer,
         now,
         timedArea('ny-releases', () => listReleasesInPlay(projectId, viewer)),
+        () => listRequirementWaitsAs(viewer, projectId),
       ),
     ),
   );
@@ -125,11 +128,15 @@ export function readNeedsYouAttention(
 /** One attention read, as `readNeedsYouAttention` makes it; the project status's is wider and fits it. */
 export type Attention = Awaited<ReturnType<typeof readNeedsYouAttention>>;
 
-async function attentionOf<R extends Pick<ReleaseListResponse, 'releases'>>(
+async function attentionOf<
+  R extends Pick<ReleaseListResponse, 'releases'>,
+  Q extends RequirementWait,
+>(
   projectId: string,
   viewer: NeedsYouViewer,
   now: Date,
   releasesRead: Promise<R>,
+  requirementsRead: () => Promise<Q[]>,
 ) {
   const [
     requirements,
@@ -144,7 +151,7 @@ async function attentionOf<R extends Pick<ReleaseListResponse, 'releases'>>(
     designSettler,
   ] = await Promise.all([
     // each area a named part of the request's `Server-Timing`, with the statements it sends
-    timedArea('ny-requirements', () => listRequirementsAs(viewer, projectId)),
+    timedArea('ny-requirements', requirementsRead),
     timedArea('ny-feedback', () => listFeedbackAs(viewer, projectId)),
     releasesRead,
     timedArea('ny-issues', () => listIssueStanding(projectId, 'open', now)),
