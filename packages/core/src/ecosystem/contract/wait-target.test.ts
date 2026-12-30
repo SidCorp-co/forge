@@ -39,6 +39,13 @@ describe('one check refuses a wait wherever it is written', () => {
     ]);
   });
 
+  it('lists what the project can wait on and names the link that makes this contract one', () => {
+    const out = waitTargetOf(wait({ contract: 'catalog-api/other' }), facts, now);
+    const detail = out.ok ? '' : (out.refusals[0]?.detail ?? '');
+    expect(detail).toContain('it can wait on catalog-api/admin-rest-v1');
+    expect(detail).toMatch(/link from the module that calls it \(forge_ecosystem link_create/);
+  });
+
   it('refuses a version outside the provider scheme, and any version without one', () => {
     expect(codes(waitTargetOf(wait({ minVersion: 'v3' }), facts, now))).toEqual([
       ['CONTRACT_WAIT_VERSION_NOT_IN_SCHEME', '/minVersion'],

@@ -4,14 +4,14 @@ import { dueAtOf } from './wait-due.js';
 
 /** What the waiting project's interface and the named provider read, for one wait's check. */
 export interface WaitTargetFacts {
-  /** The contracts the waiting project's interface publishes and consumes. */
+  /** The contracts the waiting project's interface publishes and consumes, and its links call. */
   known: readonly string[];
   /** The provider the contract names, read only when the interface names the contract. */
   provider: { id: string; slug: string } | null;
   versioning: Versioning | null;
 }
 
-// A wait names a contract its issue's project publishes (written first, inside it) or consumes, at a
+// A wait names a contract its issue's project publishes (written first, inside it), consumes or links to, at a
 // version in the provider's own scheme, by a deadline still ahead.
 // The REST door and a breakdown item are checked by this one rule (requirement-to-delivery `breakdown`).
 export function waitTargetOf(
@@ -29,7 +29,7 @@ export function waitTargetOf(
         {
           code: 'CONTRACT_WAIT_CONTRACT_UNKNOWN',
           path: '/contract',
-          detail: `${t.contract} is neither published nor consumed by this project's interface (it names ${facts.known.join(', ') || 'no contract'}); a wait names <provider slug>/<contract slug> as that interface lists it.`,
+          detail: `${t.contract} is in neither this project's interface nor a link from its code; it can wait on ${facts.known.join(', ') || 'no contract'}. Write the link from the module that calls it (forge_ecosystem link_create, POST /api/projects/:id/links), then wait.`,
         },
       ],
     };

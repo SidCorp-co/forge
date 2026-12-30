@@ -3,6 +3,7 @@ import {
   closeWorld,
   type Doc,
   type EcosystemWorld,
+  example,
   formEcosystem,
   ok,
   openWorld,
@@ -164,6 +165,56 @@ describe('an issue waits on a provider version no approval has reached', () => {
     );
     expect(made.wait).toMatchObject({ settled: true, settledVersion: '2026-09-20' });
     expect(await admittedIds()).toContain(ids.free);
+  });
+});
+
+describe('a project with no interface waits on a contract its link names (FB-1830)', () => {
+  const storeWaits = { issue: '' };
+
+  it('refuses before the link, listing what it can wait on and naming the link to write', async () => {
+    const made = ok(
+      await say('store', 'POST', `/api/projects/${w.project.store}/issues`, {
+        title: 'Checkout reads the order lines',
+      }),
+      201,
+    );
+    storeWaits.issue = made.id as string;
+    const res = await say('store', 'POST', waits(storeWaits.issue), {
+      contract: 'forge/forge-api',
+      minVersion: '2026-10-15',
+    });
+    expect(refusal(res)).toEqual(['CONTRACT_WAIT_CONTRACT_UNKNOWN /contract']);
+    expect(JSON.stringify(res.json)).toMatch(/it can wait on no contract.*link_create/);
+  });
+
+  it('records the wait once the link from its code names the contract, and still refuses another', async () => {
+    const doc = example('forge-plugin.link.json');
+    delete doc.id;
+    delete doc.createdAt;
+    delete doc.updatedAt;
+    doc.ecosystem = w.eco;
+    doc.consumer.project = w.project.store;
+    doc.contract.provider = w.project.forge;
+    ok(
+      await say('store', 'POST', `/api/projects/${w.project.store}/links`, {
+        baseRevision: null,
+        document: doc,
+      }),
+    );
+    const made = ok(
+      await say('store', 'POST', waits(storeWaits.issue), {
+        contract: 'forge/forge-api',
+        minVersion: '2026-10-15',
+      }),
+      201,
+    );
+    expect(made.wait).toMatchObject({ contract: 'forge/forge-api', settled: false });
+    const other = await say('store', 'POST', waits(storeWaits.issue), {
+      contract: 'forge/forge-mcp',
+      minVersion: '2026-10-15',
+    });
+    expect(refusal(other)).toEqual(['CONTRACT_WAIT_CONTRACT_UNKNOWN /contract']);
+    expect(JSON.stringify(other.json)).toContain('it can wait on forge/forge-api.');
   });
 });
 

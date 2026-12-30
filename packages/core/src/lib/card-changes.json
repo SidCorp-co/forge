@@ -255,9 +255,9 @@
     "by": "ISS-2285"
   },
   "POST /api/issues/:id/contract-waits": {
-    "hash": "35489ab6b288798b",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "d66dfd0688f888ec",
+    "on": "2026-12-30",
+    "by": "ISS-2289"
   },
   "POST /api/issues/:id/contract-waits/:waitId/retract": {
     "hash": "0653052ecd98b1d1",

@@ -29,6 +29,7 @@ import {
 import { interfaceContractsOf } from '../interface-contracts.js';
 import { heldInterface } from '../interface-service.js';
 import { readInterfaces } from '../interface-store.js';
+import { linksWhere } from '../link-store.js';
 import { lockKeys, projectsWhere } from '../store.js';
 import { compareVersions, parseVersion, type Versioning } from './naming.js';
 import { versionsOf } from './store.js';
@@ -77,6 +78,20 @@ export interface WaitTarget {
   minVersion: string;
 }
 
+/** The contracts `projectId`'s code calls, as `<provider>/<contract>` refs read off its links (FB-1830). */
+async function linkedContractsOf(executor: Reader, projectId: string): Promise<string[]> {
+  const links = await linksWhere(executor, { consumerId: projectId });
+  if (links.length === 0) return [];
+  const providers = await projectsWhere(executor, {
+    ids: [...new Set(links.map((l) => l.providerProjectId))],
+  });
+  const slugOf = new Map(providers.map((p) => [p.id, p.slug]));
+  return links.flatMap((l) => {
+    const slug = slugOf.get(l.providerProjectId);
+    return slug ? [`${slug}/${l.contractSlug}`] : [];
+  });
+}
+
 /** One wait's fields checked through `executor`, so a caller's transaction reads what it writes. */
 export async function contractWaitTargetIn(
   executor: Reader,
@@ -87,7 +102,8 @@ export async function contractWaitTargetIn(
     publishes: [],
     consumes: [],
   };
-  const known = [...own.publishes, ...own.consumes];
+  const linked = await linkedContractsOf(executor, t.projectId);
+  const known = [...new Set([...own.publishes, ...own.consumes, ...linked])];
   const [providerSlug] = t.contract.split('/') as [string];
   const [provider] = known.includes(t.contract)
     ? await projectsWhere(executor, { slugs: [providerSlug] })

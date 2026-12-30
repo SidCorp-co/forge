@@ -42,7 +42,10 @@ export const ECOSYSTEM_REST_CARDS = {
         watch: 'wait on the version, never on the provider’s issue',
       },
     ],
-    practice: ['The approval of that version settles the wait and wakes the issue’s master.'],
+    practice: [
+      'The approval of that version settles the wait and wakes the issue’s master.',
+      'A contract is waited on once this project’s interface or a link from its code names it; for one the code calls with no link yet, write that link first (link_create).',
+    ],
     example: {
       contract: 'catalog-api/orders',
       minVersion: '2.4.0',
