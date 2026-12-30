@@ -150,11 +150,19 @@ projectConfigRoutes.get('/:id/gates/changes', paramOf(idParam), READ, noQuery, a
   return c.json({ changes, returned: changes.length });
 });
 
-async function callingDevice(c: Context<{ Variables: AuthVars }>): Promise<string | null> {
+async function callingBox(c: Context<{ Variables: AuthVars }>) {
   const presented = parseBearerHeader(c);
   if (c.get('principal') !== 'pat' || presented.kind !== 'token') return null;
-  const device = await verifyDeviceCredential(presented.token);
-  return device?.id ?? null;
+  return verifyDeviceCredential(presented.token);
+}
+
+async function callingDevice(c: Context<{ Variables: AuthVars }>): Promise<string | null> {
+  return (await callingBox(c))?.id ?? null;
+}
+
+/** The runner version of the box calling, null where no box calls (FB-1680). */
+async function callingRunner(c: Context<{ Variables: AuthVars }>): Promise<string | null> {
+  return (await callingBox(c))?.agentVersion ?? null;
 }
 
 projectConfigRoutes.get('/:id/config/effective', paramOf(idParam), READ, noQuery, async (c) => {
@@ -185,11 +193,12 @@ projectConfigRoutes.get('/:id/testing-profiles', paramOf(idParam), READ, noQuery
   const { id } = c.req.valid('param');
   const profiles = await listTestingProfiles(id);
   const standings = await withOwed(id, profiles, await signInStandings(id, profiles));
+  const runner = await callingRunner(c);
   return c.json({
     profiles: profiles.map((p) => ({
       profileId: p.profileId,
       ...serialise(p),
-      valueDoor: profileValueDoor(p.profileId, p.document),
+      valueDoor: profileValueDoor(p.profileId, p.document, runner),
       signIn: standings.get(p.profileId),
     })),
     returned: profiles.length,
@@ -210,7 +219,7 @@ projectConfigRoutes.get(
     const standings = await withOwed(id, one, await signInStandings(id, one));
     return c.json({
       ...serialise(held),
-      valueDoor: profileValueDoor(profileId, held.document),
+      valueDoor: profileValueDoor(profileId, held.document, await callingRunner(c)),
       signIn: standings.get(profileId),
     });
   },
