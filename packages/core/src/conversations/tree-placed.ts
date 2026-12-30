@@ -124,12 +124,6 @@ async function askProjectsOf(conversationId: string, askId?: string): Promise<st
 const writes = async (userId: string, project: string) =>
   can(actorFor(userId), 'project.write', projectResource(project));
 
-/**
- * Who may mark an ask sent or settle it (ISS-2288 c38, c133): a writer in the room, or a writer of the
- * ask's own project, a placed master included after the points placed on it there closed. A project
- * with a placement or an ask here is refused another project's ask by name; an unknown ask is the
- * ledger's to refuse.
- */
 export async function writableAsk(
   id: string,
   askId: string,

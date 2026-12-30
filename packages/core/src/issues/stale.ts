@@ -72,8 +72,7 @@ type Row = {
  * The stale issues of one project (every project where `projectId` is null), longest silent first. An issue a live `blocks` edge holds, one a
  * person owes an answer on (an open human question) and one parked `on_hold` is never stale: each
  * names who it waits on already. A `needs_info` park nobody owes (a resource the master gets) is. So is
- * no issue whose latest reasoned decision names a date still to come and what it waits on, a person or
- * that date alone (ISS-1863, FB-1164, ISS-2283 c134), or a condition
+ * no issue whose latest reasoned decision names its waiter and a date to come (ISS-1863, c134) or a condition
  * Forge reads that has not happened (ISS-2343): the silence is the decision's, and the clock counts again
  * from that date or that event. A condition Forge cannot read keeps the clock, the only wake it has.
  */

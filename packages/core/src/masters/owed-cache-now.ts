@@ -1,13 +1,10 @@
-// What a kept owed composition reads as now, for the verdict (`owed-cache.ts`): a finished builder run or a
-// gone slot holder is dropped (ISS-2284), and a room act older than the lag (an answer, a settle) reads the
-// room parts again, so no brief hands a message settled since (ISS-2283 c107, FB-1627).
+// A kept owed composition as now: no gone builder run or slot holder (ISS-2284), rooms read again after a room act (ISS-2283 c107).
 
 import { logger } from '../lib/logger.js';
 import { slotsFull } from './admissible-line.js';
 import type { Kept, OwedCacheDeps } from './owed-cache.js';
 import { BUILDER_RUN_ACT, type OwedComposed } from './owed-compose.js';
 
-// a kept composition never names a finished builder run or a gone slot holder (ISS-2284)
 export async function asNow(
   deps: OwedCacheDeps,
   deviceId: string,
@@ -44,7 +41,6 @@ export async function roomsWrittenSince(
   return deps.roomWrittenBetween(projectId, new Date(since), new Date(until));
 }
 
-/** The room parts read again within the budget: null where no room act came, 'unread' where they could not be read in time. */
 export async function roomsAsNow(
   deps: OwedCacheDeps,
   ids: { deviceId: string; projectId: string; key: string },

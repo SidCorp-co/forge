@@ -90,7 +90,6 @@ interface PushedTreePoint {
 }
 
 export interface PushedRoomContext {
-  /** When the thread was read (ISS-2283 c107): the brief says so, never "now" of an older reading. */
   readAt?: string;
   posts: {
     by: string;

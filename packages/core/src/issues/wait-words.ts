@@ -1,12 +1,7 @@
-/**
- * Whether a decision's words say what it waits on (ISS-1855, ISS-2072, ISS-2283 c110): a condition,
- * a role or a project member before a set act or after "waits on", or a person named the way a room
- * names them (`room-name.ts`). Pure, so the stale list and an issue's standing read one rule.
- */
+// What a decision's words say it waits on (ISS-1855, ISS-2072, ISS-2283 c110, c134), one rule for the stale list, a standing and the events door.
 
 import { roomNameIn } from './room-name.js';
 
-// A master's own dated "queued" names no person, so it must not hide the issue; "owner rule" is a noun (ISS-2072, ISS-1855).
 const ROLE = 'owner|orchestrator|operator|BA|vendor|customer|person';
 const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 const ACTS =
@@ -37,7 +32,6 @@ export const namesWhatItWaitsOn = (
   agents: readonly string[] = [],
 ): boolean => d.condition !== null || claimsAWait(`${d.decision ?? ''} ${d.why}`, people, agents);
 
-// "waits only on its date", or "waits on no person, only the date: <what falls due>" (ISS-2283 c134, FB-1823).
 const NOBODY = '(?:no (?:one|person|people|body)|nobody|no-one)';
 const THE_DATE = '(?:the|its|that|this) (?:date|until)';
 const DATE_ONLY = [
@@ -55,19 +49,13 @@ const DATE_ONLY = [
   ),
 ];
 
-/** The wording read as a hold on its date alone, which a warning or a brief line quotes to the master. */
 export const DATE_ONLY_WORDS = 'waits only on its date: <what falls due by then>';
 
-/** Whether a decision's words say it waits on no person, only on its own date or what falls due by then. */
 export const waitsOnlyOnItsDate = (d: { decision: string | null; why: string }): boolean => {
   const text = `${d.decision ?? ''} ${d.why}`;
   return DATE_ONLY.some((re) => re.test(text));
 };
 
-/**
- * Whether a hold says what it waits on, as the stale list reads it: a person or a condition, or, for
- * one with a date to come, that date alone. The events door warns on a write this reads false (c135).
- */
 export const holdSaysWhatItWaitsOn = (
   d: { condition: string | null; decision: string | null; why: string; until: Date | null },
   people: readonly string[] = [],

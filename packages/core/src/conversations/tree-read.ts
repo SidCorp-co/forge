@@ -89,7 +89,6 @@ type NodesOptions = {
   archived?: 'include' | 'only' | undefined;
   across?: 'room' | undefined;
   after?: string | undefined;
-  /** A placed reader sees only the points of the projects it is placed on (ISS-2288 c114). */
   projects?: readonly string[] | undefined;
 };
 
