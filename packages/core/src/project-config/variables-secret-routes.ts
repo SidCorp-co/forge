@@ -10,13 +10,13 @@ import { refused } from '../lib/refusal.js';
 import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
+import { MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
 import {
   MERGEABLE_SECRET_KEYS,
   mergeSecret,
   mergeSetRefusals,
   writeSecret,
 } from './secret-write.js';
-import { MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
 import { SECRET_VALUE_MAX } from './service.js';
 import { requireAgentTier } from './tiers.js';
 
@@ -160,7 +160,9 @@ variableSecretRoutes.patch(
       name,
       set,
       actor: { id: actor.id, tokenId: actor.tokenId, agency: actor.agency },
-      ...(lane === 'master' && { detail: { via: 'master-sign-in', keys: Object.keys(set).sort() } }),
+      ...(lane === 'master' && {
+        detail: { via: 'master-sign-in', keys: Object.keys(set).sort() },
+      }),
     });
     if (!outcome.ok && 'refusals' in outcome) {
       return refused(c, outcome.refusals, 'CONFIG_REFUSED');

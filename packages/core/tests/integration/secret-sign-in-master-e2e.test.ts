@@ -83,7 +83,10 @@ const profile = (credentials: Record<string, string>) => ({
     version: 1,
     id: 'stg',
     actors: Object.fromEntries(
-      Object.entries(credentials).map(([a, credential]) => [a, { role: 'project-member', credential }]),
+      Object.entries(credentials).map(([a, credential]) => [
+        a,
+        { role: 'project-member', credential },
+      ]),
     ),
     services: {},
     limits: [],
@@ -174,7 +177,10 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
       .select()
       .from(projectVariableEvents)
       .where(
-        and(eq(projectVariableEvents.key, TEST_REF), eq(projectVariableEvents.actorId, w.master.id)),
+        and(
+          eq(projectVariableEvents.key, TEST_REF),
+          eq(projectVariableEvents.actorId, w.master.id),
+        ),
       );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ act: 'updated', agency: 'agent' });
@@ -192,7 +198,11 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
     });
     expect(put.status).toBe(403);
     expect(JSON.stringify(put.body)).toContain('project.admin');
-    for (const set of [{ password: 'Changed-By-Master-2' }, { username: 'x' }, { storageKey: 'k' }]) {
+    for (const set of [
+      { password: 'Changed-By-Master-2' },
+      { username: 'x' },
+      { storageKey: 'k' },
+    ]) {
       const res = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), { set });
       expect(res.status, JSON.stringify(set)).toBe(403);
       expect(codeOf(res)).toBe('SECRET_MERGE_KEY_NOT_MASTERS');

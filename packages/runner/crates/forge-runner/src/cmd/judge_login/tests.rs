@@ -189,7 +189,6 @@ fn secret(fields: Value) -> String {
     fields.to_string()
 }
 
-/// The same answer for sidpeak's shape of test account, stored under `secret://test/` (ISS-2095).
 fn in_test_scope(mut answered: Value) -> Value {
     answered["secrets"][0]["ref"] = json!("secret://test/sim-employee");
     answered

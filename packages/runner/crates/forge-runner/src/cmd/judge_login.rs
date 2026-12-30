@@ -182,7 +182,6 @@ pub(crate) fn secret_of(answer: &Value) -> Result<&str, String> {
         .ok_or_else(|| "core's secret carries no `value`; nothing was written".to_string())
 }
 
-/// The scope and name of the one secret core answered, where its `ref` is a `secret://` one.
 pub(crate) fn place_of(answer: &Value) -> Option<(&str, &str)> {
     let [secret] = answer.get("secrets")?.as_array()?.as_slice() else {
         return None;

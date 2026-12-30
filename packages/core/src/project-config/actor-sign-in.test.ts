@@ -237,7 +237,9 @@ describe('the keys a secret describes its sign-in with (ISS-1141)', () => {
     expect(test).toContain("Who makes it: the project's master or a project admin (project.admin)");
     const other = loginRouteDoor({ projectId: 'p', scope: 'test-store', name: 'forge-bot' });
     expect(other).toContain('a project admin (project.admin) alone, since the scope is not `test`');
-    expect(loginRouteDoor()).toContain("or the project's master where the secret's scope is `test`");
+    expect(loginRouteDoor()).toContain(
+      "or the project's master where the secret's scope is `test`",
+    );
   });
 });
 

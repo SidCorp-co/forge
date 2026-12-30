@@ -211,8 +211,6 @@ fn one_of<'a>(
     }
 }
 
-/// Who may make the call the missing-route refusal names, by the secret's scope (ISS-2095); core
-/// says the same (`actor-sign-in.ts`: `loginRouteWho`).
 pub(crate) fn login_route_who(scope: Option<&str>) -> String {
     let admin = "a project admin (project.admin)";
     match scope {
