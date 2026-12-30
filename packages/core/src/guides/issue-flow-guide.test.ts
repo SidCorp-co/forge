@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/drizzle/migrations/0822_the_builder_master_and_judge_guides_teach_only_calls_their_doors_accept.sql
+// @direct-test-of packages/core/drizzle/migrations/0914_the_build_step_names_the_pre_gate_checks_of_forges_own_repo.sql
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, ISSUE_FLOW_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { DIRECT_ORDER } from '../masters/pass-order.js';
@@ -180,6 +181,17 @@ describe('the build step names the pre-gate checks and a timing test red under l
     expect(build).toContain(
       "Before the gate, run the checks the project's knowledge names for what you touched (a card it stamps, a request field's door test, a file's size cap), so no limit is learned from a red.",
     );
+  });
+
+  it("names Forge's own pre-gate checks: cards:stamp, 3 practice lines, 500-line files, credential-doors.test.ts (ISS-2285 c14)", () => {
+    for (const named of [
+      '`pnpm --filter @forge/core cards:stamp <key>`',
+      'keeps at most 3 practice lines',
+      'a source file stays at most 500 lines',
+      '`credential-doors.test.ts`',
+    ]) {
+      expect(build).toContain(named);
+    }
   });
 
   it('reruns a wall-clock test alone and records a red under load as debt with the load, never a plain fail', () => {
