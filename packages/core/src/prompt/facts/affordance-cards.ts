@@ -237,7 +237,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
     ],
     practice: [
       'Verify the commit is on the target branch on the remote before you name it: after a squash merge that is the squash commit; work outside git names `landing` and no commit.',
-      'Name what you have (commit and target, landing, artifacts, a liveReading {url,status}) and in `criteria` each criterion the landing built: one unjudged that no mark names holds the issue at the release (`claims.unclaimed`). It is recorded as given; a named commit is read, never refused.',
+      'Name what you have (commit and target, landing, artifacts, a liveReading) and in `criteria` each criterion the landing built: an unjudged one no mark names holds the issue at release (`claims.unclaimed`). A named commit is read, never refused.',
       'The answer’s `moduleMap` says what the issue’s module holds and the call that records a term or rule there: write each the work named before you hand it on.',
     ],
     example: { target: 'base', commit: 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee' },
