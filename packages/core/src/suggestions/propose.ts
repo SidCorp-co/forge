@@ -8,6 +8,7 @@ import {
   SUGGESTION_PAYLOADS,
   type SuggestionKind,
   type SuggestionProducer,
+  type SuggestionWarning,
 } from '@forge/contracts/suggestions';
 import { and, eq, ne } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -16,6 +17,7 @@ import {
   rowIn as feedbackRowIn,
   nearestFeedbackOf,
   proposedTriageRefusal,
+  reproductionRefusal,
   secondIssueRefusal,
   unchangedTriageRefusal,
 } from '../feedback/index.js';
@@ -86,6 +88,16 @@ interface Proposal {
   supersedesId: string | null;
 }
 
+/**
+ * What a proposed feedback triage stores that its accept would refuse, said when it is written
+ * (ISS-2096 c35, FB-1808): a `reproduced` answer naming no attempt was stored without a word and
+ * refused only at the accept. It is a warning, never a refusal: a reviewer may still revise it.
+ */
+function triageWarnings(triage: { answers?: unknown }): SuggestionWarning[] {
+  const empty = reproductionRefusal(triage.answers);
+  return empty ? [{ ...empty, path: `/payload${empty.path}` }] : [];
+}
+
 /** start -> proposed inside the caller's transaction, which holds the target's lock and checked the
  *  base: a breakdown's guard, no open twin, room in the queue; the row a revision replaces is not
  *  counted, since it leaves `proposed` in the same write. */
@@ -93,7 +105,7 @@ async function proposeIn(
   tx: Tx,
   p: Proposal,
   head: number | null,
-): Promise<{ refusals: Refusal[] } | { id: string }> {
+): Promise<{ refusals: Refusal[] } | { id: string; warnings: SuggestionWarning[] }> {
   if (p.kind === 'breakdown' && p.target.type === 'requirement') {
     const guard = await breakdownGuardIn(
       tx,
@@ -129,8 +141,10 @@ async function proposeIn(
     ];
     if (wrong.length) return { refusals: wrong };
   }
+  let warnings: SuggestionWarning[] = [];
   if (p.kind === 'feedback_triage' && p.target.type === 'feedback') {
     const triage = SUGGESTION_PAYLOADS.feedback_triage.schema.parse(p.payload);
+    warnings = triageWarnings(triage);
     const incomplete = proposedTriageRefusal(triage);
     if (incomplete) return { refusals: [incomplete] };
     const item = await feedbackRowIn(tx, p.projectId, p.target.id);
@@ -199,7 +213,7 @@ async function proposeIn(
     targetKind: p.target.type,
     targetId: p.target.id,
   });
-  return { id: row.id };
+  return { id: row.id, warnings };
 }
 
 async function heldByProject(tx: Tx, projectId: string, id: string): Promise<boolean> {
@@ -244,6 +258,7 @@ export async function createSuggestion(input: {
       ? { ...parsed, dedup: await nearestFeedbackOf(projectId, target.id) }
       : parsed;
   let id = '';
+  let warnings: SuggestionWarning[] = [];
   const refusals = await inTx(async (tx) => {
     await lockTarget(tx, projectId, target);
     const head = await headOf(tx, projectId, target);
@@ -279,11 +294,11 @@ export async function createSuggestion(input: {
       head,
     );
     if ('refusals' in proposed) return proposed.refusals;
-    id = proposed.id;
+    ({ id, warnings } = proposed);
     return null;
   });
   if (refusals) return { ok: false, refusals };
-  return answer(id, { created: true });
+  return answer(id, { created: true, ...(warnings.length ? { warnings } : {}) });
 }
 
 // Decision on design suggestion-lifecycle (ISS-117): a reviewer's edit is a new suggestion
@@ -324,6 +339,7 @@ export async function reviseSuggestion(input: {
   const unchanged = unchangedRevisionRefusal(first.fingerprint, fingerprint, first.id);
   if (unchanged) return { ok: false, refusals: [unchanged] };
   let id = '';
+  let warnings: SuggestionWarning[] = [];
   const stale: { reason: string | null } = { reason: null };
   const refusals = await inTx(async (tx) => {
     await lockTarget(tx, projectId, target);
@@ -357,7 +373,7 @@ export async function reviseSuggestion(input: {
       head,
     );
     if ('refusals' in proposed) return proposed.refusals;
-    id = proposed.id;
+    ({ id, warnings } = proposed);
     if (byProducer) {
       const withdrawn = `revised by its producer as suggestion ${id}${reason ? `: ${reason}` : ''}`;
       const decidedWithdrawn = await transition(tx, SUGGESTION_MACHINE, {
@@ -391,5 +407,5 @@ export async function reviseSuggestion(input: {
   });
   if (stale.reason) await markMovedStale(first.id, stale.reason, suggestionKernelActor(actor));
   if (refusals) return { ok: false, refusals };
-  return answer(id, { created: true });
+  return answer(id, { created: true, ...(warnings.length ? { warnings } : {}) });
 }

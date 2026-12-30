@@ -34,6 +34,7 @@ export type SuggestionOutcome =
       effect?: Effect;
       created?: boolean;
       acceptRefused?: SuggestionResponse['acceptRefused'];
+      warnings?: SuggestionResponse['warnings'];
     }
   | { ok: false; refusals: Refusal[] };
 
@@ -60,7 +61,10 @@ export async function lockTarget(tx: Tx, projectId: string, t: SuggestionTarget)
   await lockXact(tx, 'suggestions', t.id);
 }
 
-export async function answer(id: string, extra: { effect?: Effect; created?: boolean } = {}) {
+export async function answer(
+  id: string,
+  extra: { effect?: Effect; created?: boolean; warnings?: SuggestionResponse['warnings'] } = {},
+) {
   const [row] = await db.select().from(suggestions).where(eq(suggestions.id, id));
   if (!row) throw new Error(`suggestions: ${id} vanished after its write`);
   return { ok: true as const, suggestion: viewOf(row), ...extra };

@@ -73,23 +73,54 @@ export function criterionTextRefusal(answers: unknown): FeedbackRefusal | null {
 /** The fewest words a reproduction answer says what was tried and what was seen in: a command and its result. */
 export const REPRODUCTION_MIN_WORDS = 3;
 
-/** An answer that says outright nothing was tried: an attempt is what the question asks for. */
+/** A clause that says outright nothing was tried: an attempt is what the question asks for. */
 const NOT_TRIED = /\b(?:did ?n[o']t|not|never|no(?:body)?)\s+(?:try|tried|attempt(?:ed)?)\b/i;
+
+/** A quoted span: a message the answer saw (`"Payment not attempted"`), never the answer's own words. */
+const QUOTED = /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|`[^`\n]*`|(?<![\p{L}\p{N}])'[^'\n]+'(?![\p{L}\p{N}])/gu;
+
+/** Where one clause of an answer ends: a sentence's end, a comma or semicolon, a new line, a "but". */
+const CLAUSE_END = /[.!?;,](?=\s|$)|\n|\s(?:but|while|though|although)\s/giu;
+
+/**
+ * What an answer names of an attempt: the words of its clauses that do not say nothing was tried, and
+ * the words of each clause that does. A quoted message counts as words seen, and is never read as the
+ * answer saying it tried nothing.
+ */
+function attemptOf(text: string): { words: number; notTried: string[] } {
+  // each quoted word stays a word, so a quote counts as what was seen, but none of it reads as a clause
+  const own = text.replace(QUOTED, (q) => ` ${q.split(/\s+/u).filter(Boolean).map(() => 'q').join(' ')} `);
+  let words = 0;
+  const notTried: string[] = [];
+  for (const clause of own.split(CLAUSE_END)) {
+    const count = clause.split(/\s+/u).filter(Boolean).length;
+    const said = NOT_TRIED.exec(clause);
+    if (said) notTried.push(said[0]);
+    else words += count;
+  }
+  return { words, notTried };
+}
 
 /**
  * A `reproduced` answer that names no attempt, refused by name (REQ-66 BC-5): a bare yes or no says
  * nothing a reader can check. It says how it was reproduced and what was seen (a recording, a command
- * and its output, the steps), or what was tried and why it could not be reproduced.
+ * and its output, the steps), or what was tried and why it could not be reproduced. A clause naming
+ * what was left unproven ("the web form was not tried") beside what was tried is an honest limit,
+ * accepted (ISS-2096 c35, FB-1808); the refusal quotes the words it matched.
  */
 export function reproductionRefusal(answers: unknown): FeedbackRefusal | null {
   const given = asObject(answers)?.reproduced;
   if (typeof given !== 'string' || given.trim() === '') return null;
   const text = given.trim();
-  if (text.split(/\s+/).length >= REPRODUCTION_MIN_WORDS && !NOT_TRIED.test(text)) return null;
+  const { words, notTried } = attemptOf(text);
+  if (words >= REPRODUCTION_MIN_WORDS) return null;
+  const matched = notTried.length
+    ? `It says ${notTried.map((w) => `"${w}"`).join(' and ')}, and names nothing that was tried beside it.`
+    : `"${text.slice(0, 80)}" names no attempt: fewer than ${REPRODUCTION_MIN_WORDS} words of its own.`;
   return refusal(
     'FEEDBACK_REPRODUCTION_EMPTY',
     '/answers/reproduced',
-    `"${text.slice(0, 80)}" names no attempt. Say how it was reproduced and what was seen (a recording, a command and its output, the steps), or what was tried and why it could not be reproduced.`,
+    `${matched} Say how it was reproduced and what was seen (a recording, a command and its output, the steps), or what was tried and why it could not be reproduced; a line naming what was left unproven may stand beside it.`,
   );
 }
 

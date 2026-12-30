@@ -63,6 +63,7 @@ function answer(c: Context, outcome: SuggestionOutcome) {
     suggestion: outcome.suggestion,
     ...(outcome.effect ? { effect: outcome.effect } : {}),
     ...(outcome.acceptRefused ? { acceptRefused: outcome.acceptRefused } : {}),
+    ...(outcome.warnings?.length ? { warnings: outcome.warnings } : {}),
   };
   return c.json(body, outcome.created ? 201 : 200);
 }

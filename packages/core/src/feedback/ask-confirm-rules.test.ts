@@ -56,3 +56,45 @@ describe('a reproduction answer names its attempt', () => {
     expect(reproductionRefusal(undefined)).toBeNull();
   });
 });
+
+// ISS-2096 c35 (FB-1808): FB-1807's triage gave the call made, the refusal seen and the code read, and
+// one honest line on what was left unproven; "not tried" anywhere in it refused the whole answer, and
+// the refusal quoted only its first 80 characters
+describe('a reproduction answer is judged by whether it names an attempt, not by a phrase in it', () => {
+  const FB1807 =
+    "Reproduced on forge-dev, 2026-12-30. (1) Asked for a box with mode ios on the live service (POST boxes): refused 409 BOX_MODE_UNAVAILABLE, 'no box serves ios yet: iOS needs a Mac or a device cloud no runner reports (the owner put iOS out of scope on 2026-11-17)'. Nothing was written. (2) Read the code on dev at 0dbe3c44: the refusal holds for every project and device. Not tried: installing SidPeak's simulator build on a Mac; this run had no Mac to use.\nCause: a left-out capability, not a fault. packages/contracts/src/boxes.ts:BOX_UNSERVED_MODES lists ios, packages/core/src/boxes/rules.ts:modeFault refuses it before any device is read, and packages/runner/crates/runner-box/src/modes.rs:ios always reports it as not served, on a Mac too.";
+
+  it("takes FB-1807's original answer, whose limit says what was not tried", () => {
+    expect(reproductionRefusal({ reproduced: FB1807 })).toBeNull();
+    expect(
+      reproductionRefusal({
+        reproduced: 'Called POST /feedback/FB-1/triage: 409 as reported. The web form was not tried.',
+      }),
+    ).toBeNull();
+    expect(
+      reproductionRefusal({
+        reproduced: 'Ran curl on the export, got 3 of 3 rows, but did not try the CSV download.',
+      }),
+    ).toBeNull();
+  });
+
+  it('takes a full attempt that quotes a product message saying "not attempted"', () => {
+    expect(
+      reproductionRefusal({
+        reproduced:
+          'Paid with the test card on staging: the order page read "Payment not attempted" and no charge was made.',
+      }),
+    ).toBeNull();
+  });
+
+  it('refuses an answer saying only "not tried", quoting the words it matched', () => {
+    for (const bare of ['not tried', 'Not tried.', 'Not reproduced, not tried yet.']) {
+      const refused = reproductionRefusal({ reproduced: bare });
+      expect(refused, bare).toMatchObject({ code: 'FEEDBACK_REPRODUCTION_EMPTY' });
+      expect(refused?.detail, bare).toMatch(/^It says "not tried"/i);
+    }
+    expect(reproductionRefusal({ reproduced: 'I did not try it on staging yet' })?.detail).toContain(
+      '"did not try"',
+    );
+  });
+});

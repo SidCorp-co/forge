@@ -599,6 +599,16 @@ export interface SuggestionResponse {
 	/** A revise whose accept in the same act was refused: the revision stands at `proposed`, and
 	 *  this names why it was not accepted, as a refusal's `error` reads. */
 	acceptRefused?: ProblemBody["error"];
+	/** What the write stored that its accept would refuse, said now rather than only at the accept:
+	 *  a feedback triage whose `reproduced` answer names no attempt (ISS-2096 c35, FB-1808). */
+	warnings?: SuggestionWarning[];
+}
+
+/** A refusal the accept would make, named when the suggestion is written; the write still stands. */
+export interface SuggestionWarning {
+	code: string;
+	path: string;
+	detail: string;
 }
 
 /** The answer to the list: the rows asked for, and how many are open on the target. */

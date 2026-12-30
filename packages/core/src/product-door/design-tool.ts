@@ -304,6 +304,7 @@ function suggestionAnswer(outcome: Awaited<ReturnType<typeof acceptSuggestion>>)
     suggestion: done.suggestion,
     ...(done.effect ? { effect: done.effect } : {}),
     ...(done.acceptRefused ? { acceptRefused: done.acceptRefused } : {}),
+    ...(done.warnings?.length ? { warnings: done.warnings } : {}),
   };
 }
 
