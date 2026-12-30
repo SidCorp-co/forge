@@ -72,6 +72,18 @@ describe('a decision inside the work is the agent’s, never parked on a person'
     expect(guide).not.toContain('puts the draft in front of whoever approves it');
   });
 
+  it('the requirement guide and the link card name both ways to file a requirement’s issue (ISS-2289 c94)', async () => {
+    const guide = await served('requirement-lifecycle');
+    expect(guide).toContain(
+      "**Filing an agreed requirement's issues** (its breakdown) takes one of two ways",
+    );
+    expect(guide).toContain('requirement: "REQ-n", acceptanceCriteria? }` (or `issues.create`)');
+    expect(guide).toContain('Several at once: a breakdown suggestion');
+    expect(guide).toContain(
+      'file each issue linked at once: issue create with `requirement: "REQ-n"`, or a breakdown suggestion, accepted',
+    );
+  });
+
   it('the feedback guide reads a stored status as an act, not a person’s decision', async () => {
     const guide = await served('feedback-triage');
     expect(guide).toContain('Each stored status is written by an act, never derived');
