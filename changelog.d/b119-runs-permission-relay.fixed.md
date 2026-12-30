@@ -1,1 +1,1 @@
-A Forge permission question for a long command is cut to what Forge takes, keeping the command's start and saying its whole length, so a person is still asked. A settled question no longer leaves the master reading as stopped.
+**A long command's permission prompt still reaches a person.** The question is cut to what Forge takes, keeping the command's start and its length; once settled, the master no longer reads as stopped.

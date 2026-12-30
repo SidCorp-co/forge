@@ -1,1 +1,1 @@
-An android Forge Box can be attached with your own adb: `forge-runner box attach` answers an adb socket for that emulator alone; a person's hold refuses its input by name, and each write shows in the act feed via adb.
+**An android Forge Box attaches your own adb.** `forge-runner box attach` answers an adb socket for that emulator alone; a person's hold refuses its input by name, and each write shows in the act feed.

@@ -1,1 +1,1 @@
-The capability check names each stored secret's read route: an acting secret's address and readers, a testing secret's profile, or none. A refused acting-secret reader is told how the permitted reader reads it and how the owner adds it.
+**The capability check names how each stored secret is read.** An acting secret shows its address and readers, a testing secret its profile; a refused reader is told how the permitted one reads it.

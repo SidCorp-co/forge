@@ -1,1 +1,1 @@
-A building run refused a closed issue is told how to undo the close for work still owed, then declare again.
+**A closed issue with work still owed names its way back.** A building run refused it is told to undo the close with the reason, then declare again.
