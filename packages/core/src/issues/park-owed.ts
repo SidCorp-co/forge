@@ -34,7 +34,7 @@ export interface ParkWaitFacts {
   /** The project's members other than its owner, by name: a name in `needs` is that person's wait (ISS-1936). */
   people?: readonly string[] | undefined;
   members?: readonly { userId: string; name: string }[] | undefined;
-  owner?: { userId: string; name: string } | undefined;
+  owner?: { userId: string; name: string; handle?: string | undefined } | undefined;
   decider?: { userId: string; name: string } | undefined;
 }
 
@@ -44,6 +44,7 @@ export interface ParkOwed {
   because: string;
   /** The account that owes it where the park named one; absent, every project writer may answer. */
   askedOfUserId?: string;
+  waitsOnName?: string;
 }
 
 const PERSON_OWES: Record<WaitingKind, string> = {
@@ -92,7 +93,7 @@ export const PARTY_LABEL: Record<WaitsOnParty, string> = {
 
 /** Roles other than the owner a park's words name as who supplies what it waits on (ISS-1865, ISS-1936). */
 const OTHER_PARTY_WORDS =
-  /\b(?:business analyst|product manager|project manager|designer|customer|client)\b/i;
+  /\b(?:business analyst|product manager|project manager|designer|customer|client|invitee|admin(?:istrator)?(?!\s+(?:page|panel|dashboard|console|api|ui|screen|site|tool|role|rights|access|account|area|portal|endpoint|route|view|menu|token|key)\b))\b/i;
 const OTHER_PARTY_ABBREVIATIONS = /\b(?:BA|PM)\b/;
 
 /**
@@ -202,6 +203,19 @@ const memberNamed = (name: string | null | undefined, f: ParkWaitFacts) => {
   return f.members?.find((m) => words.includes(m.userId.toLowerCase()));
 };
 
+const ownerNamed = (words: string | null | undefined, f: ParkWaitFacts) => {
+  const names = f.owner
+    ? [f.owner.name, f.owner.handle ?? ''].filter((n) => plain(n) !== 'owner')
+    : [];
+  return f.owner && personNamedBy(withoutNegatedOwner(words ?? ''), names) ? f.owner : undefined;
+};
+
+const unmatchedParty = (name: string): ParkOwed => ({
+  blockerKind: 'master_or_peer',
+  because: `it waits on ${name}, no project member, so no owner is asked`,
+  waitsOnName: name,
+});
+
 const askedOfMember = (f: ParkWaitFacts, asked: { userId: string; name: string }): ParkOwed => {
   // the park names its answerer: that is a person's question whatever its words say, and Needs you,
   // the waits list and the owner-wait hand-over ask only them (ISS-1863)
@@ -236,8 +250,12 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
         ? { ...askedOfMember(f, f.owner), because: `it waits on ${name}, who owes it` }
         : { blockerKind: 'human', because: `it waits on ${name}, who owes it` };
     }
-    const member = f.waitsOn.party === 'master' ? undefined : memberNamed(f.waitsOn.who, f);
+    const member =
+      f.waitsOn.party === 'master'
+        ? undefined
+        : (memberNamed(f.waitsOn.who, f) ?? ownerNamed(f.waitsOn.who, f));
     if (member) return askedOfMember(f, member);
+    if (f.waitsOn.party === 'ba' || f.waitsOn.party === 'person') return unmatchedParty(name);
     return {
       blockerKind: 'master_or_peer',
       because: `it waits on ${name}, so no owner is asked`,
@@ -255,11 +273,26 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
     ? undefined
     : memberNamed(f.needs, f);
   if (asked) return askedOfMember(f, asked);
+  const owner = ownerNamed(f.needs, f);
+  if (owner)
+    return { ...askedOfMember(f, owner), because: `it waits on ${owner.name}, who owes it` };
   const party = otherPartyNamedBy(f.needs, f.people);
   if (party) {
+    const label = f.people?.includes(party) ? party : `the ${party}`;
     return {
       blockerKind: 'master_or_peer',
-      because: `guessed from "${party}" in needs: it waits on the ${party}`,
+      because: `guessed from "${party}" in needs: it waits on ${label}`,
+      waitsOnName: label,
+    };
+  }
+  if (
+    f.owner &&
+    f.waitingKind === 'needs_resource' &&
+    NAMES_THE_OWNER.test(withoutNegatedOwner(f.needs ?? ''))
+  ) {
+    return {
+      ...askedOfMember(f, f.owner),
+      because: 'it waits on the owner, named in needs, who supplies it',
     };
   }
   if (f.waitingKind === 'needs_resource') {

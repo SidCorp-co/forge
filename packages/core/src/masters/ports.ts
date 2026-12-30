@@ -393,7 +393,9 @@ export interface MastersPorts {
   ): Promise<{ issueKey: string; questionId: string; outcome: AnswerResume | null }[]>;
   contentLanguageOf(projectId: string): Promise<string>;
   stewardAsks(projectId: string): Promise<StewardAsk[]>;
-  questionsOwed(projectId: string): Promise<{ id: string; on: string | null }[]>;
+  questionsOwed(
+    projectId: string,
+  ): Promise<{ id: string; on: string | null; waitsOn?: string | null }[]>;
   /** Open questions a person owes, with their facts (ISS-2228); absent on a port that reads none. */
   personQuestionsOwed?(projectId: string): Promise<PersonQuestionOwed[]>;
   landedWorkOwed(projectId: string): Promise<

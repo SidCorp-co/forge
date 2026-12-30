@@ -34,14 +34,15 @@ export async function projectMembersOf(
 export async function projectOwnerOf(
   projectId: string,
   exec: DrizzleTx | typeof db = db,
-): Promise<{ userId: string; name: string } | null> {
+): Promise<{ userId: string; name: string; handle: string } | null> {
   const [row] = await exec
     .select({ userId: users.id, name: users.displayName, email: users.email })
     .from(projects)
     .innerJoin(users, eq(users.id, projects.createdBy))
     .where(eq(projects.id, projectId))
     .limit(1);
-  return row ? { userId: row.userId, name: row.name?.trim() || row.email } : null;
+  const handle = row?.email.split('@')[0] ?? '';
+  return row ? { userId: row.userId, name: row.name?.trim() || row.email, handle } : null;
 }
 
 export async function projectPeopleOf(

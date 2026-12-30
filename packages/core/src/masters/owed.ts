@@ -120,7 +120,7 @@ export interface Owed {
   /** What the steward asked the master to act on, each standing until its item's standing moves. */
   stewardAsks: StewardAsk[];
   /** Open questions owed to the master or a peer agent, oldest first (REQ-79 BC-14). */
-  questions: { id: string; on: string | null }[];
+  questions: { id: string; on: string | null; waitsOn?: string | null }[];
   /** `in_progress` issues the wedge pass left because their work landed, owed their move to `awaiting_release` (ISS-564). */
   landedWork: {
     issueId: string;
@@ -187,9 +187,22 @@ export interface Owed {
 const method = (slug: GuideSlug) => `\`${guideCall(slug)}\``;
 
 /** REQ-79 BC-14: a decision outside strict is the master's, and no person's Needs you lists it. */
-function questionsLine(questions: Owed['questions']): string {
+function questionsLine(all: Owed['questions']): string {
+  const questions = all.filter((q) => !q.waitsOn);
+  return masterQuestionsLine(questions) + relayedQuestionsLine(all.filter((q) => q.waitsOn));
+}
+
+const onItem = (q: Owed['questions'][number]) => (q.on ? `${q.id} on ${q.on}` : q.id);
+
+function relayedQuestionsLine(questions: Owed['questions']): string {
   if (questions.length === 0) return '';
-  const named = questions.map((q) => (q.on ? `${q.id} on ${q.on}` : q.id));
+  const named = questions.map((q) => `${onItem(q)} waits on ${q.waitsOn}`);
+  return ` ${questions.length} question${agrees(questions.length, ' waits', 's wait')} on a person who is no member of the project, not on you (${named.join('; ')}): it is theirs to answer, never yours to decide. Put it to them where they read, then answer it with their words as \`text\` and say on the issue who said them and where, or keep it open with \`stillWaits\`. Where they are a member under another name, name them on the park (\`forge-runner api issues/<id>/transition -X POST\` at \`needs_info\` with \`askedOf\`, or \`waitsOn\` and \`who\`), which puts it in their Needs you.`;
+}
+
+function masterQuestionsLine(questions: Owed['questions']): string {
+  if (questions.length === 0) return '';
+  const named = questions.map(onItem);
   return ` ${questions.length} question${agrees(questions.length, ' is', 's are')} owed by you or a peer agent, not a person (${named.join('; ')}): read each (\`forge-runner api questions/<id>\`), then decide it and answer at \`forge-runner api questions/<id>/answer -X POST\` with the round it is on and one of its options or a text (\`{"round":<n>,"optionId":"<id>"}\`, or \`"text"\` where the round asks for text, or both where the option chosen \`takesText\`); \`note\` travels only on a channel gate's or a steward decision's question and is refused \`QUESTION_NOTE_NOT_TAKEN\` on any other, so record your reason there as a decision on the issue it stands on (\`forge-runner api issues/<id>/events -X POST\` with \`{"kind":"decision","contract":1,"fields":[{"key":"decision","value":"…"},{"key":"why","value":"…"}]}\`); or void it with its \`reason\` (\`forge-runner api questions/<id>/void -X POST\`); an answer returns a parked issue to the status it left unless it sends \`stillWaits\` \`{"reason","waitsOn"}\` beside it; ${method('pipeline-and-issue-lifecycle')} (Who answers, on its page \`guides/pipeline-and-issue-lifecycle-needs-info.md\`) is how.`;
 }
 

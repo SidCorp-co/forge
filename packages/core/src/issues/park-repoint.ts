@@ -11,7 +11,7 @@ import {
   AUTONOMOUS_QUESTION_STATUS,
   type IssueTransitionRefusalCode,
 } from '@forge/contracts/issue-machine';
-import type { QuestionAboutRequest } from '@forge/contracts/questions';
+import type { QuestionAboutRequest, WaitsOnParty } from '@forge/contracts/questions';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import type { IssueStatus, WaitingKind } from '../db/schema.js';
@@ -27,6 +27,7 @@ import {
   mintParkQuestion,
   needsNotApplicable,
   type ParkQuestion,
+  readdressPark,
 } from './park-question.js';
 import { openParkWaitsOn, postIssueNotice, withdrawParkQuestions } from './ports.js';
 import { recordRepoint } from './record-events/kernel-records.js';
@@ -40,6 +41,9 @@ interface RepointOptions {
   awaitsDesign?: readonly AwaitedDesignRef[] | undefined;
   awaitsMerge?: { issueId: string } | undefined;
   about?: QuestionAboutRequest | undefined;
+  askedOf?: string | undefined;
+  waitsOn?: WaitsOnParty | undefined;
+  who?: string | undefined;
 }
 
 /** The first line of a re-point's notice, which `transition-reason.ts:announcesAMove` reads as no reply. */
@@ -52,7 +56,9 @@ export function repointsPark(status: IssueStatus, options: RepointOptions): bool
     status === AUTONOMOUS_QUESTION_STATUS &&
     (Boolean(options.awaitsDesign?.length) ||
       options.awaitsMerge !== undefined ||
-      options.waitingKind !== undefined)
+      options.waitingKind !== undefined ||
+      options.waitsOn !== undefined ||
+      options.askedOf !== undefined)
   );
 }
 
@@ -178,13 +184,16 @@ export async function repointPark(input: {
           ? { merge: w.awaitsMerge }
           : { other: w.questionId },
     );
+    if (!rekinded && wanted.length === 0 && (options.waitsOn || options.askedOf)) {
+      return readdress(tx, input, kind, base);
+    }
     const heldKeys = new Set(held.map(keyOf));
     const wantedKeys = new Set(wanted.map(keyOf));
     const now = await describe(tx, issue.projectId, wanted);
     if (!rekinded && wanted.length === 0) {
       throw refused(
         'NO_OP',
-        `the park is already a \`${heldKind ?? 'none'}\` park and this call names no other wait, so it changes nothing — send another \`waitingKind\` to change what kind of wait it is, or \`awaitsDesign\` or \`awaitsMerge\` to change what it waits on`,
+        `the park is already a \`${heldKind ?? 'none'}\` park and this call names no other wait, so it changes nothing — send another \`waitingKind\` to change what kind of wait it is, \`awaitsDesign\` or \`awaitsMerge\` to change what it waits on, or \`askedOf\` (or \`waitsOn\` and \`who\`) to change whom it waits on`,
         { ...base, status, waitingKind: heldKind },
       );
     }
@@ -263,4 +272,57 @@ export async function repointPark(input: {
       ...(parkQuestion ? { parkQuestion } : {}),
     };
   });
+}
+
+async function readdress(
+  tx: DrizzleTx,
+  input: Parameters<typeof repointPark>[0],
+  kind: WaitingKind | null,
+  base: { from: IssueStatus; to: IssueStatus },
+) {
+  const { issue, actor, options } = input;
+  const status = AUTONOMOUS_QUESTION_STATUS;
+  const reason = options.transitionReason?.trim() ?? '';
+  if (!reason) {
+    throw refused(
+      'TRANSITION_REASON_REQUIRED',
+      'naming whom a park waits on carries why, as `reason`: the thread reads it',
+      base,
+    );
+  }
+  const moved = await readdressPark(
+    { issue, toStatus: status, actor, options: { ...options, waitingKind: kind ?? undefined } },
+    tx,
+  );
+  if (moved === null) {
+    throw refused(
+      'NO_OP',
+      'the park already waits on exactly whom this call names, so it changes nothing',
+      { ...base, status },
+    );
+  }
+  if (moved === 'no_question') {
+    throw refused(
+      'NEEDS_NOT_APPLICABLE',
+      'this park asks no open question of its own; name whom a kept park waits on in `stillWaits.waitsOn`',
+      base,
+    );
+  }
+  const by = actor.type === 'user' ? actor.id : actor.ownerId;
+  const said = `This park's question is put to whom this call names: ${moved.question.because}. Its kind, its status and its question stay.`;
+  await postIssueNotice(
+    { issueId: issue.id, authorId: by, body: [REPOINT_HEADING, '', said, '', reason].join('\n') },
+    tx,
+  );
+  return {
+    id: issue.id,
+    status,
+    reopenCount: issue.reopenCount,
+    updatedAt: new Date(),
+    terminal: false,
+    unblockedDependents: [] as [],
+    step: input.step,
+    repointed: { withdrawn: [] as string[], asked: [moved.question.id] },
+    parkQuestion: moved.question,
+  };
 }

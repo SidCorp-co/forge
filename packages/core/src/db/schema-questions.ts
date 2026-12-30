@@ -203,6 +203,7 @@ export const agentQuestions = pgTable(
      */
     askedOfUserId: uuid('asked_of_user_id').references(() => users.id, { onDelete: 'set null' }),
     askedAsProduct: boolean('asked_as_product').notNull().default(false),
+    waitsOnName: text('waits_on_name'),
     addressedToUserId: uuid('addressed_to_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -294,6 +295,10 @@ export const agentQuestions = pgTable(
       .on(sql`(${t.about} ->> 'requirementId')`)
       .where(sql`${t.about} ->> 'kind' = 'requirement'`),
     // a merge mark answers its park with the mark; a business question is a person's to answer
+    check(
+      'agent_questions_waits_on_name_chk',
+      sql`${t.waitsOnName} IS NULL OR (${t.blockerKind} = 'master_or_peer' AND ${t.askedOfUserId} IS NULL)`,
+    ),
     check(
       'agent_questions_about_not_merge_wait_chk',
       sql`${t.about} is null or ${t.awaitsMergeIssueId} is null`,

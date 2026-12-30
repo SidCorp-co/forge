@@ -84,6 +84,21 @@ describe('questionsLine: the questions the master or a peer agent owes', () => {
     );
   });
 
+  it('lists a question waiting on a named non-member as theirs, never the master’s to decide', () => {
+    const line = owedLine({
+      ...none,
+      questions: [
+        { id: 'q1', on: 'ISS-4' },
+        { id: 'q3', on: 'ISS-62', waitsOn: 'thanhnh' },
+      ],
+    });
+    expect(line).toContain('1 question is owed by you or a peer agent, not a person (q1 on ISS-4)');
+    expect(line).toContain(
+      '1 question waits on a person who is no member of the project, not on you (q3 on ISS-62 waits on thanhnh): it is theirs to answer, never yours to decide',
+    );
+    expect(line).toContain('`askedOf`');
+  });
+
   it('counts as owed work, so a pass is nudged for it and its digest moves', () => {
     expect(owedLine(none)).not.toContain('owed by you or a peer agent');
     expect(dispatched(owed).owed).toBe(2);

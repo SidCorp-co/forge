@@ -9,6 +9,8 @@ export interface AgentOwedQuestion {
   readonly issueId: string | null;
   /** When it was asked: the wait a decision on its issue holds only if recorded after it. */
   readonly since: Date;
+  /** The person it waits on that no member matches (ISS-2282 c36): theirs to answer, the master relays it. */
+  readonly waitsOn: string | null;
 }
 
 /**
@@ -18,7 +20,7 @@ export interface AgentOwedQuestion {
  */
 export async function questionsOwedToAgents(projectId: string): Promise<AgentOwedQuestion[]> {
   const rows = (await db.execute(sql`
-    SELECT q.id, q.issue_id, q.created_at, i.iss_seq, p.issue_prefix
+    SELECT q.id, q.issue_id, q.created_at, q.waits_on_name, i.iss_seq, p.issue_prefix
       FROM agent_questions q
       JOIN projects p ON p.id = q.project_id
       LEFT JOIN issues i ON i.id = q.issue_id
@@ -33,5 +35,6 @@ export async function questionsOwedToAgents(projectId: string): Promise<AgentOwe
         : `${(r.issue_prefix as string | null) ?? 'ISS'}-${Number(r.iss_seq)}`,
     issueId: r.issue_id == null ? null : String(r.issue_id),
     since: new Date(r.created_at as string | Date),
+    waitsOn: r.waits_on_name == null ? null : String(r.waits_on_name),
   }));
 }

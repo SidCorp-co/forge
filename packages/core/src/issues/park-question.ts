@@ -21,8 +21,10 @@ import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './p
 import {
   askParkQuestion,
   deliverParkQuestion,
+  openParkWaitsOn,
   pendingDesignOfPark,
   personOwesAnAnswer,
+  readdressParkQuestions,
   readProjectDocument,
 } from './ports.js';
 import { projectMembersOf, projectOwnerOf } from './project-people.js';
@@ -43,6 +45,7 @@ export type ParkQuestion = {
   text: string;
   owedBy: ParkBlockerKind;
   because: string;
+  waitsOn?: string;
   deliverTo?: string;
   delivery?: ParkDelivery;
 };
@@ -129,11 +132,15 @@ export async function mintParkQuestion(
       ...(linked ? { linkedUnderIssue: true } : {}),
       ...(awaited.awaitsDesign ? {} : { blockerKind: owed.blockerKind }),
       ...(owed.askedOfUserId && !awaited.awaitsDesign ? { askedOfUserId: owed.askedOfUserId } : {}),
+      ...(owed.waitsOnName && !awaited.awaitsDesign && !awaited.awaitsMerge
+        ? { waitsOnName: owed.waitsOnName }
+        : {}),
     });
   const first = (q: { id: string; steps: Array<{ prompt: string }> }): ParkQuestion => ({
     id: q.id,
     text: q.steps[0]?.prompt ?? prompt,
     ...(designs.length > 0 ? DESIGN_OWED : { owedBy: owed.blockerKind, because: owed.because }),
+    ...(designs.length === 0 && !awaitsMerge && owed.waitsOnName ? { waitsOn: owed.waitsOnName } : {}),
     ...(designs.length === 0 && !awaitsMerge && owed.askedOfUserId && owed.askedOfUserId === decider
       ? { deliverTo: decider }
       : {}),
@@ -171,6 +178,48 @@ export async function putParkToDecider(
       },
     };
   }
+}
+
+export async function readdressPark(
+  input: MintParkQuestionInput,
+  tx: DrizzleTx,
+): Promise<{ question: ParkQuestion } | 'no_question' | null> {
+  const open = (await openParkWaitsOn(tx, input.issue.id)).filter(
+    (w) => !w.awaitsDesign && !w.awaitsMerge,
+  );
+  if (open.length === 0) {
+    return 'no_question';
+  }
+  const owed = await parkOwedOf(input, tx, undefined);
+  const to = {
+    blockerKind: owed.blockerKind,
+    askedOfUserId: owed.askedOfUserId ?? null,
+    waitsOnName: owed.waitsOnName ?? null,
+  };
+  const same = open.every(
+    (w) =>
+      w.blockerKind === to.blockerKind &&
+      w.askedOfUserId === to.askedOfUserId &&
+      w.waitsOnName === to.waitsOnName,
+  );
+  if (same) return null;
+  const moved = await readdressParkQuestions(tx, {
+    issueId: input.issue.id,
+    questionIds: open.map((w) => w.questionId),
+    ...to,
+  });
+  const decider = (await readProjectDocument(input.issue.projectId))?.document.productDecider
+    ?.userId;
+  return {
+    question: {
+      id: moved[0] ?? open[0]?.questionId ?? '',
+      text: input.options.transitionReason?.trim() ?? '',
+      owedBy: owed.blockerKind,
+      because: owed.because,
+      ...(owed.waitsOnName ? { waitsOn: owed.waitsOnName } : {}),
+      ...(owed.askedOfUserId && owed.askedOfUserId === decider ? { deliverTo: decider } : {}),
+    },
+  };
 }
 
 /** Who owes the question this park mints, by what it waits on (`park-owed.ts:parkOwedBy`, ISS-1127). */

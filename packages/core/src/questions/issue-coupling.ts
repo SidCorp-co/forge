@@ -9,7 +9,7 @@ import { ISSUE_STATUS_LABELS } from '@forge/contracts/issue-vocabulary';
 import { QUESTION_MACHINE } from '@forge/contracts/question-machine';
 import { and, eq, inArray, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm';
 import type { IssueStatus } from '../db/schema.js';
-import { agentQuestions } from '../db/schema-questions.js';
+import { agentQuestions, type QuestionBlockerKind } from '../db/schema-questions.js';
 import { type IssueDependencyExecutor, parkSinceSql } from '../issues/index.js';
 import { type KernelActor, transition } from '../lifecycle/index.js';
 
@@ -196,6 +196,9 @@ export interface ParkWait {
   questionId: string;
   awaitsDesign: { workflowId: string; revision: number } | null;
   awaitsMerge: { issueId: string } | null;
+  blockerKind: QuestionBlockerKind;
+  askedOfUserId: string | null;
+  waitsOnName: string | null;
 }
 
 /** What the park the issue stands at waits on: each open question it asked (`parkQuestionsOf`). */
@@ -206,6 +209,9 @@ export async function openParkWaitsOn(tx: Executor, issueId: string): Promise<Pa
       workflowId: agentQuestions.awaitsWorkflowId,
       revision: agentQuestions.awaitsRevision,
       mergeIssueId: agentQuestions.awaitsMergeIssueId,
+      blockerKind: agentQuestions.blockerKind,
+      askedOfUserId: agentQuestions.askedOfUserId,
+      waitsOnName: agentQuestions.waitsOnName,
     })
     .from(agentQuestions)
     .where(parkQuestionsOf(issueId))
@@ -217,7 +223,34 @@ export async function openParkWaitsOn(tx: Executor, issueId: string): Promise<Pa
         ? { workflowId: r.workflowId, revision: r.revision }
         : null,
     awaitsMerge: r.mergeIssueId !== null ? { issueId: r.mergeIssueId } : null,
+    blockerKind: r.blockerKind,
+    askedOfUserId: r.askedOfUserId,
+    waitsOnName: r.waitsOnName,
   }));
+}
+
+export async function readdressParkQuestions(
+  tx: Executor,
+  args: {
+    issueId: string;
+    questionIds: readonly string[];
+    blockerKind: QuestionBlockerKind;
+    askedOfUserId: string | null;
+    waitsOnName: string | null;
+  },
+): Promise<string[]> {
+  if (args.questionIds.length === 0) return [];
+  const moved = await tx
+    .update(agentQuestions)
+    .set({
+      blockerKind: args.blockerKind,
+      askedOfUserId: args.askedOfUserId,
+      waitsOnName: args.waitsOnName,
+      updatedAt: new Date(),
+    })
+    .where(and(parkQuestionsOf(args.issueId), inArray(agentQuestions.id, [...args.questionIds])))
+    .returning({ id: agentQuestions.id });
+  return moved.map((r) => r.id);
 }
 
 /**
