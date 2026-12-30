@@ -18,9 +18,14 @@ export const RELEASE_REST_CARDS = {
         do: 'send the commit it shipped, your `run` and one verdict per issue criterion you sampled, once',
         watch: 'a commit that is not the release’s own, or a second call, is refused by name',
       },
+      {
+        when: 'an issue must stay open for a person’s check',
+        do: 'ask an open question on it (POST /api/questions) before the release finishes',
+        watch: 'a decision holds nothing',
+      },
     ],
     practice: [
-      'Each verdict is the ordinary verdict door’s: a fail reopens its issue.',
+      'It comes after the ship: the release has already closed its issues, so a skip finds its issue closed and holds nothing, and a fail reopens it.',
       'One judging run is declared over every issue of the roster; an issue outside its declaration refuses the whole call.',
       'Nothing waits for dev to stop moving: the judgement is on this release’s build, never a later one.',
     ],
@@ -69,10 +74,15 @@ export const RELEASE_REST_CARDS = {
         when: 'a release run was aborted back to the gate but the release did land',
         do: 'record it here, so its issues close on your record rather than by hand',
       },
+      {
+        when: 'a criterion was seen failing on production',
+        do: 'post it as a fail first (POST /api/issues/:id/verdicts), then record: the release is still recorded, and that issue stays at awaiting_release, named among those not closed',
+      },
     ],
     practice: [
       'The version is the one the tag and the running app report; no commit is matched for you.',
       'Any verdict standing on its issues is weighed: a non-commit identity is refused.',
+      'It closes every issue it names, one with a criterion nobody judged included (named under notJudged); a decision or the release account holds nothing.',
     ],
     example: {
       issueIds: [ISSUE],

@@ -1030,9 +1030,9 @@
     "by": "ISS-1597"
   },
   "POST /api/projects/:projectId/release-records": {
-    "hash": "12ef9cb5d86f11e1",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "5ba5cbdf35f01537",
+    "on": "2026-12-30",
+    "by": "ISS-2093"
   },
   "POST /api/projects/:projectId/release-tags": {
     "hash": "f521ffeede21eca8",
@@ -1055,9 +1055,9 @@
     "by": "ISS-2204"
   },
   "POST /api/projects/:projectId/releases/:version/roster-judgement": {
-    "hash": "eba22a0d2a36eb44",
-    "on": "2026-12-27",
-    "by": "ISS-2329"
+    "hash": "bdbed1da0b3038c2",
+    "on": "2026-12-30",
+    "by": "ISS-2093"
   },
   "POST /api/projects/:projectId/releases/:version/standing": {
     "hash": "2b38a8857bce5266",
