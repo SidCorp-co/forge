@@ -1,5 +1,6 @@
 /**
  * ISS-841 c4: the deploy waits for the declared check to finish, on a faked clock.
+ * ISS-2279 c51 (FB-1481): a cut answers inside its own bound while the check still runs.
  *
  * @direct-test-of packages/core/src/release-batch/declared-gate.ts
  * @direct-test-of packages/core/src/release-batch/gate-check-sentence.ts
@@ -261,7 +262,30 @@ describe('the release deploy waits for the declared gate check to finish', () =>
     const cut = await fx.claim([id]);
 
     expect(cut.runId).toBeTruthy();
-    expect(clock.sleeps).toEqual([15_000, 15_000]);
+    expect(clock.sleeps).toEqual([15_000, 10_000]);
     expect(await openDebts()).toHaveLength(0);
+  });
+
+  it('a cut asked twice while the check still runs answers each inside 30 seconds and opens no run', async () => {
+    const id = await heldRow('pass');
+    gateHost.checks = [running()];
+    const clock = fakeGateClock();
+    const { createReleaseBatch } = await import('../../src/release-batch/create.js');
+    const cut = () =>
+      createReleaseBatch({ projectId, issueIds: [id], userId: ownerId }).then(
+        () => null,
+        (e: unknown) => (e instanceof RefusalError ? e : null),
+      );
+
+    for (const asked of [await cut(), await cut()]) {
+      expect(asked?.refusals[0]?.code).toBe('RELEASE_GATE_CHECK_PENDING');
+      expect(asked?.refusals[0]?.detail).toContain('is still running on commit');
+      expect(asked?.refusals[0]?.detail).toContain('ask again once it passes');
+    }
+    expect(clock.sleeps.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(2 * 30_000);
+    expect(clock.sleeps.slice(0, 2).reduce((a, b) => a + b, 0)).toBeLessThan(30_000);
+    const opened = await rows(sql`
+      SELECT id FROM pipeline_runs WHERE project_id = ${projectId} AND release_version IS NOT NULL`);
+    expect(opened).toEqual([]);
   });
 });

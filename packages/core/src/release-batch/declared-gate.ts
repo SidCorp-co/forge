@@ -130,9 +130,12 @@ export function declaredGateReading(args: {
 interface GateDeps {
   host?: () => Promise<SourceHost>;
   now?: () => Date;
+  maxWaitSeconds?: number;
 }
 
 export const GATE_POLL_SECONDS = 15;
+
+export const CUT_ANSWER_SECONDS = 25;
 
 export const gateClock = {
   now: (): Date => new Date(),
@@ -211,8 +214,9 @@ export async function readDeclaredGateWaiting(
   let reading = await read(at);
   if (reading.state !== 'pending') return reading;
   const gate = (await readProjectDocument(projectId))?.document.validation.gate;
-  const limit =
+  const declared =
     gate && gate.type !== 'none' ? (gate.timeoutSeconds ?? GATE_WAIT_DEFAULT_SECONDS) : 0;
+  const limit = Math.min(declared, deps.maxWaitSeconds ?? declared);
   if (limit === 0) return reading;
   const pinned: GateAt | null =
     at !== null && 'branch' in at ? { branch: at.branch, commit: reading.commit } : at;

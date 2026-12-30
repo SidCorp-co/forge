@@ -124,7 +124,7 @@ const REMEDY: Record<ReleaseBlockerCode, string> = {
   RELEASE_GATE_CHECK_RED:
     'Fix the check so it passes on a new commit; the release is cut again once it does.',
   RELEASE_GATE_CHECK_PENDING:
-    'The release waits for it and is cut on the next attempt once it passes.',
+    'Nothing went on from here: ask again once it passes, and an automatic release reads it again on its next sweep.',
   RELEASE_GATE_CHECK_SILENT:
     'Get the check to run on that commit, or have a project admin declare `validation.gate` as `{ "type": "none" }` if the project has no such check.',
   RELEASE_GATE_CHECK_UNREAD:
