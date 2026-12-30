@@ -160,6 +160,14 @@ function secretDoor(projectId: string, ref: string, route: SecretRoute | undefin
   return `no read route: a project owner declares it in the project document's \`actingSecrets\` or names it in a testing profile (GET, then PUT /api/projects/${projectId}/config)`;
 }
 
+/** The test accounts held but unusable for want of a `signInOrigin`, said where accounts are asked. */
+function originWanted(holdings: Holdings, kinds: readonly CapabilityKind[]): string {
+  const wanting = holdings.accounts.filter((a) => a.needsOrigin);
+  if (wanting.length === 0 || !(kinds.includes('account') || kinds.includes('other'))) return '';
+  const names = wanting.map((a) => `${a.profile}/${a.actor}`).join(', ');
+  return ` Test account ${names} is stored but not usable: its last sign-in was refused, and its secret names no \`signInOrigin\` the app may need. Set it with PATCH …/variables/secrets/<scope>/<name> {"set":{"signInOrigin":"<web origin>"}}.`;
+}
+
 /** What Forge holds of each kind, with the door that serves it for the agent that asked. */
 export function heldOf(
   holdings: Holdings,
@@ -179,6 +187,8 @@ export function heldOf(
     });
   }
   for (const a of holdings.accounts) {
+    // an account whose sign-in wants an Origin its secret lacks is no held account (ISS-2221 c2)
+    if (a.needsOrigin) continue;
     held.push({
       kind: 'account',
       name: `${a.profile}/${a.actor}`,
@@ -412,8 +422,9 @@ export function answerOf(
         : held.length === 0
           ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
+  const said2 = `${said}${originWanted(holdings, kinds)}`;
   const say =
-    kinds.includes('key') && VALUE_READ.test(want) ? `${said}${valueReaderLine(projectId)}` : said;
+    kinds.includes('key') && VALUE_READ.test(want) ? `${said2}${valueReaderLine(projectId)}` : said2;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
   const notHeld = unnamed.length > 0 && variablesHeld.length === 0;

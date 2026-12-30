@@ -376,3 +376,33 @@ describe('a stored secret names how it is read (ISS-2219 c1, c2, c5)', () => {
     expect(loose.door).not.toContain('testing-profiles/');
   });
 });
+
+describe('a test account whose sign-in wants an Origin it does not hold (ISS-2221 c2, ISS-2284 c27)', () => {
+  const wanting: Holdings = {
+    ...HELD,
+    accounts: [
+      { profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] },
+      {
+        profile: 'live',
+        actor: 'admin',
+        role: 'project-admin',
+        environments: ['live'],
+        needsOrigin: true,
+      },
+    ],
+  };
+
+  it('is not listed as held, and the answer says what it lacks and how it is set', () => {
+    const a = answerOf(PROJECT, 'a test account to sign in on live', wanting, 'master');
+    const names = a.held.map((h) => h.name);
+    expect(names).toContain('live/tester');
+    expect(names).not.toContain('live/admin');
+    expect(a.say).toContain('Test account live/admin is stored but not usable');
+    expect(a.say).toContain('`signInOrigin`');
+  });
+
+  it('says nothing of it to a want for something else', () => {
+    const a = answerOf(PROJECT, 'an API key for Sentry', wanting, 'master');
+    expect(a.say).not.toContain('live/admin');
+  });
+});

@@ -15,6 +15,7 @@ import {
   listTestingProfiles,
   listVariables,
   readProjectDocument,
+  signInStandings,
 } from '../project-config/index.js';
 import { capabilityPorts } from './ports.js';
 
@@ -25,6 +26,11 @@ export interface HeldAccount {
   role: string;
   /** The environments whose `testing` names that profile. */
   environments: string[];
+  /**
+   * Its last sign-in check was refused for want of an Origin the secret does not name
+   * (`signInOrigin`, ISS-2221): held, but no sign-in passes until the origin is set.
+   */
+  needsOrigin?: true;
 }
 
 export interface HeldEnvironment {
@@ -88,6 +94,15 @@ export const NO_HOLDINGS: Holdings = {
   storeTracks: [],
 };
 
+/** Whether an actor's last sign-in check was refused with the hint that the secret names no Origin. */
+function wantsOrigin(
+  standing: { usable: boolean | null; checks: readonly { says?: string | null }[] } | undefined,
+): boolean {
+  return (
+    standing?.usable === false && standing.checks.some((c) => (c.says ?? '').includes('signInOrigin'))
+  );
+}
+
 export async function readHoldings(projectId: string): Promise<Holdings> {
   const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks, acting] =
     await Promise.all([
@@ -101,6 +116,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
       actingDeclarations(projectId),
     ]);
   const environments = document ? environmentsOf(document.document) : [];
+  const standings = await signInStandings(projectId, profiles);
   const valued = new Set(stored.map((s) => s.ref));
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
     Object.entries(p.document.actors)
@@ -112,6 +128,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
         environments: environments
           .filter((e) => e.declaration.testing === p.profileId)
           .map((e) => e.name),
+        ...(wantsOrigin(standings.get(p.profileId)?.actors[actor]) && { needsOrigin: true as const }),
       })),
   );
   const named = new Set<string>(
