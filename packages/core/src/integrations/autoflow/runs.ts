@@ -46,7 +46,7 @@ const stepText = (s: StepRow) =>
     s.output == null ? '' : JSON.stringify(s.output),
   ]
     .filter((part) => typeof part === 'string' && part.length > 0)
-    .join(' ');
+    .join('\n');
 
 async function workflowCodes(args: StorefrontTargetArgs): Promise<WorkflowRunLogRead<string[]>> {
   const read = await autoflowLiveRead(args, args.config as AutoflowConfig, CODES_QUERY);

@@ -194,8 +194,8 @@ describe('each outcome over the run log, by a planted run', () => {
     expect(row.evidence).toEqual([expect.objectContaining({ run: '501', step: 3 })]);
     expect(await saidOn(issue.id)).toContain('run 501 step 3');
     expect(await statusOf(issue.id)).toBe('closed');
-    expect(stub.asked[0]).toMatchObject({ workflow: 'order_sync', config: { shop: 'mowment' } });
-    expect(stub.asked[0]?.since.toISOString()).toBe(new Date(row.since).toISOString());
+    const asked = stub.asked.find((a) => a.since.getTime() === new Date(row.since).getTime());
+    expect(asked).toMatchObject({ workflow: 'order_sync', config: { shop: 'mowment' } });
   });
 
   it('c49: a bad step reopens the issue citing its run and step, over an expected one', async () => {
@@ -265,7 +265,7 @@ describe('each outcome over the run log, by a planted run', () => {
             seq: 4,
             node: 'notify',
             status: 'failed',
-            text: `Authorization: Bearer ${secret} to khach.hang@example.com phone 0912 345 678 status code 503`,
+            text: `Authorization: Bearer ${secret}\npush to khach.hang@example.com phone 0912 345 678 token=${secret} status code 503`,
           },
         ]),
       ],

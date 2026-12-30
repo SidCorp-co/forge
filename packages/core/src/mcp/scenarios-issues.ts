@@ -19,6 +19,15 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/store a watch instead of holding the close/i, /reopens the issue itself/i],
   },
   {
+    name: 'a SidCorp Auto workflow’s runs watched with no log pasted: ISS-2283',
+    card: 'POST /api/issues/:id/watches',
+    source: 'ISS-2295 c1-c7, now ISS-2283: no watch source read a SidCorp Auto workflow’s run log',
+    situation: 'A criterion is seen only in the steps a SidCorp Auto workflow logs when it runs',
+    bad: 'a person pasted the run log into the issue to judge it',
+    good: 'store a workflow_runs watch naming the workflow code, with its patterns and deadline',
+    teaches: [/source `workflow_runs`/i, /scope\.workflow/i],
+  },
+  {
     name: 'a watch tripped on prose naming a tool: ISS-1536',
     card: 'DELETE /api/issues/:id/watches/:watchId',
     source: 'ISS-1638 follow-up: ISS-1536 reopened itself on 2026-12-06 14:05Z and stayed tripped',
