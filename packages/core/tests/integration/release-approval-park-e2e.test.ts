@@ -235,9 +235,7 @@ describe('a release run parked on its approval', () => {
   });
 });
 
-// ISS-2249 c3, sid-sso (run 374ed7f5, job 58990bb3 died 21:23Z 12-24; the approval answered 200 at
-// 01:07Z and the run read failed): a decision on a run that has ended is refused, naming the dead job.
-describe('an approval decided on a release run that already ended', () => {
+describe('an approval decided on a release run that already ended (ISS-2249 c3, sid-sso run 374ed7f5)', () => {
   it('is refused naming how the run ended and its dead release job, and stays undecided', async () => {
     const { runId } = await parkedOnApproval();
     await paneConcluded(runId);

@@ -171,7 +171,6 @@ export interface Owed {
   ruleFindings?: RuleFindingOwed[];
   productDebt?: ProductDebtOwed[];
   stoppedDeploys?: StoppedDeployOwed[];
-  /** Release runs ended unshipped with no person's abort since the last pass (ISS-2249 c2). */
   releaseRunsEnded?: ReleaseRunEndedOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */

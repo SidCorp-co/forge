@@ -326,7 +326,6 @@ export function summaryOf(p: Part, s: Shared): ReleaseSummary {
     current: s.current === p.version,
     landedOn: p.landedOn,
     shippedFailing: p.shippedFailing,
-    // FB-1421: only a release that went out to production is deployed, never a draft or an abort
     deployed: s.deployable !== false && p.state === 'shipped',
     stateLabel: releasedNotDeployedLabel(p.state, s.deployable),
     ...turn,

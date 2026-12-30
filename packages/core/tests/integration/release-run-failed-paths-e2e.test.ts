@@ -211,7 +211,6 @@ describe("the project's master is told a release run the system ended, once (ISS
     for (const said of [runId, '0.7.5', 'release_cancelled_without_abort', 'at step deploy']) {
       expect(line).toContain(said);
     }
-    // a pass that began after the end has been handed it: the next one is not
     expect(await releaseRunsEndedSince(projectId, new Date(Date.now() + 1000))).toEqual([]);
   });
 

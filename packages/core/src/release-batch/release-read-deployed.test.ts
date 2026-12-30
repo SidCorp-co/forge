@@ -93,8 +93,7 @@ describe('a release of a project with no production environment (ISS-2188)', () 
     expect(releasedNotDeployedLabel('draft', false)).toBeNull();
   });
 
-  // FB-1421: a draft beside a shipped release on a project that declares production
-  it('reads deployed only once shipped there: a draft, an abort, a failure or a landing is not', () => {
+  it('reads deployed only once shipped to declared production (FB-1421): a draft, an abort, a failure or a landing is not', () => {
     expect(summaryOf(part('shipped'), shared(true)).deployed).toBe(true);
     for (const state of ['draft', 'aborted', 'failed', 'landed', 'in_progress'] as const) {
       expect(summaryOf(part(state), shared(true)).deployed, state).toBe(false);

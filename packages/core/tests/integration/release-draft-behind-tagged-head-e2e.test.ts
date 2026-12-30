@@ -22,7 +22,6 @@ let token: string;
 let head: ProductionHead;
 const fx = releaseWorld(() => ({ projectId, ownerId }));
 
-// the verdict the c29 case posts goes through the outbox
 beforeAll(async () => {
   testEnv();
   await import('../../src/index.js');
@@ -89,9 +88,7 @@ describe('a draft behind an already-tagged head', () => {
     expect(productionHead.read, 'a read asked the source host').not.toHaveBeenCalled();
   });
 
-  // ISS-2279 c29 (sid-growth 12-25): the record the draft asked for, once made, is not asked again
-  it('reads no held head once its issue is recorded shipped in that release', async () => {
-    // landed before 0.0.9 was cut, at the commit its tag holds, with its criteria judged
+  it('reads no held head once its issue is recorded shipped in that release (ISS-2279 c29)', async () => {
     const issueId = await fx.judgedRow(TAGGED, new Date(Date.now() - 3 * 86_400_000).toISOString());
     const recorded = await api(token, 'POST', `/api/projects/${projectId}/shipped-in-records`, {
       issueId,

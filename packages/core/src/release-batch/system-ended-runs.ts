@@ -1,5 +1,4 @@
-// ISS-2249 c2: a release run the system ended (a cancel with no abort, its job dead, a failed deploy)
-// is told to the project's master as a fact, once: in the first pass after it ended.
+// ISS-2249 c2: a release run ended unshipped with no person's abort is told to its master once, in its next pass.
 
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -10,10 +9,8 @@ export interface ReleaseRunEndedOwed {
   runId: string;
   version: string;
   endedAt: string;
-  /** The failure's code and sentence as the close recorded them (`runs-cascade.ts:RunFailureCause`). */
   code: string;
   detail: string;
-  /** The release step the run stood at when it ended, or null where the close read none. */
   step: string | null;
 }
 
@@ -24,7 +21,6 @@ interface Row {
   metadata: unknown;
 }
 
-/** Release runs of `projectId` ended unshipped since `since` with no person's abort on record. */
 export async function releaseRunsEndedSince(
   projectId: string,
   since: Date,
@@ -52,7 +48,6 @@ export async function releaseRunsEndedSince(
   });
 }
 
-/** The master's two lines on how a deploy or a release run ended unattended, as its ports take them. */
 export const releaseEndsOwedPorts = {
   stoppedDeploysOwed: stoppedLandingDeploys,
   releaseRunsEndedOwed: releaseRunsEndedSince,
