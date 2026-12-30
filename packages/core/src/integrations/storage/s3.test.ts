@@ -82,7 +82,10 @@ function rewritingEdge(): Server {
         body = Buffer.from(
           `${body
             .toString('utf8')
-            .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email&#160;protected]')}<script src="/cdn-cgi/scripts/email-decode.min.js"></script>`,
+            .replace(
+              /[\w.+-]+@[\w-]+\.[\w.]+/g,
+              '[email&#160;protected]',
+            )}<script src="/cdn-cgi/scripts/email-decode.min.js"></script>`,
         );
       }
       const headers: Record<string, string> = {
