@@ -34,8 +34,8 @@ import { closeRunSession, openRunSession, preflightRunSession } from './run-sess
 import { refuseDeclarationWithoutSlot } from './run-slots-read.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { runVerdict } from './run-verdict.js';
-import { answerSuspectedZombie, noteAgentAlive } from './silent-run-reaper.js';
-import { agentLivesOnBox } from './silent-run-verdict.js';
+import { answerSuspectedZombie, noteWorkSign } from './silent-run-reaper.js';
+import { workSignOf } from './silent-run-verdict.js';
 
 const DEVICE_OWN = requiresNoPermission(
   'a paired box’s device credential admits it; each read and write is selected by that device, which the service holds to the projects, sessions and requests it serves',
@@ -133,6 +133,7 @@ deviceRunSessionRoutes.post(
   async (c) => {
     const body = c.req.valid('json');
     const issueSeqs = await preflightRunSession({
+      deviceId: c.get('device').id,
       projectId: body.projectId,
       issueKeys: body.issueKeys,
       ...requirementsOf(body),
@@ -261,8 +262,14 @@ deviceRunSessionRoutes.post(
           })
         : { over: [], rests: [] };
     const verdict = runVerdict(facts, issues);
-    if (verdict.act === 'keep' && projectId && agentLivesOnBox(facts))
-      await noteAgentAlive({ deviceId: c.get('device').id, projectId, issueKeys: facts.issueKeys });
+    const sign = verdict.act === 'keep' && projectId ? workSignOf(facts, new Date()) : null;
+    if (sign && projectId)
+      await noteWorkSign({
+        deviceId: c.get('device').id,
+        projectId,
+        issueKeys: facts.issueKeys,
+        sign,
+      });
     return c.json(verdict satisfies RunVerdict);
   },
 );

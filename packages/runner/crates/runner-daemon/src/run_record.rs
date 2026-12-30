@@ -343,6 +343,25 @@ const LEASE_HELD: &str = "ISSUE_LEASE_HELD";
 /// a run this box has ended and whose close at core is still owed (`close_ended_runs` sends it).
 /// `None` for any other hold, a holder that is another box's or a live run's, and a refusal
 /// naming no holder (a core before ISS-929): those keep `SESSION_RETRY_MS`.
+pub fn lost_at_open(
+    led: &Ledger,
+    boot_id: &str,
+    answer: &runner_platform::error::Result<(String, String)>,
+) -> Option<String> {
+    match answer {
+        Err(runner_platform::error::Error::Held {
+            said,
+            code,
+            holders,
+        }) if code == LEASE_HELD
+            && held_by_our_ended_run(led, boot_id, code, holders).is_none() =>
+        {
+            Some(said.clone())
+        }
+        _ => None,
+    }
+}
+
 fn held_by_our_ended_run(
     led: &Ledger,
     boot_id: &str,

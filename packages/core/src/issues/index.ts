@@ -167,6 +167,7 @@ export {
   issueRunDeclaredSql,
   issueWorkInFlightSql,
   passIssueLease,
+  refuseLeaseHeldBeforeOpen,
   releaseIssueLeaseRow,
   releaseLeasesOfRuns,
   sweepEndedIssueLeases,

@@ -39,6 +39,8 @@ pub struct Facts {
     pub session_over_for_ms: Option<u64>,
     pub subagent: Subagent,
     pub transcript: Transcript,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<Worktree>,
     pub release_decided: bool,
     pub release_refused: bool,
     pub close: Option<CloseMarks>,
@@ -78,6 +80,13 @@ pub enum Transcript {
     None,
     Unreadable,
     Written { ago_ms: u64 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Worktree {
+    pub commit_ago_ms: Option<u64>,
+    pub changed_ago_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]

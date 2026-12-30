@@ -1,5 +1,5 @@
 // Ends a declared run whose process died on a box that still answers: mark, wake its master, close (ISS-2136).
-// Core reads turn rows, lease writes, the master's answer and the box's read of its agent alive, never the bare heartbeat or a commit; the worktree is never touched here.
+// Core reads turn rows, lease writes, the master's answer and the work the box read on its disk (HEAD commit, checkout write, transcript write), never the bare heartbeat or a process alive; the worktree is never touched here.
 
 import {
   REVIEW_RUN_METADATA_KEY,
@@ -15,16 +15,17 @@ import { masterFailurePorts } from './ports.js';
 import { closeRunSession } from './run-session.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import {
-  AGENT_ALIVE_EVERY_MS,
   noticeTarget,
   SUSPECT_ANSWER_MS,
   signOfRow,
   silentRunVerdict,
+  WORK_SIGN_EVERY_MS,
+  type WorkSignKind,
 } from './silent-run-verdict.js';
 
 export const SUSPECTED_ZOMBIE_METADATA_KEY = 'suspectedZombie';
 export const ZOMBIE_ANSWERED_METADATA_KEY = 'zombieAnsweredAt';
-export const AGENT_ALIVE_METADATA_KEY = 'agentAliveAt';
+export const WORK_SIGN_METADATA_KEY = 'workSign';
 
 interface SilentRunRow {
   sessionId: string;
@@ -65,7 +66,8 @@ async function readOpenRuns(): Promise<SilentRunRow[]> {
            ) AS last_renewal_at,
            (SELECT m.user_id FROM agent_sessions m WHERE m.id = s.parent_session_id AND m.kind = 'master') AS master_user_id,
            (r.metadata ->> ${ZOMBIE_ANSWERED_METADATA_KEY})::timestamptz AS answered_at,
-           (r.metadata ->> ${AGENT_ALIVE_METADATA_KEY})::timestamptz AS agent_alive_at
+           (r.metadata -> ${WORK_SIGN_METADATA_KEY} ->> 'at')::timestamptz AS work_at,
+           r.metadata -> ${WORK_SIGN_METADATA_KEY} ->> 'kind' AS work_kind
       FROM agent_sessions s
       JOIN pipeline_runs r ON r.id = s.pipeline_run_id
      WHERE s.kind = ${RUN_SESSION_KIND}
@@ -99,7 +101,7 @@ function noticeOf(run: SilentRunRow, now: Date, fellBack: boolean) {
   const answerMin = SUSPECT_ANSWER_MS / 60_000;
   return {
     title: `A builder run on ${work} has gone quiet`,
-    summary: `Core read no turn, no lease write or renewal, no answer and no box read of its agent alive from run ${run.runId} in ${quiet} minutes (its last was a ${run.lastSignKind}). Core does not read commits, so check the worktree yourself: the run may be a zombie.${fellBack ? ' No declaring master is recorded for this run, so the project creator is told.' : ''}`,
+    summary: `Run ${run.runId} has shown no sign of work for ${quiet} minutes: no turn, lease write or renewal, answer, commit, checkout write or transcript write. Its last was a ${run.lastSignKind} at ${run.lastSignAt.toISOString()}. It may be a zombie.${fellBack ? ' No declaring master is recorded for this run, so the project creator is told.' : ''}`,
     nextStep: `Look at it. If it is working, answer from the box: POST /me/run-sessions/${run.sessionId}/still-working with the device credential (a forge-runner verb for it does not exist yet), or let the run write a turn. With no turn, lease write or answer in ${answerMin} minutes its declaration is ended and its slot freed; its worktree is kept.`,
   };
 }
@@ -149,7 +151,7 @@ async function endSuspect(run: SilentRunRow): Promise<boolean> {
     deviceId: run.deviceId,
     sessionId: run.sessionId,
     outcome: 'died',
-    detail: `suspected zombie: no turn row, lease write, answer or box read of its agent alive since ${run.lastSignAt.toISOString()} and its master gave no answer in ${SUSPECT_ANSWER_MS / 60_000} minutes; its worktree is kept`,
+    detail: `suspected zombie: no turn row, lease write, answer, commit, checkout write or transcript write since ${run.lastSignAt.toISOString()} and its master gave no answer in ${SUSPECT_ANSWER_MS / 60_000} minutes; its worktree is kept`,
   });
   if (!closed || closed.alreadyTerminal) return false;
   await resolvePipelineWedge(run.runId);
@@ -211,10 +213,12 @@ const sameKeys = (a: readonly string[], b: readonly string[]): boolean => {
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 };
 
-export async function noteAgentAlive(args: {
+/** Record the newest work the box read on a run's disk, once it leads the recorded one by a minute. */
+export async function noteWorkSign(args: {
   deviceId: string;
   projectId: string;
   issueKeys: readonly string[];
+  sign: { at: Date; kind: WorkSignKind };
 }): Promise<boolean> {
   if (args.issueKeys.length === 0) return false;
   const rows = (await db.execute(sql`
@@ -228,10 +232,12 @@ export async function noteAgentAlive(args: {
   const matching = rows.filter((r) => sameKeys(r.issue_keys ?? [], args.issueKeys));
   const [run] = matching;
   if (!run || matching.length > 1) return false;
-  const stale = new Date(Date.now() - AGENT_ALIVE_EVERY_MS).toISOString();
+  const behind = new Date(args.sign.at.getTime() - WORK_SIGN_EVERY_MS).toISOString();
   return writeRunMetadata(run.run_id, {
-    merge: { [AGENT_ALIVE_METADATA_KEY]: new Date().toISOString() },
-    when: sql`COALESCE((${pipelineRuns.metadata} ->> ${AGENT_ALIVE_METADATA_KEY})::timestamptz, 'epoch') < ${stale}::timestamptz`,
+    merge: {
+      [WORK_SIGN_METADATA_KEY]: { at: args.sign.at.toISOString(), kind: args.sign.kind },
+    },
+    when: sql`COALESCE((${pipelineRuns.metadata} -> ${WORK_SIGN_METADATA_KEY} ->> 'at')::timestamptz, 'epoch') < ${behind}::timestamptz`,
     touch: false,
   });
 }

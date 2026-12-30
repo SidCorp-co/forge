@@ -520,6 +520,11 @@ async fn gather(
         Some(id) => watch.idle.reported(id).await.map(|r| activity_of(r, now)),
         None => None,
     };
+    let worktree = if !parked && run.ended_by.is_none() && checkout_gone == Some(false) {
+        crate::run_progress::worktree(Path::new(&run.worktree_path), now).await
+    } else {
+        None
+    };
     let subagent = subagent_end::of_run(run, now);
     let host_ended = (run.pid.is_none()
         && matches!(subagent, subagent_end::Evidence::HostEnded { .. }))
@@ -561,6 +566,7 @@ async fn gather(
             (Some(_), None) => Transcript::Unreadable,
             (None, None) => Transcript::None,
         },
+        worktree,
         release_decided: run.release_terminal_at.is_some(),
         release_refused: run.release_refused_at.is_some(),
         close: None,

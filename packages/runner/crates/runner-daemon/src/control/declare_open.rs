@@ -15,11 +15,11 @@ pub(crate) async fn open_at_declare(
     ctl: &Arc<Control>,
     opener: &Option<impl crate::run_record::SessionOpener>,
     run_id: &str,
-) -> String {
+) -> Result<String, String> {
     let Some(opener) = opener else {
-        return format!(
+        return Ok(format!(
             "this daemon has no core client, so core holds no session for run {run_id} until a sweep opens it"
-        );
+        ));
     };
     let read = {
         let held = ctl.ledger.lock().expect("ledger poisoned");
@@ -29,9 +29,9 @@ pub(crate) async fn open_at_declare(
         })
     };
     let Some((run, open)) = read else {
-        return format!(
+        return Ok(format!(
             "run {run_id} could not be read back off this box's registry, so core holds no session for it until a sweep opens it"
-        );
+        ));
     };
     let now = runner_core::agent_activity::now_ms();
     let gate = ctl
@@ -50,16 +50,31 @@ pub(crate) async fn open_at_declare(
         .await;
     let held = ctl.ledger.lock().expect("ledger poisoned");
     let Some(led) = held.as_ref() else {
-        return format!(
+        return Ok(format!(
             "this daemon's registry closed while core answered, so run {run_id}'s session is written back by a sweep"
-        );
+        ));
     };
-    match crate::run_record::settle_open(led, &run, &open.keys, &ctl.boot_id, answer, now) {
-        crate::run_record::Settled::Opened(session) => format!(
-            "session {session} is open, so a call naming run {run_id} is this run's from now"
-        ),
-        crate::run_record::Settled::Not(why) => {
-            format!("core holds no open session for run {run_id} yet: {why}")
+    if let Some(said) = crate::run_record::lost_at_open(led, &ctl.boot_id, &answer) {
+        let why = format!(
+            "another live run took an issue of this declaration after its preflight admitted it: {said}"
+        );
+        if let Err(e) = led.end_run(run_id, "declare", &why) {
+            tracing::error!(
+                "[control] run {run_id}: {why}, and its ending could not be written: {e}"
+            );
         }
+        return Err(format!(
+            "{why}. Run {run_id} is ended on this box and the tree it cut is given back; declare again once that run is closed"
+        ));
     }
+    Ok(
+        match crate::run_record::settle_open(led, &run, &open.keys, &ctl.boot_id, answer, now) {
+            crate::run_record::Settled::Opened(session) => format!(
+                "session {session} is open, so a call naming run {run_id} is this run's from now"
+            ),
+            crate::run_record::Settled::Not(why) => {
+                format!("core holds no open session for run {run_id} yet: {why}")
+            }
+        },
+    )
 }

@@ -157,7 +157,7 @@ describe('only the run’s own holder keeps it alive (ISS-2136)', () => {
   }, 120_000);
 });
 
-describe('a builder its box reads alive is never a zombie (FB-1542)', () => {
+describe('only work the box reads on its disk keeps a run alive, never its process (ISS-2136 c2, c4)', () => {
   const liveFacts = (seq: number, over: Record<string, unknown> = {}) => ({
     issueKeys: [`ISS-${seq}`],
     parkedOnHuman: false,
@@ -177,7 +177,7 @@ describe('a builder its box reads alive is never a zombie (FB-1542)', () => {
     activity: null,
     sessionOverForMs: null,
     subagent: { kind: 'no_turn_end', silentMs: 80 * 60_000 },
-    transcript: { kind: 'written', agoMs: 30 * 60_000 },
+    transcript: { kind: 'written', agoMs: 50 * 60_000 },
     releaseDecided: false,
     releaseRefused: false,
     close: null,
@@ -197,20 +197,20 @@ describe('a builder its box reads alive is never a zombie (FB-1542)', () => {
     return row;
   };
 
-  it('a suspect silent 30 minutes past its mark whose box reads its subagent in a turn is cleared, not ended', async () => {
+  it('a suspect that committed or wrote its transcript since its mark is cleared; one only read alive is ended', async () => {
     for (const seq of [5, 6, 7]) await issue(seq);
-    const live = await declare(5);
-    const finished = await declare(6);
-    const lapsed = await declare(7);
-    for (const run of [live, finished, lapsed]) {
+    const committed = await declare(5);
+    const aliveOnly = await declare(6);
+    const writing = await declare(7);
+    for (const run of [committed, aliveOnly, writing]) {
       await db.execute(sql`UPDATE agent_sessions SET created_at = now() - interval '80 minutes',
         started_at = now() - interval '80 minutes', last_heartbeat_at = now() WHERE id = ${run.sessionId}`);
       await mark(run.runId);
     }
     const asked = [
-      liveFacts(5),
-      liveFacts(6, { subagent: { kind: 'turn_ended', silentMs: 40 * 60_000 } }),
-      liveFacts(7, { transcript: { kind: 'written', agoMs: 61 * 60_000 } }),
+      liveFacts(5, { worktree: { commitAgoMs: 10 * 60_000, changedAgoMs: null } }),
+      liveFacts(6),
+      liveFacts(7, { transcript: { kind: 'written', agoMs: 5 * 60_000 } }),
     ];
     for (const facts of asked) {
       const r = await say('POST', '/api/devices/me/run-sessions/verdict', { projectId, facts });
@@ -221,34 +221,38 @@ describe('a builder its box reads alive is never a zombie (FB-1542)', () => {
     const { reapSilentRuns } = await import('../../src/devices/silent-run-reaper.js');
     await reapSilentRuns(new Date());
 
-    expect(await state(live), 'a live builder in a long gate ended as a zombie').toEqual({
+    expect(await state(committed), 'a run that only commits ended as a zombie').toEqual({
       status: 'running',
       mark: null,
     });
-    expect((await state(finished))?.status, 'a subagent that ended its turn kept alive').toBe(
-      'failed',
-    );
-    expect((await state(lapsed))?.status, 'a transcript silent past an hour kept alive').toBe(
+    expect(await state(writing), 'a run writing its transcript ended').toEqual({
+      status: 'running',
+      mark: null,
+    });
+    expect((await state(aliveOnly))?.status, 'a process read alive kept a silent run').toBe(
       'failed',
     );
   }, 120_000);
 
-  it('a fresh declaration read alive is not marked, and a second read inside five minutes writes nothing', async () => {
+  it('a fresh commit is recorded with its kind, and a second read inside a minute writes nothing', async () => {
     await issue(8);
     const run = await declare(8);
-    const ask = () =>
-      say('POST', '/api/devices/me/run-sessions/verdict', { projectId, facts: liveFacts(8) });
-    await ask();
+    const ask = (commitAgoMs: number) =>
+      say('POST', '/api/devices/me/run-sessions/verdict', {
+        projectId,
+        facts: liveFacts(8, { worktree: { commitAgoMs, changedAgoMs: null } }),
+      });
+    await ask(2 * 60_000);
     const read = async () =>
       (
         (await db.execute(
-          sql`SELECT metadata ->> 'agentAliveAt' AS at FROM pipeline_runs WHERE id = ${run.runId}`,
-        )) as unknown as Array<{ at: string | null }>
-      )[0]?.at;
+          sql`SELECT metadata -> 'workSign' AS sign FROM pipeline_runs WHERE id = ${run.runId}`,
+        )) as unknown as Array<{ sign: { at: string; kind: string } | null }>
+      )[0]?.sign;
     const first = await read();
-    expect(first).toBeTruthy();
-    await ask();
-    expect(await read()).toBe(first);
+    expect(first?.kind).toBe('commit');
+    await ask(2 * 60_000 - 30_000);
+    expect(await read()).toEqual(first);
     const { reapSilentRuns } = await import('../../src/devices/silent-run-reaper.js');
     await reapSilentRuns(new Date());
     expect(await state(run)).toEqual({ status: 'running', mark: null });

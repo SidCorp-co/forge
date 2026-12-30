@@ -1,6 +1,6 @@
-import { RUN_SILENT_BEFORE_EXIT_MS, type RunFacts } from '@forge/contracts/run-verdict';
+import type { RunFacts } from '@forge/contracts/run-verdict';
 
-/** No turn row, lease write, master answer or box read of its agent alive for this long: a suspect (FB-1542). */
+/** No turn row, lease write, master answer, commit, checkout write or transcript growth for this long: a suspect (ISS-2136). */
 export const SUSPECT_AFTER_MS = 45 * 60_000;
 export const SUSPECT_ANSWER_MS = 30 * 60_000;
 
@@ -34,7 +34,9 @@ export type SignKind =
   | 'lease write'
   | 'lease renewal'
   | 'master answer'
-  | 'agent alive on its box';
+  | WorkSignKind;
+
+export type WorkSignKind = 'commit' | 'checkout write' | 'transcript write';
 
 export interface Sign {
   at: Date | null;
@@ -58,7 +60,7 @@ export function signOfRow(row: Record<string, unknown>): { at: Date; kind: SignK
     { at: at(row.last_lease_at), kind: 'lease write' },
     { at: at(row.last_renewal_at), kind: 'lease renewal' },
     { at: at(row.answered_at), kind: 'master answer' },
-    { at: at(row.agent_alive_at), kind: 'agent alive on its box' },
+    { at: at(row.work_at), kind: (row.work_kind as WorkSignKind | null) ?? 'commit' },
   ]);
 }
 
@@ -70,18 +72,15 @@ export function noticeTarget(args: {
   return { userId: args.creatorUserId, fellBack: true };
 }
 
-export const AGENT_ALIVE_EVERY_MS = 5 * 60_000;
+export const WORK_SIGN_EVERY_MS = 60_000;
 
-const IN_A_TURN: ReadonlyArray<RunFacts['subagent']['kind']> = [
-  'no_turn_end',
-  'resumed',
-  'awaiting_reply',
-];
-
-export function agentLivesOnBox(f: RunFacts): boolean {
-  if (!f.bound || f.process !== 'none' || f.ended || !f.thisBoot || f.close !== null) return false;
-  if (f.host !== 'alive' || f.hostEnded !== null) return false;
-  if (!IN_A_TURN.includes(f.subagent.kind)) return false;
-  if (f.transcript.kind === 'written') return f.transcript.agoMs < RUN_SILENT_BEFORE_EXIT_MS;
-  return true;
+export function workSignOf(f: RunFacts, now: Date): { at: Date; kind: WorkSignKind } | null {
+  const ago = (ms: number | null | undefined) =>
+    ms === null || ms === undefined ? null : new Date(now.getTime() - ms);
+  const sign = latestSign([
+    { at: ago(f.worktree?.commitAgoMs), kind: 'commit' },
+    { at: ago(f.worktree?.changedAgoMs), kind: 'checkout write' },
+    { at: f.transcript.kind === 'written' ? ago(f.transcript.agoMs) : null, kind: 'transcript write' },
+  ]);
+  return sign as { at: Date; kind: WorkSignKind } | null;
 }

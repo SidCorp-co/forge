@@ -1,13 +1,13 @@
 import type { RunFacts } from '@forge/contracts/run-verdict';
 import { describe, expect, it } from 'vitest';
 import {
-  agentLivesOnBox,
   latestSign,
   noticeTarget,
   SUSPECT_AFTER_MS,
   SUSPECT_ANSWER_MS,
   signOfRow,
   silentRunVerdict,
+  workSignOf,
 } from './silent-run-verdict.js';
 
 const T0 = new Date('2026-12-24T00:00:00Z');
@@ -159,8 +159,9 @@ describe('noticeTarget (ISS-2136 c3)', () => {
   });
 });
 
-describe('agentLivesOnBox (FB-1542)', () => {
-  const live = {
+describe('workSignOf: what the box read on its disk, never its process (ISS-2136 c1, c2, c4)', () => {
+  const now = at(100 * MIN);
+  const facts = {
     issueKeys: ['ISS-1'],
     parkedOnHuman: false,
     master: 'alive',
@@ -185,20 +186,38 @@ describe('agentLivesOnBox (FB-1542)', () => {
     close: null,
   } as const satisfies RunFacts;
 
-  it('reads a bound subagent in a turn inside a live host alive, and nothing short of that', () => {
-    expect(agentLivesOnBox(live)).toBe(true);
-    expect(agentLivesOnBox({ ...live, host: 'gone' })).toBe(false);
-    expect(agentLivesOnBox({ ...live, host: 'not_read' })).toBe(false);
-    expect(agentLivesOnBox({ ...live, hostEnded: 'process_gone' })).toBe(false);
-    expect(agentLivesOnBox({ ...live, bound: false })).toBe(false);
-    expect(agentLivesOnBox({ ...live, subagent: { kind: 'turn_ended', silentMs: MIN } })).toBe(
-      false,
+  it('reads no sign from a host and a subagent read alive alone', () => {
+    expect(workSignOf(facts, now)).toBeNull();
+  });
+
+  it('names the newest of a commit, a checkout write and a transcript write', () => {
+    expect(
+      workSignOf({ ...facts, worktree: { commitAgoMs: 10 * MIN, changedAgoMs: 20 * MIN } }, now),
+    ).toEqual({ at: at(90 * MIN), kind: 'commit' });
+    expect(
+      workSignOf(
+        {
+          ...facts,
+          worktree: { commitAgoMs: 30 * MIN, changedAgoMs: 4 * MIN },
+          transcript: { kind: 'written', agoMs: 6 * MIN },
+        },
+        now,
+      ),
+    ).toEqual({ at: at(96 * MIN), kind: 'checkout write' });
+    expect(workSignOf({ ...facts, transcript: { kind: 'written', agoMs: MIN } }, now)?.kind).toBe(
+      'transcript write',
     );
-    expect(agentLivesOnBox({ ...live, transcript: { kind: 'written', agoMs: 59 * MIN } })).toBe(
-      true,
-    );
-    expect(agentLivesOnBox({ ...live, transcript: { kind: 'written', agoMs: 60 * MIN } })).toBe(
-      false,
-    );
+  });
+
+  it('a recorded commit is the sign the clock reads, so a run that only commits is never flagged', () => {
+    const sign = signOfRow({
+      created_at: T0.toISOString(),
+      work_at: at(40 * MIN).toISOString(),
+      work_kind: 'commit',
+    });
+    expect(sign).toEqual({ at: at(40 * MIN), kind: 'commit' });
+    expect(
+      silentRunVerdict({ now: at(60 * MIN), lastSignAt: sign?.at ?? T0, suspectedAt: null }),
+    ).toEqual({ act: 'none' });
   });
 });

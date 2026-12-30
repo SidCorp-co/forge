@@ -39,6 +39,7 @@ mod probation;
 pub mod prompt_watch;
 pub mod recovery;
 pub mod recovery_ports;
+pub mod run_progress;
 pub mod run_record;
 pub mod serving;
 pub mod session_beat;

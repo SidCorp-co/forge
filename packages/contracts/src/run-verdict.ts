@@ -113,6 +113,13 @@ export const runFactsSchema = z.strictObject({
 		z.strictObject({ kind: z.literal("unreadable") }),
 		z.strictObject({ kind: z.literal("written"), agoMs: age }),
 	]),
+	worktree: z
+		.strictObject({
+			commitAgoMs: age.nullable(),
+			changedAgoMs: age.nullable(),
+		})
+		.nullable()
+		.optional(),
 	/** Whether a release of this run was decided terminal, so its checkout stays by decision. */
 	releaseDecided: z.boolean(),
 	/** Whether a release of this run is in a refusal streak. */
@@ -134,7 +141,7 @@ export const runVerdictRequestSchema = z.strictObject({
 	facts: runFactsSchema,
 });
 export const RUN_VERDICT_SHAPE =
-	"{ projectId: uuid | null, facts: { issueKeys, parkedOnHuman, master, liveMasterInProject, thisBoot, bootEnded, bound, process, ledgerDead, host, hostEnded, ended, declaredAgoMs, checkoutGone, hasSession, activity, sessionOverForMs, subagent, transcript, releaseDecided, releaseRefused, close } } — see @forge/contracts/run-verdict runFactsSchema";
+	"{ projectId: uuid | null, facts: { issueKeys, parkedOnHuman, master, liveMasterInProject, thisBoot, bootEnded, bound, process, ledgerDead, host, hostEnded, ended, declaredAgoMs, checkoutGone, hasSession, activity, sessionOverForMs, subagent, transcript, worktree?, releaseDecided, releaseRefused, close } } — see @forge/contracts/run-verdict runFactsSchema";
 
 /** Why a run the close loop could not finish this sweep still stands. */
 export const RUN_STANDINGS = [

@@ -355,7 +355,15 @@ async fn opened_or_uncut(
             &run_id,
         )
         .await;
-        reply.reason = Some(super::pair::said_over(paired, opened));
+        match opened {
+            Ok(opened) => reply.reason = Some(super::pair::said_over(paired, opened)),
+            Err(lost) => {
+                if let Some((c, from)) = cut_from {
+                    super::cut::uncut_tree(from, worktree_path, c.branch).await;
+                }
+                return ClaimReply::refused(lost);
+            }
+        }
     }
     reply
 }

@@ -34,6 +34,7 @@ import { agentSessions, pipelineRuns, terminalAgentSessionStatuses } from '../db
 import {
   type IssueLeaseRelease,
   refuseHeldTakeForSeqs,
+  refuseLeaseHeldBeforeOpen,
   releaseClosedRunClaims,
   releaseIssueLeaseRow,
   restartStepsForNewRun,
@@ -122,6 +123,7 @@ async function openSessionForBoxRun(
  * the open calls. Nothing is written; it answers the declared issues' numbers, for the lend.
  */
 export async function preflightRunSession(args: {
+  deviceId: string;
   projectId: string;
   issueKeys: string[];
   requirement?: string;
@@ -134,7 +136,18 @@ export async function preflightRunSession(args: {
   const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
   const statuses = await readIssueStatuses(args.projectId, canonical.seqs);
   const taken = takenBy(canonical, statuses, args.role);
-  return refuseHeldTakeForSeqs(args.projectId, taken.seqs, args.role).then(() => canonical.seqs);
+  await refuseHeldTakeForSeqs(args.projectId, taken.seqs, args.role);
+  await refuseLeaseHeldBeforeOpen(db, {
+    projectId: args.projectId,
+    deviceId: args.deviceId,
+    masterSessionId: await liveMasterSessionId({
+      deviceId: args.deviceId,
+      projectId: args.projectId,
+    }),
+    ...(args.role ? { role: args.role } : {}),
+    keys: taken.keys,
+  });
+  return canonical.seqs;
 }
 
 export async function openRunSession(args: {

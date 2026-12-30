@@ -17,7 +17,7 @@ import type { Db, Tx } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { liveIssueLeasesSql } from '../db/schema-issue-leases.js';
 import { refuser } from '../lib/refusal.js';
-import { JUDGING_RUN_ROLES } from './issue-resting.js';
+import { JUDGING_RUN_ROLES, judgeOfRole } from './issue-resting.js';
 import { lockProjectScope, refuseScopeHeldForKeys } from './issue-scope.js';
 
 export const terminalSessionList = sql.join(
@@ -183,7 +183,7 @@ function ownHolderWayOut(h: LeaseRefusalHolder): string {
 }
 
 async function holdersOf(
-  executor: Tx,
+  executor: Pick<Tx, 'execute'>,
   args: { projectId: string; issueKeys: string[] },
 ): Promise<LeaseRefusalHolder[]> {
   if (args.issueKeys.length === 0) return [];
@@ -243,6 +243,44 @@ async function heldBySibling(
        AND ${buildsSql(sql`l.run_id`)}
        AND ${buildsSql(sql`${args.runId}::uuid`)}`)) as unknown as Array<{ issue_key: string }>;
   return new Set([...rows].map((r) => String(r.issue_key)));
+}
+
+export async function refuseLeaseHeldBeforeOpen(
+  executor: Pick<Tx, 'execute'>,
+  args: {
+    projectId: string;
+    deviceId: string;
+    masterSessionId: string | null;
+    role?: string;
+    keys: string[];
+  },
+): Promise<void> {
+  const keys = [...new Set(args.keys)].sort();
+  if (keys.length === 0) return;
+  const holders = await holdersOf(executor, { projectId: args.projectId, issueKeys: keys });
+  if (holders.length === 0) return;
+  const builds = !args.role || judgeOfRole(args.role) === null;
+  const shared = new Set<string>();
+  if (builds && args.masterSessionId) {
+    const rows = (await executor.execute(sql`
+      SELECT s.id FROM agent_sessions s
+       WHERE s.id IN (${sql.join(
+         holders.map((h) => sql`${h.sessionId}::uuid`),
+         sql`, `,
+       )})
+         AND s.kind = ${RUN_SESSION_KIND}
+         AND s.device_id = ${args.deviceId}
+         AND s.parent_session_id = ${args.masterSessionId}
+         AND ${buildsSql(sql`s.pipeline_run_id`)}
+    `)) as unknown as Array<{ id: string }>;
+    for (const r of rows) shared.add(String(r.id));
+  }
+  const refused = holders.filter((h) => !shared.has(h.sessionId));
+  if (refused.length > 0) {
+    throw refuse('ISSUE_LEASE_HELD', refusalText(refused, args.deviceId)).withDetails({
+      holders: refused,
+    });
+  }
 }
 
 export async function passIssueLease(

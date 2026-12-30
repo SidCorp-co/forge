@@ -23,6 +23,8 @@ import {
 
 let say: (method: string, path: string, body?: unknown) => Promise<Reply>;
 let projectId = '';
+let deviceId = '';
+let ownerUserId = '';
 const ids: Record<number, string> = {};
 
 async function issue(seq: number, status: string, ownerId: string): Promise<void> {
@@ -43,13 +45,16 @@ beforeAll(async () => {
   await startQueue();
   const { mintPat } = await import('../../src/credentials/pat.js');
   const ownerId = (await createTestUser({ verified: true })).id;
+  ownerUserId = ownerId;
   projectId = (await createTestProject(ownerId)).id;
-  const deviceId = await createTestDevice(ownerId);
+  deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
   await issue(1, 'in_progress', ownerId);
   await issue(2, 'open', ownerId);
   await issue(3, 'open', ownerId);
   await issue(4, 'closed', ownerId);
+  await issue(5, 'open', ownerId);
+  await issue(6, 'open', ownerId);
   await db.execute(sql`
     INSERT INTO issue_dependencies (project_id, from_issue_id, to_issue_id, kind)
     VALUES (${projectId}, ${ids[1]}, ${ids[2]}, 'blocks')
@@ -138,5 +143,40 @@ describe('run-session preflight', () => {
       name: 'ISS-2',
     });
     expect(codes(r)).toContain('ISSUE_BLOCKED');
+  });
+
+  it('refuses an issue a live run holds before anything is made, as the open refuses it (ISS-2284 c89)', async () => {
+    const open = (key: string) =>
+      say('POST', '/api/devices/me/run-sessions', {
+        projectId,
+        runId: crypto.randomUUID(),
+        issueKeys: [key],
+        name: key,
+      });
+    const holder = await open('ISS-5');
+    expect(holder.status, JSON.stringify(holder.json)).toBe(200);
+    const before = await db.execute(sql`SELECT count(*)::int AS n FROM agent_sessions`);
+    const asked = await preflight(['ISS-5']);
+    expect(codes(asked)).toEqual(['ISSUE_LEASE_HELD']);
+    expect(JSON.stringify(asked.json)).toContain('forge-runner run close');
+    expect(await db.execute(sql`SELECT count(*)::int AS n FROM agent_sessions`)).toEqual(before);
+    expect(codes(await open('ISS-5'))).toContain('ISSUE_LEASE_HELD');
+  });
+
+  it('lets a second builder of the same master share an issue at the preflight, as at the open', async () => {
+    await db.execute(sql`
+      INSERT INTO agent_sessions (project_id, user_id, device_id, pipeline_run_id, kind, status)
+      SELECT ${projectId}, ${ownerUserId}, ${deviceId}, pipeline_run_id, 'master', 'running'
+        FROM agent_sessions WHERE project_id = ${projectId} LIMIT 1
+    `);
+    const first = await say('POST', '/api/devices/me/run-sessions', {
+      projectId,
+      runId: crypto.randomUUID(),
+      issueKeys: ['ISS-6'],
+      name: 'ISS-6',
+    });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const asked = await preflight(['ISS-6']);
+    expect([asked.status, asked.json]).toEqual([200, { ok: true }]);
   });
 });

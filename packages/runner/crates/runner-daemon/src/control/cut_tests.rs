@@ -452,3 +452,56 @@ async fn a_resumed_builder_binds_each_issue_in_turn_beside_an_unbound_declaratio
         "a bound declaration took the run that waits for a dispatch"
     );
 }
+
+#[tokio::test]
+async fn a_declaration_lost_between_its_preflight_and_its_open_gives_back_its_tree() {
+    let b = Box_::new();
+    let (client, _) = crate::test_core::fake_core(|path| match path {
+        "/api/devices/me/run-sessions" => (
+            409,
+            r#"{"error":{"code":"ISSUE_LEASE_HELD","refusals":[{"code":"ISSUE_LEASE_HELD","path":"","detail":"issue lease held: ISS-89 is held by another box"}]},"details":{"holders":[{"issueKey":"ISS-89","deviceId":"d2","sessionId":"s9","runId":"r9","acquiredAt":"2026-12-31T00:00:00.000Z","boxRunId":"b9"}]}}"#,
+        ),
+        _ => (200, r#"{"ok":true}"#),
+    })
+    .await;
+    let ctl = {
+        let c = b.master_ctl();
+        Arc::new(Control {
+            tokens: crate::session_tokens::SessionTokens::at(b.dir.join("tokens2.json")),
+            activity: c.activity.clone(),
+            masters: c.masters.clone(),
+            ledger: c.ledger.clone(),
+            boot_id: c.boot_id.clone(),
+            config_dir: c.config_dir.clone(),
+            promises: std::sync::Mutex::new(GateMemory::default()),
+            drain: c.drain.clone(),
+            hosts: Arc::new(MasterIn(b.repo.clone())),
+            core: Some(Arc::new(client)),
+        })
+    };
+    let tree = b.repo.join(".claude/worktrees/iss-89");
+    let cut = Cut {
+        branch: "fix/iss-89",
+        from: Some("main"),
+    };
+    let reply = declare(&ctl, "ISS-89", &tree, Some(cut), Some(PEER)).await;
+    assert!(
+        !reply.ok,
+        "a declaration whose open was refused answered ok: {reply:?}"
+    );
+    let said = reply.reason.unwrap_or_default();
+    assert!(said.contains("ISS-89 is held"), "{said}");
+    assert!(said.contains("given back"), "{said}");
+    assert!(!tree.exists(), "the tree the declare cut was left on disk");
+    assert_eq!(
+        git(&b.repo, &["branch", "--list", "fix/iss-89"]),
+        "",
+        "the branch the declare cut was left"
+    );
+    let held = ctl.ledger.lock().unwrap();
+    let rows = held.as_ref().unwrap().runs_for_master(MASTER).unwrap();
+    assert!(
+        rows.iter().all(|r| r.ended_by.is_some()),
+        "the run the declare wrote was left open"
+    );
+}
