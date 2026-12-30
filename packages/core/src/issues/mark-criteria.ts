@@ -2,7 +2,7 @@
 
 import type { MergeRefusalCode } from '@forge/contracts/issues';
 import { sql } from 'drizzle-orm';
-import { db, type Tx } from '../db/client.js';
+import { db } from '../db/client.js';
 import { logger } from '../lib/logger.js';
 import { refuser } from '../lib/refusal.js';
 import { unjudgedAtRelease } from './release-close-unbuilt.js';
@@ -19,13 +19,12 @@ export function refuseCriteriaOnUnmark(body: { criteria?: readonly number[] | un
 }
 
 export async function namedCriteriaOf(
-  executor: Pick<Tx, 'execute'>,
   issueId: string,
   criteria: readonly number[] | undefined,
 ): Promise<number[]> {
   if (!criteria || criteria.length === 0) return [];
   const named = [...new Set(criteria)].sort((a, b) => a - b);
-  const live = (await executor.execute(sql`
+  const live = (await db.execute(sql`
     SELECT n FROM issue_criteria WHERE issue_id = ${issueId}::uuid AND retired_at IS NULL`)) as unknown as Array<{
     n: number;
   }>;

@@ -192,7 +192,10 @@ describe('a release closes no issue over a failing criterion (ISS-1397)', () => 
     await rows(sql`
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
       VALUES ('issue', ${id}, 'awaiting_release', 'reopen', 'system', 'agent', 'fixture', clock_timestamp())`);
-    ok(await call('owner', 'POST', `/api/issues/${id}/merge`, { target: 'main', criteria: [2, 3] }), 200);
+    ok(
+      await call('owner', 'POST', `/api/issues/${id}/merge`, { target: 'main', criteria: [2, 3] }),
+      200,
+    );
 
     const r = await recordRelease([id], '0.33.0');
 
