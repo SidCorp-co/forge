@@ -1,0 +1,1 @@
+**A requirement held by a decision says so first, and a triage may name what it left unproven.** Its act line names the decision and when it lapses, never overdue; a reproduction is refused only when it names no attempt.
