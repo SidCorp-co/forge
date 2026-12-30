@@ -244,6 +244,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
   machine: [
     'POST /api/devices/me/master-standing',
     'POST /api/boxes/:id/report',
+    'POST /api/boxes/:id/acts/:actId/shot',
     'POST /api/boxes/:id/spans/:spanId/clip',
     'PATCH /api/agent-sessions/:id',
     'POST /api/agent-sessions/:id/ack',
