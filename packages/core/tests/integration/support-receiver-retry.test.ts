@@ -335,6 +335,27 @@ describe('ISS-2111 c14: a quiet thread’s unplaced messages reach a receiver tu
     expect(mark?.backlog).toBeNull();
   });
 
+  it('FB-1577: offered while the receiver is busy, an old message spends no try and is placed once it frees', async () => {
+    const id = await leftUnplaced('busy receiver backlog message');
+    w.box.receiverModel = placeEach;
+    await plantRunning(1);
+    for (let k = 1; k <= BACKLOG_TRIES; k++) {
+      await receiveOwed(owedAt(k * (WAIT_MIN + 1)));
+      await expect
+        .poll(async () => (await markOf(id))?.state, { timeout: 20_000 })
+        .toBe('pending');
+    }
+    expect((await markOf(id))?.backlog).toBeNull();
+    expect((await markOf(id))?.tries).toBe('0');
+    await free();
+    await receiveOwed(owedAt((BACKLOG_TRIES + 1) * (WAIT_MIN + 1)));
+    await expect.poll(async () => (await markOf(id))?.state, { timeout: 20_000 }).toBe('placed');
+    const [record] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM support_actions WHERE tool = 'receiver_backlog' AND input::text LIKE ${`%${id}%`}`,
+    );
+    expect(record?.n).toBe(0);
+  });
+
   it('marks it out of the backlog with a record after its tries, and offers it no more', async () => {
     const id = await leftUnplaced('never placed backlog message');
     for (let k = 1; k <= BACKLOG_TRIES; k++) {

@@ -14,6 +14,7 @@ export interface ReceiverMark {
   cause?: string;
   replaced?: number;
   exhausted?: boolean;
+  backlogTries?: number;
 }
 
 const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;

@@ -44,8 +44,10 @@ const UNPLACED_WINDOW_MS = 2 * 60 * 60_000;
 export const RECEIVER_FAILED_TOOL = 'receiver_failed';
 
 const keyOf = (r: ActionRow) => `${r.conversationId}|${r.externalId}`;
+// a try an offer gave back can leave the count at 0: the key's presence marks a backlog offer
 const fromBacklog = (r: ActionRow) =>
-  Boolean((r.output as { receiver?: { backlogTries?: number } } | null)?.receiver?.backlogTries);
+  typeof (r.output as { receiver?: { backlogTries?: number } } | null)?.receiver?.backlogTries ===
+  'number';
 
 async function factsOf(rows: readonly ActionRow[]) {
   return treeFactsOf(
@@ -153,7 +155,8 @@ async function ownProjectsOf(room: RoomRow): Promise<string[]> {
   return [...new Set([...own, ...offered.map((c) => c.id)])];
 }
 
-// no box or a turn still running waits, spending no attempt; a refused dispatch spends one
+// no box or a turn still running waits, spending no attempt; a refused dispatch spends one. A backlog
+// message is old by nature, so its age never spends it, and an offer no turn carried gives its try back (FB-1577)
 async function handOnNotStarted(
   room: RoomRow,
   owed: readonly ActionRow[],
@@ -164,13 +167,22 @@ async function handOnNotStarted(
   const waits = started.reason === 'no-device' || started.reason === 'in-flight';
   const spent = (r: ActionRow) =>
     waits
-      ? now.getTime() - r.createdAt.getTime() >= notStartedBoundMs(RECEIVER_WAIT_MS, RECEIVER_TRIES)
+      ? !fromBacklog(r) &&
+        now.getTime() - r.createdAt.getTime() >= notStartedBoundMs(RECEIVER_WAIT_MS, RECEIVER_TRIES)
       : (receiverMarkOf(r.output)?.attempt ?? 0) >= RECEIVER_TRIES;
   await handOn(room, owed.filter(spent), { state: 'failed', cause });
   for (const r of owed.filter((row) => !spent(row))) {
-    const attempt = receiverMarkOf(r.output)?.attempt ?? 1;
+    const mark = receiverMarkOf(r.output);
+    const attempt = mark?.attempt ?? 1;
+    const tries = mark?.backlogTries ?? 0;
+    const back = waits && fromBacklog(r) ? { backlogTries: Math.max(tries - 1, 0) } : {};
     await db.transaction((tx) =>
-      moveReceived(tx, [r.id], { state: 'pending', cause, attempt: waits ? attempt - 1 : attempt }),
+      moveReceived(tx, [r.id], {
+        state: 'pending',
+        cause,
+        attempt: waits ? attempt - 1 : attempt,
+        ...back,
+      }),
     );
   }
 }
