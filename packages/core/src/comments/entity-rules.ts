@@ -68,7 +68,7 @@ export function contentRefusals(c: CommentContent): CommentRefusal[] {
       code: 'COMMENT_DECISION_REQUIRED',
       path: '/decision',
       detail:
-        'a decision carries its structured body: decision: { decision, reason } at least, with options, authority and reversedWhen when they are known',
+        'a decision carries its structured body: decision: { decision, reason } at least, with options, evidence, authority and reversedWhen when they are known',
     });
   }
   if (c.intent !== 'decision' && c.decision) {
@@ -196,6 +196,7 @@ export function editorRefusal(
 export function decisionBody(d: DecisionFields): string {
   const lines = [`**Decision:** ${d.decision}`, `**Reason:** ${d.reason}`];
   if (d.options?.length) lines.push(`**Options considered:** ${d.options.join('; ')}`);
+  if (d.evidence?.length) lines.push(`**Evidence:** ${d.evidence.join('; ')}`);
   if (d.authority) lines.push(`**Authority:** ${d.authority}`);
   if (d.reversedWhen) lines.push(`**Reversed when:** ${d.reversedWhen}`);
   if (d.node) {

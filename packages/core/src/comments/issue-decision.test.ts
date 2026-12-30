@@ -1,5 +1,8 @@
+// @direct-test-of packages/core/src/comments/entity-rules.ts
+import { createEntityCommentRequestSchema } from '@forge/contracts/comments';
 import { describe, expect, it } from 'vitest';
 import { commentCreateSchema } from './body-input.js';
+import { decisionBody as entityDecisionBody } from './entity-rules.js';
 import { decisionBody } from './service.js';
 
 describe('an owner records a decision on an issue unprompted', () => {
@@ -24,5 +27,20 @@ describe('an owner records a decision on an issue unprompted', () => {
   it('the body every reader of the thread reads writes the decision and its reason out', () => {
     const body = decisionBody({ decision: 'Build REQ-26 first', reason: 'Leads feed it' });
     expect(body).toBe('**Decision:** Build REQ-26 first\n\n**Reason:** Leads feed it');
+  });
+
+  it('takes the options and the evidence on every door, and both bodies write them out (REQ-79 BC-11)', () => {
+    const fields = {
+      decision: 'Build REQ-26 first',
+      reason: 'Leads feed it',
+      options: ['REQ-26 first', 'REQ-27 first'],
+      evidence: ['leads.ts:feed reads REQ-26', 'FB-12'],
+    };
+    expect(commentCreateSchema.safeParse({ intent: 'decision', decision: fields }).success).toBe(true);
+    expect(createEntityCommentRequestSchema.safeParse({ intent: 'decision', decision: fields }).success).toBe(true);
+    for (const body of [decisionBody(fields), entityDecisionBody(fields)]) {
+      expect(body).toContain('REQ-26 first; REQ-27 first');
+      expect(body).toContain('**Evidence:** leads.ts:feed reads REQ-26; FB-12');
+    }
   });
 });

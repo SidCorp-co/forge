@@ -103,17 +103,19 @@ export function recordAction(kind: RecordEventKind | typeof RECORD_DIGEST_KIND):
 }
 
 /**
- * The fields a caller's `decision` record carries (ISS-585): what was decided, why, until when, how
- * to reverse it and the assumption under it (the master's and a run's shape), `serves` and `none`
- * (the plugin's), `lead`, and `production`: the production-tier environment a person's ruling for a
- * production act names, which opens that environment's protected variables to a run working the
- * issue (REQ-80 BC-11). A key outside them is refused by name (`EVENT_FIELD_UNKNOWN`). The
+ * The fields a caller's `decision` record carries (ISS-585): what was decided, why, the options and
+ * the evidence (REQ-79 BC-11), until when, how to reverse it and the assumption under it (the master's
+ * and a run's shape), `serves` and `none` (the plugin's), `lead`, and `production`: the production
+ * environment a person's ruling for a production act names, which opens its protected variables to a
+ * run working the issue (REQ-80 BC-11). A key outside them is refused by name (`EVENT_FIELD_UNKNOWN`). The
  * decisions core writes for its own acts (a feedback routing, a suggestion's outcome) are core's
  * records and carry their own keys.
  */
 export const DECISION_RECORD_FIELDS = [
 	"decision",
 	"why",
+	"options",
+	"evidence",
 	"until",
 	"reverse",
 	"assumption",

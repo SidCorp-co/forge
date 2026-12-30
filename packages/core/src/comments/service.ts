@@ -105,6 +105,7 @@ export function decisionBody(d: DecisionFields): string {
     `**Decision:** ${d.decision}`,
     `**Reason:** ${d.reason}`,
     d.options?.length ? `**Options weighed:** ${d.options.join('; ')}` : null,
+    d.evidence?.length ? `**Evidence:** ${d.evidence.join('; ')}` : null,
     d.authority ? `**Authority:** ${d.authority}` : null,
     d.reversedWhen ? `**Reversed when:** ${d.reversedWhen}` : null,
   ]

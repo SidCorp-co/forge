@@ -75,6 +75,7 @@ export const decisionFieldsSchema = z.strictObject({
 	decision: text(REASON_TEXT_MAX),
 	reason: text(REASON_TEXT_MAX),
 	options: z.array(text(1_000)).max(20).optional(),
+	evidence: z.array(text(2_000)).max(20).optional(),
 	authority: text(1_000).optional(),
 	reversedWhen: text(2_000).optional(),
 	/** On a workflow decision only: the step or edge decided, and keep, rewrite or delete (REQ-17 BC-26). */
@@ -83,7 +84,7 @@ export const decisionFieldsSchema = z.strictObject({
 
 export type DecisionFields = z.infer<typeof decisionFieldsSchema>;
 
-const DECISION_FIELDS_SHAPE = `{ decision, reason, options?: string[], authority?, reversedWhen?, node?: ${NODE_DECISION_SHAPE} (workflow decisions only) }`;
+const DECISION_FIELDS_SHAPE = `{ decision, reason, options?: string[], evidence?: string[], authority?, reversedWhen?, node?: ${NODE_DECISION_SHAPE} (workflow decisions only) }`;
 
 export const createEntityCommentRequestSchema = z.strictObject({
 	intent: z.enum(COMMENT_INTENTS),

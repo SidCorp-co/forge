@@ -27,6 +27,11 @@ describe('the fields of a decision record', () => {
     ).toBeNull();
   });
 
+  it('takes the options weighed and the evidence beside the choice and its why (REQ-79 BC-11)', () => {
+    const fields = ['decision', 'why', 'options', 'evidence'].map(field);
+    expect(refusalOf({ kind: 'decision', contract: 1, fields })).toBeNull();
+  });
+
   it('refuses the first key outside the set at its pointer, naming every accepted key', () => {
     const r = refusalOf({
       kind: 'decision',
