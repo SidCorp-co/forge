@@ -125,8 +125,8 @@ describe('forge_requirements links a design and traces a criterion onto it', () 
       criterion: 'BC-1',
       trace: { flow: 'traced', steps: ['his'], edges: [] },
     });
-    const rest = await api(token, 'GET', `/api/projects/${projectId}/requirements/${key}`);
-    expect(rest.body.traces).toEqual([expect.objectContaining({ code: 'BC-1', steps: ['his'] })]);
+    const saved = shown(await door('get', {}));
+    expect(saved.traces).toEqual([expect.objectContaining({ code: 'BC-1', steps: ['his'] })]);
 
     expect(changed(await door('unlink_design', { workflow: 'traced' }))).toEqual({
       workflow: 'traced',
@@ -141,6 +141,42 @@ describe('forge_requirements links a design and traces a criterion onto it', () 
       steps: ['his'],
     });
     expect(refusals(again)).toContain('REQUIREMENT_DESIGN_UNLINKED /workflow');
+  });
+
+  it('is found, described and called through forge_find, forge_describe and forge_call alone (ISS-2150 c2)', async () => {
+    const found = await call(pat, 'forge_find', { query: 'link a design to a requirement' });
+    expect(found.isError, found.text).toBe(false);
+    expect(found.text).toContain('requirements.link_design');
+    const described = await call(pat, 'forge_describe', { action: 'requirements.link_design' });
+    expect(described.isError, described.text).toBe(false);
+    const via = (action: string, args: Body) =>
+      call(pat, 'forge_call', {
+        action: `requirements.${action}`,
+        args: { projectId, requirement: key, ...args },
+      });
+    const viaBody = async (action: string, args: Body) => {
+      const c = await via(action, args);
+      expect(c.isError, c.text).toBe(false);
+      return ((c.body.result as Body | undefined) ?? c.body) as Body;
+    };
+    expect((await viaBody('link_design', { workflow: 'traced' })).changed).toEqual({
+      workflow: 'traced',
+      linked: true,
+    });
+    expect(
+      (await viaBody('trace_criterion', { code: 'BC-1', workflow: 'traced', steps: ['his'] }))
+        .changed,
+    ).toEqual({ criterion: 'BC-1', trace: { flow: 'traced', steps: ['his'], edges: [] } });
+    expect(((await viaBody('get', {})).requirement as Body).traces).toEqual([
+      expect.objectContaining({ code: 'BC-1', flow: 'traced', steps: ['his'] }),
+    ]);
+    expect((await viaBody('unlink_design', { workflow: 'traced' })).changed).toEqual({
+      workflow: 'traced',
+      linked: false,
+    });
+    const gone = (await viaBody('get', {})).requirement as Body;
+    expect(gone.designs).toEqual([]);
+    expect(gone.traces).toEqual([]);
   });
 
   it('lists the three actions with the grant each needs', async () => {
