@@ -3,7 +3,7 @@
 // `finish.ts` so a shipped-in record made at a finish imports no cycle.
 
 import { sql } from 'drizzle-orm';
-import type { Tx } from '../db/client.js';
+import { db, type Tx } from '../db/client.js';
 import type { IssueStatus } from '../db/schema.js';
 import { pipelineRuns } from '../db/schema.js';
 import type { TransitionActor } from '../issues/index.js';
@@ -13,6 +13,7 @@ import { isRefusal } from '../lib/refusal.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { refuseLostReleaseClaim } from './claim-conflicts.js';
 import { unclosedOf } from './close-failure.js';
+import { withUnjudgedSaid } from './close-reason.js';
 import { FENCE_LOST, type UnclosedIssue } from './refuse.js';
 
 export interface ClaimedRow {
@@ -34,7 +35,8 @@ export interface RosterCloseResult {
 export type RosterFence = ((tx: Tx) => Promise<void>) | undefined;
 
 /**
- * Each claimed issue closed under the fence; one that will not close is named with its reason. One
+ * Each claimed issue closed under the fence, its reason naming the criteria it closes unjudged
+ * (`close-reason.ts:withUnjudgedSaid`); one that will not close is named with its reason. One
  * claimed already `closed` (met in scope, no shipped release holding it, `waitingForReleaseSql`) is
  * carried as it stands: the release moves no status, and its record is what reads it released.
  */
@@ -55,6 +57,7 @@ export async function closeRoster(
       continue;
     }
     try {
+      const said = await withUnjudgedSaid(db, issue.id, runId, reason);
       await transitionIssueStatus(
         {
           id: issue.id,
@@ -65,7 +68,7 @@ export async function closeRoster(
         'closed',
         actor,
         {
-          ...(reason ? { reason } : {}),
+          ...(said ? { reason: said } : {}),
           beforeStatusWrite: async (tx) => {
             await fence?.(tx);
             await refuseLostReleaseClaim(tx, issue.id, runId);

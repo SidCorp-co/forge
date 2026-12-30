@@ -125,6 +125,9 @@ async function landed(seq: number, landing: string, n = 3): Promise<string> {
     id,
     Array.from({ length: n }, (_, i) => ({ n: i + 1, statement: `criterion ${i + 1} holds` })),
   );
+  // its criteria were written before it landed, as criteria its landing claims are (ISS-2383)
+  await db.execute(sql`
+    UPDATE issue_criteria SET created_at = now() - interval '3 hours' WHERE issue_id = ${id}`);
   await classAsCodeProperty(world.projectId, world.ownerId, id);
   await seedIssueStatus(id, 'awaiting_release');
   return id;

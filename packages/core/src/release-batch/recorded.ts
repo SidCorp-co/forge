@@ -28,7 +28,7 @@ import { admitRoster } from './blockers.js';
 import { type RecordedVerification, resolveReleaseSites } from './channel.js';
 import { claimRoster, RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
 import { unclosedOf } from './close-failure.js';
-import { recordedCloseReason } from './close-reason.js';
+import { recordedCloseReason, withUnjudgedSaid } from './close-reason.js';
 import { recordRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { carryNaming } from './naming.js';
@@ -163,7 +163,7 @@ export async function closeRecorded(
         { id: issue.id, projectId, status: RELEASE_GATE_STATUS, reopenCount: 0 },
         'closed',
         await accountActor(userId),
-        { reason: recordedCloseReason(version) },
+        { reason: await withUnjudgedSaid(db, issue.id, runId, recordedCloseReason(version)) },
       );
       closed.push(issue.id);
     } catch (err) {

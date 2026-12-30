@@ -353,7 +353,7 @@ export async function postMovedOut(
 /**
  * closed from awaiting_release, met in scope: a release closes what it claimed
  * (`issues.release_batch_run_id`) and answers its own criteria hold, refused where one fails this
- * round (`release-close-failing.ts`); a design-only issue needs no one,
+ * round or no landing claims an unjudged one (`release-close-failing.ts`); a design-only issue needs no one,
  * its approved revisions being what it delivered (REQ-45 BC-4), and neither does an adoption-only one
  * while its record holds (REQ-5 BC-17). Otherwise the close is the holding run's (`notTheHolder`, as
  * its move here was, `held` naming who else holds it), over its release note (`close-note-guard.ts`),
@@ -369,12 +369,14 @@ export async function inScopeGuard(
   const rows = (await ctx.executor.execute(
     sql`SELECT release_batch_run_id FROM issues WHERE id = ${ctx.issue.id}`,
   )) as unknown as Array<{ release_batch_run_id: string | null }>;
-  if (rows[0]?.release_batch_run_id) {
-    // its own criteria hold only where none fails this round (ISS-1397): one that does is not closed
+  const runId = rows[0]?.release_batch_run_id ?? null;
+  if (runId) {
+    // its own criteria hold only where none fails this round (ISS-1397) and every unjudged one landed
+    // (ISS-2383): one that does not is not closed
     return (
       (await criteriaTextUnread(ctx)) ??
       unmetUnread(ctx, 'a release claimed it') ??
-      (await releaseCloseFailing(ctx, UNMET_DESTINATIONS)) ??
+      (await releaseCloseFailing(ctx, UNMET_DESTINATIONS, runId)) ??
       (await liveUnmetFault(ctx, new Set(), true, true))
     );
   }

@@ -84,7 +84,7 @@ async function shipped(agoMin: number, realShip = false, criteria = 1) {
   await rows(sql`UPDATE issues SET release_batch_run_id = ${runId} WHERE id = ${issue.id}`);
   for (let n = 1; n <= criteria; n += 1) {
     await rows(
-      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${issue.id}, ${n}, ${`it works ${n}`}, ${n - 1})`,
+      sql`INSERT INTO issue_criteria (issue_id, n, statement, position, created_at) VALUES (${issue.id}, ${n}, ${`it works ${n}`}, ${n - 1}, now() - interval '1 hour')`,
     );
   }
   // what a real ship leaves: the finish closes the roster, then the run's claims are let go, so no
@@ -191,7 +191,7 @@ describe('a release is judged once for its whole roster, on its served build', (
       mergedAt: new Date(),
     });
     await rows(
-      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${issue.id}, 1, 'it works', 0)`,
+      sql`INSERT INTO issue_criteria (issue_id, n, statement, position, created_at) VALUES (${issue.id}, 1, 'it works', 0, now() - interval '1 hour')`,
     );
     const recorded = await api(token, 'POST', at('/release-records'), {
       issueIds: [issue.id],

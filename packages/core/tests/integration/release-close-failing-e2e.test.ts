@@ -6,13 +6,18 @@
  * - a release record over such an issue leaves it at `awaiting_release`, named in the record's
  *   `failed` with the criterion and the way on, while the rest of its roster closes;
  * - a finished batch closes through the same move, and leaves it the same way;
- * - an issue open, passing or failed before its reopen closes, with no verdict written (ISS-2093).
+ * - an issue open, passing or failed before its reopen closes, with no verdict written (ISS-2093);
+ * - an unjudged criterion no landing claims (added after the issue last landed, named by no commit on
+ *   the release's range) holds the issue the same way, while one its landing claims closes, its close
+ *   reason naming it unjudged (ISS-2383, from 0.4.0-dev.1190).
  *
  * @direct-test-of packages/core/src/issues/criteria/close-verdicts.ts
  * @direct-test-of packages/core/src/issues/release-close-failing.ts
  * @direct-test-of packages/core/src/issues/close-in-scope.ts
  * @direct-test-of packages/core/src/release-batch/recorded.ts
  * @direct-test-of packages/core/src/release-batch/close-roster.ts
+ * @direct-test-of packages/core/src/release-batch/close-reason.ts
+ * @direct-test-of packages/core/src/issues/release-close-unbuilt.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -68,21 +73,54 @@ afterAll(async () => {
 });
 
 let seq = 250;
-/** An issue its run landed, at `awaiting_release` with its merge and release note recorded. */
-async function landed(criteria: string[]): Promise<string> {
+/**
+ * An issue its run landed, at `awaiting_release` with its merge and release note recorded: `criteria`
+ * live before it landed, `addedAfter` added once it had (an umbrella's later round, never built).
+ */
+async function landed(criteria: string[], addedAfter: string[] = []): Promise<string> {
   seq += 1;
   const id = randomUUID();
   await rows(sql`
     INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, merged_at, merged_commit_sha, release_notes)
     VALUES (${id}, ${projectId}, ${seq}, ${`adminhub work ${seq}`}, 'awaiting_release', ${ownerId}, now(), ${SHA}, ${NOTE}::jsonb)`);
-  for (const [i, statement] of criteria.entries()) {
+  for (const [i, statement] of [...criteria, ...addedAfter].entries()) {
+    const shift = i < criteria.length ? sql`- interval '1 hour'` : sql`+ interval '1 hour'`;
     await rows(sql`
-      INSERT INTO issue_criteria (issue_id, n, statement, position)
-      VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
+      INSERT INTO issue_criteria (issue_id, n, statement, position, created_at)
+      SELECT ${id}, ${i + 1}, ${statement}, ${i}, merged_at ${shift} FROM issues WHERE id = ${id}`);
   }
   await classAsCodeProperty(projectId, ownerId, id);
   return id;
 }
+
+/** A release run claiming `issueIds`, its kept range holding commits with these subjects. */
+async function claimedByRun(issueIds: string[], version: string, subjects: string[] = []) {
+  const runId = randomUUID();
+  const commits = subjects.map((subject, i) => ({
+    sha: `${i}`.padStart(40, 'e'),
+    subject,
+    paths: [],
+  }));
+  await rows(sql`
+    INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, release_version, metadata)
+    VALUES (${runId}, ${projectId}, 'system', 'running', now(), ${version},
+            ${JSON.stringify({ source: 'release-batch', issueIds, range: { state: 'read', commits } })}::jsonb)`);
+  for (const id of issueIds) {
+    await rows(sql`UPDATE issues SET release_batch_run_id = ${runId} WHERE id = ${id}`);
+  }
+  return runId;
+}
+
+const keyOf = async (id: string) =>
+  `ISS-${(await rows<{ iss_seq: number }>(sql`SELECT iss_seq FROM issues WHERE id = ${id}`))[0]?.iss_seq}`;
+
+const closeReasonOf = async (id: string) =>
+  (
+    await rows<{ reason: string | null }>(sql`
+      SELECT reason FROM kernel_transitions
+       WHERE entity = 'issue' AND entity_id = ${id} AND to_status = 'closed'
+       ORDER BY created_at DESC LIMIT 1`)
+  )[0]?.reason ?? null;
 
 async function judged(issueId: string, n: number, verdict: 'pass' | 'fail'): Promise<void> {
   await rows(sql`
@@ -176,6 +214,9 @@ describe('a release record writes no verdict no judge read (ISS-2093)', () => {
   it('closes an issue with no verdict leaving its criteria unjudged, names them, and takes a skip after', async () => {
     const unjudged = await landed([]);
     await completeIssueReadyRecord(projectId, ownerId, unjudged, seq);
+    // its ready record was written before it landed, as a criterion its landing claims is (ISS-2383)
+    await rows(sql`
+      UPDATE issue_criteria SET created_at = created_at - interval '1 hour' WHERE issue_id = ${unjudged}`);
     const partly = await landed(['orders list the store', 'orders sort by store']);
     await judged(partly, 1, 'pass');
 
@@ -207,5 +248,82 @@ describe('a release record writes no verdict no judge read (ISS-2093)', () => {
     const r = await recordRelease([met], '0.7.1');
 
     expect(r).toMatchObject({ closed: [met], failed: [], notJudged: [] });
+  });
+});
+
+describe('a release closes no issue over a criterion nobody built (ISS-2383)', () => {
+  it('holds an issue marked at one round whose later criterion no landing claims, and closes the built one unjudged', async () => {
+    const umbrella = await landed(['orders list the store'], ['orders sort by store']);
+    const built = await landed(['stores list their orders']);
+
+    const r = await recordRelease([umbrella, built], '0.40.0');
+
+    expect(r.closed).toEqual([built]);
+    expect(r.failed.map((f) => f.id)).toEqual([umbrella]);
+    const reason = r.failed[0]?.reason ?? '';
+    expect(reason).toContain('criterion 2 has no verdict and no landing claims it');
+    expect(reason).not.toContain('criterion 1');
+    expect(reason).toContain('waits at `awaiting_release`');
+    expect(reason).toContain('`unmet`');
+    expect(reason).toContain('mark that landing');
+    expect(await statusOf(umbrella)).toBe('awaiting_release');
+    // REQ-45 BC-2 unchanged: a criterion its landing claims closes with no verdict, said unjudged
+    expect(await statusOf(built)).toBe('closed');
+    expect(await closeReasonOf(built)).toContain('Went out unjudged: c1');
+  });
+
+  it('closes it once a later round is marked, the mark claiming every criterion live when it was made', async () => {
+    const umbrella = await landed(['orders list the store'], ['orders sort by store']);
+    await rows(sql`
+      INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
+      VALUES (${umbrella}, 'user', ${ownerId}, 'agent', 'issue.mergeMarked',
+              ${JSON.stringify({ commit: SHA, stamped: false })}::jsonb, now() + interval '2 hours')`);
+
+    const r = await recordRelease([umbrella], '0.41.0');
+
+    expect(r).toMatchObject({ closed: [umbrella], failed: [] });
+    expect(await closeReasonOf(umbrella)).toContain('Went out unjudged: c1-2');
+  });
+
+  it("closes it where a commit on the finished batch's range names the criterion, and names the code apart", async () => {
+    const named = await landed(['orders list the store'], ['orders sort by store', 'it pages']);
+    const other = await landed(['orders list the store'], ['orders sort by store']);
+    const key = await keyOf(named);
+    const runId = await claimedByRun([named, other], '0.42.0', [
+      `fix(orders): orders sort by store (${key} c2, c3)`,
+      `fix(orders): a neighbour (${key}0 c2)`,
+    ]);
+    const { closeRoster } = await import('../../src/release-batch/close-roster.js');
+    const { accountActor } = await import('../../src/issues/index.js');
+
+    const batch = await closeRoster(
+      [
+        { id: named, status: 'awaiting_release', reopenCount: 0, projectId },
+        { id: other, status: 'awaiting_release', reopenCount: 0, projectId },
+      ],
+      runId,
+      await accountActor(ownerId),
+      undefined,
+    );
+
+    expect(batch.closed).toEqual([named]);
+    expect(batch.failed).toMatchObject([{ id: other, code: 'CLOSE_CRITERION_UNBUILT' }]);
+    expect(await statusOf(other)).toBe('awaiting_release');
+    expect(await closeReasonOf(named)).toBe(
+      'Went out unjudged: c1-3, built by its landing and judged after the ship.',
+    );
+  });
+});
+
+describe('which criteria a subject names (ISS-2383)', () => {
+  it('reads the key with its criteria, folded runs and lists, never a longer key', async () => {
+    const { criteriaNamedIn } = await import('../../src/issues/release-close-unbuilt.js');
+    const subjects = [
+      'feat(x): a thing (ISS-12 c3 c4)',
+      'fix(y): another (ISS-12 c6-8, ISS-9 c1)',
+      'fix(z): not ours (ISS-123 c40) (ISS-12)',
+      'chore: c50 ISS-12c51',
+    ];
+    expect([...criteriaNamedIn(subjects, 'ISS-12')].sort((a, b) => a - b)).toEqual([3, 4, 6, 7, 8]);
   });
 });

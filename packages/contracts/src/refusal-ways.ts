@@ -330,6 +330,10 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		way: "name where each unmet criterion goes in `unmet` on the close (the next batch's issue, a new issue or the requirement)",
 		opens: HOLDER,
 	},
+	CLOSE_CRITERION_UNBUILT: {
+		way: "land its work and mark that landing again (POST /api/issues/:id/merge), or move it out in `unmet` with its destination",
+		opens: HOLDER,
+	},
 	CLOSE_LIVE_CRITERION_UNMET: {
 		way: "record a passing verdict for each live criterion on the running build, or move it out in `unmet` with its destination",
 		opens: `the judge of the criteria; ${HOLDER} moves a criterion out`,

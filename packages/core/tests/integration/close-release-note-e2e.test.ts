@@ -85,9 +85,10 @@ async function landedHeld(): Promise<string> {
   await rows(sql`
     INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, merged_at, merged_commit_sha)
     VALUES (${id}, ${projectId}, ${seq}, ${`gwork work ${seq}`}, 'awaiting_release', ${ownerId}, now(), ${SHA})`);
+  // written before the issue landed, as a criterion its landing claims is (ISS-2383)
   await rows(sql`
-    INSERT INTO issue_criteria (issue_id, n, statement, position)
-    VALUES (${id}, 1, 'the timesheet totals the week', 0)`);
+    INSERT INTO issue_criteria (issue_id, n, statement, position, created_at)
+    VALUES (${id}, 1, 'the timesheet totals the week', 0, now() - interval '1 hour')`);
   await classAsCodeProperty(projectId, ownerId, id);
   ok(
     await call('holder', 'PATCH', `/api/issues/${id}`, {

@@ -305,6 +305,7 @@ export {
   releaseRunClaims,
   returnTakenClaims,
 } from './release-claim.js';
+export { unjudgedAtRelease } from './release-close-unbuilt.js';
 export {
   arrivedAfterOf,
   holdingReleaseRunsSql,

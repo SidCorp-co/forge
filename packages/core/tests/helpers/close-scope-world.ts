@@ -89,9 +89,10 @@ export async function landed(
     INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, merged_at, merged_commit_sha, release_notes)
     VALUES (${id}, ${projectId}, ${seq}, ${`catalog work ${seq}`}, ${status}, ${ownerId}, now(), ${SHA}, ${NOTE}::jsonb)`);
   for (const [i, statement] of criteria.entries()) {
+    // written before the issue landed, as a criterion its landing claims is (ISS-2383)
     await rows(sql`
-      INSERT INTO issue_criteria (issue_id, n, statement, position)
-      VALUES (${id}, ${i + 1}, ${statement}, ${i})`);
+      INSERT INTO issue_criteria (issue_id, n, statement, position, created_at)
+      VALUES (${id}, ${i + 1}, ${statement}, ${i}, now() - interval '1 hour')`);
   }
   if (!live) await classAsCodeProperty(projectId, ownerId, id);
   return { id, key: `ISS-${seq}` };
