@@ -417,7 +417,7 @@ async function linkDesign(ctx: McpContext, projectId: string, input: Input) {
   return written(
     'link_design',
     await linkWorkflow({ projectId, ref, actor: actorOf(ctx), workflowId }),
-    () => ({ workflow: workflowId }),
+    () => ({ workflowId, flow: workflow }),
   );
 }
 
@@ -428,7 +428,7 @@ async function unlinkDesign(ctx: McpContext, projectId: string, input: Input) {
   return written(
     'unlink_design',
     await unlinkWorkflow({ projectId, ref, actor: actorOf(ctx), workflowId }),
-    () => ({ workflow: workflowId }),
+    () => ({ workflowId, flow: workflow }),
   );
 }
 

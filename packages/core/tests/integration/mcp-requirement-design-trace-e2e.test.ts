@@ -49,6 +49,10 @@ const refusals = (c: Called) =>
   (
     (c.body.error as { refusals?: { code: string; path: string }[] } | undefined)?.refusals ?? []
   ).map((r) => `${r.code} ${r.path}`);
+const changed = (c: Called) => {
+  expect(c.isError, c.text).toBe(false);
+  return c.body.changed as Body;
+};
 const shown = (c: Called) => {
   expect(c.isError, c.text).toBe(false);
   return c.body.requirement as Body;
@@ -104,8 +108,8 @@ describe('forge_requirements links a design and traces a criterion onto it', () 
   });
 
   it('links by flow name, traces steps, refuses an unknown step, and unlinks', async () => {
-    const linked = shown(await door('link_design', { workflow: 'traced' }));
-    expect(linked.designs).toEqual([expect.objectContaining({ flow: 'traced' })]);
+    const linked = changed(await door('link_design', { workflow: 'traced' }));
+    expect(linked).toEqual({ workflow: 'traced', linked: true });
 
     const wrong = await door('trace_criterion', {
       code: 'BC-1',
@@ -114,14 +118,21 @@ describe('forge_requirements links a design and traces a criterion onto it', () 
     });
     expect(refusals(wrong)).toContain('WORKFLOW_NODE_UNKNOWN /steps/0');
 
-    const traced = shown(
+    const traced = changed(
       await door('trace_criterion', { code: 'BC-1', workflow: 'traced', steps: ['his'] }),
     );
-    expect(traced.traces).toEqual([{ code: 'BC-1', flow: 'traced', steps: ['his'], edges: [] }]);
+    expect(traced).toEqual({
+      criterion: 'BC-1',
+      trace: { flow: 'traced', steps: ['his'], edges: [] },
+    });
     const rest = await api(token, 'GET', `/api/projects/${projectId}/requirements/${key}`);
     expect(rest.body.traces).toEqual([expect.objectContaining({ code: 'BC-1', steps: ['his'] })]);
 
-    const gone = shown(await door('unlink_design', { workflow: 'traced' }));
+    expect(changed(await door('unlink_design', { workflow: 'traced' }))).toEqual({
+      workflow: 'traced',
+      linked: false,
+    });
+    const gone = shown(await door('get', {}));
     expect(gone.designs).toEqual([]);
     expect(gone.traces).toEqual([]);
     const again = await door('trace_criterion', {

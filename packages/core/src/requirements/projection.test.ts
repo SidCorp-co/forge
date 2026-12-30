@@ -129,10 +129,10 @@ describe('a requirement write answers its act, the head and what changed (ISS-87
 
   it('names the design a link touched and whether it is linked now', () => {
     expect(
-      requirementWriteAnswerOf(detail, 'unlink_design', { workflow: 'x' }, false),
+      requirementWriteAnswerOf(detail, 'unlink_design', { workflowId: 'x', flow: 'gone' }, false),
     ).toMatchObject({
       act: 'unlink_design',
-      changed: { workflow: 'x', linked: false },
+      changed: { workflow: 'gone', linked: false },
     });
   });
 });

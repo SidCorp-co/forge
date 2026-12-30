@@ -55,8 +55,13 @@ export type RequirementWriteAct =
 
 export type RequirementWriteChange =
   | { revision: number }
-  | { workflow: string }
+  | { workflowId: string; flow: string }
   | { criterion: string };
+
+function traceOf(r: RequirementDetail, code: string) {
+  const t = r.traces.find((x) => x.code === code);
+  return t ? { flow: t.flow, steps: t.steps, edges: t.edges } : null;
+}
 
 function revisionChanged(r: RequirementDetail, n: number) {
   const rev = r.revisions.find((x) => x.revision === n);
@@ -91,15 +96,12 @@ export function requirementWriteAnswerOf(
   const changed =
     'revision' in change
       ? revisionChanged(r, change.revision)
-      : 'workflow' in change
+      : 'workflowId' in change
         ? {
-            workflow: change.workflow,
-            linked: r.workflows.some((w) => w.workflowId === change.workflow),
+            workflow: change.flow,
+            linked: r.workflows.some((w) => w.workflowId === change.workflowId),
           }
-        : {
-            criterion: change.criterion,
-            trace: r.traces.find((t) => t.code === change.criterion) ?? null,
-          };
+        : { criterion: change.criterion, trace: traceOf(r, change.criterion) };
   return {
     act,
     ...(created ? { created: true } : {}),
