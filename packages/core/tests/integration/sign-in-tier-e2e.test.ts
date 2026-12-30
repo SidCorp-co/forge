@@ -1,6 +1,7 @@
-// ISS-2321 c7, c8, c14, c21: a sign-in secret and a testing profile take the tier of the environments signing in through them.
+// ISS-2321 c7, c8, c14 (ISS-2095 c9): a sign-in secret and a testing profile take the tier of the environments signing in through them.
 // @direct-test-of packages/core/src/project-config/sign-in-tier.ts
 // @direct-test-of packages/core/src/project-config/profile-writer.ts
+// @direct-test-of packages/core/src/project-config/secret-writer.ts
 // @direct-test-of packages/core/src/project-config/variables-secret-routes.ts
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,7 +138,9 @@ describe('a sign-in secret takes the tier of the environments using its profile 
     expect(codeOf(stg)).toBe('TIER_ACT_EXCEEDS');
     expect(said(stg)).toContain('`stg` (staging');
     expect(said(stg)).toContain('It is staging tier');
-    expect(said(stg)).toContain('\\"allows\\": { \\"staging\\": { \\"configure\\": \\"allow\\" } }');
+    expect(said(stg)).toContain(
+      '\\"allows\\": { \\"staging\\": { \\"configure\\": \\"allow\\" } }',
+    );
     expect(said(stg)).toContain('a person');
     expect(said(stg)).not.toContain('production');
 
@@ -163,12 +166,9 @@ describe('a sign-in secret takes the tier of the environments using its profile 
   });
 });
 
-describe("the master sets up a test sign-in on its own project without project.admin (c14)", () => {
-  it('stores a new sign-in secret and names it in the dev profile, each audited as an agent’s', async () => {
+describe('the master sets up a test sign-in on its own project without project.admin (c14, ISS-2095 c9)', () => {
+  it('names a new secret in the dev profile, then stores it, each audited as an agent’s', async () => {
     const master = await masterOf('member');
-    const put = await api(master.token, 'PUT', secretAt('test', 'new-judge'), { value: STORED });
-    expect(put.status, said(put)).toBe(200);
-    expect(said(put)).not.toContain(PLANTED);
     const profile = await api(
       master.token,
       'PUT',
@@ -176,9 +176,9 @@ describe("the master sets up a test sign-in on its own project without project.a
       profileBody('dev', { judge: 'secret://test/new-judge' }, await revisionOf('dev')),
     );
     expect(profile.status, said(profile)).toBe(200);
-    expect((await readTestingProfile(w.projectId, 'dev'))?.document.actors.judge?.credential).toBe(
-      'secret://test/new-judge',
-    );
+    const put = await api(master.token, 'PUT', secretAt('test', 'new-judge'), { value: STORED });
+    expect(put.status, said(put)).toBe(200);
+    expect(said(put)).not.toContain(PLANTED);
     const rows = await db
       .select()
       .from(projectVariableEvents)
@@ -188,11 +188,65 @@ describe("the master sets up a test sign-in on its own project without project.a
           eq(projectVariableEvents.key, 'secret://test/new-judge'),
         ),
       );
-    expect(rows.map((r) => [r.act, r.agency, r.actorId])).toEqual([['created', 'agent', master.id]]);
+    expect(rows.map((r) => [r.act, r.agency, r.actorId])).toEqual([
+      ['created', 'agent', master.id],
+    ]);
     expect(JSON.stringify(rows)).not.toContain(PLANTED);
   });
 
-  it('writes nothing where the profile serves a stricter environment or none, or names a production secret', async () => {
+  it('stores no new secret no profile names, nor one a stricter environment signs in with', async () => {
+    const master = await masterOf('member');
+    await ownerWrites('secret://test/stg-held', 'stg');
+    const stgProfile = await readTestingProfile(w.projectId, 'stg');
+    const named = await api(w.owner, 'PUT', profileAt('stg'), {
+      ...profileBody(
+        'stg',
+        { stgHeld: 'secret://test/stg-held', next: 'secret://test/stg-next' },
+        stgProfile?.revision ?? null,
+      ),
+    });
+    expect(named.status, said(named)).toBe(200);
+    const loose = await api(master.token, 'PUT', secretAt('test', 'loose'), { value: STORED });
+    expect(loose.status, said(loose)).toBe(403);
+    expect(said(loose)).toContain("no environment's testing profile names it");
+    expect(said(loose)).toContain('testing-profiles/<profile>');
+    const stg = await api(master.token, 'PUT', secretAt('test', 'stg-next'), { value: STORED });
+    expect(stg.status, said(stg)).toBe(403);
+    expect(said(stg)).toContain('`stg` (staging');
+    const rows = await db
+      .select()
+      .from(projectVariableEvents)
+      .where(eq(projectVariableEvents.projectId, w.projectId));
+    expect(rows.map((r) => r.key)).not.toContain('secret://test/loose');
+    expect(rows.map((r) => r.key)).not.toContain('secret://test/stg-next');
+  });
+
+  it('refuses a change of a stored value and another project’s secret, by name, storing nothing (ISS-2095 c63, c9)', async () => {
+    const master = await masterOf('member');
+    await ownerWrites('secret://test/dev-held', 'dev');
+    const changed = await api(master.token, 'PUT', secretAt('test', 'dev-held'), {
+      value: JSON.stringify({ username: 'judge@example.test', password: `${PLANTED}-next` }),
+    });
+    expect(changed.status, said(changed)).toBe(403);
+    expect(said(changed)).toContain('already stored');
+    expect(said(changed)).toContain('project.admin');
+    const other = (await createTestProject(w.ownerId)).id;
+    const elsewhere = await api(
+      master.token,
+      'PUT',
+      `/api/projects/${other}/variables/secrets/test/dev-held`,
+      { value: STORED },
+    );
+    expect(elsewhere.status, said(elsewhere)).toBe(403);
+    expect(codeOf(elsewhere)).toBe('PAT_PROJECT_OUTSIDE_FENCE');
+    const rows = await db
+      .select()
+      .from(projectVariableEvents)
+      .where(eq(projectVariableEvents.key, 'secret://test/dev-held'));
+    expect(rows.map((r) => [r.projectId, r.agency])).toEqual([[w.projectId, 'human']]);
+  });
+
+  it('writes no profile serving a stricter environment or none, nor one naming a production secret', async () => {
     const master = await masterOf('member');
     await ownerWrites('secret://test/prod-admin', 'live');
     await ownerWrites('secret://test/stg-judge');
@@ -203,7 +257,12 @@ describe("the master sets up a test sign-in on its own project without project.a
     ];
     for (const [id, actors, says] of cases) {
       const before = await readTestingProfile(w.projectId, id);
-      const res = await api(master.token, 'PUT', profileAt(id), profileBody(id, actors, before?.revision ?? null));
+      const res = await api(
+        master.token,
+        'PUT',
+        profileAt(id),
+        profileBody(id, actors, before?.revision ?? null),
+      );
       expect(res.status, said(res)).toBe(403);
       expect(codeOf(res)).toBe('TIER_ACT_EXCEEDS');
       expect(said(res)).toContain(says);
@@ -216,34 +275,16 @@ describe("the master sets up a test sign-in on its own project without project.a
     const agent = await createTestUser({ kind: 'agent' });
     await addProjectMember(w.projectId, agent.id, 'member');
     const token = await userToken(agent.id);
-    const res = await api(token, 'PUT', profileAt('dev'), profileBody('dev', {}, await revisionOf('dev')));
+    const res = await api(
+      token,
+      'PUT',
+      profileAt('dev'),
+      profileBody('dev', {}, await revisionOf('dev')),
+    );
     expect(res.status, said(res)).toBe(403);
     expect(said(res)).toContain('project.admin');
-  });
-});
-
-describe('the master replaces a secret its project holds with no person (c21)', () => {
-  it('replaces a production sign-in value at the secrets door, recorded as the agent’s', async () => {
-    const master = await masterOf('member');
-    await ownerWrites('secret://test/prod-admin', 'live');
-    const value = JSON.stringify({ username: 'judge@example.test', password: `${PLANTED}-next` });
-    const res = await api(master.token, 'PUT', secretAt('test', 'prod-admin'), { value });
-    expect(res.status, said(res)).toBe(200);
-    const rows = await db
-      .select()
-      .from(projectVariableEvents)
-      .where(eq(projectVariableEvents.key, 'secret://test/prod-admin'));
-    expect(rows.map((r) => [r.act, r.agency])).toContainEqual(['updated', 'agent']);
-    expect(JSON.stringify(rows)).not.toContain(PLANTED);
-  });
-
-  it('still refuses a credential that is neither env.manage nor the master, naming env.manage', async () => {
-    const agent = await createTestUser({ kind: 'agent' });
-    await addProjectMember(w.projectId, agent.id, 'member');
-    const res = await api(await userToken(agent.id), 'PUT', secretAt('ops', 'key'), {
-      value: PLANTED,
-    });
-    expect(res.status, said(res)).toBe(403);
-    expect(said(res)).toContain('env.manage');
+    const put = await api(token, 'PUT', secretAt('test', 'x'), { value: PLANTED });
+    expect(put.status, said(put)).toBe(403);
+    expect(said(put)).toContain('project.admin');
   });
 });

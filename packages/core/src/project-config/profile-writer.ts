@@ -6,8 +6,8 @@ import { loadProjectAccess } from '../lib/authz.js';
 import { RefusalError } from '../lib/refusal.js';
 import { actsAsMaster, permissionRefusal } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
-import { adminsSaid } from './secret-merger.js';
 import type { TestingProfile } from './policy-schema.js';
+import { adminsSaid } from './secret-merger.js';
 import { credentialRefs, readTestingProfile } from './service.js';
 import { profileSignInTier, secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
 

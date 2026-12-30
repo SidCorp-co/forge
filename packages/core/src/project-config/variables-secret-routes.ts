@@ -13,9 +13,9 @@ import { requiresByRule } from '../permissions/index.js';
 import { MERGEABLE_SECRET_KEYS, mergeSetRefusals } from './secret-merge-set.js';
 import { adminsSaid, MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
 import { mergeSecret, writeSecret } from './secret-write.js';
+import { requireSecretWriter } from './secret-writer.js';
 import { SECRET_VALUE_MAX } from './service.js';
 import { secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
-import { callerOf, requireWriter } from './variables-service.js';
 
 export const variableSecretRoutes = new Hono<{ Variables: AuthVars }>();
 
@@ -29,10 +29,9 @@ const secretParam = zValidator(
 );
 const secretBody = z.strictObject({ value: z.string().min(1).max(SECRET_VALUE_MAX) });
 const mergeBody = z.strictObject({ set: z.record(z.string(), z.unknown()) });
-/** A direct write of a sensitive value: env.manage, or the project's own master outside strict (`requireWriter`). */
 const WRITER = requiresByRule(
-  'project-config/variables-service.ts:requireWriter',
-  "env.manage, person or agent; or the project's own master outside strict (ISS-2359, ISS-2321 c14, c21); the service refuses every other write by name",
+  'project-config/secret-writer.ts:requireSecretWriter',
+  "project.admin, an agent among them where the secret's sign-in tier opens configuring; or outside strict the project's own master storing a new testing secret whose environments its policy opens for configuring (ISS-2321 c14, ISS-2095 c9); every other write is refused by name",
   { permission: 'project.write', param: 'id' },
 );
 const MERGER = requiresByRule(
@@ -94,18 +93,21 @@ variableSecretRoutes.put(
     const { id, scope, name } = c.req.valid('param');
     const reservedAnswer = reservedScope(c, id, scope);
     if (reservedAnswer) return reservedAnswer;
-    // one writer rule for every sensitive value (ISS-2359): env.manage, or the master outside strict
-    await requireWriter(await callerOf(id, c.get('userId')), `writing ${secretRefOf(scope, name)}`, {
-      environment: null,
-      sensitive: true,
-    });
     const actor = restActor(c);
+    const lane = await requireSecretWriter({
+      projectId: id,
+      userId: actor.id,
+      agency: actor.agency,
+      scope,
+      name,
+    });
     const outcome = await writeSecret({
       projectId: id,
       scope,
       name,
       value: c.req.valid('json').value,
       actor: { id: actor.id, tokenId: actor.tokenId, agency: actor.agency },
+      ...(lane === 'master' && { detail: { via: 'master-new-testing-secret' } }),
     });
     if (!outcome.ok && 'refusals' in outcome) {
       return refused(c, outcome.refusals, 'CONFIG_REFUSED');

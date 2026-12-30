@@ -71,10 +71,7 @@ export async function secretSignInTier(
 }
 
 /** A testing profile's tier: the strictest environment that signs in through it (c14). */
-export async function profileSignInTier(
-  projectId: string,
-  profileId: string,
-): Promise<SignInTier> {
+export async function profileSignInTier(projectId: string, profileId: string): Promise<SignInTier> {
   return tierOver(projectId, (await profileUsers(projectId)).get(profileId) ?? []);
 }
 
@@ -108,5 +105,8 @@ export function signInTierRefusal(input: {
   const { projectId, read, what, none, act, grantors } = input;
   if (read.reach === 'allow') return null;
   const detail = `${what} takes the tier of the environments that sign in through it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} waits for a person: ${grantors} may make it. ${openingLine(projectId, read.tier)} Nothing was written.`;
-  return new RefusalError([{ code: 'TIER_ACT_EXCEEDS', path: '/secret', detail }], 'TIER_ACT_EXCEEDS');
+  return new RefusalError(
+    [{ code: 'TIER_ACT_EXCEEDS', path: '/secret', detail }],
+    'TIER_ACT_EXCEEDS',
+  );
 }

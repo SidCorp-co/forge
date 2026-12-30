@@ -1,1 +1,1 @@
-**A project's master sets up a test sign-in on its own project.** Outside strict it stores the secret, names it in a testing profile its policy opens for configuring, and replaces a held secret's value, each logged.
+**A project's master sets up a test sign-in on its own project.** Outside strict it names a new secret in a testing profile its policy opens for configuring and stores its first value; a stored value stays a project admin's to change.
