@@ -1,0 +1,1 @@
+**A held draft speaks up when new work joins it.** The master's reminder returns naming the issue, whether the hold has a date or a condition. A landed release a later shipped release carries reads done by itself.

@@ -1,0 +1,1 @@
+**A release page counts a pass judged at an earlier release.** Where the files changed since touch nothing the criterion covers, the pass is carried and names those files, instead of reading the earlier release as no ancestor.

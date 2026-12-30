@@ -1,0 +1,1 @@
+**A master can hold the next release before anything is drafted.** It names the version the next cut takes; work landing under that hold waits for its lift. The release-flow guide teaches when to promote a landed release.
