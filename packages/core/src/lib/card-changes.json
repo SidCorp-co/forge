@@ -360,9 +360,9 @@
     "by": "ISS-1308"
   },
   "POST /api/issues/:id/watches": {
-    "hash": "ecf547edf6cb3ea8",
-    "on": "2026-12-06",
-    "by": "ISS-1638"
+    "hash": "1a9da53b25402e55",
+    "on": "2026-12-30",
+    "by": "ISS-2283"
   },
   "POST /api/jobs/:id/cancel": {
     "hash": "4d79adfe28402c0b",

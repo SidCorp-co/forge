@@ -185,6 +185,8 @@ export type {
   ReportedIdentityBinding,
   StorefrontTargetArgs,
   VerifyBindingTargetArgs,
+  WorkflowRun,
+  WorkflowRunLogRead,
 } from './types.js';
 export {
   declareIntegration,
@@ -209,3 +211,8 @@ export {
   isVaultConfigured,
 } from './vault.js';
 export { provideWorkEvidence, workEvidence } from './work-evidence.js';
+export {
+  findRunLogWorkflow,
+  type RunLogWorkflow,
+  readRunLogSince,
+} from './workflow-run-log.js';

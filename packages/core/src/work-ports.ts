@@ -195,6 +195,7 @@ import { lastFires, readScheduleStreaks, streakFails } from './schedules/index.j
 import { carryStewardDecision } from './steward/index.js';
 import { citedRoomDecision, deliverToDecider } from './support/index.js';
 import { provideUploadPorts } from './uploads/index.js';
+import { provideWatchPorts } from './watch-ports.js';
 import { provideWorkEtaPort } from './work-eta-port.js';
 import {
   buildsWorkflowOf,
@@ -324,6 +325,7 @@ export function provideWorkPorts(): void {
   provideWorkPipelinePorts();
   provideReleasedLineReads(releasedLineReads);
   provideCommitPlacement({ commitPlacedOnLanding });
+  provideWatchPorts();
   provideIssuePorts({
     projectCreatorOf,
     keepCorrection: recordCorrection,

@@ -412,6 +412,7 @@ export {
   waitingForReleaseSql,
 } from './waiting-for-release.js';
 export { type WaitingRow, waitingIssueIds, waitingRows } from './waiting-roster.js';
+export { provideWatchRunLogPorts } from './watches/run-log-ports.js';
 export { settleWatches, unwitnessedWatchLine } from './watches/watch-settle.js';
 export {
   type Carriage,

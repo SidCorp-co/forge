@@ -24,12 +24,18 @@ import { editWatch, type WatchWriter, withdrawWatch } from './watch-edit.js';
 import { addWatch, watchesOf } from './watch-store.js';
 
 const WATCH_SHAPE =
-  '{ "source": "support_actions"|"room_turns"|"agent_session_events", "expectedPattern": "<regex>", "badPattern": "<regex>", "deadline": "<ISO time>", "criterion"?: <n>, "scope"?: {"kind": "<support action kind>"}, "since"?: "<ISO time>" }';
+  '{ "source": "support_actions"|"room_turns"|"agent_session_events"|"workflow_runs", "expectedPattern": "<regex>", "badPattern": "<regex>", "deadline": "<ISO time>", "criterion"?: <n>, "scope"?: {"kind": "<support action kind>"} | {"workflow": "<workflow code>", "shop"?: "<store>"}, "since"?: "<ISO time>" }';
 
 const watchSchema = z.strictObject({
   source: z.string().min(1).max(64),
   criterion: z.number().int().positive().optional(),
-  scope: z.strictObject({ kind: z.string().max(200).optional() }).optional(),
+  scope: z
+    .strictObject({
+      kind: z.string().max(200).optional(),
+      workflow: z.string().min(1).max(200).optional(),
+      shop: z.string().min(1).max(200).optional(),
+    })
+    .optional(),
   expectedPattern: z.string().min(1).max(1000),
   badPattern: z.string().min(1).max(1000),
   since: z.coerce.date().optional(),
@@ -40,7 +46,7 @@ const WATCH_EDIT_SHAPE =
   '{ "expectedPattern"?: "<regex>", "badPattern"?: "<regex>", "deadline"?: "<ISO time>", "scope"?: {"kind": "<support action kind>"} }';
 
 const watchEditSchema = z.strictObject({
-  scope: watchSchema.shape.scope,
+  scope: z.strictObject({ kind: z.string().max(200).optional() }).optional(),
   expectedPattern: watchSchema.shape.expectedPattern.optional(),
   badPattern: watchSchema.shape.badPattern.optional(),
   deadline: watchSchema.shape.deadline.optional(),

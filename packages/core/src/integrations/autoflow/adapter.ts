@@ -23,6 +23,7 @@ import {
   ensureFreshAutoflowToken,
   reauthDetail,
 } from './refresh.js';
+import { autoflowWorkflowRunLog } from './runs.js';
 import {
   AUTOFLOW_BINDING_CONFIG_KEYS,
   AUTOFLOW_BINDING_ONLY_CONFIG_KEYS,
@@ -310,4 +311,5 @@ export const autoflowIntegration = declareIntegration<AutoflowConfig, AutoflowSe
   storefrontTarget: autoflowStorefrontTarget,
   storefrontDrafts: autoflowStorefrontDrafts,
   storefrontPublished: autoflowStorefrontPublished,
+  workflowRunLog: autoflowWorkflowRunLog,
 });

@@ -1,12 +1,19 @@
 // A watch is stored on the issue (ISS-1638). Wrong input is refused by name: an unreadable source, a
-// pattern Postgres cannot compile, a deadline already past, an issue that is not in the project.
+// pattern Postgres cannot compile, a deadline already past, an issue that is not in the project, and
+// for a workflow run log a project with no connection or a workflow its store does not hold.
 
 import type { WatchRefusalCode } from '@forge/contracts/issues';
 import { eq } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { issues } from '../../db/schema.js';
-import { issueWatches, WATCH_SOURCES, type WatchSource } from '../../db/schema-issue-watches.js';
+import {
+  issueWatches,
+  WATCH_SOURCES,
+  type WatchScope,
+  type WatchSource,
+} from '../../db/schema-issue-watches.js';
 import { refuser } from '../../lib/refusal.js';
+import { runLogScope } from './watch-runs.js';
 import { isReadableSource, READABLE_WATCH_SOURCES } from './watch-sources.js';
 
 const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
@@ -15,7 +22,7 @@ export interface NewWatch {
   issueId: string;
   criterion?: number | undefined;
   source: string;
-  scope?: { kind?: string | undefined } | undefined;
+  scope?: WatchScope | undefined;
   expectedPattern: string;
   badPattern: string;
   since?: Date | undefined;
@@ -52,6 +59,19 @@ import { sql } from 'drizzle-orm';
 
 const sqlOf = (pattern: string) => sql`SELECT '' ~ ${pattern}`;
 
+/** The scope a watch is stored with: a run log's workflow is checked against the connected store. */
+async function scopeOf(source: string, scope: WatchScope, projectId: string): Promise<WatchScope> {
+  if (source === 'workflow_runs') return runLogScope(projectId, scope);
+  if (scope.workflow !== undefined || scope.shop !== undefined) {
+    throw refuseWatch(
+      'WATCH_SCOPE_INVALID',
+      `\`scope.workflow\` and \`scope.shop\` narrow a \`workflow_runs\` watch; a \`${source}\` watch takes \`scope.kind\` alone.`,
+      'scope',
+    );
+  }
+  return scope;
+}
+
 /** Store a watch on an issue, or refuse it by name. */
 export async function addWatch(input: NewWatch, now: Date = new Date()) {
   if (!(WATCH_SOURCES as readonly string[]).includes(input.source)) {
@@ -72,18 +92,19 @@ export async function addWatch(input: NewWatch, now: Date = new Date()) {
   await assertCompiles('expectedPattern', input.expectedPattern);
   await assertCompiles('badPattern', input.badPattern);
   const [issue] = await db
-    .select({ id: issues.id })
+    .select({ id: issues.id, projectId: issues.projectId })
     .from(issues)
     .where(eq(issues.id, input.issueId))
     .limit(1);
   if (!issue) throw refuseWatch('WATCH_ISSUE_UNKNOWN', `issue ${input.issueId} does not exist.`);
+  const scope = await scopeOf(input.source, input.scope ?? {}, issue.projectId);
   const [row] = await db
     .insert(issueWatches)
     .values({
       issueId: input.issueId,
       criterion: input.criterion ?? null,
       source: input.source as WatchSource,
-      scope: input.scope ?? {},
+      scope,
       expectedPattern: input.expectedPattern,
       badPattern: input.badPattern,
       since: input.since ?? now,

@@ -226,6 +226,36 @@ export interface StorefrontTargetArgs {
   readSecrets(): Record<string, unknown>;
 }
 
+/** One step of a platform workflow run, as a watch reads it: `text` is what the step logged. */
+export interface WorkflowRunStep {
+  readonly seq: number;
+  readonly node: string;
+  readonly status: string;
+  readonly text: string;
+}
+
+/** One run of a platform workflow, newest first in a read, with its steps. */
+export interface WorkflowRun {
+  readonly id: string;
+  readonly startedAt: string;
+  readonly status: string;
+  readonly steps: readonly WorkflowRunStep[];
+}
+
+export type WorkflowRunLogRead<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly reason: string };
+
+/** A provider whose workflows log their runs: the codes it holds, and a workflow's runs since a time. */
+export interface WorkflowRunLogReader {
+  /** The platform's name as a person knows it, for a refusal or a cited row. */
+  readonly label: string;
+  workflowCodes(args: StorefrontTargetArgs): Promise<WorkflowRunLogRead<string[]>>;
+  runsSince(
+    args: StorefrontTargetArgs & { workflow: string; since: Date; limit: number },
+  ): Promise<WorkflowRunLogRead<WorkflowRun[]>>;
+}
+
 export type StorefrontDraftReading = (
   | { readonly kind: 'read'; readonly draftVersion: string; readonly workflowCode: string }
   | { readonly kind: 'missing'; readonly detail: string }
@@ -364,6 +394,7 @@ export interface IntegrationDeclaration<
   readonly storefrontPublished?: (
     args: StorefrontTargetArgs & { ask: StorefrontServedAsk },
   ) => Promise<StorefrontServed>;
+  readonly workflowRunLog?: WorkflowRunLogReader;
   readonly sourceHost?: SourceHostFactory;
   readonly gitCredential?: GitCredentialMint;
 }

@@ -7,7 +7,7 @@
 import type { WatchRefusalCode } from '@forge/contracts/issues';
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../../db/client.js';
-import { issueWatches } from '../../db/schema-issue-watches.js';
+import { issueWatches, type WatchScope } from '../../db/schema-issue-watches.js';
 import { refuser } from '../../lib/refusal.js';
 import { type Actor, recordActivityTx } from '../activity.js';
 import type { CallerBox } from '../caller-box.js';
@@ -30,7 +30,7 @@ export interface WatchEdit {
   expectedPattern?: string | undefined;
   badPattern?: string | undefined;
   deadline?: Date | undefined;
-  scope?: { kind?: string | undefined } | undefined;
+  scope?: WatchScope | undefined;
 }
 
 type WatchRow = typeof issueWatches.$inferSelect;
@@ -121,6 +121,13 @@ export async function editWatch(
       throw refuseWatch(
         'WATCH_SETTLED',
         `watch ${row.id} is \`${row.status}\` since ${row.settledAt?.toISOString()}, and a settled watch keeps the outcome it wrote. To watch again, withdraw it (DELETE /api/issues/${issueId}/watches/${row.id}) and store a new one.`,
+      );
+    }
+    if (changes.scope && row.source === 'workflow_runs') {
+      throw refuseWatch(
+        'WATCH_SCOPE_INVALID',
+        `a \`workflow_runs\` watch takes no scope edit: its workflow is checked against its store when it is stored, so withdraw it (DELETE /api/issues/${issueId}/watches/${row.id}) and store a new one.`,
+        'scope',
       );
     }
     const [next] = await tx

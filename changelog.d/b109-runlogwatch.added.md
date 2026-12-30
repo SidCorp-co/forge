@@ -1,0 +1,1 @@
+**An issue watch reads a SidCorp Auto workflow's run log.** Source `workflow_runs` names the workflow code; an expected step records a pass and a bad step reopens the issue, each citing run and step, with scrubbed excerpts (ISS-2283).

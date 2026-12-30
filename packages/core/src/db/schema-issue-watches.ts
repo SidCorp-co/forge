@@ -2,16 +2,36 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { issues, users } from './schema.js';
 
-/** Where a watch reads: what Forge already logs. Only the first three are rows in this database. */
+/**
+ * Where a watch reads: what Forge already logs, or a connected platform's workflow run log
+ * (`workflow_runs`, ISS-2283). The first three are rows in this database.
+ */
 export const WATCH_SOURCES = [
   'support_actions',
   'room_turns',
   'agent_session_events',
+  'workflow_runs',
   'sentry',
   'app_logs',
   'metrics',
 ] as const;
 export type WatchSource = (typeof WATCH_SOURCES)[number];
+
+/** What narrows a source; `shop` is the connected store core found the workflow in. */
+export interface WatchScope {
+  kind?: string | undefined;
+  workflow?: string | undefined;
+  shop?: string | undefined;
+}
+
+/** One row a settled watch cites. */
+export interface WatchEvidence {
+  id: string;
+  at: string;
+  excerpt: string;
+  run?: string;
+  step?: number;
+}
 
 /** `open` until a settle writes one of the three outcomes. */
 export const WATCH_STATUSES = ['open', 'passed', 'tripped', 'unwitnessed'] as const;
@@ -35,11 +55,8 @@ export const issueWatches = pgTable(
     /** The criterion this watch stands for, where it came from one. */
     criterion: integer('criterion'),
     source: text('source', { enum: WATCH_SOURCES }).notNull(),
-    /** Narrows the source: `{ kind?: string }` for support actions, `{ role?: string }` for room turns. */
-    scope: jsonb('scope')
-      .$type<{ kind?: string | undefined }>()
-      .notNull()
-      .default(sql`'{}'::jsonb`),
+    /** Narrows the source: `{ kind }` for support actions, `{ workflow, shop }` for workflow runs. */
+    scope: jsonb('scope').$type<WatchScope>().notNull().default(sql`'{}'::jsonb`),
     /** A Postgres regular expression over the row's text; a match is the expected behaviour. */
     expectedPattern: text('expected_pattern').notNull(),
     /** A Postgres regular expression over the row's text; a match is the bad pattern. */
@@ -48,8 +65,10 @@ export const issueWatches = pgTable(
     since: timestamp('since', { withTimezone: true }).notNull().defaultNow(),
     deadline: timestamp('deadline', { withTimezone: true }).notNull(),
     status: text('status', { enum: WATCH_STATUSES }).notNull().default('open'),
-    /** The rows the outcome cites: `[{ id, at, excerpt }]`. */
-    evidence: jsonb('evidence').$type<Array<{ id: string; at: string; excerpt: string }>>(),
+    /** The rows the outcome cites: `[{ id, at, excerpt }]`, a workflow run's with its `run` and `step`. */
+    evidence: jsonb('evidence').$type<WatchEvidence[]>(),
+    /** Why the source could not be read on the last pass; null once a read succeeds. */
+    unreadReason: text('unread_reason'),
     settledAt: timestamp('settled_at', { withTimezone: true }),
     createdBy: uuid('created_by')
       .notNull()

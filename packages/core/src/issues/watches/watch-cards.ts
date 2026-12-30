@@ -13,6 +13,12 @@ export const WATCH_CARDS = {
         watch: 'a source core cannot read is refused by name, never stored to stay silent',
       },
       {
+        when: 'the criterion is seen in what a SidCorp Auto workflow does when it runs (a step it logs, an error it hits), not in what Forge logs',
+        do: 'watch the platform run log: source `workflow_runs` with `scope.workflow` the workflow code; the patterns match each step of a run started after the watch is stored',
+        watch:
+          'a project with no SidCorp Auto connection, or a workflow its store does not hold, is refused by name and nothing is stored',
+      },
+      {
         when: 'a support_actions pattern names a tool or an act',
         do: 'scope it by `scope.kind`: `operation` rows are tool calls, while `message_in` and `reply` rows carry prose that merely mentions a tool',
         watch: 'an unscoped bad pattern trips on a person merely naming the tool',
@@ -20,20 +26,24 @@ export const WATCH_CARDS = {
     ],
     practice: [
       'The patterns are Postgres regular expressions over the logged row text; only rows made after the watch is armed count. A wrong watch is withdrawn or edited by the issue’s holder at `/watches/:watchId`.',
-      'A bad pattern reopens the issue itself, citing the rows; the expected behaviour records a pass; nothing by the deadline is listed as unwitnessed in the owner’s daily line and blocks nothing.',
+      'A bad pattern reopens the issue itself, citing the rows (a run and step for `workflow_runs`); the expected behaviour records a pass; nothing by the deadline is listed as unwitnessed in the owner’s daily line, with why where the log could not be read, and blocks nothing.',
       '`GET` the same route lists each watch with its outcome and the rows it cites.',
     ],
     example: {
-      source: 'support_actions',
+      source: 'workflow_runs',
       criterion: 2,
-      expectedPattern: 'reply',
-      badPattern: 'internal error',
-      deadline: '2026-12-13T00:00:00Z',
+      scope: { workflow: 'order_sync' },
+      expectedPattern: 'synced \\d+ orders',
+      badPattern: 'status code 5\\d\\d|timeout',
+      deadline: '2027-01-15T00:00:00Z',
     },
     redFlag: 'Holding an issue open for a live week instead of storing the criterion as a watch.',
     family: 'issue-work',
     audience: ['run', 'master'],
-    scenarios: ['issues held for a live week instead of watched: ISS-1638'],
+    scenarios: [
+      'issues held for a live week instead of watched: ISS-1638',
+      'a SidCorp Auto workflow’s runs watched with no log pasted: ISS-2283',
+    ],
   },
   'DELETE /api/issues/:id/watches/:watchId': {
     purpose:
