@@ -24,6 +24,7 @@ import { assertApprovalNamesBindingHead } from './approval-binding-head.js';
 import { type Carry, parseCarry } from './approval-carry.js';
 import { approvalChecklistRefusals } from './approval-checklist.js';
 import { evidenceEnvironmentOf } from './approval-evidence.js';
+import { refuseDecisionOnEndedRun } from './approval-run-ended.js';
 import { optionalAskNotice } from './approval-withdraw.js';
 import {
   decideDraftApprovalBy,
@@ -283,6 +284,7 @@ async function decideApprovalBy(input: {
 }): Promise<RequestedApproval> {
   const { projectId, runId, approvalId, by, decision } = input;
   await deciderRefusal(projectId, by);
+  await refuseDecisionOnEndedRun(runId);
   const carried =
     decision.decision === 'approve'
       ? await refuseIncompleteApproval(projectId, runId, approvalId, decision)

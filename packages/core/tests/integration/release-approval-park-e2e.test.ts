@@ -15,6 +15,8 @@
  * @direct-test-of packages/core/src/pipeline/runs-concluded.ts
  * @direct-test-of packages/core/src/jobs/retry.ts
  * @direct-test-of packages/core/src/jobs/agent-session-link.ts
+ * @direct-test-of packages/core/src/release-batch/approval-run-ended.ts
+ * @direct-test-of packages/core/src/release-batch/approvals.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -230,5 +232,35 @@ describe('a release run parked on its approval', () => {
     expect(release.waitingOn.kind).toBe('person');
     expect(release.waitingOn.who).toContain('Sid');
     expect(release.waitingOn.says.act).toMatchObject({ key: 'standing.act.approve' });
+  });
+});
+
+// ISS-2249 c3, sid-sso (run 374ed7f5, job 58990bb3 died 21:23Z 12-24; the approval answered 200 at
+// 01:07Z and the run read failed): a decision on a run that has ended is refused, naming the dead job.
+describe('an approval decided on a release run that already ended', () => {
+  it('is refused naming how the run ended and its dead release job, and stays undecided', async () => {
+    const { runId } = await parkedOnApproval();
+    await paneConcluded(runId);
+    const [job] = await rows<{ id: string }>(sql`
+      SELECT id FROM jobs WHERE pipeline_run_id = ${runId} AND type = 'release_batch'`);
+    const { closeRun } = await import('../../src/pipeline/index.js');
+    await closeRun(runId, 'failed', { code: 'job_failed', detail: 'its release job died' });
+    const [approval] = await rows<{ id: string }>(sql`
+      SELECT id FROM release_approvals WHERE run_id = ${runId}`);
+
+    const decided = await api(
+      token,
+      'POST',
+      `/api/projects/${projectId}/release-batches/${runId}/approvals/${approval?.id}/decision`,
+      { decision: 'approve' },
+    );
+    const said = JSON.stringify(decided.body);
+    expect(decided.status, said).toBe(422);
+    expect(said).toContain('RELEASE_RUN_CONCLUDED');
+    expect(said).toContain(String(job?.id));
+    expect(said).toContain('job_failed');
+    const [held] = await rows<{ decision: string | null }>(sql`
+      SELECT decision FROM release_approvals WHERE id = ${approval?.id}`);
+    expect(held?.decision).toBeNull();
   });
 });
