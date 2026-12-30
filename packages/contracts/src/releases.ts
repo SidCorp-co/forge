@@ -1346,6 +1346,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_HOLD_NOTHING_OWED",
 	/** A lift of a hold the release does not carry. */
 	"RELEASE_HOLD_NONE",
+	/** An unattended cut (the sweep, a schedule's tick) while the master holds the next cut (ISS-2279). */
+	"RELEASE_DRAFT_HELD",
 	/** A withdrawal of an approval request by someone who did not ask it. */
 	"RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER",
 ] as const;
@@ -1393,6 +1395,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_RECORD_EMPTY: 409,
 	RELEASE_HOLD_NOTHING_OWED: 409,
 	RELEASE_HOLD_NONE: 409,
+	RELEASE_DRAFT_HELD: 409,
 	RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER: 403,
 } as const satisfies RefusalStatuses<ReleaseRefusalCode | ReleaseBlockerCode>;
 

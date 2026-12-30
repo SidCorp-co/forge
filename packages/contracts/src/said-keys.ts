@@ -569,6 +569,12 @@ export const SAID = {
 	"issues.releaseHold.act.releaseQueuedBehind": {
 		en: "take it in a later release",
 	},
+	"issues.releaseHold.cause.releaseDraftHeld": {
+		en: "Its master holds the next release cut",
+	},
+	"issues.releaseHold.act.releaseDraftHeld": {
+		en: "lift the hold, or let its date pass",
+	},
 	"issues.releaseHold.cause.releaseCutoffPending": {
 		en: "Waiting for the next release batch",
 	},

@@ -36,6 +36,7 @@ const SWEEP_EXPECTED_REFUSALS: ReadonlySet<string> = new Set([
   ...RELEASE_BLOCKER_CODES,
   'RELEASE_HEAD_ALREADY_TAGGED',
   'RELEASE_HEAD_ALREADY_SHIPPED',
+  'RELEASE_DRAFT_HELD',
 ]);
 
 /** A refusal led by an expected code skips the tick, held by that code; any other failure fails it. */

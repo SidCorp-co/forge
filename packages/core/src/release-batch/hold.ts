@@ -211,6 +211,7 @@ const AGENT_OWED: Readonly<Record<string, string>> = {
     'its agent to record the release already carrying its work, or to land the work it waits on',
   RELEASE_HEAD_ALREADY_SHIPPED:
     'its agent to record the release already carrying its work, or to land the work it waits on',
+  RELEASE_DRAFT_HELD: "its master's hold on the next release cut to be lifted, or its date to pass",
 };
 
 /**

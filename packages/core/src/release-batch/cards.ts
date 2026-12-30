@@ -115,6 +115,11 @@ export const RELEASE_REST_CARDS = {
         when: 'a batch landed and its issues wait at awaiting_release with nothing cutting them',
         do: 'cut a release of exactly those issues, giving the version where the project names one',
       },
+      {
+        when: 'the next cut must not happen yet, and the sweep or a schedule would cut it',
+        do: 'hold its draft: POST releases/:version/standing with `decision: "hold"`, `why` and `until` or `condition`; no unattended cut takes it until the hold lifts or its date passes',
+        watch: 'a cut by hand still goes through, and its answer names the hold in `heldOver`',
+      },
     ],
     practice: [
       'Adding or dropping an issue makes a new release, never a changed one.',

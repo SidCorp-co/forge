@@ -61,6 +61,12 @@ const WORDS: Readonly<Record<string, Words>> = {
     act: 'issues.releaseHold.act.releaseQueuedBehind',
     actor: 'release',
   },
+  // ISS-2279: the master holds the next cut (`release-batch/draft-hold-cut.ts`)
+  RELEASE_DRAFT_HELD: {
+    cause: 'issues.releaseHold.cause.releaseDraftHeld',
+    act: 'issues.releaseHold.act.releaseDraftHeld',
+    actor: 'agent',
+  },
   // ISS-1126: the release's own waits, cleared by the sweep once a trigger is met or the outcome lands
   RELEASE_CUTOFF_PENDING: {
     cause: 'issues.releaseHold.cause.releaseCutoffPending',

@@ -33,6 +33,7 @@ import { claimRoster } from './claim-conflicts.js';
 import { cleanupCarriedOf, issuesWaiting } from './cleanup-cut.js';
 import { type CutRangeUnchecked, checkCutRange } from './cut-range.js';
 import { assertDeclaredGate, gateAtProduction } from './declared-gate.js';
+import { withCutHold } from './draft-hold-cut.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { assertHeadNotTagged } from './head-already-tagged.js';
 import { landedOnTargetOf } from './landed-on-target.js';
@@ -216,10 +217,8 @@ export async function openClaimedRun(args: {
   });
   const claimed = await claimRoster(projectId, issueIds, run.id);
   // a closed issue the release carries has no work left to step through: its status stays `closed`
-  await markReleaseSteps(
-    claimed.filter((r) => r.status !== 'closed').map((r) => r.id),
-    run.id,
-  );
+  const stepping = claimed.filter((r) => r.status !== 'closed').map((r) => r.id);
+  await markReleaseSteps(stepping, run.id);
   return { run, version, chose };
 }
 
@@ -266,9 +265,9 @@ async function withoutDesignOnly(projectId: string, named: string[]): Promise<st
   );
 }
 
-export async function createReleaseBatch(
-  sent: CreateReleaseBatchArgs,
-): Promise<CreateReleaseBatchResult> {
+export const createReleaseBatch = (a: CreateReleaseBatchArgs) => withCutHold(a, cutReleaseBatch);
+
+async function cutReleaseBatch(sent: CreateReleaseBatchArgs): Promise<CreateReleaseBatchResult> {
   // a misshapen version is refused before anything is read or claimed
   const args = {
     ...sent,
