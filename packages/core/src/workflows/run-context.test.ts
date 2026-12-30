@@ -67,3 +67,30 @@ describe('a job on a requirement is given the pinned design revision, never the 
     expect(unpinnedBuild(built, ['w-a', 'w-b'])).toBeNull();
   });
 });
+
+describe('a build is given the steps its issue builds, not the whole design (ISS-2286 c55)', () => {
+  it('gives the two named steps and every edge touching them, and names the other six', () => {
+    const [given] = artifactContext([{ ...approvedAt3(null), builds: ['case', 'call-task'] }]);
+    expect(given?.stepsGiven).toBe(2);
+    expect(given?.outside).toEqual([
+      'his',
+      'discharged',
+      'context',
+      'followup-rule',
+      'call',
+      'outcome',
+    ]);
+    // followup-rule → case, case → call-task, call-task → call
+    expect(given?.edgesGiven).toBe(3);
+    expect(given?.text).toContain('This issue builds 2 of its 8 steps');
+    expect(given?.text).not.toMatch(/^- `his` ·/m);
+  });
+
+  it('gives the whole design where the link names no step, or a step the revision does not hold', () => {
+    for (const builds of [null, [], ['case', 'no-such-step']]) {
+      const [given] = artifactContext([{ ...approvedAt3(null), builds }]);
+      expect(given?.stepsGiven).toBe(8);
+      expect(given?.outside).toEqual([]);
+    }
+  });
+});

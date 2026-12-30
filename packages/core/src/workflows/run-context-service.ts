@@ -27,6 +27,7 @@ const designRowOf = (r: Record<string, unknown>): TracedDesignRow => ({
   designStatus: (r.design_status as DesignStatus | null) ?? null,
   workflowRevision: Number(r.revision),
   approvedRevision: r.given_revision == null ? null : Number(r.given_revision),
+  builds: Array.isArray(r.step_ids) ? (r.step_ids as string[]) : null,
   revisionRow: r.has_row
     ? {
         document: r.document,
@@ -52,7 +53,7 @@ async function tracedDesignsOf(issueId: string): Promise<TracedDesignRow[]> {
   if (issue?.requirement_id) return pinnedDesignsOf(issue);
   const rows = (await db.execute(sql`
     SELECT w.id, w.flow, w.design_status, w.revision, w.approved_revision AS given_revision,
-           d.workflow_id IS NOT NULL AS has_row, d.document, d.decision, d.reason
+           d.workflow_id IS NOT NULL AS has_row, d.document, d.decision, d.reason, wb.step_ids
     FROM workflow_builds wb
     JOIN project_workflows w ON w.id = wb.workflow_id
     LEFT JOIN project_workflow_designs d
@@ -69,11 +70,13 @@ async function pinnedDesignsOf(issue: Record<string, unknown>): Promise<TracedDe
   const rows = (await db.execute(sql`
     SELECT w.id, w.flow, w.design_status, w.revision, w.approved_revision,
            p.design_revision AS given_revision,
-           d.workflow_id IS NOT NULL AS has_row, d.document, d.decision, d.reason
+           d.workflow_id IS NOT NULL AS has_row, d.document, d.decision, d.reason, wb.step_ids
     FROM requirement_baseline_pins p
     JOIN project_workflows w ON w.id = p.workflow_id
     LEFT JOIN project_workflow_designs d
       ON d.workflow_id = p.workflow_id AND d.revision = p.design_revision
+    LEFT JOIN workflow_builds wb
+      ON wb.workflow_id = p.workflow_id AND wb.issue_id = ${String(issue.issue_id)}
     WHERE p.requirement_id = ${requirementId}
       AND (p.revision, p.baseline_seq) = (
         SELECT revision, seq FROM requirement_baselines WHERE requirement_id = ${requirementId}

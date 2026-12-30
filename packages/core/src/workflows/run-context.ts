@@ -1,7 +1,7 @@
 /**
  * The approved design a build job is given: the revision its approver approved, read for every
- * workflow the issue builds (`workflow_builds`), trimmed to the steps, edges and guards that bind
- * the build, and refused by name when that revision cannot be read.
+ * workflow the issue builds (`workflow_builds`), trimmed to the steps its build link names with the
+ * edges and guards touching them, and refused by name when that revision cannot be read.
  *
  * Trimming rule. The document's stamps are never given: they are not the design (what the code
  * holds is an observation, never part of it). The rest is the slice. A slice over `ARTIFACT_CONTEXT_CAP_CHARS` sheds whole field groups in the fixed
@@ -45,6 +45,8 @@ export interface TracedDesignRow {
   /** The requirement whose latest baseline pins `approvedRevision`, with the revision approved now. */
   /** The issue it is given to, which reads it through `GET /api/issues/:id/requirement/designs/:workflow`. */
   pinnedBy?: { key: string; currentApproved: number | null; issueId: string };
+  /** The steps the issue's build link names (`workflow_builds.step_ids`); null or empty: the whole design. */
+  builds?: readonly string[] | null;
 }
 
 export interface ArtifactCut {
@@ -72,6 +74,8 @@ export interface LoadedArtifact {
   chars: number;
   estTokens: number;
   cut: ArtifactCut;
+  /** Steps of the revision outside what the issue builds, given only as a manifest line; empty when it builds them all. */
+  outside: string[];
 }
 
 /** A traced artefact the job cannot be given, named `<kind> <ref>@<revision>`. */
@@ -189,6 +193,24 @@ function sliceOf(doc: WorkflowWrite): Slice {
   };
 }
 
+/**
+ * The slice trimmed to the steps the issue builds (ISS-2286 c55, REQ-1 BC-1): those steps, and every
+ * edge touching one with its guards; the rest of the revision is named, never given. A build link
+ * naming a step the revision does not hold keeps the whole design rather than guessing.
+ */
+function scopeToBuild(slice: Slice, builds: readonly string[] | null | undefined) {
+  const named = new Set(builds ?? []);
+  if (named.size === 0 || ![...named].every((id) => slice.steps.some((s) => s.id === id))) {
+    return { slice, outside: [] as SliceStep[] };
+  }
+  const steps = slice.steps.filter((s) => named.has(s.id));
+  const outside = slice.steps.filter((s) => !named.has(s.id));
+  const edges = slice.edges.filter((e) => named.has(String(e.from)) || named.has(String(e.to)));
+  return { slice: { ...slice, steps, edges }, outside };
+}
+
+const stepName = (s: SliceStep) => s.title ?? (typeof s.node?.label === 'string' ? s.node.label : null);
+
 const omit = (o: Doc, keys: readonly string[]): Doc =>
   Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
 
@@ -215,6 +237,7 @@ function renderDesign(
   slice: Slice,
   cutSteps: SliceStep[],
   cut: ArtifactCut,
+  outside: readonly SliceStep[] = [],
 ): string {
   const head = [
     row.pinnedBy
@@ -250,13 +273,21 @@ function renderDesign(
     head.push(`Personas: ${slice.personas.map((l) => `\`${l.id}\` ${l.label}`).join(', ')}.`);
   const parts = [head.join('\n'), ['Steps:', ...slice.steps.map(renderStep)].join('\n')];
   if (slice.edges.length) parts.push(['Edges:', ...slice.edges.map(renderEdge)].join('\n'));
+  if (outside.length) {
+    parts.push(
+      [
+        `This issue builds ${slice.steps.length} of its ${slice.steps.length + outside.length} steps, given above with every edge touching them; the rest is not this issue's to build, read with ${fetchLine(row.workflowId, revision, row.pinnedBy?.issueId)}:`,
+        ...outside.map((s) => `- step \`${s.id}\`${stepName(s) ? ` · ${stepName(s)}` : ''}`),
+      ].join('\n'),
+    );
+  }
   if (cut.fields.length || cutSteps.length) {
     const lines = [
       `Cut to fit the budget; read them with ${fetchLine(row.workflowId, revision, row.pinnedBy?.issueId)}:`,
     ];
     if (cut.fields.length) lines.push(`- fields: ${cut.fields.join(', ')}`);
     for (const s of cutSteps) {
-      const name = s.title ?? (typeof s.node?.label === 'string' ? s.node.label : null);
+      const name = stepName(s);
       lines.push(`- step \`${s.id}\`${name ? ` · ${name}` : ''}`);
     }
     if (cut.edges) lines.push(`- ${cut.edges} edge(s) touching a cut step`);
@@ -280,16 +311,22 @@ function shed(slice: Slice, tier: (typeof TRIM_TIERS)[number]): { slice: Slice; 
   return { slice: { ...slice, steps, edges }, shed: order.filter((k) => present.has(k)) };
 }
 
-function fitToShare(row: TracedDesignRow, revision: number, full: Slice, capChars: number) {
+function fitToShare(
+  row: TracedDesignRow,
+  revision: number,
+  full: Slice,
+  capChars: number,
+  outside: readonly SliceStep[] = [],
+) {
   const cut: ArtifactCut = { fields: [], steps: [], edges: 0 };
   let slice = full;
-  let text = renderDesign(row, revision, slice, [], cut);
+  let text = renderDesign(row, revision, slice, [], cut, outside);
   for (const tier of TRIM_TIERS) {
     if (text.length <= capChars) return { slice, text, cut };
     const next = shed(slice, tier);
     slice = next.slice;
     cut.fields.push(...next.shed);
-    text = renderDesign(row, revision, slice, [], cut);
+    text = renderDesign(row, revision, slice, [], cut, outside);
   }
   if (text.length <= capChars) return { slice, text, cut };
   for (let keep = slice.steps.length - 1; keep >= 0; keep--) {
@@ -303,7 +340,7 @@ function fitToShare(row: TracedDesignRow, revision: number, full: Slice, capChar
       edges: slice.edges.length - edges.length,
     };
     const trimmed = { ...slice, steps: kept, edges };
-    const t = renderDesign(row, revision, trimmed, dropped, trial);
+    const t = renderDesign(row, revision, trimmed, dropped, trial, outside);
     if (t.length <= capChars) return { slice: trimmed, text: t, cut: trial };
   }
   throw artifactContextRefusal(
@@ -327,7 +364,8 @@ export function artifactContext(
     .sort((a, b) => a.flow.localeCompare(b.flow))
     .map((row) => {
       const { revision, doc } = readApproved(row);
-      const { slice, text, cut } = fitToShare(row, revision, sliceOf(doc), share);
+      const scoped = scopeToBuild(sliceOf(doc), row.builds);
+      const { slice, text, cut } = fitToShare(row, revision, scoped.slice, share, scoped.outside);
       return {
         kind: 'workflow-design',
         ref: row.flow,
@@ -342,6 +380,7 @@ export function artifactContext(
         chars: text.length,
         estTokens: estimateTokens(text),
         cut,
+        outside: scoped.outside.map((s) => s.id),
       };
     });
 }
@@ -385,6 +424,7 @@ export function artifactContextRecord(
       chars: a.chars,
       estTokens: a.estTokens,
       cut: a.cut,
+      ...(a.outside.length ? { outside: a.outside } : {}),
     })),
   };
 }
