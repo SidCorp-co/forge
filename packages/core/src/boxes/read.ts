@@ -119,6 +119,8 @@ export async function projectBoxes(projectId: string): Promise<BoxRecord[]> {
   return rows.map((r) => recordOf(r, r.heldBy ? (names.get(r.heldBy) ?? null) : null));
 }
 
+export const shotName = (boxId: string, seq: number) => `box-${boxId.slice(0, 8)}-shot-${seq}.png`;
+
 export function actRecord(row: BoxActRow): BoxActRecord {
   return {
     id: row.id,
@@ -137,6 +139,9 @@ export function actRecord(row: BoxActRow): BoxActRecord {
     refusal: row.refusal,
     warning: row.warning,
     redactions: row.redactions ?? [],
+    shot: row.shotAttachmentId
+      ? { attachmentId: row.shotAttachmentId, name: shotName(row.boxId, row.seq) }
+      : null,
     at: row.createdAt.toISOString(),
   };
 }

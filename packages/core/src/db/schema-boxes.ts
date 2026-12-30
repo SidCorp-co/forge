@@ -170,6 +170,9 @@ export const boxActs = pgTable(
     refusal: text('refusal'),
     warning: jsonb('warning').$type<BoxActWarning>(),
     redactions: jsonb('redactions').$type<BoxActRedaction[]>().notNull().default([]),
+    shotAttachmentId: uuid('shot_attachment_id').references(() => issueAttachments.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
   },

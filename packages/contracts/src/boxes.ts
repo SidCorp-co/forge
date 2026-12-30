@@ -377,7 +377,15 @@ export interface BoxActRecord {
 	refusal: string | null;
 	warning: BoxActWarning | null;
 	redactions: BoxActRedaction[];
+	/** An ios box's screenshot as its device sent it, attached to the box's issue (ISS-2378). */
+	shot: BoxActShot | null;
 	at: string;
+}
+
+export interface BoxActShot {
+	attachmentId: string;
+	/** `box-<box id's first 8>-shot-<act seq>.png`, one per act, so a flow's shots stay apart. */
+	name: string;
 }
 
 export const BOX_ACT_REDACTABLE_FIELDS = ["command", "stdout", "stderr"] as const;
@@ -588,6 +596,7 @@ export const BOX_REFUSAL_CODES = [
 	"BOX_SIGN_IN_NOT_HELD",
 	/** A held credential whose sign-in gave no session, or whose session the build did not accept. */
 	"BOX_SIGN_IN_FAILED",
+	"BOX_SHOT_INVALID",
 ] as const;
 export type BoxRefusalCode = (typeof BOX_REFUSAL_CODES)[number];
 
@@ -610,6 +619,7 @@ export const BOX_REFUSAL_STATUSES = {
 	BOX_SESSION_NOT_OWED: 409,
 	BOX_SIGN_IN_NOT_HELD: 409,
 	BOX_SIGN_IN_FAILED: 409,
+	BOX_SHOT_INVALID: 409,
 } as const satisfies RefusalStatuses<BoxRefusalCode>;
 
 /** The REST and WebSocket doors. `:id` is a box (a project under `/api/projects`). */
@@ -648,6 +658,8 @@ export const BOX_ROUTES = {
 	 * with `session` (`BOX_SESSION_CLIP`) in the span's place, the box's whole kept recording (ISS-1338).
 	 */
 	clip: "/api/boxes/:id/spans/:spanId/clip",
+	/** Runner only, multipart `shot` (image/png): an ios box's screenshot act, attached to the box's issue. */
+	shot: "/api/boxes/:id/acts/:actId/shot",
 	/** A viewer's socket, `?ticket=<t>&fps=<n>`: watch-only, many at once. */
 	view: "/ws/boxes/view",
 	/** The holder's input socket, `?ticket=<t>`: one person's `BoxInput` lines to the box. */

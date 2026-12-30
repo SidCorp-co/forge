@@ -5813,6 +5813,13 @@
       "breakpoints": true
     },
     {
+      "idx": 925,
+      "version": "7",
+      "when": 1864339200000,
+      "tag": "0938_an_ios_box_screenshot_is_attached_to_its_issue_and_the_boxes_guide_teaches_it",
+      "breakpoints": true
+    },
+    {
       "idx": 926,
       "version": "7",
       "when": 1864425600000,

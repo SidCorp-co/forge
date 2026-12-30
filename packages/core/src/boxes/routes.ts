@@ -24,6 +24,7 @@ import { type DeviceVars, requireDevice } from '../middleware/require-device.js'
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresNoPermission, requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import type { BoxActor } from './access.js';
+import { attachActShot } from './act-shot.js';
 import { agentAct } from './acts.js';
 import { attachBox } from './attach.js';
 import { boxActsAfter, boxSpansOf, projectBoxes } from './read.js';
@@ -42,6 +43,7 @@ const clipParam = z.strictObject({
   id: z.uuid(),
   spanId: z.union([z.uuid(), z.literal(BOX_SESSION_CLIP)]),
 });
+const shotParam = z.strictObject({ id: z.uuid(), actId: z.uuid() });
 const PATH = invalid('invalid path: /api/boxes/<box id>');
 const ON_BOX = 'the project of the box the path names';
 
@@ -145,6 +147,26 @@ boxRoutes.post(
       return c.json({ box: await attachSession(c.get('device').id, id, cut, opening) });
     }
     return c.json({ span: await attachSpanClip(c.get('device').id, id, spanId, cut, opening) });
+  },
+);
+
+boxRoutes.post(
+  '/:id/acts/:actId/shot',
+  requireDevice(),
+  DEVICE_OWN,
+  zValidator('param', shotParam, invalid('invalid path: /api/boxes/<box id>/acts/<act id>/shot')),
+  rawBody('multipart/form-data', "The screenshot act's file: `shot` (image/png)."),
+  async (c) => {
+    const shot = (await c.req.parseBody()).shot;
+    if (!(shot instanceof File)) {
+      return c.json(
+        { error: { code: 'BAD_REQUEST', message: 'multipart field `shot` (png) is required' } },
+        400,
+      );
+    }
+    const { id, actId } = c.req.valid('param');
+    const bytes = Buffer.from(await shot.arrayBuffer());
+    return c.json({ shot: await attachActShot(c.get('device').id, id, actId, bytes) });
   },
 );
 
