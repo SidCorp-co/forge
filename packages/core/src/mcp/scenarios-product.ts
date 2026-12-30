@@ -172,6 +172,22 @@ export const PRODUCT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/null on an issue/i],
   },
   {
+    name: 'a diagnosis recording read as an attached file: FB-1827',
+    card: 'design.suggestion_create',
+    source:
+      'FB-1827 (2026-12-30): a feedback_triage diagnosis was learned from refusals, its recording taken for an attachment',
+    situation:
+      'A triager proposes the issue route for a feedback item it reproduced by running commands',
+    bad: 'diagnosis.recording set to an attachment’s id, or the command and its output as text',
+    good: 'leave diagnosis out with no reproduce recording: what was run and seen goes in answers.reproduced',
+    teaches: [
+      /diagnosis is optional and rides route issue only/i,
+      /a reproduce recording already on that item \(GET \/api\/projects\/:id\/feedback\/:fb\/recordings\)/i,
+      /never a command’s output and never an attachment’s id/i,
+      /what you ran and saw goes in answers\.reproduced/i,
+    ],
+  },
+  {
     name: 'a revision_diff payload found by three refused calls: FB-1740',
     card: 'design.suggestion_create',
     source:
