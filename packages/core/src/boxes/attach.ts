@@ -1,10 +1,10 @@
 // The attach door (ISS-1322, ISS-2284): an agent on a box's own device takes the mode's native
 // endpoint and drives the box with a tool it already uses (Playwright `connectOverCDP`,
-// chrome-devtools-mcp `--browserUrl`, its own `adb`), on the same screen the person watches. The
-// device serves it through its CDP or adb proxy, which refuses an attached session's writes while a
-// person holds the box and reports each write; core writes those into the act feed `via: cdp` or
-// `via: adb`, beside the act door's acts and the person's input, so one feed says what reached the
-// box. The act door stays the default.
+// chrome-devtools-mcp `--browserUrl`, its own `adb` or X tools), on the same screen the person
+// watches. The device serves it through its CDP, adb or X proxy, which refuses an attached session's
+// writes while a person holds the box and reports each write; core writes those into the act feed
+// `via: cdp`, `adb` or `x11`, beside the act door's acts and the person's input, so one feed says
+// what reached the box. The act door stays the default.
 
 import type { BoxReport } from '@forge/contracts/box-wire';
 import {
@@ -35,7 +35,7 @@ async function feedLines(
   boxId: string,
   lines: CdpLine[],
   actor: (row: BoxRow) => { key: string; userId: string | null },
-  via: 'cdp' | 'adb',
+  via: 'cdp' | 'adb' | 'x11',
 ): Promise<BoxRow> {
   return db.transaction(async (tx) => {
     const row = await lockedRow(tx, boxId);
@@ -94,12 +94,14 @@ export async function attachBox(
       key: `agent:${runId ?? r.runId ?? 'unnamed'}`,
       userId: actor.userId,
     }),
-    'adb' in at ? 'adb' : 'cdp',
+    'adb' in at ? 'adb' : 'display' in at ? 'x11' : 'cdp',
   );
   const attach =
     'adb' in at
       ? { mode: 'android' as const, adb: at.adb, serial: at.serial }
-      : { mode: 'browser' as const, cdp: at.cdp };
+      : 'display' in at
+        ? { mode: 'desktop' as const, display: at.display }
+        : { mode: 'browser' as const, cdp: at.cdp };
   return { box: await boxRecord(after), attach };
 }
 

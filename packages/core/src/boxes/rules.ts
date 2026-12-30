@@ -103,7 +103,6 @@ export function actFault(
 
 /** Why each mode outside `BOX_ATTACH_MODES` attaches nothing: what an attached tool would hold. */
 const UNGUARDED: Record<Exclude<BoxMode, (typeof BOX_ATTACH_MODES)[number]>, string> = {
-  desktop: "a desktop box's DISPLAY and AT-SPI bus",
   ios: "an ios box's simulator UDID",
 };
 
@@ -114,7 +113,11 @@ const ACT_DOOR =
   'Drive it through the act door instead (`forge-runner box act <box> -- <command>`, forge_box act), which works from anywhere and where the hold binds';
 
 /** The endpoint each attachable mode's device reports, as the refusal names it. */
-const ENDPOINT = { browser: 'CDP endpoint', android: 'adb endpoint' } as const;
+const ENDPOINT = {
+  browser: ['cdp', 'CDP endpoint', 'ISS-1322'],
+  android: ['adb', 'adb endpoint', 'ISS-2284'],
+  desktop: ['display', 'X display', 'ISS-2284'],
+} as const;
 
 /**
  * Whether an agent calling from `caller` (the device its credential is bound to, or none) may attach
@@ -142,12 +145,11 @@ export function attachFault(
       detail: `${UNGUARDED[box.mode]} cannot be taken back when a person takes the box, so Forge hands out no native endpoint for it. ${ACT_DOOR}`,
     };
   }
-  const reported = box.mode === 'browser' ? 'cdp' : 'adb';
+  const [reported, endpoint, since] = ENDPOINT[box.mode];
   if (!box.attach || !(reported in box.attach)) {
-    const since = box.mode === 'browser' ? 'ISS-1322' : 'ISS-2284';
     return {
       code: 'BOX_ATTACH_UNAVAILABLE',
-      detail: `the device reported no ${ENDPOINT[box.mode]} for this box: its runner predates attach (${since}) or its proxy did not start (the runner's log says why). ${ACT_DOOR}`,
+      detail: `the device reported no ${endpoint} for this box: its runner predates attach (${since}) or its proxy did not start (the runner's log says why). ${ACT_DOOR}`,
     };
   }
   return null;

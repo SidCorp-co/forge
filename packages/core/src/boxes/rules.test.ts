@@ -163,10 +163,16 @@ describe('an attach (ISS-1322)', () => {
     expect(attachFault({ ...browser, mode: 'android' }, here)?.code).toBe('BOX_ATTACH_UNAVAILABLE');
   });
 
-  it('refuses a desktop or ios box BOX_ATTACH_UNAVAILABLE: nothing takes their endpoint back', () => {
-    expect(attachFault({ ...browser, mode: 'desktop' }, here)?.detail).toMatch(
-      /DISPLAY and AT-SPI bus/,
+  it('hands a desktop box whose device reported its X proxy (ISS-2284)', () => {
+    const desktop = { ...browser, mode: 'desktop' as const, attach: { display: '127.0.0.1:200' } };
+    expect(attachFault(desktop, here)).toBeNull();
+    expect(attachFault({ ...desktop, state: 'person' }, here)).toBeNull();
+    expect(attachFault({ ...desktop, attach: null }, here)?.detail).toMatch(
+      /^the device reported no X display for this box/,
     );
+  });
+
+  it('refuses an ios box BOX_ATTACH_UNAVAILABLE: nothing takes its endpoint back', () => {
     expect(attachFault({ ...browser, mode: 'ios' }, here)?.detail).toMatch(
       /^an ios box's simulator UDID cannot be taken back/,
     );

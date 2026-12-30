@@ -203,11 +203,12 @@ const offerSchema = z.strictObject({
  * - `cdp`: what sessions attached to a browser box's CDP did (ISS-1322): each method that is not a
  *   read, in order, a run of one method as one line with its `count`, `refused` where the person's
  *   hold refused it. Core writes each into the act feed `via: cdp`, or `via: adb` where the report
- *   says so: an android box's attached adb, each line a service and its verb (ISS-2284).
+ *   says so: an android box's attached adb, each line a service and its verb, or `via: x11`, a
+ *   desktop box's attached X tools, each line an input request's name (ISS-2284).
  *
  * A browser box's `ready` carries `attach.cdp`, the loopback URL of the device's CDP proxy, and an
- * android box's `attach.adb` and `serial`, its adb proxy's socket; core hands either only to an
- * agent on that device (`BOX_ROUTES.attach`).
+ * android box's `attach.adb` and `serial`, its adb proxy's socket, and a desktop box's
+ * `attach.display`, its X proxy; core hands each only to an agent on that device (`BOX_ROUTES.attach`).
  */
 export const boxReportSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -233,6 +234,11 @@ export const boxReportSchema = z.discriminatedUnion("kind", [
 							"the device's loopback adb proxy: tcp:127.0.0.1:<port>",
 						),
 					serial: z.string().regex(/^emulator-\d{4,5}$/, "the emulator's serial"),
+				}),
+				z.strictObject({
+					display: z
+						.string()
+						.regex(/^127\.0\.0\.1:\d{1,4}$/, "the device's loopback X proxy: 127.0.0.1:<display>"),
 				}),
 			])
 			.optional(),
@@ -274,7 +280,7 @@ export const boxReportSchema = z.discriminatedUnion("kind", [
 	}),
 	z.strictObject({
 		kind: z.literal("cdp"),
-		via: z.enum(["cdp", "adb"]).optional(),
+		via: z.enum(["cdp", "adb", "x11"]).optional(),
 		acts: z
 			.array(
 				z.strictObject({

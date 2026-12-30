@@ -144,13 +144,19 @@ export const BOX_CARDS = {
   },
   attach: {
     purpose:
-      "Gives an agent on the box's device a browser box's CDP URL or an android box's adb socket, so its own tool drives the screen the person watches.",
+      "Gives an agent on the box's device a browser box's CDP URL, an android box's adb socket or a desktop box's X display, so its own tool drives the screen the person watches.",
     situations: [
       {
         when: 'you drive an android app with your own adb and a person should see it',
         do: 'attach and run adb against the socket it answers: `ADB_SERVER_SOCKET=<adb> adb -s <serial> shell input tap 100 200`',
         watch:
           'while a person holds the box input, am, installs and pushes answer BOX_HELD_BY_PERSON; screencap and uiautomator dump still answer',
+      },
+      {
+        when: 'you drive a desktop app with your own X tools and a person should see it',
+        do: 'attach and point them at the display it answers: `DISPLAY=<display> xdotool mousemove 100 200 click 1`',
+        watch:
+          'while a person holds the box XTEST input, SendEvent, WarpPointer and SetInputFocus answer BadAccess (BOX_HELD_BY_PERSON)',
       },
       {
         when: 'you already drive browsers with Playwright or chrome-devtools-mcp and the screen is one a person should see',
@@ -161,8 +167,8 @@ export const BOX_CARDS = {
     ],
     practice: [
       'The act door comes first: agent-browser’s snapshot and refs are compact for an agent. Attach only when a flow you already have is worth keeping.',
-      'Only an agent on the box’s device attaches (BOX_ATTACH_REMOTE elsewhere), and only a browser or android box (BOX_ATTACH_UNAVAILABLE for desktop and ios): use act for those.',
-      'Every write your tool makes reaches the box’s feed `via: cdp` by method or `via: adb` by service and verb; a refused one reads refused.',
+      'Only an agent on the box’s device attaches (BOX_ATTACH_REMOTE elsewhere), and not an ios box (BOX_ATTACH_UNAVAILABLE): use act for it.',
+      'Every write your tool makes reaches the box’s feed `via: cdp`, `adb` or `x11` by its name; a refused one reads refused.',
     ],
     example: { boxId: '<box id>', runId: '<your run>' },
     restExample: { runId: '<your run>' },

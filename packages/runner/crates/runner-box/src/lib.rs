@@ -28,6 +28,7 @@ pub mod setup;
 mod slots;
 #[cfg(test)]
 mod testkit;
+pub mod x11;
 
 pub use frames::FRAMES;
 pub use slots::Boxes;

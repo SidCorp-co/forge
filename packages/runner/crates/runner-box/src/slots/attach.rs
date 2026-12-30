@@ -1,17 +1,17 @@
-//! A box's attach door on this device (ISS-1322, ISS-2284): a browser box gets a CDP proxy and an
-//! android box an adb proxy when it opens, each bound by the hold core says (`box.take` /
-//! `box.release`) and reporting into the act feed; its address rides the `ready` report, and core
-//! hands it only to an agent on this device. A desktop's display and an ios simulator have no proxy
-//! that can take back what an attached tool sends, so core refuses their attach
-//! `BOX_ATTACH_UNAVAILABLE` by name.
+//! A box's attach door on this device (ISS-1322, ISS-2284): a browser box gets a CDP proxy, an
+//! android box an adb proxy and a desktop box an X proxy when it opens, each bound by the hold core
+//! says (`box.take` / `box.release`) and reporting into the act feed; its address rides the `ready`
+//! report, and core hands it only to an agent on this device. An ios simulator has no proxy that
+//! can take back what an attached tool sends, so core refuses its attach `BOX_ATTACH_UNAVAILABLE`.
 
 use super::*;
-use crate::{adb, cdp};
+use crate::{adb, cdp, x11};
 
 /// A box's running attach endpoint.
 pub(super) enum Door {
     Cdp(cdp::Proxy),
     Adb(adb::Proxy, String),
+    X11(x11::Proxy),
 }
 
 impl Door {
@@ -20,14 +20,15 @@ impl Door {
         match self {
             Door::Cdp(p) => json!({ "cdp": p.url() }),
             Door::Adb(p, serial) => json!({ "adb": p.socket(), "serial": serial }),
+            Door::X11(p) => json!({ "display": p.display() }),
         }
     }
 }
 
 impl Boxes {
-    /// Start a browser box's CDP proxy or an android box's adb proxy, kept in its slot until the
-    /// box goes; the `attach` its `ready` report carries. None for another mode, or where the proxy
-    /// could not start (said).
+    /// Start a browser box's CDP proxy, an android box's adb proxy or a desktop box's X proxy, kept
+    /// in its slot until the box goes; the `attach` its `ready` report carries. None for an ios box,
+    /// or where the proxy could not start (said).
     pub(super) async fn attach_on(&self, id: &str, running: &Arc<Running>) -> Option<Value> {
         let held = self.slots().get(id)?.held.subscribe();
         let door = match running.as_ref() {
@@ -51,7 +52,13 @@ impl Boxes {
                     .await
                     .map(|p| Door::Adb(p, a.serial.clone()))
             }
-            _ => return None,
+            Running::Desktop(d) => {
+                let socket = self.0.ctx.x.sockets.join(format!("X{}", d.display));
+                x11::serve(id, socket, held, self.0.core.clone())
+                    .await
+                    .map(Door::X11)
+            }
+            Running::Ios(_) => return None,
         };
         match door {
             Ok(door) => {
