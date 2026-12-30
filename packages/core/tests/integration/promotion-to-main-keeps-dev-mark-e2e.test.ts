@@ -1,16 +1,6 @@
-/**
- * ISS-2093 c31 (judge J36a, 2026-12-30): on forge, whose work lands on `dev`, ISS-2093 landed on dev
- * and was later carried to `main` by PR #1257. A mark naming its dev landing was observed back to
- * #1257's merge on main, which dev's history does not hold, so every verdict at a dev build was
- * refused VERDICT_COMMIT_OFF_LANDING. The mark route read every merged request linking the issue,
- * whatever branch it merged into (`merge-identity.ts:identifiedMergeForIssue` with no base). Planted
- * here: an issue landed on the landing branch, then carried by a request merged into `main`; its
- * mark stays on the landing branch, and a verdict at a later build there holding it is taken.
- *
- * @direct-test-of packages/core/src/issues/merge-identity.ts
- * @direct-test-of packages/core/src/issues/merge-marker.ts
- */
-
+// ISS-2093 c31: a landing on the landing branch keeps its mark after a request carries it to `main`.
+// @direct-test-of packages/core/src/issues/merge-identity.ts
+// @direct-test-of packages/core/src/issues/merge-marker.ts
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -45,7 +35,6 @@ const ON_MAIN = '17ad575fa4c2b1e0d9f8e7d6c5b4a3f2e1d0c9b8';
 const LATER = 'b'.repeat(40);
 const MAIN = 'main';
 
-// the landing branch's later build holds either landing; main's pick is on another line
 const HOLDS = new Set([`${OWN}@${LATER}`, `${DIRECT}@${LATER}`]);
 
 vi.mock('../../src/release-batch/ancestry-source.js', async (importOriginal) => ({
@@ -81,7 +70,6 @@ beforeEach(async () => {
   await seedWorld({ approval: { required: true } });
 });
 
-/** The same work carried to `main` by its own request, linking the issue, merged after the landing. */
 async function carriedToMain(seq: number): Promise<void> {
   await applyPullRequestEvent(
     { projectId: world.projectId, bindingId: world.bindingId, host: 'gitlab' },
