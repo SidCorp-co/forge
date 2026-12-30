@@ -184,6 +184,8 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	/** A merge into a stored secret this core cannot decrypt (ISS-1140). */
 	"SECRET_MERGE_UNREADABLE",
 	"SECRET_SIGN_IN_SCOPE_NOT_TEST",
+	/** A master's sign-in merge into a test-scope secret declared for acting or signed in with by production (ISS-2095 c30). */
+	"SECRET_SIGN_IN_USE_NOT_TEST",
 	"SECRET_MERGE_KEY_NOT_MASTERS",
 	"SECRET_LOGIN_ROUTE_ORIGIN_UNDECLARED",
 	"BINDING_ID_MISMATCH",
@@ -214,6 +216,7 @@ export const PROJECT_CONFIG_REFUSAL_STATUSES = {
 	REVIEW_RUN_NOT_A_PERSON: 403,
 	MONITORING_RULES_REFUSED: 503,
 	SECRET_SIGN_IN_SCOPE_NOT_TEST: 403,
+	SECRET_SIGN_IN_USE_NOT_TEST: 403,
 	SECRET_MERGE_KEY_NOT_MASTERS: 403,
 } as const satisfies RefusalStatuses<ProjectConfigRefusalCode>;
 

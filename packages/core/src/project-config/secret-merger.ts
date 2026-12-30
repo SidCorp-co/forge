@@ -8,7 +8,7 @@ import { actsAsMaster, holderNames, permissionRefusal } from '../permissions/ind
 import { SIGN_IN_KEYS } from './actor-sign-in.js';
 import { readGateProfile } from './gates.js';
 import { environmentsOf } from './promotion-path.js';
-import { readProjectConfig } from './service.js';
+import { credentialRefs, listTestingProfiles, readProjectConfig } from './service.js';
 
 export const MASTER_MERGE_KEYS = ['loginRoute', ...SIGN_IN_KEYS] as const;
 
@@ -41,6 +41,27 @@ async function declaredOrigins(projectId: string): Promise<string[]> {
     }),
   );
   return [...new Set(origins)].sort();
+}
+
+/** What `ref` is used for that keeps its sign-in an admin's: declared for acting, or signed in with
+ * by a production environment's testing profile. The use decides, never the scope it is stored under. */
+async function useBeyondTest(projectId: string, ref: string): Promise<string | null> {
+  const document = (await readProjectConfig(projectId))?.document;
+  if (document?.actingSecrets?.some((a) => a.secret === ref)) {
+    return 'the project declares it an acting secret (`actingSecrets`)';
+  }
+  const production = new Set(
+    (document ? environmentsOf(document) : [])
+      .filter((e) => e.declaration.tier === 'production' && e.declaration.testing)
+      .map((e) => e.declaration.testing as string),
+  );
+  if (production.size === 0) return null;
+  const naming = (await listTestingProfiles(projectId)).filter(
+    (p) => production.has(p.profileId) && credentialRefs(p.document).some((r) => r.ref === ref),
+  );
+  return naming.length > 0
+    ? `a production environment signs in with it (testing profile ${naming.map((p) => `\`${p.profileId}\``).join(', ')})`
+    : null;
 }
 
 function routeOrigin(route: unknown): string | null {
@@ -76,6 +97,14 @@ export async function requireSecretMerger(input: {
       'SECRET_SIGN_IN_SCOPE_NOT_TEST',
       '/scope',
       `${ref} is in scope \`${scope}\`, not \`${TEST_SECRET_SCOPE}\`: the project's master sets sign-in fields on a test account's secret (secret://${TEST_SECRET_SCOPE}/<name>) alone, and this one is set by ${await adminsSaid(projectId)}. Ask them to make this same call; nothing was written.`,
+    );
+  }
+  const use = await useBeyondTest(projectId, ref);
+  if (use !== null) {
+    throw refusal(
+      'SECRET_SIGN_IN_USE_NOT_TEST',
+      '/name',
+      `${ref} is stored under \`${TEST_SECRET_SCOPE}\`, and ${use}: the project's master sets sign-in fields on a test account alone, and this one is set by ${await adminsSaid(projectId)}. Ask them to make this same call; nothing was written.`,
     );
   }
   const beyond = Object.keys(set).filter(

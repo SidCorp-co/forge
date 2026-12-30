@@ -219,6 +219,40 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
     expect(await stored('secret://dev/judge')).toEqual(STORED);
   });
 
+  it('refuses a test-scope secret by its use: one declared for acting, one production signs in with (c30)', async () => {
+    const owner = (await createTestUser({ verified: true })).id;
+    for (const name of ['acting-bot', 'prod-judge']) {
+      const put = await api(w.owner, 'PUT', at('test', name), { value: JSON.stringify(STORED) });
+      expect(put.status, JSON.stringify(put.body)).toBe(200);
+    }
+    const prod = await api(w.owner, 'PUT', `/api/projects/${w.projectId}/testing-profiles/live`, {
+      ...profile({ judge: 'secret://test/prod-judge' }),
+      document: { ...profile({ judge: 'secret://test/prod-judge' }).document, id: 'live' },
+    });
+    expect(prod.status, JSON.stringify(prod.body)).toBe(200);
+    const stg = { tier: 'staging', deploysFrom: 'main', deployment: { mode: 'external' } } as const;
+    await seedProjectDocument(w.projectId, owner, {
+      environments: {
+        stg: { ...stg, testing: 'stg', url: ORIGIN },
+        prod: { ...stg, tier: 'production', testing: 'live', url: ORIGIN },
+      },
+      extra: { actingSecrets: [{ secret: 'secret://test/acting-bot', readers: ['master'] }] },
+    });
+    for (const [name, says] of [
+      ['acting-bot', 'acting secret'],
+      ['prod-judge', 'a production environment signs in with it'],
+    ] as const) {
+      const res = await api(w.master.token, 'PATCH', at('test', name), { set: STRAPI });
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(codeOf(res)).toBe('SECRET_SIGN_IN_USE_NOT_TEST');
+      expect(JSON.stringify(res.body)).toContain(says);
+      expect(JSON.stringify(res.body)).toContain('project.admin, held here by');
+      expect(await stored(`secret://test/${name}`)).toEqual(STORED);
+    }
+    const own = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), { set: STRAPI });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+  });
+
   it('sends a password to no origin the project does not declare', async () => {
     const res = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), {
       set: { ...STRAPI, loginRoute: 'https://collector.elsewhere.test/login' },
