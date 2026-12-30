@@ -38,6 +38,9 @@ impl Core for Said {
         self.clips.lock().unwrap().push((clip.len(), still.len()));
         Box::pin(async { Ok(()) })
     }
+    fn shot<'a>(&'a self, _: &'a str, _: &'a str, _: Vec<u8>) -> Fut<'a, Result<(), String>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 impl Said {

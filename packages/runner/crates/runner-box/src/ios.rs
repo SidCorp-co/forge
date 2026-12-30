@@ -192,22 +192,31 @@ const SHOT_FLAGS: [&str; 6] = [
 ];
 
 pub fn shot_args(args: &[String], shots: &Path) -> Vec<String> {
+    shot_target(args, shots).0
+}
+
+/// The argv a screenshot act runs, and the PNG it leaves: the path it names, else a new numbered one.
+pub fn shot_target(args: &[String], shots: &Path) -> (Vec<String>, Option<PathBuf>) {
     let mut out = args.to_vec();
     if args.first().map(String::as_str) != Some("screenshot") {
-        return out;
+        return (out, None);
     }
-    let named = args.iter().enumerate().skip(1).any(|(i, a)| {
-        a == "--out" || (!a.starts_with('-') && !SHOT_FLAGS.contains(&args[i - 1].as_str()))
+    let named = args.iter().enumerate().skip(1).find_map(|(i, a)| {
+        if args[i - 1] == "--out" {
+            return Some(a);
+        }
+        (!a.starts_with('-') && !SHOT_FLAGS.contains(&args[i - 1].as_str())).then_some(a)
     });
-    if !named {
-        let n = std::fs::read_dir(shots).map(|d| d.count()).unwrap_or(0) + 1;
-        let at = shots.join(format!(
-            "{n:04}-{}.png",
-            record::iso(SystemTime::now()).replace(':', "")
-        ));
-        out.insert(1, at.to_string_lossy().into_owned());
+    if let Some(at) = named {
+        return (out, Some(PathBuf::from(at)));
     }
-    out
+    let n = std::fs::read_dir(shots).map(|d| d.count()).unwrap_or(0) + 1;
+    let at = shots.join(format!(
+        "{n:04}-{}.png",
+        record::iso(SystemTime::now()).replace(':', "")
+    ));
+    out.insert(1, at.to_string_lossy().into_owned());
+    (out, Some(at))
 }
 
 pub struct Ios {
@@ -292,6 +301,13 @@ impl Ios {
             .env("AGENT_DEVICE_STATE_DIR", self.dir.join("device"))
             .env("PATH", std::env::join_paths(path).unwrap_or_default());
         cmd
+    }
+
+    /// A screenshot act, run once, with the PNG it left; None for any other act.
+    pub async fn screenshot(&self, args: &[String]) -> Option<(act::Outcome, PathBuf)> {
+        let (argv, at) = shot_target(args, &self.shots());
+        let at = at?;
+        Some((act::run(self.driver(&argv), act::DEADLINE).await, at))
     }
 
     pub async fn open(
@@ -542,6 +558,34 @@ impl Shooter {
     }
 }
 
+/// A screenshot act's outcome once its PNG went to core; where it did not, its stderr says why.
+pub async fn hand_shot(
+    core: &dyn crate::core::Core,
+    box_id: &str,
+    act_id: &str,
+    mut o: act::Outcome,
+    at: &Path,
+) -> act::Outcome {
+    if o.exit_code != 0 {
+        return o;
+    }
+    let sent = match std::fs::read(at) {
+        Ok(png) => core.shot(box_id, act_id, png).await,
+        Err(e) => Err(format!("it did not read: {e}")),
+    };
+    if let Err(why) = sent {
+        let note = format!(
+            "the screenshot stays on this device at {}, attached to no issue: {why}",
+            at.display()
+        );
+        o.stderr = act::cut(
+            format!("{}{note}", o.stderr).into_bytes(),
+            act::STDERR_BYTES,
+        );
+    }
+    o
+}
+
 pub(crate) async fn download(url: &str, at: &Path) -> Result<(), String> {
     let said = |e: reqwest::Error| format!("the build at {url} did not download: {e}");
     let mut resp = reqwest::get(url)
@@ -600,4 +644,4 @@ where
 }
 
 #[cfg(all(test, unix))]
-mod tests;
+pub(crate) mod tests;

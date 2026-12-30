@@ -20,11 +20,13 @@ use runner_preview::tunnel::BoxEndpoints;
 #[cfg(unix)]
 use tokio::io::AsyncWriteExt;
 
-/// A stand-in for core: every report, and every clip uploaded (box, span, clip bytes).
+/// A stand-in for core: every report, clip (box, span, bytes) and screenshot (box, act, png) sent.
 #[derive(Default)]
 pub(super) struct Said(
     pub(super) Mutex<Vec<(String, Value)>>,
     pub(super) Mutex<Vec<(String, String, Vec<u8>)>>,
+    pub(super) Mutex<Vec<(String, String, Vec<u8>)>>,
+    pub(super) std::sync::atomic::AtomicBool,
 );
 
 impl Core for Said {
@@ -43,6 +45,21 @@ impl Core for Said {
             .lock()
             .unwrap()
             .push((box_id.into(), span_id.into(), clip));
+        Box::pin(async { Ok(()) })
+    }
+    fn shot<'a>(
+        &'a self,
+        box_id: &'a str,
+        act_id: &'a str,
+        png: Vec<u8>,
+    ) -> crate::core::Fut<'a, Result<(), String>> {
+        if self.3.load(std::sync::atomic::Ordering::SeqCst) {
+            return Box::pin(async { Err("core refused the screenshot 409".to_string()) });
+        }
+        self.2
+            .lock()
+            .unwrap()
+            .push((box_id.into(), act_id.into(), png));
         Box::pin(async { Ok(()) })
     }
 }
@@ -359,4 +376,77 @@ async fn a_warm_box_handed_to_a_person_admits_their_input_and_one_handed_to_the_
     let server = accept_one(listener);
     assert!(b.connect(id, Channel::Input).await.is_ok());
     assert!(server.await.unwrap());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn an_ios_screenshot_act_sends_its_png_to_core_and_one_core_refused_says_where_it_stayed() {
+    let id = box_id();
+    let root = Scratch::new("slots");
+    let said = Arc::new(Said::default());
+    let b = boxes(&root, said.clone());
+    let mac = crate::ios::tests::Mac::new("iphonesimulator");
+    let ios = mac.ios_as(id);
+    ios.open(None, None, std::time::Duration::from_secs(20))
+        .await
+        .unwrap();
+    b.slots().insert(
+        id.into(),
+        Slot {
+            running: Some(Arc::new(Running::Ios(ios))),
+            held: watch::channel(false).0,
+            clock: record::Clock::started_now(),
+            recording: false,
+            recorder: Default::default(),
+            warm: false,
+            closing: false,
+            misses: 0,
+            attach: None,
+        },
+    );
+    let act = |act_id: &str, command: &[&str]| json!({ "boxId": id, "actId": act_id, "command": command, "kind": "read" });
+    let png = std::fs::read(mac.root.path().join("shot.png")).unwrap();
+    let (a1, a2, a3, a4) = (
+        "1c9e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a01",
+        "1c9e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a02",
+        "1c9e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a03",
+        "1c9e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a04",
+    );
+    b.handle("box.act", act(a1, &["screenshot"])).await.unwrap();
+    b.handle("box.act", act(a2, &["press", "@e3"]))
+        .await
+        .unwrap();
+    b.handle("box.act", act(a3, &["screenshot"])).await.unwrap();
+    let sent: Vec<(String, String, bool)> = said
+        .2
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(b, a, bytes)| (b.clone(), a.clone(), *bytes == png))
+        .collect();
+    assert_eq!(
+        sent,
+        vec![(id.into(), a1.into(), true), (id.into(), a3.into(), true)]
+    );
+    let shots = std::fs::read_dir(mac.root.path().join("box/shots"))
+        .unwrap()
+        .count();
+    assert_eq!(shots, 2);
+
+    said.3.store(true, std::sync::atomic::Ordering::SeqCst);
+    b.handle("box.act", act(a4, &["screenshot"])).await.unwrap();
+    let k = said.kinds();
+    let last = k.last().unwrap();
+    assert_eq!(
+        (last["actId"].as_str(), last["exitCode"].as_i64()),
+        (Some(a4), Some(0))
+    );
+    let why = last["stderr"].as_str().unwrap();
+    assert!(
+        why.contains("the screenshot stays on this device at ")
+            && why.contains("/box/shots/0003-")
+            && why.ends_with("attached to no issue: core refused the screenshot 409"),
+        "{why}"
+    );
+    assert!(k.iter().take(3).all(|r| r["stderr"] == ""), "{k:#?}");
 }

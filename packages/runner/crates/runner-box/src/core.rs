@@ -1,12 +1,14 @@
 //! What the runner tells core about a box (`box-wire.ts` `boxReportSchema`), on the device's own
-//! credential: `POST /api/boxes/:id/report`, and the span clip's multipart upload.
+//! credential: `POST /api/boxes/:id/report`, and the span clip's and a screenshot's uploads.
 
 use std::future::Future;
 use std::pin::Pin;
 
-use runner_transport::api::{encode_form, FormPart};
 use runner_transport::CoreClient;
 use serde_json::Value;
+
+mod form;
+use form::{part, send_form};
 
 pub type Fut<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -18,6 +20,12 @@ pub trait Core: Send + Sync + 'static {
         span_id: &'a str,
         clip: Vec<u8>,
         still: Vec<u8>,
+    ) -> Fut<'a, Result<(), String>>;
+    fn shot<'a>(
+        &'a self,
+        box_id: &'a str,
+        act_id: &'a str,
+        png: Vec<u8>,
     ) -> Fut<'a, Result<(), String>>;
 }
 
@@ -52,37 +60,24 @@ impl Core for CoreClient {
     ) -> Fut<'a, Result<(), String>> {
         Box::pin(async move {
             let parts = [
-                FormPart {
-                    name: "clip".into(),
-                    filename: Some("clip.mp4".into()),
-                    mime: Some("video/mp4".into()),
-                    bytes: clip,
-                },
-                FormPart {
-                    name: "still".into(),
-                    filename: Some("still.png".into()),
-                    mime: Some("image/png".into()),
-                    bytes: still,
-                },
+                part("clip", "clip.mp4", "video/mp4", clip),
+                part("still", "still.png", "image/png", still),
             ];
-            let (content_type, body) = encode_form(&parts);
             let path = format!("/api/boxes/{box_id}/spans/{span_id}/clip");
-            let r = self
-                .post(&path)
-                .header("content-type", content_type)
-                .body(body)
-                .send()
-                .await
-                .map_err(|e| format!("the clip did not reach core: {e}"))?;
-            if r.status().is_success() {
-                Ok(())
-            } else {
-                let status = r.status();
-                Err(format!(
-                    "core refused the clip {status}: {}",
-                    r.text().await.unwrap_or_default()
-                ))
-            }
+            send_form(self, &path, &parts, "clip").await
+        })
+    }
+
+    fn shot<'a>(
+        &'a self,
+        box_id: &'a str,
+        act_id: &'a str,
+        png: Vec<u8>,
+    ) -> Fut<'a, Result<(), String>> {
+        Box::pin(async move {
+            let parts = [part("shot", "shot.png", "image/png", png)];
+            let path = format!("/api/boxes/{box_id}/acts/{act_id}/shot");
+            send_form(self, &path, &parts, "screenshot").await
         })
     }
 }

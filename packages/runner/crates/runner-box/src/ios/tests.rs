@@ -13,13 +13,13 @@ fn png(w: u32, h: u32) -> Vec<u8> {
     b
 }
 
-struct Mac {
-    root: Scratch,
+pub(crate) struct Mac {
+    pub(crate) root: Scratch,
     log: PathBuf,
 }
 
 impl Mac {
-    fn new(platform: &str) -> Self {
+    pub(crate) fn new(platform: &str) -> Self {
         let root = Scratch::new("ios");
         let log = root.path().join("calls.log");
         let p = root.path();
@@ -68,6 +68,10 @@ if [ "$1" = screenshot ]; then cp {d}/shot.png "$2"; echo "Saved $2"; fi"#
     }
 
     fn ios(&self) -> Ios {
+        self.ios_as(box_id())
+    }
+
+    pub(crate) fn ios_as(&self, id: &str) -> Ios {
         let bin = self.root.path().join("bin");
         let tools = Tools {
             xcrun: bin.join("xcrun"),
@@ -77,7 +81,7 @@ if [ "$1" = screenshot ]; then cp {d}/shot.png "$2"; echo "Saved $2"; fi"#
             node_dir: None,
             device: None,
         };
-        Ios::new(box_id(), tools, self.root.path().join("box"))
+        Ios::new(id, tools, self.root.path().join("box"))
     }
 
     fn calls(&self) -> Vec<String> {
@@ -191,6 +195,12 @@ async fn taps_typing_and_scrolls_reach_the_simulator_and_each_screenshot_is_a_pn
     assert!(shots.iter().all(|s| s.contains("/box/shots/")), "{shots:?}");
     let named = argv(&["screenshot", "/Users/qa/home.png", "--scale", "0.5"]);
     assert_eq!(shot_args(&named, &ios.shots()), named);
+    let out = argv(&["screenshot", "--out", "/Users/qa/o.png"]);
+    assert_eq!(
+        shot_target(&out, &ios.shots()).1,
+        Some(PathBuf::from("/Users/qa/o.png"))
+    );
+    assert_eq!(shot_target(&argv(&["snapshot"]), &ios.shots()).1, None);
 }
 
 #[tokio::test]

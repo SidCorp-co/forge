@@ -185,6 +185,13 @@ impl Running {
         }
     }
 
+    pub async fn shot_act(&self, command: &[String]) -> Option<(crate::act::Outcome, PathBuf)> {
+        match self {
+            Self::Ios(i) => i.screenshot(command).await,
+            _ => None,
+        }
+    }
+
     pub fn mode(&self) -> &'static str {
         match self {
             Self::Browser(_) => "browser",

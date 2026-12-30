@@ -332,7 +332,13 @@ impl Boxes {
         let outcome = match self.running(&f.box_id) {
             Some(r) => match r.own_act(&f.command).await {
                 Some(o) => o,
-                None => act::run(r.driver(&f.command), act::DEADLINE).await,
+                None => match r.shot_act(&f.command).await {
+                    Some((o, at)) => {
+                        crate::ios::hand_shot(self.0.core.as_ref(), &f.box_id, &f.act_id, o, &at)
+                            .await
+                    }
+                    None => act::run(r.driver(&f.command), act::DEADLINE).await,
+                },
             },
             None => act::Outcome::failed(
                 format!("box {} is not running on this device", f.box_id),
