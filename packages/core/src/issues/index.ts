@@ -249,6 +249,7 @@ export {
 } from './owed-merges.js';
 export { type ParkAnswerLanded, parksAnsweredByComment } from './park-answer-landed.js';
 export { personNamedBy } from './park-owed.js';
+export { provideParkPartyPort } from './park-party-port.js';
 export { parkSince, parkSinceSql } from './park-since.js';
 export { loadIssuePark } from './park-view.js';
 export {

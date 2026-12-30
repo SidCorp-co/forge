@@ -248,7 +248,13 @@ export async function readdressParkQuestions(
       waitsOnName: args.waitsOnName,
       updatedAt: new Date(),
     })
-    .where(and(parkQuestionsOf(args.issueId), inArray(agentQuestions.id, [...args.questionIds])))
+    .where(
+      and(
+        eq(agentQuestions.issueId, args.issueId),
+        eq(agentQuestions.status, 'open'),
+        inArray(agentQuestions.id, [...args.questionIds]),
+      ),
+    )
     .returning({ id: agentQuestions.id });
   return moved.map((r) => r.id);
 }

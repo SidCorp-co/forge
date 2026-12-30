@@ -1,9 +1,11 @@
-// The run log a `workflow_runs` issue watch reads (ISS-2283), composed at the root: the issue kernel
-// asks, the integrations adapter reads the connected platform.
+// Issue-kernel ports composed at the root: the run log a `workflow_runs` watch reads (ISS-2283), and
+// whom a park's own questions are put to (ISS-2282).
 
 import { findRunLogWorkflow, readRunLogSince } from './integrations/index.js';
-import { provideWatchRunLogPorts } from './issues/index.js';
+import { provideParkPartyPort, provideWatchRunLogPorts } from './issues/index.js';
+import { openParkWaitsOn, readdressParkQuestions } from './questions/index.js';
 
 export function provideWatchPorts(): void {
   provideWatchRunLogPorts({ findRunLogWorkflow, readRunLogSince });
+  provideParkPartyPort({ openParkParties: openParkWaitsOn, readdressParkQuestions });
 }

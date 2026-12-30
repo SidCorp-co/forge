@@ -18,13 +18,12 @@ import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
 import type { ParkDelivery } from './park-delivery.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
+import { openParkParties, readdressParkQuestions } from './park-party-port.js';
 import {
   askParkQuestion,
   deliverParkQuestion,
-  openParkWaitsOn,
   pendingDesignOfPark,
   personOwesAnAnswer,
-  readdressParkQuestions,
   readProjectDocument,
 } from './ports.js';
 import { projectMembersOf, projectOwnerOf } from './project-people.js';
@@ -132,21 +131,30 @@ export async function mintParkQuestion(
       ...(linked ? { linkedUnderIssue: true } : {}),
       ...(awaited.awaitsDesign ? {} : { blockerKind: owed.blockerKind }),
       ...(owed.askedOfUserId && !awaited.awaitsDesign ? { askedOfUserId: owed.askedOfUserId } : {}),
-      ...(owed.waitsOnName && !awaited.awaitsDesign && !awaited.awaitsMerge
-        ? { waitsOnName: owed.waitsOnName }
-        : {}),
     });
   const first = (q: { id: string; steps: Array<{ prompt: string }> }): ParkQuestion => ({
     id: q.id,
     text: q.steps[0]?.prompt ?? prompt,
     ...(designs.length > 0 ? DESIGN_OWED : { owedBy: owed.blockerKind, because: owed.because }),
-    ...(designs.length === 0 && !awaitsMerge && owed.waitsOnName ? { waitsOn: owed.waitsOnName } : {}),
+    ...(designs.length === 0 && !awaitsMerge && owed.waitsOnName
+      ? { waitsOn: owed.waitsOnName }
+      : {}),
     ...(designs.length === 0 && !awaitsMerge && owed.askedOfUserId && owed.askedOfUserId === decider
       ? { deliverTo: decider }
       : {}),
   });
   if (designs.length === 0) {
-    return first(await ask(awaitsMerge ? { awaitsMerge: { issueId: awaitsMerge.issueId } } : {}));
+    const q = await ask(awaitsMerge ? { awaitsMerge: { issueId: awaitsMerge.issueId } } : {});
+    if (owed.waitsOnName && !awaitsMerge) {
+      await readdressParkQuestions(tx, {
+        issueId: input.issue.id,
+        questionIds: [q.id],
+        blockerKind: owed.blockerKind,
+        askedOfUserId: null,
+        waitsOnName: owed.waitsOnName,
+      });
+    }
+    return first(q);
   }
   let minted: ParkQuestion | null = null;
   for (const d of designs) {
@@ -184,7 +192,7 @@ export async function readdressPark(
   input: MintParkQuestionInput,
   tx: DrizzleTx,
 ): Promise<{ question: ParkQuestion } | 'no_question' | null> {
-  const open = (await openParkWaitsOn(tx, input.issue.id)).filter(
+  const open = (await openParkParties(tx, input.issue.id)).filter(
     (w) => !w.awaitsDesign && !w.awaitsMerge,
   );
   if (open.length === 0) {

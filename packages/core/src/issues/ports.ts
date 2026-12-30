@@ -164,21 +164,8 @@ interface IssuePorts {
       questionId: string;
       awaitsDesign: { workflowId: string; revision: number } | null;
       awaitsMerge: { issueId: string } | null;
-      blockerKind: 'human' | 'machine' | 'master_or_peer';
-      askedOfUserId: string | null;
-      waitsOnName: string | null;
     }>
   >;
-  readdressParkQuestions: (
-    executor: Tx,
-    args: {
-      issueId: string;
-      questionIds: readonly string[];
-      blockerKind: 'human' | 'machine' | 'master_or_peer';
-      askedOfUserId: string | null;
-      waitsOnName: string | null;
-    },
-  ) => Promise<string[]>;
   holdsOpenHumanQuestion: (issueId: SQLWrapper) => SQL;
   namedAnswererOf: (issueId: SQLWrapper) => SQL;
   personOwesAnAnswer: (executor: Tx, issueId: string) => Promise<boolean>;
@@ -201,7 +188,6 @@ interface IssuePorts {
       blockerKind?: 'human' | 'machine' | 'master_or_peer' | undefined; // `park-owed.ts:parkOwedBy`
       /** The one member it is asked of (ISS-1863). */
       askedOfUserId?: string | undefined;
-      waitsOnName?: string | undefined;
     },
   ) => Promise<{ id: string; steps: Array<{ prompt: string }> }>;
   /** Answer the open questions waiting on this issue's mark, in the stamp's transaction. */
@@ -450,7 +436,6 @@ export const projectHasLiveMaster = port('projectHasLiveMaster');
 export const withdrawParkQuestions = port('withdrawParkQuestions');
 export const voidStewardDecisionsOnMove = port('voidStewardDecisionsOnMove');
 export const openParkWaitsOn = port('openParkWaitsOn');
-export const readdressParkQuestions = port('readdressParkQuestions');
 export const holdsOpenHumanQuestion = port('holdsOpenHumanQuestion');
 export const namedAnswererOf = port('namedAnswererOf');
 export const personOwesAnAnswer = port('personOwesAnAnswer');
