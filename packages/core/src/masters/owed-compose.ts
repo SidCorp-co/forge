@@ -80,7 +80,6 @@ async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId
   return [...owed, ...lapsed];
 }
 
-/** What the rooms this master voices say on every pass and never count: incidents, and rooms bound unproven (ISS-2373). */
 async function roomsSaid(projectId: string) {
   const [roomIncidents, unprovenRooms] = await Promise.all([
     readRoomIncidents(projectId),
@@ -89,7 +88,7 @@ async function roomsSaid(projectId: string) {
   return { roomIncidents, unprovenRooms };
 }
 
-/** The parts that read room rows (`support_actions`): after a room write only these are read again over a kept composition (ISS-2304 r21); `roomsSaid` carries the incidents and the unproven rooms (ISS-2373). */
+/** The parts that read room rows (`support_actions`): after a room write only these are read again over a kept composition (ISS-2304 r21); `roomsSaid` is what the rooms say on every pass and never count, incidents and rooms bound unproven (ISS-2373). */
 export const ROOM_PARTS: ReadonlySet<string> = new Set([
   'unhandledRoomMessages',
   'roomAsks',
