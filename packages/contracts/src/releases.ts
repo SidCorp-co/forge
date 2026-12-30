@@ -749,6 +749,8 @@ export interface ReleaseCriterionView {
 	acceptedOn?: string;
 	/** Where its issue recorded it judged after the release (ISS-1837, `judged-after-release`) and no verdict stands on it; absent otherwise. */
 	afterRelease?: true;
+	/** Where its pass was judged at an earlier build this one descends from, the carry with the files between (ISS-2379 c6); absent otherwise. */
+	carried?: string;
 }
 
 export interface ReleaseIssueCriteria {

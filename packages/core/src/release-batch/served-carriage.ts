@@ -8,17 +8,60 @@
 
 import type { JudgedBuildIssue, ServedBuild } from '@forge/contracts/verdict-identity';
 import { memoizedPerId } from '../db/read-memo.js';
-import { carriageKey } from '../issues/index.js';
+import { type Carriage, carriageKey } from '../issues/index.js';
 import type { IssueFact } from './release-facts.js';
 import { persistedCarriage } from './served-ancestry.js';
 import { type ServedOverDeps, servedOver } from './served-over.js';
-import { keptRangesOf } from './shipped-range.js';
+import { type KeptRange, keptRangesOf } from './shipped-range.js';
 import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.js';
 
 const WHOLE = /^[0-9a-f]{40}$/;
 
-/** Per issue, per `carriageKey(release head, later commit)`, what that commit holds of the release. */
-export type ServedCarriages = ReadonlyMap<string, ReadonlyMap<string, ServedBuild>>;
+/**
+ * What the release's build holds of an earlier commit a pass was judged at (ISS-2379 c6): weighed per
+ * verdict by the landing's own rule (`issues/landed-carriage.ts:carriedToLanding`), its diff named.
+ */
+export interface EarlierBuild {
+  earlier: Carriage;
+}
+
+/** Per issue, per `carriageKey(release head, other commit)`, what a later commit holds of the release, or the release of an earlier one. */
+export type ServedCarriages = ReadonlyMap<string, ReadonlyMap<string, ServedBuild | EarlierBuild>>;
+
+/**
+ * Whether `head` descends from `judged` and what changed between, by the release record: `judged` is
+ * an earlier shipped release's commit, or the host's kept answer says `head` holds it. The files are
+ * each later release's kept range, chained from `judged` to `head`; unchained, they are not named.
+ */
+function earlierOf(
+  judged: string,
+  head: string,
+  releases: readonly ShippedReleaseRun[],
+  ranges: ReadonlyMap<string, KeptRange>,
+  kept: Carriage | undefined,
+): EarlierBuild | null {
+  const from = releases.findIndex((r) => r.commit === judged);
+  const to = releases.findIndex((r) => r.commit === head);
+  const byRecord = from >= 0 && to > from;
+  if (!byRecord && kept?.kind !== 'descends') return null;
+  const by = byRecord
+    ? `release ${(releases[to] as ShippedReleaseRun).version} shipped after ${(releases[from] as ShippedReleaseRun).version} on the release record`
+    : (kept as { by?: string }).by;
+  const descends = (paths?: readonly string[]): EarlierBuild => ({
+    earlier: { kind: 'descends', ...(by ? { by } : {}), ...(paths ? { paths } : {}) },
+  });
+  if (!byRecord) return descends();
+  const changed = new Set<string>();
+  let at = judged;
+  for (const r of releases.slice(from + 1, to + 1)) {
+    const range = ranges.get(r.runId);
+    if (!range?.changed || range.base.toLowerCase() !== at || range.head.toLowerCase() !== r.commit)
+      return descends();
+    for (const c of range.changed) changed.add(c.path);
+    at = r.commit;
+  }
+  return descends([...changed].sort());
+}
 
 export interface ServedCarriageDeps extends ServedOverDeps {
   releases(projectId: string): Promise<ShippedReleaseRun[]>;
@@ -86,20 +129,41 @@ export async function servedCarriagesOf(
           ),
         )
     : undefined;
+  // a pass judged at an earlier release's build is weighed for carrying to this one, never read as a later build
+  const earlierKept = deps.heldAncestry
+    ? await deps.heldAncestry(
+        projectId,
+        [...new Set(asked.map((a) => a.sha))],
+        [...new Set(asked.map((a) => a.head))],
+      )
+    : undefined;
+  const index = new Map(releases.map((r, i) => [r.commit, i]));
+  const between = new Set<string>();
+  for (const { head, sha } of asked) {
+    const from = index.get(sha) ?? -1;
+    const to = index.get(head) ?? -1;
+    if (from >= 0 && to > from)
+      for (const r of releases.slice(from + 1, to + 1)) between.add(r.runId);
+  }
+  const earlierRanges =
+    (between.size > 0 ? await deps.ranges?.([...between]) : undefined) ??
+    new Map<string, KeptRange>();
   const answers = await Promise.all(
-    asked.map(({ issue, head, sha }) =>
-      servedOver(judgedIssueOf(projectId, issue), head, sha, releases, 'production', {
-        ...deps,
-        ...(heldAncestry ? { heldAncestry } : {}),
-        // an issue with no number reads its id as its key, which no commit subject names
-        keyOf: async () => (issue.key === issue.id ? null : issue.key),
-      }),
+    asked.map(
+      ({ issue, head, sha }) =>
+        earlierOf(sha, head, releases, earlierRanges, earlierKept?.get(carriageKey(sha, head))) ??
+        servedOver(judgedIssueOf(projectId, issue), head, sha, releases, 'production', {
+          ...deps,
+          ...(heldAncestry ? { heldAncestry } : {}),
+          // an issue with no number reads its id as its key, which no commit subject names
+          keyOf: async () => (issue.key === issue.id ? null : issue.key),
+        }),
     ),
   );
-  const out = new Map<string, Map<string, ServedBuild>>();
+  const out = new Map<string, Map<string, ServedBuild | EarlierBuild>>();
   asked.forEach(({ issue, head, sha }, i) => {
-    const held = out.get(issue.id) ?? new Map<string, ServedBuild>();
-    held.set(carriageKey(head, sha), answers[i] as ServedBuild);
+    const held = out.get(issue.id) ?? new Map<string, ServedBuild | EarlierBuild>();
+    held.set(carriageKey(head, sha), answers[i] as ServedBuild | EarlierBuild);
     out.set(issue.id, held);
   });
   return out;

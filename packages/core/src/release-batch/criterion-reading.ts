@@ -11,7 +11,12 @@ import {
   identityPhraseOf,
 } from '@forge/contracts/verdict-identity';
 import { countedUnderCutover, verifiedOf } from '@forge/contracts/verified-rule';
-import { type CriterionWithVerdict, carriageKey, type LatestVerdict } from '../issues/index.js';
+import {
+  type CriterionWithVerdict,
+  carriageKey,
+  carriedToLanding,
+  type LatestVerdict,
+} from '../issues/index.js';
 import { voidedStillRead } from './judged-before-reopen.js';
 import type { CarriedVerdict, IssueFact, ReleaseProof } from './release-facts.js';
 
@@ -42,20 +47,28 @@ export function criterionView(
 }
 
 /**
- * How a commit verdict judged at a later build stands on the release whose build is `build` (ISS-1290):
- * `carried` where that build carries the release's change unchanged (`served-carriage.ts`), so it
- * counts as judged there; else why it does not, or null where it is no such verdict.
+ * How a commit verdict judged at another build stands on the release whose build is `build`: at a
+ * later one, `carried` where it carries the release's change unchanged (`served-carriage.ts`,
+ * ISS-1290); at an earlier one the build descends from, carried unless the files between fall under
+ * what it covers, naming them (`carriedToLanding`, ISS-2379 c6). Else why not; null where neither.
  */
 function laterBuildReading(
   v: CarriedVerdict,
   issueId: string,
   build: string | null,
   served: ReleaseProof['served'],
-): { carried: true } | { carried: false; why: string } | null {
+): { carried: true; words?: string } | { carried: false; why: string } | null {
   const sha = v.identityKind === 'commit' ? v.commitSha?.trim().toLowerCase() : null;
   if (!sha || build === null || sha === build.trim().toLowerCase()) return null;
   const over = served?.get(issueId)?.get(carriageKey(build, sha));
   if (!over) return null;
+  if ('earlier' in over) {
+    const read = carriedToLanding(build, sha, v.covers, over.earlier);
+    if (!read) return null;
+    return read.kind === 'carried'
+      ? { carried: true, words: read.words }
+      : { carried: false, why: read.why };
+  }
   if (over.carries === 'unchanged') return { carried: true };
   return {
     carried: false,
@@ -156,6 +169,8 @@ export function criterionReadingsAt(
     if (build === null && onBuild === null)
       return { ...reading, view: { ...c, proven, unverified } };
     const at = build ?? '';
+    const carriedTo = proven && onBuild ? later(onBuild) : null;
+    const carriedWords = carriedTo?.carried ? carriedTo.words : undefined;
     const acceptedOn = !proven && onBuild?.acceptedOn ? onBuild.acceptedOn : null;
     return {
       ...reading,
@@ -183,6 +198,7 @@ export function criterionReadingsAt(
         proven,
         unverified,
         ...(acceptedOn ? { acceptedOn } : {}),
+        ...(carriedWords ? { carried: carriedWords } : {}),
       },
     };
   }

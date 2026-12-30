@@ -189,6 +189,7 @@ describe('a pass judged at a later served build, on the release it carries (ISS-
     expect(unrecorded.view.unverified).toContain('is no release Forge verified');
     const earlier = await onDev716(BASE, {});
     expect(earlier.view.proven).toBe(false);
+    expect(earlier.view.unverified).not.toContain('does not descend');
   });
 
   it('weighs nothing where the project proves releases on a testing environment', async () => {
@@ -201,5 +202,57 @@ describe('a pass judged at a later served build, on the release it carries (ISS-
       'staging',
     );
     expect(read.view.proven).toBe(false);
+  });
+});
+
+// ISS-2379 c6: the page of 0.4.0-dev.1191 listed 13 passes judged on 0.4.0-dev.1190 as unverified,
+// saying 1190 'does not descend from' 1191: the descent was read backwards, so no pass judged at an
+// earlier release was ever weighed for carrying to the later one.
+describe('a pass judged at an earlier release, on the later release that descends from it (ISS-2379 c6)', () => {
+  const EARLY = BASE;
+  const DEV_715 = release('0.4.0-dev.715', EARLY, [ISSUE_ID]);
+  async function onDev716From715(
+    covers: string[] | null,
+    range716: KeptRange | null,
+  ): Promise<CriterionReading> {
+    const issue = issueJudgedAt(EARLY);
+    const v = issue.verdicts.get(1)?.[0] as CarriedVerdict;
+    issue.verdicts = new Map([[1, [{ ...v, covers }]]]);
+    const served = await servedCarriagesOf('forge', new Map([[issue.id, issue]]), null, {
+      releases: async () => [DEV_715, DEV_716],
+      heldAncestry: async () => new Map(),
+      ranges: async (ids) =>
+        new Map(
+          range716 && ids.includes(DEV_716.runId) ? [[DEV_716.runId, range716] as const] : [],
+        ),
+    });
+    const [reading] = criterionReadingsAt(
+      issue,
+      HEAD,
+      { judge: 'independent', judgedOn: null, served },
+      DEV_716.version,
+    );
+    return reading as CriterionReading;
+  }
+
+  it('counts where the files between touch none of what it covers, recorded as carried naming them', async () => {
+    const read = await onDev716From715(['packages/core/src/lessons/'], REPORTED_716);
+    expect(read.view.proven, 'the later release descends from the earlier one').toBe(true);
+    expect(read.view.unverified).toBeNull();
+    expect(read.view.carried).toContain(`carried from \`${EARLY.slice(0, 12)}\``);
+    expect(read.view.carried).toContain(`\`${FILE}\``);
+  });
+
+  it('is refused naming the file where one between falls under what it covers', async () => {
+    const read = await onDev716From715(['packages/core/src/masters/'], REPORTED_716);
+    expect(read.view.proven).toBe(false);
+    expect(read.view.unverified).toContain(`\`${FILE}\``);
+    expect(read.view.unverified).not.toContain('does not descend');
+  });
+
+  it('names that what changed was not read where the later release kept no range, and refuses a covering pass', async () => {
+    const read = await onDev716From715(['packages/core/src/masters/'], null);
+    expect(read.view.proven).toBe(false);
+    expect(read.view.unverified).toContain('what changed between them was not read');
   });
 });

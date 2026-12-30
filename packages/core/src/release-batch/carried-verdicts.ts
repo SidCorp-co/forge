@@ -25,6 +25,8 @@ export interface CarriedVerdict extends ReleaseVerdictReading {
   recordedAt: string;
   integrationProof?: IntegrationProof | null;
   named?: VerdictNamed | null;
+  /** The path prefixes the verdict rests on, which a carry to a later build weighs (ISS-845); null where none. */
+  covers?: readonly string[] | null;
 }
 
 type VerdictNamed = Pick<
@@ -105,6 +107,7 @@ export async function carriedVerdictsOf(
       recordedAt: at,
       integrationProof: v.integrationProof,
       named: v.named,
+      covers: v.covers,
     });
     out.set(v.criterionId, held);
   }
@@ -126,6 +129,7 @@ const carriedFields = {
   agency: criterionVerdicts.authorAgency,
   createdAt: criterionVerdicts.createdAt,
   integrationProof: criterionVerdicts.integrationProof,
+  covers: criterionVerdicts.covers,
   named: namedSql,
   byBuilder: sql<boolean | null>`vb.by_builder`,
   factMissing: sql<boolean>`(vb.verdict_id IS NULL)`,
