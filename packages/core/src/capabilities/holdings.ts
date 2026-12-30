@@ -91,7 +91,8 @@ function wantsOrigin(
   standing: { usable: boolean | null; checks: readonly { says?: string | null }[] } | undefined,
 ): boolean {
   return (
-    standing?.usable === false && standing.checks.some((c) => (c.says ?? '').includes('signInOrigin'))
+    standing?.usable === false &&
+    standing.checks.some((c) => (c.says ?? '').includes('signInOrigin'))
   );
 }
 
@@ -120,7 +121,9 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
         environments: environments
           .filter((e) => e.declaration.testing === p.profileId)
           .map((e) => e.name),
-        ...(wantsOrigin(standings.get(p.profileId)?.actors[actor]) && { needsOrigin: true as const }),
+        ...(wantsOrigin(standings.get(p.profileId)?.actors[actor]) && {
+          needsOrigin: true as const,
+        }),
       })),
   );
   const named = new Set<string>(

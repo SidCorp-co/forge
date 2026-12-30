@@ -421,7 +421,9 @@ export function answerOf(
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
   const said2 = `${said}${originWanted(holdings, kinds)}`;
   const say =
-    kinds.includes('key') && VALUE_READ.test(want) ? `${said2}${valueReaderLine(projectId)}` : said2;
+    kinds.includes('key') && VALUE_READ.test(want)
+      ? `${said2}${valueReaderLine(projectId)}`
+      : said2;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
   const notHeld = unnamed.length > 0 && variablesHeld.length === 0;

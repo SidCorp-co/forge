@@ -169,8 +169,7 @@ export async function readRunWrites(args: {
       name: r.name,
       url: `/api/attachments/${r.id}/download`,
       at: iso(r.created_at),
-      cited:
-        citedIds.includes(r.id) || citedNames.has(JSON.stringify([Number(r.iss_seq), r.name])),
+      cited: citedIds.includes(r.id) || citedNames.has(JSON.stringify([Number(r.iss_seq), r.name])),
     })),
   };
 }

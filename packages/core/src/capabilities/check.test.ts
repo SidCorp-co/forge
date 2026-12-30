@@ -359,7 +359,9 @@ describe('a stored secret names how it is read (ISS-2219 c1, c2, c5)', () => {
   it('gives an acting secret its read address and permitted readers, never a testing profile', () => {
     const docs = door('test-store/docs-key');
     expect(docs.what).toContain("read by the project's master or a declared run");
-    expect(docs.door).toContain(`forge-runner api projects/${PROJECT}/acting-secrets/test-store/docs-key`);
+    expect(docs.door).toContain(
+      `forge-runner api projects/${PROJECT}/acting-secrets/test-store/docs-key`,
+    );
     expect(docs.door).toContain('with the box credential and no run id');
     expect(docs.door).toContain('?run=<its run id>');
     expect(`${docs.what} ${docs.door}`).not.toContain('testing profile that names it');

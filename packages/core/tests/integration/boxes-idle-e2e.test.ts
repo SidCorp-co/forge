@@ -109,7 +109,7 @@ describe('an act whose result never came back (FB-1717)', () => {
     await expect
       .poll(async () => (await boxFrames(id, 'box.act')).length, { timeout: 10_000 })
       .toBe(1);
-    const lostId = ((await boxFrames(id, 'box.act'))[0]?.data as Doc).actId as string;
+    const lostId = (await boxFrames(id, 'box.act'))[0]?.data.actId as string;
     const recent = w.say('agent', 'POST', `/api/boxes/${id}/acts`, { command: ['click', '@e18'] });
     await expect
       .poll(async () => (await boxFrames(id, 'box.act')).length, { timeout: 10_000 })
