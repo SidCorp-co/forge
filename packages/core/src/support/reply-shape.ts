@@ -159,18 +159,22 @@ export interface PicturePost {
   projectId: string;
   rid?: string | undefined;
   thread?: string | undefined;
+  /** False where the room is no room this master voices: master-posts refuses its file, master-tells carries it (FB-1821). */
+  voiced?: boolean | undefined;
 }
 
 export const MASTER_SHOT = 'shot.png';
 
 export function masterAttachCall(post?: PicturePost): string {
+  const told = post?.voiced === false;
   const body = JSON.stringify({
     rid: post?.rid ?? '<room>',
     thread: post?.thread ?? '<thread>',
-    text: '<this draft>',
+    ...(told ? { facts: '<this draft, as facts>' } : { text: '<this draft>' }),
     attachments: [{ target: 'checkout', path: MASTER_SHOT }],
   });
-  return `forge-runner api projects/${post?.projectId ?? '<projectId>'}/support/master-posts -X POST -d '${body}'`;
+  const door = told ? 'master-tells' : 'master-posts';
+  return `forge-runner api projects/${post?.projectId ?? '<projectId>'}/support/${door} -X POST -d '${body}'`;
 }
 
 const TABLE_PAGE =
@@ -179,7 +183,7 @@ const TABLE_PAGE =
 function masterHow(post?: PicturePost): { screen: string; flow: string; choice: string } {
   const open = (url: string) =>
     `\`forge-runner api projects/${post?.projectId ?? '<projectId>'}/boxes -X POST -d '{"mode":"browser","url":"${url}"}'\`, whose \`box.id\` is <box>`;
-  const shootAndPost = `shoot it into your checkout (\`forge-runner box act <box> -- screenshot "$PWD/${MASTER_SHOT}"\`), post with it (\`${masterAttachCall(post)}\`), then close the box (\`forge-runner api boxes/<box>/close -X POST\`)`;
+  const shootAndPost = `shoot it into your checkout (\`forge-runner box act <box> -- screenshot "$PWD/${MASTER_SHOT}"\`), ${post?.voiced === false ? "hand it to the room's agent, who shows it" : 'post with it'} (\`${masterAttachCall(post)}\`), then close the box (\`forge-runner api boxes/<box>/close -X POST\`)`;
   return {
     screen: `open a Forge Box on that page (${open('<the page>')}), mark the spot (\`forge-runner box mark <box> --selector '<css>' --label '<few words>'\`), ${shootAndPost}`,
     flow: `write the steps as rows of a table and open them in a Forge Box (${open(TABLE_PAGE)}), ${shootAndPost}`,

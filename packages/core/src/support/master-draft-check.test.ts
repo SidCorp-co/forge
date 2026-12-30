@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({ reach: vi.fn(), claim: vi.fn() }));
 vi.mock('./released-claim.js', () => ({ postClaimRefusal: m.claim }));
 vi.mock('./master-post.js', () => ({ TOOL: 'master_post' }));
 vi.mock('./post-reach.js', () => ({ masterReach: m.reach }));
+vi.mock('./master-voice-post.js', () => ({ isVoiced: async () => true }));
 vi.mock('../issues/record-events/decision-read.js', () => ({
   reasonedDecisionsOn: async () => [],
 }));

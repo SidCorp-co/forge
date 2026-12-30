@@ -4,6 +4,7 @@ import { reportFailure } from '../lib/error-tracking.js';
 import { type Actor, postAsMaster } from './master-post.js';
 import { askShapeNote, type OwedInRoom, owedAfterPost } from './master-voice-asked.js';
 import { roomMessagesOwed } from './master-voice-owed.js';
+import { isVoiced } from './master-voice-post.js';
 import { no, type Outcome } from './outcome.js';
 import { masterReach } from './post-reach.js';
 import {
@@ -74,13 +75,14 @@ async function findingsFor(
   thread: string | undefined,
 ) {
   const { rooms } = await masterReach(actor.projectId, rid);
-  const kind = rooms.find((r) => r.room.rid === rid)?.room.kind;
+  const room = rooms.find((r) => r.room.rid === rid)?.room;
   // a post that carried a picture owes none; one that carried none is told the exact calls that attach one
   const carried: ReplayVisual[] = input.attachments?.length ? ['marked_screenshot', 'diagram'] : [];
-  return shapeFindingsIn(input.text, roomReplyMaxLines(kind ?? ''), carried, 'master', {
+  return shapeFindingsIn(input.text, roomReplyMaxLines(room?.kind ?? ''), carried, 'master', {
     projectId: actor.projectId,
     rid,
     thread,
+    ...(room ? { voiced: await isVoiced(room) } : {}),
   });
 }
 

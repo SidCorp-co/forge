@@ -1,0 +1,1 @@
+**Room post checks read right.** "After 0.85.0" reads as an expectation in Vietnamese too, a live claim beside a promise is caught, a release's reply rules are counted, and a master's file posts in any room it voices.

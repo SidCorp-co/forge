@@ -148,3 +148,22 @@ describe('a failed replay sends the release’s room-agent issues back, and keep
     expect(await statusOf(id)).toBe('in_progress');
   });
 });
+
+describe('ISS-2287 c29: a release whose ship time holds microseconds is not its own next release', () => {
+  it('reads no next release for the newest, and the later one for an earlier', async () => {
+    const shipped = async (version: string, at: string) => {
+      const [row] = (await db.execute(sql`
+        INSERT INTO pipeline_runs (project_id, kind, status, started_at, release_version, release_released_at, metadata)
+        VALUES (${w.projectId}, 'system', 'success', now(), ${version}, ${at}::timestamptz, '{}'::jsonb)
+        RETURNING id`)) as unknown as { id: string }[];
+      return String(row?.id);
+    };
+    const first = await shipped('9.1.0', '2030-01-01T10:00:00.123456Z');
+    // red before: the Date read back lost the microseconds, so the run was later than itself
+    expect(await dbReplayStore.nextShippedAfter(first)).toBeNull();
+    await shipped('9.1.1', '2030-01-01T11:00:00Z');
+    expect((await dbReplayStore.nextShippedAfter(first))?.toISOString()).toBe(
+      '2030-01-01T11:00:00.000Z',
+    );
+  });
+});

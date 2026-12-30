@@ -171,7 +171,9 @@ export const dbReplayStore: ReplayStore = {
         and(
           eq(pipelineRuns.projectId, run.projectId),
           isNotNull(pipelineRuns.releaseVersion),
-          gt(pipelineRuns.releaseReleasedAt, run.at),
+          ne(pipelineRuns.id, runId),
+          // compared in the database: a time with microseconds read back as a Date is its own next (ISS-2287 c29)
+          sql`${pipelineRuns.releaseReleasedAt} > (SELECT r.release_released_at FROM pipeline_runs r WHERE r.id = ${runId}::uuid)`,
         ),
       )
       .orderBy(asc(pipelineRuns.releaseReleasedAt))

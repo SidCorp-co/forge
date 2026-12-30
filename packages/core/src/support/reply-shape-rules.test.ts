@@ -189,6 +189,15 @@ describe('a screen gets a marked screenshot, a flow a diagram (ISS-2318 c4, REQ-
     expect(rules(J11.screen)).toEqual([]);
   });
 
+  it('FB-1821: in a room no master voices, the master is told the call that carries the picture there', () => {
+    const post = { projectId: 'p1', rid: 'R1', thread: 'T1' };
+    const voiced = shapeFindingsIn(J11.screen, undefined, [], 'master', { ...post, voiced: true });
+    expect(voiced[0]?.problem).toContain('/support/master-posts');
+    const told = shapeFindingsIn(J11.screen, undefined, [], 'master', { ...post, voiced: false });
+    expect(told[0]?.problem).toContain('/support/master-tells');
+    expect(told[0]?.problem).not.toContain('/support/master-posts');
+  });
+
   it('every replayed screen and flow answer is named once its picture is taken off', () => {
     for (const r of REPLAYED.filter((x) => x.about === 'screen' || x.about === 'flow')) {
       expect(shapeFindingsIn(r.text, undefined, r.images), r.id).toEqual([]);

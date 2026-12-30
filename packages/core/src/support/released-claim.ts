@@ -38,6 +38,10 @@ const DONE = new RegExp(
   'iu',
 );
 const PRODUCTION = /\bprod(?:uction)?\b/i;
+// "after X" / "sau X" with nothing said done: an expectation in either language (ISS-2287 c19)
+const AFTER = /\bafter\b|(?<![\p{L}])sau(?![\p{L}])/iu; // i18n-allow: the Vietnamese "after"
+// a promise joined to a claim by ", and" or ";" conditions only its own part (ISS-2287 c45)
+const JOINED = /[,;]\s*(?:and|but)\s+|;\s*/i;
 const VERSION = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[\w.]+)?)(?![\w])/g;
 const short = (sha: string) => sha.slice(0, 12);
 
@@ -55,8 +59,9 @@ export function releasedClaimsIn(text: string, elsewhere: readonly string[] = []
   const other = new Set(['staging', ...elsewhere].map((n) => n.toLowerCase()));
   return assertedClauses(withoutChoiceOutcomes(text), [LIVE_CLAIM_RE, RELEASED_RE])
     .filter(({ clause, end }) => {
-      const upTo = clause.slice(0, end);
+      const upTo = clause.slice(0, end).split(JOINED).at(-1) ?? '';
       if (NOT_SO.test(upTo) || EXPECTED.test(upTo) || ON_APPROVAL.test(upTo)) return false;
+      if (AFTER.test(clause) && !DONE.test(clause)) return false;
       const words = clause.toLowerCase().split(/[^\p{L}\p{N}_-]+/u);
       return PRODUCTION.test(clause) || !words.some((w) => other.has(w));
     })

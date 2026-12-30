@@ -20,6 +20,7 @@ import {
 } from './master-draft-notice.js';
 import type { Actor } from './master-post.js';
 import { toldNote } from './master-post-matter.js';
+import { isVoiced } from './master-voice-post.js';
 import { no, type Outcome } from './outcome.js';
 import { masterReach } from './post-reach.js';
 import { postClaimRefusal } from './released-claim.js';
@@ -50,7 +51,12 @@ export async function masterDraftCheck(
     keyPrefixes: await keyPrefixesFor(actor.projectId),
     pictures: input.attached,
     voice: 'master',
-    post: { projectId: actor.projectId, rid: written?.room.rid, thread: input.thread },
+    post: {
+      projectId: actor.projectId,
+      rid: written?.room.rid,
+      thread: input.thread,
+      ...(written ? { voiced: await isVoiced(written.room) } : {}),
+    },
   });
   const unserved = await postClaimRefusal(actor.projectId, { text: input.draft }, '');
   const claimed =
