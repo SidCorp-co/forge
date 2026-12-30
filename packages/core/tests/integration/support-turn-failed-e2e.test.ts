@@ -122,7 +122,6 @@ const recorded = async (tool: string, thread: string) =>
     (a) => a.kind === 'refused' && a.tool === tool && a.thread === thread,
   ) as { output: Record<string, unknown> }[];
 
-/** A technical notice core handed the operations room's session. */
 const isNotice = (m: Turn['messages'][number]) =>
   m.from === 'forge' && m.text.startsWith('Owner notice for');
 
@@ -239,8 +238,7 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
     await new Promise((r) => setTimeout(r, 3_000));
     expect(handed(seen, 'Refund please')).toBe(3);
     expect(await notices()).toHaveLength(1);
-    // the notice is a turn of the operations room's session on this same box, warmed for it first:
-    // it ends here, never as the next test's first turn or beside one of its failing turns
+    // the notice is a turn on this same box: it ends here, never inside the next test's turns
     await expect
       .poll(() => seen.some((t) => t.messages.some(isNotice)) && w.box.idle(), {
         timeout: 30_000,
@@ -382,8 +380,7 @@ describe('ISS-977: one session, one turn', () => {
       sql`SELECT max(seq)::int AS max FROM agent_session_events WHERE agent_session_id = ${sessionId}::uuid`,
     );
     const seed = Number(top?.max);
-    // a box that numbered this turn from the base before core's last seed row, as one restarted
-    // beside a second turn did
+    // a box that numbered this turn from a base before core's last seed row, as a restarted one did
     const post = (seq: number) =>
       fetch(`${w.core.base}/api/agent-sessions/${sessionId}/events`, {
         method: 'POST',
