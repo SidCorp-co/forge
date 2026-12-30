@@ -18,6 +18,7 @@
  * @direct-test-of packages/core/src/release-batch/close-roster.ts
  * @direct-test-of packages/core/src/release-batch/hold.ts
  * @direct-test-of packages/core/src/release-batch/routes.ts
+ * @direct-test-of packages/core/src/release-batch/create.ts
  * @direct-test-of packages/core/src/release-batch/prompt.ts
  */
 
@@ -249,6 +250,29 @@ describe('an abort over a roster an earlier release already shipped (ISS-888 sha
     expect(none.status, JSON.stringify(none.body)).toBe(201);
     await sweepAutomaticReleases();
     expect(await fx.holdOf(x)).toMatchObject({ code: 'RELEASE_ABORT_BLOCKED', owes: 'human' });
+    expect(await fx.stored(x)).toMatchObject({ status: 'awaiting_release', claim: null });
+  });
+
+  // ISS-2093 c7: the next cut lists only what landed since the release before it, never the roster
+  // an abort left owing its shipped-in record
+  it('lets the next cut list only the landing made since, leaving the aborted roster out', async () => {
+    const { x, aborted } = await abortedOverShipped({});
+    expect(aborted.status, JSON.stringify(aborted.body)).toBe(200);
+    const y = await landed(10, B);
+    await markAt(y, B);
+
+    await seedProductionDeployTrigger(projectId, ownerId, 'on-land');
+    const swept = await sweepAutomaticReleases();
+
+    expect(swept.issuesCut, JSON.stringify(swept)).toBe(1);
+    const [next] = await rows<{ run: string | null }>(
+      sql`SELECT release_batch_run_id::text AS run FROM issues WHERE id = ${y}`,
+    );
+    expect(next?.run, 'the landing since the release before is cut').not.toBeNull();
+    const listed = await rows<{ id: string }>(
+      sql`SELECT id::text AS id FROM issues WHERE release_batch_run_id = ${next?.run ?? null}::uuid`,
+    );
+    expect(listed.map((r) => r.id)).toEqual([y]);
     expect(await fx.stored(x)).toMatchObject({ status: 'awaiting_release', claim: null });
   });
 
