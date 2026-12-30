@@ -184,6 +184,7 @@ export const REQUIREMENT_REST_CARDS = {
     practice: [
       'A release judgement counts the commit the live build serves where production declares a source probe, and the release the record says is live where it declares none.',
       'Read the answer’s `counts`: a verdict at another identity is stored, and `warnings` names the identity that would count.',
+      'The verdict list reads back `run` as the run id you sent and `runSession` as that run’s own agent session, never the master’s.',
     ],
     example: {
       criterion: 'BC-2',

@@ -685,9 +685,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/requirements/:req/verdicts": {
-    "hash": "d112255b5a0aba87",
-    "on": "2026-11-17",
-    "by": "ISS-1284"
+    "hash": "8a2b73a8ee984768",
+    "on": "2026-12-30",
+    "by": "ISS-2276"
   },
   "POST /api/projects/:id/security/findings/:findingId/acknowledge": {
     "hash": "7b7530ca12b5fadb",
