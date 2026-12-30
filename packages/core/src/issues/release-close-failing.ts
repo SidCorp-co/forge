@@ -56,7 +56,7 @@ export async function releaseCloseFailing(
     }),
     ...(unbuilt.length > 0
       ? [
-          `${unbuilt.map((n) => `criterion ${n}`).join(', ')} ${unbuilt.length === 1 ? 'has' : 'have'} no verdict and no landing claims ${unbuilt.length === 1 ? 'it' : 'them'}: unbuilt, added after the issue last landed and named by no commit on the release's range`,
+          `${unbuilt.map((n) => `criterion ${n}`).join(', ')} ${unbuilt.length === 1 ? 'has' : 'have'} no verdict and no landing claims ${unbuilt.length === 1 ? 'it' : 'them'}: unbuilt, named by no mark's \`criteria\` and no commit on the release's range`,
         ]
       : []),
   ];
@@ -67,7 +67,7 @@ export async function releaseCloseFailing(
       : '';
   const land =
     unbuilt.length > 0
-      ? `land the unbuilt work and mark that landing (\`POST /api/issues/${ctx.issue.id}/merge\`), which claims every criterion live when it is made`
+      ? `land the unbuilt work and mark that landing naming what it built (\`POST /api/issues/${ctx.issue.id}/merge\` with \`{"criteria":[${unbuilt.join(',')}]}\`)`
       : '';
   return {
     code: failing.length > 0 ? 'CLOSE_CRITERION_UNPLACED' : 'CLOSE_CRITERION_UNBUILT',

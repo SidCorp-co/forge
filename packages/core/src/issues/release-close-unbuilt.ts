@@ -1,4 +1,4 @@
-// No record names the criteria a landing built: a mark, an add after landing or a kept commit's subject (`ISS-12 c3 c4`) claims one.
+// A mark recorded before marks named `criteria` claims every criterion live at it, until a newer mark or a reopen.
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
@@ -54,16 +54,33 @@ export async function unjudgedAtRelease(
   const open = (await listCriteria(executor, issueId)).filter((c) => !c.latest);
   if (open.length === 0) return { unjudged: [], unbuilt: [] };
   const claimed = (await executor.execute(sql`
-    WITH landed AS (
-      SELECT greatest(
-        (SELECT max(a.created_at) FROM activity_log a
-          WHERE a.issue_id = ${issueId}::uuid AND a.action IN (${MARK_RECORD}, ${ADDED_AFTER_LANDING})),
-        (SELECT i.merged_at FROM issues i WHERE i.id = ${issueId}::uuid)) AS at
+    WITH marks AS (
+      SELECT a.created_at AS at, a.payload -> 'criteria' AS named FROM activity_log a
+       WHERE a.issue_id = ${issueId}::uuid AND a.action = ${MARK_RECORD}
+    ),
+    newest AS (SELECT at, named FROM marks ORDER BY at DESC LIMIT 1),
+    legacy AS (
+      SELECT b.at FROM (
+        SELECT greatest((SELECT at FROM newest),
+                        (SELECT i.merged_at FROM issues i WHERE i.id = ${issueId}::uuid)) AS at
+         WHERE NOT EXISTS (SELECT 1 FROM newest WHERE named IS NOT NULL)) b
+       WHERE NOT EXISTS (SELECT 1 FROM kernel_transitions t
+                          WHERE t.entity = 'issue' AND t.entity_id = ${issueId}::uuid
+                            AND t.to_status = 'reopen' AND t.created_at > b.at)
+    ),
+    claims AS (
+      SELECT at, NULL::jsonb AS named FROM legacy
+      UNION ALL
+      SELECT max(a.created_at), NULL FROM activity_log a
+       WHERE a.issue_id = ${issueId}::uuid AND a.action = ${ADDED_AFTER_LANDING}
+      UNION ALL
+      SELECT at, named FROM marks WHERE jsonb_typeof(named) = 'array'
     )
-    SELECT c.n FROM issue_criteria c, landed
+    SELECT c.n FROM issue_criteria c
      WHERE c.issue_id = ${issueId}::uuid AND c.retired_at IS NULL
-       AND (EXISTS (SELECT 1 FROM issue_criteria r
-                     WHERE r.issue_id = c.issue_id AND r.n = c.n AND r.created_at <= landed.at
+       AND (EXISTS (SELECT 1 FROM claims k, issue_criteria r
+                     WHERE (k.named IS NULL OR k.named @> to_jsonb(c.n))
+                       AND r.issue_id = c.issue_id AND r.n = c.n AND r.created_at <= k.at
                        AND (r.id = c.id OR (r.retired_at IS NOT NULL
                             AND r.moved_to_criterion_id IS NULL AND r.moved_to_requirement_id IS NULL)))
          OR EXISTS (SELECT 1 FROM activity_log a

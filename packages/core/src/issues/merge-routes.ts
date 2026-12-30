@@ -42,6 +42,7 @@ import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js'
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from './issue-route-ref.js';
 import { landingOfMark, refuseLandingOnUnmark, refuseReasonOnMark } from './landed-at.js';
 import { mergedLandingSchema } from './landing-evidence.js';
+import { markClaimsOf, refuseCriteriaOnUnmark } from './mark-criteria.js';
 import { recordMergeCheck } from './merge-check.js';
 import { warningsOf } from './merge-check-rules.js';
 import { correctClosedMerge } from './merge-correction.js';
@@ -81,6 +82,7 @@ const mergeMarkerBodySchema = z
       .min(1, 'adoptions names at least one <project>/<contract>@<version> the issue adopted')
       .max(20)
       .optional(),
+    criteria: z.array(z.number().int().positive()).min(1).max(500).optional(),
   })
   .strict();
 
@@ -96,31 +98,35 @@ async function runMergeMarker(
   const issue = { id: scope.id, projectId: scope.projectId, mergedAt: scope.mergedAt };
 
   // refused before anything is written: a landing not yet come, or one an unmark would drop
-  if (op === 'unmark') refuseLandingOnUnmark(body);
-  else refuseReasonOnMark(body.reason);
+  if (op === 'unmark') {
+    refuseLandingOnUnmark(body);
+    refuseCriteriaOnUnmark(body);
+  } else refuseReasonOnMark(body.reason);
   const landedAt = op === 'mark' ? landingOfMark(body) : null;
   const actor = restActor(c);
-  const { action, mark, markDetail, artifacts, said, by, commitReading } = await applyMergeMarker({
-    issue,
-    op,
-    ...(body.target ? { target: body.target } : {}),
-    ...(body.note ? { note: body.note } : {}),
-    ...(body.reason !== undefined ? { reason: body.reason } : {}),
-    ...(body.commit ? { commit: body.commit } : {}),
-    ...(body.landing ? { landing: body.landing } : {}),
-    ...(body.artifacts ? { artifacts: body.artifacts } : {}),
-    ...(body.changedPaths ? { changedPaths: body.changedPaths } : {}),
-    ...(body.liveReading ? { liveReading: body.liveReading } : {}),
-    ...(landedAt ? { mergedAt: landedAt } : {}),
-    ...(body.contracts ? { contracts: body.contracts } : {}),
-    ...(body.adoptions ? { adoptions: body.adoptions } : {}),
-    actor: {
-      agency: actor.agency,
-      commentAuthorId: userId,
-      hookActor: { type: actor.type, id: actor.id, agency: actor.agency },
-      box: c.get('patDeviceId') ?? c.get('deviceId') ?? null,
-    },
-  });
+  const { action, mark, markDetail, artifacts, said, by, commitReading, criteria } =
+    await applyMergeMarker({
+      issue,
+      op,
+      ...(body.target ? { target: body.target } : {}),
+      ...(body.note ? { note: body.note } : {}),
+      ...(body.reason !== undefined ? { reason: body.reason } : {}),
+      ...(body.commit ? { commit: body.commit } : {}),
+      ...(body.landing ? { landing: body.landing } : {}),
+      ...(body.artifacts ? { artifacts: body.artifacts } : {}),
+      ...(body.changedPaths ? { changedPaths: body.changedPaths } : {}),
+      ...(body.liveReading ? { liveReading: body.liveReading } : {}),
+      ...(landedAt ? { mergedAt: landedAt } : {}),
+      ...(body.contracts ? { contracts: body.contracts } : {}),
+      ...(body.adoptions ? { adoptions: body.adoptions } : {}),
+      ...(body.criteria ? { criteria: body.criteria } : {}),
+      actor: {
+        agency: actor.agency,
+        commentAuthorId: userId,
+        hookActor: { type: actor.type, id: actor.id, agency: actor.agency },
+        box: c.get('patDeviceId') ?? c.get('deviceId') ?? null,
+      },
+    });
   // ISS-774: the agent's mark is one of the two writes that may close a change-request release whose
   // last request merged on the host, Forge's own merge route being the other; the host's report is not
   if (op === 'mark') {
@@ -142,7 +148,13 @@ async function runMergeMarker(
     detail: markDetail,
     artifacts,
     ...(op === 'mark'
-      ? { said, by, commitReading, moduleMap: await moduleMapOfMark(scope.projectId, issueId) }
+      ? {
+          said,
+          by,
+          commitReading,
+          claims: await markClaimsOf(issueId, criteria),
+          moduleMap: await moduleMapOfMark(scope.projectId, issueId),
+        }
       : {}),
   });
 }

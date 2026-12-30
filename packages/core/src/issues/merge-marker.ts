@@ -28,6 +28,7 @@ import {
   undeclaredLandingShape,
   wholeCommitRefusal,
 } from './landing-evidence.js';
+import { namedCriteriaOf } from './mark-criteria.js';
 import { type AmendedAsserted, markDetailOf } from './mark-detail.js';
 import { type Forwarded, forwardStamp, holdsTheMark, laterLandingOf } from './mark-forward.js';
 import { refuseUncheckedMerge, resolveRecordedCommit, withCarriers } from './mark-preconditions.js';
@@ -99,6 +100,7 @@ type MergeMarkArgs = {
   /** The contract versions an issue that changed no code adopted, `<project>/<contract>@<version>`
    *  each: its whole deliverable, read off the project's interface and links (REQ-5 BC-17). */
   adoptions?: readonly string[] | undefined;
+  criteria?: readonly number[] | undefined;
   actor: MergeMarkerActor;
 };
 
@@ -323,6 +325,7 @@ async function writeMarkTrail(
   args: MergeMarkArgs,
   prior: IssueRow,
   stamp: Stamp,
+  criteria: readonly number[],
 ): Promise<{ mark: MergeMarkKind; markDetail: string; said: MarkSaid; by: MarkSaidBy }> {
   const { id: issueId, projectId } = args.issue;
   const { result, claimedCommit } = stamp;
@@ -341,7 +344,7 @@ async function writeMarkTrail(
         mergedLanding: result.landing,
       })
     : 'unmarked';
-  const said = saidOf(args);
+  const said = saidOf({ ...args, criteria });
   const reading = stamp.reading ?? null;
   const run = marking ? await callerRunOf(tx, issueId, args.actor.box ?? null) : null;
   const by: MarkSaidBy = { ...args.actor.hookActor, run };
@@ -374,6 +377,7 @@ async function writeMarkTrail(
           target: args.target ?? null,
           commit,
           stamped: result.wrote,
+          criteria: [...criteria],
           said,
           run,
           commitReading: reading,
@@ -441,10 +445,12 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
   by: MarkSaidBy;
   /** What the repository said of the commit this call named, where it was asked; never a refusal. */
   commitReading: CommitReading | null;
+  criteria: number[];
 }> {
   const prior = await findIssueById(input.issue.id);
   if (!prior) throw notFound('issue not found');
   const args = await withCarriers(input, prior);
+  const criteria = args.op === 'mark' ? await namedCriteriaOf(db, prior.id, args.criteria) : [];
   // an adoption has no change request: the record Forge reads is its landing on every shape
   const hostMerge =
     args.op === 'mark' && !args.adoptions
@@ -489,7 +495,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       const forward = !cleared && later ? await forwardStamp(tx, landed, preflight, later) : null;
       stamp = forward ?? (await stampMark(tx, args, preflight, observed));
     } else await clearMark(tx, args.issue.id);
-    return { stamp, ...(await writeMarkTrail(tx, args, prior, stamp)) };
+    return { stamp, ...(await writeMarkTrail(tx, args, prior, stamp, criteria)) };
   });
 
   const issue = await findIssueById(args.issue.id);
@@ -505,6 +511,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       said,
       by,
       commitReading,
+      criteria,
     };
   }
   return {
@@ -516,5 +523,6 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
     said,
     by,
     commitReading,
+    criteria,
   };
 }

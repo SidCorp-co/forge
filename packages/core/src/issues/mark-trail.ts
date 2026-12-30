@@ -63,6 +63,7 @@ export async function recordMarkTrail(
         target: string | null;
         commit: string | null;
         stamped: boolean;
+        criteria?: number[];
         /** What the call named, as named, the run holding the issue, and the repository's reading
          *  of a named commit (`mark-said.ts`, ISS-1017). */
         said: MarkSaid;
@@ -89,6 +90,7 @@ export async function recordMarkTrail(
             target: trail.target,
             commit: trail.commit,
             stamped: trail.stamped,
+            ...(trail.criteria ? { criteria: trail.criteria } : {}),
             said: trail.said,
             run: trail.run,
             commitReading: trail.commitReading,

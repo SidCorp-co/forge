@@ -192,6 +192,7 @@ describe('a release closes no issue over a failing criterion (ISS-1397)', () => 
     await rows(sql`
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
       VALUES ('issue', ${id}, 'awaiting_release', 'reopen', 'system', 'agent', 'fixture', clock_timestamp())`);
+    ok(await call('owner', 'POST', `/api/issues/${id}/merge`, { target: 'main', criteria: [2, 3] }), 200);
 
     const r = await recordRelease([id], '0.33.0');
 
@@ -263,7 +264,7 @@ describe('a release closes no issue over a criterion nobody built (ISS-2383)', (
     expect(await closeReasonOf(built)).toContain('Went out unjudged: c1');
   });
 
-  it('closes it once a later round is marked, the mark claiming every criterion live when it was made', async () => {
+  it('closes it once a later round is marked by a mark from before marks named criteria, which claims every criterion live at it', async () => {
     const umbrella = await landed(['orders list the store'], ['orders sort by store']);
     await rows(sql`
       INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)
@@ -303,6 +304,74 @@ describe('a release closes no issue over a criterion nobody built (ISS-2383)', (
     expect(await closeReasonOf(named)).toBe(
       'Went out unjudged: c1-3, built by its landing and judged after the ship.',
     );
+  });
+});
+
+describe('a landing claims only the criteria its mark names (ISS-2383)', () => {
+  const mark = (id: string, body: Record<string, unknown>) =>
+    call('owner', 'POST', `/api/issues/${id}/merge`, { target: 'main', ...body });
+  const markRecords = async (id: string) =>
+    (
+      await rows<{ n: number }>(sql`
+        SELECT count(*)::int AS n FROM activity_log WHERE issue_id = ${id} AND action = 'issue.mergeMarked'`)
+    )[0]?.n;
+
+  it('holds an issue marked once naming criterion 1 and not 2, and closes one whose mark named both', async () => {
+    const half = await landed(['orders list the store', 'orders sort by store']);
+    const whole = await landed(['orders list the store', 'orders sort by store']);
+    const marked = ok(await mark(half, { criteria: [1] }), 200) as {
+      said: { criteria?: number[] };
+      claims: { named: number[]; unclaimed: number[]; say: string | null };
+    };
+    ok(await mark(whole, { criteria: [2, 1, 2] }), 200);
+
+    const r = await recordRelease([half, whole], '0.43.0');
+
+    expect(r.closed).toEqual([whole]);
+    expect(marked.said.criteria).toEqual([1]);
+    expect(marked.claims).toMatchObject({ named: [1], unclaimed: [2] });
+    expect(marked.claims.say).toContain('`criteria`');
+    expect(r.failed.map((f) => f.id)).toEqual([half]);
+    const reason = r.failed[0]?.reason ?? '';
+    expect(reason).toContain('criterion 2 has no verdict and no landing claims it');
+    expect(reason).not.toContain('criterion 1');
+    expect(reason).toContain('`unmet`');
+    expect(reason).toContain('{"criteria":[2]}');
+    expect(await statusOf(half)).toBe('awaiting_release');
+    expect(await closeReasonOf(whole)).toContain('Went out unjudged: c1-2');
+  });
+
+  it('refuses a criterion the issue does not hold by name, writing nothing, and criteria on an unmark', async () => {
+    const id = await landed(['orders list the store', 'orders sort by store']);
+    await rows(sql`UPDATE issue_criteria SET retired_at = now() WHERE issue_id = ${id} AND n = 2`);
+
+    for (const criteria of [[3], [1, 2]]) {
+      const res = await mark(id, { criteria });
+      expect(res.status, JSON.stringify(res.json)).toBe(422);
+      expect(JSON.stringify(res.json)).toContain('MARK_CRITERION_UNKNOWN');
+      expect(JSON.stringify(res.json)).toContain(`no live criterion c${criteria.at(-1)}`);
+    }
+    expect((await mark(id, { criteria: [0] })).status).toBe(400);
+    expect(await markRecords(id)).toBe(0);
+    const unmark = await call('owner', 'DELETE', `/api/issues/${id}/merge`, {
+      reason: 'wrong round',
+      criteria: [1],
+    });
+    expect(JSON.stringify(unmark.json)).toContain('UNMARK_TAKES_NO_CRITERIA');
+  });
+
+  it('reads a mark naming none as claiming none, and a mark from before as withdrawn by a later reopen', async () => {
+    const none = await landed(['orders list the store']);
+    ok(await mark(none, {}), 200);
+    const reopened = await landed(['orders list the store']);
+    await rows(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${reopened}, 'closed', 'reopen', 'system', 'agent', 'fixture', clock_timestamp())`);
+
+    const r = await recordRelease([none, reopened], '0.44.0');
+
+    expect(r.closed).toEqual([]);
+    expect(r.failed.map((f) => f.id).sort()).toEqual([none, reopened].sort());
   });
 });
 

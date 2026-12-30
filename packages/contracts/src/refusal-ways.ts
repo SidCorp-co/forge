@@ -331,7 +331,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: HOLDER,
 	},
 	CLOSE_CRITERION_UNBUILT: {
-		way: "land its work and mark that landing again (POST /api/issues/:id/merge), or move it out in `unmet` with its destination",
+		way: "land its work and mark that landing naming it in `criteria` (POST /api/issues/:id/merge), or move it out in `unmet` with its destination",
 		opens: HOLDER,
 	},
 	CLOSE_LIVE_CRITERION_UNMET: {

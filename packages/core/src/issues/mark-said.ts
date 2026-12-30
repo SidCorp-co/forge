@@ -30,6 +30,7 @@ export interface MarkSaid {
   mergedAt?: string;
   contracts?: string[];
   adoptions?: string[];
+  criteria?: number[];
 }
 
 /** Who marked: the actor, and the run session holding the issue on the caller's box, where one does. */
@@ -52,6 +53,7 @@ export function saidOf(args: {
   mergedAt?: Date | null | undefined;
   contracts?: readonly string[] | undefined;
   adoptions?: readonly string[] | undefined;
+  criteria?: readonly number[] | undefined;
 }): MarkSaid {
   return {
     ...(args.commit ? { commit: args.commit } : {}),
@@ -71,6 +73,7 @@ export function saidOf(args: {
     ...(args.mergedAt ? { mergedAt: args.mergedAt.toISOString() } : {}),
     ...(args.contracts?.length ? { contracts: [...args.contracts] } : {}),
     ...(args.adoptions?.length ? { adoptions: [...args.adoptions] } : {}),
+    ...(args.criteria?.length ? { criteria: [...args.criteria] } : {}),
   };
 }
 
