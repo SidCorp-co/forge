@@ -35,14 +35,8 @@ import type { JudgedDeployment } from './testing-secret-values.js';
  * reads the same list (`session.rs`: `ACCOUNT_FIELDS`), held equal by `actor-sign-in.test.ts`. */
 export const ACCOUNT_FIELDS = ['email', 'username', 'login', 'identifier'] as const;
 
-/**
- * The key that settles which account field a sign-in sends where a secret names two (FB-1680): one
- * of `ACCOUNT_FIELDS`, set without reading the value through the merge door. judge-login reads the
- * same key (`session.rs`: `ACCOUNT_FIELD_KEY`).
- */
 export const ACCOUNT_FIELD_KEY = 'accountField';
 
-/** Why `field` is no `accountField`; null where it is one. */
 export function accountFieldRefusal(field: unknown): string | null {
   return typeof field === 'string' && (ACCOUNT_FIELDS as readonly string[]).includes(field)
     ? null
@@ -248,11 +242,6 @@ function oneOf(o: Record<string, unknown>, keys: readonly string[]): OneOf {
   return { one: found[0] ?? null };
 }
 
-/**
- * The account the sign-in sends: the one field the secret names it under, or, where it names more,
- * the one its `accountField` settles. Two unsettled are refused naming both, the call that settles it
- * without reading or retyping the value, and who may make it (FB-1680); none is picked in silence.
- */
 function accountOf(o: Record<string, unknown>, at?: SecretAt): OneOf {
   const declared = o[ACCOUNT_FIELD_KEY];
   if (declared !== undefined) {

@@ -67,7 +67,6 @@ describe('a run a master declared reads the testing secrets of the environment i
         services: {},
         routes: null,
       },
-      // the profile declares no CSRF pair, so judge-login writes no CSRF header (ISS-2293)
       csrf: null,
     });
     const audit = await rows<{ payload: Record<string, unknown> }>(sql`

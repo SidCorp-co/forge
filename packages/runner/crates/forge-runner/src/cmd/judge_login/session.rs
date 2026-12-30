@@ -61,8 +61,6 @@ pub(crate) use storage::state_says;
 /// write-time check reads the same list (`project-config/actor-sign-in.ts`: `ACCOUNT_FIELDS`), and
 /// its test fails when the two differ.
 const ACCOUNT_FIELDS: [&str; 4] = ["email", "username", "login", "identifier"];
-/// The key that settles which account field a secret naming two signs in with (FB-1680). Core's
-/// write-time check reads the same key (`project-config/actor-sign-in.ts`: `ACCOUNT_FIELD_KEY`).
 const ACCOUNT_FIELD_KEY: &str = "accountField";
 /// The list as a refusal names it.
 const FIELDS_SAID: &str = "`email`, `username`, `login` or `identifier`";
@@ -150,7 +148,6 @@ pub(crate) struct Session {
     cookies: Vec<Cookie>,
     local_storage: Vec<(String, String)>,
     origin: String,
-    /// The CSRF header a write echoes the profile's cookie in, and that cookie's value (ISS-2293).
     csrf: Option<(String, String)>,
 }
 
@@ -216,9 +213,6 @@ fn one_of<'a>(
     }
 }
 
-/// The account the sign-in sends: the one field the secret names it under, or where it names more,
-/// the one its `accountField` settles. Two unsettled are refused naming both, the call that settles
-/// it without reading or retyping the value, and who may make it (FB-1680); none is picked in silence.
 fn account_of<'a>(
     o: &'a Map<String, Value>,
     place: Option<(&str, &str)>,
@@ -658,15 +652,11 @@ async fn sign_in_at(
     })
 }
 
-/// The CSRF pair a testing profile declares (`csrf: { cookie, header }`, ISS-2293), as core's read
-/// carries it; none where the profile declares none.
 pub(crate) fn csrf_of(answer: &Value) -> Option<(&str, &str)> {
     let c = answer.get("csrf")?;
     Some((c.get("cookie")?.as_str()?, c.get("header")?.as_str()?))
 }
 
-/// Echo the declared CSRF cookie in its header on every request the session's files make, or refuse
-/// naming the cookie the sign-in did not set. Nothing of a value is said.
 pub(crate) fn with_csrf(
     session: &mut Session,
     declared: Option<(&str, &str)>,
@@ -685,13 +675,10 @@ pub(crate) fn with_csrf(
     Ok(())
 }
 
-/// The CSRF header line a write sends, where the profile declares one (ISS-2293).
 pub(crate) fn csrf_line(session: &Session) -> Option<String> {
     session.csrf.as_ref().map(|(h, v)| format!("{h}: {v}"))
 }
 
-/// The header lines `curl -H @<file>` sends: the session's credential, and where the profile
-/// declares CSRF, every cookie and the header echoing the CSRF cookie (ISS-2293).
 pub(crate) fn header_file(session: &Session) -> String {
     let mut lines = header_line(session);
     if let Some((header, value)) = &session.csrf {
@@ -913,7 +900,6 @@ mod tests {
         );
     }
 
-    /// FB-1680: two account fields sign in with the one `accountField` declares, never one picked.
     #[test]
     fn an_account_field_settles_two_accounts_and_none_is_picked_without_it() {
         let two = json!({ "loginRoute": "/api/auth/local", "email": "e@x.test",

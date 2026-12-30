@@ -26,10 +26,6 @@ export interface HeldAccount {
   role: string;
   /** The environments whose `testing` names that profile. */
   environments: string[];
-  /**
-   * Its last sign-in check was refused for want of an Origin the secret does not name
-   * (`signInOrigin`, ISS-2221): held, but no sign-in passes until the origin is set.
-   */
   needsOrigin?: true;
 }
 
@@ -71,10 +67,7 @@ export interface Holdings {
   strayTestSecrets: string[];
   /** Every other stored secret, by `scope/name`: held, never readable here. */
   secrets: string[];
-  /**
-   * How each of `secrets` is read, by `scope/name` (ISS-2219): the readers its acting declaration
-   * names, and the testing profiles naming it. A secret with neither has no read route.
-   */
+  /** How each of `secrets` is read: its acting readers, the testing profiles naming it (ISS-2219). */
   secretRoutes: Record<string, SecretRoute>;
   variables: HeldVariable[];
   environments: HeldEnvironment[];
@@ -94,7 +87,6 @@ export const NO_HOLDINGS: Holdings = {
   storeTracks: [],
 };
 
-/** Whether an actor's last sign-in check was refused with the hint that the secret names no Origin. */
 function wantsOrigin(
   standing: { usable: boolean | null; checks: readonly { says?: string | null }[] } | undefined,
 ): boolean {

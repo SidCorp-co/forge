@@ -174,7 +174,6 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"SECRET_TOKEN_PATH_INVALID",
 	/** A merged `signInOrigin` is no origin a login request may send as its Origin (ISS-1576). */
 	"SECRET_SIGN_IN_ORIGIN_INVALID",
-	/** A merged `accountField` names no account field (`email`, `username`, `login`, `identifier`) (FB-1680). */
 	"SECRET_ACCOUNT_FIELD_INVALID",
 	/** A merged `storage` is no map of localStorage keys to JSON pointers, a `storageKey` no key, both name one key (ISS-1145), or a `storageOrigin` is no origin or has nothing to write there (ISS-1146). */
 	"SECRET_STORAGE_INVALID",

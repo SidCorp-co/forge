@@ -148,7 +148,6 @@ jobTestingSecretsRoutes.get(
       });
     }
     c.header('Cache-Control', 'no-store');
-    // the profile's CSRF pair rides the read, so judge-login writes its header (ISS-2293)
     const profile = await readTestingProfile(outcome.reader.projectId, outcome.resolved.profileId);
     return c.json({ ...outcome.resolved, csrf: profile?.document.csrf ?? null });
   },

@@ -162,7 +162,6 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
         };
     }
     if line.starts_with("POST /api/gw/login ") {
-        // a double-submit app (ISS-2293): its sign-in sets a session and a CSRF cookie
         let cookies = vec![
             format!("set-cookie: gw_session={COOKIE_JWT}; Path=/; HttpOnly"),
             format!("set-cookie: gw_csrf={CSRF}; Path=/"),
@@ -433,7 +432,6 @@ async fn the_header_file_reaches_the_api_as_curl_sends_it() {
     assert_eq!(get_me_with(&files.header, &cookies_only).await, "200");
 }
 
-/// The status a POST to `url` got, every line of `header` sent as a header, as `curl -H @file` sends them.
 async fn post_with(header: &Path, url: &str) -> u16 {
     let mut req = reqwest::Client::new().post(url);
     for l in std::fs::read_to_string(header).unwrap().lines() {
@@ -443,9 +441,6 @@ async fn post_with(header: &Path, url: &str) -> u16 {
     req.send().await.unwrap().status().as_u16()
 }
 
-/// ISS-2293 c1: a profile declaring its CSRF cookie and header gets a header file a protected
-/// write passes with; the same write without the echo is refused; a cookie the sign-in never set is
-/// refused by name before anything is written.
 #[tokio::test]
 async fn a_declared_csrf_pair_lets_a_protected_write_pass_with_no_copying() {
     let (api, _) = stub(Answers::CookiesOnly).await;

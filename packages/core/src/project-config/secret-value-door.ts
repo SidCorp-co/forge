@@ -30,18 +30,14 @@ export function secretValueDoor(profileId: string, query: string): string {
  * The pointer a declared profile's read carries: one door per actor and per service, since a read
  * names the one secret its run needs and is never handed the whole profile (ISS-868).
  */
-/** The runner release that first carries `forge-runner judge-exec` (ISS-2322, runner-v0.18.0-dev.75). */
 export const JUDGE_EXEC_RUNNER = '0.18.0-dev.75';
 
-/** `a.b.c` and the `-dev.N` / `-rc.N` number, where the version has that shape. */
 function runnerParts(version: string): [number, number, number, number] | null {
   const m = /^(\d+)\.(\d+)\.(\d+)(?:-(?:dev|rc)\.(\d+))?(?:\+.*)?$/.exec(version);
   if (!m) return null;
-  // a release outranks every pre-release of its own number
   return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];
 }
 
-/** Whether runner `version` carries `judge-exec`; null where the version cannot be read. */
 export function runnerHasJudgeExec(version: string): boolean | null {
   const have = runnerParts(version);
   const need = runnerParts(JUDGE_EXEC_RUNNER);
@@ -52,10 +48,6 @@ export function runnerHasJudgeExec(version: string): boolean | null {
   return true;
 }
 
-/**
- * The words on `judge-exec` for the box reading (FB-1680, ISS-2284 c84): offered as it is to a runner
- * that has it, named with the release that brings it to one older or unread.
- */
 export function judgeExecWords(readerRunner: string | null): string {
   const has = readerRunner === null ? null : runnerHasJudgeExec(readerRunner);
   if (has === true) return '`forge-runner judge-exec` runs a command with one without showing it.';
@@ -65,7 +57,6 @@ export function judgeExecWords(readerRunner: string | null): string {
   return `\`forge-runner judge-exec\` (runner ${JUDGE_EXEC_RUNNER} or later) runs a command with one without showing it.`;
 }
 
-/** `readerRunner` is the runner version of the box reading, null where no box reads. */
 export function profileValueDoor(
   profileId: string,
   profile: TestingProfile,

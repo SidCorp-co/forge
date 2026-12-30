@@ -141,7 +141,6 @@ export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
 
 const READER_NAMES = { master: "the project's master", runs: 'a declared run' } as const;
 
-/** A stored secret as its read route says (ISS-2219 c1, c2). */
 function secretWhat(route: SecretRoute | undefined): string {
   if (route?.acting) {
     return `an acting secret, read by ${route.acting.map((r) => READER_NAMES[r]).join(' or ')} with no testing profile`;
@@ -160,7 +159,6 @@ function secretDoor(projectId: string, ref: string, route: SecretRoute | undefin
   return `no read route: a project owner declares it in the project document's \`actingSecrets\` or names it in a testing profile (GET, then PUT /api/projects/${projectId}/config)`;
 }
 
-/** The test accounts held but unusable for want of a `signInOrigin`, said where accounts are asked. */
 function originWanted(holdings: Holdings, kinds: readonly CapabilityKind[]): string {
   const wanting = holdings.accounts.filter((a) => a.needsOrigin);
   if (wanting.length === 0 || !(kinds.includes('account') || kinds.includes('other'))) return '';
@@ -187,7 +185,6 @@ export function heldOf(
     });
   }
   for (const a of holdings.accounts) {
-    // an account whose sign-in wants an Origin its secret lacks is no held account (ISS-2221 c2)
     if (a.needsOrigin) continue;
     held.push({
       kind: 'account',
