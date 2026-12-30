@@ -89,7 +89,7 @@ const REMEDY: Record<ReleaseBlockerCode, string> = {
   CLAIM_CONFLICT:
     '{named} {are} not at the release gate, {are} not on this project, or {are} already claimed by a batch. Read the roster and send the issues it lists.',
   RELEASE_ROSTER_EMPTY:
-    'Nothing is waiting for a release, so there is no release to cut. An issue waits once its landing is recorded (POST /api/issues/:id/merge); the release itself moves it to `awaiting_release`. A cleanup run\'s landings are cut by naming the run in `cleanupRun`.',
+    "Nothing is waiting for a release, so there is no release to cut. An issue waits once its landing is recorded (POST /api/issues/:id/merge); the release itself moves it to `awaiting_release`. A cleanup run's landings are cut by naming the run in `cleanupRun`.",
   RELEASE_ROSTER_OVERSIZE: `More issues are waiting than one release may carry. A release names at most ${RELEASE_ROSTER_LIMIT} issues, so split this into smaller releases, oldest merge first.`,
   RELEASE_RECORD_MISSING:
     '{named} {have} no release note, and closing {them} would claim a ship ' +
