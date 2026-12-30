@@ -25,6 +25,7 @@ export const CARDS = {
     practice: [
       'Repeat `progress.says`, never a date the block does not hold.',
       'For how the project stands overall, project.status reads it in one call.',
+      'Rows are summaries; view full adds each latest revision body, and get reads one whole.',
     ],
     example: { projectId: '<project uuid>', state: 'agreed' },
     redFlag: 'Telling a person a date or done that `progress.says` does not hold.',

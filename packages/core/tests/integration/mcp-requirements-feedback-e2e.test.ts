@@ -114,7 +114,30 @@ describe('forge_requirements over /mcp', () => {
       expect(progressOf(r)).toMatchObject({ label: 'forecast', running: expect.any(Boolean) });
       expect(typeof progressOf(r).says).toBe('string');
       expect(etaOf(r)).toHaveProperty('estimate');
+      // summaries by default (ISS-2286 c41): no revision body rides a row
+      expect(r).not.toHaveProperty('revision');
     }
+  });
+
+  it('adds each latest revision body with view full, and refuses a view it does not offer', async () => {
+    const listed = ok(
+      await call(token, 'forge_requirements', {
+        action: 'list',
+        projectId: w.projectId,
+        view: 'full',
+      }),
+    );
+    const rows = listed.requirements as Body[];
+    const running = rows.find((r) => r.key === req.running) as Body;
+    expect(running.revision).toMatchObject({ revision: 1, reason: 'first cut', criteria: [] });
+    expect(progressOf(running).says).toEqual(expect.any(String));
+    const wrong = await call(token, 'forge_requirements', {
+      action: 'list',
+      projectId: w.projectId,
+      view: 'steps',
+    });
+    expect(wrong.isError).toBe(true);
+    expect(wrong.text).toMatch(/view/);
   });
 
   it('says the work running now and dates it from the project’s history', async () => {

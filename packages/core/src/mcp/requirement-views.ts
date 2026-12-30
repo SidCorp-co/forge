@@ -113,6 +113,24 @@ export function requirementRow(r: RequirementSummary, progress: Progress) {
   };
 }
 
+/** A requirement's latest revision body: what get answers whole and list view full adds to each row. */
+export function revisionBodyOf(d: RequirementDetail) {
+  const latest = d.revisions[0] ?? null;
+  return (
+    latest && {
+      revision: latest.revision,
+      state: latest.state,
+      baseRevision: latest.baseRevision,
+      kind: latest.kind,
+      reason: latest.reason,
+      tldr: latest.tldr,
+      changeSummary: latest.changeSummary,
+      spec: latest.spec,
+      criteria: latest.criteria.map((c) => ({ code: c.code, body: c.body, form: c.form })),
+    }
+  );
+}
+
 /** One requirement in full, as a BA reads it before revising it or telling someone where it is. */
 export function requirementDetail(d: RequirementDetail, progress: Progress) {
   const latest = d.revisions[0] ?? null;
@@ -125,17 +143,7 @@ export function requirementDetail(d: RequirementDetail, progress: Progress) {
     waitingOn: waitOf(d.standing),
     currentRevision: d.currentRevision,
     openRevision: open ? { revision: open.revision, state: open.state } : null,
-    revision: latest && {
-      revision: latest.revision,
-      state: latest.state,
-      baseRevision: latest.baseRevision,
-      kind: latest.kind,
-      reason: latest.reason,
-      tldr: latest.tldr,
-      changeSummary: latest.changeSummary,
-      spec: latest.spec,
-      criteria: latest.criteria.map((c) => ({ code: c.code, body: c.body, form: c.form })),
-    },
+    revision: revisionBodyOf(d),
     revisions: d.revisions.map((v) => ({
       revision: v.revision,
       state: v.state,

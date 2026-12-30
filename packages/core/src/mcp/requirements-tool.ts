@@ -41,7 +41,12 @@ import {
   writeRevision,
 } from '../requirements/index.js';
 import { ANSWER_LINE, answerOnRequirement } from './requirement-answer.js';
-import { requirementDetail, requirementProgress, requirementRow } from './requirement-views.js';
+import {
+  requirementDetail,
+  requirementProgress,
+  requirementRow,
+  revisionBodyOf,
+} from './requirement-views.js';
 import { CARDS } from './requirements-tool.cards.js';
 
 export const ACTIONS = [
@@ -77,6 +82,12 @@ const inputSchema = z.strictObject({
     .enum(REQUIREMENT_STATES)
     .optional()
     .describe('list: keep only requirements in this state'),
+  view: z
+    .enum(['summary', 'full'])
+    .optional()
+    .describe(
+      'list: summary (the default) answers each row; full adds each one’s latest revision body (reason, tldr, spec, criteria)',
+    ),
   text: z.string().trim().min(3).max(8_000).optional().describe('similar: the wish to compare'),
   title: titleText(REQUIREMENT_TITLE_MAX)
     .optional()
@@ -185,7 +196,7 @@ const DESCRIPTION = [
   'Every list row and get answer carries `progress`: `running` (a run works on it right now), `runs` (unfinished runs on its issues: issue, state, step), `waitingOn` (who owes what before it goes on: an agree, a breakdown, a release act; `late` when overdue), `work` (its issues: total, shipped, awaitingRelease, toDo) and `eta` — {estimate:true, likelyBy (p50), almostSurelyBy (p85), of: hands|landing, basis, confidence} read off the project’s own history, or {estimate:false, done, why} saying why no date can be given.',
   '`progress.says` is the block in one paragraph: tell it to the person, and never give a date the block does not hold.',
   'Actions.',
-  'list {state?}: every requirement with its state, whom it waits on, criteria proven of total, and progress.',
+  'list {state?, view?}: every requirement with its state, whom it waits on, criteria proven of total, and progress; summaries by default, and view full adds each one’s latest revision body (reason, tldr, spec, criteria with codes).',
   'get {requirement}: one in full — its latest revision (spec, criteria with codes), revisions, questions standing on it, its linked designs and each criterion’s trace onto them, issues, releases, linked feedback, progress. NOT_FOUND when the project holds no such key.',
   'progress {requirement}: the progress block alone.',
   'similar {text}: the requirements nearest a wish; call it before create, and revise the one that covers it instead. Over REST: POST /api/projects/:id/requirements/similar {text}, the same answer. provider_not_configured or withheld_by_policy does not mean none is similar.',
@@ -277,12 +288,34 @@ async function list(ctx: McpContext, projectId: string, input: Input) {
     );
     return requirementRow(r, progress);
   });
+  if (input.view === 'full') {
+    const bodies = await revisionBodiesOf(actor, projectId, requirements.map((r) => r.key));
+    for (const row of requirements) Object.assign(row, { revision: bodies.get(row.key) ?? null });
+  }
   return egressShown(
     projectId,
     'requirement',
     { requirements, returned: requirements.length, asOf: forecasts.asOf },
     'the requirement list',
   );
+}
+
+/** Each listed requirement's latest revision body, as get answers it, read a few at a time (list view full). */
+async function revisionBodiesOf(
+  actor: ReturnType<typeof actorOf>,
+  projectId: string,
+  keys: readonly string[],
+) {
+  const bodies = new Map<string, ReturnType<typeof revisionBodyOf>>();
+  for (let at = 0; at < keys.length; at += 8) {
+    await Promise.all(
+      keys.slice(at, at + 8).map(async (key) => {
+        const detail = await readRequirementAs(actor, projectId, key, MCP_DOOR);
+        bodies.set(key, revisionBodyOf(detail));
+      }),
+    );
+  }
+  return bodies;
 }
 
 /** One requirement as get reads it, with its progress; NOT_FOUND where the project holds no such key. */
