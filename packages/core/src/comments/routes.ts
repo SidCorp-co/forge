@@ -9,6 +9,7 @@ import {
   projectScopeQuerySchema,
   resolveActors,
   resolveIssueRouteRef,
+  verdictRecordsOfComments,
 } from '../issues/index.js';
 import { loadProjectAccess } from '../lib/authz.js';
 import { egressForRequest } from '../lib/data-egress.js';
@@ -49,7 +50,7 @@ import {
   updateCommentBody,
 } from './service.js';
 import { listIssueCommentPage } from './thread-read.js';
-import { attachAuthors, buildCommentTree } from './tree.js';
+import { attachAuthors, buildCommentTree, type StoredRecord } from './tree.js';
 
 /** The comment projection every REST response here shares. */
 
@@ -94,7 +95,10 @@ async function issueThreadPage(
     rows,
     await attachmentsByComment(commentIds),
     await projectLens(issue.projectId),
-    await mirroredEventsFor(issue.id, commentIds),
+    new Map<string, StoredRecord>([
+      ...(await mirroredEventsFor(issue.id, commentIds)),
+      ...(await verdictRecordsOfComments(issue.id, commentIds)),
+    ]),
   );
   const refs: ActorRef[] = rows.map((r) =>
     r.authorDeviceId ? { type: 'device', id: r.authorDeviceId } : { type: 'user', id: r.authorId },

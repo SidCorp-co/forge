@@ -1,6 +1,12 @@
 import type { BodyNode } from '../body/parse.js';
 import { bodyNodes } from '../body/prepare.js';
-import { actorKey, type RecordEvent, type ResolvedActor, recordOfEvent } from '../issues/index.js';
+import {
+  actorKey,
+  type CommentVerdictRecord,
+  type RecordEvent,
+  type ResolvedActor,
+  recordOfFields,
+} from '../issues/index.js';
 import { type ForgeRecord, parseForgeRecord } from '../messaging/forge-record.js';
 import type { RecordLens } from '../messaging/record-screen.js';
 
@@ -53,21 +59,27 @@ export type CommentNode<R extends CommentRow = CommentRow> = R & {
   author?: ResolvedActor | null;
 };
 
+/** What a comment's record was stored as: the typed event its fence was mirrored into, or the
+ *  criterion verdicts a verdict fence was recorded as. */
+export type StoredRecord = Pick<RecordEvent, 'id' | 'contract' | 'fields'> & {
+  readonly kind: RecordEvent['kind'] | CommentVerdictRecord['kind'];
+};
+
 /**
- * A comment's record: the event's content where the record was mirrored into one, placed where the
- * fence sits in the body so the prose around it keeps its place.
+ * A comment's record: what it was stored as, placed where the fence sits in the body so the prose
+ * around it keeps its place; a later edit of the text changes none of it (ISS-56 c11).
  * A fence the mirror stored as prose only (no kind, a kind outside the set, or one only core writes;
- * `issues/record-events/mirror.ts`) has no event, and is read from the body.
+ * `issues/record-events/mirror.ts`) has nothing stored, and is read from the body.
  */
 function recordOf(
   body: string,
-  event: RecordEvent | undefined,
+  event: StoredRecord | undefined,
   lens: RecordLens,
 ): CommentRecord | null {
   const fence = parseForgeRecord(body);
   if (event) {
     return {
-      ...recordOfEvent(event),
+      ...recordOfFields(event.kind, event.contract, event.fields),
       at: fence?.at ?? 0,
       to: fence?.to ?? 0,
       lens,
@@ -82,7 +94,7 @@ export function buildCommentTree<R extends CommentRow>(
   rows: R[],
   attachmentsByCommentId?: Map<string, CommentAttachmentLite[]>,
   lens: RecordLens = 'product',
-  eventsByComment: ReadonlyMap<string, RecordEvent> = new Map(),
+  eventsByComment: ReadonlyMap<string, StoredRecord> = new Map(),
 ): CommentNode<R>[] {
   const byId = new Map<string, CommentNode<R>>();
   for (const r of rows) {

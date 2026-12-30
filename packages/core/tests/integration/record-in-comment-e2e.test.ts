@@ -7,6 +7,8 @@
  * verdict fences are all recorded, and a fence that cannot be read refuses the whole comment by name.
  *
  * @direct-test-of packages/core/src/issues/record-events/mirror.ts
+ * @direct-test-of packages/core/src/issues/criteria/comment-verdicts.ts
+ * @direct-test-of packages/core/src/comments/tree.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -150,6 +152,30 @@ describe('a caller that declared nothing has its record read as a record', () =>
        WHERE v.issue_id = ${issueId} AND c.n = 3
     `);
     expect(verdict).toEqual({ verdict: 'pass', commit_sha: JUDGED });
+  });
+
+  it('shows in the thread the verdict it recorded, not what the stored text says later (ISS-56 c11)', async () => {
+    const res = await post(fenced('verdict'));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    await rows(sql`
+      UPDATE comments SET body = replace(body, 'verdict: pass', 'verdict: fail')
+       WHERE issue_id = ${issueId}`);
+
+    const thread = await api(jwt, 'GET', `/api/issues/${issueId}/comments`);
+    expect(thread.status, JSON.stringify(thread.body)).toBe(200);
+    const [node] = (thread.body.items ?? thread.body) as {
+      body: string;
+      record: { kind: string; source: string; fields: { key: string; value: string }[] } | null;
+    }[];
+    expect(node?.body).toContain('verdict: fail');
+    expect(node?.record?.source).toBe('event');
+    expect(node?.record?.kind).toBe('verdict');
+    expect(node?.record?.fields.map((f) => [f.key, f.value])).toEqual([
+      ['criterion', '3'],
+      ['verdict', 'pass'],
+      ['commit', JUDGED],
+      ['judge', 'qa'],
+    ]);
   });
 
   it('refuses a verdict naming nothing it was judged against by that rule, and writes neither half', async () => {

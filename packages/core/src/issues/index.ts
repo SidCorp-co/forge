@@ -76,6 +76,10 @@ export {
   notCloseVerdictSql,
   withdrawDisplacingCloseVerdicts,
 } from './criteria/close-verdicts.js';
+export {
+  type CommentVerdictRecord,
+  verdictRecordsOfComments,
+} from './criteria/comment-verdicts.js';
 export { namedCriteriaOf } from './criteria/criterion-names.js';
 export {
   type CriterionLine,
@@ -294,6 +298,7 @@ export {
   listRecordEvents,
   mirroredEventsFor,
   recordOfEvent,
+  recordOfFields,
   writeCoreRecord,
   writeRecordEvent,
 } from './record-events/store.js';
