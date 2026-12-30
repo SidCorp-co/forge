@@ -1,1 +1,1 @@
-A test secret naming its account under two fields signs in with the field its `accountField` declares, set through the secret's merge door; without it judge-login and the write check refuse naming both and how to settle it.
+**A test secret with two account fields no longer fails.** Its `accountField` picks the field; without one, judge-login and the write check name both and how to settle it.

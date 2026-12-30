@@ -1,1 +1,1 @@
-A testing profile's read offers `forge-runner judge-exec` only to a box whose runner has it; an older box is told which runner version brings it.
+**judge-exec is offered only where the runner has it.** An older box reading a testing profile is told which runner version brings it.

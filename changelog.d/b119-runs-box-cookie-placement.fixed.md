@@ -1,1 +1,1 @@
-A box sign-in whose session holds a Secure or __Host- cookie it cannot place for the page is refused naming the cookie and the part, never its value.
+**A box sign-in names a cookie it cannot place.** A Secure cookie over http or a misplaced __Host- cookie is refused by name, never its value.
