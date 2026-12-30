@@ -41,7 +41,7 @@ export async function secretEnvOf(
     return no(
       'SUPPORT_READ_SECRET_MISSING',
       '/name',
-      `${name} declares the project secret ${refs}, which this project's secrets ${held}; a holder of env.manage writes it at PUT /api/projects/:id/variables/secrets/<scope>/<name>. Nothing ran.`,
+      `${name} declares the project secret ${refs}, which this project's secrets ${held}; a project admin writes it at PUT /api/projects/:id/variables/secrets/<scope>/<name>. Nothing ran.`,
     ) as Extract<Outcome<never>, { ok: false }>;
   }
   return {
