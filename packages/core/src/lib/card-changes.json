@@ -1065,7 +1065,7 @@
     "by": "ISS-1658"
   },
   "POST /api/projects/:projectId/shipped-in-records": {
-    "hash": "b5333f06261f21ff",
+    "hash": "f5e6b4d35c7ad150",
     "on": "2026-12-30",
     "by": "ISS-2279"
   },

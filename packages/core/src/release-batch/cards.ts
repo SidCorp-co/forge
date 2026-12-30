@@ -191,7 +191,7 @@ export const RELEASE_REST_CARDS = {
         do: 'send it again with `corrects` naming the version it names now, and a reason',
       },
       {
-        when: 'work whose landing names no commit changed no code: a draft holds it, or its approval is held RELEASE_APPROVAL_UNASKABLE',
+        when: 'work whose landing names no commit changed no code: a draft holds it, or its approval is held for want of a commit',
         do: 'send `{ issueId, version: null, evidence }`, the evidence saying what you read to know it changed no code: it leaves every draft, and no later one takes it back',
       },
     ],
