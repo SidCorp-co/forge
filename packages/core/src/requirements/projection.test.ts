@@ -1,6 +1,6 @@
 import type { RequirementDetail } from '@forge/contracts/requirements';
 import { describe, expect, it } from 'vitest';
-import { requirementLinkAnswerOf } from './projection.js';
+import { requirementLinkAnswerOf, requirementWriteAnswerOf } from './projection.js';
 
 // ISS-87: a link answered the whole requirement (36k characters for REQ-1). Planted: a requirement
 // with 40 revisions of 5k each and 60 criteria bodies answers a link under LIMIT characters.
@@ -45,6 +45,94 @@ describe('a requirement link answers what it changed', () => {
       act: 'link_issue',
       key: 'REQ-1',
       issues: [{ key: 'ISS-9', status: 'open' }],
+    });
+  });
+});
+
+describe('a requirement write answers its act, the head and what changed (ISS-87 c4)', () => {
+  const written = {
+    ...detail,
+    latestRevision: { revision: 41, state: 'draft' },
+    revisions: [
+      {
+        revision: 41,
+        state: 'draft',
+        baseRevision: 40,
+        spec: big,
+        criteria: [],
+        criteriaChanges: { against: 40, added: ['BC-60'], changed: ['BC-2'], removed: ['BC-3'] },
+        specChanges: {
+          against: 40,
+          title: { before: 'T', after: 'T2' },
+          goal: null,
+          kind: null,
+          personas: null,
+          scopeIn: null,
+          scopeOut: null,
+          criteria: [],
+        },
+      },
+      ...(detail.revisions as unknown[]),
+    ],
+  } as unknown as RequirementDetail;
+
+  it('names the revision a revise wrote, against its base, criteria and spec field by field', () => {
+    const text = JSON.stringify(
+      requirementWriteAnswerOf(written, 'revise', { revision: 41 }, false),
+    );
+    expect(text.length).toBeLessThan(LIMIT);
+    expect(JSON.parse(text)).toEqual({
+      act: 'revise',
+      requirement: expect.objectContaining({
+        key: 'REQ-1',
+        latestRevision: { revision: 41, state: 'draft' },
+      }),
+      changed: {
+        revision: 41,
+        state: 'draft',
+        against: 40,
+        criteria: { added: ['BC-60'], changed: ['BC-2'], removed: ['BC-3'] },
+        spec: { title: { before: 'T', after: 'T2' } },
+      },
+    });
+  });
+
+  it('says a create created it, and names every criterion of its first revision as added', () => {
+    const first = {
+      ...detail,
+      revisions: [
+        {
+          revision: 1,
+          state: 'draft',
+          baseRevision: null,
+          criteria: [{ code: 'BC-1' }, { code: 'BC-2' }],
+          criteriaChanges: null,
+          specChanges: {
+            against: null,
+            title: null,
+            goal: null,
+            kind: null,
+            personas: null,
+            scopeIn: null,
+            scopeOut: null,
+            criteria: [],
+          },
+        },
+      ],
+    } as unknown as RequirementDetail;
+    expect(requirementWriteAnswerOf(first, 'create', { revision: 1 }, true)).toMatchObject({
+      act: 'create',
+      created: true,
+      changed: { revision: 1, against: null, criteria: { added: ['BC-1', 'BC-2'], removed: [] } },
+    });
+  });
+
+  it('names the design a link touched and whether it is linked now', () => {
+    expect(
+      requirementWriteAnswerOf(detail, 'unlink_design', { workflow: 'x' }, false),
+    ).toMatchObject({
+      act: 'unlink_design',
+      changed: { workflow: 'x', linked: false },
     });
   });
 });

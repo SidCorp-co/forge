@@ -1,6 +1,6 @@
 // forge_requirements: a BA's door onto requirements over /mcp, each action its REST route's own service call.
 
-import { REQUIREMENT_STATES } from '@forge/contracts/requirements';
+import { REQUIREMENT_STATES, type RequirementDetail } from '@forge/contracts/requirements';
 import { REQUIREMENT_TITLE_MAX, titleText } from '@forge/contracts/title-text';
 import { putCriterionStepsRequestSchema } from '@forge/contracts/workflow-health';
 import { z } from 'zod';
@@ -29,7 +29,10 @@ import {
   listRequirementsAs,
   proposeRevision,
   putCriterionSteps,
+  type RequirementWriteAct,
+  type RequirementWriteChange,
   readRequirementAs,
+  requirementWriteAnswerOf,
   revisionFields,
   similarRequirements,
   unlinkWorkflow,
@@ -332,18 +335,21 @@ async function similar(ctx: McpContext, projectId: string, input: Input) {
 const writable = (ctx: McpContext, projectId: string) =>
   requireDeclaredOn(projectId, ctx.principal.userId, 'project.write');
 
-/** The written requirement as get reads it, or the refusal that wrote nothing. */
-async function written(
-  ctx: McpContext,
-  projectId: string,
+/** The act, the requirement's head and what the act changed (ISS-87 c4), or the refusal that wrote nothing. */
+function written(
+  act: RequirementWriteAct,
   outcome: Awaited<ReturnType<typeof writeRevision>>,
+  change: (r: RequirementDetail) => RequirementWriteChange,
 ) {
   if (!outcome.ok) return refusedAnswer(outcome.refusals, 'REQUIREMENT_REFUSED');
-  return {
-    ...(outcome.created ? { created: true } : {}),
-    requirement: await readOne(ctx, projectId, outcome.requirement.key),
-  };
+  const r = outcome.requirement;
+  return requirementWriteAnswerOf(r, act, change(r), outcome.created === true);
 }
+
+/** The revision a draft or revise wrote: the one it named, else the newest. */
+const latest = (r: RequirementDetail): RequirementWriteChange => ({
+  revision: r.latestRevision?.revision ?? 0,
+});
 
 async function create(ctx: McpContext, projectId: string, input: Input) {
   const { title } = need(input, input.action, 'title');
@@ -360,8 +366,7 @@ async function create(ctx: McpContext, projectId: string, input: Input) {
   };
   await writable(ctx, projectId);
   return written(
-    ctx,
-    projectId,
+    'create',
     await draftRequirement({
       projectId,
       actor: actorOf(ctx),
@@ -369,6 +374,7 @@ async function create(ctx: McpContext, projectId: string, input: Input) {
       write,
       designs: input.designs ?? [],
     }),
+    latest,
   );
 }
 
@@ -378,10 +384,11 @@ async function revise(ctx: McpContext, projectId: string, input: Input) {
   const write = { title, reason, spec, kind, picture, tldr, changeSummary, writtenLang, criteria };
   const actor = actorOf(ctx);
   if (input.revision !== undefined) {
+    const revision = input.revision;
     return written(
-      ctx,
-      projectId,
-      await writeRevision({ projectId, ref, actor, revision: input.revision, write }),
+      'revise',
+      await writeRevision({ projectId, ref, actor, revision, write }),
+      () => ({ revision }),
     );
   }
   if (input.baseRevision === undefined) {
@@ -391,26 +398,25 @@ async function revise(ctx: McpContext, projectId: string, input: Input) {
     );
   }
   return written(
-    ctx,
-    projectId,
+    'revise',
     await writeRevision({ projectId, ref, actor, baseRevision: input.baseRevision, write }),
+    latest,
   );
 }
 
 async function propose(ctx: McpContext, projectId: string, input: Input) {
   const { requirement: ref, revision } = need(input, input.action, 'requirement', 'revision');
   return written(
-    ctx,
-    projectId,
+    'propose',
     await proposeRevision({ projectId, ref, actor: actorOf(ctx), revision }),
+    () => ({ revision }),
   );
 }
 
 async function withdraw(ctx: McpContext, projectId: string, input: Input) {
   const { requirement: ref, revision } = need(input, input.action, 'requirement', 'revision');
   return written(
-    ctx,
-    projectId,
+    'withdraw',
     await withdrawRevision({
       projectId,
       ref,
@@ -418,6 +424,7 @@ async function withdraw(ctx: McpContext, projectId: string, input: Input) {
       revision,
       reason: input.reason ?? '',
     }),
+    () => ({ revision }),
   );
 }
 
@@ -426,9 +433,9 @@ async function linkDesign(ctx: McpContext, projectId: string, input: Input) {
   await writable(ctx, projectId);
   const workflowId = await designIdNamed(projectId, workflow);
   return written(
-    ctx,
-    projectId,
+    'link_design',
     await linkWorkflow({ projectId, ref, actor: actorOf(ctx), workflowId }),
+    () => ({ workflow: workflowId }),
   );
 }
 
@@ -437,9 +444,9 @@ async function unlinkDesign(ctx: McpContext, projectId: string, input: Input) {
   await writable(ctx, projectId);
   const workflowId = await designIdNamed(projectId, workflow);
   return written(
-    ctx,
-    projectId,
+    'unlink_design',
     await unlinkWorkflow({ projectId, ref, actor: actorOf(ctx), workflowId }),
+    () => ({ workflow: workflowId }),
   );
 }
 
@@ -455,9 +462,9 @@ async function traceCriterion(ctx: McpContext, projectId: string, input: Input) 
     ...(input.edges ? { edges: input.edges } : {}),
   };
   return written(
-    ctx,
-    projectId,
+    'trace_criterion',
     await putCriterionSteps({ projectId, ref, code, actor: actorOf(ctx), request }),
+    () => ({ criterion: code }),
   );
 }
 
