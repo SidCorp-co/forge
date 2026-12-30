@@ -16,8 +16,27 @@ use runner_platform::subagent_host::{read_at, HostRead};
 use super::OwnerArgs;
 
 pub(super) fn answer(o: &OwnerArgs) -> anyhow::Result<String> {
+    let cfg = runner_platform::config::Config::load()?;
+    let bindings: Vec<Bound> = cfg
+        .bindings
+        .iter()
+        .filter_map(|(slug, b)| {
+            Some(Bound {
+                slug: slug.clone(),
+                id: b.project_id.clone()?,
+                repo: b.repo_path.clone(),
+            })
+        })
+        .collect();
+    let project = project_asked(
+        o.project.as_deref(),
+        std::env::var("FORGE_PROJECT_ID").ok().as_deref(),
+        std::env::current_dir().ok().as_deref(),
+        &bindings,
+    )
+    .map_err(|why| anyhow::anyhow!("{why}"))?;
     let led = Ledger::open_read_only(&Ledger::default_path()?)?;
-    let builder = led.scope_builder(o.project.as_deref(), &o.scope)?;
+    let builder = led.scope_builder(Some(&project), &o.scope)?;
     let (idle_ms, used) = match &builder {
         Some(b) => (idle_ms(b), context_used(b)),
         None => (None, None),
@@ -35,6 +54,63 @@ pub(super) fn answer(o: &OwnerArgs) -> anyhow::Result<String> {
         used,
         o.window,
     ))
+}
+
+/// A project this box binds: its short name, its id and its checkout.
+pub(super) struct Bound {
+    pub slug: String,
+    pub id: String,
+    pub repo: std::path::PathBuf,
+}
+
+/// The project a scope is asked about (ISS-2284 c85): the one named, by short name or id, else the
+/// one the asking pane serves (`FORGE_PROJECT_ID`) or whose checkout it stands in. One this box
+/// does not bind is refused by name; where none can be told the answer asks for it, naming no
+/// builder, since another project's builder is never the asker's.
+pub(super) fn project_asked(
+    named: Option<&str>,
+    pane: Option<&str>,
+    cwd: Option<&Path>,
+    bindings: &[Bound],
+) -> Result<String, String> {
+    let known = || {
+        let list: Vec<String> = bindings
+            .iter()
+            .map(|b| format!("{} ({})", b.slug, b.id))
+            .collect();
+        if list.is_empty() {
+            "none".to_string()
+        } else {
+            list.join(", ")
+        }
+    };
+    if let Some(named) = named.map(str::trim).filter(|n| !n.is_empty()) {
+        return bindings
+            .iter()
+            .find(|b| b.slug == named || b.id.eq_ignore_ascii_case(named))
+            .map(|b| b.id.clone())
+            .ok_or_else(|| {
+                format!(
+                    "project {named} is not one this box binds, so who owns a scope there cannot be said here: it binds {}. Name one of them by short name or id",
+                    known()
+                )
+            });
+    }
+    if let Some(id) = pane.map(str::trim).filter(|p| !p.is_empty()) {
+        return Ok(id.to_string());
+    }
+    let here = cwd.and_then(|c| {
+        bindings
+            .iter()
+            .filter(|b| c.starts_with(&b.repo))
+            .max_by_key(|b| b.repo.as_os_str().len())
+    });
+    here.map(|b| b.id.clone()).ok_or_else(|| {
+        format!(
+            "which project this is asked for cannot be told: this pane names no FORGE_PROJECT_ID and stands in no checkout this box binds ({}). Ask again with --project <short name or id>",
+            known()
+        )
+    })
 }
 
 fn gone(b: &ScopeBuilder, boot: Option<&str>, root: Option<&Path>) -> Option<&'static str> {
@@ -173,6 +249,90 @@ mod tests {
     }
 
     const MIN: i64 = 60_000;
+
+    fn two_projects() -> Vec<Bound> {
+        vec![
+            Bound {
+                slug: "forge".into(),
+                id: "d1bb4907-74d9-4228-85ff-76121523af7d".into(),
+                repo: "/w/forge".into(),
+            },
+            Bound {
+                slug: "epod".into(),
+                id: "6f1d0c3a-1b2c-4d5e-8f90-a1b2c3d4e5f6".into(),
+                repo: "/w/epod".into(),
+            },
+        ]
+    }
+
+    #[test]
+    fn the_project_is_the_asking_checkout_s_and_a_short_name_reads_as_its_id() {
+        let b = two_projects();
+        let forge = "d1bb4907-74d9-4228-85ff-76121523af7d";
+        let epod = "6f1d0c3a-1b2c-4d5e-8f90-a1b2c3d4e5f6";
+        assert_eq!(
+            project_asked(Some("forge"), None, None, &b).as_deref(),
+            Ok(forge)
+        );
+        assert_eq!(
+            project_asked(Some(forge), None, None, &b).as_deref(),
+            Ok(forge)
+        );
+        let tree = Path::new("/w/epod/.claude/worktrees/b1");
+        assert_eq!(
+            project_asked(None, None, Some(tree), &b).as_deref(),
+            Ok(epod)
+        );
+        assert_eq!(
+            project_asked(None, Some(forge), Some(tree), &b).as_deref(),
+            Ok(forge)
+        );
+        let unknown = project_asked(Some("sidpeak"), None, None, &b).unwrap_err();
+        assert!(
+            unknown.contains("sidpeak is not one this box binds") && unknown.contains("forge ("),
+            "{unknown}"
+        );
+        let untold = project_asked(None, None, Some(Path::new("/tmp")), &b).unwrap_err();
+        assert!(
+            untold.contains("--project <short name or id>") && !untold.contains("builder"),
+            "{untold}"
+        );
+    }
+
+    #[test]
+    fn a_builder_bound_in_one_project_is_never_the_answer_in_another() {
+        let dir = std::env::temp_dir().join(format!("forge-owner-two-{}", uuid::Uuid::new_v4()));
+        let mut led = Ledger::open(&dir.join("ledger.sqlite")).unwrap();
+        led.create_run_for(
+            NewRun {
+                run_id: "r1".into(),
+                project_id: "first".into(),
+                master_session_id: "m".into(),
+                worktree_path: "/w/r1".into(),
+                boot_id: "b".into(),
+                issue_keys: vec!["ISS-1".into()],
+                role: None,
+                requirements: Vec::new(),
+                name: None,
+                worktree_origin: TreeOrigin::Created,
+                worktree_base: None,
+                tree_project: None,
+            },
+            Some("product-debt"),
+            Some("agent-1"),
+        )
+        .unwrap();
+        assert!(led
+            .scope_builder(Some("second"), "product-debt")
+            .unwrap()
+            .is_none());
+        assert!(led
+            .scope_builder(Some("first"), "product-debt")
+            .unwrap()
+            .is_some());
+        drop(led);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn no_builder_says_to_dispatch_for_the_whole_scope() {

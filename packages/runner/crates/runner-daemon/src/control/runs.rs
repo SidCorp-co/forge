@@ -743,7 +743,7 @@ async fn close_with<C: crate::run_record::SessionCloser>(
         Ok(ended) => ended,
         Err(refused) => return refused,
     };
-    let mut at_core = close_at_core_now(ctl, closer, &run, standing.as_deref()).await;
+    let (mut at_core, open) = close_at_core_now(ctl, closer, &run, standing.as_deref()).await;
     if let Some(by) = ended_before {
         at_core = format!(
             "it was already ended by {by}: \u{ab}{}\u{bb}, and that ending is unchanged; {at_core}",
@@ -756,7 +756,7 @@ async fn close_with<C: crate::run_record::SessionCloser>(
         agent_session_id: Some(session_id.to_string()),
         issue_key: None,
         reason: Some(at_core),
-        deny: false,
+        deny: open,
     }
 }
 
@@ -958,30 +958,33 @@ fn another_master(ctl: &Arc<Control>, run_id: &str, run: &runner_core::ledger::R
 }
 
 /// Close an ended run's core session now, the ledger unlocked while core answers, and say what
-/// came of it in a line the pane prints under `closed`.
+/// came of it in a line the pane prints under `closed`, with whether the session is still open.
 async fn close_at_core_now<C: crate::run_record::SessionCloser>(
     ctl: &Arc<Control>,
     closer: Option<&C>,
     run: &runner_core::ledger::Run,
     standing: Option<&str>,
-) -> String {
+) -> (String, bool) {
     use crate::run_record::CloseAtCore;
     let Some(session) = run.session_id.as_deref() else {
-        return "it never opened a session at core, so no core session holds its issues".into();
+        return (
+            "it never opened a session at core, so no core session holds its issues".into(),
+            false,
+        );
     };
     let Some(closer) = closer else {
-        return format!(
+        return (format!(
             "its core session {session} is still open: this daemon has no core client, so the sweep sends its close"
-        );
+        ), true);
     };
     let sent = crate::run_record::send_close(closer, run, standing).await;
     let mut held = ctl.ledger.lock().expect("ledger poisoned");
     let Some(led) = held.as_mut() else {
-        return format!(
+        return (format!(
             "its core session {session} is still open: the ledger closed under this close, so the sweep sends it again"
-        );
+        ), true);
     };
-    match crate::run_record::record_close(led, &run.run_id, sent) {
+    let said = match crate::run_record::record_close(led, &run.run_id, sent) {
         CloseAtCore::Closed => {
             format!("its core session {session} is closed, and the issue leases it held with it")
         }
@@ -996,7 +999,9 @@ async fn close_at_core_now<C: crate::run_record::SessionCloser>(
         CloseAtCore::NoSession => {
             "it never opened a session at core, so no core session holds its issues".into()
         }
-    }
+    };
+    let open = said.contains(" is still open");
+    (said, open)
 }
 
 #[cfg(test)]
@@ -1787,6 +1792,10 @@ mod tree_tests {
             reply.ok,
             "the box's ending is recorded whatever core said: {reply:?}"
         );
+        assert!(
+            reply.deny,
+            "a close core did not take answers as done: {reply:?}"
+        );
         let said = reply.reason.unwrap_or_default();
         assert!(said.contains("session-1 is still open"), "{said}");
         assert!(said.contains("503"), "{said}");
@@ -1813,16 +1822,22 @@ mod tree_tests {
     /// and the pane is told the session is still open and owed to the sweep.
     #[tokio::test]
     async fn a_close_over_the_wire_meeting_a_503_is_owed_not_closed() {
+        over_the_wire_owed(502, |_| (502, "bad gateway")).await;
+        over_the_wire_owed(503, |_| (503, "no available server")).await;
+    }
+
+    async fn over_the_wire_owed(status: u16, answer: fn(&str) -> (u16, &'static str)) {
         let dir = scratch();
         let (_repo, tree) = repo_with_tree(&dir);
-        let (client, seen) = crate::test_core::fake_core(|_| (503, "no available server")).await;
+        let (client, seen) = crate::test_core::fake_core(answer).await;
         let ctl = ctl_with(&dir, Some(client));
         let run_id = opened_run(&ctl, &tree).await;
         let reply = run_close(&ctl, &run_id, Some("done"), MASTER).await;
         assert!(reply.ok, "{reply:?}");
+        assert!(reply.deny, "{status}: the close answers as done: {reply:?}");
         let said = reply.reason.unwrap_or_default();
         assert!(said.contains("session-1 is still open"), "{said}");
-        assert!(said.contains("503"), "{said}");
+        assert!(said.contains(&status.to_string()), "{said}");
         assert!(
             seen.lock()
                 .unwrap()
@@ -1848,6 +1863,7 @@ mod tree_tests {
         };
         let reply = run_close_with(&ctl, &run_id, Some("done"), MASTER, Some(&core)).await;
         assert!(reply.ok, "{reply:?}");
+        assert!(!reply.deny, "a close core took is no failure: {reply:?}");
         assert_eq!(core.sent.load(std::sync::atomic::Ordering::SeqCst), 1);
         let said = reply.reason.unwrap_or_default();
         assert!(said.contains("already ended by box"), "{said}");

@@ -112,7 +112,8 @@ pub struct OwnerArgs {
     /// The scope to ask about: a module, code area or standard.
     #[arg(long)]
     pub scope: String,
-    /// The project's id, where this box's ledger holds runs of more than one.
+    /// The project, by short name or id; absent, the project this pane serves or whose checkout it
+    /// stands in. One this box does not bind is refused.
     #[arg(long)]
     pub project: Option<String>,
     /// The builder's context window in tokens, where it is not the default 200000 (a 1M model).
@@ -390,6 +391,13 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
             // `closed` is this box's record, and the session's own line says whether core's is.
             if let Some(at_core) = reply.reason.as_deref() {
                 println!("at core: {at_core}");
+            }
+            // ended here, still open at core: the close is not done, so it does not read as done
+            if reply.deny {
+                eprintln!(
+                    "run close: run {run_id} is ended on this box, but core has not taken its close; the sweep sends it again"
+                );
+                std::process::exit(1);
             }
         }
         Command::Release(_) | Command::Brief(_) | Command::Owner(_) => {
