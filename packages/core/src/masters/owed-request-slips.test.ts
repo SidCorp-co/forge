@@ -78,6 +78,7 @@ describe('a breach whose message left the owed list is no work for the pass (ISS
     expect(slipsStillOwed(slips, [heard('owed'), heard('d', true)]).map((s) => s.id)).toEqual([
       'owed',
     ]);
-    expect(slipsStillOwed(slips, [{ ...heard('a'), heard: undefined, promise: true }])).toEqual([]);
+    const { heard: _, ...promise } = heard('a');
+    expect(slipsStillOwed(slips, [{ ...promise, promise: true }])).toEqual([]);
   });
 });

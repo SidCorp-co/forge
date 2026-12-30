@@ -215,7 +215,12 @@ describe('the tree and the attachments in the pushed text (ISS-2041, ISS-2081)',
     const line = roomAsksLine(
       pushed({}).map((o) => ({
         ...o,
-        heard: { ...o.heard, pushed: { posts: [], linked: [], decisions: [], readAt: at } },
+        heard: {
+          author: 'bob',
+          messageId: 'x',
+          edit: false,
+          pushed: { posts: [], linked: [], decisions: [], readAt: at },
+        },
       })),
     );
     expect(line).toContain(`Context handed with thread t1 of room r1, as read at ${at}:`);
