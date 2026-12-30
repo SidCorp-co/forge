@@ -12,6 +12,7 @@
 //! pool and reach this box through `pool_jobs`, which opens a pane per job and
 //! supervises it here (ISS-1080).
 mod actors;
+pub mod adopted;
 mod ancestry_read;
 mod box_frames;
 mod build_push;
@@ -620,6 +621,12 @@ fn spawn_panes_and_master(
     ));
     #[cfg(unix)]
     actors::control(client, activity, masters, &drain, cancel_rx.clone())?;
+    // the sessions this box watches and never started (ISS-2384)
+    tokio::spawn(adopted::run(
+        (**client).clone(),
+        activity.clone(),
+        cancel_rx.clone(),
+    ));
     let pool = pool_jobs::PoolPanes {
         panes: Arc::new(pool_jobs::TmuxPanes),
         records: job_records.clone(),

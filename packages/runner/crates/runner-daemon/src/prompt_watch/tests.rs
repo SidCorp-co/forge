@@ -369,3 +369,38 @@ async fn a_pane_not_yet_at_the_parked_bound_or_waiting_on_something_else_is_not_
         core.raised.borrow()
     );
 }
+
+/// ISS-2384 criterion 2: an operator's interactive session the box adopted waits on a dialog in
+/// the roster like a master would, and the watcher that keys masters' dialogs presses nothing on
+/// it, ever: an adopted pane is its operator's to answer.
+#[tokio::test]
+async fn an_adopted_interactive_session_waiting_on_a_dialog_is_never_keyed() {
+    let adopted: BgSession = serde_json::from_value(serde_json::json!({
+        "id": "r0t0", "sessionId": "r0t0-full", "kind": "interactive", "name": "roto",
+        "pid": 7, "status": "waiting", "waitingFor": "permission prompt",
+        "cwd": "/home/dev/forge/projects/forge-core",
+    }))
+    .unwrap();
+    let mut screens = Drawn {
+        before: HashMap::from([("r0t0".to_string(), RM.to_string())]),
+        after: "❯ ".into(),
+        ..Drawn::default()
+    };
+    let told = Told::default();
+    let mut watch = PromptWatch::default();
+    for _ in 0..3 {
+        watch
+            .over(
+                std::slice::from_ref(&adopted),
+                &on(None),
+                &mut screens,
+                &told,
+            )
+            .await;
+    }
+    assert!(
+        screens.pressed.is_empty(),
+        "the prompt watcher keyed an adopted session: {:?}",
+        screens.pressed
+    );
+}

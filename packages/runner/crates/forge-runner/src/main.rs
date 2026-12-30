@@ -55,7 +55,7 @@ enum Command {
     /// check it by hand (no password printed); `get` prints the secret to git.
     #[command(name = "git-credential")]
     GitCredential(cmd::git_credential::Args),
-    /// Report a Claude Code hook event from inside a pane this daemon spawned.
+    /// Report a Claude Code hook event from inside a pane this daemon spawned, or one it adopted.
     Hook(cmd::hook::Args),
     /// Answer a pane's `PreToolUse`: has the work it is handing out been declared?
     Gate(cmd::gate::Args),
@@ -69,6 +69,8 @@ enum Command {
     Runners(cmd::runners::Args),
     /// Look at, talk to, stand down and end this box's resident masters.
     Master(cmd::master::Args),
+    /// Watch a Claude Code session this box did not start (adopt, release, list).
+    Session(cmd::session::Args),
     /// Open a channel's room agent live.
     Chat(cmd::chat::Args),
     /// The Claude Code version this box runs: install one, and adopt it only on a passing canary.
@@ -143,6 +145,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Run(a) => cmd::run::run(ctx, a).await,
         Command::Runners(a) => cmd::runners::run(ctx, a).await,
         Command::Master(a) => cmd::master::run(ctx, a).await,
+        Command::Session(a) => cmd::session::run(ctx, a).await,
         Command::Chat(a) => cmd::chat::run(a).await,
         Command::Claude(a) => cmd::claude::run(a).await,
         Command::Question(a) => cmd::question::run(ctx, a).await,

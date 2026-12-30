@@ -220,7 +220,7 @@ fn record(
     dialog_answer::record_line(dir, now_ms(), project, &asked, line, Via::Watcher);
 }
 
-fn account_dialog(text: &str) -> bool {
+pub(crate) fn account_dialog(text: &str) -> bool {
     let t = text.to_lowercase();
     [
         "session belongs to another",

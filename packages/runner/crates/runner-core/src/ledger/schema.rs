@@ -96,6 +96,19 @@ CREATE TABLE IF NOT EXISTS master_passes (
   opened_by        TEXT NOT NULL,
   prompts_at_nudge INTEGER
 );
+CREATE TABLE IF NOT EXISTS adopted_sessions (
+  name             TEXT PRIMARY KEY,
+  socket           TEXT NOT NULL,
+  target           TEXT NOT NULL,
+  socket_path      TEXT NOT NULL,
+  pane_id          TEXT NOT NULL,
+  pane_pid         INTEGER,
+  session          TEXT NOT NULL,
+  folder           TEXT NOT NULL,
+  role             TEXT NOT NULL,
+  adopted_at       INTEGER NOT NULL,
+  released_at      INTEGER
+);
 CREATE TABLE IF NOT EXISTS master_authority (
   project_id      TEXT PRIMARY KEY,
   slug            TEXT NOT NULL,

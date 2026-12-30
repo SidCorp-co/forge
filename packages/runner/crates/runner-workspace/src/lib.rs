@@ -17,6 +17,7 @@
 //!   rather than inherited
 //! - `salvage`    — whether a released run's checkout holds work nothing else carries
 //! - `trust`      — pre-accept Claude Code's workspace-trust dialog for a checkout
+pub mod adopted_pane;
 pub mod bg_session;
 pub mod checkout_key;
 pub mod close_loop;

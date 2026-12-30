@@ -14,6 +14,7 @@
 //! - `master_verdict` — POST `/me/master-session/verdict`: core's verdict on a project's master,
 //!   and the work core read the project owes it
 //! - `run_verdict` — POST `/me/run-sessions/verdict`: core's verdict on a run the ledger holds open
+pub mod adopted;
 pub mod agent_sessions;
 pub mod api;
 pub mod checkout_ancestry;

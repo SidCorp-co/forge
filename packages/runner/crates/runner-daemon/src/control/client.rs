@@ -184,6 +184,65 @@ pub async fn request_agent_event(
     ask(path, agent_event_frame(token, event, names)).await
 }
 
+/// Tell a running daemon what an adopted session's hooks just reported (ISS-2384): a session the
+/// daemon did not start holds no capability, so it names the tmux pane it runs in instead, and the
+/// daemon records it only where an adoption watches that pane.
+#[cfg(unix)]
+pub async fn request_adopted_event(
+    path: &std::path::Path,
+    pane: &AdoptedPane,
+    event: &str,
+    names: &HookNames,
+) -> std::io::Result<ClaimReply> {
+    ask(path, adopted_event_frame(pane, event, names)).await
+}
+
+#[cfg(not(unix))]
+pub async fn request_adopted_event(
+    _path: &std::path::Path,
+    _pane: &AdoptedPane,
+    _event: &str,
+    _names: &HookNames,
+) -> std::io::Result<ClaimReply> {
+    Err(no_socket())
+}
+
+/// The tmux pane a hook runs in, read off its own environment: `$TMUX` names the server's socket
+/// path first, `$TMUX_PANE` the pane.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdoptedPane {
+    pub socket_path: String,
+    pub pane_id: String,
+}
+
+impl AdoptedPane {
+    /// The pane `tmux` and `tmux_pane` (the two variables' values) name, or `None` outside tmux.
+    pub fn of_env(tmux: Option<&str>, tmux_pane: Option<&str>) -> Option<Self> {
+        let socket_path = tmux?.split(',').next()?.trim();
+        let pane_id = tmux_pane?.trim();
+        if socket_path.is_empty() || !pane_id.starts_with('%') {
+            return None;
+        }
+        Some(Self {
+            socket_path: socket_path.to_string(),
+            pane_id: pane_id.to_string(),
+        })
+    }
+}
+
+/// The frame an adopted session's hook puts on the socket for one event.
+pub fn adopted_event_frame(
+    pane: &AdoptedPane,
+    event: &str,
+    names: &HookNames,
+) -> serde_json::Value {
+    serde_json::json!({
+        "op": "adopted_event", "socketPath": pane.socket_path, "paneId": pane.pane_id,
+        "event": event, "agentId": names.agent_id, "conversationId": names.conversation_id,
+        "agentType": names.agent_type, "transcriptPath": names.transcript_path
+    })
+}
+
 /// The frame the pane's hook puts on the socket for one event, built where a
 /// test can decode it into `Request` without a socket.
 pub fn agent_event_frame(token: &str, event: &str, names: &HookNames) -> serde_json::Value {

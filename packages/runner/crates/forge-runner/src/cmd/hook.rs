@@ -30,6 +30,11 @@
 //! `UserPromptSubmit` also carries what the session's own account was answered on feedback it
 //! filed to Forge, which none of its sessions has been told (`answers`, REQ-47 BC-11).
 //!
+//! A session this box did not start holds no capability. Where an operator adopted it
+//! (`forge-runner session adopt`, ISS-2384), its events still reach the daemon: the hook names the
+//! tmux pane it runs in (`$TMUX`, `$TMUX_PANE`), and the daemon records them only for a pane an
+//! adoption watches, refusing any other by name.
+//!
 //! Everything here is subordinate to one rule: a hook must never be able to
 //! break the agent that runs it. So there is no failure path — no socket, no
 //! token, an unknown event, a daemon that refuses: every one of them exits 0
@@ -231,9 +236,6 @@ pub async fn run(ctx: Ctx, args: Args) {
     if !report {
         return;
     }
-    let Some(token) = token else {
-        return;
-    };
     let Ok(cfg_path) = Config::path() else {
         return;
     };
@@ -241,7 +243,29 @@ pub async fn run(ctx: Ctx, args: Args) {
     if !sock.exists() {
         return;
     }
+    let Some(token) = token else {
+        report_adopted(&sock, &args.event, &names).await;
+        return;
+    };
     let _ = control::request_agent_event(&sock, &token, &args.event, &names).await;
+}
+
+/// A session this box did not start holds no capability: it names the tmux pane it runs in, and
+/// the daemon records the event where an adoption watches that pane (ISS-2384). A refusal is said
+/// on stderr, which the session keeps out of its turn; the hook still exits 0.
+async fn report_adopted(sock: &std::path::Path, event: &str, names: &control::HookNames) {
+    let tmux = std::env::var("TMUX").ok();
+    let tmux_pane = std::env::var("TMUX_PANE").ok();
+    let Some(pane) = control::AdoptedPane::of_env(tmux.as_deref(), tmux_pane.as_deref()) else {
+        return;
+    };
+    match control::request_adopted_event(sock, &pane, event, names).await {
+        Ok(reply) if !reply.ok => eprintln!(
+            "forge-runner hook: {}",
+            reply.reason.as_deref().unwrap_or("the event was refused")
+        ),
+        _ => {}
+    }
 }
 
 #[cfg(test)]

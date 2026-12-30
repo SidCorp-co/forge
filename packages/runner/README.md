@@ -42,12 +42,13 @@ Size: functions stay under 100 lines (`clippy.toml`), files under 800 (`scripts/
 | `config` | Inspect or edit local config |
 | `doctor` | Diagnose the environment (claude CLI, git, cred store, core reachability) |
 | `git-credential` | git credential helper: hand git an hour-long credential for one repository — a GitHub App token, or a ticket for Forge's git relay where the host (GitLab) is reached only through Forge |
-| `hook` | Report a Claude Code hook event from inside a pane this daemon spawned |
+| `hook` | Report a Claude Code hook event from inside a pane this daemon spawned, or a tmux pane an operator adopted |
 | `gate` | Answer a pane's `PreToolUse`: has the work it is handing out been declared? |
 | `service` | Install/uninstall the OS service (systemd/launchd) |
 | `run` | Declare what a master is about to hand a subagent, and close it after |
 | `runners` | List runners registered for this device |
 | `master` | Look at, talk to, stand down and end this box's resident masters |
+| `session` | `adopt` an operator's own Claude Code session in a tmux pane, watch-only, so its health reaches Forge; `release` ends the watch; `list` |
 | `question` | Ask a person on this box's pairing, and read the answer back |
 | `release` | `release range`: report what a release's commit range ships, read from the checkout that cut it, before `finish` |
 | `sync` | Pull the latest skills for bound projects now (one-shot) |

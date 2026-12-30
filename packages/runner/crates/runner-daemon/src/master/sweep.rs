@@ -356,23 +356,42 @@ async fn settle_runs(
     .await;
 }
 
-/// What a master's pane is stopped on that only a person answers, from the
-/// pane's own drawing first and its hooks second, or `None`.
+/// What a look at a session's own screen (a master's roster entry, an adopted pane) said about a
+/// dialog on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PaneSaid {
+    /// A dialog only a person answers stands on it, in these words.
+    Dialog(String),
+    /// It was read, and no dialog stands.
+    Clear,
+    /// It could not be read this look.
+    Unread,
+}
+
+/// What a session is stopped on that only a person answers, from the pane's own drawing first and
+/// its hooks second, or `None`.
+///
+/// The hooks are a witness only where the pane could not be read. A `PermissionRequest` hook is
+/// the last word the hooks say about a prompt until the next turn boundary, so a prompt answered,
+/// denied by the relay or timed out leaves the hooks reading `awaiting_permission` long after the
+/// screen moved on; read over a screen that shows no dialog, that was the alarm of FB-1825, raised
+/// minutes after the dialog was gone. A pane read clear is clear (ISS-2384 criterion 4).
 pub(crate) fn dialog_of(
-    on_pane: Option<String>,
+    on_pane: PaneSaid,
     reported: Option<&agent_activity::Activity>,
 ) -> Option<(String, &'static str)> {
-    if let Some(text) = on_pane {
-        return Some((text, "pane"));
+    match on_pane {
+        PaneSaid::Dialog(text) => Some((text, "pane")),
+        PaneSaid::Clear => None,
+        PaneSaid::Unread => reported
+            .filter(|a| a.doing() == agent_activity::Doing::AwaitingPermission)
+            .map(|_| {
+                (
+                    "a permission prompt its hooks reported".to_string(),
+                    "hooks",
+                )
+            }),
     }
-    reported
-        .filter(|a| a.doing() == agent_activity::Doing::AwaitingPermission)
-        .map(|_| {
-            (
-                "a permission prompt its hooks reported".to_string(),
-                "hooks",
-            )
-        })
 }
 
 /// What a master's session waits on that only a person answers, as the
@@ -399,11 +418,12 @@ pub(crate) async fn report_pane_dialog(
         return;
     };
     let reported = activity.get(&session_id);
-    let seen = match resident::presence(&name).await {
-        resident::Presence::Alive(s) => Some(s),
-        _ => None,
+    let on_pane = match resident::presence(&name).await {
+        resident::Presence::Alive(s) => {
+            stopped_on(&name, Some(&s)).map_or(PaneSaid::Clear, PaneSaid::Dialog)
+        }
+        _ => PaneSaid::Unread,
     };
-    let on_pane = stopped_on(&name, seen.as_ref());
     let dialog = dialog_of(on_pane, reported.as_ref());
     let text = dialog.as_ref().map(|(t, _)| t.as_str());
     if !masters.claim_dialog_report(project_id, &session_id, text) {
@@ -453,7 +473,10 @@ mod tests {
                 && said.contains("cccc3333"),
             "{said}"
         );
-        assert_eq!(dialog_of(Some(said.clone()), None), Some((said, "pane")));
+        assert_eq!(
+            dialog_of(PaneSaid::Dialog(said.clone()), None),
+            Some((said, "pane"))
+        );
         let long = BgSession {
             waiting_for: Some("x".repeat(5000)),
             ..waiting
@@ -463,6 +486,30 @@ mod tests {
             Some(&long),
         );
         assert!(said.is_some_and(|s| s.chars().count() <= 400));
+    }
+
+    /// FB-1825, ISS-2384 criterion 4: a permission prompt the hooks last reported reads stuck only
+    /// while the session's screen could not be read; a screen read clear of any dialog is clear.
+    #[test]
+    fn a_prompt_the_hooks_last_reported_is_no_dialog_once_the_screen_reads_clear() {
+        let a = agent_activity::Activities::new();
+        let asked = a.record(
+            "s",
+            agent_activity::Report {
+                event: agent_activity::Event::PermissionRequested,
+                at: 1,
+                subject: None,
+                conversation: None,
+                transcript: None,
+            },
+        );
+        assert_eq!(asked.doing(), agent_activity::Doing::AwaitingPermission);
+        assert_eq!(dialog_of(PaneSaid::Clear, Some(&asked)), None);
+        assert_eq!(
+            dialog_of(PaneSaid::Unread, Some(&asked)).map(|(_, src)| src),
+            Some("hooks")
+        );
+        assert_eq!(dialog_of(PaneSaid::Unread, None), None);
     }
 
     #[test]

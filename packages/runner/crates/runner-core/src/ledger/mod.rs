@@ -14,6 +14,8 @@
 //! design exists to answer is *waiting or dead*, and one string cannot say
 //! both.
 
+mod adopted;
+pub use adopted::{AdoptRefusal, Adopted, NewAdoption};
 mod agents;
 mod masters;
 mod release;
