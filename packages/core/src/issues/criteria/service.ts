@@ -129,7 +129,7 @@ export async function replaceCriteriaDryRun(
   issueId: string,
   criteria: readonly CriterionInput[],
   writer: CriteriaWriter | null = null,
-) {
+): Promise<Awaited<ReturnType<typeof acrossPut>> | null> {
   let answered: Awaited<ReturnType<typeof acrossPut>> | null = null;
   try {
     await db.transaction(async (tx) => {
@@ -140,7 +140,7 @@ export async function replaceCriteriaDryRun(
       throw DRY_RUN_ROLLBACK;
     });
   } catch (err) {
-    if (err === DRY_RUN_ROLLBACK) return answered;
+    if (err === DRY_RUN_ROLLBACK) return answered as Awaited<ReturnType<typeof acrossPut>> | null;
     throw err;
   }
   return null;
