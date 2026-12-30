@@ -1,1 +1,1 @@
-**The unanswered-message alarm no longer fires for talk meant for someone else.** A message @-naming another person, or the talk of a thread opened to them, raises no alarm to the technical channel.
+**The unanswered-message alarm skips talk meant for someone else, and is the one notice per waiting message.** A message @-naming another person raises no alarm, and a failed turn's notice is not sent again where the alarm told it.
