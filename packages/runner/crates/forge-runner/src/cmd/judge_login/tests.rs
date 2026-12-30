@@ -528,16 +528,6 @@ fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value, &'static 
             "add `loginRoute` without retyping the value: PATCH /api/projects/<id>/variables/secrets/dev/qa {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
         ),
         (
-            "no sign-in route, outside the test scope: who may add it",
-            answer(api, &with(json!({ "loginRoute": null }))),
-            "Who makes it: a project admin (project.admin) alone, since the scope is not `test`",
-        ),
-        (
-            "no sign-in route on a test-scope secret: the master may add it",
-            in_test_scope(answer(api, &with(json!({ "loginRoute": null })))),
-            "secrets/test/sim-employee {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}; a sign-in that is no `{<account field>, password}` POST also sets `loginBody` and `tokenPath`, a GraphQL one as PATCH /api/projects/<id>/variables/secrets/test/sim-employee {\"set\":{\"loginRoute\":\"https://<host>/graphql\",\"loginBody\":{\"query\":\"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }\",\"variables\":{\"email\":\"$account\",\"password\":\"$password\"}},\"tokenPath\":\"/data/login/access_token\"}}. Who makes it: the project's master or a project admin (project.admin); a run asks its master.",
-        ),
-        (
             "a route under a key no real secret uses",
             answer(
                 api,
@@ -587,6 +577,32 @@ fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value, &'static 
             "core answered no deployment",
         ),
     ]
+}
+
+#[tokio::test]
+async fn a_missing_route_names_the_secret_and_who_may_add_it_by_its_scope() {
+    let (api, _) = stub(Answers::TokenAndCookies).await;
+    let root = Scratch::new("who-adds-route");
+    let routeless = secret(json!({ "email": EMAIL, "password": PASSWORD }));
+    let cases: Vec<(&str, Value, &str)> = vec![
+        (
+            "no sign-in route, outside the test scope: who may add it",
+            answer(&api, &routeless),
+            "Who makes it: a project admin (project.admin) alone, since the scope is not `test`",
+        ),
+        (
+            "no sign-in route on a test-scope secret: the master may add it",
+            in_test_scope(answer(&api, &routeless)),
+            "secrets/test/sim-employee {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}; a sign-in that is no `{<account field>, password}` POST also sets `loginBody` and `tokenPath`, a GraphQL one as PATCH /api/projects/<id>/variables/secrets/test/sim-employee {\"set\":{\"loginRoute\":\"https://<host>/graphql\",\"loginBody\":{\"query\":\"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }\",\"variables\":{\"email\":\"$account\",\"password\":\"$password\"}},\"tokenPath\":\"/data/login/access_token\"}}. Who makes it: the project's master or a project admin (project.admin); a run asks its master.",
+        ),
+    ];
+    for (i, (case, answered, says)) in cases.into_iter().enumerate() {
+        let dir = root.0.join(format!("case-{i}"));
+        let err = login_into(&answered, &dir, "dev", "member")
+            .await
+            .unwrap_err();
+        assert!(err.contains(says), "{case}: {err}");
+    }
 }
 
 #[tokio::test]
