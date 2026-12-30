@@ -175,7 +175,11 @@ export function heldDraft<T extends { waitingOn: WaitingOn }>(
   const rule =
     joined.length > 0
       ? say('releases.rule.joinedSinceHold', { issues: joined.join(', '), why: held.why })
-      : say('releases.rule.heldByDecision', { rule: w.says.rule, until: held.until, why: held.why });
+      : say('releases.rule.heldByDecision', {
+          rule: w.says.rule,
+          until: held.until,
+          why: held.why,
+        });
   return { ...base, waitingOn: { ...w, rule: sayEn(rule), says: { ...w.says, rule } } };
 }
 
@@ -297,7 +301,9 @@ export async function decideReleaseStanding(args: {
     if (ahead) return ahead;
   }
   if (!run || !release) {
-    const next = releases.some((r) => r.state === 'draft') ? null : await nextDraftVersion(projectId);
+    const next = releases.some((r) => r.state === 'draft')
+      ? null
+      : await nextDraftVersion(projectId);
     throw refuseRelease(
       'RELEASE_STANDING_UNKNOWN',
       `No release of this project wears ${version}: name the version the release page shows${next ? `, or ${next} to hold the next cut before anything waits for it` : ''}.`,
