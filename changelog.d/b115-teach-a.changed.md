@@ -1,0 +1,1 @@
+**The assistant's prompt texts are taught from knowledge.** Each chat door, the room question briefs, the open-gate block and the session title prompt are read as platform teaching, so an edit there changes them with no release.

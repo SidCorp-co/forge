@@ -1,3 +1,4 @@
+import { taughtText } from '../knowledge/index.js';
 import { composeLayers } from './prompt/layer.js';
 import {
   BA_DOOR_LAYERS,
@@ -40,15 +41,19 @@ export async function webConversationPersona(
   askedBy: string | null,
   projectId?: string,
 ): Promise<string> {
-  return composeLayers(WEB_DOOR_LAYERS, {
-    ...(await openingValues({
-      projectName,
-      venue: 'answering a person in the Forge web app',
-      projectSlug,
-      projectId,
-    })),
-    askedBy,
-  });
+  return composeLayers(
+    WEB_DOOR_LAYERS,
+    {
+      ...(await openingValues({
+        projectName,
+        venue: 'answering a person in the Forge web app',
+        projectSlug,
+        projectId,
+      })),
+      askedBy,
+    },
+    projectId,
+  );
 }
 
 /**
@@ -58,17 +63,21 @@ export async function webAgentConversationPersona(
   project: { id: string; name: string; slug: string },
   askedBy: string | null,
 ): Promise<string> {
-  return composeLayers(WEB_AGENT_DOOR_LAYERS, {
-    ...(await openingValues({
-      projectName: project.name,
-      venue:
-        "answering a person in the Forge web app, from a session on this project's own checkout",
-      projectSlug: project.slug,
+  return composeLayers(
+    WEB_AGENT_DOOR_LAYERS,
+    {
+      ...(await openingValues({
+        projectName: project.name,
+        venue:
+          "answering a person in the Forge web app, from a session on this project's own checkout",
+        projectSlug: project.slug,
+        projectId: project.id,
+      })),
       projectId: project.id,
-    })),
-    projectId: project.id,
-    askedBy,
-  });
+      askedBy,
+    },
+    project.id,
+  );
 }
 
 /** The BA door's voice: the assistant in a room opened about one requirement (ISS-58). */
@@ -76,30 +85,40 @@ export function baDoorPersona(
   projectName: string,
   requirementKey: string,
   askedBy: string | null,
-): string {
-  return composeLayers(BA_DOOR_LAYERS, {
-    projectName,
-    venue: `answering in the Forge web app about requirement ${requirementKey}`,
-    requirementKey,
-    askedBy: askedBy ?? 'the person asking',
-  });
+  projectId?: string,
+): Promise<string> {
+  return composeLayers(
+    BA_DOOR_LAYERS,
+    {
+      projectName,
+      venue: `answering in the Forge web app about requirement ${requirementKey}`,
+      requirementKey,
+      askedBy: askedBy ?? 'the person asking',
+    },
+    projectId,
+  );
 }
 /** The BA door in a first-requirements case room (workflow project-onboarding `req-case`). */
-export function baFirstRequirementsPersona(projectName: string, askedBy: string | null): string {
-  return composeLayers(BA_FIRST_DOOR_LAYERS, {
-    projectName,
-    venue: 'answering in the Forge web app about its first requirements',
-    askedBy: askedBy ?? 'the person asking',
-  });
+export function baFirstRequirementsPersona(
+  projectName: string,
+  askedBy: string | null,
+  projectId?: string,
+): Promise<string> {
+  return composeLayers(
+    BA_FIRST_DOOR_LAYERS,
+    {
+      projectName,
+      venue: 'answering in the Forge web app about its first requirements',
+      askedBy: askedBy ?? 'the person asking',
+    },
+    projectId,
+  );
 }
-/**
- * The assistant's voice in a Rocket.Chat room.
- */
-/**
- * What a room turn is told when its window was cut before the room went quiet (ISS-1086).
- */
-export const MID_CONVERSATION_INSTRUCTION =
-  'the messages you were given were cut off before the room went quiet, so the discussion may still be moving and later messages may already exist that you cannot see. Answer only the questions actually asked in the messages you were given. Do not present the discussion as concluded and do not claim the room agreed on anything. Prefer one short, targeted contribution over a summary of the room. If what you can see is too incomplete to add anything useful, decline the turn.';
+/** What a room turn is told when its window was cut before the room went quiet (ISS-1086), as taught. */
+export const midConversationInstruction = async (projectId?: string): Promise<string> =>
+  (await taughtText('assistant-mid-conversation', projectId)).body;
+
+/** The assistant's voice in a Rocket.Chat room. */
 
 export async function rocketChatDoorPersona(
   door: DoorOpening,
@@ -110,18 +129,29 @@ export async function rocketChatDoorPersona(
     midConversation?: string | null | undefined;
   },
 ): Promise<string> {
-  return composeLayers(ROCKETCHAT_DOOR_LAYERS, {
-    ...(await openingValues(door)),
-    botName: room.botName ?? null,
-    authorUsername: room.authorUsername ?? null,
-    midConversation: room.midConversation ?? null,
-  });
+  return composeLayers(
+    ROCKETCHAT_DOOR_LAYERS,
+    {
+      ...(await openingValues(door)),
+      botName: room.botName ?? null,
+      authorUsername: room.authorUsername ?? null,
+      midConversation: room.midConversation ?? null,
+    },
+    door.projectId,
+  );
 }
 
 /**
  * The feedback widget's voice: a site's help assistant talking to its visitor. It is told the
  * binding's title and greeting and nothing of the project, not even its name in Forge.
  */
-export function widgetDoorPersona(site: { title: string; greeting: string | null }): string {
-  return composeLayers(WIDGET_DOOR_LAYERS, { siteTitle: site.title, greeting: site.greeting });
+export function widgetDoorPersona(
+  site: { title: string; greeting: string | null },
+  projectId?: string,
+): Promise<string> {
+  return composeLayers(
+    WIDGET_DOOR_LAYERS,
+    { siteTitle: site.title, greeting: site.greeting },
+    projectId,
+  );
 }

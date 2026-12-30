@@ -1,49 +1,5 @@
 {
   "files": {
-    "packages/core/src/agent-sessions/auto-title.ts": {
-      "literals": 1,
-      "bytes": 298
-    },
-    "packages/core/src/assistant/chat-room/question-voice.ts": {
-      "literals": 2,
-      "bytes": 857
-    },
-    "packages/core/src/assistant/prompt/door-ba-first.ts": {
-      "literals": 1,
-      "bytes": 1592
-    },
-    "packages/core/src/assistant/prompt/door-ba.ts": {
-      "literals": 1,
-      "bytes": 4817
-    },
-    "packages/core/src/assistant/prompt/door-rocketchat.ts": {
-      "literals": 1,
-      "bytes": 505
-    },
-    "packages/core/src/assistant/prompt/door-web-agent.ts": {
-      "literals": 1,
-      "bytes": 3375
-    },
-    "packages/core/src/assistant/prompt/door-web.ts": {
-      "literals": 1,
-      "bytes": 3077
-    },
-    "packages/core/src/assistant/prompt/door-widget.ts": {
-      "literals": 1,
-      "bytes": 1384
-    },
-    "packages/core/src/assistant/prompt/issue-work-line.ts": {
-      "literals": 1,
-      "bytes": 388
-    },
-    "packages/core/src/assistant/prompt/linking.ts": {
-      "literals": 1,
-      "bytes": 554
-    },
-    "packages/core/src/assistant/system-prompt.ts": {
-      "literals": 1,
-      "bytes": 292
-    },
     "packages/core/src/guides/screen-report-rule.ts": {
       "literals": 1,
       "bytes": 822

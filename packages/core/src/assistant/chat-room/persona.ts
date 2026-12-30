@@ -1,13 +1,16 @@
 import type { ConversationWindowCutReason } from '../../db/schema-conversations.js';
-import { MID_CONVERSATION_INSTRUCTION, rocketChatDoorPersona } from '../door-persona.js';
+import { midConversationInstruction, rocketChatDoorPersona } from '../door-persona.js';
 
 /**
  * The room line a cut reason earns: the instruction for a window cut before quiet, nothing for one that settled.
  */
-function midConversationLine(cut: ConversationWindowCutReason | null | undefined): string | null {
-  return cut === 'deadline' || cut === 'overflow' ? MID_CONVERSATION_INSTRUCTION : null;
+async function midConversationLine(
+  cut: ConversationWindowCutReason | null | undefined,
+  projectId: string | undefined,
+): Promise<string | null> {
+  return cut === 'deadline' || cut === 'overflow' ? midConversationInstruction(projectId) : null;
 }
-export function rocketChatPersona(
+export async function rocketChatPersona(
   projectName: string,
   authorUsername?: string,
   opts?: {
@@ -27,6 +30,10 @@ export function rocketChatPersona(
       projectId: opts?.projectId,
       webBaseUrl: opts?.webBaseUrl,
     },
-    { botName: opts?.botName, authorUsername, midConversation: midConversationLine(opts?.cut) },
+    {
+      botName: opts?.botName,
+      authorUsername,
+      midConversation: await midConversationLine(opts?.cut, opts?.projectId),
+    },
   );
 }

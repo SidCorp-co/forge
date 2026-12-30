@@ -70,9 +70,9 @@ export interface WidgetTurnResult {
 }
 
 /** The prompt and the conversation as the model reads them, the visitor's every word framed as data. */
-export function widgetTurnMessages(
-  args: Pick<WidgetTurnArgs, 'site' | 'lines' | 'pageContext' | 'pending'>,
-): ChatMessage[] {
+export async function widgetTurnMessages(
+  args: Pick<WidgetTurnArgs, 'projectId' | 'site' | 'lines' | 'pageContext' | 'pending'>,
+): Promise<ChatMessage[]> {
   const context: string[] = [];
   if (args.pageContext && Object.keys(args.pageContext).length > 0) {
     context.push(
@@ -84,7 +84,7 @@ export function widgetTurnMessages(
       `The draft waiting on the visitor (a new proposal replaces it):\n${markUntrusted(JSON.stringify(args.pending), { source: WIDGET_DRAFT_SOURCE })}`,
     );
   }
-  const system = [widgetDoorPersona(args.site), ...context].join('\n\n');
+  const system = [await widgetDoorPersona(args.site, args.projectId), ...context].join('\n\n');
   return [
     { role: 'system', content: system },
     ...args.lines
@@ -101,7 +101,7 @@ export function widgetTurnMessages(
 export async function runWidgetTurn(args: WidgetTurnArgs): Promise<WidgetTurnResult> {
   const what = `widget conversation ${args.conversationId}`;
   const level = await dataPolicyOf(args.projectId);
-  const egressed = egressAt(level, 'conversation', widgetTurnMessages(args), what);
+  const egressed = egressAt(level, 'conversation', await widgetTurnMessages(args), what);
   if (!egressed.ok) throw egressRefused(egressed.refusal);
   const messages = egressed.value;
   const tools = buildWidgetDraftToolset(args.propose);

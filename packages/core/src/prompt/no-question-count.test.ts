@@ -20,6 +20,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { listGuides } from '../guides/registry.js';
+import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 
 // what the composition root hands in at boot, so every guide is read as served
 
@@ -205,7 +206,6 @@ describe('no question count returns to what asks a person (ISS-904, ISS-1262)', 
       'packages/core/src/steward/prompts.ts',
       'packages/core/src/feedback/rules.ts',
       'packages/core/src/onboarding/prompt.ts',
-      'packages/core/src/assistant/prompt/door-widget.ts',
       'packages/core/src/guides/served.ts',
       'packages/core/src/mcp/feedback-tool.ts',
       'packages/core/src/pipeline/step-handoff-schema.ts',
@@ -217,6 +217,12 @@ describe('no question count returns to what asks a person (ISS-904, ISS-1262)', 
     }
     expect(publishedTexts(published('forge-mcp.tools.json')).length).toBeGreaterThan(100);
     expect(listGuides().length).toBeGreaterThan(20);
+    expect(seededTeaching().get('assistant-door-widget')?.body).toBeTruthy();
+  });
+
+  it('no taught text names a count of questions', () => {
+    const found = [...seededTeaching()].flatMap(([slug, e]) => countsIn(`taught ${slug}`, e.body));
+    expect(found).toEqual([]);
   });
 
   it('no served guide names a count of questions', () => {
@@ -265,16 +271,6 @@ describe('a planted count goes red naming its file and phrase (ISS-1262)', () =>
       'up to 15 items',
     ],
     [
-      'packages/core/src/assistant/prompt/door-widget.ts',
-      '- Ask one short question at a time.',
-      'one short question at a time',
-    ],
-    [
-      'packages/core/src/assistant/prompt/door-widget.ts',
-      '- Ask one question at a time.',
-      'one question at a time',
-    ],
-    [
       'packages/core/src/guides/served.ts',
       'Gather: ask the person one short question.',
       'ask the person one short question',
@@ -312,6 +308,17 @@ describe('a planted count goes red naming its file and phrase (ISS-1262)', () =>
     const text = readFileSync(path, 'utf8');
     const at = text.split('\n').length + 1;
     expect(countsIn(rel(path), `${text}\n${line}`)).toEqual([`${file}:${at}: "${phrase}"`]);
+  });
+
+  it.each([
+    ['- Ask one short question at a time.', 'one short question at a time'],
+    ['- Ask one question at a time.', 'one question at a time'],
+  ])('the widget door’s taught text: %s', (line, phrase) => {
+    const text = seededTeaching().get('assistant-door-widget')?.body ?? '';
+    const at = text.split('\n').length + 1;
+    expect(countsIn('taught assistant-door-widget', `${text}\n${line}`)).toEqual([
+      `taught assistant-door-widget:${at}: "${phrase}"`,
+    ]);
   });
 
   it('a planted tool description names the published tool and the phrase', () => {

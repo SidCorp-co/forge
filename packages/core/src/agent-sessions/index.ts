@@ -1,4 +1,5 @@
 export { persistSessionAttachment } from './attachment-service.js';
+export { provideSessionTitleTeaching } from './auto-title.js';
 export type { CheckoutView } from './chat-checkout.js';
 export { boxLacks, boxListensHere, noClaudeClient } from './chat-device.js';
 export { boxSessionOfToken, type ChatDoor, chatDoorOfToken } from './chat-door.js';

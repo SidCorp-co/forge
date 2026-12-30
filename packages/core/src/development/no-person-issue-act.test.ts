@@ -28,10 +28,8 @@
 // @direct-test-of packages/contracts/src/needs-you-decisions.ts
 // @direct-test-of packages/contracts/src/chat-decide.ts
 // @direct-test-of packages/core/src/assistant/agreement/write-rule.ts
-// @direct-test-of packages/core/src/assistant/prompt/door-web.ts
-// @direct-test-of packages/core/src/assistant/prompt/door-ba.ts
-// @direct-test-of packages/core/src/assistant/prompt/door-web-agent.ts
-// @direct-test-of packages/core/src/assistant/prompt/issue-work-line.ts
+// @direct-test-of packages/core/src/assistant/prompt/layers.ts
+// @direct-test-of packages/core/src/assistant/door-persona.ts
 // @direct-test-of packages/core/src/mcp/registry.ts
 // @direct-test-of packages/core/src/mcp/server.ts
 // @direct-test-of packages/core/src/product-door/issues-tool.ts
@@ -50,17 +48,20 @@ import { NEEDS_YOU_AREAS, NEEDS_YOU_ENTITIES } from '@forge/contracts/needs-you'
 import { DECISION_ACTS, decisionOpensSchema } from '@forge/contracts/needs-you-decisions';
 import { describe, expect, it } from 'vitest';
 import { NOT_A_BUSINESS_WRITE } from '../assistant/agreement/write-rule.js';
-import { BA_DOOR_LAYER } from '../assistant/prompt/door-ba.js';
-import { WEB_DOOR_LAYER } from '../assistant/prompt/door-web.js';
-import { WEB_AGENT_DOOR_LAYER } from '../assistant/prompt/door-web-agent.js';
-import { ISSUE_WORK_LINE } from '../assistant/prompt/issue-work-line.js';
+import {
+  baDoorPersona,
+  webAgentConversationPersona,
+  webConversationPersona,
+} from '../assistant/door-persona.js';
 import { PAT_GRANT_EPOCH } from '../credentials/pat-permissions.js';
+import { taughtText } from '../knowledge/index.js';
 import type { McpContext } from '../lib/tool.js';
 import { actionCatalog } from '../mcp/action-catalog.js';
 import { forgeMcpInstructions, mcpTools } from '../mcp/server.js';
 import type { PrincipalVars } from '../middleware/require-pat.js';
 import { actPrompt } from '../steward/prompts.js';
 
+const ISSUE_WORK_LINE = (await taughtText('assistant-issue-work-line')).body;
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '../../../web-v2/src');
 
 /** The web product surfaces a person acts from: their features and their routes. */
@@ -200,15 +201,19 @@ describe('the chat offers no button on an issue', () => {
     expect(ideaOfferParamsSchema.shape.about.safeParse('REQ-1').success).toBe(true);
   });
 
-  it("tells the web turn issue moves are the agent's, and names no tool that makes one", () => {
-    expect(WEB_DOOR_LAYER.text).not.toContain('offer_act');
-    expect(WEB_DOOR_LAYER.text).toContain(ISSUE_WORK_LINE);
+  it("tells the web turn issue moves are the agent's, and names no tool that makes one", async () => {
+    const web = await webConversationPersona('Acme', 'acme', 'Lan');
+    expect(web).not.toContain('offer_act');
+    expect(web).toContain(ISSUE_WORK_LINE);
   });
 
-  it("tells every door a person talks to that issue work is the agents', the BA door included", () => {
-    for (const door of [WEB_DOOR_LAYER, WEB_AGENT_DOOR_LAYER, BA_DOOR_LAYER]) {
-      expect(door.text, door.id).toContain(ISSUE_WORK_LINE);
-    }
+  it("tells every door a person talks to that issue work is the agents', the BA door included", async () => {
+    const doors = {
+      web: await webConversationPersona('Acme', 'acme', 'Lan'),
+      agent: await webAgentConversationPersona({ id: 'p-1', name: 'Acme', slug: 'acme' }, 'Lan'),
+      ba: await baDoorPersona('Acme', 'REQ-17', 'Lan'),
+    };
+    for (const [door, text] of Object.entries(doors)) expect(text, door).toContain(ISSUE_WORK_LINE);
     expect(ISSUE_WORK_LINE).toContain(
       'Never tell a person, or a role such as the lease holder, to act on an issue',
     );

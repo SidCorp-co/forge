@@ -78,14 +78,15 @@ describe('every door that states a figure is told to name its read', () => {
     );
   });
 
-  it('the BA door', () => {
-    const ba = baDoorPersona(PROJECT.name, 'REQ-30', 'owner@forge.test');
+  it('the BA door', async () => {
+    const ba = await baDoorPersona(PROJECT.name, 'REQ-30', 'owner@forge.test');
     expect(ba).toContain('names the read it came from');
   });
 });
 
+const annBa = await baDoorPersona(PROJECT.name, 'REQ-30', 'Ann (project member)');
 describe('the BA door records what is not its requirement, and names the other mode (REQ-30 BC-2, BC-3)', () => {
-  const ba = baDoorPersona(PROJECT.name, 'REQ-30', 'Ann (project member)');
+  const ba = annBa;
   it('sends a problem to Feedback and a new wish to a requirement suggestion, never an issue', () => {
     expect(ba).toContain('`project_feedback`');
     expect(ba).toContain('`ba_suggest_requirement`');

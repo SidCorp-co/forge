@@ -15,6 +15,7 @@ import { db } from '../../db/client.js';
 import { projects } from '../../db/schema.js';
 import { isChoiceStep, type QuestionOption, type QuestionStep } from '../../db/schema-questions.js';
 import { everyIssuePrefix } from '../../issues/index.js';
+import { taughtText } from '../../knowledge/index.js';
 import { webBaseUrl } from '../../lib/web-base-url.js';
 import { type MessageVerdict, refusalsOf } from '../../messaging/contract.js';
 import { internalCodeRefusals, keyPrefixesOf } from '../../messaging/internal-codes.js';
@@ -80,12 +81,14 @@ export function roundFacts(r: RoundAsked): string {
   return lines.join('\n');
 }
 
-const ASK_BRIEF = `A run is parked on the question below. First look for the answer in the record with ${READ_RECORD_TOOL}. If the record settles it (an approval, an attached file, an earlier answer), call ${ANSWER_FROM_RECORD_TOOL} citing where, and write nothing at all. Only if a person is truly needed, write the one question to ask them: in the room's language, in plain words, with no issue key, option id, sha or status word, and never ask anyone to type a code. Do not say anything was decided.`;
-
-const OPEN_DAY_BRIEF =
-  "Write one short line, in the room's language and plain words, that opens today's thread where you will put the open questions. Ask nothing in it and name no code.";
-
-const READ_BRIEF = `A person replied in the thread where this question was asked. Read their reply. If it clearly answers the question, call ${ANSWER_QUESTION_TOOL} once, citing their message id and, for a choice, the id of the option their words pick; then tell them in your own words what was recorded. If it is unclear, picks no option, or is about something else, record nothing and ask them back in your own words. If ${ANSWER_QUESTION_TOOL} refuses, tell them why in plain words.`;
+async function brief(slug: string, projectId: string, why = ''): Promise<string> {
+  const { body } = await taughtText(slug, projectId);
+  return body
+    .replaceAll('{readRecordTool}', READ_RECORD_TOOL)
+    .replaceAll('{answerFromRecordTool}', ANSWER_FROM_RECORD_TOOL)
+    .replaceAll('{answerQuestionTool}', ANSWER_QUESTION_TOOL)
+    .replaceAll('{why}', () => why);
+}
 
 /** The persona the room's agent speaks in: the project's, as every turn in the room has it. */
 async function roomPersona(projectId: string, botName?: string, asker?: string) {
@@ -193,7 +196,7 @@ async function speak(t: Turn): Promise<Spoken> {
  * The room's agent is handed the round: it answers it from the record, and nothing is posted, or
  * writes the one question to ask, in its own words and the room's language.
  */
-export function agentAsks(args: {
+export async function agentAsks(args: {
   projectId: string;
   botName?: string | undefined;
   questionId: string;
@@ -208,7 +211,7 @@ export function agentAsks(args: {
   return speak({
     projectId: args.projectId,
     botName: args.botName,
-    message: `${ASK_BRIEF}\n\n${roundFacts(args.round)}`,
+    message: `${await brief('room-question-ask', args.projectId)}\n\n${roundFacts(args.round)}`,
     tools: record.toolset,
     answered: record.answered,
     asker: args.round.askedBy ?? undefined,
@@ -217,7 +220,7 @@ export function agentAsks(args: {
 }
 
 /** The room's agent writes the one line that opens the room's thread for the day's questions. */
-export function agentOpensDay(args: {
+export async function agentOpensDay(args: {
   projectId: string;
   botName?: string | undefined;
   replyLanguage: ReplyLanguage | null;
@@ -225,7 +228,7 @@ export function agentOpensDay(args: {
   return speak({
     projectId: args.projectId,
     botName: args.botName,
-    message: OPEN_DAY_BRIEF,
+    message: await brief('room-question-open-day', args.projectId),
     replyLanguage: args.replyLanguage,
   });
 }
@@ -234,7 +237,7 @@ export function agentOpensDay(args: {
  * The room's agent reads a reply in the question's thread: with the tool while the round can be
  * answered, or told why it cannot (`closed`) and given no tool.
  */
-export function agentReadsReply(args: {
+export async function agentReadsReply(args: {
   projectId: string;
   botName?: string | undefined;
   round: RoundAsked;
@@ -245,8 +248,8 @@ export function agentReadsReply(args: {
   closed: string | null;
 }): Promise<Spoken> {
   const state = args.closed
-    ? `This question cannot be answered here: ${args.closed}. Record nothing; tell the person so in your own words.`
-    : READ_BRIEF;
+    ? await brief('room-question-closed', args.projectId, args.closed)
+    : await brief('room-question-read', args.projectId);
   return speak({
     projectId: args.projectId,
     botName: args.botName,

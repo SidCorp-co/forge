@@ -1,13 +1,16 @@
-import { BA_DOOR_LAYER } from './door-ba.js';
-import { BA_FIRST_DOOR_LAYER } from './door-ba-first.js';
-import { ROCKETCHAT_DOOR_LAYER } from './door-rocketchat.js';
-import { WEB_DOOR_LAYER } from './door-web.js';
-import { WEB_AGENT_DOOR_LAYER } from './door-web-agent.js';
-import { WIDGET_DOOR_LAYER } from './door-widget.js';
 import { IDENTITY_LAYER } from './identity.js';
-import type { PromptLayer } from './layer.js';
-import { LINKING_LAYER } from './linking.js';
+import type { LayerId, PromptLayer } from './layer.js';
 import { METHOD_LAYER } from './method.js';
+
+const taught = (id: LayerId): PromptLayer => ({ id, taught: `assistant-${id}` });
+
+const LINKING_LAYER = taught('linking');
+const WEB_DOOR_LAYER = taught('door-web');
+const WEB_AGENT_DOOR_LAYER = taught('door-web-agent');
+const ROCKETCHAT_DOOR_LAYER = taught('door-rocketchat');
+const BA_DOOR_LAYER = taught('door-ba');
+const BA_FIRST_DOOR_LAYER = taught('door-ba-first');
+const WIDGET_DOOR_LAYER = taught('door-widget');
 
 /** What every door renders before its own layer. */
 const OPENING: readonly PromptLayer[] = [IDENTITY_LAYER, METHOD_LAYER, LINKING_LAYER];

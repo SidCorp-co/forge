@@ -5748,6 +5748,13 @@
       "when": 1863043200000,
       "tag": "0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets",
       "breakpoints": true
+    },
+    {
+      "idx": 912,
+      "version": "7",
+      "when": 1863216000000,
+      "tag": "0925_the_assistants_prompt_texts_are_taught_from_knowledge",
+      "breakpoints": true
     }
   ]
 }

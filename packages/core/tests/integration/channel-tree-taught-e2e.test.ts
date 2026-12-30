@@ -1,8 +1,8 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/conversations/cards.ts
-// @direct-test-of packages/core/src/assistant/prompt/door-rocketchat.ts
+// @direct-test-of packages/core/src/assistant/prompt/layers.ts
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ROCKETCHAT_DOOR_LAYER } from '../../src/assistant/prompt/door-rocketchat.js';
+import { rocketChatDoorPersona } from '../../src/assistant/door-persona.js';
 import { getGuide, wholeGuideText } from '../../src/guides/registry.js';
 import { servedGuideBody } from '../../src/guides/served.js';
 import { provideDoorCatalog } from '../../src/lib/door-catalog.js';
@@ -69,8 +69,9 @@ describe('the receiving agent is taught the tree', () => {
     }
   });
 
-  it('is pointed at from the room door and from the room agent guide', () => {
-    expect(ROCKETCHAT_DOOR_LAYER.text).toContain('forge guide channel-tree');
+  it('is pointed at from the room door and from the room agent guide', async () => {
+    const door = await rocketChatDoorPersona({ projectName: 'Acme', venue: 'in a room' }, {});
+    expect(door).toContain('forge guide channel-tree');
     expect(roomAgent).toContain('tree/precedents');
   });
 });

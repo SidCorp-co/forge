@@ -210,7 +210,7 @@ async function setUpTurn(
     progressFacts: progress ? buildProgressFactsBlock(progress) : null,
     contentLanguage: contentLanguageBlock(language, 'chat'),
     lessons,
-    gates: chatGatesBlock(chatGate),
+    gates: await chatGatesBlock(chatGate, args.projectId),
   });
   const history = turn ? [...turn.history, ...turn.pending].slice(-PROVIDER_HISTORY_WINDOW) : [];
   const [resolvedImages, resolvedDocuments] = await Promise.all([

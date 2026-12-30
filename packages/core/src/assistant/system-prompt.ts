@@ -1,3 +1,5 @@
+import { taughtText } from '../knowledge/index.js';
+
 export interface ProjectSummary {
   name: string;
 }
@@ -27,12 +29,16 @@ export interface BuildSystemPromptInput {
 }
 
 /**
- * The line a chat reads where its project's gate `chat_files_issue` is off (yolo): the kernel no
+ * The taught line a chat reads where its project's gate `chat_files_issue` is off (yolo): the kernel no
  * longer refuses an issue from a chat there, so the chat is told it may file one (ISS-861).
  */
-export function chatGatesBlock(chatFilesIssue: { mode: string; profile: string }): string | null {
+export async function chatGatesBlock(
+  chatFilesIssue: { mode: string; profile: string },
+  projectId?: string,
+): Promise<string | null> {
   if (chatFilesIssue.mode === 'enforce') return null;
-  return `## This project's gate profile\nThis project runs the \`${chatFilesIssue.profile}\` gate profile, which lets agents act first (gate \`chat_files_issue\` off). Here a chat may file an issue itself (\`POST /api/projects/:id/issues\`) where development work is what the person needs; it meets the same ready check as any issue.`;
+  const { body } = await taughtText('assistant-chat-gates-open', projectId);
+  return body.replaceAll('{profile}', chatFilesIssue.profile);
 }
 
 function renderWho(self: SelfSummary): string | null {

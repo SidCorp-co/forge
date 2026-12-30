@@ -126,7 +126,7 @@ async function prepareWebTurn(
   if (room?.requirementId) {
     const key = await requirementKeyOf(room.requirementId);
     return {
-      persona: baDoorPersona(args.project.name, key, asker),
+      persona: await baDoorPersona(args.project.name, key, asker, args.project.id),
       resolveImage: makeConversationImageResolver(conversationId),
       resolveDocument,
       tools: mergeToolsets(
@@ -139,7 +139,7 @@ async function prepareWebTurn(
   const onboardingId = firstRequirementsOnboardingOf(room?.externalId);
   if (onboardingId) {
     return {
-      persona: baFirstRequirementsPersona(args.project.name, asker),
+      persona: await baFirstRequirementsPersona(args.project.name, asker, args.project.id),
       resolveImage: makeConversationImageResolver(conversationId),
       resolveDocument,
       tools: fenceToolsetToOrigin(
