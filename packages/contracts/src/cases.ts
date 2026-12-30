@@ -133,9 +133,25 @@ export function overtakenEntry<T extends { seq: number; move: CaseMove }>(
 	return record && !(after && after.seq > record.seq) ? record : undefined;
 }
 
+/**
+ * The orchestrator holds no case seat: it reads the owner's Needs you, so a case reaches it by waiting
+ * on the owner (ISS-2282 c40). A seat naming it is refused with that door, never a bare enum list.
+ */
+export const ORCHESTRATOR_CASE_DOOR =
+	'the orchestrator holds no case seat: it reads the owner\'s Needs you, so a case reaches it by waiting on { role: "owner" } with options and a recommendation; an issue that needs it is parked naming the orchestrator in `needs`';
+const NAMES_THE_ORCHESTRATOR = /^(?:orchestrator|operator)$/i;
+
 /** A seat: a role, and for a peer master the project it acts for. */
 export const caseSeatSchema = z.strictObject({
-	role: z.enum(CASE_ROLES),
+	role: z.enum(CASE_ROLES, {
+		error: (issue) =>
+			`${JSON.stringify(issue.input)} is not a case seat: one of ${CASE_ROLES.join("|")}${
+				typeof issue.input === "string" &&
+				NAMES_THE_ORCHESTRATOR.test(issue.input)
+					? `; ${ORCHESTRATOR_CASE_DOOR}`
+					: ""
+			}`,
+	}),
 	projectId: z.uuid().optional(),
 });
 export type CaseSeat = z.infer<typeof caseSeatSchema>;

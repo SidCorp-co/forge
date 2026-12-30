@@ -3,13 +3,19 @@
 // @direct-test-of packages/core/drizzle/migrations/0904_a_sensitive_value_takes_no_approval_step.sql
 // @direct-test-of packages/core/drizzle/migrations/0910_the_master_access_guide_reads_writes_before_asking_for_a_grant.sql
 // @direct-test-of packages/core/src/masters/pass-order.ts
+// @direct-test-of packages/core/drizzle/migrations/0913_the_master_guides_reach_the_orchestrator_through_the_owners_needs_you.sql
+// @direct-test-of packages/contracts/src/cases.ts
 // ISS-1830 (REQ-129): a bot or master lacking an access tries the seat holding it before telling a person "cannot".
+import { OPEN_CASE_SHAPE, openCaseRequestSchema } from '@forge/contracts/cases';
+import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { DIRECT_NUDGE, NUDGE } from '../masters/pass-order.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
+import { errorHandler } from '../middleware/error.js';
+import { strictBody } from '../middleware/zod-validator.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
 const flat = (text: string) => text.split(/\s+/).join(' ');
@@ -56,5 +62,57 @@ describe('an access you lack is tried through its seat, and the raise names the 
         'lacking an access, key or setting, go to the seat holding it before any person',
       );
     }
+  });
+});
+
+describe("the orchestrator is reached through the owner's Needs you, as taught and as refused (ISS-2282 c40)", () => {
+  const openCase = async (waitOn: { role: string }) => {
+    const app = new Hono();
+    app.post('/cases', strictBody(openCaseRequestSchema, OPEN_CASE_SHAPE), (c) => c.json({}));
+    app.onError(errorHandler);
+    const res = await app.request('/cases', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'a read-only production role',
+        as: 'master',
+        message: 'needed',
+        waitOn,
+      }),
+    });
+    return { status: res.status, text: JSON.stringify(await res.json()) };
+  };
+
+  it('no master page teaches a case to the orchestrator; both name the Needs you door', () => {
+    const main = read('forge-master');
+    expect(main).not.toContain('a case for the orchestrator');
+    expect(main).not.toContain(
+      "open a case to the seat that holds it (another project's master, the orchestrator)",
+    );
+    expect(main).toContain(
+      "the orchestrator, which holds no case seat, through the owner's Needs you",
+    );
+    const access = flat(seededTeaching().get('guide-forge-master-access')?.body ?? '');
+    expect(access).not.toContain('a case for the orchestrator');
+    expect(access).toContain('a case waiting on the owner (`waitOn: { role: "owner" }`');
+    expect(access).toContain('parked naming the orchestrator in `needs`');
+  });
+
+  it("a case waiting on the orchestrator is refused naming the owner's Needs you, nothing written", async () => {
+    const { status, text } = await openCase({ role: 'orchestrator' });
+    expect(status).toBe(400);
+    expect(text).toContain('/waitOn/role');
+    expect(text).toContain("the orchestrator holds no case seat: it reads the owner's Needs you");
+    expect(text).toContain('{ role: \\"owner\\" }');
+  });
+
+  it('another unknown seat is refused with the seat list alone; a wait on the owner passes the shape', async () => {
+    const other = await openCase({ role: 'vendor' });
+    expect(other.status).toBe(400);
+    expect(other.text).toContain(
+      'is not a case seat: one of asker|room_agent|master|owner|peer_master|approver',
+    );
+    expect(other.text).not.toContain('orchestrator');
+    expect((await openCase({ role: 'owner' })).status).toBe(200);
   });
 });
