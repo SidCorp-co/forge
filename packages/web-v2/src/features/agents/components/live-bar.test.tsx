@@ -1,4 +1,5 @@
 // @direct-test-of packages/web-v2/src/features/agents/now.ts
+// @direct-test-of packages/web-v2/src/features/boxes/labels.ts
 // REQ-15 BC-10 (ISS-856) as a person sees it: the bar on a project page says nothing runs and when
 // the project last moved; names the master, the runs, a release and a room's turn, each a link; says
 // "can't read" for a source that did not answer and never that nothing runs; and moves when a

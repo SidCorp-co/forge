@@ -3,6 +3,7 @@
 // test reaches a box.
 // @direct-test-of packages/web-v2/src/features/boxes/components/box-live.tsx
 // @direct-test-of packages/web-v2/src/features/boxes/components/box-ended.tsx
+// @direct-test-of packages/web-v2/src/features/boxes/components/boxes-band.tsx
 
 import { BOX_ROUTES } from "@forge/contracts/boxes";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
