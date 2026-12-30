@@ -72,7 +72,6 @@ export function outsideGitMarkSql(i: SQL): SQL {
 
 /** Closed on a bare mark, saying it changed no code: a Skip note, or no release recorded since. */
 export function noCodeClosedSql(i: SQL): SQL {
-  // CASE, not AND: the column reads settle nearly every row before the history reads run
   return sql`(CASE WHEN ${i}.status <> 'closed' OR ${i}.merged_at IS NULL
         OR coalesce(trim(${i}.merged_commit_sha), '') <> '' OR ${i}.merged_landing IS NOT NULL
         OR ${i}.merged_artifacts IS NOT NULL OR ${i}.merged_paths IS NOT NULL THEN false

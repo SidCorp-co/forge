@@ -1,10 +1,8 @@
-/**
- * ISS-2276 c54, c34, c10, c48 on Proxy ISS-33's shape: a review closed on a note alone waits for no release.
- * @direct-test-of packages/core/src/issues/waiting-for-release.ts
- * @direct-test-of packages/core/src/release-batch/shipped-in.ts
- * @direct-test-of packages/core/src/release-batch/approval-ask.ts
- * @direct-test-of packages/core/src/release-batch/landed-build.ts
- */
+// ISS-2276 c54, c34, c10, c48 on Proxy ISS-33's shape: a review closed on a note alone waits for no release.
+// @direct-test-of packages/core/src/issues/waiting-for-release.ts
+// @direct-test-of packages/core/src/release-batch/shipped-in.ts
+// @direct-test-of packages/core/src/release-batch/approval-ask.ts
+// @direct-test-of packages/core/src/release-batch/landed-build.ts
 
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { sql } from 'drizzle-orm';
