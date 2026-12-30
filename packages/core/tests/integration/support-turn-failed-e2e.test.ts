@@ -5,6 +5,7 @@
 // @direct-test-of packages/core/src/support/inject.ts
 // @direct-test-of packages/core/src/agent-sessions/chat-turn.ts
 // @direct-test-of packages/core/src/agent-sessions/events-routes.ts
+// @direct-test-of packages/core/src/support/room-unanswered.ts
 
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,7 @@ import { db } from '../../src/db/client.js';
 import { supportActions } from '../../src/db/schema-support.js';
 import { endRoomLastResortWait } from '../../src/support/last-resort.js';
 import type { SessionRow } from '../../src/support/room-session.js';
+import { alarmUnanswered } from '../../src/support/room-unanswered.js';
 import { roomById } from '../../src/support/store.js';
 import { onSupportTurnEnded } from '../../src/support/turn-end.js';
 import { RETRY_DELAYS_MS, tellUnanswered } from '../../src/support/turn-retry.js';
@@ -268,6 +270,58 @@ describe("ISS-977: a turn that fails on Forge's side", () => {
       ls.some((l) => l.tmid === refund && l.text === 'Answered: Still there?'),
     );
   }, 120_000);
+});
+
+describe('ISS-2288 c173: one technical notice per waiting message, the unanswered alarm the general one', () => {
+  const alarmsOf = (message: string) =>
+    rows<{ id: string }>(sql`
+      SELECT id FROM support_actions
+       WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'room-unanswered'
+         AND input::text LIKE ${`%${message}%`}`);
+  async function spentMessage(external: string, text: string) {
+    const room = await roomById(roomId);
+    if (!room) throw new Error('no room');
+    await endRoomLastResortWait(room);
+    const [row] = await db
+      .insert(supportActions)
+      .values({
+        roomId,
+        projectId: room.projectId,
+        thread: external,
+        kind: 'message_in',
+        actorKind: 'member',
+        actorKey: 'U-bob',
+        actorLabel: 'bob',
+        externalId: external,
+        input: { addressed: 'nobody', text },
+        output: { tries: 3 },
+        deliveredAt: new Date(),
+      })
+      .returning();
+    if (!row) throw new Error('no message');
+    return { room, row };
+  }
+  const told = (thread: string) => recorded('turn_failed', thread).then((r) => r.at(-1)?.output);
+
+  it('planted: a message the alarm raised is told once when its tries run out, by the alarm', async () => {
+    const { room, row } = await spentMessage('M-c173-alarmed', 'Alarmed then failed');
+    const before = await noticeCount();
+    await alarmUnanswered(new Date(Date.now() + 6 * 60_000));
+    expect(await alarmsOf('M-c173-alarmed')).toHaveLength(1);
+    await tellUnanswered(room, [row], '3 tries ran out; the last: a planted failure');
+    expect(await told(row.thread)).toMatchObject({ noticeSent: false, noticeWhy: 'alarmed' });
+    expect(await noticeCount()).toBe(before);
+    expect(await alarmsOf('M-c173-alarmed')).toHaveLength(1);
+  });
+
+  it('a message the alarm never raised is still told by the retry when its tries run out', async () => {
+    const { room, row } = await spentMessage('M-c173-unalarmed', 'Failed with no alarm');
+    const before = await noticeCount();
+    await tellUnanswered(room, [row], '3 tries ran out; the last: a planted failure');
+    expect(await alarmsOf('M-c173-unalarmed')).toEqual([]);
+    expect(await told(row.thread)).toMatchObject({ noticeSent: true, noticeWhy: null });
+    expect(await noticeCount()).toBe(before + 1);
+  });
 });
 
 describe('ISS-977: one session, one turn', () => {

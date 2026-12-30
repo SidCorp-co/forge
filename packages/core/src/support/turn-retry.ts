@@ -1,6 +1,6 @@
-// A turn that fails on Forge's side hands its messages back for a later turn; only when the tries run out is the technical channel told, once, and the room's people never.
+// A turn that fails on Forge's side hands its messages back for a later turn; only when the tries run out is the technical channel told, once and only where the unanswered alarm did not tell it (ISS-2288 c173), and the room's people never.
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
@@ -127,6 +127,26 @@ const memberMessagesOf = (roomId: string, thread: string) =>
       ),
     );
 
+export const UNANSWERED_ALARM_TOOL = 'unanswered_alarm';
+
+async function alarmedOf(roomId: string, messages: readonly ActionRow[]): Promise<Set<string>> {
+  if (messages.length === 0) return new Set();
+  const raised = await db
+    .select({ id: supportActions.externalId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.tool, UNANSWERED_ALARM_TOOL),
+        inArray(
+          supportActions.externalId,
+          messages.map((m) => m.id),
+        ),
+      ),
+    );
+  return new Set(raised.map((r) => String(r.id)));
+}
+
 export const MAX_TRIES = 3;
 
 export const RETRY_DELAYS_MS: readonly number[] = [5_000, 20_000, 10 * 60_000];
@@ -215,15 +235,19 @@ async function tellFresh(
   const left = taken.filter((m) => !told.has(m.id) && !heldTooLong(m, now));
   if (left.length === 0) return;
   const waiting = left.filter((m) => waitsOnAnswer(m));
+  const alarmed = await alarmedOf(room.id, waiting);
+  const untold = waiting.filter((m) => !alarmed.has(m.id));
   // an account-wide provider limit is one event, told once in the shared channel by `account-limit.ts`, never per room
   const said =
-    waiting.length > 0 && !accountLimit
+    untold.length > 0 && !accountLimit
       ? await tellRoomNotice(room, 'turn_failed', `its assistant's turn failed (${reason})`)
       : null;
   const sent = said?.posted ? said : null;
   const threads = new Map(left.map((m) => [m.thread, m] as const));
   for (const [thread, first] of threads) {
     const messages = left.filter((m) => m.thread === thread);
+    const byAlarm =
+      messages.some((m) => alarmed.has(m.id)) && !untold.some((m) => m.thread === thread);
     await insertAction({
       roomId: room.id,
       projectId: room.projectId,
@@ -239,7 +263,13 @@ async function tellFresh(
         posted: false,
         noticeSent: Boolean(sent),
         noticeId: sent?.messageId ?? null,
-        noticeWhy: accountLimit ? 'account-limit' : said && !said.posted ? said.why : null,
+        noticeWhy: accountLimit
+          ? 'account-limit'
+          : byAlarm
+            ? 'alarmed'
+            : said && !said.posted
+              ? said.why
+              : null,
       },
     });
   }

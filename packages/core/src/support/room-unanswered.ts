@@ -13,13 +13,11 @@ import { REACT_TOOL } from './react-act.js';
 import { raiseRoomAlarm } from './room-alarm.js';
 import { insertAction, roomById } from './store.js';
 import { answersOfRow, postAnswersOf, settlesThread } from './thread-answer.js';
-import { sessionOwes } from './turn-retry.js';
+import { sessionOwes, UNANSWERED_ALARM_TOOL } from './turn-retry.js';
 
 // A master stood down, absent or silent is named: nobody else says why the room waits (ISS-2327).
 export const UNANSWERED_ALARM_MS = 5 * 60_000;
 export const UNANSWERED_HORIZON_MS = 2 * 60 * 60_000;
-
-const UNANSWERED_TOOL = 'unanswered_alarm';
 
 interface Waiting {
   id: string;
@@ -219,7 +217,7 @@ async function claimAndWake(m: Waiting, masters: readonly string[]): Promise<voi
       .where(
         and(
           eq(supportActions.roomId, m.roomId),
-          eq(supportActions.tool, UNANSWERED_TOOL),
+          eq(supportActions.tool, UNANSWERED_ALARM_TOOL),
           eq(supportActions.externalId, m.id),
         ),
       )
@@ -233,7 +231,7 @@ async function claimAndWake(m: Waiting, masters: readonly string[]): Promise<voi
         thread: m.thread,
         kind: 'operation',
         actorKind: 'core',
-        tool: UNANSWERED_TOOL,
+        tool: UNANSWERED_ALARM_TOOL,
         externalId: m.id,
       },
       tx,
