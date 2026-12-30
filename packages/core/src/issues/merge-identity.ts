@@ -278,7 +278,9 @@ export async function recordRefusedStamp(
  * The latest host merge of a request linking the issue whose commit is the issue's landing, or null.
  * A sibling request the host marked merged at another request's commit is passed over, so a mark
  * resting on the issue's own merge is never put back to that commit; each one passed over is
- * recorded on the issue under `actor`, whatever the mark then does.
+ * recorded on the issue under `actor`, whatever the mark then does. Only a merge into `base`, else
+ * into the branch the project lands on, is read: a request carrying landed work to another branch
+ * (forge's PR #1257 into `main`, ISS-2093 c31) landed nothing, and never replaces the landing.
  */
 export async function identifiedMergeForIssue(
   issueId: string,
@@ -291,8 +293,13 @@ export async function identifiedMergeForIssue(
     .where(eq(issues.id, issueId))
     .limit(1);
   if (!row) return null;
-  const { promotes } = await readLandingBranches(row.projectId);
-  const merges = await observedMergesForIssue(db, issueId, base, promotes);
+  const { promotes, defaultBranch } = await readLandingBranches(row.projectId);
+  const merges = await observedMergesForIssue(
+    db,
+    issueId,
+    base ?? defaultBranch ?? undefined,
+    promotes,
+  );
   if (merges.length === 0) return null;
   const refused: Array<{
     merge: (typeof merges)[number];
