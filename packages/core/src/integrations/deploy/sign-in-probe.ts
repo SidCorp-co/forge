@@ -128,7 +128,7 @@ function storageGap(secret: SignInBody, body: unknown, bearer: boolean): string 
  * names the key and the call that sets it, never a value.
  */
 export const SIGN_IN_ORIGIN_HINT =
-  "if the app admits only its web origin, set the secret's `signInOrigin` to that origin with `PATCH /api/projects/<id>/variables/secrets/<scope>/<name>` and `{set:{signInOrigin}}`";
+  "if the app admits only its web origin, set the secret's `signInOrigin` to that origin with `PATCH /api/projects/<id>/variables/secrets/<scope>/<name>` and `{set:{signInOrigin}}`, made by the project's master on a test-scope secret, else by a project admin";
 
 /** The hint where `status` is 401 or 403 and the secret names no `signInOrigin`, else null. */
 export function originHint(status: number, signInOrigin: string | undefined): string | null {
