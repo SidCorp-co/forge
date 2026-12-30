@@ -191,7 +191,9 @@ describe('a 429 that clears goes to the read someone waits on first', () => {
   it('says who may ask again after a temporary failure naming no time, and not after a refusal', () => {
     const down = hostCallRefused(new SourceHostCallError(503, 'GET /projects/1 returned HTTP 503'));
     expect(down.refusals[0]?.detail).toContain('the same caller may ask again, with the same call');
-    const denied = hostCallRefused(new SourceHostCallError(403, 'GET /projects/1 returned HTTP 403'));
+    const denied = hostCallRefused(
+      new SourceHostCallError(403, 'GET /projects/1 returned HTTP 403'),
+    );
     expect(denied.refusals[0]?.detail).not.toContain('may ask again');
   });
 });
