@@ -11,6 +11,8 @@
  * @direct-test-of packages/core/src/support/audit-tool.ts
  * @direct-test-of packages/core/src/metrics/door-use.ts
  * @direct-test-of packages/core/src/db/schema-support-verdicts.ts
+ * @direct-test-of packages/core/src/issues/unrun-criteria.ts
+ * @direct-test-of packages/core/src/comments/passing-claim.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -268,5 +270,38 @@ describe('an unrun criterion is stated as unrun (ISS-2093 c14)', () => {
         FROM issue_criteria WHERE issue_id = ${issue.id} AND n = 1`);
     const again = await audit(body);
     expect(again.body.unrun).toBeUndefined();
+  });
+
+  it('answers a comment wording the issue as passing with a warning naming each unrun criterion', async () => {
+    const issue = await createTestIssue(w.project, w.owner, 78, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    await rows(sql`
+      INSERT INTO issue_criteria (issue_id, n, statement, position)
+      VALUES (${issue.id}, 1, 'the export downloads', 0)`);
+    const comment = (body: string) =>
+      api(t.agent, 'POST', `/api/issues/${issue.id}/comments`, { body, intent: 'note' });
+    const unrunWarnings = (res: { body: Body }) =>
+      ((res.body.warnings as string[] | undefined) ?? []).filter((x) =>
+        x.startsWith('COMMENT_UNRUN_CRITERIA'),
+      );
+
+    const claimed = await comment('All criteria pass; this issue is ready to release.');
+    expect(claimed.status, JSON.stringify(claimed.body)).toBe(201);
+    expect(unrunWarnings(claimed), 'COMMENT_UNRUN_CRITERIA warning').toEqual([
+      expect.stringContaining('No verdict has run criterion 1: state it as unrun'),
+    ]);
+
+    const honest = await comment('Criterion 1 is unrun; it is judged after the release.');
+    expect(unrunWarnings(honest)).toEqual([]);
+
+    await rows(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
+      SELECT id, issue_id, 'pass', 'downloads', 'agent', 'commit', ${'cd34'.repeat(10)}
+        FROM issue_criteria WHERE issue_id = ${issue.id} AND n = 1`);
+    const earned = await comment('All criteria pass; this issue is ready to release.');
+    expect(earned.status, JSON.stringify(earned.body)).toBe(201);
+    expect(unrunWarnings(earned)).toEqual([]);
   });
 });

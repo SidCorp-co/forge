@@ -26,7 +26,7 @@ import {
   findIssueById,
   issueDisplayIds,
   issueIdOfKey,
-  standingCriteriaOf,
+  unrunCriteriaOf,
 } from '../../issues/index.js';
 import { recordCorrection } from '../../lessons/index.js';
 import { doorCatalog } from '../../lib/door-catalog.js';
@@ -204,21 +204,6 @@ async function issueOfOutput(projectId: string, ref: string): Promise<AuditedIte
   return { kind: 'issue', id: issue.id, key, title: issue.title };
 }
 
-async function unrunOf(issueId: string): Promise<SelfAuditView['unrun']> {
-  const criteria = (await standingCriteriaOf([issueId])).get(issueId)?.criteria ?? [];
-  const unrun = criteria
-    .filter((c) => c.class !== 'code_property')
-    .filter((c) => !c.verdict || c.verdict.verdict === 'skipped')
-    .map((c) => c.criterion)
-    .sort((a, b) => a - b);
-  if (unrun.length === 0) return undefined;
-  const named = `criteri${unrun.length === 1 ? 'on' : 'a'} ${unrun.join(', ')}`;
-  return {
-    criteria: unrun,
-    say: `No verdict has run ${named}: state ${unrun.length === 1 ? 'it' : 'them'} as unrun. Never word this issue as passing or ready while ${unrun.length === 1 ? 'it is' : 'they are'}; where you already did, correct what you wrote.`,
-  };
-}
-
 /**
  * A master's or run's audit of its own output (`audit.self`, `POST /api/projects/:id/self-audits`):
  * its doors read against the catalog, its output named in the project, then kept. A refusal keeps
@@ -248,6 +233,6 @@ export async function auditOwnWork(
     judged: judged.value,
     item,
   });
-  const unrun = await unrunOf(item.id);
+  const unrun = await unrunCriteriaOf(item.id);
   return { ok: true, value: unrun ? { ...kept, unrun } : kept };
 }

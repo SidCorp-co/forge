@@ -411,6 +411,7 @@ export {
   listUnlandedWork,
   type UnlandedWork,
 } from './unlanded-read.js';
+export { type UnrunCriteria, unrunCriteriaOf } from './unrun-criteria.js';
 export { emitIssueFieldUpdate } from './update-hook.js';
 export { updateIssueFields } from './update-service.js';
 export { DATE_ONLY_WORDS } from './wait-words.js';

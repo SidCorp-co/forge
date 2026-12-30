@@ -23,6 +23,7 @@ import { type RefusalError, refuser } from '../lib/refusal.js';
 import { writtenLangFor } from '../lib/written-lang.js';
 import { emitEvent } from '../outbox/index.js';
 import { parseMentions, resolveMentions } from './mentions.js';
+import { unrunPassingWarning } from './passing-claim.js';
 import { screenAgentComment, screenRecordFence } from './screen.js';
 import { onIssue } from './thread-read.js';
 
@@ -199,6 +200,7 @@ export async function insertComment(input: NewComment, tx: Tx = db): Promise<Wri
     );
   }
   const level = context ? await dataPolicyOf(context.projectId) : 'off';
+  const unrun = context ? await unrunPassingWarning(input.issueId, input.body) : null;
 
   const {
     format: _ignored,
@@ -269,6 +271,7 @@ export async function insertComment(input: NewComment, tx: Tx = db): Promise<Wri
       ...untyped,
       ...asked,
       ...(warning ? [warning] : []),
+      ...(unrun ? [unrun] : []),
     ];
     return { row: written, warnings, mentioned };
   });
@@ -331,6 +334,7 @@ export async function updateCommentBody(
     await screenAgentComment({ projectId: context.projectId, issueId }, input.body, db);
   }
   const level = context ? await dataPolicyOf(context.projectId) : 'off';
+  const unrun = context ? await unrunPassingWarning(issueId, input.body) : null;
   const writtenLang = context
     ? await writtenLangFor(
         { userId: existing.authorId, agency: byAnAgent ? 'agent' : 'human' },
@@ -365,7 +369,8 @@ export async function updateCommentBody(
         after: edited.body,
       });
     }
-    return { row: edited, warnings: [...prepared.warnings, ...fence, ...untyped], mentioned: [] };
+    const warnings = [...prepared.warnings, ...fence, ...untyped, ...(unrun ? [unrun] : [])];
+    return { row: edited, warnings, mentioned: [] };
   });
 }
 
