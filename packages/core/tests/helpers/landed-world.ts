@@ -63,8 +63,8 @@ export async function ok(r: Promise<{ status: number; body: Record<string, unkno
 }
 
 /**
- * An issue with three criteria, its merge marked on `release/stg` naming `commit` (or none); `mark`
- * replaces the mark's body past `target`, as `forge-runner api` sends it with the paths it read.
+ * An issue with three criteria, its merge marked on `release/stg` naming `commit` (or none) and every
+ * criterion as the landing's (ISS-2383); `mark` replaces the mark's body past `target`.
  */
 export async function landedIssue(
   seq: number,
@@ -89,7 +89,10 @@ export async function landedIssue(
   await ok(
     api(world.token, 'POST', `/api/issues/${id}/merge`, {
       target: BRANCH,
-      ...(mark ?? (commit ? { commit } : {})),
+      ...(mark ?? {
+        ...(commit ? { commit } : {}),
+        ...(statements.length > 0 ? { criteria: statements.map((_, i) => i + 1) } : {}),
+      }),
     }),
   );
   await seedIssueStatus(id, 'awaiting_release');
