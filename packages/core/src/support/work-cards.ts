@@ -155,7 +155,7 @@ export const WORK_ACT_CARDS = {
     practice: [
       'One result per check; it never posts at the top level.',
       'Publish once, with its content: the first result is the only one, so never send a placeholder to fill in later.',
-      'A master answering in a room it voices may say a missing permission there; elsewhere it hands the need to `POST /api/projects/:id/support/technical-needs`, never support.technical.',
+      'Answering for your project in a room it voices, you may say a missing permission there; elsewhere hand the need to `POST /api/projects/:id/support/technical-needs`, never support.technical.',
     ],
     example: {
       check: 'check:stock-sync:2026-11-16',
