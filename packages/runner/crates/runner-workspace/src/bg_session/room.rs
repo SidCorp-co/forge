@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use super::launch::{self, BgLaunch, Started};
 use super::peer::{self, Priority, Receipt, Refused};
+use super::prune;
 use super::roster::{self, BgSession, RosterError};
 
 /// What a room's sandbox runs: a process that never exits on its own, so the namespaces stay open
@@ -353,8 +354,37 @@ impl Host {
 
     /// `claude <args>` in the room, its output answered whole.
     pub async fn claude(&self, args: &[String], cwd: &Path) -> Result<String, String> {
+        let verb = args.first().map_or("", String::as_str);
+        // a test's fake `claude`, run here: no test enters a sandbox's namespaces
+        #[cfg(test)]
+        if let Some(fake) = super::FAKE_CLAUDE.with(|f| f.borrow().clone()) {
+            let mut cmd = tokio::process::Command::new(fake);
+            cmd.args(args).current_dir(cwd);
+            return launch::output(cmd, verb).await;
+        }
         let cmd = self.command(args, cwd)?;
-        launch::output(cmd, args.first().map_or("", String::as_str)).await
+        launch::output(cmd, verb).await
+    }
+
+    /// Take every ended entry named `name` off the room's list but the conversation `keep`'s,
+    /// as a master's placement does ([`super::prune`], ISS-2382); a roster that cannot be read
+    /// leaves them, said.
+    async fn sweep(&self, name: &str, keep: Option<&str>) {
+        match self.roster().await {
+            Ok(all) => {
+                self.remove(&prune::stale(&all, name, keep)).await;
+            }
+            Err(e) => tracing::warn!("[chat] {name}: its ended sessions stay listed: {e}"),
+        }
+    }
+
+    /// `claude rm` each of `entries` in the room.
+    async fn remove(&self, entries: &[&BgSession]) -> prune::Removal {
+        prune::remove(entries, |id| async move {
+            let args = ["rm".to_string(), id];
+            self.claude(&args, &self.dirs.root).await.map(drop)
+        })
+        .await
     }
 
     /// The room's roster, stopped sessions included.
@@ -367,8 +397,10 @@ impl Host {
         roster::parse(&said)
     }
 
-    /// Start `l` in the room, and read back the session it became.
+    /// Start `l` in the room, and read back the session it became; the room's ended entries of
+    /// its name, but the conversation it continues, are taken off the list first.
     pub async fn start(&self, l: &BgLaunch) -> Result<Started, String> {
+        self.sweep(&l.name, l.resume.as_deref()).await;
         let carried = l.carry()?;
         let started = async {
             let said = self.claude(&l.argv_with(&carried)?, &l.cwd).await?;
@@ -389,6 +421,7 @@ impl Host {
         name: &str,
         cwd: &Path,
     ) -> Result<Started, String> {
+        self.sweep(name, Some(session_id)).await;
         let args = ["--bg", "--resume", session_id].map(String::from);
         let said = self.claude(&args, cwd).await?;
         let mut s = self.answered(&said, name, true).await?;
@@ -432,10 +465,18 @@ impl Host {
         }
     }
 
-    /// Stop the session `id`; its conversation is kept in the room.
+    /// Stop the session `id`, and take it off the room's list once the roster reads it ended;
+    /// its conversation is kept in the room (ISS-2382).
     pub async fn stop(&self, id: &str) -> Result<(), String> {
         let args = ["stop", id].map(String::from);
-        self.claude(&args, &self.dirs.root).await.map(drop)
+        self.claude(&args, &self.dirs.root).await.map(drop)?;
+        match self.roster().await {
+            Ok(all) => {
+                self.remove(&prune::ended(&all, &[id.to_string()])).await;
+            }
+            Err(e) => tracing::warn!("[chat] the room's stopped session {id} stays listed: {e}"),
+        }
+        Ok(())
     }
 
     /// Restart the session `id` on the installed Claude Code, keeping its conversation.

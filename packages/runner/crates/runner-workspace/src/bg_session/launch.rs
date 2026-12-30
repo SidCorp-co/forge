@@ -426,6 +426,12 @@ pub async fn stop(id: &str) -> Result<(), String> {
     claude(&["stop".into(), id.into()], None).await.map(drop)
 }
 
+/// Take the ended session `id` off the background list; its conversation is kept, and
+/// `claude --resume` still finds it ([`super::prune`]).
+pub async fn rm(id: &str) -> Result<(), String> {
+    claude(&["rm".into(), id.into()], None).await.map(drop)
+}
+
 /// Restart the session `id` on the installed Claude Code, keeping its conversation.
 pub async fn respawn(id: &str) -> Result<String, String> {
     claude(&["respawn".into(), id.into()], None).await

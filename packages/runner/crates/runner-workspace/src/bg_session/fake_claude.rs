@@ -1,7 +1,12 @@
 //! A fake `claude` for this module's tests: a script over a state directory, answering the verbs
-//! the box runs (`agents --json`, `stop`, `--bg`) from files the test writes, and recording each
-//! call. Set as this thread's `claude` ([`super::FAKE_CLAUDE`]) while it lives, so a test never
+//! the box runs (`agents --json`, `stop`, `rm`, `--bg`) from files the test writes, and recording
+//! each call. Set as this thread's `claude` ([`super::FAKE_CLAUDE`]) while it lives, so a test never
 //! reaches this box's own background service.
+//!
+//! Two shapes of roster: a whole `roster.json` the test swaps ([`FakeClaude::new`]), or a list
+//! kept as one file per entry ([`FakeClaude::listing`]), where `stop`, `rm` and `--bg` change the
+//! entries as Claude Code does: `rm` takes the entry off the list and keeps its conversation, and
+//! `--bg --resume <session>` continues a kept conversation under its own id (ISS-2382).
 
 use std::path::{Path, PathBuf};
 
@@ -11,17 +16,59 @@ pub(crate) struct FakeClaude {
 
 const SCRIPT: &str = r#"#!/bin/sh
 state='STATE'
+entries="$state/entries"
 case "$1" in
   agents)
-    if [ -f "$state/holder" ] && ! kill -0 "$(cat "$state/holder")" 2>/dev/null; then
+    if [ -d "$entries" ]; then
+      printf '['; sep=''
+      for f in "$entries"/*.json; do
+        [ -f "$f" ] || continue
+        if [ "$3" != "--all" ] && ! grep -q '"pid"' "$f"; then continue; fi
+        printf '%s' "$sep"; cat "$f"; sep=','
+      done
+      printf ']\n'
+    elif [ -f "$state/holder" ] && ! kill -0 "$(cat "$state/holder")" 2>/dev/null; then
       cat "$state/freed.json"
     else
       cat "$state/roster.json"
     fi ;;
   stop)
     echo "$2" >> "$state/stops"
+    if [ -f "$state/on-stop/$2.json" ]; then mv "$state/on-stop/$2.json" "$entries/$2.json"; fi
     if [ -f "$state/on-stop.json" ]; then cp "$state/on-stop.json" "$state/roster.json"; fi ;;
+  rm)
+    echo "$2" >> "$state/rms"
+    if [ -f "$state/rm-refused/$2" ]; then cat "$state/rm-refused/$2" >&2; exit 1; fi
+    if [ ! -f "$entries/$2.json" ]; then echo "No session matching '$2'" >&2; exit 1; fi
+    mv "$entries/$2.json" "$state/removed/$2.json"
+    echo "removed $2" ;;
   --bg)
+    if [ -d "$entries" ]; then
+      echo "$*" >> "$state/launches"
+      name=''; resume=''
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          --) break ;;
+          --name) name="$2"; shift ;;
+          --resume) resume="$2"; shift ;;
+        esac
+        shift
+      done
+      id="b$(ls "$state/conversations" | wc -l | tr -d ' ')x$$"
+      if [ -n "$resume" ]; then
+        if [ ! -f "$state/conversations/$resume" ]; then
+          echo "No conversation found with session ID: $resume" >&2; exit 1
+        fi
+        sid="$resume"
+      else
+        sid="s-$id"
+        : > "$state/conversations/$sid"
+      fi
+      printf '{"pid":999999999,"id":"%s","kind":"background","sessionId":"%s","name":"%s","status":"idle","state":"idle","startedAt":9}' \
+        "$id" "$sid" "$name" > "$entries/$id.json"
+      printf 'backgrounded \302\267 %s \302\267 %s\n' "$id" "$name"
+      exit 0
+    fi
     echo "$*" >> "$state/launches"
     if [ -f "$state/on-bg.json" ]; then
       cp "$state/on-bg.json" "$state/roster.json"
@@ -79,6 +126,70 @@ impl FakeClaude {
         );
     }
 
+    /// A fake whose roster is kept one entry a file, each of `entries` (one JSON object, its
+    /// short `id` set) with its conversation kept, so `stop`, `rm` and `--bg` change it.
+    pub(crate) fn listing(tag: &str, entries: &[String]) -> Self {
+        let fake = Self::new(tag, "[]");
+        for dir in [
+            "entries",
+            "on-stop",
+            "removed",
+            "rm-refused",
+            "conversations",
+        ] {
+            std::fs::create_dir_all(fake.at(dir)).unwrap();
+        }
+        for e in entries {
+            fake.entry(e);
+        }
+        fake
+    }
+
+    /// Add or replace one entry of a [`FakeClaude::listing`], its conversation kept.
+    pub(crate) fn entry(&self, entry: &str) {
+        let v: serde_json::Value = serde_json::from_str(entry).unwrap();
+        let id = v["id"].as_str().expect("an entry with a short id");
+        self.write(&format!("entries/{id}.json"), entry);
+        if let Some(sid) = v["sessionId"].as_str() {
+            self.write(&format!("conversations/{sid}"), "");
+        }
+    }
+
+    /// The entry `claude stop <id>` leaves in a [`FakeClaude::listing`]; without one, a stop
+    /// takes nothing.
+    pub(crate) fn on_stop_entry(&self, entry: &str) {
+        let v: serde_json::Value = serde_json::from_str(entry).unwrap();
+        let id = v["id"].as_str().expect("an entry with a short id");
+        self.write(&format!("on-stop/{id}.json"), entry);
+    }
+
+    /// `claude rm <id>` refuses, printing `said` and exiting 1, as Claude Code does for an
+    /// unsafe worktree or unpushed commits.
+    pub(crate) fn refuse_rm(&self, id: &str, said: &str) {
+        self.write(&format!("rm-refused/{id}"), said);
+    }
+
+    /// The short ids a [`FakeClaude::listing`] lists now, sorted.
+    pub(crate) fn listed_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = std::fs::read_dir(self.at("entries"))
+            .unwrap()
+            .flatten()
+            .filter_map(|e| {
+                e.file_name()
+                    .to_str()
+                    .and_then(|n| n.strip_suffix(".json"))
+                    .map(str::to_string)
+            })
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    /// Whether the conversation `session_id` is still kept (a `claude --resume` finds it).
+    pub(crate) fn keeps_conversation(&self, session_id: &str) -> bool {
+        self.at(&format!("conversations/{session_id}")).is_file()
+    }
+
     /// What `claude --bg` prints, and the roster it leaves (`None`: unchanged).
     pub(crate) fn on_bg(&self, said: &str, roster_after: Option<&str>) {
         self.write("bg-said", said);
@@ -104,7 +215,7 @@ impl FakeClaude {
         self.write("holder", &pid.to_string());
     }
 
-    /// The calls recorded under `what` (`stops`, `launches`), one a line.
+    /// The calls recorded under `what` (`stops`, `rms`, `launches`), one a line.
     pub(crate) fn calls(&self, what: &str) -> String {
         std::fs::read_to_string(self.dir.join(what)).unwrap_or_default()
     }

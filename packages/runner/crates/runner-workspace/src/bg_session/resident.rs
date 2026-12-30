@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use super::launch::{self, BgLaunch, Started};
 use super::peer::{self, Priority, Receipt, Refused};
+use super::prune;
 use super::roster::{self, BgSession, RosterError};
 
 /// How long a woken session's live record may take to appear before a message to it is refused.
@@ -110,7 +111,8 @@ pub fn incarnation_of(s: &BgSession) -> String {
 }
 
 /// Stop every live session named `name`, and answer for none running after: a stop that did not
-/// take is said, never read as taken (ISS-1208).
+/// take is said, never read as taken (ISS-1208). Each session stopped is then taken off the
+/// background list, its conversation kept ([`super::prune`], ISS-2382).
 pub async fn kill(name: &str) -> Result<(), String> {
     let all = roster::list().await.map_err(|e| e.to_string())?;
     let live: Vec<&BgSession> = all
@@ -118,11 +120,13 @@ pub async fn kill(name: &str) -> Result<(), String> {
         .filter(|s| s.is_background() && s.is_live() && s.name.as_deref() == Some(name))
         .collect();
     let mut refused = Vec::new();
+    let mut stopped = Vec::new();
     for s in live {
         if let Some(id) = s.id.as_deref() {
             if let Err(e) = launch::stop(id).await {
                 refused.push(format!("{id}: {e}"));
             }
+            stopped.push(id.to_string());
         }
     }
     match listed(name).await {
@@ -130,6 +134,7 @@ pub async fn kill(name: &str) -> Result<(), String> {
             SEEN.lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .remove(name);
+            remove_stopped(name, &stopped).await;
             Ok(())
         }
         Presence::Alive(s) => Err(format!(
@@ -145,6 +150,41 @@ pub async fn kill(name: &str) -> Result<(), String> {
             "whether {name} still runs after `claude stop` could not be read: {why}"
         )),
     }
+}
+
+/// Take the sessions `stopped` off the background list once the roster reads them ended. The
+/// session is gone either way, so a roster that cannot be read here is said, not returned.
+async fn remove_stopped(name: &str, stopped: &[String]) {
+    if stopped.is_empty() {
+        return;
+    }
+    match roster::list_all().await {
+        Ok(all) => {
+            prune::remove(&prune::ended(&all, stopped), |id| async move {
+                launch::rm(&id).await
+            })
+            .await;
+        }
+        Err(e) => tracing::warn!(
+            "[master] {name}: its stopped sessions {} stay on the background list: {e}",
+            stopped.join(", ")
+        ),
+    }
+}
+
+/// Take every ended entry named `name` off the background list but the conversation `keep`'s
+/// ([`super::prune::stale`]), and answer the roster as it stands after.
+pub(crate) async fn sweep(name: &str, keep: Option<&str>) -> Result<Vec<BgSession>, RosterError> {
+    let all = roster::list_all().await?;
+    let gone = prune::remove(&prune::stale(&all, name, keep), |id| async move {
+        launch::rm(&id).await
+    })
+    .await
+    .removed;
+    Ok(all
+        .into_iter()
+        .filter(|s| !s.id.as_ref().is_some_and(|id| gone.contains(id)))
+        .collect())
 }
 
 /// What became of one message to the session named `name`.
@@ -300,7 +340,13 @@ pub enum Placed {
 /// conversation where one is named).
 pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
     match presence(p.name).await {
-        Presence::Alive(_) => return Ok(Placed::AlreadyUp),
+        Presence::Alive(_) => {
+            // what an earlier runner left listed goes now, not at this resident's next placement
+            if let Err(e) = sweep(p.name, None).await {
+                tracing::warn!("[master] {}: its ended sessions stay listed: {e}", p.name);
+            }
+            return Ok(Placed::AlreadyUp);
+        }
         Presence::Unanswered(why) => {
             return Err(format!(
                 "whether {} already runs could not be read, so none is started beside it: {why}",
@@ -323,19 +369,6 @@ pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
     launch::write_settings(&settings, &doc)?;
     // the last step before a start: a pane ended here is resumed now, never left ended (ISS-1304)
     super::cutover::make_way(p.name, p.resume, p.work).await?;
-    let stopped_bg = match p.resume {
-        Some(id) => roster::list_all()
-            .await
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .any(|s| s.is_background() && s.session_id == id),
-        None => false,
-    };
-    if let (Some(id), true) = (p.resume, stopped_bg) {
-        let woke = launch::resume(id, p.name, p.cwd).await?;
-        let told = deliver_when_up(id, p.brief, Priority::Next).await;
-        return Ok(Placed::Woken(woke, told));
-    }
     let mut launch = BgLaunch {
         name: p.name.to_string(),
         cwd: p.cwd.to_path_buf(),
@@ -350,6 +383,36 @@ pub async fn place(p: &Place<'_>) -> Result<Placed, String> {
         ..BgLaunch::default()
     };
     launch.resume = p.resume.map(str::to_string);
+    begin(launch, p.resume, p.brief).await
+}
+
+/// Begin the resident `launch` names, its ended entries swept first: the stopped background
+/// session holding `resume` woken with its saved options where the list still holds it, else
+/// `launch` started, continuing `resume` under its own id where one is named (`claude --resume`
+/// finds a conversation whose entry was removed).
+pub(crate) async fn begin(
+    launch: BgLaunch,
+    resume: Option<&str>,
+    brief: &str,
+) -> Result<Placed, String> {
+    let left = match (sweep(&launch.name, resume).await, resume) {
+        (Ok(left), _) => left,
+        (Err(e), Some(_)) => return Err(e.to_string()),
+        (Err(e), None) => {
+            tracing::warn!(
+                "[master] {}: its ended sessions stay listed: {e}",
+                launch.name
+            );
+            Vec::new()
+        }
+    };
+    let stopped_bg =
+        resume.is_some_and(|id| left.iter().any(|s| s.is_background() && s.session_id == id));
+    if let (Some(id), true) = (resume, stopped_bg) {
+        let woke = launch::resume(id, &launch.name, &launch.cwd).await?;
+        let told = deliver_when_up(id, brief, Priority::Next).await;
+        return Ok(Placed::Woken(woke, told));
+    }
     launch.start().await.map(Placed::Started)
 }
 
@@ -483,6 +546,10 @@ mod unconfirmed_tests {
         assert!(unconfirmed_said("m-a", "m", &busy).contains("cause: it is busy"));
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+#[path = "resident_prune_tests.rs"]
+mod prune_tests;
 
 #[cfg(all(test, target_os = "linux"))]
 mod unlisted_tests {

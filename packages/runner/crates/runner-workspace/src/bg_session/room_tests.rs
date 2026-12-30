@@ -372,3 +372,79 @@ fn the_login_copy_is_renamed_into_place_and_a_whole_old_copy_is_seen() {
     std::fs::write(&mine, "{\"refreshToken\":\"OLD-WHOLE-COPY\"}").unwrap();
     assert!(dirs.login_carries_refresh_token());
 }
+
+/// A room whose sandbox reads as running (a `sleep` holding its place), its `claude` the test's
+/// fake ([`Host::claude`]).
+#[cfg(target_os = "linux")]
+fn hosted_room(tag: &str) -> (Host, std::process::Child) {
+    let rooms = scratch(tag);
+    let dirs = RoomDirs::under(&rooms, "p");
+    std::fs::create_dir_all(&dirs.root).unwrap();
+    let holder = std::process::Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .unwrap();
+    let pid = holder.id();
+    let file = serde_json::json!({ "holder": pid, "procStart": proc_start(pid).unwrap() });
+    std::fs::write(&dirs.host_file, file.to_string()).unwrap();
+    (Host::of_dirs(dirs).unwrap(), holder)
+}
+
+#[cfg(target_os = "linux")]
+fn room_entry(id: &str, sid: &str, name: &str, live: bool) -> String {
+    let pid = if live { r#""pid":999999999,"# } else { "" };
+    format!(
+        r#"{{{pid}"id":"{id}","kind":"background","sessionId":"{sid}","name":"{name}","state":"blocked","startedAt":5}}"#
+    )
+}
+
+/// Criterion 4 of ISS-2382: a room agent's stopped session is taken off the room's list once it
+/// reads ended, its conversation kept for a later session to resume.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_room_agents_stopped_session_is_removed_from_the_rooms_list() {
+    use super::super::fake_claude::FakeClaude;
+    let name = "forge-chat-room-rm";
+    let (host, mut holder) = hosted_room("room-rm");
+    let fake = FakeClaude::listing("room-rm", &[room_entry("r1", "room-rm-s1", name, true)]);
+    fake.on_stop_entry(&room_entry("r1", "room-rm-s1", name, false));
+    host.stop("r1").await.unwrap();
+    assert_eq!(fake.calls("stops").trim(), "r1");
+    assert!(
+        fake.listed_ids().is_empty(),
+        "the room's stopped session is still listed"
+    );
+    assert!(fake.keeps_conversation("room-rm-s1"));
+    let _ = holder.kill();
+    let _ = holder.wait();
+}
+
+/// Criterion 4 of ISS-2382: starting a room agent over three ended entries of its name leaves
+/// one, the one started.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_room_agent_started_over_stale_entries_leaves_one_entry_of_its_name() {
+    use super::super::fake_claude::FakeClaude;
+    let name = "forge-chat-room-converge";
+    let (host, mut holder) = hosted_room("room-converge");
+    let fake = FakeClaude::listing(
+        "room-converge",
+        &[
+            room_entry("q1", "room-converge-s1", name, false),
+            room_entry("q2", "room-converge-s2", name, false),
+            room_entry("q3", "room-converge-s3", name, false),
+        ],
+    );
+    let launch = BgLaunch {
+        name: name.to_string(),
+        cwd: fake.dir.clone(),
+        settings: fake.dir.join("room.settings.json"),
+        permission_mode: "default".into(),
+        prompt: Some("first turn".into()),
+        ..BgLaunch::default()
+    };
+    let started = host.start(&launch).await.unwrap();
+    assert_eq!(fake.listed_ids(), [started.id]);
+    let _ = holder.kill();
+    let _ = holder.wait();
+}
