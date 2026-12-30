@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ notice: vi.fn(), inserted: [] as unknown[] }));
 vi.mock('./last-resort.js', () => ({ tellRoomNotice: h.notice }));
+vi.mock('./alarm-raised.js', () => ({ alarmedOf: async () => new Set<string>() }));
 vi.mock('./delivery.js', () => ({
   dropWaitingBefore: async () => [],
   giveBackFailed: async () => [],

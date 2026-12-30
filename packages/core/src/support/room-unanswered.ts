@@ -4,6 +4,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { findProjectSlugs } from '../projects/index.js';
+import { UNANSWERED_ALARM_TOOL } from './alarm-raised.js';
 import { answersOfConfig, supportConfigOf } from './grants.js';
 import { wakeMasters } from './master-voice.js';
 import { roomMessagesOwedOn } from './master-voice-owed.js';
@@ -13,7 +14,7 @@ import { REACT_TOOL } from './react-act.js';
 import { raiseRoomAlarm } from './room-alarm.js';
 import { insertAction, roomById } from './store.js';
 import { answersOfRow, postAnswersOf, settlesThread } from './thread-answer.js';
-import { sessionOwes, UNANSWERED_ALARM_TOOL } from './turn-retry.js';
+import { sessionOwes } from './turn-retry.js';
 
 // A master stood down, absent or silent is named: nobody else says why the room waits (ISS-2327).
 export const UNANSWERED_ALARM_MS = 5 * 60_000;

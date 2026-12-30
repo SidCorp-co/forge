@@ -6,6 +6,7 @@
 // @direct-test-of packages/core/src/agent-sessions/chat-turn.ts
 // @direct-test-of packages/core/src/agent-sessions/events-routes.ts
 // @direct-test-of packages/core/src/support/room-unanswered.ts
+// @direct-test-of packages/core/src/support/alarm-raised.ts
 
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

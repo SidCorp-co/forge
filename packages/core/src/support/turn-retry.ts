@@ -1,9 +1,10 @@
 // A turn that fails on Forge's side hands its messages back for a later turn; only when the tries run out is the technical channel told, once and only where the unanswered alarm did not tell it (ISS-2288 c173), and the room's people never.
 
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
+import { alarmedOf } from './alarm-raised.js';
 import { mentionsIn } from './channel.js';
 import { dropWaitingBefore, giveBackFailed, toldFailedAnywhere } from './delivery.js';
 import { deliverWaiting } from './dispatch.js';
@@ -127,26 +128,6 @@ const memberMessagesOf = (roomId: string, thread: string) =>
       ),
     );
 
-export const UNANSWERED_ALARM_TOOL = 'unanswered_alarm';
-
-async function alarmedOf(roomId: string, messages: readonly ActionRow[]): Promise<Set<string>> {
-  if (messages.length === 0) return new Set();
-  const raised = await db
-    .select({ id: supportActions.externalId })
-    .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, roomId),
-        eq(supportActions.tool, UNANSWERED_ALARM_TOOL),
-        inArray(
-          supportActions.externalId,
-          messages.map((m) => m.id),
-        ),
-      ),
-    );
-  return new Set(raised.map((r) => String(r.id)));
-}
-
 export const MAX_TRIES = 3;
 
 export const RETRY_DELAYS_MS: readonly number[] = [5_000, 20_000, 10 * 60_000];
@@ -235,7 +216,10 @@ async function tellFresh(
   const left = taken.filter((m) => !told.has(m.id) && !heldTooLong(m, now));
   if (left.length === 0) return;
   const waiting = left.filter((m) => waitsOnAnswer(m));
-  const alarmed = await alarmedOf(room.id, waiting);
+  const alarmed = await alarmedOf(
+    room.id,
+    waiting.map((m) => m.id),
+  );
   const untold = waiting.filter((m) => !alarmed.has(m.id));
   // an account-wide provider limit is one event, told once in the shared channel by `account-limit.ts`, never per room
   const said =
