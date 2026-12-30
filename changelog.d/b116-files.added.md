@@ -1,1 +1,1 @@
-**A master opens any file a member posts in a room it voices, not only pictures.** The thread read, the context read and the pass line name each file (name, type, size, its message) with the read that hands it over whole, up to the size Forge keeps for a room document, with nothing filed first; a file past that size or gone from the chat server is refused by name.
+**A master opens any file a member posts in a room it voices, not only pictures.** The thread and context reads name each file with a read handing it over whole; one too large is refused by name.
