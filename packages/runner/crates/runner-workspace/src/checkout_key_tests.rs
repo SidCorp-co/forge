@@ -49,7 +49,15 @@ fn a_credential_left_under_the_old_slug_is_found_through_the_binding_carrying_th
     let (at, said) = adopt(&base, ID, locate(&base, ID, "galewshot").unwrap());
     assert_eq!(at, cli_borrow_path_in(&base, ID));
     assert_eq!(std::fs::read_to_string(&at).unwrap(), CREDENTIAL);
-    assert!(!legacy_cli_borrow_path_in(&base, "catalo").exists());
+    let old = legacy_cli_borrow_path_in(&base, "catalo");
+    #[cfg(unix)]
+    assert_eq!(
+        std::fs::read_link(&old).ok(),
+        Some(at.clone()),
+        "the old path is not a link to the moved credential"
+    );
+    #[cfg(not(unix))]
+    assert!(!old.exists());
     assert!(said.unwrap().contains("catalo"));
     assert_eq!(locate(&base, ID, "galewshot"), Ok(Found::ById(at)));
 }
@@ -177,4 +185,88 @@ fn a_leftover_is_kept_while_the_id_keyed_copy_does_not_stand() {
         Ok(legacy_cli_borrow_path_in(&base, "catalo")),
         "the re-keyed binding no longer leads to the credential left under its old slug"
     );
+}
+
+fn handed_to_a_pane(_: &Path) -> Option<bool> {
+    Some(true)
+}
+
+fn handed_to_none(_: &Path) -> Option<bool> {
+    Some(false)
+}
+
+#[test]
+fn a_path_a_live_pane_was_handed_keeps_answering_across_sweeps_until_the_pane_ends() {
+    let (_s, base) = renamed_box(Path::new("/nowhere"));
+    let old = legacy_cli_borrow_path_in(&base, "forge");
+    let moved = follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_a_pane);
+    assert!(cli_borrow_path_in(&base, OTHER_ID).is_file(), "{moved:?}");
+    let again = follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_a_pane);
+    assert!(again.changed.is_empty(), "a later sweep touched the link: {again:?}");
+    assert_eq!(
+        crate::mcp::config::read_borrow(&old).map(|b| b.token),
+        Ok("t".to_string()),
+        "the path the pane was handed no longer answers after two sweeps: {moved:?} {again:?}"
+    );
+    std::fs::write(
+        cli_borrow_path_in(&base, OTHER_ID),
+        r#"{"url":"https://core","token":"t2"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        crate::mcp::config::read_borrow(&old).map(|b| b.token),
+        Ok("t2".to_string()),
+        "the old path is a second copy, not a link to the one credential"
+    );
+
+    let ended = follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_none);
+    assert!(
+        std::fs::symlink_metadata(&old).is_err(),
+        "the link outlived every pane naming it: {ended:?}"
+    );
+    assert!(cli_borrow_path_in(&base, OTHER_ID).is_file());
+}
+
+#[test]
+fn a_link_left_at_the_old_path_by_hand_survives_a_sweep_while_a_pane_names_it() {
+    let (_s, base) = renamed_box(Path::new("/nowhere"));
+    let old = legacy_cli_borrow_path_in(&base, "forge");
+    let by_id = cli_borrow_path_in(&base, OTHER_ID);
+    std::fs::create_dir_all(by_id.parent().unwrap()).unwrap();
+    std::fs::rename(&old, &by_id).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&by_id, &old).unwrap();
+    for _ in 0..2 {
+        let swept = follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_a_pane);
+        assert!(
+            swept.changed.is_empty() && !swept.problems.iter().any(|p| p.contains("forge-cli")),
+            "{swept:?}"
+        );
+    }
+    #[cfg(unix)]
+    assert!(old.is_file(), "the sweep removed a link a live pane names");
+}
+
+#[test]
+fn a_second_copy_a_pane_names_becomes_a_link_and_one_nobody_names_goes() {
+    let (_s, base) = renamed_box(Path::new("/nowhere"));
+    let old = legacy_cli_borrow_path_in(&base, "forge");
+    let by_id = cli_borrow_path_in(&base, OTHER_ID);
+    std::fs::create_dir_all(by_id.parent().unwrap()).unwrap();
+    std::fs::write(&by_id, r#"{"url":"https://core","token":"new"}"#).unwrap();
+    let unknown = follow_renames_with(&base, &[(OTHER_ID, "forge")], &|_| None);
+    #[cfg(unix)]
+    {
+        assert!(
+            std::fs::symlink_metadata(&old).unwrap().file_type().is_symlink(),
+            "a stale copy stands beside the id-keyed credential: {unknown:?}"
+        );
+        assert_eq!(
+            crate::mcp::config::read_borrow(&old).map(|b| b.token),
+            Ok("new".to_string())
+        );
+    }
+    let _ = unknown;
+    follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_none);
+    assert!(std::fs::symlink_metadata(&old).is_err());
 }

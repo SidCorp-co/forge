@@ -135,14 +135,19 @@ pub fn adopt(base: &Path, project_id: &str, found: Found) -> (PathBuf, Option<St
     let moved = to
         .parent()
         .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::rename(&path, &to));
+        .and_then(|()| move_leaving_link(&path, &to));
     match moved {
-        Ok(()) => (
+        Ok(linked) => (
             to.clone(),
             Some(format!(
-                "moved project {project_id}'s checkout credential from {} (left under the slug {slug}) to {}, where it is keyed by the project's id",
+                "moved project {project_id}'s checkout credential from {} (left under the slug {slug}) to {}, where it is keyed by the project's id{}",
                 path.display(),
-                to.display()
+                to.display(),
+                if linked {
+                    ", leaving a link at the old path for the panes already handed it"
+                } else {
+                    ""
+                }
             )),
         ),
         Err(e) => {
@@ -156,6 +161,88 @@ pub fn adopt(base: &Path, project_id: &str, found: Found) -> (PathBuf, Option<St
     }
 }
 
+/// `from` moved to `to`, with a link left at `from` for a pane already handed that path (ISS-2386):
+/// whether the link stands.
+fn move_leaving_link(from: &Path, to: &Path) -> std::io::Result<bool> {
+    #[cfg(unix)]
+    if std::fs::hard_link(from, to).is_ok() {
+        return Ok(link_over(to, from).is_ok());
+    }
+    std::fs::rename(from, to)?;
+    Ok(link_over(to, from).is_ok())
+}
+
+/// `at` replaced in one rename by a link to `target`, so a reader of `at` never finds it missing.
+#[cfg(unix)]
+fn link_over(target: &Path, at: &Path) -> std::io::Result<()> {
+    let tmp = at.with_extension(format!("link.{}", std::process::id()));
+    let _ = std::fs::remove_file(&tmp);
+    std::os::unix::fs::symlink(target, &tmp)?;
+    std::fs::rename(&tmp, at).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+#[cfg(not(unix))]
+fn link_over(_target: &Path, _at: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+/// The credential a project left under the slug `key`, once its id-keyed copy stands: removed where
+/// no live pane names it, else kept as a link to that copy, so the one credential has one live path
+/// and a pane placed before the move keeps reading the path it was handed until it ends.
+pub(crate) fn settle_leftover(
+    base: &Path,
+    project_id: &str,
+    key: &str,
+    handed: &dyn Fn(&Path) -> Option<bool>,
+) -> Result<Option<String>, String> {
+    let left = legacy_cli_borrow_path_in(base, key);
+    let to = cli_borrow_path_in(base, project_id);
+    let Ok(meta) = std::fs::symlink_metadata(&left) else {
+        return Ok(None);
+    };
+    let remove = |why: &str| match std::fs::remove_file(&left) {
+        Ok(()) => Ok(Some(format!(
+            "removed {}, a checkout credential project {project_id} left under the slug {key}, as {why}",
+            left.display()
+        ))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!(
+            "{} (project {project_id}'s credential under the slug {key}) could not be removed: {e}",
+            left.display()
+        )),
+    };
+    if handed(&left) == Some(false) {
+        return remove("no live pane on this box names it");
+    }
+    if meta.file_type().is_symlink() && same_file(&left, &to) {
+        return Ok(None);
+    }
+    match link_over(&to, &left) {
+        Ok(()) => Ok(Some(format!(
+            "left {} as a link to {}, as a live pane on this box may name it (project {project_id}, slug {key})",
+            left.display(),
+            to.display()
+        ))),
+        Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
+            remove("this platform keeps no link")
+        }
+        Err(e) => Err(format!(
+            "{} (project {project_id}'s credential under the slug {key}) could not be made a link to {}: {e}",
+            left.display(),
+            to.display()
+        )),
+    }
+}
+
+fn same_file(a: &Path, b: &Path) -> bool {
+    matches!(
+        (std::fs::canonicalize(a), std::fs::canonicalize(b)),
+        (Ok(a), Ok(b)) if a == b
+    )
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Followed {
     pub changed: Vec<String>,
@@ -163,6 +250,15 @@ pub struct Followed {
 }
 
 pub fn follow_renames(base: &Path, served: &[(&str, &str)]) -> Followed {
+    let live = handed::Live::default();
+    follow_renames_with(base, served, &|p| live.names(p))
+}
+
+fn follow_renames_with(
+    base: &Path,
+    served: &[(&str, &str)],
+    handed: &dyn Fn(&Path) -> Option<bool>,
+) -> Followed {
     let mut out = Followed::default();
     let mut cfg = match Config::load_in(base) {
         Ok(cfg) => cfg,
@@ -197,17 +293,9 @@ pub fn follow_renames(base: &Path, served: &[(&str, &str)]) -> Followed {
             .chain(std::iter::once(&slug.to_string()))
             .filter(|_| by_id)
         {
-            let left = legacy_cli_borrow_path_in(base, key);
-            match std::fs::remove_file(&left) {
-                Ok(()) => out.changed.push(format!(
-                    "removed {}, a checkout credential project {project_id} left under the slug {key}",
-                    left.display()
-                )),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => out.problems.push(format!(
-                    "{} (project {project_id}'s credential under the slug {key}) could not be removed: {e}",
-                    left.display()
-                )),
+            match settle_leftover(base, project_id, key, handed) {
+                Ok(said) => out.changed.extend(said),
+                Err(problem) => out.problems.push(problem),
             }
         }
         if keys.is_empty() || keys == [slug] {
@@ -253,6 +341,9 @@ pub fn follow_renames(base: &Path, served: &[(&str, &str)]) -> Followed {
     }
     out
 }
+
+#[path = "checkout_key_handed.rs"]
+pub mod handed;
 
 #[cfg(test)]
 #[path = "checkout_key_tests.rs"]

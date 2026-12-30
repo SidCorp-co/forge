@@ -504,6 +504,12 @@ pub fn write_cli_borrow(
     let base = runner_platform::config::base_dir()?;
     let written =
         write_cli_borrow_at(&cli_borrow_path_in(&base, project_id), core_url, credential)?;
+    if matches!(written, CliBorrow::Written(_)) {
+        let live = crate::checkout_key::handed::Live::default();
+        crate::checkout_key::settle_leftover(&base, project_id, slug, &|p| live.names(p))
+            .map_err(Error::Other)?;
+        return Ok(written);
+    }
     match std::fs::remove_file(legacy_cli_borrow_path_in(&base, slug)) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -557,21 +563,59 @@ impl std::fmt::Debug for Borrowed {
 /// pass over to is the box's operator PAT, which reaches only the projects one
 /// person pasted it for.
 pub fn borrowed_credential() -> Result<Option<Borrowed>> {
-    borrowed_credential_from(std::env::var_os(CLI_BORROW_VAR))
+    let var = |k| std::env::var(k).ok().filter(|v| !v.is_empty());
+    borrowed_credential_from(
+        std::env::var_os(CLI_BORROW_VAR),
+        var("FORGE_PROJECT_ID").as_deref(),
+        var("FORGE_PROJECT_SLUG").as_deref(),
+    )
 }
 
-fn borrowed_credential_from(var: Option<std::ffi::OsString>) -> Result<Option<Borrowed>> {
+fn borrowed_credential_from(
+    var: Option<std::ffi::OsString>,
+    project_id: Option<&str>,
+    slug: Option<&str>,
+) -> Result<Option<Borrowed>> {
     let Some(path) = var.filter(|v| !v.is_empty()).map(PathBuf::from) else {
         return Ok(None);
     };
     let borrowed = read_borrow(&path).map_err(|why| {
+        let what = moved_since_placed(&path, project_id, slug).unwrap_or_else(|| {
+            "this pane's project credential is that file's `token`, written when the checkout was \
+             provisioned — re-provision the checkout"
+                .to_string()
+        });
         Error::Config(format!(
-            "${CLI_BORROW_VAR} names {}, which {why}; this pane's project credential is that \
-             file's `token`, written when the checkout was provisioned — re-provision the checkout",
+            "${CLI_BORROW_VAR} names {}, which {why}; {what}",
             path.display()
         ))
     })?;
     Ok(Some(borrowed))
+}
+
+/// What a pane handed a slug-keyed credential path is told once the runner keyed the credential by
+/// its project's id and no link at the old path stands (ISS-2386): where it is now, and the call
+/// that re-places the pane.
+fn moved_since_placed(path: &Path, project_id: Option<&str>, slug: Option<&str>) -> Option<String> {
+    let dir = path.parent()?;
+    let master = dir.parent()?;
+    if master.file_name()? != "master" {
+        return None;
+    }
+    let moved = cli_borrow_path_in(master.parent()?, project_id?);
+    if !moved.is_file() {
+        return None;
+    }
+    let slug = slug.or(dir.file_name()?.to_str())?;
+    Some(format!(
+        "CHECKOUT_CREDENTIAL_MOVED: this box's runner keys a checkout credential by its project's \
+         id, and this project's is now {moved}. This pane was handed the old path when it was \
+         placed: re-place it to be handed the new one (`forge-runner master kill {slug}` on the \
+         box ends a master, and the next sweep places it again on the same conversation; a run's \
+         pane is re-placed by dispatching the run again). Until then, prefix a call with \
+         `{CLI_BORROW_VAR}={moved}`",
+        moved = moved.display()
+    ))
 }
 
 /// The `{url, token}` [`write_cli_borrow`] left at `path`, or why the file holds none, in words
@@ -642,14 +686,14 @@ mod borrowed_token_tests {
 
     #[test]
     fn a_pane_with_no_borrow_reads_none() {
-        assert_eq!(borrowed_credential_from(None).unwrap(), None);
+        assert_eq!(borrowed_credential_from(None, None, None).unwrap(), None);
     }
 
     #[test]
     fn the_written_checkout_credential_is_the_token_read_back() {
         let path = dir().join("forge-cli.json");
         write_cli_borrow_at(&path, "https://core/", Some("tok-1")).unwrap();
-        let got = borrowed_credential_from(Some(path.clone().into_os_string())).unwrap();
+        let got = borrowed_credential_from(Some(path.clone().into_os_string()), None, None).unwrap();
         assert_eq!(
             got,
             Some(Borrowed {
@@ -665,20 +709,57 @@ mod borrowed_token_tests {
     fn a_borrow_naming_a_missing_or_tokenless_file_is_refused_by_path() {
         let d = dir();
         let missing = d.join("missing.json");
-        let err = borrowed_credential_from(Some(missing.clone().into_os_string())).unwrap_err();
+        let err = borrowed_credential_from(Some(missing.clone().into_os_string()), None, None).unwrap_err();
         assert!(
             err.to_string().contains(&missing.display().to_string()),
             "{err}"
         );
         let empty = d.join("empty.json");
         std::fs::write(&empty, r#"{"url":"https://core"}"#).unwrap();
-        let err = borrowed_credential_from(Some(empty.into_os_string())).unwrap_err();
+        let err = borrowed_credential_from(Some(empty.into_os_string()), None, None).unwrap_err();
         assert!(err.to_string().contains("holds no `token`"), "{err}");
         let urlless = d.join("urlless.json");
+        assert!(
+            !err.to_string().contains("CHECKOUT_CREDENTIAL_MOVED"),
+            "a path that is no master's names a move: {err}"
+        );
         std::fs::write(&urlless, r#"{"token":"tok-1"}"#).unwrap();
-        let err = borrowed_credential_from(Some(urlless.into_os_string())).unwrap_err();
+        let err = borrowed_credential_from(Some(urlless.into_os_string()), None, None).unwrap_err();
         assert!(err.to_string().contains("holds no `url`"), "{err}");
         std::fs::remove_dir_all(d).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod moved_borrow_tests {
+    use super::*;
+
+    const ID: &str = "d1bb4907-0000-4000-8000-000000000009";
+
+    #[test]
+    fn a_pane_handed_a_path_the_runner_moved_is_told_the_new_path_and_the_call_that_re_places_it() {
+        let base = std::env::temp_dir().join(format!("moved-borrow-{}", uuid::Uuid::new_v4()));
+        let old = legacy_cli_borrow_path_in(&base, "forge");
+        let moved = cli_borrow_path_in(&base, ID);
+        write_cli_borrow_at(&moved, "https://core", Some("tok")).unwrap();
+        let err = borrowed_credential_from(Some(old.clone().into_os_string()), Some(ID), None)
+            .unwrap_err()
+            .to_string();
+        for want in [
+            "CHECKOUT_CREDENTIAL_MOVED",
+            &old.display().to_string(),
+            &moved.display().to_string(),
+            "`forge-runner master kill forge`",
+            &format!("`FORGE_BORROW_FROM={}`", moved.display()),
+        ] {
+            assert!(err.contains(want), "the refusal names no {want}: {err}");
+        }
+        assert!(!err.contains("tok"), "{err}");
+        let unknown = borrowed_credential_from(Some(old.into_os_string()), None, None)
+            .unwrap_err()
+            .to_string();
+        assert!(unknown.contains("re-provision the checkout"), "{unknown}");
+        std::fs::remove_dir_all(&base).unwrap();
     }
 }
 
