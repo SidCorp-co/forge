@@ -102,7 +102,7 @@ describe('a red last runner-autorelease run is said, naming the failing test (IS
 
   it('puts the line in the release prompt the run reads', async () => {
     const { deps } = host(RED);
-    const text = promptWith(await readRunnerAutoreleaseLine('p1', 'dev', deps));
+    const text = await promptWith(await readRunnerAutoreleaseLine('p1', 'dev', deps));
     expect(text).toContain(`\`${TEST}\``);
     expect(text.indexOf(TEST)).toBeLessThan(text.indexOf('### How you reach Forge'));
   });
@@ -127,7 +127,7 @@ describe('a green last runner-autorelease run adds no line (ISS-1655 criterion 2
     const { deps } = host(run());
     const line = await readRunnerAutoreleaseLine('p1', 'dev', deps);
     expect(line).toBe('');
-    expect(promptWith(line)).not.toContain('runner-autorelease');
+    expect(await promptWith(line)).not.toContain('runner-autorelease');
   });
 
   it('says nothing where the repository has no such workflow, or no host to read it through', async () => {
@@ -154,7 +154,7 @@ const plan: ReleasePlan = {
   procedure: null,
 };
 
-function promptWith(runnerAutorelease: string): string {
+function promptWith(runnerAutorelease: string): Promise<string> {
   return buildReleaseBatchPrompt({
     runId: 'run-1',
     projectId: 'project-1',

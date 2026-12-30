@@ -17,7 +17,7 @@ interface StewardNotesPorts {
    * The steward's facts version today (`steward/facts-version.ts:stewardFactsVersion`): a note
    * records the one it was written under, and reads stale under another.
    */
-  factsVersion(): string;
+  factsVersion(): Promise<string>;
 }
 
 const slot = portSlot<StewardNotesPorts>('steward-notes', 'provideStewardNotesPorts');

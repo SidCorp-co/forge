@@ -76,7 +76,7 @@ export async function notesOf(
     peopleOf(rows.map((r) => r.writtenBy)),
     conditionStatusesOf(rows),
   ]);
-  const facts = rows.length > 0 ? factsVersion() : null;
+  const facts = rows.length > 0 ? await factsVersion() : null;
   return new Map(
     rows.map((r) => {
       const who = people.get(r.writtenBy);
@@ -114,6 +114,7 @@ export async function writeNoteRow(input: {
   write: StewardNoteWrite;
   writtenBy: string;
 }): Promise<NoteRow> {
+  const facts = await factsVersion();
   return db.transaction(async (tx) => {
     const now = new Date();
     await tx
@@ -138,7 +139,7 @@ export async function writeNoteRow(input: {
         basis: input.write.basis,
         writtenBy: input.writtenBy,
         runId: input.write.runId,
-        factsVersion: factsVersion(),
+        factsVersion: facts,
         writtenAt: now,
       })
       .returning();

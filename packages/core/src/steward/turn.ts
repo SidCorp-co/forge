@@ -118,12 +118,16 @@ export async function runGatewayAct(args: {
       run.subjectKind === 'issue'
         ? await stewardPorts().releaseFacts(run.projectId, run.subjectId)
         : null;
+    const [method, context] = await Promise.all([
+      actPrompt(act),
+      actContext(run, args.standing, facts),
+    ]);
     const gen = runTurnEvents({
       provider: opened.provider,
       model,
       messages: [
-        { role: 'system', content: lessons ? `${actPrompt(act)}\n\n${lessons}` : actPrompt(act) },
-        { role: 'user', content: actContext(run, args.standing, facts) },
+        { role: 'system', content: lessons ? `${method}\n\n${lessons}` : method },
+        { role: 'user', content: context },
       ],
       tools: stewardToolset(ctx, args.stewardId),
       temperature: 0,

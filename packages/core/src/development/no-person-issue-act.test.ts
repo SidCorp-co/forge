@@ -314,8 +314,8 @@ describe("no issue's standing says a person's act on a question (fix round 2)", 
     expect(found.map((f) => relative(CORE, f))).toEqual([]);
   });
 
-  it('tells the steward no note names a person or role who must act on an issue', () => {
-    expect(actPrompt('note')).toContain(
+  it('tells the steward no note names a person or role who must act on an issue', async () => {
+    expect(await actPrompt('note')).toContain(
       'No note names a person or a role who must act on an issue',
     );
   });

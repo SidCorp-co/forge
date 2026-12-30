@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 // @direct-test-of packages/core/src/questions/cards.ts
 // @direct-test-of packages/core/src/prompt/facts/affordance-cards.ts
 // A run reads its map and its release block at the moment it parks, asks, marks or aborts; each door
@@ -22,6 +23,8 @@ import {
   DRIVE_TOOL_REFERENCE_TEXT,
   STEP_TOOL_REFERENCE_TEXT,
 } from './drive-rules.js';
+
+const RELEASE_STATE = await releaseBatchStatePrompt();
 
 const CODES = new Set<string>([
   ...QUESTION_REFUSAL_CODES,
@@ -146,21 +149,21 @@ describe('a release run says what left when it stops', () => {
       'RELEASE_VERSION_UNDECIDED',
       'RELEASE_CARRIED_CONTRADICTS',
     ]) {
-      expect(releaseBatchStatePrompt).toContain(word);
+      expect(RELEASE_STATE).toContain(word);
     }
   });
 
   it('names only refusals core returns', () => {
-    expect(unknown(releaseBatchStatePrompt)).toEqual([]);
+    expect(unknown(RELEASE_STATE)).toEqual([]);
   });
 
   // REQ-40 BC-7, BC-9: the release page reads what an admin must do from the range the run reports
   it('reports its range from the checkout before finish, by the verb the runner ships', () => {
-    const report = releaseBatchStatePrompt.indexOf(
+    const report = RELEASE_STATE.indexOf(
       'forge-runner release range --project-id <projectId> --run <runId> --head <sha>',
     );
     expect(report).toBeGreaterThan(-1);
-    expect(report).toBeLessThan(releaseBatchStatePrompt.indexOf('/finish -X POST'));
+    expect(report).toBeLessThan(RELEASE_STATE.indexOf('/finish -X POST'));
   });
 
   it('catches a refusal no code list holds', () => {
@@ -169,7 +172,7 @@ describe('a release run says what left when it stops', () => {
 
   // ISS-1076 (FB-542): agenfold's `batch-release-0.189.0` and `gate-v0.190.0` outlived their release
   it('removes the trees it made once it finishes or aborts, and names one it cannot', () => {
-    const rule = releaseBatchStatePrompt.slice(releaseBatchStatePrompt.indexOf('Leave no tree'));
+    const rule = RELEASE_STATE.slice(RELEASE_STATE.indexOf('Leave no tree'));
     expect(rule).toContain('git worktree remove --force <path>');
     expect(rule).toContain('status --porcelain');
     expect(rule).toContain("as the master's to remove");

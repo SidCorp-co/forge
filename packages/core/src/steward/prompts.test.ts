@@ -1,10 +1,22 @@
+// @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 import { createEntityCommentRequestSchema } from '@forge/contracts/comments';
 import { STEWARD_ACTS } from '@forge/contracts/steward';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { provideTeachingReader } from '../knowledge/teaching.js';
+import { seededReader, seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { actContext, actPrompt } from './prompts.js';
 import type { RunRow } from './runs-store.js';
 
-const all = STEWARD_ACTS.map((act) => [act, actPrompt(act)] as const);
+const all = await Promise.all(
+  STEWARD_ACTS.map(async (act) => [act, await actPrompt(act)] as const),
+);
+const followthroughSaid = (await actPrompt('release_followthrough')).replace(/\s+/g, ' ');
+const saidAt = async (judgedOn: string | null) =>
+  (await actPrompt('release_followthrough', { kind: 'running' }, judgedOn)).replace(/\s+/g, ' ');
+const commentBodies = [
+  ['observed', await actPrompt('release_followthrough')],
+  ['unobserved', await actPrompt('release_followthrough', { kind: 'none' })],
+] as const;
 
 // ISS-861 (owner, 2026-11-01): a steward act is told its goal and the doors it acts through, not a
 // script with a question count. No door refuses a question by count either (ISS-904).
@@ -17,31 +29,31 @@ describe('a steward act is told a goal, not a script', () => {
     expect(prompt).not.toContain('one is open at a time per reporter');
   });
 
-  it('keeps the limits the steward may not cross', () => {
-    const stuck = actPrompt('stuck_diagnosis');
+  it('keeps the limits the steward may not cross', async () => {
+    const stuck = await actPrompt('stuck_diagnosis');
     expect(stuck).toContain('Never dispatch a run');
     expect(stuck).toContain('drop, decline, merge or verify anything yourself');
-    expect(actPrompt('triage_draft')).toContain('Never decline an item');
-    expect(actPrompt('output_check')).toContain('You never move an issue back');
+    expect(await actPrompt('triage_draft')).toContain('Never decline an item');
+    expect(await actPrompt('output_check')).toContain('You never move an issue back');
   });
 
   // ISS-1057 (owner direction, 2026-11-07): agents decide and execute on the record; an act the
   // steward does not take is asked of whoever takes it, the master included, never framed as a
   // person's by default
-  it('asks whoever owns an act, not a person by default', () => {
-    const stuck = actPrompt('stuck_diagnosis');
+  it('asks whoever owns an act, not a person by default', async () => {
+    const stuck = await actPrompt('stuck_diagnosis');
     expect(stuck).toContain('Forge addresses each ask to whoever takes the act');
     expect(stuck).toContain("the project's master where it holds it");
     expect(stuck).not.toContain("What is a person's, asked with steward_decide");
     expect(stuck).not.toContain('a person answers those');
-    const triage = actPrompt('triage_draft');
+    const triage = await actPrompt('triage_draft');
     expect(triage).toContain('a decline takes feedback.approve, and is asked of whoever holds it');
     expect(triage).not.toContain("a decline is a person's decision");
   });
 
   // ISS-1527: 'the original' read as the nearest hit, which can itself be a duplicate (FEEDBACK_DUPLICATE_CHAIN)
-  it('points a duplicate at the root of the nearest hit, never the hit', () => {
-    const triage = actPrompt('triage_draft');
+  it('points a duplicate at the root of the nearest hit, never the hit', async () => {
+    const triage = await actPrompt('triage_draft');
     expect(triage).toContain(
       "the root of the nearest hit: the hit's own `duplicateOf` when the hit is itself a duplicate, never the hit",
     );
@@ -49,18 +61,18 @@ describe('a steward act is told a goal, not a script', () => {
   });
 
   // ISS-1006 (owner 2026-11-05): every door that asks is taught the plain text, the ask door too
-  it('teaches the plain text on every door that asks', () => {
+  it('teaches the plain text on every door that asks', async () => {
     for (const act of ['intake_check', 'breakdown_check'] as const) {
-      expect(actPrompt(act)).toContain('Every steward_ask carries `plain`');
+      expect(await actPrompt(act)).toContain('Every steward_ask carries `plain`');
     }
-    expect(actPrompt('stuck_diagnosis')).toContain('Every steward_decide carries `plain`');
+    expect(await actPrompt('stuck_diagnosis')).toContain('Every steward_decide carries `plain`');
   });
 });
 
 // ISS-1267 (FB-697, agenfold L-88): the follow-through wrote verdicts before it read the issue's
 // criteria, their design classes and judged-build, and each was refused for what that read showed
 describe('the release follow-through reads before it judges', () => {
-  const said = actPrompt('release_followthrough').replace(/\s+/g, ' ');
+  const said = followthroughSaid;
 
   it('reads the criteria, their class and judge, then judged-build, before the first verdict', () => {
     const first = said.indexOf('Read before your first verdict');
@@ -87,11 +99,8 @@ describe('the release follow-through reads before it judges', () => {
 // follow-through wrote runtime verdicts the door refuses `VERDICT_IDENTITY_NOT_COUNTED`; the identity
 // it is taught is the one the project's release counts
 describe('the release follow-through records the identity the project counts', () => {
-  const said = (judgedOn: string | null) =>
-    actPrompt('release_followthrough', { kind: 'running' }, judgedOn).replace(/\s+/g, ' ');
-
-  it('where the project names no judgedOn, teaches a commit identity and its body, never a runtime', () => {
-    const text = said(null);
+  it('where the project names no judgedOn, teaches a commit identity and its body, never a runtime', async () => {
+    const text = await saidAt(null);
     expect(text).toContain('names no testing environment');
     expect(text).toContain('`VERDICT_IDENTITY_NOT_COUNTED`');
     expect(text).toContain('"identity": { "kind": "commit", "sha":');
@@ -102,8 +111,8 @@ describe('the release follow-through records the identity the project counts', (
     expect(text).toContain('A version is never a runtime (`VERDICT_RUNTIME_NOT_FULL`)');
   });
 
-  it('where the project names judgedOn, keeps the runtime identity and names the environment', () => {
-    const text = said('staging');
+  it('where the project names judgedOn, keeps the runtime identity and names the environment', async () => {
+    const text = await saidAt('staging');
     expect(text).toContain('`{ kind: "runtime", ref: <its sha, written whole> }`');
     expect(text).toContain('judged on `staging` (`delivery.judgedOn`)');
     expect(text).not.toContain('"kind": "commit"');
@@ -116,14 +125,14 @@ describe('a steward reads again before it writes, and reads a card before its fi
     expect(prompt).toContain('Read the item again right before each write');
   });
 
-  it('a runner act reads the door card before its first call; a gateway turn has its tools instead', () => {
-    const runner = actPrompt('release_followthrough');
+  it('a runner act reads the door card before its first call; a gateway turn has its tools instead', async () => {
+    const runner = await actPrompt('release_followthrough');
     expect(runner).toContain('Before your first call of a door, read its card');
     expect(runner).toContain('`GET /api/guides/doors.md?door=<METHOD path>`');
-    expect(actPrompt('stuck_diagnosis')).not.toContain('GET /api/guides/doors.md');
+    expect(await actPrompt('stuck_diagnosis')).not.toContain('GET /api/guides/doors.md');
   });
 
-  it("a runner job's brief sends it to the item's standing row, never says it holds none", () => {
+  it("a runner job's brief sends it to the item's standing row, never says it holds none", async () => {
     const run = {
       projectId: 'p-1',
       subjectKey: 'ISS-7',
@@ -131,7 +140,7 @@ describe('a steward reads again before it writes, and reads a card before its fi
       subjectId: 'i-7',
       events: [{ trigger: 'item_stuck', at: '2026-12-27T00:00:00Z' }],
     } as unknown as RunRow;
-    const brief = actContext(run, 'read by the run');
+    const brief = await actContext(run, 'read by the run');
     expect(brief).toContain(
       'read the row whose `subject.key` is ISS-7 in `GET /api/projects/p-1/standings` before your first act and again right before each write',
     );
@@ -140,14 +149,62 @@ describe('a steward reads again before it writes, and reads a card before its fi
 });
 
 describe('a steward told to comment on a requirement is told the body the door takes', () => {
-  it.each([
-    ['observed', actPrompt('release_followthrough')],
-    ['unobserved', actPrompt('release_followthrough', { kind: 'none' })],
-  ])('the %s follow-through shows a body accepted as written', (_name, text) => {
-    const body = text.match(/requirements\/<key>\/comments` with `(\{[^`]*\})`/)?.[1];
-    expect(body, 'no body shown beside the requirement comment call').toBeTruthy();
-    expect(createEntityCommentRequestSchema.safeParse(JSON.parse(body as string)).success).toBe(
-      true,
+  it.each(commentBodies)(
+    'the %s follow-through shows a body accepted as written',
+    (_name, text) => {
+      const body = text.match(/requirements\/<key>\/comments` with `(\{[^`]*\})`/)?.[1];
+      expect(body, 'no body shown beside the requirement comment call').toBeTruthy();
+      expect(createEntityCommentRequestSchema.safeParse(JSON.parse(body as string)).success).toBe(
+        true,
+      );
+    },
+  );
+});
+
+describe('what a steward act is told is read from knowledge (REQ-140 BC-1)', () => {
+  afterEach(() => provideTeachingReader(seededReader));
+  const planted = () => {
+    const entries = new Map(
+      [...seededTeaching()].map(([slug, e]) => [
+        slug,
+        slug.startsWith('steward-') ? { ...e, body: `PLANTED-${slug} ${e.body}` } : e,
+      ]),
     );
+    provideTeachingReader(async (t) => (t.orgId === null ? { id: 'planted', entries } : undefined));
+  };
+  const run = {
+    projectId: 'p-1',
+    subjectKey: 'ISS-7',
+    subjectKind: 'issue',
+    subjectId: 'i-7',
+    events: [],
+  } as unknown as RunRow;
+
+  it('serves each act its role, runtime and method as written in knowledge, with no core change', async () => {
+    planted();
+    const told = (await Promise.all(STEWARD_ACTS.map((act) => actPrompt(act)))).join('\n');
+    const followthrough = [
+      await actPrompt('release_followthrough', { kind: 'undeclared', reason: 'no target' }, 'stg'),
+      await actPrompt('release_followthrough', { kind: 'none' }),
+      await actContext(run, 'read by the run'),
+      await actContext(run, { note: { stale: true } } as never),
+    ].join('\n');
+    const slugs = [...seededTeaching().keys()].filter((s) => s.startsWith('steward-'));
+    expect(slugs.length).toBeGreaterThan(15);
+    expect(slugs.filter((s) => !`${told}\n${followthrough}`.includes(`PLANTED-${s} `))).toEqual([]);
+  });
+
+  it('fills every placeholder it names, and a rewritten act reads its new words', async () => {
+    const said = await actPrompt(
+      'release_followthrough',
+      { kind: 'undeclared', reason: 'R' },
+      'stg',
+    );
+    expect(said).not.toMatch(
+      /\{(head|verdictIdentity|judgedOn|reason|plainDecisionRule|deliveryCheck)\}/,
+    );
+    expect(said).toContain('not properly declared (R)');
+    planted();
+    expect(await actPrompt('note')).toContain('PLANTED-steward-act-note Act: note (BC-7).');
   });
 });

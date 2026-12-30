@@ -5755,6 +5755,13 @@
       "when": 1863216000000,
       "tag": "0925_the_assistants_prompt_texts_are_taught_from_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 913,
+      "version": "7",
+      "when": 1863302400000,
+      "tag": "0926_the_release_and_steward_prompts_are_taught_from_knowledge",
+      "breakpoints": true
     }
   ]
 }

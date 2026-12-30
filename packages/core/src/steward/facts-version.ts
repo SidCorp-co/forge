@@ -28,13 +28,15 @@ export function factsVersionOf(revision: string, methods: readonly string[]): st
 }
 
 /** The method each gateway act is told: a note is written by one of them, never by a runner job. */
-export const gatewayMethods = (): string[] =>
-  STEWARD_ACTS.filter((a) => STEWARD_ACT_RUNTIME[a] === 'gateway_turn').map((a) => actPrompt(a));
+export const gatewayMethods = (): Promise<string[]> =>
+  Promise.all(
+    STEWARD_ACTS.filter((a) => STEWARD_ACT_RUNTIME[a] === 'gateway_turn').map((a) => actPrompt(a)),
+  );
 
-let memo: string | null = null;
-
-/** The facts version today: one digest for the life of the process, the same on every core. */
-export function stewardFactsVersion(): string {
-  memo ??= factsVersionOf(STEWARD_FACTS_REVISION, gatewayMethods());
-  return memo;
+/**
+ * The facts version today, from the methods in force: a knowledge write to one moves it as a core
+ * change did, and the texts' own cache keeps the read cheap.
+ */
+export async function stewardFactsVersion(): Promise<string> {
+  return factsVersionOf(STEWARD_FACTS_REVISION, await gatewayMethods());
 }

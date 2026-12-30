@@ -52,21 +52,9 @@
       "literals": 2,
       "bytes": 602
     },
-    "packages/core/src/prompt/state-prompts/release-batch.ts": {
-      "literals": 1,
-      "bytes": 9079
-    },
     "packages/core/src/prompt/system.ts": {
       "literals": 6,
       "bytes": 2854
-    },
-    "packages/core/src/release-batch/prompt.ts": {
-      "literals": 8,
-      "bytes": 9312
-    },
-    "packages/core/src/steward/prompts.ts": {
-      "literals": 21,
-      "bytes": 8815
     },
     "packages/core/src/support/case-reuse.ts": {
       "literals": 1,

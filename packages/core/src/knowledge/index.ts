@@ -82,6 +82,7 @@ export {
   selectOnDemandSourcesFromKnowledge,
   updateKnowledgeLinks,
 } from './service.js';
+export { fillTaught, type TaughtValues, taughtBody } from './taught-body.js';
 export { forgetTeaching, taughtText, textInForce } from './teaching.js';
 export {
   guideOfPart,

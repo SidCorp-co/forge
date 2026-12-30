@@ -368,7 +368,7 @@ async function cutReleaseBatch(sent: CreateReleaseBatchArgs): Promise<CreateRele
   const marked = await markedCommitsOf(issueIds);
   // a red last runner release run is said to the run, never held on (ISS-1655)
   const runnerAutorelease = await readRunnerAutoreleaseLine(projectId, defaultBranch);
-  const promptString = buildReleaseBatchPrompt({
+  const promptString = await buildReleaseBatchPrompt({
     runId: run.id,
     projectId,
     defaultBranch,

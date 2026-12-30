@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 // @direct-test-of packages/core/src/guides/
 // @direct-test-of packages/core/src/prompt/facts/registry.ts
 // @direct-test-of packages/core/src/prompt/state-prompts/release-batch.ts
@@ -20,6 +21,8 @@ import type { GuideSlug } from './guide-ref.js';
 import { OWNER_ASK_LIST } from './owner-ask.js';
 import { listGuides } from './registry.js';
 import { guideRoutes } from './routes.js';
+
+const RELEASE_STATE = await releaseBatchStatePrompt();
 
 // What the composition root hands in at boot, so every guide the registry lists is served.
 // a served guide renders the cards of the doors it acts through (ISS-1251)
@@ -141,13 +144,13 @@ describe('an issue is admitted to the backlog a master works, and stays whole', 
 
 describe('a release run hands a person only what a person owns', () => {
   it('names a credential, an access grant or a decision only a person owns as the blocker it owes a human', () => {
-    const prompt = flat(releaseBatchStatePrompt);
+    const prompt = flat(RELEASE_STATE);
     expect(prompt).toContain(`a decision only a person owns (${OWNER_ASK_LIST})`);
     expect(prompt).not.toMatch(/an access grant, a decision — say so/);
   });
 
   it('takes shippedIn only for a finished release, and names the release record for a deploy under an aborted run', () => {
-    const prompt = flat(releaseBatchStatePrompt);
+    const prompt = flat(RELEASE_STATE);
     expect(prompt).toContain('only where that release finished and shipped');
     expect(prompt).toContain('under a release whose run ended aborted, it never shipped');
     expect(prompt).toContain('`POST /api/projects/:projectId/release-records`');
@@ -290,7 +293,7 @@ describe('an issue is one outcome, and each defect seen has one place', () => {
   });
 
   it('the release prompt writes the release mark, and closes what its holders had not', () => {
-    const prompt = flat(releaseBatchStatePrompt);
+    const prompt = flat(RELEASE_STATE);
     expect(prompt).not.toContain('`finish` is the ONLY thing in Forge that writes `closed`');
     expect(prompt).toContain(
       "`finish` writes the release's mark — this batch was released — on the release record",

@@ -314,7 +314,7 @@ export async function buildPipelinePreambleStructured(
   }
   // Built-in per-state depth, after the shared prefix so cross-state cache on
   // the prefix is preserved.
-  const stateBlock = getStatePrompt(opts?.step);
+  const stateBlock = await getStatePrompt(opts?.step, projectId);
   if (stateBlock) {
     sections.push({ id: 'state-block', body: stateBlock });
   }

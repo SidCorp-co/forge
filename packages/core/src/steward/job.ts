@@ -69,9 +69,13 @@ export async function stewardJobBrief(run: RunRow, acts: readonly StewardAct[]):
     stewardPorts().judgedOn(run.projectId),
     run.subjectKind === 'issue' ? stewardPorts().releaseFacts(run.projectId, run.subjectId) : null,
   ]);
-  return [
-    ...acts.map((a) => actPrompt(a, production, judgedOn)),
+  const [methods, context] = await Promise.all([
+    Promise.all(acts.map((a) => actPrompt(a, production, judgedOn))),
     actContext(run, 'read by the run', facts),
+  ]);
+  return [
+    ...methods,
+    context,
     `Project id: ${run.projectId}. Steward run: ${run.id}.`,
     jobDoneStep(run),
   ].join('\n\n');

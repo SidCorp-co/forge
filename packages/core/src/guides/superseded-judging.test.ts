@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 import { describe, expect, it } from 'vitest';
 import { DISPATCH_GUIDE, QA_GUIDE } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { actPrompt } from '../steward/prompts.js';
@@ -21,8 +22,8 @@ describe('a criterion a later issue changed on purpose is skipped by its judge a
     expect(flat(QA_GUIDE.body)).toContain(NO_REGRESSION);
   });
 
-  it("the steward's follow-through says the same and wakes the master, where it judges a running build", () => {
-    const followthrough = flat(actPrompt('release_followthrough'));
+  it("the steward's follow-through says the same and wakes the master, where it judges a running build", async () => {
+    const followthrough = flat(await actPrompt('release_followthrough'));
     expect(followthrough).toContain(NO_REGRESSION);
     expect(followthrough).toContain('wake the master to supersede it');
   });
