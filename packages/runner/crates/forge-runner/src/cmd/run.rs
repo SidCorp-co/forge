@@ -100,6 +100,11 @@ pub struct DeclareArgs {
     /// agent still answers to an open run.
     #[arg(long, value_name = "AGENT_ID")]
     pub agent: Option<String>,
+    /// Run every check the declaration meets (this pane's mastership, the issues, the tree, core's
+    /// own check of the issues, and this box's ledger) and record nothing: no run, no cut tree.
+    /// Prints what would be declared, or the refusal the declaration would meet.
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 #[derive(ClapArgs)]
@@ -261,6 +266,31 @@ fn retract(led: &mut Ledger, run_id: &str) -> anyhow::Result<String> {
     ))
 }
 
+async fn declare(
+    sock: &std::path::Path,
+    token: &str,
+    o: &DeclareArgs,
+) -> std::io::Result<control::ClaimReply> {
+    control::request_run_declare(
+        sock,
+        token,
+        control::Declare {
+            project_id: &o.project,
+            issue_keys: &o.issue,
+            worktree_path: &o.worktree,
+            role: o.role.as_deref(),
+            requirements: &o.requirement,
+            name: o.name.as_deref(),
+            cut: o.cut.as_deref(),
+            from: o.from.as_deref(),
+            scope: o.scope.as_deref(),
+            agent: o.agent.as_deref(),
+            dry_run: o.dry_run,
+        },
+    )
+    .await
+}
+
 fn socket() -> anyhow::Result<std::path::PathBuf> {
     let cfg = Config::path()?;
     let path = cfg.with_file_name("control.sock");
@@ -304,25 +334,7 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
         anyhow::anyhow!("this pane carries no control capability: {e} — only a pane the daemon spawned can declare a run")
     })?;
     let reply = match &args.cmd {
-        Command::Declare(o) => {
-            control::request_run_declare(
-                &sock,
-                &token,
-                control::Declare {
-                    project_id: &o.project,
-                    issue_keys: &o.issue,
-                    worktree_path: &o.worktree,
-                    role: o.role.as_deref(),
-                    requirements: &o.requirement,
-                    name: o.name.as_deref(),
-                    cut: o.cut.as_deref(),
-                    from: o.from.as_deref(),
-                    scope: o.scope.as_deref(),
-                    agent: o.agent.as_deref(),
-                },
-            )
-            .await?
-        }
+        Command::Declare(o) => declare(&sock, &token, o).await?,
         Command::Choice(c) => {
             let run_id = named_on_this_box(&c.run_id)?;
             control::request_run_choice(&sock, &token, &run_id, &c.choice, &c.reason).await?
@@ -345,6 +357,15 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
         );
     }
     match args.cmd {
+        Command::Declare(o) if o.dry_run => {
+            println!(
+                "{}",
+                reply
+                    .reason
+                    .as_deref()
+                    .unwrap_or("dry run: nothing was recorded")
+            );
+        }
         Command::Declare(_) => {
             println!("{}", declared_id(reply.job_id)?);
             // Whether core holds the run yet (ISS-1036), on stderr: stdout is the id alone, which

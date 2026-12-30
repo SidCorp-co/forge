@@ -20,6 +20,8 @@ pub struct Declare<'a> {
     pub scope: Option<&'a str>,
     /// The builder resumed for this run (`--agent`), which binds it at declaration.
     pub agent: Option<&'a str>,
+    /// Run every check and record nothing (`--dry-run`).
+    pub dry_run: bool,
 }
 
 /// Declare a run from a pane, over the control socket.
@@ -35,6 +37,9 @@ pub async fn request_run_declare(
     });
     if !d.requirements.is_empty() {
         request["requirements"] = serde_json::json!(d.requirements);
+    }
+    if d.dry_run {
+        request["dryRun"] = serde_json::json!(true);
     }
     for (key, value) in [
         ("role", d.role),

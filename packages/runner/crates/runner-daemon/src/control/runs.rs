@@ -156,6 +156,8 @@ pub(crate) struct Declaration<'a> {
     /// The builder this run is declared for (`--agent`), where the master resumes one rather than
     /// dispatching a new subagent: a resume makes no Agent call, so the run is bound here.
     pub agent: Option<&'a str>,
+    /// Run every check below and record nothing, cutting no tree (`--dry-run`, REQ-137 BC-3).
+    pub dry_run: bool,
 }
 
 /// A graceful stop, as a CI agent drains for an upgrade: finish what is held,
@@ -243,6 +245,7 @@ pub(crate) async fn run_declare_as(
         cut,
         scope,
         agent,
+        dry_run,
     } = declared;
     // First, before anything is read or written: a drain that admits a run is
     // waiting on a queue it keeps refilling (ISS-1223). The permit is held to
@@ -302,18 +305,9 @@ pub(crate) async fn run_declare_as(
     {
         return ClaimReply::refused(refused);
     }
-    // Cut last, once every refusal that needs no tree has been taken, so a refused declaration
-    // leaves nothing behind; one the ledger then refuses has its tree taken back below.
     let cut_in = paired.as_ref().map(|p| p.checkout.clone()).or(checkout);
     let cut_from = cut.zip(cut_in.as_deref());
-    let mut base = None;
-    if let Some((c, from)) = cut_from {
-        match super::cut::cut_tree(from, worktree_path, c).await {
-            Ok(cut_on) => base = Some(cut_on),
-            Err(why) => return ClaimReply::refused(why),
-        }
-    }
-    let template = runner_core::ledger::NewRun {
+    let mut template = runner_core::ledger::NewRun {
         run_id: uuid::Uuid::new_v4().to_string(),
         project_id: project_id.to_string(),
         master_session_id: session_id.to_string(),
@@ -327,10 +321,32 @@ pub(crate) async fn run_declare_as(
             Some(_) => TreeOrigin::Created,
             None => TreeOrigin::Adopted,
         },
-        worktree_base: base,
+        worktree_base: None,
         tree_project: paired.as_ref().map(|p| p.project_id.clone()),
     };
-    let mut reply = record_declaration(ctl, holder, template, (scope, agent), session_id, peer);
+    if dry_run {
+        return dry_run_reply(ctl, &template, (scope, agent), cut_from.map(|(c, _)| c));
+    }
+    // Cut last, once every refusal that needs no tree has been taken, so a refused declaration
+    // leaves nothing behind; one the ledger then refuses has its tree taken back below.
+    if let Some((c, from)) = cut_from {
+        match super::cut::cut_tree(from, worktree_path, c).await {
+            Ok(cut_on) => template.worktree_base = Some(cut_on),
+            Err(why) => return ClaimReply::refused(why),
+        }
+    }
+    let reply = record_declaration(ctl, holder, template, (scope, agent), session_id, peer);
+    opened_or_uncut(ctl, reply, cut_from, worktree_path, paired.as_ref()).await
+}
+
+/// A recorded run is opened at core and told where it works; a refused one takes its cut tree back.
+async fn opened_or_uncut(
+    ctl: &Arc<Control>,
+    mut reply: ClaimReply,
+    cut_from: Option<(super::cut::Cut<'_>, &Path)>,
+    worktree_path: &str,
+    paired: Option<&super::pair::Paired>,
+) -> ClaimReply {
     if let (false, Some((c, from))) = (reply.ok, cut_from) {
         super::cut::uncut_tree(from, worktree_path, c.branch).await;
     }
@@ -341,7 +357,7 @@ pub(crate) async fn run_declare_as(
             &run_id,
         )
         .await;
-        reply.reason = Some(super::pair::said_over(paired.as_ref(), opened));
+        reply.reason = Some(super::pair::said_over(paired, opened));
     }
     reply
 }
@@ -499,6 +515,54 @@ fn record_declaration(
             }
         }
         Err(e) => ClaimReply::refused(e.to_string()),
+    }
+}
+
+/// What a dry run of a declaration answers (REQ-137 BC-3): the refusal the ledger would make, or
+/// what would be declared, with nothing recorded and no tree cut.
+fn dry_run_reply(
+    ctl: &Arc<Control>,
+    template: &runner_core::ledger::NewRun,
+    (scope, agent): (Option<&str>, Option<&str>),
+    cut: Option<super::cut::Cut<'_>>,
+) -> ClaimReply {
+    let mut held = ctl.ledger.lock().expect("ledger poisoned");
+    let Some(led) = held.as_mut() else {
+        return ClaimReply::refused("this daemon has no ledger open, so it can check nothing");
+    };
+    if let Some(refused) = unanswered_inherited(led, &template.master_session_id, &ctl.boot_id) {
+        return refused;
+    }
+    if let Err(e) = led.check_run_for(template.clone(), scope, agent) {
+        return ClaimReply::refused(format!("{e}. Dry run: nothing was recorded"));
+    }
+    let subject = if template.issue_keys.is_empty() {
+        template.requirements.join(", ")
+    } else {
+        template.issue_keys.join(", ")
+    };
+    let tree = match cut {
+        Some(c) => format!(
+            "a tree cut at {} on new branch {} from {}",
+            template.worktree_path.display(),
+            c.branch,
+            c.from.unwrap_or("origin's default branch")
+        ),
+        None => format!(
+            "the tree that stands at {}",
+            template.worktree_path.display()
+        ),
+    };
+    ClaimReply {
+        ok: true,
+        job_id: None,
+        agent_session_id: None,
+        issue_key: template.issue_keys.first().cloned(),
+        reason: Some(format!(
+            "dry run: every check passed, and nothing was recorded and no tree cut. Declared without --dry-run, this box would record a run over {subject} in {tree}{}, and core would open it at the next sweep",
+            template.role.as_deref().map(|r| format!(", dispatched as {r}")).unwrap_or_default()
+        )),
+        deny: false,
     }
 }
 
@@ -1246,11 +1310,74 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                dry_run: false,
             },
             MASTER,
             None,
         )
         .await
+    }
+
+    async fn declare_dry(ctl: &Arc<Control>, tree: &Path) -> ClaimReply {
+        run_declare_as(
+            ctl,
+            &Holder::Legacy {
+                session: MASTER.into(),
+            },
+            Declaration {
+                project_id: PROJECT,
+                issue_keys: &["ISS-1".to_string()],
+                worktree_path: &tree.to_string_lossy(),
+                role: Some("runner"),
+                requirements: &[],
+                name: None,
+                cut: None,
+                scope: None,
+                agent: None,
+                dry_run: true,
+            },
+            MASTER,
+            None,
+        )
+        .await
+    }
+
+    // REQ-137 BC-3: `run declare --dry-run` runs every check, the ledger's included, and records
+    // nothing, so the real declaration that follows is not refused by a row the dry run left.
+    #[tokio::test]
+    async fn a_dry_run_declare_checks_the_ledger_and_records_nothing() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let dry = declare_dry(&ctl, &tree).await;
+        let said = dry.reason.clone().unwrap_or_default();
+        assert!(dry.ok, "{said}");
+        assert!(dry.job_id.is_none(), "a dry run named a run: {dry:?}");
+        assert!(
+            said.starts_with("dry run:") && said.contains("ISS-1") && said.contains("runner"),
+            "{said}"
+        );
+        let real = declare(&ctl, &tree).await;
+        let run_id = real
+            .job_id
+            .clone()
+            .expect("the real declare was refused after a dry run");
+        let again = declare_dry(&ctl, &tree).await;
+        let why = again.reason.unwrap_or_default();
+        assert!(
+            !again.ok,
+            "a dry run passed over an issue a live run holds: {why}"
+        );
+        assert!(why.contains("Dry run: nothing was recorded"), "{why}");
+        let live = {
+            let held = ctl.ledger.lock().unwrap();
+            held.as_ref().unwrap().run(&run_id).unwrap().is_some()
+        };
+        assert!(
+            live,
+            "the refused dry run touched the run it was refused over"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     fn place(ctl: &Arc<Control>, project: &str, session: &str) {
@@ -1393,6 +1520,7 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                dry_run: false,
             },
             session,
             None,
@@ -1848,6 +1976,7 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                dry_run: false,
             },
             &session,
             None,

@@ -165,6 +165,7 @@ async fn declare_for(
             cut,
             scope,
             agent,
+            dry_run: false,
         },
         MASTER,
         peer,

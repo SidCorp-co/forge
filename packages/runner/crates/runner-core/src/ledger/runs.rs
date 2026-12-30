@@ -16,6 +16,30 @@ impl Ledger {
         scope: Option<&str>,
         agent_id: Option<&str>,
     ) -> Result<Run> {
+        let run_id = new.run_id.clone();
+        self.write_run(new, scope, agent_id, true)?;
+        self.run(&run_id)?
+            .ok_or_else(|| Error::Other("ledger: run vanished after commit".into()))
+    }
+
+    /// Every refusal [`Self::create_run_for`] would meet, the rows written and then rolled back, so
+    /// a dry run of a declaration (REQ-137 BC-3) records nothing.
+    pub fn check_run_for(
+        &mut self,
+        new: NewRun,
+        scope: Option<&str>,
+        agent_id: Option<&str>,
+    ) -> Result<()> {
+        self.write_run(new, scope, agent_id, false)
+    }
+
+    fn write_run(
+        &mut self,
+        new: NewRun,
+        scope: Option<&str>,
+        agent_id: Option<&str>,
+        keep: bool,
+    ) -> Result<()> {
         match (new.issue_keys.is_empty(), !new.requirements.is_empty()) {
             (true, false) => {
                 return Err(Error::Other(
@@ -120,9 +144,10 @@ impl Ledger {
             )
             .map_err(sql_err)?;
         }
-        tx.commit().map_err(sql_err)?;
-        self.run(&new.run_id)?
-            .ok_or_else(|| Error::Other("ledger: run vanished after commit".into()))
+        if keep {
+            tx.commit().map_err(sql_err)?;
+        }
+        Ok(())
     }
 
     pub fn left_by_replaced_session(&mut self, new: &NewRun) -> Result<Option<String>> {

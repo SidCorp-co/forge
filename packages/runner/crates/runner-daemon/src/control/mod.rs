@@ -132,6 +132,9 @@ enum Request {
         /// The builder the master resumed for this run: bound at declaration.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
+        /// Run every check and record nothing (`--dry-run`, REQ-137 BC-3). Absent from an older client.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        dry_run: bool,
     },
     #[serde(rename_all = "camelCase")]
     RunChoice {
@@ -484,6 +487,7 @@ async fn serve_request(
             from,
             scope,
             agent,
+            dry_run,
             ..
         } => {
             run_declare_as(
@@ -502,6 +506,7 @@ async fn serve_request(
                     }),
                     scope: scope.as_deref(),
                     agent: agent.as_deref(),
+                    dry_run,
                 },
                 session_id,
                 peer,
