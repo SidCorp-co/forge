@@ -83,10 +83,7 @@ const CLAUSE_END = /([.!?;,](?=\s|$)|\n|\s(?:but|while|though|although)\s)/iu;
 const REASON =
   /^\s*(?:because|since|as|due to|without|lacking|unable|could ?n[o']t|can ?n[o']t|cannot|no (?:access|way|time|means|credentials?|account|device|key|login))\b/iu;
 
-/**
- * The attempt words of an answer's clauses, and the words of each clause saying nothing was tried. A
- * clause a comma joins to one of those, or a sentence after it opening on a reason, says why: no attempt.
- */
+/** An answer's attempt words, and what says nothing was tried; a reason joined to that is no attempt. */
 function attemptOf(text: string): { words: number; notTried: string[] } {
   const own = text.replace(
     QUOTED,

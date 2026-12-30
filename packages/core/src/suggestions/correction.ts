@@ -16,11 +16,7 @@ async function onLessonBornItem(tx: Tx, row: Row): Promise<boolean> {
   return isLessonRoutedSignal(item?.signal);
 }
 
-/**
- * A rejection said with a reason is a correction a lesson learns from (REQ-50 BC-1), kept in the
- * rejection's own transaction: the suggestion, keyed by what it is on, and that target's area. One on
- * an item the lessons pass filed corrects nothing, as its decline does (ISS-2096 c32).
- */
+/** A reasoned rejection is a lesson's correction (REQ-50 BC-1), but not on a lesson-born item (ISS-2096 c32). */
 export async function keepRejectionAsCorrection(
   tx: Tx,
   row: Row,
