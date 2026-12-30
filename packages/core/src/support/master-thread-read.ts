@@ -53,12 +53,10 @@ export interface ThreadPost {
   text: string;
   tree?: TreeFact;
   claimedBy?: string;
-  /** The chat message id `answers` and the settle door take; null where its record holds none. */
   message: string | null;
   images?: (RecordedImage & { read: string })[];
   imagesOmitted?: number;
   files?: { n: number; name: string; mime: string; size?: number; read: string }[];
-  /** The call that stores the post's files on a feedback or an issue (ISS-2288 c176). */
   carry?: string;
   filesOmitted?: number;
   attached?: string[];
@@ -71,11 +69,8 @@ export interface MasterThreadRead {
   readers: 'users' | 'team';
   /** Oldest first; a bot post a later one replaced in place shows as the one that stands. */
   posts: ThreadPost[];
-  /** The read of the posts before the first one shown, present only where older posts were left out. */
   earlier?: string;
-  /** The read of the newest posts, where newer posts than the last one shown were left out. */
   later?: string;
-  /** Said once a post shows `message: null`. */
   noMessage?: string;
   treeDoor?: string;
 }

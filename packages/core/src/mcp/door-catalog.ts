@@ -1,8 +1,7 @@
 // The doors agents are given, built once from the two sources that already list them (ISS-1251):
 // every MCP action the registry serves (`action-catalog.ts`, the catalog `forge_find` searches, which
 // holds a room agent's acts as `support.*`), and every REST write the published API contract lists
-// (`contracts/forge-api.openapi.json`). A REST read is a door only where a card is written for it
-// (ISS-2288 c140): no log records one, so it is taught, never counted.
+// (`contracts/forge-api.openapi.json`); a REST read only where a card is written for it (ISS-2288 c140).
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
