@@ -41,7 +41,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
-import { A, C1, markTrailWorld } from '../helpers/mark-trail-world.js';
+import { A, B, C1, markTrailWorld, N } from '../helpers/mark-trail-world.js';
 import { releaseWorld, seedProductionDeployTrigger } from '../helpers/release-world.js';
 
 let projectId: string;
@@ -94,15 +94,15 @@ async function shipped(version: string, commit: string, cutAgo: number): Promise
   return id;
 }
 
-/** An issue at the gate that landed `landedAgo` minutes ago; its mark is written separately. */
-async function landed(landedAgo: number): Promise<string> {
+/** An issue at the gate that landed at `commit` `landedAgo` minutes ago; its mark is written separately. */
+async function landed(landedAgo: number, commit = A): Promise<string> {
   // its one live criterion passed at its commit, so a release closes it (ISS-1583)
-  return fx.judgedRow(A, minutesAgo(landedAgo));
+  return fx.judgedRow(commit, minutesAgo(landedAgo));
 }
 
-/** The mark on `id`, written `ago` minutes ago. */
-async function markedAgo(id: string, ago: number): Promise<void> {
-  await markAt(id, A);
+/** The mark on `id` claiming `commit`, written `ago` minutes ago. */
+async function markedAgo(id: string, ago: number, commit = A): Promise<void> {
+  await markAt(id, commit);
   await db.execute(
     sql`UPDATE activity_log SET created_at = ${minutesAgo(ago)}::timestamptz WHERE issue_id = ${id}`,
   );
@@ -119,14 +119,16 @@ async function cutAgo(roster: string[], ago: number): Promise<{ runId: string; v
 
 const agentHolds = () => mastersPorts().releaseHoldsOwed(projectId);
 
+// each landing has a commit of its own: one at the roster's commit is beneath its landing, so a cut
+// leaving it out is refused (ISS-2368)
 describe('a landing marked merged after the cut that shipped it (ISS-888 shape 1)', () => {
   it("is recorded as shipped in the version that cut ships, by that release's finish", async () => {
     const roster = await landed(150);
     await markedAgo(roster, 140);
-    const late = await landed(120);
+    const late = await landed(120, B);
     const { runId, version } = await cutAgo([roster], 60);
     // the agent marks its landing only now, after the cut that already carries its commit
-    await markAt(late, A);
+    await markAt(late, B);
 
     const result = await finishReleaseBatch(runId, actor());
 
@@ -143,10 +145,10 @@ describe('a landing marked merged after the cut that shipped it (ISS-888 shape 1
   it('leaves a landing made after the cut, or marked before it, to the releases that own it', async () => {
     const roster = await landed(150);
     await markedAgo(roster, 140);
-    const after = await landed(30);
-    await markAt(after, A);
-    const before = await landed(120);
-    await markedAgo(before, 90);
+    const after = await landed(30, B);
+    await markAt(after, B);
+    const before = await landed(120, N);
+    await markedAgo(before, 90, N);
     const { runId } = await cutAgo([roster], 60);
 
     await finishReleaseBatch(runId, actor());
@@ -162,9 +164,9 @@ describe('a landing marked merged after the cut that shipped it (ISS-888 shape 1
   it('names one it cannot close, held for its agent with the command, and the master reads it', async () => {
     const roster = await landed(150);
     await markedAgo(roster, 140);
-    const late = await landed(120);
+    const late = await landed(120, B);
     const { runId, version } = await cutAgo([roster], 60);
-    await markAt(late, A);
+    await markAt(late, B);
     await askQuestion({
       id: randomUUID(),
       projectId,
