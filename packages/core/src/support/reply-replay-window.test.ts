@@ -60,6 +60,7 @@ function ship(store: ReplayStore, rooms: NonNullable<ReplayDeps['rooms']>) {
       store,
       read: async () => SYNTHETIC_ROWS,
       threads: [THREAD],
+      rangeOf: async () => null,
       pathsOf: async () =>
         new Map([
           [
