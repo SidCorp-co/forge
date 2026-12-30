@@ -165,6 +165,18 @@ async function inputsOf(
   };
 }
 
+export function revisionOf(d: DesignRow): HealthFacts['revisions'][number] {
+  let parsed: ReturnType<typeof readStoredWorkflow> | undefined;
+  return {
+    revision: Number(d.revision),
+    get document() {
+      if (parsed === undefined) parsed = readStoredWorkflow(d.document);
+      return parsed;
+    },
+    decidedAt: d.decision === 'approved' ? date(d.decided_at) : null,
+  };
+}
+
 function healthOfRow(
   ctx: ProjectHealthContext,
   w: WorkflowRow,
@@ -186,11 +198,7 @@ function healthOfRow(
     projectSlug: ctx.slug,
     head: { revision: w.revision, document: head },
     approvedRevision: w.approved_revision,
-    revisions: designs.map((d) => ({
-      revision: Number(d.revision),
-      document: readStoredWorkflow(d.document),
-      decidedAt: d.decision === 'approved' ? date(d.decided_at) : null,
-    })),
+    revisions: designs.map(revisionOf),
     proposed:
       open && openDoc
         ? {
