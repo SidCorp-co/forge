@@ -325,15 +325,10 @@ export const WATCH_REFUSAL_CODES = [
 	"WATCH_SETTLED",
 	/** An edit naming no field to change. */
 	"WATCH_EDIT_EMPTY",
-	/** A scope the source does not take: a `workflow_runs` watch names its workflow and nothing else. */
 	"WATCH_SCOPE_INVALID",
-	/** A `workflow_runs` watch on a project with no connected platform keeping a run log. */
 	"WATCH_RUN_LOG_NOT_CONNECTED",
-	/** The workflow named is in no connected store, or the store named is not connected. */
 	"WATCH_WORKFLOW_UNKNOWN",
-	/** The workflow named is in more than one connected store: `scope.shop` picks one. */
 	"WATCH_WORKFLOW_AMBIGUOUS",
-	/** The connected store's workflows could not be read, so the workflow could not be checked. */
 	"WATCH_RUN_LOG_UNREADABLE",
 ] as const;
 export type WatchRefusalCode = (typeof WATCH_REFUSAL_CODES)[number];

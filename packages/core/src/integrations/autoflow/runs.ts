@@ -1,10 +1,3 @@
-/**
- * A Backend Builder workflow's run log, read for an issue watch (ISS-2283): the workflow codes the
- * store holds, and a workflow's runs started since a time with each step's logged text. The
- * platform pages runs newest first (`backendRuns(workflow:)`) and serves a run's steps in order
- * (`backendRunSteps(id:)`, `backendbuilder.graphql:BackendRunStep`).
- */
-
 import type {
   StorefrontTargetArgs,
   WorkflowRun,
@@ -43,7 +36,6 @@ interface StepRow {
   output?: unknown;
 }
 
-/** What a step said: its node, status, error, printed lines and output, as one searchable text. */
 const stepText = (s: StepRow) =>
   [
     s.node_id,
@@ -73,7 +65,7 @@ async function runsSince(
     (r): r is RunRow & { id: string; started_at: string } =>
       !!r.id &&
       !!r.started_at &&
-      // the platform stamps a start to the second: a run in the second the watch was armed counts
+      // the platform stamps a start to the second: a run in the second the watch was armed counts (ISS-2283)
       Date.parse(r.started_at) >= Math.floor(args.since.getTime() / 1000) * 1000,
   );
   if (items.length === 0) return { ok: true, value: [] };

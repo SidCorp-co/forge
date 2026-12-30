@@ -226,7 +226,6 @@ export interface StorefrontTargetArgs {
   readSecrets(): Record<string, unknown>;
 }
 
-/** One step of a platform workflow run, as a watch reads it: `text` is what the step logged. */
 export interface WorkflowRunStep {
   readonly seq: number;
   readonly node: string;
@@ -234,7 +233,6 @@ export interface WorkflowRunStep {
   readonly text: string;
 }
 
-/** One run of a platform workflow, newest first in a read, with its steps. */
 export interface WorkflowRun {
   readonly id: string;
   readonly startedAt: string;
@@ -246,9 +244,7 @@ export type WorkflowRunLogRead<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly reason: string };
 
-/** A provider whose workflows log their runs: the codes it holds, and a workflow's runs since a time. */
 export interface WorkflowRunLogReader {
-  /** The platform's name as a person knows it, for a refusal or a cited row. */
   readonly label: string;
   workflowCodes(args: StorefrontTargetArgs): Promise<WorkflowRunLogRead<string[]>>;
   runsSince(

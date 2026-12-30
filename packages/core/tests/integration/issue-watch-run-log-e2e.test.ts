@@ -1,11 +1,6 @@
 /**
- * A watch reads a SidCorp Auto workflow's run log (ISS-2283 c47-c53, from ISS-2295 c1-c7). The
- * platform is stubbed at its run-log reader (`integrations/autoflow/runs.ts`); the binding, the store
- * lookup, the watch door, the settle pass and the scrubber are the real ones. Saved with the workflow
- * code (c47); an expected step records a pass citing run and step (c48); a bad step reopens the issue
- * citing them (c49); a log unreadable by the deadline says why (c50); a project with no connection or
- * a workflow its store does not hold is refused by name, nothing saved (c51); a cited excerpt carries
- * no credential or customer data (c52).
+ * ISS-2283 c47-c52: a watch on a SidCorp Auto workflow's run log, the platform stubbed at its reader
+ * (`integrations/autoflow/runs.ts`); binding, store lookup, door, settle and scrubber are the real ones.
  *
  * @direct-test-of packages/core/src/issues/watches/watch-runs.ts
  * @direct-test-of packages/core/src/integrations/workflow-run-log.ts

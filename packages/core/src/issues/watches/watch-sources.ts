@@ -1,8 +1,7 @@
 // What a watch can read (ISS-1638): the rows Forge already logs, each as (id, at, text) over a project
-// and a window, and a connected platform's workflow run log (`workflow_runs`, ISS-2283, read in
-// `watch-runs.ts`). A source core reads nowhere (`sentry`, `app_logs`, `metrics`) is REFUSED by name
-// when the watch is stored, never stored and left to settle as "unwitnessed": a watch nothing can read
-// would report silence forever (`VISION: state-never-lies`).
+// and a window, or a platform's run log (`watch-runs.ts`). A source core reads nowhere is REFUSED by
+// name when the watch is stored, never stored and left to settle as "unwitnessed": a watch nothing can
+// read would report silence forever (`VISION: state-never-lies`).
 
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
@@ -13,12 +12,10 @@ export interface WatchRow {
   id: string;
   at: string;
   excerpt: string;
-  /** A workflow run's id and step, where the row is one. */
   run?: string;
   step?: number;
 }
 
-/** The sources this core reads from its own tables. */
 const TABLE_WATCH_SOURCES = [
   'support_actions',
   'room_turns',

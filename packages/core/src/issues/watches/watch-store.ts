@@ -1,6 +1,5 @@
 // A watch is stored on the issue (ISS-1638). Wrong input is refused by name: an unreadable source, a
-// pattern Postgres cannot compile, a deadline already past, an issue that is not in the project, and
-// for a workflow run log a project with no connection or a workflow its store does not hold.
+// pattern Postgres cannot compile, a deadline already past, an issue that is not in the project.
 
 import type { WatchRefusalCode } from '@forge/contracts/issues';
 import { eq } from 'drizzle-orm';
@@ -59,7 +58,6 @@ import { sql } from 'drizzle-orm';
 
 const sqlOf = (pattern: string) => sql`SELECT '' ~ ${pattern}`;
 
-/** The scope a watch is stored with: a run log's workflow is checked against the connected store. */
 async function scopeOf(source: string, scope: WatchScope, projectId: string): Promise<WatchScope> {
   if (source === 'workflow_runs') return runLogScope(projectId, scope);
   if (scope.workflow !== undefined || scope.shop !== undefined) {

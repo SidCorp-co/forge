@@ -1,8 +1,4 @@
-// A watch on a connected platform's workflow run log (ISS-2283): the workflow is checked against the
-// connected store when the watch is stored, and each settle pass reads the runs started since it was
-// armed and matches every step's logged text with the watch's Postgres patterns, the same `~` the
-// other sources use. A cited step keeps its run and step, and its excerpt passes the personal-data
-// scrubber, which removes every secret shape first: a run log carries customers' orders.
+// ISS-2283: a run log carries customers' orders, so a cited step's excerpt passes the personal-data scrubber.
 
 import type { WatchRefusalCode } from '@forge/contracts/issues';
 import { scrubLogText, scrubPersonalData } from '@forge/observability';
@@ -15,11 +11,9 @@ import type { WatchRow } from './watch-sources.js';
 
 const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
 
-/** How many of a workflow's newest runs one pass reads. */
 const RUNS_READ = 20;
 const EXCERPT = 300;
 
-/** The scope a workflow_runs watch is stored with: the workflow, and the store core found it in. */
 export async function runLogScope(projectId: string, scope: WatchScope): Promise<WatchScope> {
   const workflow = scope.workflow;
   if (!workflow || scope.kind !== undefined) {
@@ -70,7 +64,6 @@ export async function runLogScope(projectId: string, scope: WatchScope): Promise
   }
 }
 
-/** What one pass read of a watched run log: the matching steps, or why the log could not be read. */
 export type RunLogMatch =
   | { readonly ok: true; readonly bad: WatchRow[]; readonly good: WatchRow[] }
   | { readonly ok: false; readonly reason: string };
@@ -99,11 +92,10 @@ const cited = (s: Step): WatchRow => ({
   at: s.at,
   run: s.run,
   step: s.step,
-  // scrubbed whole before it is cut, so a cut never leaves half a secret the scrubber cannot see
+  // scrubbed before it is cut, so a cut never leaves half a secret the scrubber cannot see
   excerpt: scrubPersonalData(`${s.node}: ${s.text}`.slice(0, 4 * EXCERPT)).text.slice(0, EXCERPT),
 });
 
-/** The steps of the watched workflow's runs since `since` matching each pattern, or why none were read. */
 export async function readRunLog(args: {
   projectId: string;
   scope: WatchScope;

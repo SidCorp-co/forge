@@ -3,8 +3,7 @@
 //   bad pattern observed      -> `tripped`, and the issue reopens itself citing them (a bad row wins
 //                                over an expected one: the harm is the news);
 //   expected behaviour seen   -> `passed`, said on the issue with the rows;
-//   deadline came, nothing    -> `unwitnessed`, listed in the owner's daily line, blocking nothing;
-//                                one whose source could not be read keeps why (`unread_reason`).
+//   deadline came, nothing    -> `unwitnessed`, listed in the owner's daily line with why where unread.
 // Core runs no step on an agent's behalf here: it reads its own logs and says what they hold. A
 // withdrawn watch is gone from the table (`watch-edit.ts`), so no pass reads it again.
 
@@ -38,7 +37,6 @@ const cite = (rows: readonly WatchRow[]) =>
 
 type OpenWatch = typeof issueWatches.$inferSelect;
 
-/** The rows each pattern matched since the watch was armed, or why its source could not be read. */
 async function readWatch(
   w: OpenWatch,
   projectId: string,
@@ -67,10 +65,7 @@ async function readWatch(
   return { bad, good: bad.length === 0 ? await read(w.expectedPattern) : [] };
 }
 
-/**
- * Settle every open watch once. A source that could not be read keeps why, and says it at the
- * deadline; a read that threw is logged and the watch stays open for the next pass.
- */
+/** Settle every open watch once; a read that threw is logged and stays open for the next pass. */
 export async function settleWatches(now: Date = new Date()): Promise<WatchSettleResult> {
   const out: WatchSettleResult = { passed: 0, tripped: 0, unwitnessed: 0, open: 0 };
   const open = await db

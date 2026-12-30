@@ -1,8 +1,4 @@
-/**
- * The workflow run logs a project's connected platforms keep (ISS-2283), for an issue watch: which
- * connected store holds a named workflow, and that workflow's runs since a time. Any provider
- * declaring `workflowRunLog` is read alike; a project with none is told so, never left to watch silence.
- */
+// ISS-2283: any provider declaring `workflowRunLog` is read alike, for an issue watch on its run log.
 
 import { listIntegrations } from './registry.js';
 import {
@@ -24,7 +20,6 @@ interface RunLogPlace {
   readonly args: StorefrontTargetArgs;
 }
 
-/** Where a workflow named for a watch was found, or why it was not. */
 export type RunLogWorkflow =
   | { readonly kind: 'found'; readonly shop: string; readonly platform: string }
   | { readonly kind: 'not_connected' }
@@ -63,7 +58,6 @@ async function placesOf(projectId: string): Promise<RunLogPlace[]> {
   return places;
 }
 
-/** The connected store holding `workflow` (narrowed to `shop` where given), or why none does. */
 export async function findRunLogWorkflow(
   projectId: string,
   workflow: string,
@@ -94,7 +88,6 @@ export async function findRunLogWorkflow(
   return { kind: 'absent', held };
 }
 
-/** The runs of `workflow` in the store `shop` started at or after `since`, newest first, or why not. */
 export async function readRunLogSince(
   projectId: string,
   args: { shop: string; workflow: string; since: Date; limit: number },

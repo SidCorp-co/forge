@@ -2,10 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { issues, users } from './schema.js';
 
-/**
- * Where a watch reads: what Forge already logs, or a connected platform's workflow run log
- * (`workflow_runs`, ISS-2283). The first three are rows in this database.
- */
+/** Where a watch reads: what Forge already logs, or a platform's run log (`workflow_runs`). */
 export const WATCH_SOURCES = [
   'support_actions',
   'room_turns',
@@ -17,14 +14,12 @@ export const WATCH_SOURCES = [
 ] as const;
 export type WatchSource = (typeof WATCH_SOURCES)[number];
 
-/** What narrows a source; `shop` is the connected store core found the workflow in. */
 export interface WatchScope {
   kind?: string | undefined;
   workflow?: string | undefined;
   shop?: string | undefined;
 }
 
-/** One row a settled watch cites. */
 export interface WatchEvidence {
   id: string;
   at: string;
@@ -55,7 +50,7 @@ export const issueWatches = pgTable(
     /** The criterion this watch stands for, where it came from one. */
     criterion: integer('criterion'),
     source: text('source', { enum: WATCH_SOURCES }).notNull(),
-    /** Narrows the source: `{ kind }` for support actions, `{ workflow, shop }` for workflow runs. */
+    /** Narrows the source: `{ kind?: string }` for support actions, `{ role?: string }` for room turns. */
     scope: jsonb('scope').$type<WatchScope>().notNull().default(sql`'{}'::jsonb`),
     /** A Postgres regular expression over the row's text; a match is the expected behaviour. */
     expectedPattern: text('expected_pattern').notNull(),
@@ -65,9 +60,8 @@ export const issueWatches = pgTable(
     since: timestamp('since', { withTimezone: true }).notNull().defaultNow(),
     deadline: timestamp('deadline', { withTimezone: true }).notNull(),
     status: text('status', { enum: WATCH_STATUSES }).notNull().default('open'),
-    /** The rows the outcome cites: `[{ id, at, excerpt }]`, a workflow run's with its `run` and `step`. */
+    /** The rows the outcome cites: `[{ id, at, excerpt }]`. */
     evidence: jsonb('evidence').$type<WatchEvidence[]>(),
-    /** Why the source could not be read on the last pass; null once a read succeeds. */
     unreadReason: text('unread_reason'),
     settledAt: timestamp('settled_at', { withTimezone: true }),
     createdBy: uuid('created_by')

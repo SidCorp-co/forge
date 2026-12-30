@@ -1,5 +1,4 @@
-// A workflow's run log as a watch reads it (ISS-2283 c48): only runs started at or after the watch
-// was armed count, each with its steps' logged text, and a store that cannot be read says why.
+// ISS-2283 c48: only runs started from the second a watch was armed count, with their steps' text.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
