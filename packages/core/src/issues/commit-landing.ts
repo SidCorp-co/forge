@@ -225,7 +225,10 @@ async function heldLandingOf(args: {
   const { issueId, projectId, host, sha } = args;
   const recorded = await recordedCommitsOf(issueId, sha);
   if (recorded.length === 0) {
-    return { kind: 'none', searched: 'it has recorded no commit for this issue, by a mark or a handoff' };
+    return {
+      kind: 'none',
+      searched: 'it has recorded no commit for this issue, by a mark or a handoff',
+    };
   }
   let landings = 0;
   for (const candidate of recorded) {
@@ -234,7 +237,8 @@ async function heldLandingOf(args: {
       if (!identity.holds) continue;
       landings += 1;
       const status = await host.compare(candidate, sha);
-      if (status === 'ahead' || status === 'identical') return { kind: 'holds', landing: candidate };
+      if (status === 'ahead' || status === 'identical')
+        return { kind: 'holds', landing: candidate };
     } catch (err) {
       return { kind: 'unread', why: err instanceof Error ? err.message : String(err) };
     }

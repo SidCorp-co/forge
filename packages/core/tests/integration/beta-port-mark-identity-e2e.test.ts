@@ -92,19 +92,23 @@ describe('a twin’s mark reads its landing commit against the beta key its pair
     // a body naming the key is no declaration: only the subject is read
     messages.set(named, 'chore: tidy\n\nRelated to ISS-620 on beta');
 
-    for (const [seq, sha] of [
-      [20, neither],
-      [21, other],
-      [22, named],
+    // one declaring another issue is refused (ISS-2093 c8); one declaring none stays a claim
+    for (const [seq, sha, status] of [
+      [20, neither, 422],
+      [21, other, 422],
+      [22, named, 200],
     ] as const) {
       const twin = await issue(seq, 'in_progress');
       await twinPair('ISS-620', twin);
       const res = await mark(twin, sha);
-      expect(res.status, sha).toBe(200);
-      expect((res.body as { commitReading: unknown }).commitReading, sha).toMatchObject({
-        commit: sha,
-        code: 'COMMIT_NOT_THIS_ISSUE',
-      });
+      expect(res.status, sha).toBe(status);
+      expect(JSON.stringify(res.body), sha).toContain('COMMIT_NOT_THIS_ISSUE');
+      if (status === 200) {
+        expect((res.body as { commitReading: unknown }).commitReading, sha).toMatchObject({
+          commit: sha,
+          code: 'COMMIT_NOT_THIS_ISSUE',
+        });
+      }
       expect((await issueRow(twin))?.merged_commit_sha, sha).toBeNull();
     }
   });

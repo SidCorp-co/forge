@@ -1,7 +1,6 @@
-// What the issue kernel needs from modules it may not import — its own context's domains, the
-// project document, execution, design, release, ecosystem, knowledge and the adapters — declared here
-// because a kernel imports only kernels and the platform; the composition root fills each at boot
-// (`provideProjectOrg` is the pattern).
+// What the issue kernel needs from modules it may not import (its context's domains, the project
+// document, execution, design, release, ecosystem, knowledge, adapters): a kernel imports only kernels
+// and the platform, so the composition root fills each at boot (`provideProjectOrg` is the pattern).
 
 import type { verdictsRequiredOf } from '@forge/contracts/delivery-policy';
 import type { AdoptionReading } from '@forge/contracts/ecosystem';
@@ -70,13 +69,12 @@ export interface HostCommit {
   committedAt: string | null;
 }
 
-/** The repository host as a landing check reads it. */
+/** The repository host as a landing check reads it; `compare` says how `head` stands to `base`. */
 export interface CommitHost {
   readonly fullName: string;
   readonly provider: string;
   readCommit(sha: string): Promise<HostCommit | null>;
   branchContains(branch: string, sha: string): Promise<boolean>;
-  /** How `head` stands to `base`: `ahead` or `identical` where it holds `base` (`SourceHost.compare`). */
   compare(base: string, head: string): Promise<'ahead' | 'behind' | 'identical' | 'diverged'>;
   /** A file's text at `ref`, or why there is none (`integrations/source-host/types.ts:SourceHost`). */
   readFile(path: string, ref: string, maxBytes: number): Promise<string | { missing: string }>;

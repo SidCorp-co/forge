@@ -128,16 +128,21 @@ describe('the issue filed for a merge naming no issue is marked at that merge', 
     expect((await issueRow(twice))?.merged_commit_sha).toBeNull();
   });
 
-  it('records a commit that declares another issue as a claim, never observed, though its merge links none', async () => {
+  // ISS-2093 c8: a commit declaring another issue, and holding none of this one's landing, is refused
+  it('refuses a commit that declares another issue, though its merge links none, writing nothing', async () => {
     await world_(null, CODE_FIRST);
     const sha = 'd5'.repeat(20);
     await unlinkedMerge(1240, sha, 'fix(core): the header keeps its height (ISS-55)');
     expect(await owedCommits()).toEqual([sha]);
     const iss784 = await filed(784);
 
-    const body = claimedNotThisIssue(await mark(iss784, sha));
+    const res = await mark(iss784, sha);
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    const body = JSON.stringify(res.body);
+    expect(body).toContain('COMMIT_NOT_THIS_ISSUE');
     expect(body).toContain('it declares ISS-55');
-    expect((await issueRow(iss784))?.merged_commit_sha).toBeNull();
+    const row = await issueRow(iss784);
+    expect([row?.merged_at ?? null, row?.merged_commit_sha ?? null]).toEqual([null, null]);
   });
 
   it('records a commit that is no merge this project owes a filing for as a claim, never observed', async () => {

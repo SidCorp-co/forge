@@ -131,11 +131,14 @@ describe('a mark naming a commit the repository vouches for is observed', () => 
 
     const res = await mark(world.token, iss562, other);
     expect(res.status, JSON.stringify(res.body)).toBe(422);
-    const refusal = res.body.error.refusals[0];
-    expect([refusal.code, refusal.path]).toEqual(['COMMIT_NOT_THIS_ISSUE', '/commit']);
-    expect(refusal.detail).toContain('it declares ISS-55');
-    expect(refusal.detail).toContain('it was read for ISS-<n> numbered 562');
-    expect(refusal.detail).toContain('it has recorded no commit for this issue');
+    const body = res.body as {
+      error: { refusals: { code: string; path: string; detail: string }[] };
+    };
+    const [refusal] = body.error.refusals;
+    expect([refusal?.code, refusal?.path]).toEqual(['COMMIT_NOT_THIS_ISSUE', '/commit']);
+    expect(refusal?.detail).toContain('it declares ISS-55');
+    expect(refusal?.detail).toContain('it was read for ISS-<n> numbered 562');
+    expect(refusal?.detail).toContain('it has recorded no commit for this issue');
     const row = await issueRow(iss562);
     expect([row?.merged_at ?? null, row?.merged_commit_sha ?? null]).toEqual([null, null]);
   });
