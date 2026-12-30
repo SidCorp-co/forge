@@ -3,7 +3,7 @@ import type {
   WorkflowRun,
   WorkflowRunLogRead,
   WorkflowRunLogReader,
-} from '../types.js';
+} from '../index.js';
 import { autoflowLiveRead } from './live-read.js';
 import type { AutoflowConfig } from './types.js';
 

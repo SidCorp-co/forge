@@ -187,6 +187,7 @@ export type {
   VerifyBindingTargetArgs,
   WorkflowRun,
   WorkflowRunLogRead,
+  WorkflowRunLogReader,
 } from './types.js';
 export {
   declareIntegration,
