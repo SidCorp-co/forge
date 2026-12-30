@@ -36,17 +36,32 @@ beforeEach(() => {
 
 describe('a roster whose issues already shipped in the tagged release', () => {
   it('is refused RELEASE_HEAD_ALREADY_TAGGED naming the roster-corrections route when every issue landed before the cut', async () => {
-    rows.mockResolvedValue([{ at: new Date('2026-11-30T00:00:00Z') }, { at: cutAt }]);
+    rows.mockResolvedValue([
+      { id: 'a', at: new Date('2026-11-30T00:00:00Z') },
+      { id: 'b', at: cutAt },
+    ]);
     const err = await assertHeadNotTagged('p', ['a', 'b']).catch((e) => e);
     expect(refusalCodeOf(err)).toBe('RELEASE_HEAD_ALREADY_TAGGED');
     expect(reasonOf(err)).toContain('/releases/0.66.0/roster-corrections');
   });
 
   it('names the shipped-in-records route, not the correction, while one issue landed after the cut', async () => {
-    rows.mockResolvedValue([{ at: cutAt }, { at: new Date('2026-12-02T00:00:00Z') }]);
+    rows.mockResolvedValue([
+      { id: 'a', at: cutAt },
+      { id: 'b', at: new Date('2026-12-02T00:00:00Z') },
+    ]);
     const err = await assertHeadNotTagged('p', ['a', 'b']).catch((e) => e);
     expect(reasonOf(err)).toContain('shipped-in-records');
+    expect(reasonOf(err)).toContain('version: "0.66.0"');
     expect(reasonOf(err)).not.toContain('roster-corrections');
+  });
+
+  // FB-1411: every issue marked after the cut was told to record it there, which is refused
+  it('names the no-release record and the re-dated mark where every issue is marked after the cut', async () => {
+    rows.mockResolvedValue([{ id: 'a', at: new Date('2026-12-02T00:00:00Z') }]);
+    const err = await assertHeadNotTagged('p', ['a']).catch((e) => e);
+    expect(reasonOf(err)).toContain('version: null');
+    expect(reasonOf(err)).toContain('`landedAt`');
   });
 
   it('correctRoster settles each issue and names the one a record refuses, never silently', async () => {

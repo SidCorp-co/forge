@@ -68,6 +68,7 @@ const WRITERS: Record<(typeof BUILDER_INPUT_TABLES)[number]['table'], readonly s
   ],
   kernel_transitions: ['lifecycle/transition.ts'],
   issue_criteria: [
+    'issues/close-accepted-missed.ts',
     'issues/close-in-scope.ts',
     'issues/criteria/backfill.ts',
     'issues/criteria/criterion-reword.ts',

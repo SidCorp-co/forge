@@ -9,7 +9,7 @@
 
 import { and, desc, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { rowsPerProject } from '../db/read-memo.js';
+import { memoizedPerId, rowsPerProject } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { readLandingBranches } from '../project-config/index.js';
 import { refuseRelease } from './refuse.js';
@@ -25,14 +25,20 @@ import { productionHead } from './sweep-head.js';
  * the release that shipped them with an empty roster. Forge reads no commit to place them: the way on
  * is each issue's agent recording the release that shipped it, or a cut once new work has landed.
  */
-/** Each issue's landing time (its merged mark), one row per issue found. */
+/** Each issue's landing time (its merged mark), one per issue found, read once per request across projects. */
 async function landingTimes(issueIds: readonly string[]): Promise<Array<Date | null>> {
   if (issueIds.length === 0) return [];
-  const rows = await db
-    .select({ at: issues.mergedAt })
-    .from(issues)
-    .where(inArray(issues.id, [...issueIds]));
-  return rows.map((r) => r.at);
+  const at = await memoizedPerId('issueLandedAt', issueIds, async (ids) => {
+    const rows = await db
+      .select({ id: issues.id, at: issues.mergedAt })
+      .from(issues)
+      .where(inArray(issues.id, [...ids]));
+    return new Map(rows.map((r) => [r.id, { at: r.at }]));
+  });
+  return issueIds.flatMap((id) => {
+    const row = at.get(id);
+    return row ? [row.at] : [];
+  });
 }
 
 /** Whether every issue landed (merged mark) at or before `cutAt`: its work is in the release cut then. */
@@ -188,7 +194,7 @@ export async function assertHeadNotTagged(
   if (await landedBy(issueIds, held.cutAt))
     throw allLiveRefusal(projectId, held.version, held.head, issueIds.length);
   const record = (await landedAfter(issueIds, held.cutAt))
-    ? `Every issue it names landed after ${held.version} was cut, so ${held.version} cannot hold their work: one that changed no code is recorded as shipped in no release, POST /api/projects/${projectId}/shipped-in-records { issueId, version: null, evidence }, which takes it off the draft.`
+    ? `Every issue it names is marked landed after ${held.version} was cut, so a record on ${held.version} is refused: one that changed no code is recorded as shipped in no release, POST /api/projects/${projectId}/shipped-in-records { issueId, version: null, evidence }, which takes it off the draft; one whose commit ${held.version} holds first dates its mark at the landing (\`landedAt\`), then is recorded there with version: "${held.version}".`
     : `Where a roster issue's work is in ${held.version}, its agent records it: POST /api/projects/${projectId}/shipped-in-records { issueId, version: "${held.version}", evidence }.`;
   if (held.kind === 'tagged') {
     throw refuseRelease(
