@@ -147,7 +147,9 @@ pub(crate) fn host(request: &str, serial: &str) -> Host {
                 request: format!("host:tport:serial:{serial}"),
                 tport: true,
             },
-            None => Host::Refuse(format!("{request} names no device of this box: name {serial}")),
+            None => Host::Refuse(format!(
+                "{request} names no device of this box: name {serial}"
+            )),
         };
     }
     if let Some(rest) = request.strip_prefix("host-serial:") {
@@ -180,8 +182,21 @@ pub(crate) fn host(request: &str, serial: &str) -> Host {
 
 /// The shell verbs that only read: a screenshot, the view tree, the system's state and logs.
 const READ_VERBS: &[&str] = &[
-    "screencap", "dumpsys", "getprop", "cat", "ls", "ps", "logcat", "echo", "id", "df", "stat",
-    "date", "uptime", "whoami", "pidof",
+    "screencap",
+    "dumpsys",
+    "getprop",
+    "cat",
+    "ls",
+    "ps",
+    "logcat",
+    "echo",
+    "id",
+    "df",
+    "stat",
+    "date",
+    "uptime",
+    "whoami",
+    "pidof",
 ];
 
 /// The service's feed line: `shell input`, `exec screencap`, or the service's own name (`sync`,
@@ -267,7 +282,10 @@ impl Conn {
         let mut server = self.server().await?;
         write_request(&mut server, request).await?;
         let mut status = [0u8; 4];
-        server.read_exact(&mut status).await.map_err(|e| e.to_string())?;
+        server
+            .read_exact(&mut status)
+            .await
+            .map_err(|e| e.to_string())?;
         if &status != b"OKAY" {
             sock.write_all(&status).await.map_err(|e| e.to_string())?;
             return pipe_rest(sock, server).await;
@@ -287,11 +305,19 @@ impl Conn {
     }
 
     /// A transport to the box's device, then its one service, weighed against the hold.
-    async fn transport(&self, mut sock: TcpStream, request: &str, tport: bool) -> Result<(), String> {
+    async fn transport(
+        &self,
+        mut sock: TcpStream,
+        request: &str,
+        tport: bool,
+    ) -> Result<(), String> {
         let mut server = self.server().await?;
         write_request(&mut server, request).await?;
         let mut status = [0u8; 4];
-        server.read_exact(&mut status).await.map_err(|e| e.to_string())?;
+        server
+            .read_exact(&mut status)
+            .await
+            .map_err(|e| e.to_string())?;
         sock.write_all(&status).await.map_err(|e| e.to_string())?;
         if &status != b"OKAY" {
             return pipe_rest(&mut sock, server).await;
@@ -302,7 +328,9 @@ impl Conn {
                 .read_exact(&mut transport_id)
                 .await
                 .map_err(|e| e.to_string())?;
-            sock.write_all(&transport_id).await.map_err(|e| e.to_string())?;
+            sock.write_all(&transport_id)
+                .await
+                .map_err(|e| e.to_string())?;
         }
         let service = read_request(&mut sock).await?;
         if is_read(&service) {
@@ -372,7 +400,9 @@ pub(crate) async fn read_request(sock: &mut TcpStream) -> Result<String, String>
         .filter(|n| *n <= REQUEST_BYTES)
         .ok_or_else(|| format!("not an adb request: {len:?}"))?;
     let mut body = vec![0u8; len];
-    sock.read_exact(&mut body).await.map_err(|e| e.to_string())?;
+    sock.read_exact(&mut body)
+        .await
+        .map_err(|e| e.to_string())?;
     String::from_utf8(body).map_err(|_| "an adb request that is not text".to_string())
 }
 

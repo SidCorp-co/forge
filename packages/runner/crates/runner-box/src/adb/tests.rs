@@ -105,18 +105,26 @@ async fn an_android_boxs_adb_takes_input_while_free_refuses_it_held_and_takes_it
     let adb = fake_adb().await;
     let reports = Arc::new(Reports::default());
     let (hold, held) = watch::channel(false);
-    let proxy = serve(ID, SERIAL, adb.port, held, reports.clone()).await.unwrap();
+    let proxy = serve(ID, SERIAL, adb.port, held, reports.clone())
+        .await
+        .unwrap();
     let at = proxy.socket();
     assert!(at.starts_with("tcp:127.0.0.1:"), "{at}");
 
     let tport = format!("host:tport:serial:{SERIAL}");
-    assert_eq!(ask(&at, &tport, "shell,v2,raw:input tap 10 20").await, "ran\n");
+    assert_eq!(
+        ask(&at, &tport, "shell,v2,raw:input tap 10 20").await,
+        "ran\n"
+    );
 
     hold.send(true).unwrap();
     let refused = ask(&at, "host:tport:any", "shell:input text hunter2").await;
     assert!(refused.starts_with("FAIL BOX_HELD_BY_PERSON"), "{refused}");
     assert!(refused.contains(ID), "names the box to read: {refused}");
-    assert!(!refused.contains("hunter2"), "never echoes what was typed: {refused}");
+    assert!(
+        !refused.contains("hunter2"),
+        "never echoes what was typed: {refused}"
+    );
     assert_eq!(
         ask(&at, "host:transport-any", "exec:screencap -p").await,
         "ran\n",
@@ -127,14 +135,25 @@ async fn an_android_boxs_adb_takes_input_while_free_refuses_it_held_and_takes_it
     assert_eq!(ask(&at, &tport, "shell:am start -n a/.B").await, "ran\n");
 
     let services: Vec<String> = adb.got.lock().unwrap().clone();
-    assert!(!services.iter().any(|s| s.contains("hunter2")), "{services:?}");
+    assert!(
+        !services.iter().any(|s| s.contains("hunter2")),
+        "{services:?}"
+    );
     assert!(services.contains(&format!("host:tport:serial:{SERIAL}")));
-    assert!(services.contains(&format!("host:transport:{SERIAL}")), "transport-any is pinned to the box: {services:?}");
+    assert!(
+        services.contains(&format!("host:transport:{SERIAL}")),
+        "transport-any is pinned to the box: {services:?}"
+    );
 
     let acts = settled(&reports, 3).await;
     let lines: Vec<(String, bool)> = acts
         .iter()
-        .map(|a| (a["method"].as_str().unwrap().to_string(), a["refused"].as_bool().unwrap()))
+        .map(|a| {
+            (
+                a["method"].as_str().unwrap().to_string(),
+                a["refused"].as_bool().unwrap(),
+            )
+        })
         .collect();
     assert_eq!(
         lines,
@@ -167,10 +186,14 @@ async fn an_open_write_stream_is_cut_when_a_person_takes_the_box() {
         }
     });
     let (hold, held) = watch::channel(false);
-    let proxy = serve(ID, SERIAL, port, held, Arc::new(Reports::default())).await.unwrap();
+    let proxy = serve(ID, SERIAL, port, held, Arc::new(Reports::default()))
+        .await
+        .unwrap();
     let p: u16 = proxy.socket().rsplit(':').next().unwrap().parse().unwrap();
     let mut sock = TcpStream::connect(("127.0.0.1", p)).await.unwrap();
-    write_request(&mut sock, "host:transport-any").await.unwrap();
+    write_request(&mut sock, "host:transport-any")
+        .await
+        .unwrap();
     let mut status = [0u8; 4];
     sock.read_exact(&mut status).await.unwrap();
     write_request(&mut sock, "shell:").await.unwrap();
@@ -188,16 +211,34 @@ async fn an_open_write_stream_is_cut_when_a_person_takes_the_box() {
 async fn only_the_boxs_own_device_is_reachable_and_the_shared_server_is_never_ended() {
     let adb = fake_adb().await;
     let (_hold, held) = watch::channel(false);
-    let proxy = serve(ID, SERIAL, adb.port, held, Arc::new(Reports::default())).await.unwrap();
+    let proxy = serve(ID, SERIAL, adb.port, held, Arc::new(Reports::default()))
+        .await
+        .unwrap();
     let at = proxy.socket();
 
-    let other = ask(&at, "host:tport:serial:emulator-5554", "shell:input tap 1 1").await;
-    assert!(other.starts_with("FAIL") && other.contains(SERIAL), "{other}");
+    let other = ask(
+        &at,
+        "host:tport:serial:emulator-5554",
+        "shell:input tap 1 1",
+    )
+    .await;
+    assert!(
+        other.starts_with("FAIL") && other.contains(SERIAL),
+        "{other}"
+    );
     let killed = ask(&at, "host:kill", "").await;
     assert!(killed.starts_with("FAIL kill is refused"), "{killed}");
     let listed = ask(&at, "host:devices", "").await;
-    assert_eq!(listed, format!("{:04x}{SERIAL}\tdevice\n", SERIAL.len() + 8));
-    assert!(!adb.got.lock().unwrap().iter().any(|r| r.contains("5554") || r == "host:kill"));
+    assert_eq!(
+        listed,
+        format!("{:04x}{SERIAL}\tdevice\n", SERIAL.len() + 8)
+    );
+    assert!(!adb
+        .got
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|r| r.contains("5554") || r == "host:kill"));
 }
 
 #[test]

@@ -459,7 +459,10 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(socket, "tcp:127.0.0.1:41801");
-        assert!(how.contains("ADB_SERVER_SOCKET=tcp:127.0.0.1:41801 adb -s emulator-5556"), "{how}");
+        assert!(
+            how.contains("ADB_SERVER_SOCKET=tcp:127.0.0.1:41801 adb -s emulator-5556"),
+            "{how}"
+        );
         assert!(how.contains("-P 41801"), "{how}");
     }
 
