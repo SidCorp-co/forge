@@ -164,3 +164,22 @@ describe('`about` in its own shape is taken as sent', () => {
     expect((await web(undefined)).status).toBe(201);
   });
 });
+
+// FB-1761: the box door was sent the project's name where its id goes, and answered 500 INTERNAL_ERROR.
+describe("the box door's `projectId` is refused by name when it is no id (ISS-2095 c31)", () => {
+  it('names the field, the value sent and the shape it takes, and asks nothing', async () => {
+    const res = await post(
+      new Hono().route('/api/devices', devicePoolRoutes),
+      '/api/devices/me/questions',
+      { id: 'q-1', projectId: 'galewshot', issueId: ISSUE, prompt: 'Which rule holds?' },
+    );
+    expect(res.status).toBe(400);
+    expect(res.code).toBe('QUESTION_PROJECT_ID_SHAPE');
+    expect(res.rows).toEqual([
+      expect.objectContaining({ code: 'QUESTION_PROJECT_ID_SHAPE', path: '/projectId' }),
+    ]);
+    expect(res.rows[0]?.detail).toContain('`projectId` is the bare string "galewshot"');
+    expect(res.rows[0]?.detail).toContain("the project's id, a uuid");
+    expect(state.asked).toEqual([]);
+  });
+});

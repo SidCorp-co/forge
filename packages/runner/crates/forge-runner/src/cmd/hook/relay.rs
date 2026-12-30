@@ -154,6 +154,8 @@ pub async fn relay(
         about: None,
         permission_prompt: Some(permission_relay::origin(session, p)),
         plain: Some(&plain),
+        rule: None,
+        serious: false,
     };
     let question = match core.ask(ask).await {
         Ok(q) => q,

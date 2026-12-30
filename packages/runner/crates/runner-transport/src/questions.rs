@@ -70,6 +70,10 @@ pub struct Ask<'a> {
     pub permission_prompt: Option<serde_json::Value>,
     /// The asker's own plain text a person decides from.
     pub plain: Option<&'a str>,
+    /// The project rule naming the person's act asked for (ISS-869): it admits the ask on any profile.
+    pub rule: Option<&'a str>,
+    /// The asker judged the decision serious (REQ-79 BC-13).
+    pub serious: bool,
 }
 
 pub async fn ask(client: &CoreClient, req: Ask<'_>) -> Result<String> {
@@ -127,6 +131,12 @@ fn ask_body(req: Ask<'_>) -> serde_json::Value {
     }
     if let Some(v) = req.plain {
         body["plain"] = serde_json::json!(v);
+    }
+    if let Some(v) = req.rule {
+        body["rule"] = serde_json::json!(v);
+    }
+    if req.serious {
+        body["serious"] = serde_json::json!(true);
     }
     body
 }
@@ -200,6 +210,8 @@ mod tests {
             about,
             permission_prompt: None,
             plain: None,
+            rule: None,
+            serious: false,
         }
     }
 
@@ -212,6 +224,18 @@ mod tests {
         assert_eq!(body["about"], serde_json::json!({"requirement": "REQ-74"}));
         assert!(body.get("issueId").is_none());
         assert_eq!(body["projectId"], "p1");
+    }
+
+    #[test]
+    fn an_ask_naming_a_rule_and_marked_serious_sends_both_and_one_without_sends_neither() {
+        let plain = ask_body(ask_of(Some("i1"), None));
+        assert!(plain.get("rule").is_none() && plain.get("serious").is_none());
+        let mut ruled = ask_of(Some("i1"), None);
+        ruled.rule = Some("release-decider-ok-is-go");
+        ruled.serious = true;
+        let body = ask_body(ruled);
+        assert_eq!(body["rule"], "release-decider-ok-is-go");
+        assert_eq!(body["serious"], true);
     }
 
     #[test]

@@ -25,6 +25,7 @@ use runner_platform::config::Config;
 use runner_platform::cred_store;
 use runner_platform::error::Error;
 use runner_transport::questions::{self, Answer, Ask};
+use runner_transport::runners;
 use runner_transport::CoreClient;
 
 use super::Ctx;
@@ -92,6 +93,14 @@ pub struct AskArgs {
     /// This round's material is private to whoever asked.
     #[arg(long)]
     pub sensitive: bool,
+    /// The project rule, by its slug or words, that makes this act a person's: core admits an ask
+    /// naming one on any profile (the door's `rule`).
+    #[arg(long, value_name = "RULE")]
+    pub rule: Option<String>,
+    /// The decision is serious (the door's `serious`): on a strict project a run asks a person only
+    /// for such a decision.
+    #[arg(long)]
+    pub serious: bool,
 }
 
 #[derive(ClapArgs)]
@@ -193,6 +202,28 @@ fn project_id_of(cfg: &Config, project: &str) -> String {
         .unwrap_or_else(|| project.to_string())
 }
 
+/// The id of the project this box serves under `slug` as core names it now: a project renamed
+/// after this box bound it keeps its old key in the config, and core's `/me/runners` names the
+/// current slug (FB-1761).
+fn project_id_by_current_slug(served: &[runners::MeRunner], slug: &str) -> Option<String> {
+    served
+        .iter()
+        .find(|r| r.slug == slug)
+        .map(|r| r.project_id.clone())
+}
+
+/// [`project_id_of`], and where that leaves a name that is no id, the id core serves it under now.
+async fn project_id_resolved(client: &CoreClient, cfg: &Config, project: &str) -> String {
+    let local = project_id_of(cfg, project);
+    if local != project || uuid::Uuid::parse_str(project).is_ok() {
+        return local;
+    }
+    match runners::list_me(client).await {
+        Ok(served) => project_id_by_current_slug(&served, project).unwrap_or(local),
+        Err(_) => local,
+    }
+}
+
 /// The identity this ask is registered under.
 ///
 /// An absent `--run` is minted, because a master asking from its pane may hold
@@ -264,6 +295,8 @@ async fn send_ask(
             about: about_of(a),
             permission_prompt: None,
             plain: None,
+            rule: a.rule.as_deref(),
+            serious: a.serious,
         },
     )
     .await
@@ -292,7 +325,7 @@ async fn ask(ctx: Ctx, a: AskArgs) -> anyhow::Result<()> {
     run_identity(a.run.as_deref())?;
     let cfg = Config::load()?;
     let client = client_for(&ctx, &cfg)?;
-    let project_id = project_id_of(&cfg, &a.project);
+    let project_id = project_id_resolved(&client, &cfg, &a.project).await;
     let id = uuid::Uuid::new_v4().to_string();
     let run_id = run_identity(a.run.as_deref())?;
     match send_ask(&client, &a, &project_id, &id, &run_id).await {
@@ -467,6 +500,8 @@ mod tests {
             blocker: "human".into(),
             authority: "writer".into(),
             sensitive: false,
+            rule: None,
+            serious: false,
         }
     }
 
@@ -510,6 +545,31 @@ mod tests {
             Command::Ask(a) => Ok(*a),
             Command::Answer(_) => unreachable!("the line names ask"),
         }
+    }
+
+    #[test]
+    fn an_ask_takes_the_rule_that_makes_it_a_persons_and_a_serious_mark() {
+        let a = ask_line(&["--rule", "release-decider-ok-is-go", "--serious"]).unwrap();
+        assert_eq!(a.rule.as_deref(), Some("release-decider-ok-is-go"));
+        assert!(a.serious);
+        let plain = ask_line(&[]).unwrap();
+        assert_eq!((plain.rule, plain.serious), (None, false));
+    }
+
+    #[test]
+    fn a_project_renamed_after_this_box_bound_it_resolves_by_the_name_core_serves_now() {
+        let served: Vec<runners::MeRunner> = serde_json::from_value(serde_json::json!([{
+            "projectId": "73a4de31-0000-4000-8000-000000000001",
+            "runnerId": "r1",
+            "slug": "galewshot",
+            "status": "online",
+        }]))
+        .unwrap();
+        assert_eq!(
+            project_id_by_current_slug(&served, "galewshot").as_deref(),
+            Some("73a4de31-0000-4000-8000-000000000001")
+        );
+        assert_eq!(project_id_by_current_slug(&served, "catalo"), None);
     }
 
     #[test]

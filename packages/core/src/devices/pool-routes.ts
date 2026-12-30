@@ -26,7 +26,7 @@ import {
 } from '../db/schema-questions.js';
 import { utf16String } from '../lib/utf16-string.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
-import { fieldShape, noQuery, zValidator } from '../middleware/zod-validator.js';
+import { noQuery, refuseFieldShape, zValidator } from '../middleware/zod-validator.js';
 import { requiresNoPermission } from '../permissions/index.js';
 import { assertDeviceBoundToProject } from './device-project.js';
 import { refuseDevice } from './refusals.js';
@@ -37,7 +37,7 @@ const askRequired = z.string({ error: ASK_REQUIRED }).min(1, { error: ASK_REQUIR
 
 const askBodySchema = z.object({
   id: askRequired,
-  projectId: askRequired,
+  projectId: z.uuid(),
   issueId: z.string().optional(),
   agentSessionId: z.string().optional(),
   runId: z.string().optional(),
@@ -347,15 +347,21 @@ function askAnswerOf(body: AskBody) {
   };
 }
 
+const PROJECT_ID_SHAPE =
+  "It takes the project's id, a uuid; `forge-runner question ask --project <slug>` resolves a slug the box binds to that id. Nothing was asked.";
+
+/** A wrong `projectId` (a slug where the id goes) or `about` answers under its own code, never a 500. */
+function askShapes(r: { success: boolean; error?: z.core.$ZodError; data?: unknown }): void {
+  if (r.success || !r.error) return;
+  refuseFieldShape(r.error.issues, r.data, 'projectId', 'QUESTION_PROJECT_ID_SHAPE', PROJECT_ID_SHAPE);
+  refuseFieldShape(r.error.issues, r.data, 'about', 'QUESTION_ABOUT_SHAPE', QUESTION_ABOUT_SHAPE_SENTENCE);
+}
+
 devicePoolRoutes.post(
   '/me/questions',
   requireDevice(),
   DEVICE_OWN,
-  zValidator(
-    'json',
-    askBodySchema,
-    fieldShape('about', 'QUESTION_ABOUT_SHAPE', QUESTION_ABOUT_SHAPE_SENTENCE),
-  ),
+  zValidator('json', askBodySchema, askShapes),
   async (c) => {
     const { permissionPrompt, ...body } = c.req.valid('json');
     await assertDeviceBoundToProject(c.get('device').id, body.projectId);
