@@ -80,6 +80,11 @@ export const lessons = pgTable(
       onDelete: 'set null',
     }),
     /**
+     * When the steward last read a process lesson's corrections and found no Forge step still needing a
+     * change (0915, ISS-2096 c31): it stays knowledge, read again only once a newer correction joins it.
+     */
+    stepReadAt: timestamp('step_read_at', { withTimezone: true }),
+    /**
      * What it is about (0667, ISS-1251): `card:<id>`, `REQ-<n> BC-<m>` or `<path>[:<symbol>]`. Null on
      * a lesson drafted before, which the steward anchors from its record or lists as owing one.
      */

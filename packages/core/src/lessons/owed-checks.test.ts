@@ -9,7 +9,15 @@ const approvedAt = new Date('2026-12-01T00:00:00Z');
 const before = new Date('2026-11-20T00:00:00Z');
 const after = new Date('2026-12-20T00:00:00Z');
 
-const row = (source: CorrectionSource, reason: string, saidAt = before): OwedRow => ({
+let said = 0;
+const row = (
+  source: CorrectionSource,
+  reason: string,
+  saidAt = before,
+  stepReadAt: Date | null = null,
+): OwedRow => ({
+  correctionId: `correction-${(said += 1)}`,
+  stepReadAt,
   id: 'lesson-1',
   number: 63,
   sentence: 'Before concluding a root cause, separate observed evidence from inference.',
@@ -76,5 +84,18 @@ describe('a lesson owes a Forge step item only for a step that erred', () => {
     expect(owedOf([row('verdict_failed', 'Still 41px.', after)]).owed).toEqual([]);
     const { owed } = owedOf([row('room', 'The reply named a table again.', after)]);
     expect(owed).toMatchObject([{ repeats: 1, number: 63 }]);
+  });
+
+  it('owes no second reading once the steward read it, until a newer correction joins it (c31)', () => {
+    const read = new Date('2026-12-21T00:00:00Z');
+    const three = (at: Date) => [
+      row('self_audit', 'The gate ran last (1).', before, at),
+      row('self_audit', 'The gate ran last (2).', before, at),
+      row('self_audit', 'The gate ran last (3).', after, at),
+    ];
+    expect(owedOf(three(read)).owed).toEqual([]);
+    const newer = [...three(read), row('room', 'The gate ran last again.', new Date('2026-12-22'), read)];
+    expect(owedOf(newer).owed).toMatchObject([{ number: 63, repeats: 2 }]);
+    expect(owedOf(newer).owed[0]?.corrections.map((c) => c.repeat)).toEqual([false, false, true, true]);
   });
 });

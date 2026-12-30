@@ -4,9 +4,9 @@
 // `LESSON_PROPOSE_MIN` or more as a lesson authored by the steward account. It then settles what waits
 // (`lessons-review.ts`): each proposal approved, edited or rejected, and each reported confusion kept,
 // edited or retired, each with a reason. It retires each lesson superseded or unused for
-// `LESSON_UNUSED_DAYS` days with a reason, and routes each process lesson a step's own errors keep
-// correcting to Forge (`lessons-checks.ts`), never a judge's finding. Lessons are
-// internal to Forge (BC-9): no person is asked to decide any of it.
+// `LESSON_UNUSED_DAYS` days with a reason. A lesson is knowledge, never an issue (L-448): it files to Forge
+// only where its step's own errors name a Forge step that still needs changing, once (`lessons-checks.ts`),
+// never from a judge's finding. Lessons are internal to Forge (BC-9): no person is asked to decide any of it.
 
 import { REASON_SENTENCE_MAX } from '@forge/contracts/comments';
 import {
@@ -44,6 +44,7 @@ import { stewardAccountOf } from './account.js';
 import { cardChoices } from './lessons-anchor.js';
 import { fileChecks } from './lessons-checks.js';
 import { ABOUT_WORDS, type Classifier, modelClassifier } from './lessons-classify.js';
+import { modelStepReader, REPLACED_DRAFT_WORDS, type StepReader } from './lessons-step.js';
 import {
   type Anchorer,
   CARD_CHOICES,
@@ -150,7 +151,7 @@ export function groupingPrompt(
 ): string {
   return [
     "You are the project's steward. People corrected the project's agents; each correction below says what was wrong.",
-    `1. Reject a correction that is not one (\`rejections\`: its \`correction\` id and a \`reason\` of one sentence under ${GROUP_REASON_CHARS} characters): it names nothing the agent did wrong, it is a test or probe, or it is a question, thanks or noise. A work request a person filed names nothing an agent got wrong unless it says so: reject it with that reason, and take no lesson from a rule it states as how the work must be done, which is the reporter's rule. A rejected correction never feeds a lesson. Reject only what plainly is not a correction.`,
+    `1. Reject a correction that is not one (\`rejections\`: its \`correction\` id and a \`reason\` of one sentence under ${GROUP_REASON_CHARS} characters): it names nothing the agent did wrong, it is a test or probe, or it is a question, thanks or noise. ${REPLACED_DRAFT_WORDS} Reject the first. A work request a person filed names nothing an agent got wrong unless it says so: reject it with that reason, and take no lesson from a rule it states as how the work must be done, which is the reporter's rule. A rejected correction never feeds a lesson. Reject only what plainly is not a correction.`,
     '2. Link a correction to an existing lesson only when it says an agent did what that lesson forbids; a correction that states the lesson as its own instruction follows it, so it is not linked (`links`: its `correction` id and the `lesson` number).',
     `3. Group the other corrections that make the same point, ${LESSON_PROPOSE_MIN} or more each, and propose one lesson per group (\`proposals\`): one imperative \`sentence\` an agent can apply, the \`corrections\` ids it came from, and a \`scope\`: \`project\`, \`area\` (with the corrections' \`areaId\`) or \`item_kind\` (with an \`itemKind\`: requirement, workflow, mockup, suggestion, issue or chat) — the narrowest that fits. Where a group replaces an approved lesson, name that lesson's number in \`supersedes\`.`,
     `Every proposal says what it is about in ${ABOUT_WORDS}`,
@@ -326,6 +327,10 @@ export interface LessonsPassTally extends SettleTally, LifecycleTally {
   /** Lessons owed a check whose record does not say what they are about, and the steward gave none. */
   unclassified: number;
   findings: number;
+  /** Process lessons read and kept as knowledge: their corrections name no Forge step still to change. */
+  knowledge: number;
+  /** Process lessons owed a reading the steward gave none for; read again next pass. */
+  unread: number;
   /** Consolidation items opened for piles past their cap (one per pile; a standing one is not reopened). */
   consolidations: number;
   /** Projects whose piles could not be read this pass (logged with why); their lessons still had their pass. */
@@ -338,6 +343,7 @@ interface Judges {
   review: Reviewer;
   settle: Settler;
   classify: Classifier;
+  step: StepReader;
   anchor: Anchorer;
   recheck: Rechecker;
   fold: Folder;
@@ -390,7 +396,7 @@ async function passProject(
   record.at('retire');
   tally.retired += await retireDue(projectId, stewardId, now);
   record.at('checks');
-  await fileChecks(projectId, stewardId, judges.classify, tally);
+  await fileChecks(projectId, stewardId, judges, tally);
   record.at('piles');
   try {
     tally.consolidations += await openPileConsolidations(projectId, stewardId, judges.merge);
@@ -419,6 +425,8 @@ const emptyTally = (): LessonsPassTally => ({
   checks: 0,
   unclassified: 0,
   findings: 0,
+  knowledge: 0,
+  unread: 0,
   consolidations: 0,
   pilesUnread: 0,
   failed: 0,
@@ -458,6 +466,7 @@ export async function runLessonsPass(
     review?: Reviewer;
     settle?: Settler;
     classify?: Classifier;
+    step?: StepReader;
     anchor?: Anchorer;
     recheck?: Rechecker;
     fold?: Folder;
@@ -472,6 +481,7 @@ export async function runLessonsPass(
     review: opts.review ?? modelReviewer,
     settle: opts.settle ?? modelSettler,
     classify: opts.classify ?? modelClassifier,
+    step: opts.step ?? modelStepReader,
     anchor: opts.anchor ?? modelAnchorer,
     recheck: opts.recheck ?? modelRechecker,
     fold: opts.fold ?? modelFolder,

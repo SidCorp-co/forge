@@ -22,6 +22,7 @@ describe('a lessons pass names each judge that gave no answer', () => {
           return null;
         },
         classify: async () => null,
+        step: async () => null,
         anchor: async () => null,
         recheck: async () => {
           noteJudgeMiss('unreadable', 'No object generated');

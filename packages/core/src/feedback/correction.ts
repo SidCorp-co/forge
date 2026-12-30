@@ -7,9 +7,12 @@
  * - declined with a reason, the triager says what the report itself got wrong
  *   (`feedback_declined`), which is how an agent that files a non-issue learns not to.
  * An item whose reporter's words were deleted is kept as no correction: there is nothing left to say.
+ * Neither is an item the lessons pass filed (ISS-2096 c32): its words are a lesson already held, so its
+ * decline or triage would repeat that lesson, or start one, from the pass's own filing.
  */
 
 import { feedbackKey } from '@forge/contracts/feedback';
+import { isLessonRoutedSignal } from '@forge/contracts/lessons';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { requirements } from '../db/schema-requirements.js';
@@ -36,6 +39,7 @@ const itemOf = (row: Row) =>
 /** Keep a first triage onto work as its reporter's correction; answers whether one was kept. */
 export async function keepTriageAsCorrection(tx: Tx, row: Row, route: string): Promise<boolean> {
   if (!CORRECTING_KINDS.has(row.kind) || route === 'duplicate' || row.redactedAt) return false;
+  if (isLessonRoutedSignal(row.signalKey)) return false;
   const said = row.body?.trim() ? `${row.title}: ${row.body.trim()}` : row.title;
   const kept = await recordCorrection(tx, {
     projectId: row.projectId,
@@ -56,6 +60,7 @@ export async function keepDeclineAsCorrection(
   actor: FeedbackActor,
   reason: string | null | undefined,
 ): Promise<boolean> {
+  if (isLessonRoutedSignal(row.signalKey)) return false;
   const kept = await recordCorrection(tx, {
     projectId: row.projectId,
     source: 'feedback_declined',

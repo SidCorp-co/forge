@@ -78,9 +78,12 @@ export {
   checksOwed,
   FINDING_SOURCES,
   type OwedCheck,
+  type OwedCorrection,
   type OwedRow,
   owedOf,
+  owesReading,
   recordRoutedFeedback,
+  recordStepRead,
 } from './owed-checks.js';
 export { keepLessonsPassReport, lessonsPassReportOf } from './pass-report.js';
 export { type CardDelta, type CardText, lessonsPorts, provideLessonsPorts } from './ports.js';

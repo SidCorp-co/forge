@@ -5,11 +5,15 @@
  * not, a re-triage keeps nothing twice, and each is about the item, `FB-n`. Through the app's own
  * feedback doors against real Postgres.
  *
+ * ISS-2096 c32 (FB-1802): an item the lessons pass filed (`lesson-process/<lesson>`) corrects nothing when it
+ * is declined or triaged: its words are a lesson already held, so it neither repeats one nor starts one.
+ *
  * @direct-test-of packages/core/src/feedback/correction.ts
  * @direct-test-of packages/core/src/feedback/triage.ts
  * @direct-test-of packages/core/src/feedback/service.ts
  */
 
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -110,5 +114,46 @@ describe('a feedback item is a correction (ISS-867)', () => {
     const dup = await file('bug', 'Cards vanish on double save');
     ok(await triage(dup, { route: 'duplicate', duplicateOf: original, answers: TRIAGE_ANSWERS }));
     expect(await correctionsOf(dup)).toEqual([]);
+  });
+});
+
+describe('an item the lessons pass filed is no correction (ISS-2096 c32, FB-1802)', () => {
+  const lessonBorn = async (title: string) => {
+    const fb = await file('change_request', `A Forge step keeps being corrected: ${title}`);
+    await db.execute(sql`
+      UPDATE feedback SET signal_key = ${`lesson-process/${randomUUID()}`}
+       WHERE project_id = ${projectId} AND fb_seq = ${Number(fb.slice(3))}`);
+    return fb;
+  };
+
+  it('keeps no correction from three declines of lesson-born items, nor from one triaged onto work', async () => {
+    const reasons = [
+      'A lesson-born item is knowledge, not an issue (lessons are knowledge only since 2026-12-23).',
+      'Since 2026-12-23 a lesson is knowledge only, never an issue. Nothing to build.',
+      'Since 2026-12-23 a lesson is not turned into an issue. Nothing to build here.',
+    ];
+    for (const [i, reason] of reasons.entries()) {
+      const fb = await lessonBorn(`Verify every reported count (${i})`);
+      ok(await triage(fb, { route: 'decline', note: reason }));
+      expect(await correctionsOf(fb), reason).toEqual([]);
+    }
+    const worked = await lessonBorn('Name the door a refusal came from');
+    ok(await triage(worked, { route: 'issue', note: 'the refusal card', answers: TRIAGE_ANSWERS }));
+    expect(await correctionsOf(worked)).toEqual([]);
+  });
+
+  it('still keeps three declines of other reports, each with its own reason', async () => {
+    const said = [
+      ['The logo is green', 'The brand colour is green on purpose.'],
+      ['The export is a CSV', 'A CSV is the agreed export format.'],
+      ['The board shows 20 cards', 'Twenty is the page size the owner set.'],
+    ];
+    for (const [title, reason] of said) {
+      const fb = await file('bug', title as string);
+      ok(await triage(fb, { route: 'decline', note: reason }));
+      expect(await correctionsOf(fb)).toEqual([
+        expect.objectContaining({ source: 'feedback_declined', reason }),
+      ]);
+    }
   });
 });

@@ -84,6 +84,7 @@ export const LESSONS_PASS_JUDGES = [
 	"review",
 	"settle",
 	"classify",
+	"step",
 	"anchor",
 	"recheck",
 	"fold",

@@ -1,40 +1,69 @@
-// The step checks the steward's lessons pass routes (REQ-50 r2 BC-6, ISS-1167, ISS-2096 E7); the pass is `lessons-pass.ts`.
+// The lessons that reach Forge (REQ-50 r2 BC-6, ISS-1167, ISS-2096 E7, c31; L-448); the pass is `lessons-pass.ts`.
 
-import { type LessonAbout, lessonKey } from '@forge/contracts/lessons';
+import { type LessonAbout, lessonKey, lessonRoutedSignal } from '@forge/contracts/lessons';
 import { cutAtWord } from '@forge/contracts/title-text';
 import { fileForgeFeedback } from '../feedback/index.js';
 import {
   checksOwed,
   classifyLesson,
   type OwedCheck,
+  type OwedCorrection,
+  owesReading,
   recordRoutedFeedback,
+  recordStepRead,
 } from '../lessons/index.js';
 import { logger } from '../lib/logger.js';
 import { findProjectSlugs } from '../projects/index.js';
 import type { Classifier } from './lessons-classify.js';
+import type { StepReader } from './lessons-step.js';
 
 const CHECK_TITLE_CHARS = 120;
 
+export interface ChecksTally {
+  checks: number;
+  unclassified: number;
+  findings: number;
+  /** Process lessons read and kept as knowledge: their corrections name no Forge step still to change. */
+  knowledge: number;
+  /** Process lessons the steward gave no reading for this pass; asked again next pass. */
+  unread: number;
+}
+
 /**
- * Each lesson owed a step check (BC-6, ISS-2096 E7). A lesson is knowledge, never an issue (owner's merge
- * ruling, 2026-12-23): one about the app files nothing and is served to its case; a process lesson is
- * routed once to Forge. A judge's or a reporter's finding counts toward neither, set aside as `findings`.
+ * Each lesson owed a reading (BC-6, ISS-2096 E7, c31). A lesson is knowledge, never an issue (owner's
+ * merge ruling, 2026-12-23; L-448): one about the app files nothing and is served to its case; a process
+ * lesson goes to Forge once, and only where the steward reads in its own errors a Forge step that still
+ * needs changing. A judge's or a reporter's finding counts toward neither, set aside as `findings`.
  */
 export async function fileChecks(
   projectId: string,
   stewardId: string,
-  classify: Classifier,
-  tally: { checks: number; unclassified: number; findings: number },
+  judges: { classify: Classifier; step: StepReader },
+  tally: ChecksTally,
 ): Promise<void> {
   const { owed: due, findings } = await checksOwed(projectId);
   tally.findings += findings;
   for (const owed of due) {
-    const about = owed.about ?? (await classified(projectId, stewardId, classify, owed));
+    const about = owed.about ?? (await classified(projectId, stewardId, judges.classify, owed));
     if (!about) {
       tally.unclassified += 1;
       continue;
     }
-    if (about === 'process' && (await routeToForge(projectId, stewardId, owed))) tally.checks += 1;
+    if (about !== 'process') continue;
+    const readAt = new Date();
+    const reading = await judges.step(projectId, owed);
+    if (!reading) {
+      tally.unread += 1;
+      continue;
+    }
+    const errors = owed.corrections.filter((c) => reading.errors.includes(c.id));
+    const step = reading.step?.trim();
+    if (!step || !owesReading(errors)) {
+      await recordStepRead(owed.id, readAt);
+      tally.knowledge += 1;
+      continue;
+    }
+    if (await routeToForge(projectId, stewardId, owed, step, errors)) tally.checks += 1;
   }
 }
 
@@ -63,15 +92,13 @@ async function classified(
   return wrote ? answer.about : null;
 }
 
-/** The Forge step a process lesson names: the kind of agent output it is scoped to, else the project's agents. */
-const stepOf = (owed: OwedCheck) =>
-  owed.output ? `the agent step that produces a ${owed.output}` : "the project's agents' judgement";
-
-/** Routes a process lesson to Forge's own feedback, once; a refusal (no Forge home) is logged and retried next pass. */
+/** Files the step a lesson names to Forge's own feedback, once; a refusal (no Forge home) is logged and retried next pass. */
 async function routeToForge(
   projectId: string,
   stewardId: string,
   owed: OwedCheck,
+  step: string,
+  errors: readonly OwedCorrection[],
 ): Promise<boolean> {
   // Forge's feedback is read beside every project's lessons, so the lesson is named with its own
   // project: a bare L-n there reads as Forge's L-n, another lesson (ISS-1222, FB-624)
@@ -82,20 +109,20 @@ async function routeToForge(
     request: {
       kind: 'change_request',
       title: cutAtWord(`A Forge step keeps being corrected: ${owed.sentence}`, CHECK_TITLE_CHARS),
-      whereSeen: stepOf(owed),
+      whereSeen: step,
       body: [
-        `${named} is about ${stepOf(owed)}, which no check in the project's code can catch: the Forge step that makes this judgement should make it right. Read it at GET /api/projects/${projectId}/knowledge/lesson-${owed.number}.`,
+        `${named}'s corrections name a Forge step that still needs changing: ${step.replace(/[.\s]+$/, '')}. Change that step; the lesson itself stays knowledge its agents read at GET /api/projects/${projectId}/knowledge/lesson-${owed.number}.`,
         'The corrections it learned from:',
-        ...owed.reasons.map((r) => `- ${r}`),
+        ...errors.map((c) => `- ${c.reason}`),
       ].join('\n\n'),
-      signalKey: `lesson-process/${owed.id}`,
+      signalKey: lessonRoutedSignal(owed.id),
     },
     source: { projectId, issueId: null, runId: null, clientVersion: null },
   });
   if (!filed.ok) {
     logger.warn(
       { projectId, lesson: lessonKey(owed.number), refusals: filed.refusals.map((r) => r.code) },
-      'steward: a process lesson was not routed to Forge; it is tried again next pass',
+      'steward: a lesson naming a Forge step was not routed to Forge; it is tried again next pass',
     );
     return false;
   }

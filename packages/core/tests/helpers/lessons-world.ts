@@ -51,6 +51,8 @@ export async function correction(
       areaId: over.areaId ?? null,
       reason,
       by: { userId: w.ownerId, agency: 'human' },
+      // a chat or room correction carries the score its detector gave it, and only those do
+      ...(over.source === 'chat' || over.source === 'room' ? { score: 0.9 } : {}),
       ...(over.at ? { at: over.at } : {}),
     }),
   );
@@ -77,6 +79,8 @@ export async function pass(answer: {
   settle?: Answer<Doc, Doc>;
   /** What the steward says a lesson owed a check is about, where its record does not say. */
   classify?: Answer<Doc, Doc>;
+  /** What the steward reads in an owed process lesson's corrections: its errors and the Forge step they name. */
+  step?: Answer<Doc, Doc>;
   /** The lifecycle steps' answers (ISS-1251): an anchor owed, a re-check, a fold, and a replay. */
   anchor?: Answer<Doc, Doc>;
   recheck?: Answer<Doc, Doc>;
@@ -103,6 +107,7 @@ export async function pass(answer: {
     review: async (_p, input) => answerOf(answer.review, input as never) as never,
     settle: async (_p, input) => answerOf(answer.settle, input as never) as never,
     classify: async (_p, input) => answerOf(answer.classify, input as never) as never,
+    step: async (_p, owed) => answerOf(answer.step, owed as never) as never,
     // the lifecycle steps answer nothing unless a case gives their answers, and a replay adopts by
     // default, fixing every failure it is shown, so a case about something else is never held by it
     anchor: async (_p, l) => answerOf(answer.anchor, l as never) as never,

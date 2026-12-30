@@ -164,16 +164,23 @@ applied once.
 
 ## 5. A step that keeps erring reaches Forge (BC-6)
 
-A lesson is knowledge, never an issue (owner's merge ruling, 2026-12-23; ISS-2096 E7). A lesson about
-the app files nothing: it is served to the case it applies to. A lesson about a Forge step is routed
-once to Forge as feedback (`steward/lessons-checks.ts:fileChecks`, kept as `routed_feedback_id`) when
-either condition below holds over the step's own corrections:
+A lesson is knowledge, never an issue (owner's merge ruling, 2026-12-23; ISS-2096 E7; L-448). A lesson
+about the app files nothing: it is served to the case it applies to. A process lesson is read by the
+steward (`steward/lessons-step.ts`) once either condition below holds over its step's own corrections:
 - The pass links a correction to a lesson approved before that correction was said (a repeat).
 - A lesson's linked corrections reach 3.
 
+The reading names which corrections say the step's output was wrong (a draft turned down only because a
+newer version replaces it does not) and the Forge step they show still needs changing, if any. Only a
+named step, over enough errors, is routed to Forge as feedback, once (`steward/lessons-checks.ts:fileChecks`,
+kept as `routed_feedback_id`). Any other lesson stays knowledge: `step_read_at` keeps it from being read
+again until a newer correction joins it, and the pass tallies it as `knowledge`.
+
 A judge failing a criterion and a person's report triaged onto work are findings, the judging step
 working: they count toward neither and are tallied as `findings` on the pass's outcome read. One event
-said in the same words more than once counts once (`lessons/owed-checks.ts:owedOf`).
+said in the same words more than once counts once (`lessons/owed-checks.ts:owedOf`). A decline or triage of
+an item the lessons pass filed is no correction (`feedback/correction.ts`), so it neither repeats a lesson
+nor starts one.
 
 ## 6. Monthly figures (BC-8)
 

@@ -75,7 +75,13 @@ describe('a lesson is knowledge: only a step that keeps erring reaches Forge (BC
     const home = await forgeHome();
     const n = await approved('Judge a contract upgrade against its call sites.');
     const repeat = await correction('The upgrade was judged without its call sites again.');
-    await pass({ links: [{ correction: repeat, lesson: n }] });
+    const step = 'The contract-upgrade judging step reads no call site.';
+    const named = (owed: Doc) => ({
+      errors: (owed.corrections as Doc[]).map((c) => c.id),
+      step: (owed.number as number) === n ? step : null,
+      reason: 'The corrections name the judging step.',
+    });
+    await pass({ links: [{ correction: repeat, lesson: n }], step: named });
     const view = await lesson(n);
     expect(view.check_issue_id, 'no "Add a check" draft in the project').toBeNull();
     const [routed] = await routedOf(view.id as string);
@@ -86,9 +92,12 @@ describe('a lesson is knowledge: only a step that keeps erring reaches Forge (BC
     const [own] = await rows<{ slug: string }>(
       sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
     );
-    expect(routed?.body).toMatch(new RegExp(`^${String(own?.slug)} L-${n} is about `));
+    expect(routed?.body).toMatch(
+      new RegExp(`^${String(own?.slug)} L-${n}'s corrections name a Forge step`),
+    );
     expect(routed?.body).toContain(`/api/projects/${w.projectId}/knowledge/lesson-${n}`);
-    expect((await pass({})).checks, 'routed once').toBe(0);
+    expect(routed?.body).toContain(step);
+    expect((await pass({ step: named })).checks, 'routed once').toBe(0);
   });
 
   it("routes nothing for a process lesson learned from judges' and reporters' findings, and counts them (c22, c24)", async () => {
