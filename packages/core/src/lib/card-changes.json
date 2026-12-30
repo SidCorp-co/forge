@@ -305,7 +305,7 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/merge": {
-    "hash": "a2358f6997b0bd1a",
+    "hash": "0b492ec66c5f9153",
     "on": "2026-12-30",
     "by": "ISS-2383"
   },
