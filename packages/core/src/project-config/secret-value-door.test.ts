@@ -4,11 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { JUDGE_EXEC_RUNNER, profileValueDoor, runnerHasJudgeExec } from './secret-value-door.js';
 
-const PROFILE = { actors: { admin: { credential: 'secret://test/a', role: 'admin' } }, services: {} };
+const PROFILE = {
+  actors: { admin: { credential: 'secret://test/a', role: 'admin' } },
+  services: {},
+};
 
 describe('the profile read offers judge-exec by the reading box runner (ISS-2284 c84)', () => {
-  const says = (runner: string | null) =>
-    profileValueDoor('live', PROFILE as never, runner).says;
+  const says = (runner: string | null) => profileValueDoor('live', PROFILE as never, runner).says;
 
   it('tells a box older than judge-exec which runner brings it, never advising the command', () => {
     const old = says('0.18.0-dev.65');

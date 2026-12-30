@@ -236,7 +236,9 @@ export async function lostOnReopen(
 ): Promise<string | null> {
   await agentAct(actor, boxId, ['open', asked.toString()], runId);
   const again = await settledPage(actor, boxId, asked, runId);
-  return again.signedIn ? null : `reopening ${asked.pathname} without signing in again, ${again.why}`;
+  return again.signedIn
+    ? null
+    : `reopening ${asked.pathname} without signing in again, ${again.why}`;
 }
 
 const FRESH_TRIES = 6;

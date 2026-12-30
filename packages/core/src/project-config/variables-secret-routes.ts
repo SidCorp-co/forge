@@ -10,13 +10,9 @@ import { refused } from '../lib/refusal.js';
 import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
+import { MERGEABLE_SECRET_KEYS, mergeSetRefusals } from './secret-merge-set.js';
 import { MASTER_MERGE_KEYS, requireSecretMerger } from './secret-merger.js';
-import {
-  MERGEABLE_SECRET_KEYS,
-  mergeSecret,
-  mergeSetRefusals,
-  writeSecret,
-} from './secret-write.js';
+import { mergeSecret, writeSecret } from './secret-write.js';
 import { SECRET_VALUE_MAX } from './service.js';
 import { requireAgentTier } from './tiers.js';
 

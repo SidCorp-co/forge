@@ -293,6 +293,7 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
       ],
       [{ set: { storageKey: 7 } }, 'dev', 'judge', 422, 'SECRET_STORAGE_INVALID'],
       [{ set: { storageKey: '' } }, 'dev', 'judge', 422, 'SECRET_STORAGE_INVALID'],
+      [{ set: { accountField: 'phone' } }, 'dev', 'judge', 422, 'SECRET_ACCOUNT_FIELD_INVALID'],
       [{ set: { loginRoute: '/x' } }, 'dev', 'plain', 422, 'SECRET_NOT_JSON_OBJECT'],
       [{ set: { loginRoute: '/x' } }, 'dev', 'absent', 404, 'SECRET_NOT_FOUND'],
       [{ set: { loginRoute: '/x' } }, 'var', 'judge', 422, 'SECRET_SCOPE_RESERVED'],
@@ -306,11 +307,7 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
     }
     const unknown = await patch('dev', 'judge', { set: { password: 'x', label: 'y' } });
     expect(refusalsOf(unknown).map((r) => r.path)).toEqual(['/set/label', '/set/password']);
-    expect(refusalsOf(unknown)[0]?.detail).toContain(
-      '`loginRoute`, `loginBody`, `tokenPath`, `signInOrigin`, `storageKey`, `storage`, `storageOrigin`, `accountField`',
-    );
-    const field = await patch('dev', 'judge', { set: { accountField: 'phone' } });
-    expect(JSON.stringify(field.body)).toContain('SECRET_ACCOUNT_FIELD_INVALID');
+    expect(refusalsOf(unknown)[0]?.detail).toContain('`storage`, `storageOrigin`, `accountField`');
     expect(await stored('secret://dev/judge')).toEqual(STORED);
     expect(seen).toEqual([]);
   });

@@ -24,8 +24,7 @@ vi.mock('./acts.js', () => ({
   },
 }));
 
-const { lostOnReopen, modeSignInRefusal, placementFault, sessionSteps, settledPage } =
-  await import(
+const { lostOnReopen, modeSignInRefusal, placementFault, sessionSteps, settledPage } = await import(
   './sign-in.js'
 );
 const actor = {} as never;
@@ -96,8 +95,18 @@ describe('a session with a refresh cookie scoped to an auth path (ISS-2061 c1, I
     expect(placementFault([cookie({})], page)).toBeNull();
     const [set, open] = sessionSteps({ cookies: [cookie({})], storage: null } as never, page.href);
     expect(set?.run).toEqual([
-      'cookies', 'set', 'refresh', 'r-2061-value', '--url', 'https://app.shop.test',
-      '--path', '/api/auth', '--http-only', '--secure', '--same-site', 'Strict',
+      'cookies',
+      'set',
+      'refresh',
+      'r-2061-value',
+      '--url',
+      'https://app.shop.test',
+      '--path',
+      '/api/auth',
+      '--http-only',
+      '--secure',
+      '--same-site',
+      'Strict',
     ]);
     expect(open?.run).toEqual(['open', page.href]);
   });

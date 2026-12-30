@@ -136,17 +136,11 @@ export async function preflightRunSession(args: {
   const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
   const statuses = await readIssueStatuses(args.projectId, canonical.seqs);
   const taken = takenBy(canonical, statuses, args.role);
-  await refuseHeldTakeForSeqs(args.projectId, taken.seqs, args.role);
-  await refuseLeaseHeldBeforeOpen(db, {
-    projectId: args.projectId,
-    deviceId: args.deviceId,
-    masterSessionId: await liveMasterSessionId({
-      deviceId: args.deviceId,
-      projectId: args.projectId,
-    }),
-    ...(args.role ? { role: args.role } : {}),
-    keys: taken.keys,
-  });
+  const { deviceId, projectId, role } = args;
+  await refuseHeldTakeForSeqs(projectId, taken.seqs, role);
+  const masterSessionId = await liveMasterSessionId({ deviceId, projectId });
+  const asked = { projectId, deviceId, masterSessionId, keys: taken.keys };
+  await refuseLeaseHeldBeforeOpen(db, role ? { ...asked, role } : asked);
   return canonical.seqs;
 }
 

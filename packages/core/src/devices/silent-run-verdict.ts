@@ -80,7 +80,10 @@ export function workSignOf(f: RunFacts, now: Date): { at: Date; kind: WorkSignKi
   const sign = latestSign([
     { at: ago(f.worktree?.commitAgoMs), kind: 'commit' },
     { at: ago(f.worktree?.changedAgoMs), kind: 'checkout write' },
-    { at: f.transcript.kind === 'written' ? ago(f.transcript.agoMs) : null, kind: 'transcript write' },
+    {
+      at: f.transcript.kind === 'written' ? ago(f.transcript.agoMs) : null,
+      kind: 'transcript write',
+    },
   ]);
   return sign as { at: Date; kind: WorkSignKind } | null;
 }

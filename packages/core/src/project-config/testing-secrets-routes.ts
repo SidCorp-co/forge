@@ -11,8 +11,8 @@ import { authenticatePat, type PatPrincipal } from '../middleware/require-pat.js
 import { forbidden } from '../middleware/route-errors.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOwnCredential } from '../permissions/index.js';
-import type { SecretChoice } from './testing-secret-values.js';
 import { readTestingProfile } from './service.js';
+import type { SecretChoice } from './testing-secret-values.js';
 import { resolveTestingSecrets } from './testing-secrets.js';
 
 export const jobTestingSecretsRoutes = new Hono();
