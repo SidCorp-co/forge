@@ -133,7 +133,6 @@ export const issueCreateSchema = z
       .trim()
       .regex(/^FB-[1-9]\d*$/, 'a feedback key looks like FB-12')
       .optional(),
-    // the agreed requirement the issue delivers, `REQ-n` of this project: linked in the same act (ISS-2289)
     requirement: z
       .string()
       .trim()

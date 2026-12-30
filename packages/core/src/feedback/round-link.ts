@@ -75,7 +75,6 @@ export async function linkIssueToFeedback(
   return item.id;
 }
 
-/** The key of the requirement the live item `fbSeq` was routed to as a new one, which its issue is filed against; null where none. */
 export async function routedRequirementOf(
   tx: Tx,
   projectId: string,

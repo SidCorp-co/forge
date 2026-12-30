@@ -133,11 +133,6 @@ export async function linkIssue(input: {
   return answer(projectId, row.id, actor, refusals);
 }
 
-/**
- * The requirement an issue create names (`requirement: "REQ-n"`), read under the lock and the rule
- * this door links by, before the issue is written: so the link is made in the birth's transaction,
- * and a requirement the door would refuse leaves no issue behind (`issues/create-service.ts`).
- */
 export async function requirementToLink(
   tx: Tx,
   projectId: string,

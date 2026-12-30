@@ -85,7 +85,6 @@ export type CreateIssueInput = {
   relations?: readonly IssueRelationInput[] | undefined;
   /** The Feedback (`FB-n`) the issue serves; an agent's `feature` issue names it or a requirement (REQ-133 BC-8). */
   feedback?: string | undefined;
-  /** The agreed requirement (`REQ-n`) the issue delivers, linked in the birth's own transaction (ISS-2289). */
   requirement?: string | undefined;
   plan?: string | null | undefined;
   acceptanceCriteria?: string | null | undefined;
@@ -308,7 +307,6 @@ async function writeBirth(tx: Tx, birth: Birth) {
   const { input, writer, labelIds, prepared } = birth;
   const split =
     input.sessionContext === undefined ? null : splitSessionContext(input.sessionContext);
-  // read and locked before the row, so a requirement the link door refuses leaves no issue
   const requirementId = input.requirement ? await namedRequirementId(tx, input, writer) : null;
   const inserted = await insertIssueRow(
     tx,
@@ -338,7 +336,6 @@ async function writeBirth(tx: Tx, birth: Birth) {
     },
     { actor: writer.actor, labelIds: labelIds.map((l) => l.labelId) },
   );
-  // linked before its criteria are read, so a `(REQ-n BC-m)` trace to that requirement resolves
   if (requirementId) {
     await linkIssueToRequirement(tx, inserted.id, requirementId, { plannedRevision: null });
   }
@@ -392,10 +389,9 @@ function isAgentFeature(input: CreateIssueInput, writer: IssueCreateWriter): boo
 }
 
 /**
- * REQ-133 BC-8: an agent's `feature` issue with neither a requirement nor a Feedback behind it is
- * refused by name. A person's own filing, an issue born of a feedback triage or a requirement
- * breakdown (they write through `insertIssueRow`), an agent's feature naming the requirement it
- * delivers, and one naming a live Feedback item routed to issues stay allowed.
+ * REQ-133 BC-8: an agent's `feature` issue naming no requirement and no Feedback is refused by name.
+ * A person's filing, a triage or breakdown birth (`insertIssueRow`), and an agent's feature naming
+ * its requirement or a live Feedback item routed to issues stay allowed.
  */
 function refuseAgentFeatureWithoutSource(input: CreateIssueInput, writer: IssueCreateWriter) {
   if (!isAgentFeature(input, writer) || input.feedback || input.requirement) return;
@@ -406,10 +402,6 @@ function refuseAgentFeatureWithoutSource(input: CreateIssueInput, writer: IssueC
   );
 }
 
-/**
- * The named requirement's id. A person's create naming one, one the project does not hold, and one
- * the link door refuses each refuse the birth: an agent keeps a requirement's issues (REQ-68 BC-6).
- */
 async function namedRequirementId(
   tx: Tx,
   input: CreateIssueInput,
@@ -436,11 +428,7 @@ async function namedRequirementId(
   return found.id;
 }
 
-/**
- * The named Feedback is linked in the birth's transaction; one that is not live and routed to issues
- * refuses the birth, and one routed to a requirement names that requirement and the call that files
- * the issue against it.
- */
+/** The named Feedback is linked in the birth's transaction; one not live and routed to issues refuses the birth. */
 async function linkNamedFeedback(tx: Tx, input: CreateIssueInput, issueId: string) {
   if (!input.feedback) return;
   const seq = Number(input.feedback.slice(3));

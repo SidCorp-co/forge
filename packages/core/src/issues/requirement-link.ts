@@ -5,11 +5,6 @@ import { portSlot } from '../lib/port-slot.js';
 import type { Refusal } from '../lib/refusal.js';
 
 const slot = portSlot<{
-  /**
-   * The requirement `ref` (REQ-n) names in the project, under the link door's lock and rule, for an
-   * issue its create names (`create-service.ts:writeBirth`): its id, `unknown` where the project holds
-   * none, or the refusals the link door gives it. Requirements' own, filled at boot (`work-ports.ts`).
-   */
   requirementToLink: (
     tx: Tx,
     projectId: string,
@@ -23,7 +18,6 @@ type PlannedAgainst = {
   plannedRevision: number | null;
 };
 
-/** The issue delivers this requirement, planned against the revision named. */
 export async function linkIssueToRequirement(
   tx: Tx,
   issueId: string,
@@ -36,7 +30,6 @@ export async function linkIssueToRequirement(
     .where(eq(issues.id, issueId));
 }
 
-/** The issue's existing plan is recorded as read against the revision named. */
 export async function adoptIssuePlan(
   tx: Tx,
   issueId: string,

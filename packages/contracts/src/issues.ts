@@ -270,8 +270,7 @@ export type IssueCreateRefusalCode =
 /**
  * A chat door's credential is refused an issue whoever holds it where the project's gate
  * `chat_files_issue` is enforced: it files Feedback or a Requirement, and issues are born from those.
- * An agent's `feature` issue is refused where it names no requirement and no Feedback (REQ-133 BC-8);
- * a `requirement` the project does not hold is refused by name.
+ * An agent's `feature` issue naming no requirement and no Feedback, or an unknown `requirement`, is refused (REQ-133 BC-8).
  */
 export const ISSUE_CREATE_REFUSAL_STATUSES = {
 	RELEASE_NOTE_REFUSED: 400,

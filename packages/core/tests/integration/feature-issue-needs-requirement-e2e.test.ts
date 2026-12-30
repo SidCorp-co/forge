@@ -1,9 +1,7 @@
 /**
  * REQ-133 BC-8: a feature never starts as an issue an agent filed. The create door refuses an
- * agent's `category: feature` naming neither a requirement nor a Feedback item, and names the
- * requirement way first; a person's own filing and an agent's non-feature issue stay allowed.
- * ISS-2289 c93, c94: an agent files an agreed requirement's issue in one create naming
- * `requirement`, linked in the same act, and one the link would refuse leaves no issue.
+ * agent's feature naming neither a requirement nor a Feedback item, the requirement way first; one
+ * naming `requirement` is linked in the same act (ISS-2289 c93, c94).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -94,7 +92,6 @@ describe('an agent files no feature issue', () => {
     expect(first.code).toBe('FEATURE_ISSUE_NEEDS_REQUIREMENT');
     expect(first.detail).toContain('/feedback');
     expect(first.detail).toContain('no requirement and no Feedback');
-    // the requirement way comes first, inside the first 200 characters, before the Feedback way
     const head = String(first.detail).slice(0, 200);
     expect(head).toContain('`requirement: "REQ-n"`');
     expect(head).toContain('breakdown suggestion');

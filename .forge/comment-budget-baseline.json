@@ -3565,7 +3565,6 @@
     "packages/core/tests/integration/failure-cause-rewrite-migration-e2e.test.ts": 7,
     "packages/core/tests/integration/fast-delivery-e2e.test.ts": 18,
     "packages/core/tests/integration/fast-lane-e2e.test.ts": 20,
-    "packages/core/tests/integration/feature-issue-needs-requirement-e2e.test.ts": 5,
     "packages/core/tests/integration/feedback-attach-existing-e2e.test.ts": 10,
     "packages/core/tests/integration/feedback-attachment-delete-e2e.test.ts": 14,
     "packages/core/tests/integration/feedback-carriers-e2e.test.ts": 12,
