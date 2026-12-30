@@ -1,3 +1,4 @@
+// @direct-test-of packages/core/src/knowledge/taught-body.ts
 // @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 import { createEntityCommentRequestSchema } from '@forge/contracts/comments';
 import { STEWARD_ACTS } from '@forge/contracts/steward';

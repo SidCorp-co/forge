@@ -1,9 +1,10 @@
+// @direct-test-of packages/core/src/knowledge/taught-body.ts
 // @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
 import { afterEach, describe, expect, it } from 'vitest';
 import { provideTeachingReader } from '../knowledge/teaching.js';
 import { seededReader, seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import type { ReleasePath } from '../project-config/index.js';
-import { releaseBatchStatePrompt } from '../prompt/state-prompts/release-batch.js';
+import { getStatePrompt } from '../prompt/state-prompts/index.js';
 import { FINISH_ACCOUNT_KEY, finishBodySchema } from './finish-body.js';
 import type { ReleasePlan } from './plan.js';
 import { buildReleaseBatchPrompt } from './prompt.js';
@@ -267,7 +268,7 @@ describe('what a release run is told is read from knowledge (REQ-140 BC-1)', () 
         { site: 'cms', url: null },
       ]),
       await prompt([null]),
-      await releaseBatchStatePrompt(),
+      await getStatePrompt('release_batch'),
     ].join('\n');
     const slugs = [...seededTeaching().keys()].filter((s) => s.startsWith('release-batch-'));
     expect(slugs.length).toBeGreaterThan(10);
@@ -275,7 +276,7 @@ describe('what a release run is told is read from knowledge (REQ-140 BC-1)', () 
   });
 
   it('fills every placeholder it names from the run, never leaving one for the agent', async () => {
-    const told = `${await brief([{ site: 'lsm', url: null }])}\n${await releaseBatchStatePrompt()}`;
+    const told = `${await brief([{ site: 'lsm', url: null }])}\n${await getStatePrompt('release_batch')}`;
     expect(told).not.toMatch(
       /\{(path|projectId|runId|accountKey|header|skill|ownerAsks|logHint|run|head|branch|count|names|outside|sites)\}/,
     );
