@@ -119,8 +119,6 @@ async function cutAgo(roster: string[], ago: number): Promise<{ runId: string; v
 
 const agentHolds = () => mastersPorts().releaseHoldsOwed(projectId);
 
-// each landing has a commit of its own: one at the roster's commit is beneath its landing, so a cut
-// leaving it out is refused (ISS-2368)
 describe('a landing marked merged after the cut that shipped it (ISS-888 shape 1)', () => {
   it("is recorded as shipped in the version that cut ships, by that release's finish", async () => {
     const roster = await landed(150);

@@ -216,8 +216,7 @@ describe('where none is owed', () => {
 
   // a fail at a commit the landing holds was never superseded by a pass, so it shipped with it; and
   // a release closes no issue whose newest verdict on a live criterion fails this round (ISS-1397),
-  // owing no verdict included. The verdict door refuses an earlier commit since ISS-2276, so the
-  // fail is planted as a row stored before then
+  // owing no verdict included; the fail is a stored row, the door refusing it since ISS-2276
   it('records the landing over a fail judged at an earlier commit the landing holds, says it shipped failing, and leaves its issue at the gate', async () => {
     const issue = await landedIssue(11, F4);
     await verdict(issue, 2, 'fail', D9);
