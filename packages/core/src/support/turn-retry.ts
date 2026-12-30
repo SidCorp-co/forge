@@ -1,12 +1,15 @@
 // A turn that fails on Forge's side hands its messages back for a later turn; only when the tries run out is the technical channel told, once, and the room's people never.
 
+import { and, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
 import { mentionsIn } from './channel.js';
 import { dropWaitingBefore, giveBackFailed, toldFailedAnywhere } from './delivery.js';
 import { deliverWaiting } from './dispatch.js';
 import { tellRoomNotice } from './last-resort.js';
 import { isCoreThread } from './rules.js';
-import { type ActionRow, insertAction, type RoomRow } from './store.js';
+import { type ActionRow, insertAction, type RoomRow, sessionRepliedInThread } from './store.js';
 import { TOP_LEVEL } from './thread.js';
 
 /** Past this age a held message is dropped: an answer then reads to the room as the assistant waking on an old thread. */
@@ -70,6 +73,57 @@ export function owesAnswer(
     answers === 'every-message' || (m.input as { addressed?: unknown } | null)?.addressed === 'you'
   );
 }
+
+interface ThreadMessage {
+  at: Date;
+  input: unknown;
+}
+
+// a message naming no one, in a thread opened to someone else where the session never replied, is their talk (ISS-1678)
+export function inOthersThread(
+  m: ThreadMessage,
+  threadMessages: readonly ThreadMessage[],
+  sessionReplied: boolean,
+): boolean {
+  if (sessionReplied || addressedElsewhere(m.input)) return false;
+  if ((m.input as { addressed?: unknown } | null)?.addressed === 'you') return false;
+  const first = [...threadMessages].sort((x, y) => x.at.getTime() - y.at.getTime())[0];
+  return Boolean(first && first.at.getTime() < m.at.getTime() && addressedElsewhere(first.input));
+}
+
+export async function sessionOwes<T extends ThreadMessage & { thread: string }>(
+  roomId: string,
+  rows: readonly T[],
+  answers: 'every-message' | 'mentions',
+): Promise<T[]> {
+  const threads = new Map<string, { messages: ThreadMessage[]; replied: boolean }>();
+  const kept: T[] = [];
+  for (const m of rows.filter((r) => owesAnswer({ thread: r.thread, input: r.input as never }, answers))) {
+    let t = threads.get(m.thread);
+    if (!t) {
+      t = {
+        messages: await memberMessagesOf(roomId, m.thread),
+        replied: await sessionRepliedInThread(roomId, m.thread),
+      };
+      threads.set(m.thread, t);
+    }
+    if (!inOthersThread(m, t.messages, t.replied)) kept.push(m);
+  }
+  return kept;
+}
+
+const memberMessagesOf = (roomId: string, thread: string) =>
+  db
+    .select({ at: supportActions.createdAt, input: supportActions.input })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, roomId),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+      ),
+    );
 
 export const MAX_TRIES = 3;
 

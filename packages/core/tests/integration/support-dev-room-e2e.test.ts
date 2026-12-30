@@ -230,3 +230,52 @@ describe("a notice about another project's thread of the shared room", () => {
     expect(state?.state).toBe('resumed');
   });
 });
+
+describe('ISS-2288 c147: the unanswered alarm owes only what the room session owes', () => {
+  async function planted(thread: string, external: string, input: object, minutes = 6) {
+    const room = (await roomsOfProject(sibling)).find((r) => r.rid === shared);
+    if (!room) throw new Error('the shared room was not declared for its home project');
+    await insertAction({
+      roomId: room.id,
+      projectId: room.projectId,
+      conversationId: null,
+      thread,
+      kind: 'message_in',
+      actorKind: 'member',
+      actorKey: 'U-bob',
+      actorLabel: 'bob',
+      externalId: external,
+      input,
+    });
+    await db.execute(sql`UPDATE support_actions SET created_at = now() - make_interval(mins => ${minutes})
+      WHERE external_id = ${external} AND kind = 'message_in'`);
+  }
+
+  it('planted: a message @-naming another person raises no alarm, while a plain one beside it does', async () => {
+    await planted('T-c147-others', 'M-c147-others', {
+      addressed: 'others',
+      text: '@jarvis đơn 12 sao rồi?',
+    });
+    await planted('T-c147-plain', 'M-c147-plain', {
+      addressed: 'nobody',
+      text: 'Shop không đăng nhập được',
+    });
+    await alarmUnanswered();
+    expect(await handed('room-unanswered', 'M-c147-others')).toEqual([]);
+    expect(await handed('room-unanswered', 'M-c147-plain')).toHaveLength(1);
+  });
+
+  it('planted: a message that waits on no answer (a core thread) raises no alarm', async () => {
+    await planted('release:c147', 'M-c147-core', { addressed: 'nobody', text: 'ok' });
+    await alarmUnanswered();
+    expect(await handed('room-unanswered', 'M-c147-core')).toEqual([]);
+  });
+
+  it("planted: the talk of a thread opened to someone else raises no alarm", async () => {
+    await planted('T-c147-jarvis', 'M-c147-asked', { addressed: 'others', text: '@jarvis đơn 13?' }, 8);
+    await planted('T-c147-jarvis', 'M-c147-reply', { addressed: 'nobody', text: 'Dạ đã giao' });
+    await alarmUnanswered();
+    expect(await handed('room-unanswered', 'M-c147-asked')).toEqual([]);
+    expect(await handed('room-unanswered', 'M-c147-reply')).toEqual([]);
+  });
+});

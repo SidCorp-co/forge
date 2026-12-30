@@ -39,10 +39,9 @@ import {
   type RoomRow,
   roomById,
   roomsHoldingSessions,
-  sessionRepliedInThread,
 } from './store.js';
 import { settlesThread } from './thread-answer.js';
-import { addressedElsewhere, owesAnswer } from './turn-retry.js';
+import { sessionOwes } from './turn-retry.js';
 import { warmSupportRoom } from './warm.js';
 
 /** How long a message may stand unanswered before the session that holds it is restarted, and how many restarts fail in a row before the owner is told. */
@@ -141,29 +140,6 @@ const UNANSWERED_SQL = (roomId: string, cutoff: Date, floor: Date) => sql`
    ORDER BY a.created_at ASC
 `;
 
-/** What a thread's member messages say of whose conversation it is. */
-interface ThreadMessage {
-  at: Date;
-  input: unknown;
-}
-
-/**
- * Whether `m`, a message naming no one, is the talk of a thread that was opened to someone else
- * (ISS-1678): its first member message is addressed elsewhere and the session never replied there. A
- * reply by that someone else (Jarvis answering the message put to @jarvis) names no one and is not
- * this session's to answer.
- */
-export function inOthersThread(
-  m: ThreadMessage,
-  threadMessages: readonly ThreadMessage[],
-  sessionReplied: boolean,
-): boolean {
-  if (sessionReplied || addressedElsewhere(m.input)) return false;
-  if ((m.input as { addressed?: unknown } | null)?.addressed === 'you') return false;
-  const first = [...threadMessages].sort((x, y) => x.at.getTime() - y.at.getTime())[0];
-  return Boolean(first && first.at.getTime() < m.at.getTime() && addressedElsewhere(first.input));
-}
-
 /**
  * Every member message this room's session owes an answer, past `minutes`, oldest first: addressed to
  * it, or any message in a room answering every message, but never one addressed to another named
@@ -184,39 +160,17 @@ export async function unansweredMessages(
     created_at: Date | string;
     external_id: string | null;
   }[];
-  const owed = rows
-    .filter((row) => owesAnswer({ thread: row.thread, input: row.input as never }, answers))
-    .map((row) => ({
+  const owed = await sessionOwes(
+    roomId,
+    rows.map((row) => ({
       at: new Date(row.created_at),
       thread: row.thread,
       input: row.input,
       message: row.external_id,
-    }));
-  const kept: { at: Date; thread: string; message: string | null }[] = [];
-  const threads = new Map<string, { messages: ThreadMessage[]; replied: boolean }>();
-  for (const m of owed) {
-    if (!threads.has(m.thread)) {
-      const all = await db
-        .select({ at: supportActions.createdAt, input: supportActions.input })
-        .from(supportActions)
-        .where(
-          and(
-            eq(supportActions.roomId, roomId),
-            eq(supportActions.thread, m.thread),
-            eq(supportActions.kind, 'message_in'),
-            eq(supportActions.actorKind, 'member'),
-          ),
-        );
-      threads.set(m.thread, {
-        messages: all,
-        replied: await sessionRepliedInThread(roomId, m.thread),
-      });
-    }
-    const t = threads.get(m.thread);
-    if (t && inOthersThread(m, t.messages, t.replied)) continue;
-    kept.push({ at: m.at, thread: m.thread, message: m.message });
-  }
-  return kept;
+    })),
+    answers,
+  );
+  return owed.map((m) => ({ at: m.at, thread: m.thread, message: m.message }));
 }
 
 /**

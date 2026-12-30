@@ -4,6 +4,7 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { logger } from '../lib/logger.js';
 import { findProjectSlugs } from '../projects/index.js';
+import { answersOfConfig, supportConfigOf } from './grants.js';
 import { wakeMasters } from './master-voice.js';
 import { roomMessagesOwedOn } from './master-voice-owed.js';
 import { masterAbsence, noticeProjectOf } from './notice-project.js';
@@ -12,6 +13,7 @@ import { REACT_TOOL } from './react-act.js';
 import { raiseRoomAlarm } from './room-alarm.js';
 import { insertAction, roomById } from './store.js';
 import { answersOfRow, postAnswersOf, settlesThread } from './thread-answer.js';
+import { sessionOwes } from './turn-retry.js';
 
 // A master stood down, absent or silent is named: nobody else says why the room waits (ISS-2327).
 export const UNANSWERED_ALARM_MS = 5 * 60_000;
@@ -28,6 +30,7 @@ interface Waiting {
   messageId: string;
   author: string | null;
   masters: unknown;
+  input: unknown;
   createdAt: Date;
 }
 
@@ -60,6 +63,7 @@ async function unansweredSince(now: Date): Promise<Waiting[]> {
       edit: sql<boolean>`${supportActions.input} ? 'editOf'`,
       author: supportActions.actorLabel,
       masters: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
+      input: supportActions.input,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -103,6 +107,7 @@ async function unansweredSince(now: Date): Promise<Waiting[]> {
       ),
     );
   const owed = await stillOwed(versions.filter(voiced), now);
+  const bySession = await owedBySession(versions.filter((v) => !voiced(v)));
   const waits = (v: Waiting) =>
     !settled.some(
       (a) =>
@@ -112,7 +117,7 @@ async function unansweredSince(now: Date): Promise<Waiting[]> {
           ? a.messageId === v.messageId
           : !voiced(v) && (a.thread === v.thread || answersOfRow(a.named).includes(v.id))),
     ) &&
-    (!voiced(v) || owed.get(v.id) === false);
+    (voiced(v) ? owed.get(v.id) === false : bySession.has(v.id));
   const unheld = await firstWrittenBeforeHorizon(
     messages.filter((v) => v.every((r) => r.edit)),
     horizon,
@@ -167,6 +172,18 @@ async function stillOwed(rows: readonly Waiting[], now: Date): Promise<Map<strin
   const owed = new Map<string, boolean>();
   for (const roomId of new Set(rows.map((r) => r.roomId))) {
     for (const m of await roomMessagesOwedOn(roomId, now)) owed.set(m.id, m.acknowledged);
+  }
+  return owed;
+}
+
+async function owedBySession(rows: readonly Waiting[]): Promise<Set<string>> {
+  const owed = new Set<string>();
+  for (const roomId of new Set(rows.map((r) => r.roomId))) {
+    const room = await roomById(roomId);
+    if (!room) continue;
+    const answers = answersOfConfig(room, await supportConfigOf(room));
+    const ofRoom = rows.filter((r) => r.roomId === roomId).map((r) => ({ ...r, at: r.createdAt }));
+    for (const m of await sessionOwes(roomId, ofRoom, answers)) owed.add(m.id);
   }
   return owed;
 }

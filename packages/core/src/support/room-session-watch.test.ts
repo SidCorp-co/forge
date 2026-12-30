@@ -7,11 +7,10 @@ import {
   DOWN_RESTART_GAP_MS,
   type Fault,
   historyFrom,
-  inOthersThread,
   type KeepFacts,
   keepDecision,
 } from './room-session-watch.js';
-import { owesAnswer, waitsOnAnswer } from './turn-retry.js';
+import { inOthersThread, owesAnswer, waitsOnAnswer } from './turn-retry.js';
 
 // ISS-1678 BC-5: a room session that is down, or leaves a message unanswered past the set minutes,
 // is restarted; the owner is told after three failed restarts, once, and Forge then restarts no more.
