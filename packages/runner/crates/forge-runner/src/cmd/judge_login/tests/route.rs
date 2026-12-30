@@ -36,7 +36,8 @@ async fn a_secret_with_a_login_url_and_no_login_route_signs_in_at_its_path() {
     .unwrap_err();
     assert!(err.contains("404"), "{err}");
     assert!(
-        err.contains("path of the secret's `loginUrl`") && err.contains(r#"{"set":{"loginRoute""#),
+        err.contains("path of the secret's `loginUrl`")
+            && err.contains(r#"/variables/secrets/<scope>/<name> {"set":{"loginRoute""#),
         "{err}"
     );
     assert!(!err.contains(PASSWORD) && !err.contains(EMAIL), "{err}");

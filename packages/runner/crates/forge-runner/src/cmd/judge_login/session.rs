@@ -553,7 +553,7 @@ pub(crate) async fn sign_in(
         format!(
             "{why}. The route is the path of the secret's `loginUrl`, as it names no `loginRoute`; \
              where the sign-in is another route, set it without reading or retyping the value: \
-             PATCH /api/projects/<id>/secrets/<scope>/<name> {{\"set\":{{\"loginRoute\":\"</path>\"}}}}"
+             PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {{\"set\":{{\"loginRoute\":\"</path>\"}}}}"
         )
     })
 }
