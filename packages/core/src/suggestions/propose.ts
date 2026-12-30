@@ -94,7 +94,6 @@ function triageWarnings(triage: { answers?: unknown }): SuggestionWarning[] {
   return empty ? [{ ...empty, path: `/payload${empty.path}` }] : [];
 }
 
-/** A triage's diagnosis its accept would refuse is refused when it is proposed, by the same rule (FB-1827). */
 async function diagnosisAtProposal(
   projectId: string,
   kind: SuggestionKind,

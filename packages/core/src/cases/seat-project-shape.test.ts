@@ -1,8 +1,6 @@
 // @direct-test-of packages/contracts/src/cases.ts
 // @direct-test-of packages/core/src/product-door/cases-tool.ts
-// FB-1744 c2 (ISS-2285): a master seating another project's master named it by its short name and
-// was answered only `Invalid UUID`. The refusal now says where that id is read and what to do when
-// the project is not listed there, at each path a seat's project takes when a case is opened.
+// FB-1744 c2: a peer seated by its short name was answered only `Invalid UUID`.
 
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';

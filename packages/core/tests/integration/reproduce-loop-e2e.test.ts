@@ -268,7 +268,6 @@ describe('the assistant reads the recording and proposes a cause and a fix (BC-1
     });
   });
 
-  // FB-1827: a steward sent an attachment's id with route new_requirement, and the proposal was stored
   it('refuses at the proposal, new or revised, a diagnosis its accept would refuse', async () => {
     const fb = await createTestFeedback(projectId, people.ann, 54);
     const propose = (payload: Doc) =>

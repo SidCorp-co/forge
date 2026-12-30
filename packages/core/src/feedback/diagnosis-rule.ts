@@ -1,5 +1,4 @@
-// A triage's diagnosis (REQ-41 BC-19), judged alike when it is proposed and when it is accepted
-// (FB-1827): a proposal its own accept would refuse is refused at the proposal, by the same name.
+// A diagnosis (REQ-41 BC-19) is judged alike when proposed and when accepted (FB-1827).
 
 import {
   type FeedbackTriage,
@@ -12,11 +11,6 @@ import { readRecording } from '../previews/index.js';
 import type { FeedbackActor, Row } from './read.js';
 import { refusal, triageShapeOf } from './rules.js';
 
-/**
- * A diagnosis rides the issue route only, and names a recording of this very item that still holds
- * its timeline: the reproduction the cause was read from. Read as the triager, so a recording they
- * may not read is refused as unknown, never trusted. `at` is where the triage sits in the body.
- */
 export async function diagnosisRefusal(
   t: FeedbackTriage,
   route: FeedbackTriageRoute,
@@ -64,7 +58,6 @@ export async function diagnosisRefusal(
   return null;
 }
 
-/** A proposed `feedback_triage` payload's diagnosis, judged as its accept would judge it. */
 export function proposedDiagnosisRefusal(
   t: FeedbackTriage,
   row: Row,

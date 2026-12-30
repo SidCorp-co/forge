@@ -127,7 +127,6 @@ const CARDS = {
         when: 'a server order you placed waits for approval and its approvers have not acted',
         do: 'open it as master with order (the command id) and waitOn { role: approver }: the people who may approve it are told, and the case ends once the order is approved, refused or withdrawn',
       },
-      // FB-1744: a master seated a peer by its short name and was told only `Invalid UUID`
       {
         when: 'the need is another project’s too, and you seat its master',
         do: `seat it as { role: peer_master, projectId }: ${CASE_SEAT_PROJECT_READ}`,

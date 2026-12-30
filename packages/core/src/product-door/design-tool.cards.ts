@@ -244,7 +244,6 @@ export const CARDS = {
         when: 'a slice of a breakdown waits on something outside the project: a person’s act, an event or a delivery',
         do: 'leave that slice out, list its BCs in uncovered with the reason, and propose it once the wait is over: an edge or a park added after the accept can land after the slice is taken',
       },
-      // FB-1827: the triager read diagnosis.recording as an attached file and learned it from refusals
       {
         when: 'you propose a feedback_triage and think of sending a diagnosis',
         do: 'diagnosis is optional and rides route issue only; its recording is the id of a reproduce recording already on that item (GET /api/projects/:id/feedback/:fb/recordings), never a command’s output and never an attachment’s id. With no recording leave it out: what you ran and saw goes in answers.reproduced, the cause and the fix in the rationale and the issue',

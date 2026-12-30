@@ -62,7 +62,6 @@ describe('a steward act is told a goal, not a script', () => {
     expect(triage).not.toContain('`duplicateOf` the original');
   });
 
-  // FB-1827: the brief asked for a diagnosis on every triage; one with no recording is left out
   it('asks for a diagnosis only on route issue, naming a recording of the item', async () => {
     const triage = (await actPrompt('triage_draft')).replace(/\s+/g, ' ');
     expect(triage).not.toContain('with `diagnosis` {recording, cause, fix} and the route');
