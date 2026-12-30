@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1187] - 2026-12-30
+
+Peopled rooms can be proven, writable variables are named, room decisions settle by their writer
+
+### Fixed
+
+- **A chat room that already has people can be set up.** It is connected without posting a test message, and reads unconfirmed, with the step that confirms it, until the first message someone writes there arrives (ISS-2373).
+- **An agent reads whether it may store a secret.** The variables list says what its caller may write on each environment and through which door, or which grant it lacks and who gives it.
+- **A room decision now settles a question by who wrote its message.** A question put to an account takes its linked chat handle's word, a decider declared by chat identity is matched, and refusals name the settling step.
+
 ## [0.4.0-dev.1186] - 2026-12-30
 
 Asks already put to a person read as asked, so nobody is asked twice
