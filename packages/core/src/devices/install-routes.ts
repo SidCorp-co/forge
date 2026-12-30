@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Hono } from 'hono';
+import { servedReleaseHold } from './build-state.js';
 import { getPublishedRunnerBuild, releaseDir } from './published-build.js';
 
 export const installRoutes = new Hono();
@@ -384,8 +385,14 @@ installRoutes.get('/install/latest.json', async (c) => {
   }
   // `commit` is omitted rather than null where the release recorded none, so a
   // reader cannot mistake "this release did not say" for "this release has no
-  // commit".
-  return c.json(commit === null ? { version, assets } : { version, commit, assets });
+  // commit". `hold` names what keeps a newer build from being served (ISS-2385).
+  const hold = await servedReleaseHold(published);
+  return c.json({
+    version,
+    ...(commit === null ? {} : { commit }),
+    assets,
+    ...(hold === null ? {} : { hold }),
+  });
 });
 
 installRoutes.get('/install/bin/:target', async (c) => {

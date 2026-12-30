@@ -328,6 +328,24 @@ describe('ISS-2385: the dev line moves past a held build, and a refetch that ser
     expect(row?.agentBuildDetail).toContain(LOGIN_FILE);
   });
 
+  it('c2: the feed a box and its master read (`update --check`) names the held build, its code and the SOAK record that ends it', async () => {
+    comparedFiles = [LOGIN_FILE];
+    await tick(LINE);
+    const body = await latestJson();
+    expect(body.version).toBe('0.18.0-dev.9');
+    expect(body.hold).toMatchObject({ version: '0.18.0-dev.11', code: 'RUNNER_SOAK_MISSING' });
+    const detail = String((body.hold as { detail: unknown }).detail);
+    expect(detail).toContain(LOGIN_FILE);
+    expect(detail).toContain('runner-v0.18.0-dev.11 has no SOAK asset');
+    expect(detail).toContain('"verdict":"pass","build":"0.18.0-dev.11"');
+
+    comparedFiles = ['packages/runner/crates/runner-agent/src/other.rs'];
+    await tick(LINE);
+    const served = await latestJson();
+    expect(served.version).toBe('0.18.0-dev.11');
+    expect(served).not.toHaveProperty('hold');
+  });
+
   it('c2: a refetch that cannot read GitHub, or cannot install the build, is named on the box build state', async () => {
     releasesStatus = 503;
     const unread = await tick(LINE);

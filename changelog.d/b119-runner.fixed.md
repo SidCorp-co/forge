@@ -1,0 +1,1 @@
+**`forge-runner update --check` and `doctor` now say why no newer runner is offered.** The build core holds back, its reason (a missing soak record, a failed install or download) and what ends it are printed under the offered version.

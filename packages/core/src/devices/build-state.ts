@@ -57,15 +57,19 @@ async function readReleaseHold(): Promise<RunnerReleaseHold | null> {
   return {
     version: null,
     code: 'RUNNER_REFETCH_RECORD_UNREADABLE',
-    detail: `${join(dir, 'REFETCH.json')} is not the record the runner refetch writes`,
+    detail: 'REFETCH.json in RUNNER_RELEASE_DIR is not the record the runner refetch writes',
     at: null,
   };
 }
 
-function currentHold(
-  hold: RunnerReleaseHold | null,
+/**
+ * What keeps the refetch from serving a newer build than `published`, or null. One read for the
+ * account device lists and the box's own `/install/latest.json`, so `update --check` says the same.
+ */
+export async function servedReleaseHold(
   published: ReferenceBuild['published'],
-): RunnerReleaseHold | null {
+): Promise<RunnerReleaseHold | null> {
+  const hold = await readReleaseHold();
   if (hold === null || hold.version === null || published === null) return hold;
   return devicesPorts().cmpVersion(hold.version, published.version) > 0 ? hold : null;
 }
@@ -177,7 +181,7 @@ interface DeviceRowBuild {
 export async function annotateDeviceBuilds<T extends DeviceRowBuild>(rows: T[]) {
   const published = await getPublishedRunnerBuild();
   const head = devicesPorts().channelRunnerHead();
-  const hold = currentHold(await readReleaseHold(), published);
+  const hold = await servedReleaseHold(published);
   return rows.map((r) => {
     const build = compareRunnerBuild(
       { version: r.agentVersion, commit: r.agentCommit },
