@@ -13,7 +13,9 @@ use std::process::{Child, Command, Output};
 use std::sync::{Arc, Mutex};
 
 use runner_workspace::checkout_key::follow_renames;
-use runner_workspace::mcp::config::{cli_borrow_path_in, legacy_cli_borrow_path_in, CLI_BORROW_VAR};
+use runner_workspace::mcp::config::{
+    cli_borrow_path_in, legacy_cli_borrow_path_in, CLI_BORROW_VAR,
+};
 
 const FORGE_ID: &str = "d1bb4907-0000-4000-8000-0000000023a6";
 const CHECKOUT: &str = "forge_pat_checkout_forge";
@@ -114,13 +116,19 @@ fn calls(root: &Path, env: &[(String, String)], route: &str) -> [Output; 2] {
     pane.args(["api", route]);
     in_pane_env(&mut pane, root, env);
     let mut subagent = Command::new("sh");
-    subagent.args(["-c", "exec sh -c '\"$0\" api \"$1\"' \"$0\" \"$1\"", bin, route]);
+    subagent.args([
+        "-c",
+        "exec sh -c '\"$0\" api \"$1\"' \"$0\" \"$1\"",
+        bin,
+        route,
+    ]);
     in_pane_env(&mut subagent, root, env);
     [pane.output().unwrap(), subagent.output().unwrap()]
 }
 
 #[test]
-fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it_went_once_it_is_gone() {
+fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it_went_once_it_is_gone(
+) {
     let (core, seen) = stand_in_core();
     let (root, daemon) = a_box(&core);
     let (env, _) = runner_workspace::terminal::pane_env_in(FORGE_ID, "forge", Some(&daemon));
@@ -137,10 +145,16 @@ fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it
 
     let start = follow_renames(&daemon, &[(FORGE_ID, "forge")]);
     let next = follow_renames(&daemon, &[(FORGE_ID, "forge")]);
-    assert!(moved.is_file(), "the daemon start did not key the credential by id: {start:?}");
+    assert!(
+        moved.is_file(),
+        "the daemon start did not key the credential by id: {start:?}"
+    );
 
     let route = format!("projects/{FORGE_ID}/issues");
-    for (who, out) in ["the pane", "its subagent"].iter().zip(calls(&root.0, &env, &route)) {
+    for (who, out) in ["the pane", "its subagent"]
+        .iter()
+        .zip(calls(&root.0, &env, &route))
+    {
         assert!(
             out.status.success(),
             "{who}'s call on its handed path failed after the move and a second sweep: {}\nstart: {start:?}\nnext: {next:?}",
@@ -163,7 +177,10 @@ fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it
     } else {
         std::fs::remove_file(&old).unwrap();
     }
-    for (who, out) in ["the pane", "its subagent"].iter().zip(calls(&root.0, &env, &route)) {
+    for (who, out) in ["the pane", "its subagent"]
+        .iter()
+        .zip(calls(&root.0, &env, &route))
+    {
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success(), "{who}: {err}");
         for want in [
@@ -173,7 +190,10 @@ fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it
         ] {
             assert!(err.contains(want), "{who}'s refusal names no {want}: {err}");
         }
-        assert!(!err.contains(CHECKOUT), "{who}'s refusal printed the token: {err}");
+        assert!(
+            !err.contains(CHECKOUT),
+            "{who}'s refusal printed the token: {err}"
+        );
     }
     assert_eq!(seen.lock().unwrap().len(), 2, "a refused call reached core");
 }

@@ -202,7 +202,8 @@ pub(crate) fn settle_leftover(
     let Ok(meta) = std::fs::symlink_metadata(&left) else {
         return Ok(None);
     };
-    let remove = |why: &str| match std::fs::remove_file(&left) {
+    let remove = |why: &str| {
+        match std::fs::remove_file(&left) {
         Ok(()) => Ok(Some(format!(
             "removed {}, a checkout credential project {project_id} left under the slug {key}, as {why}",
             left.display()
@@ -212,6 +213,7 @@ pub(crate) fn settle_leftover(
             "{} (project {project_id}'s credential under the slug {key}) could not be removed: {e}",
             left.display()
         )),
+    }
     };
     if handed(&left) == Some(false) {
         return remove("no live pane on this box names it");

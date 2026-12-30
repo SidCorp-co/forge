@@ -693,7 +693,8 @@ mod borrowed_token_tests {
     fn the_written_checkout_credential_is_the_token_read_back() {
         let path = dir().join("forge-cli.json");
         write_cli_borrow_at(&path, "https://core/", Some("tok-1")).unwrap();
-        let got = borrowed_credential_from(Some(path.clone().into_os_string()), None, None).unwrap();
+        let got =
+            borrowed_credential_from(Some(path.clone().into_os_string()), None, None).unwrap();
         assert_eq!(
             got,
             Some(Borrowed {
@@ -709,7 +710,8 @@ mod borrowed_token_tests {
     fn a_borrow_naming_a_missing_or_tokenless_file_is_refused_by_path() {
         let d = dir();
         let missing = d.join("missing.json");
-        let err = borrowed_credential_from(Some(missing.clone().into_os_string()), None, None).unwrap_err();
+        let err = borrowed_credential_from(Some(missing.clone().into_os_string()), None, None)
+            .unwrap_err();
         assert!(
             err.to_string().contains(&missing.display().to_string()),
             "{err}"

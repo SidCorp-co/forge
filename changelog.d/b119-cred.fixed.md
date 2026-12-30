@@ -1,0 +1,1 @@
+**A runner restart no longer cuts running panes off the tracker.** Panes started before the runner moves a project's checkout credential keep calling on their given path until they end; where it is gone, the call names the new one.

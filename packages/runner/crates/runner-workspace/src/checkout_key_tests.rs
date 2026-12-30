@@ -202,7 +202,10 @@ fn a_path_a_live_pane_was_handed_keeps_answering_across_sweeps_until_the_pane_en
     let moved = follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_a_pane);
     assert!(cli_borrow_path_in(&base, OTHER_ID).is_file(), "{moved:?}");
     let again = follow_renames_with(&base, &[(OTHER_ID, "forge")], &handed_to_a_pane);
-    assert!(again.changed.is_empty(), "a later sweep touched the link: {again:?}");
+    assert!(
+        again.changed.is_empty(),
+        "a later sweep touched the link: {again:?}"
+    );
     assert_eq!(
         crate::mcp::config::read_borrow(&old).map(|b| b.token),
         Ok("t".to_string()),
@@ -258,7 +261,10 @@ fn a_second_copy_a_pane_names_becomes_a_link_and_one_nobody_names_goes() {
     #[cfg(unix)]
     {
         assert!(
-            std::fs::symlink_metadata(&old).unwrap().file_type().is_symlink(),
+            std::fs::symlink_metadata(&old)
+                .unwrap()
+                .file_type()
+                .is_symlink(),
             "a stale copy stands beside the id-keyed credential: {unknown:?}"
         );
         assert_eq!(
