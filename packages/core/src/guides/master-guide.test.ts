@@ -314,9 +314,9 @@ describe('the master voice carries the room agent teaching: look, show, short, n
     'a short reply is one line, bullets or a flow':
       'a confirmation is one line, an explanation is bullets, a process is numbered steps or a small A → B → C flow',
     'the one question comes as options with a recommendation':
-      'the one question comes as options with your recommendation',
+      'one question with your recommendation',
     'our own working words are not said, titles included':
-      'the words of our own working (a master, a judge, a runner, a builder, a restart, a hand-off, and their Vietnamese, in a title or a name the context hands you as in your own sentence)',
+      'the words of our own working (a master, a judge, a runner, a builder, a restart, a hand-off, and their Vietnamese, in a title you are handed too)',
   };
 
   it.each(Object.entries(RULES))('serves: %s', (_name, sentence) => {
