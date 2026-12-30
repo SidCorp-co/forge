@@ -45,7 +45,8 @@
       "to": "m1",
       "turn": "turn-1",
       "text": "Your account is unlocked. The sign-in button is visible again.",
-      "looks": 1
+      "looks": 1,
+      "pictures": 0
     }
   ]
 }

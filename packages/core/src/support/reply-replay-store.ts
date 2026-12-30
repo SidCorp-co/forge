@@ -3,7 +3,11 @@
 // release check alone, read by the release check alone, inside core's process: no route, tool or
 // door reads a row out, so the access grant over them is core's own.
 
-import type { ReleaseReplayShape, ReleaseReplayView } from '@forge/contracts/release-page';
+import type {
+  ReleaseReplayPictures,
+  ReleaseReplayShape,
+  ReleaseReplayView,
+} from '@forge/contracts/release-page';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
@@ -269,17 +273,36 @@ const SHAPE_FIGURES = [
   'longestLines',
 ] as const;
 
+const PICTURE_FIGURES = [
+  'screens',
+  'screensPictured',
+  'flowsAndChoices',
+  'flowsAndChoicesPictured',
+  'unrecorded',
+] as const;
+
+const picturesOf = (v: unknown): ReleaseReplayPictures | null => {
+  if (typeof v !== 'object' || v === null) return null;
+  const kept = v as Record<string, unknown>;
+  if (!PICTURE_FIGURES.every((k) => typeof kept[k] === 'number')) return null;
+  return Object.fromEntries(
+    PICTURE_FIGURES.map((k) => [k, kept[k]]),
+  ) as unknown as ReleaseReplayPictures;
+};
+
 const sideOf = (v: unknown): ReleaseReplayShape | null => {
   if (typeof v !== 'object' || v === null) return null;
   const side = v as Record<string, unknown>;
   const n = (k: (typeof SHAPE_FIGURES)[number]) => side[k] as number;
   if (!SHAPE_FIGURES.every((k) => typeof side[k] === 'number')) return null;
+  const pictures = picturesOf(side.pictures);
   return {
     replies: n('replies'),
     questions: n('questions'),
     questionsInShape: n('questionsInShape'),
     medianLines: n('medianLines'),
     longestLines: n('longestLines'),
+    ...(pictures ? { pictures } : {}),
   };
 };
 

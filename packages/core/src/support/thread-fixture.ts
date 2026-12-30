@@ -54,6 +54,7 @@ export interface FixtureReply {
   text: string;
   /** The looks at a screen its turn took. */
   looks: number;
+  pictures?: number;
 }
 
 export interface ThreadFixture {
@@ -192,6 +193,11 @@ const textOf = (input: unknown, key: string): string => {
   return typeof v === 'string' ? v : '';
 };
 
+const countOf = (input: unknown, key: string): number => {
+  const v = (input as Record<string, unknown> | null)?.[key];
+  return Array.isArray(v) ? v.length : 0;
+};
+
 /**
  * The fixture of a thread's rows: messages members wrote in order, what core handed in as notes, and
  * the replies the agent posted, each masked. Pure: the rows are read elsewhere.
@@ -293,6 +299,7 @@ export function threadFixtureOf(input: {
         turn,
         text: mask(textOf(r.input, 'text'), `${id} text`),
         looks: r.turnId ? (looksByTurn.get(r.turnId) ?? 0) : 0,
+        pictures: countOf(r.input, 'shots') + countOf(r.input, 'attachments'),
       });
     }
   }

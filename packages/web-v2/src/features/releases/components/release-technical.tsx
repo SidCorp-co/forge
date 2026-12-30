@@ -30,13 +30,18 @@ function List({ title, items, testId }: { title: string; items: string[]; testId
   );
 }
 
-const SHAPE_FIGURES: readonly (keyof ReleaseReplayShape)[] = [
+const SHAPE_FIGURES: readonly Exclude<keyof ReleaseReplayShape, "pictures">[] = [
   "replies",
   "questions",
   "questionsInShape",
   "medianLines",
   "longestLines",
 ];
+
+const PICTURE_FIGURES = [
+  ["screensPictured", "screens", "screensPictured"],
+  ["flowsPictured", "flowsAndChoices", "flowsAndChoicesPictured"],
+] as const;
 
 function ReplayShape({ shape }: { shape: NonNullable<ReleaseReplayView["shape"]> }) {
   const t = useCopy();
@@ -59,6 +64,15 @@ function ReplayShape({ shape }: { shape: NonNullable<ReleaseReplayView["shape"]>
               <TD className="text-right tabular-nums">{shape.after[k]}</TD>
             </TR>
           ))}
+          {shape.before.pictures && shape.after.pictures
+            ? PICTURE_FIGURES.map(([k, of, pictured]) => (
+                <TR key={k} data-figure={k}>
+                  <TD>{t(`releases.page.technical.replayShape.${k}`)}</TD>
+                  <TD className="text-right tabular-nums">{`${shape.before.pictures?.[pictured]}/${shape.before.pictures?.[of]}`}</TD>
+                  <TD className="text-right tabular-nums">{`${shape.after.pictures?.[pictured]}/${shape.after.pictures?.[of]}`}</TD>
+                </TR>
+              ))
+            : null}
         </TBody>
       </Table>
     </div>

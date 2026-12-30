@@ -70,11 +70,10 @@ export async function readThreadRows(room: RoomRow, thread: string): Promise<Thr
 
 export type ThreadReader = typeof readThreadRows;
 
-export type ThreadExportStatus =
-  | 'exported'
-  | 'thread_not_found'
-  | 'thread_in_several_rooms'
-  | 'refused';
+const repliesIn = (rows: readonly ThreadRow[]): number =>
+  rows.filter((r) => r.kind === 'reply').length;
+
+export type ThreadExportStatus = 'exported' | 'thread_not_found' | 'refused';
 
 /** What one configured thread's export did, naming no message. */
 export interface ThreadExportReport {
@@ -83,7 +82,7 @@ export interface ThreadExportReport {
   messages: number;
   replies: number;
   redactions: Record<string, number>;
-  /** Why it was not exported, by name. */
+  /** Why it was not exported, by name; on an export, which room a thread several rooms hold was read from. */
   detail: string | null;
 }
 
@@ -101,9 +100,9 @@ const nothing = (
 });
 
 /**
- * Export every configured thread into core's storage, each read and masked inside this call. A thread
- * a room does not hold, or two rooms hold, or whose masking left a secret shape, is reported by its
- * configured name and writes nothing; the others are still exported.
+ * Export every configured thread into core's storage, each read and masked here; one several rooms hold
+ * is read from its pinned room, else the one holding most of its replies, as its report says. One no room
+ * (or not its pinned room) holds, or left a secret shape, is named and writes nothing; the rest still export.
  */
 export async function exportConfiguredThreads(
   deps: { store?: ReplayStore; read?: ThreadReader; threads?: readonly ReplayThread[] } = {},
@@ -125,23 +124,26 @@ export async function exportConfiguredThreads(
         );
         continue;
       }
-      const room = rooms[0];
-      if (!room) {
+      if (rooms.length === 0) {
         out.push(nothing(t, 'thread_not_found', `no room holds the configured thread ${t.name}`));
         continue;
       }
-      if (rooms.length > 1) {
-        out.push(
-          nothing(
-            t,
-            'thread_in_several_rooms',
-            `${rooms.length} rooms hold the configured thread ${t.name}; it names one`,
-          ),
-        );
-        continue;
-      }
+      const readings = await Promise.all(
+        rooms.map(async (r) => ({ room: r, rows: await read(r, t.thread) })),
+      );
+      const picked = [...readings].sort(
+        (a, b) =>
+          repliesIn(b.rows) - repliesIn(a.rows) ||
+          b.rows.length - a.rows.length ||
+          a.room.id.localeCompare(b.room.id),
+      )[0] as (typeof readings)[number];
+      const room = picked.room;
+      const several =
+        rooms.length > 1
+          ? `${rooms.length} rooms hold the configured thread ${t.name}; read from the one holding most of its replies (${repliesIn(picked.rows)})`
+          : null;
       const fixture = threadFixtureOf({
-        rows: await read(room, t.thread),
+        rows: picked.rows,
         roomKind: room.kind,
         label: t.label,
         synthetic: false,
@@ -169,7 +171,7 @@ export async function exportConfiguredThreads(
         messages: fixture.messages.length,
         replies: fixture.replies.length,
         redactions: fixture.masking.redactions,
-        detail: null,
+        detail: several,
       });
     } catch (err) {
       out.push(nothing(t, 'refused', err instanceof Error ? err.message : String(err)));

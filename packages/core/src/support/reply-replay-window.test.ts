@@ -118,15 +118,22 @@ describe('a release counts the replies of its own build only', () => {
 describe('a thread two rooms hold', () => {
   const two = [ROOM, { ...ROOM, id: 'room-2' }];
 
-  it('is refused by name unpinned', async () => {
+  it('unpinned, is read from the room holding most of its replies, and the report says which', async () => {
     const mem = memory(two);
+    const kept: string[] = [];
+    const store = {
+      ...mem.store,
+      saveFixture: async (i: { roomId: string }) => void kept.push(i.roomId),
+    };
+    const fewer = SYNTHETIC_ROWS.filter((r) => r.kind !== 'reply');
     const out = await exportConfiguredThreads({
-      store: mem.store,
-      read: async () => SYNTHETIC_ROWS,
+      store: store as ReplayStore,
+      read: async (room) => (room.id === 'room-2' ? SYNTHETIC_ROWS : fewer),
       threads: [THREAD],
     });
-    expect(out[0]).toMatchObject({ status: 'thread_in_several_rooms' });
-    expect(mem.fixtures.size).toBe(0);
+    expect(out[0]).toMatchObject({ status: 'exported' });
+    expect(out[0]?.detail).toMatch(/2 rooms hold .*planted-one.*most of its replies/u);
+    expect(kept).toEqual(['room-2']);
   });
 
   it('exports from its pinned room, and a pin the thread is not in is refused', async () => {

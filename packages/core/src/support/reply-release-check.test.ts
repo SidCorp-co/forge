@@ -113,6 +113,31 @@ describe('the check over a fixture, the model stubbed', () => {
     expect(report).toMatchObject({ verdict: 'pass', threads: 1, replies: 1, findings: [] });
   });
 
+  it('names each thread it ran, so a reader sees which real threads the figures cover (ISS-2318 c5)', async () => {
+    const real = { ...synthetic, synthetic: false };
+    const two = [
+      { name: 'adminhub-double-reply', fixture: real },
+      { name: 'sidcrm-group', fixture: real },
+    ];
+    const model = says('Your account is unlocked; please try again.');
+    const passed = await releaseReplayCheck({ changedFiles: touching, fixtures: two, model });
+    expect(passed.reason).toContain('over 2 real thread(s) (adminhub-double-reply, sidcrm-group)');
+    const partial = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: two.slice(1),
+      model,
+      expected: ['adminhub-double-reply', 'sidcrm-group'],
+    });
+    expect(partial.verdict).toBe('not_run');
+    expect(partial.reason).toContain('(sidcrm-group)');
+    const failed = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: two.slice(1),
+      model: says('The picture is at /home/dev/shots/login.png.'),
+    });
+    expect(failed.reason).toContain('over 1 real thread(s) (sidcrm-group)');
+  });
+
   it.each([
     ['one_voice', 'The master handed it over to the team.'],
     ['no_box_path', 'The picture is at /home/dev/shots/login.png.'],
@@ -295,7 +320,7 @@ describe('the replay counts the shape of the replies, before and after', () => {
 
   it('counts questions, the ones in the block shape, the median and longest reply in lines', async () => {
     const report = await run(inTurn(['Your account is unlocked.', block, 'Please sign in again.']));
-    expect(report.shape).toEqual({
+    expect(report.shape).toMatchObject({
       before: { replies: 3, questions: 1, questionsInShape: 0, medianLines: 2, longestLines: 7 },
       after: { replies: 3, questions: 1, questionsInShape: 1, medianLines: 1, longestLines: 5 },
     });
@@ -304,13 +329,64 @@ describe('the replay counts the shape of the replies, before and after', () => {
 
   it('counts only what the current prompt posted: a silent answer is no reply', async () => {
     const report = await run(inTurn(['SILENT', 'SILENT', 'Please sign in again.']));
-    expect(report.shape?.after).toEqual({
+    expect(report.shape?.after).toMatchObject({
       replies: 1,
       questions: 0,
       questionsInShape: 0,
       medianLines: 1,
       longestLines: 1,
     });
+  });
+
+  it('counts, before and after, the screens and flows owing a picture and those carrying one (ISS-2318 c4)', async () => {
+    const screen = 'The Refund button sits at the top right of the order page.';
+    const flow = 'The approval flow is: staff creates the order, then the warehouse ships it.';
+    const pictured: ThreadFixture = {
+      ...synthetic,
+      replies: [
+        { ...synthetic.replies[0], id: 'r1', text: screen, looks: 1, pictures: 1 },
+        { ...synthetic.replies[0], id: 'r2', offsetSeconds: 60, text: flow, looks: 0, pictures: 1 },
+        {
+          ...synthetic.replies[0],
+          id: 'r3',
+          offsetSeconds: 90,
+          text: screen,
+          looks: 0,
+          pictures: 1,
+        },
+        {
+          ...synthetic.replies[0],
+          id: 'r4',
+          offsetSeconds: 99,
+          text: flow,
+          looks: 0,
+          pictures: undefined,
+        },
+      ] as ThreadFixture['replies'],
+    };
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: [{ name: 'pictured', fixture: pictured }],
+      allowSynthetic: true,
+      model: inTurn([screen, flow, 'SILENT', 'SILENT']),
+    });
+    expect(report.shape?.before.pictures).toEqual({
+      screens: 2,
+      screensPictured: 1,
+      flowsAndChoices: 2,
+      flowsAndChoicesPictured: 1,
+      unrecorded: 1,
+    });
+    expect(report.shape?.after.pictures).toEqual({
+      screens: 1,
+      screensPictured: 0,
+      flowsAndChoices: 1,
+      flowsAndChoicesPictured: 0,
+      unrecorded: 0,
+    });
+    expect(report.reason).toContain(
+      "screens with a look's picture 1/2 before, 0/1 after; flows and choices pictured 1/2 before, 0/1 after (1 recorded replies kept no picture count)",
+    );
   });
 
   it('carries no shape where nothing was regenerated', async () => {

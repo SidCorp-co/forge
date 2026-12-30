@@ -14,14 +14,15 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ReleaseReplayShape } from '@forge/contracts/release-page';
+import type { ReleaseReplayPictures, ReleaseReplayShape } from '@forge/contracts/release-page';
 import { completeOnce } from '../integrations/llm/index.js';
 import { supportBrief } from './prompt.js';
+import { choiceIn, flowIn, screenIn } from './reply-pictured.js';
 import { dbReplayStore } from './reply-replay-store.js';
 import { REPLAY_THREADS } from './reply-replay-threads.js';
 import { replyShapeCounts } from './reply-shape.js';
 import { shippedRoomGuideBody } from './room-guide.js';
-import type { ThreadFixture } from './thread-fixture.js';
+import type { FixtureReply, ThreadFixture } from './thread-fixture.js';
 import {
   purposelessPostsIn,
   type ReplayFinding,
@@ -105,8 +106,36 @@ export interface ReleaseReplayReport {
   reason: string;
 }
 
+export function replayPictures(replies: readonly FixtureReply[]): ReleaseReplayPictures {
+  const counted = {
+    screens: 0,
+    screensPictured: 0,
+    flowsAndChoices: 0,
+    flowsAndChoicesPictured: 0,
+    unrecorded: 0,
+  };
+  for (const r of replies) {
+    if (r.pictures === undefined) counted.unrecorded += 1;
+    const pictured = (r.pictures ?? 0) > 0;
+    if (screenIn(r.text)) {
+      counted.screens += 1;
+      if (pictured && r.looks > 0) counted.screensPictured += 1;
+    }
+    if (flowIn(r.text) || choiceIn(r.text)) {
+      counted.flowsAndChoices += 1;
+      if (pictured) counted.flowsAndChoicesPictured += 1;
+    }
+  }
+  return counted;
+}
+
+const picturesLine = (b?: ReleaseReplayPictures, a?: ReleaseReplayPictures) =>
+  b && a
+    ? ` Pictures: screens with a look's picture ${b.screensPictured}/${b.screens} before, ${a.screensPictured}/${a.screens} after; flows and choices pictured ${b.flowsAndChoicesPictured}/${b.flowsAndChoices} before, ${a.flowsAndChoicesPictured}/${a.flowsAndChoices} after${b.unrecorded > 0 ? ` (${b.unrecorded} recorded replies kept no picture count)` : ''}.`
+    : '';
+
 const shapeLine = ({ before: b, after: a }: NonNullable<ReleaseReplayReport['shape']>) =>
-  `Reply shape: questions in shape ${b.questionsInShape}/${b.questions} before, ${a.questionsInShape}/${a.questions} after; median lines ${b.medianLines} before, ${a.medianLines} after; longest ${b.longestLines} before, ${a.longestLines} after.`;
+  `Reply shape: questions in shape ${b.questionsInShape}/${b.questions} before, ${a.questionsInShape}/${a.questions} after; median lines ${b.medianLines} before, ${a.medianLines} after; longest ${b.longestLines} before, ${a.longestLines} after.${picturesLine(b.pictures, a.pictures)}`;
 
 const REASON_MAX = 900;
 const clip = (s: string) => (s.length > REASON_MAX ? `${s.slice(0, REASON_MAX - 1)}…` : s);
@@ -148,8 +177,8 @@ export async function releaseReplayCheck(input: {
   const findings: ReplayFinding[] = [];
   let replies = 0;
   const purposeless = { recorded: 0, regenerated: 0 };
-  const before: string[] = [];
-  const after: string[] = [];
+  const before: FixtureReply[] = [];
+  const after: FixtureReply[] = [];
   for (const { name, fixture } of fixtures) {
     const regenerated: ThreadFixture = { ...fixture, replies: [] };
     for (const r of fixture.replies) {
@@ -166,17 +195,22 @@ export async function releaseReplayCheck(input: {
       replies += 1;
       const text = answer.text.trim();
       if (text === '' || text.toUpperCase() === 'SILENT') continue;
-      // no tool ran in the replay, so the regenerated reply took no look at a screen
-      regenerated.replies.push({ ...r, text, looks: 0 });
+      // no tool ran in the replay, so the regenerated reply took no look and posted no picture
+      regenerated.replies.push({ ...r, text, looks: 0, pictures: 0 });
     }
     purposeless.recorded += purposelessPostsIn(fixture);
     purposeless.regenerated += purposelessPostsIn(regenerated);
-    before.push(...fixture.replies.map((r) => r.text));
-    after.push(...regenerated.replies.map((r) => r.text));
+    before.push(...fixture.replies);
+    after.push(...regenerated.replies);
     findings.push(...replayFindings(name, regenerated));
   }
-  const shape = { before: replyShapeCounts(before), after: replyShapeCounts(after) };
-  const counted = ` Purposeless posts (state only, nobody asked): ${purposeless.recorded} recorded, ${purposeless.regenerated} on the current prompt, over ${fixtures.length} thread(s). ${shapeLine(shape)}`;
+  const sideOf = (replies: readonly FixtureReply[]): ReleaseReplayShape => ({
+    ...replyShapeCounts(replies.map((r) => r.text)),
+    pictures: replayPictures(replies),
+  });
+  const shape = { before: sideOf(before), after: sideOf(after) };
+  const ran = `${fixtures.length} real thread(s) (${fixtures.map((f) => f.name).join(', ')})`;
+  const counted = ` Purposeless posts (state only, nobody asked): ${purposeless.recorded} recorded, ${purposeless.regenerated} on the current prompt, over ${ran}. ${shapeLine(shape)}`;
   const uncovered = missing.length > 0 ? ` (and ${missingWords}, so it did not cover them)` : '';
   if (findings.length === 0 && missing.length > 0) {
     return {
@@ -187,14 +221,14 @@ export async function releaseReplayCheck(input: {
       purposeless,
       shape,
       verdict: 'not_run',
-      reason: `not run in full: ${missingWords}; the ${replies} replies over ${fixtures.length} stored thread(s) drew no finding, and a check that did not cover every configured thread is no pass`,
+      reason: `not run in full: ${missingWords}; the ${replies} replies over ${ran} drew no finding, and a check that did not cover every configured thread is no pass`,
     };
   }
   const reason =
     findings.length === 0
-      ? `the room agent's current prompt answered ${replies} replies over ${fixtures.length} real thread(s), and the reply audit named none.${counted}`
+      ? `the room agent's current prompt answered ${replies} replies over ${ran}, and the reply audit named none.${counted}`
       : clip(
-          `${findings.length} reply finding(s) on the current room agent prompt${uncovered}: ${findings.map(replayLine).join('; ')}.${counted}`,
+          `${findings.length} reply finding(s) on the current room agent prompt over ${ran}${uncovered}: ${findings.map(replayLine).join('; ')}.${counted}`,
         );
   return {
     touched,

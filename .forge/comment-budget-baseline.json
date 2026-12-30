@@ -3118,7 +3118,6 @@
     "packages/core/src/support/reply-metrics.ts": 72,
     "packages/core/src/support/reply-patterns.ts": 29,
     "packages/core/src/support/reply-release-bars.ts": 15,
-    "packages/core/src/support/reply-release-check.test.ts": 7,
     "packages/core/src/support/reply-release-check.ts": 28,
     "packages/core/src/support/reply-replay-release.fixture.ts": 4,
     "packages/core/src/support/reply-replay-release.test.ts": 11,

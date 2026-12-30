@@ -896,6 +896,14 @@ export interface ReleaseReplayShape {
 	questionsInShape: number;
 	medianLines: number;
 	longestLines: number;
+	pictures?: ReleaseReplayPictures;
+}
+export interface ReleaseReplayPictures {
+	screens: number;
+	screensPictured: number;
+	flowsAndChoices: number;
+	flowsAndChoicesPictured: number;
+	unrecorded: number;
 }
 export interface ReleaseReplayView {
 	verdict: (typeof RELEASE_REPLAY_VERDICTS)[number];

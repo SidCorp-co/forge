@@ -338,7 +338,7 @@ export async function replayOnShip(
 }
 
 /**
- * A configured thread the export did not keep (no room holds its id, two do, or it was refused) is named
+ * A configured thread the export did not keep (no room holds its id, or it was refused) is named
  * by its configured name: a pass over the others becomes not_run, a fail says it besides.
  */
 function withUnexported(

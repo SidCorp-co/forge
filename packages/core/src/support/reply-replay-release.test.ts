@@ -54,7 +54,7 @@ describe('core exports the configured threads into its own storage', () => {
     expect(reply).toContain('sign-in');
   });
 
-  it('names a thread no room holds, a thread two rooms hold, and a refused export, writing nothing for them', async () => {
+  it('names a thread no room holds and a refused export, a thread two rooms hold among them, writing nothing for them', async () => {
     const { store, fixtures } = memoryStore({
       'planted-thread-id-2': [ROOM, { ...ROOM, id: 'room-2' }],
     });
@@ -65,7 +65,7 @@ describe('core exports the configured threads into its own storage', () => {
       },
       threads: THREADS,
     });
-    expect(report.map((r) => r.status)).toEqual(['thread_not_found', 'thread_in_several_rooms']);
+    expect(report.map((r) => r.status)).toEqual(['thread_not_found', 'refused']);
     const refused = await exportConfiguredThreads({
       store: memoryStore({ 'planted-thread-id-1': [ROOM] }).store,
       read: async () => {
