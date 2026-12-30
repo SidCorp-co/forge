@@ -27,6 +27,7 @@ export const DESIGN_PERMISSION = {
     suggestion_withdraw: WRITE,
     mockup_list: READ,
     mockup_get: READ,
+    mockup_content: READ,
     mockup_comments: READ,
     mockup_comment: WRITE,
     mockup_propose: WRITE,

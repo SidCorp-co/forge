@@ -20,7 +20,7 @@ import {
 import { getStorage, isEnoent } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import type { DownloadTargetType } from './download-ticket-service.js';
-import { feedbackAttachmentOf } from './ports.js';
+import { feedbackAttachmentOf, mockupFileOf } from './ports.js';
 
 const refuseAttachment = refuser<AttachmentRefusalCode>('ATTACHMENT_REFUSED');
 
@@ -41,6 +41,7 @@ export async function loadAttachment(
   attachmentId: string,
 ): Promise<AttachmentRow | null> {
   if (target === 'feedback') return feedbackAttachmentOf(attachmentId);
+  if (target === 'mockup') return mockupFileOf(attachmentId);
   if (target === 'session') {
     const [row] = await db
       .select({

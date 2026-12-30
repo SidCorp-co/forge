@@ -105,7 +105,9 @@ Suggestions (on a requirement, issue, feedback item or workflow):
 - suggestion_accept { projectId, suggestionId, reason? }: accepting writes what it suggests. Accepting a breakdown files its issues and opens every complete slice at once (one its issue-ready checklist refuses stays at draft): that is how a requirement becomes delivery work, so read every slice before you accept.
 - suggestion_reject { projectId, suggestionId, reason }, suggestion_revise { projectId, suggestionId, payload, reason } (rejects the original, proposes yours), suggestion_withdraw { projectId, suggestionId } (its producer only).
 Mockups (MK-n): a screen or call proposed on the requirement, feedback item or issue it shapes, for a person to try, comment on and accept or return; never a local file. Method: GET /api/guides/mockups.md.
-- mockup_list { projectId, requirement | feedback | issue }, mockup_get { projectId, mockup }, mockup_comments { projectId, mockup }: every comment on it and its earlier revisions, with where each points.
+- mockup_list { projectId, requirement | feedback | issue }, mockup_get { projectId, mockup }: its record; its url opens only on the web.
+- mockup_content { projectId, mockup }: read the content of a mockup (MK-n): HTML, a wireframe or an API example as text marked as data, an image or sketch as a picture, with a short-lived downloadUrl that opens without signing in; one too large to show answers the link and why.
+- mockup_comments { projectId, mockup }: every comment on it and its earlier revisions, with where each points.
 - mockup_propose { projectId, body: ${PROPOSE_MOCKUP_SHAPE} }. An HTML page is one self-contained file (inline CSS, scripts, data: images; only Google Fonts and cdnjs, jsdelivr or unpkg libraries load): it runs sandboxed and calls nothing. A returned one is answered by proposing it again with revises, settling each comment you addressed.
 - mockup_comment { projectId, mockup, body: ${COMMENT_MOCKUP_SHAPE} }.
 - mockup_accept { projectId, mockup, reason? } (an accepted requirement mockup is pinned by the next agree or re-pin), mockup_return { projectId, mockup, reason }, mockup_withdraw { projectId, mockup }.`;

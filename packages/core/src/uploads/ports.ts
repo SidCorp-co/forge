@@ -1,8 +1,8 @@
 import { portSlot } from '../lib/port-slot.js';
 
 // What an upload needs from the contexts below work: the conversation attachment store a ticket
-// targets, and the feedback attachment a fetch names (ISS-879). The composition root provides them
-// at boot.
+// targets, the feedback attachment a fetch names (ISS-879), and the mockup a download ticket names
+// (ISS-2289). The composition root provides them at boot.
 
 /** A feedback item's file as a fetch reads it: where its bytes are, and whether a model may see them. */
 export interface FeedbackAttachmentRow {
@@ -25,6 +25,7 @@ interface UploadPorts {
     uploaderId: string;
   }) => Promise<unknown>;
   feedbackAttachmentOf: (attachmentId: string) => Promise<FeedbackAttachmentRow | null>;
+  mockupFileOf: (mockupId: string) => Promise<Omit<FeedbackAttachmentRow, 'redacted'> | null>;
 }
 
 const slot = portSlot<UploadPorts>('uploads', 'provideUploadPorts');
@@ -33,3 +34,4 @@ const { port } = slot;
 
 export const persistConversationAttachment = port('persistConversationAttachment');
 export const feedbackAttachmentOf = port('feedbackAttachmentOf');
+export const mockupFileOf = port('mockupFileOf');

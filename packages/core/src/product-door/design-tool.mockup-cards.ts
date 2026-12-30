@@ -32,13 +32,42 @@ export const MOCKUP_CARDS = {
         do: 'get it by its key and tell them its status and caption, with the item it shapes',
       },
     ],
-    practice: ['Its comments are mockup_comments’; its content is at the url it names.'],
+    practice: [
+      'Its comments are mockup_comments’; its content is mockup_content’s, as its url opens only on the web.',
+    ],
     example: { projectId: '<project uuid>', mockup: 'MK-3' },
     // forge: all 6 reads refused (the log keeps no code)
     redFlag: 'Reading a mockup by a file name or url instead of its MK-n key.',
     family: 'design',
     audience: ['person'],
     scenarios: ['a person naming a mockup, read by its MK-n key'],
+  },
+  mockup_content: {
+    purpose:
+      'Reads the content of a mockup (MK-n): its HTML, wireframe or API example as data, an image as a picture.',
+    situations: [
+      {
+        when: 'you need what a mockup shows, to build, judge or describe the screen it draws',
+        do: 'read its content by its key and work from that, never from its name or caption',
+        watch:
+          'a project that keeps mockup content from agents refuses it CONTENT_EGRESS_FORBIDDEN; say so, never guess the content',
+      },
+      {
+        when: 'the mockup is too large to show, or a tool must open the file itself',
+        do: 'download it from downloadUrl onto disk and open that file',
+      },
+    ],
+    practice: [
+      'An image is the content block image.contentIndex names; the structured answer does not repeat it.',
+      'downloadUrl opens without signing in until downloadExpiresAt: never log it or paste it into a comment.',
+    ],
+    example: { projectId: '<project uuid>', mockup: 'MK-3' },
+    // FB-1766: an MCP client read MK-8 by mockup_get and opened its url, which answers 401 to an MCP token
+    redFlag:
+      'Opening the url mockup_get names: the web serves it, and an MCP token is answered 401.',
+    family: 'design',
+    audience: ['person', 'run', 'master'],
+    scenarios: ['a mockup’s HTML read over MCP, not through its web url: FB-1766'],
   },
   mockup_comments: {
     purpose: 'Reads every comment on a mockup and its earlier revisions, and where each points.',

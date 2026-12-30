@@ -70,6 +70,7 @@ import { actorOf, readAccess, readerOf } from './context.js';
 import { DESIGN_DESCRIPTION, designDescribe } from './design-describe.js';
 import { DESIGN_PERMISSION } from './design-permission.js';
 import { CARDS } from './design-tool.cards.js';
+import { mockup_content } from './mockup-content.js';
 import { issueProgress } from './progress.js';
 import { agentStatesOf } from './work.js';
 
@@ -466,6 +467,7 @@ const ACTIONS = {
   suggestion_withdraw,
   mockup_list,
   mockup_get,
+  mockup_content,
   mockup_comments,
   mockup_comment,
   mockup_propose,

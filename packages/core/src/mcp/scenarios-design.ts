@@ -59,6 +59,14 @@ export const DESIGN_SCENARIOS: readonly CardScenario[] = [
     teaches: [/get it by its key/i, /MK-n key/],
   },
   {
+    name: 'a mockup’s HTML read over MCP, not through its web url: FB-1766',
+    card: 'design.mockup_content',
+    source: 'FB-1766: an MCP client read MK-8 by mockup_get, and its url answered 401',
+    situation: 'An agent connected only over MCP must build the screen an HTML mockup draws',
+    good: 'read its content by its key and build from that HTML, downloading it where it is too large',
+    teaches: [/read its content by its key/i, /downloadUrl/],
+  },
+  {
     name: 'a report drawn from several reads asked of the bot in a thread',
     card: 'bot.open',
     source: `${USE}: 5 opens, 3 by masters, 3 refused`,

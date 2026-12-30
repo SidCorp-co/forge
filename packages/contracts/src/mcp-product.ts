@@ -16,6 +16,7 @@ export const DESIGN_TOOL_READS = [
 	"suggestion_list",
 	"mockup_list",
 	"mockup_get",
+	"mockup_content",
 	"mockup_comments",
 ] as const;
 const DESIGN_TOOL_WRITES = [

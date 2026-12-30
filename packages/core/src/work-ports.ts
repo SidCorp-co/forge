@@ -28,7 +28,6 @@ import {
   handleForProject,
   markedConversationTurn,
   openOrExtendWindow,
-  persistConversationAttachment,
   resolveProjectHandle,
 } from './conversations/index.js';
 import { provideDevelopmentPorts } from './development/index.js';
@@ -47,7 +46,6 @@ import { fastLaneMergeRefusal } from './fast-lane/index.js';
 import {
   attachToFiled,
   createFeedback,
-  feedbackAttachmentOf,
   feedbackBodyOf,
   feedbackIdOfSeq,
   feedbackIdsRoutingTo,
@@ -195,7 +193,7 @@ import { latestRunsOfIssues, listRunStanding, runWaitingOf } from './runs/index.
 import { lastFires, readScheduleStreaks, streakFails } from './schedules/index.js';
 import { carryStewardDecision } from './steward/index.js';
 import { citedRoomDecision, deliverToDecider } from './support/index.js';
-import { provideUploadPorts } from './uploads/index.js';
+import { provideUploadSidePorts } from './upload-ports.js';
 import { provideWatchPorts } from './watch-ports.js';
 import { provideWorkEtaPort } from './work-eta-port.js';
 import {
@@ -494,5 +492,5 @@ export function provideWorkPorts(): void {
     recordModelCallUsage,
   });
 
-  provideUploadPorts({ persistConversationAttachment, feedbackAttachmentOf });
+  provideUploadSidePorts();
 }

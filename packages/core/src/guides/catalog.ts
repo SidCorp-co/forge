@@ -124,6 +124,7 @@ export const GUIDES: readonly GuideMeta[] = [
       gives: 'mockups MK-n, comments, approval',
       when: 'a screen is better shown than told',
     },
+    doors: ['design.mockup_get', 'design.mockup_content'],
   },
   {
     slug: 'release-tags',
