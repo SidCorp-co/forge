@@ -5685,6 +5685,13 @@
       "when": 1862006400000,
       "tag": "0911_a_watch_reads_a_platform_workflow_run_log",
       "breakpoints": true
+    },
+    {
+      "idx": 899,
+      "version": "7",
+      "when": 1862092800000,
+      "tag": "0912_a_promise_for_a_later_day_is_taught_from_knowledge",
+      "breakpoints": true
     }
   ]
 }

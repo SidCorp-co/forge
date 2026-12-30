@@ -120,10 +120,6 @@
       "literals": 5,
       "bytes": 2737
     },
-    "packages/core/src/support/promise-flag.ts": {
-      "literals": 1,
-      "bytes": 293
-    },
     "packages/core/src/support/prompt.ts": {
       "literals": 3,
       "bytes": 1081

@@ -8,11 +8,15 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { blockedByUnsettledSql } from '../issues/index.js';
+import { taughtText } from '../knowledge/index.js';
 import { laterDayPromised } from './promise-words.js';
 
 /** Where the owner reads the day: Asia/Ho_Chi_Minh, UTC+7. */
 const LOCAL_OFFSET_MS = 7 * 3_600_000;
 const dayOf = (d: Date) => new Date(d.getTime() + LOCAL_OFFSET_MS).toISOString().slice(0, 10);
+
+/** The taught text the flag reads back (migration 0912), with `{day}` and `{issueClause}` filled. */
+const PROMISE_FLAG_SLUG = 'promise-later-day-flag';
 
 /** True where `dueAt` falls on a later local day than `now`. */
 export const namesALaterDay = (dueAt: Date, now: Date): boolean => dayOf(dueAt) > dayOf(now);
@@ -48,8 +52,11 @@ export async function promiseFlagOf(args: {
     : laterDayPromised(args.what ?? '', args.createdAt ?? args.now);
   if (!day || args.waitsOn?.trim()) return null;
   if (args.issueId && (await issueWaits(args.issueId))) return null;
+  const { body } = await taughtText(PROMISE_FLAG_SLUG);
   return {
     day,
-    teaching: `You promised ${day}, a later day, and named nothing that blocks or waits${args.issueId ? ', and nothing blocks that issue' : ''}: the owner was told. A promised time comes from the queue: work nothing blocks is promised for today with its next concrete step. If something does hold it, say what in waitsOn (PATCH the ask); otherwise move the due to today.`,
+    teaching: body
+      .replaceAll('{day}', day)
+      .replaceAll('{issueClause}', args.issueId ? ', and nothing blocks that issue' : ''),
   };
 }
