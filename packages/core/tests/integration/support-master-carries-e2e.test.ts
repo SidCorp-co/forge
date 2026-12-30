@@ -305,7 +305,7 @@ describe('a member post carrying only a file (ISS-2366, FB-1780)', () => {
     const posts = (read.body as { posts: Post[] }).posts.filter((p) => p.by === 'member');
     expect(posts.map((p) => p.message)).toContain(sent.id);
     const post = posts.find((p) => p.message === sent.id);
-    expect(post?.files).toEqual([{ name: 'Digital.zip', mime: 'application/zip' }]);
+    expect(post?.files).toMatchObject([{ n: 1, name: 'Digital.zip', mime: 'application/zip' }]);
 
     const out = await carry({ rid: chat.rid, message: post?.message, attachTo: issue.key });
     expect(out.status, JSON.stringify(out.body)).toBe(200);
