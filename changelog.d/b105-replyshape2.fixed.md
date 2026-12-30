@@ -1,0 +1,1 @@
+**Room replies read stricter, the replay runs in full.** A receipt, topic, courtesy or description of the post is no outcome, a restated pick no reason; the replay reads a thread several rooms hold, names its threads, counts pictures (ISS-2318).
