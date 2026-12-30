@@ -161,16 +161,28 @@ describe('an ops reading (ISS-2093 c12)', () => {
       expect(parsed.success, field).toBe(false);
       expect(parsed.error?.issues[0]?.path).toEqual(['ops', field]);
     }
-    expect(verdictProbeSchema.safeParse({ kind: 'ops', ops: { ...ops, readAt: 'yesterday' } }).success).toBe(false);
+    expect(
+      verdictProbeSchema.safeParse({ kind: 'ops', ops: { ...ops, readAt: 'yesterday' } }).success,
+    ).toBe(false);
   });
 
   it('passes where it observed the build the verdict names', () => {
     expect(opsReadingFault(3, reading(), { kind: 'commit', value: sha }, now)).toBeNull();
     expect(
-      opsReadingFault(3, reading({ build: sha.toUpperCase() }), { kind: 'commit', value: sha }, now),
+      opsReadingFault(
+        3,
+        reading({ build: sha.toUpperCase() }),
+        { kind: 'commit', value: sha },
+        now,
+      ),
     ).toBeNull();
     expect(
-      opsReadingFault(3, reading({ build: '0.4.0-dev.1192' }), { kind: 'release', value: '0.4.0-dev.1192' }, now),
+      opsReadingFault(
+        3,
+        reading({ build: '0.4.0-dev.1192' }),
+        { kind: 'release', value: '0.4.0-dev.1192' },
+        now,
+      ),
     ).toBeNull();
   });
 
@@ -183,10 +195,20 @@ describe('an ops reading (ISS-2093 c12)', () => {
   });
 
   it('refuses a reading dated after now, past a few minutes of skew', () => {
-    const later = opsReadingFault(3, reading({ readAt: '2026-12-31T09:30:00Z' }), { kind: 'commit', value: sha }, now);
+    const later = opsReadingFault(
+      3,
+      reading({ readAt: '2026-12-31T09:30:00Z' }),
+      { kind: 'commit', value: sha },
+      now,
+    );
     expect([later?.code, later?.path]).toEqual(['VERDICT_PROBE_OPS_BUILD', '/probe/ops/readAt']);
     expect(
-      opsReadingFault(3, reading({ readAt: '2026-12-31T09:02:00Z' }), { kind: 'commit', value: sha }, now),
+      opsReadingFault(
+        3,
+        reading({ readAt: '2026-12-31T09:02:00Z' }),
+        { kind: 'commit', value: sha },
+        now,
+      ),
     ).toBeNull();
   });
 
@@ -197,6 +219,8 @@ describe('an ops reading (ISS-2093 c12)', () => {
     const leaked = probeSecretRefusals(
       reading({ answer: 'token=ghp_0123456789abcdefghijABCDEFGHIJ0123456789' }),
     );
-    expect(leaked.map((r) => [r.code, r.path])).toEqual([['VERDICT_PROBE_SECRET', '/probe/ops/answer']]);
+    expect(leaked.map((r) => [r.code, r.path])).toEqual([
+      ['VERDICT_PROBE_SECRET', '/probe/ops/answer'],
+    ]);
   });
 });

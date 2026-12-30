@@ -81,7 +81,10 @@ const requestProbeSchema = z.strictObject({
 		/** The declared service that answers the path; absent, the production environment's own `url`. */
 		service: z
 			.string()
-			.regex(SERVICE_NAME, "a service the project document declares (a lowercase slug)")
+			.regex(
+				SERVICE_NAME,
+				"a service the project document declares (a lowercase slug)",
+			)
 			.optional(),
 	}),
 	expect: z.strictObject({
@@ -202,7 +205,8 @@ export interface ProbeRouting {
 /** Whether `prefix` claims `path`: the path is the prefix, or continues it past a `/`. */
 function claims(prefix: string, path: string): boolean {
 	const bare = path.split(/[?#]/u)[0] ?? path;
-	if (prefix.endsWith("/")) return bare.startsWith(prefix) || bare === prefix.slice(0, -1);
+	if (prefix.endsWith("/"))
+		return bare.startsWith(prefix) || bare === prefix.slice(0, -1);
 	return bare === prefix || bare.startsWith(`${prefix}/`);
 }
 
@@ -236,13 +240,17 @@ export function probeRouteFault(
 	const declared = Object.keys(routing.services);
 	const { service, path } = request;
 	if (service !== undefined && !declared.includes(service)) {
-		const known = declared.length > 0 ? `it declares ${declared.join(", ")}` : "it declares none";
+		const known =
+			declared.length > 0
+				? `it declares ${declared.join(", ")}`
+				: "it declares none";
 		return `${env} declares no service \`${service}\` (${known}); name one of those, or leave \`service\` out to use its \`url\``;
 	}
 	if (declared.length > 0 && routing.routes === null) {
 		return `${env} declares services (${declared.join(", ")}) and no \`routes\`, so which origin answers \`${path}\` is not known; declare \`environments.${routing.environment}.routes\`, the path prefixes each service answers (for example { "${declared[0]}": ["/api"] })`;
 	}
-	const owner = routing.routes === null ? null : serviceRouting(path, routing.routes);
+	const owner =
+		routing.routes === null ? null : serviceRouting(path, routing.routes);
 	if (service === undefined) {
 		if (owner !== null) {
 			return `\`${path}\` is answered by service \`${owner.service}\` (it routes \`${owner.prefix}\`), not by ${env}'s \`url\`; send \`service: "${owner.service}"\``;
@@ -254,6 +262,8 @@ export function probeRouteFault(
 	}
 	if (owner?.service === service) return null;
 	const answeredBy =
-		owner === null ? `${env}'s \`url\`, which answers every path no service routes; leave \`service\` out` : `service \`${owner.service}\` (it routes \`${owner.prefix}\`); send \`service: "${owner.service}"\``;
+		owner === null
+			? `${env}'s \`url\`, which answers every path no service routes; leave \`service\` out`
+			: `service \`${owner.service}\` (it routes \`${owner.prefix}\`); send \`service: "${owner.service}"\``;
 	return `service \`${service}\` does not route \`${path}\`: it is answered by ${answeredBy}`;
 }

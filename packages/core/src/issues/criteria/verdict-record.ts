@@ -1,7 +1,7 @@
 // Recording one verdict on a live criterion: the identity it was judged against, resolved and
 // refused by name, the row, and its kernel record.
 
-import type { CriterionClass, CriterionJudge } from '@forge/contracts/issue-design';
+import type { CriterionJudge } from '@forge/contracts/issue-design';
 import type { ActorAgency } from '@forge/contracts/permissions';
 import { type ReleaseIdentityFault, releaseIdentityOf } from '@forge/contracts/released-line';
 import type { NotCounted } from '@forge/contracts/verified-rule';
@@ -25,8 +25,7 @@ import { writeKernelRecord } from '../record-events/store.js';
 import { releasedLineOf, releaseVersionOf } from '../released-line-reads.js';
 import { clipFault } from './clip-citation.js';
 import { goneNumberSaid } from './moved.js';
-import { type NamedBuild, probeNote } from './probe-rules.js';
-import { probeOfVerdict } from './probes.js';
+import { namedBuildOf, probeOfVerdict, verdictProbeFields } from './probes.js';
 import { recordingSessionOf } from './recording-session.js';
 import { releaseVisualColumns } from './release-visual-mark.js';
 import { liveRows } from './store.js';
@@ -283,43 +282,6 @@ function misrouted(criterion: number, routed: CriterionJudge): VerdictRefusal {
       };
 }
 
-function probeField(
-  verdict: string,
-  criterionClass: CriterionClass | null,
-  probeId: string | null,
-  sent: VerdictDraft['probe'],
-): RecordEventField[] {
-  const ops = sent?.kind === 'ops' ? sent : null;
-  const note = probeNote(verdict, criterionClass, probeId, ops);
-  const out: RecordEventField[] = note ? [{ key: 'probe', value: note }] : [];
-  // the ops reading lives on this record alone: who read it, when, what, its answer, and its build
-  if (ops) {
-    out.push(
-      { key: 'ops-reader', value: ops.ops.reader },
-      { key: 'ops-read-at', value: ops.ops.readAt },
-      { key: 'ops-read', value: ops.ops.read },
-      { key: 'ops-target', value: ops.ops.target },
-      { key: 'ops-answer', value: ops.ops.answer },
-      { key: 'ops-build', value: ops.ops.build },
-    );
-  }
-  return out;
-}
-
-/** The build a verdict's resolved identity names, as an ops reading must have observed it. */
-function namedBuildOf(identity: VerdictColumns): NamedBuild | null {
-  if (identity.identityKind === 'commit' && identity.commitSha) {
-    return { kind: 'commit', value: identity.commitSha };
-  }
-  if (identity.identityKind === 'runtime' && identity.runtimeRef) {
-    return { kind: 'runtime', value: identity.runtimeRef };
-  }
-  if (identity.identityKind === 'release' && identity.releaseVersion) {
-    return { kind: 'release', value: identity.releaseVersion };
-  }
-  return null;
-}
-
 /**
  * Insert one verdict, refused by name where the draft, its criterion or its design is wrong. It
  * answers, by name, where the verdict is kept and will never count (`notCounted`), and marks a
@@ -444,11 +406,9 @@ export async function recordVerdict(
     };
   }
   const probeId = await probeOfVerdict(tx, {
-    issueId: issue.id,
-    projectId: issue.projectId,
+    issue,
     criterion: { id: criterion.id, n: draft.criterion, class: route?.class ?? null },
-    verdict: draft.verdict,
-    probe: draft.probe ?? null,
+    draft,
     build: namedBuildOf(identity),
   });
   const [row] = await tx
@@ -505,7 +465,7 @@ export async function recordVerdict(
     fields: [
       ...verdictRecordFields({ id: row.id, draft, identity }),
       { key: 'judge', value: judge },
-      ...probeField(draft.verdict, route?.class ?? null, probeId, draft.probe),
+      ...verdictProbeFields(draft.verdict, route?.class ?? null, probeId, draft.probe),
       ...(runSessionId ? [{ key: 'run-session', value: runSessionId }] : []),
       ...(underCutover ? [{ key: 'counted-under-cutover', value: 'true' }] : []),
     ],

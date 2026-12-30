@@ -82,10 +82,7 @@ export function probeSecretRefusals(probe: VerdictProbe): ProbeRefusal[] {
  * deploy's replay sends it to the environment's `url`, or to the service it names (ISS-470), so a
  * path another origin answers would fail there and reopen an issue that holds.
  */
-export function probeRouteRefusal(
-  probe: VerdictProbe,
-  routing: ProbeRouting,
-): ProbeRefusal | null {
+export function probeRouteRefusal(probe: VerdictProbe, routing: ProbeRouting): ProbeRefusal | null {
   if (probe.kind !== 'request') return null;
   const fault = probeRouteFault(probe.request, routing);
   if (fault === null) return null;

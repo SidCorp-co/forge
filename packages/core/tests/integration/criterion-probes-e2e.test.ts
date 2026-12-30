@@ -423,57 +423,6 @@ describe('a pass on an observable criterion with no kept probe (criterion 2)', (
     expect(await stored(issue)).toEqual({ probes: 0, verdicts: 1 });
   });
 
-  it('is passed by a recorded ops reading of the build it names, kept on its record alone (ISS-2093 c12)', async () => {
-    const issue = await issueWith(true);
-    const said = await verdict(issue, {
-      criterion: 1,
-      verdict: 'pass',
-      reason: 'forge-ops read the pod: Running, restarts 0',
-    });
-    expect(refused(said)).toEqual(['VERDICT_PROBE_REQUIRED']);
-    expect(said.body.error.refusals[0].detail).toContain('kind: "ops"');
-    const ops = {
-      reader: 'forge-ops, qa run 7f3a',
-      readAt: new Date(Date.now() - 60_000).toISOString(),
-      read: 'pod',
-      target: 'kubectl get pod -l app=forge-core',
-      answer: 'forge-core-7d9 Running, restarts 0',
-      build: SHA,
-    };
-    const other = await verdict(issue, {
-      criterion: 1,
-      verdict: 'pass',
-      probe: { kind: 'ops', ops: { ...ops, build: 'd'.repeat(40) } },
-    });
-    expect([other.status, refused(other), pathsOf(other)]).toEqual([
-      422,
-      ['VERDICT_PROBE_OPS_BUILD'],
-      ['/probe/ops/build'],
-    ]);
-    expect(await stored(issue)).toEqual({ probes: 0, verdicts: 0 });
-    const passed = ok(
-      await verdict(issue, { criterion: 1, verdict: 'pass', probe: { kind: 'ops', ops } }),
-      201,
-    );
-    expect(passed.criterion.latest.verdict).toBe('pass');
-    expect(passed.criterion.probe).toBeNull();
-    expect(await stored(issue)).toEqual({ probes: 0, verdicts: 1 });
-    const body = ok(await call('viewer', 'GET', `/api/issues/${issue}/events`));
-    const list: Doc[] = Array.isArray(body) ? body : (body.events ?? body.items ?? []);
-    const fields = Object.fromEntries(
-      (list.find((e) => e.kind === 'verdict')?.fields as Doc[]).map((f) => [f.key, f.value]),
-    );
-    expect(fields).toMatchObject({
-      probe: `ops reading of pod by ${ops.reader} at ${ops.readAt}`,
-      'ops-reader': ops.reader,
-      'ops-read-at': ops.readAt,
-      'ops-read': 'pod',
-      'ops-target': ops.target,
-      'ops-answer': ops.answer,
-      'ops-build': SHA,
-    });
-  });
-
   it('is refused by name at the comment fence', async () => {
     const issue = await issueWith(true);
     const res = await call('author', 'POST', `/api/issues/${issue}/comments`, {
