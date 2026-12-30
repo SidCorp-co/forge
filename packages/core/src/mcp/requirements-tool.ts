@@ -1,8 +1,4 @@
-// forge_requirements: a BA's door onto a project's requirements over /mcp (owner direction
-// 2026-10-16: /mcp serves the product layer). Every action is a REST route's own service call —
-// GET/POST /api/projects/:id/requirements, …/:req/revisions, …/revisions/:n/propose, …/withdraw, and
-// POST /api/questions/:id/answer for a question standing on one — and every read carries the
-// progress block (`product-progress.ts`).
+// forge_requirements: a BA's door onto requirements over /mcp, each action its REST route's own service call.
 
 import { REQUIREMENT_STATES } from '@forge/contracts/requirements';
 import { REQUIREMENT_TITLE_MAX, titleText } from '@forge/contracts/title-text';
@@ -42,10 +38,11 @@ import {
 } from '../requirements/index.js';
 import { ANSWER_LINE, answerOnRequirement } from './requirement-answer.js';
 import {
+  LIST_VIEW,
   requirementDetail,
   requirementProgress,
   requirementRow,
-  revisionBodyOf,
+  withRevisionBodies,
 } from './requirement-views.js';
 import { CARDS } from './requirements-tool.cards.js';
 
@@ -82,12 +79,7 @@ const inputSchema = z.strictObject({
     .enum(REQUIREMENT_STATES)
     .optional()
     .describe('list: keep only requirements in this state'),
-  view: z
-    .enum(['summary', 'full'])
-    .optional()
-    .describe(
-      'list: summary (the default) answers each row; full adds each one’s latest revision body (reason, tldr, spec, criteria)',
-    ),
+  view: LIST_VIEW,
   text: z.string().trim().min(3).max(8_000).optional().describe('similar: the wish to compare'),
   title: titleText(REQUIREMENT_TITLE_MAX)
     .optional()
@@ -288,34 +280,13 @@ async function list(ctx: McpContext, projectId: string, input: Input) {
     );
     return requirementRow(r, progress);
   });
-  if (input.view === 'full') {
-    const bodies = await revisionBodiesOf(actor, projectId, requirements.map((r) => r.key));
-    for (const row of requirements) Object.assign(row, { revision: bodies.get(row.key) ?? null });
-  }
+  if (input.view === 'full') await withRevisionBodies(actor, projectId, requirements);
   return egressShown(
     projectId,
     'requirement',
     { requirements, returned: requirements.length, asOf: forecasts.asOf },
     'the requirement list',
   );
-}
-
-/** Each listed requirement's latest revision body, as get answers it, read a few at a time (list view full). */
-async function revisionBodiesOf(
-  actor: ReturnType<typeof actorOf>,
-  projectId: string,
-  keys: readonly string[],
-) {
-  const bodies = new Map<string, ReturnType<typeof revisionBodyOf>>();
-  for (let at = 0; at < keys.length; at += 8) {
-    await Promise.all(
-      keys.slice(at, at + 8).map(async (key) => {
-        const detail = await readRequirementAs(actor, projectId, key, MCP_DOOR);
-        bodies.set(key, revisionBodyOf(detail));
-      }),
-    );
-  }
-  return bodies;
 }
 
 /** One requirement as get reads it, with its progress; NOT_FOUND where the project holds no such key. */

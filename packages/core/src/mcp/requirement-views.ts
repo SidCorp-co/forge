@@ -8,12 +8,15 @@ import type {
   RequirementSummary,
 } from '@forge/contracts/requirements';
 import type { RunStanding } from '@forge/contracts/run-standing';
+import { z } from 'zod';
+import { MCP_DOOR } from '../lib/data-egress.js';
 import {
   type Progress,
   type ProgressWait,
   pausedWait,
   progressOf,
 } from '../product-progress/index.js';
+import { readRequirementAs } from '../requirements/index.js';
 
 /** Why a requirement with no issue has no estimate, by where it stands. */
 const NO_ISSUE: Record<RequirementState, string> = {
@@ -113,7 +116,6 @@ export function requirementRow(r: RequirementSummary, progress: Progress) {
   };
 }
 
-/** A requirement's latest revision body: what get answers whole and list view full adds to each row. */
 export function revisionBodyOf(d: RequirementDetail) {
   const latest = d.revisions[0] ?? null;
   return (
@@ -175,4 +177,26 @@ export function requirementDetail(d: RequirementDetail, progress: Progress) {
     canSignOff: d.canSignOff,
     progress,
   };
+}
+
+export const LIST_VIEW = z
+  .enum(['summary', 'full'])
+  .optional()
+  .describe(
+    'list: summary (the default) answers each row; full adds each one’s latest revision body (reason, tldr, spec, criteria)',
+  );
+
+export async function withRevisionBodies(
+  actor: Parameters<typeof readRequirementAs>[0],
+  projectId: string,
+  rows: { key: string }[],
+) {
+  for (let at = 0; at < rows.length; at += 8) {
+    await Promise.all(
+      rows.slice(at, at + 8).map(async (row) => {
+        const detail = await readRequirementAs(actor, projectId, row.key, MCP_DOOR);
+        Object.assign(row, { revision: revisionBodyOf(detail) });
+      }),
+    );
+  }
 }

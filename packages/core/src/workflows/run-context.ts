@@ -45,7 +45,6 @@ export interface TracedDesignRow {
   /** The requirement whose latest baseline pins `approvedRevision`, with the revision approved now. */
   /** The issue it is given to, which reads it through `GET /api/issues/:id/requirement/designs/:workflow`. */
   pinnedBy?: { key: string; currentApproved: number | null; issueId: string };
-  /** The steps the issue's build link names (`workflow_builds.step_ids`); null or empty: the whole design. */
   builds?: readonly string[] | null;
 }
 
@@ -74,7 +73,6 @@ export interface LoadedArtifact {
   chars: number;
   estTokens: number;
   cut: ArtifactCut;
-  /** Steps of the revision outside what the issue builds, given only as a manifest line; empty when it builds them all. */
   outside: string[];
 }
 
@@ -193,11 +191,6 @@ function sliceOf(doc: WorkflowWrite): Slice {
   };
 }
 
-/**
- * The slice trimmed to the steps the issue builds (ISS-2286 c55, REQ-1 BC-1): those steps, and every
- * edge touching one with its guards; the rest of the revision is named, never given. A build link
- * naming a step the revision does not hold keeps the whole design rather than guessing.
- */
 function scopeToBuild(slice: Slice, builds: readonly string[] | null | undefined) {
   const named = new Set(builds ?? []);
   if (named.size === 0 || ![...named].every((id) => slice.steps.some((s) => s.id === id))) {
@@ -209,7 +202,8 @@ function scopeToBuild(slice: Slice, builds: readonly string[] | null | undefined
   return { slice: { ...slice, steps, edges }, outside };
 }
 
-const stepName = (s: SliceStep) => s.title ?? (typeof s.node?.label === 'string' ? s.node.label : null);
+const stepName = (s: SliceStep) =>
+  s.title ?? (typeof s.node?.label === 'string' ? s.node.label : null);
 
 const omit = (o: Doc, keys: readonly string[]): Doc =>
   Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));

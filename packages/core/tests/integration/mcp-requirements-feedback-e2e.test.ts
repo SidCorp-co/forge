@@ -114,7 +114,6 @@ describe('forge_requirements over /mcp', () => {
       expect(progressOf(r)).toMatchObject({ label: 'forecast', running: expect.any(Boolean) });
       expect(typeof progressOf(r).says).toBe('string');
       expect(etaOf(r)).toHaveProperty('estimate');
-      // summaries by default (ISS-2286 c41): no revision body rides a row
       expect(r).not.toHaveProperty('revision');
     }
   });
