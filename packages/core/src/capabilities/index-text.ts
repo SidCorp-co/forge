@@ -68,7 +68,9 @@ const counted = (names: readonly string[]) =>
  * door the head names lists them all. An environment's address is read through the check door, never carried here.
  */
 export function holdingsLines(holdings: Holdings, audience: CapabilityAudience): string[] {
-  const accounts = holdings.accounts.map((a) => `${a.actor} (${a.role})`);
+  const accounts = holdings.accounts.map(
+    (a) => `${a.actor} (${a.role}${a.unaddressed ? ', cannot sign in yet' : ''})`,
+  );
   const accountDoor =
     audience === 'master' ? 'sign in: `forge-runner judge-login`' : 'sign in: support.look';
   const lines: string[] = [];
@@ -77,6 +79,15 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
       ? `- Test accounts: ${counted(accounts)}; ${accountDoor}.`
       : '- Test accounts: none in a testing profile.',
   );
+  for (const a of holdings.accounts.filter((h) => h.unaddressed).slice(0, NAMED_MAX)) {
+    if (!a.unaddressed) continue;
+    const { projectId, scope, name } = a.unaddressed;
+    lines.push(
+      audience === 'master'
+        ? `- ${a.actor} cannot sign in yet: its secret names no sign-in address. The project's master or a project admin adds it, never reading the password: \`PATCH /api/projects/${projectId}/variables/secrets/${scope}/${name} {"set":{"loginRoute":"<https URL or /path>"}}\`.`
+        : `- ${a.actor} cannot sign in yet: its secret names no sign-in address; support.ask_master to add it.`,
+    );
+  }
   if (holdings.strayTestSecrets.length > 0) {
     lines.push(`- Test secrets in no profile: ${counted(holdings.strayTestSecrets)}.`);
   }

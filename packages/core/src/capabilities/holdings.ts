@@ -5,7 +5,7 @@
 
 import type { ActingSecretReader } from '@forge/contracts/acting-secrets';
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
-import { TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
+import { parseSecretRef, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
 import {
@@ -15,6 +15,8 @@ import {
   listTestingProfiles,
   listVariables,
   readProjectDocument,
+  readProjectSecrets,
+  type SecretAt,
   signInStandings,
 } from '../project-config/index.js';
 import { capabilityPorts } from './ports.js';
@@ -27,6 +29,10 @@ export interface HeldAccount {
   /** The environments whose `testing` names that profile. */
   environments: string[];
   needsOrigin?: true;
+  /** Where its secret is stored when that secret names no sign-in address (no `loginRoute`, no
+   * `loginUrl` with a path): it cannot sign in yet (ISS-2095 c60). null where it names one, or is no
+   * `{account, password}` sign-in at all, or could not be read. */
+  unaddressed: SecretAt | null;
 }
 
 export interface HeldEnvironment {
@@ -111,6 +117,14 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
   const environments = document ? environmentsOf(document.document) : [];
   const standings = await signInStandings(projectId, profiles);
   const valued = new Set(stored.map((s) => s.ref));
+  const unaddressed = await unaddressedOf(
+    projectId,
+    profiles.flatMap((p) =>
+      Object.values(p.document.actors)
+        .map((a) => a.credential)
+        .filter((ref) => valued.has(ref)),
+    ),
+  );
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
     Object.entries(p.document.actors)
       .filter(([, a]) => valued.has(a.credential))
@@ -121,6 +135,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
         environments: environments
           .filter((e) => e.declaration.testing === p.profileId)
           .map((e) => e.name),
+        unaddressed: unaddressed.get(a.credential) ?? null,
         ...(wantsOrigin(standings.get(p.profileId)?.actors[actor]) && {
           needsOrigin: true as const,
         }),
@@ -174,4 +189,46 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     }).filter((b) => b.devices > 0),
     storeTracks,
   };
+}
+
+/** Whether a stored value names where to sign in: judge-login reads `loginRoute`, else the path of
+ * `loginUrl` (`judge_login/session.rs`: `login_url_path`). Only a value naming a password is a sign-in. */
+export function namesNoSignInAddress(value: string): boolean {
+  let o: unknown;
+  try {
+    o = JSON.parse(value);
+  } catch {
+    return false;
+  }
+  if (o === null || typeof o !== 'object' || Array.isArray(o)) return false;
+  const { password, loginRoute, loginUrl } = o as Record<string, unknown>;
+  if (typeof password !== 'string' || password === '') return false;
+  if (typeof loginRoute === 'string' && loginRoute.trim() !== '') return false;
+  if (typeof loginUrl !== 'string') return true;
+  const raw = loginUrl.trim();
+  let path: string | null = raw.startsWith('/') ? raw : null;
+  if (path === null) {
+    try {
+      path = new URL(raw).pathname;
+    } catch {
+      path = null;
+    }
+  }
+  return !(path !== null && path.length > 1 && !path.startsWith('//'));
+}
+
+/** Each ref whose value names no sign-in address, with where it is stored; read in core, never shown. */
+async function unaddressedOf(projectId: string, refs: string[]): Promise<Map<string, SecretAt>> {
+  const out = new Map<string, SecretAt>();
+  const unique = [...new Set(refs)];
+  if (unique.length === 0) return out;
+  const reads = await Promise.all(unique.map((ref) => readProjectSecrets(projectId, [ref])));
+  for (const read of reads) {
+    if (!read.ok) continue;
+    for (const [ref, value] of read.values) {
+      const place = parseSecretRef(ref);
+      if (place && namesNoSignInAddress(value)) out.set(ref, { projectId, ...place });
+    }
+  }
+  return out;
 }

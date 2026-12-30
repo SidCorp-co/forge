@@ -94,6 +94,7 @@ export {
 } from './schema.js';
 export { lastFills, listVariables, type SlotFill, type VariableRow } from './secret-fills.js';
 export { type ProjectSecretRead, readProjectSecrets } from './secret-read.js';
+export { loginRouteDoor, type SecretAt } from './actor-sign-in.js';
 export { rewriteSecretAsCore, signInStandings, writeSecret } from './secret-write.js';
 /** The policy layer of the effective config, on its own: dispatch reads it before any project document. */
 export {

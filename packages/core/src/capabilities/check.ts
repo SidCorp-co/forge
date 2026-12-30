@@ -11,6 +11,7 @@ import type {
 } from '@forge/contracts/capability-check';
 import { logger } from '../lib/logger.js';
 import { readersHow } from '../project-config/index.js';
+import { loginRouteDoor } from '../project-config/index.js';
 import { countHeldAsk } from './held-asks.js';
 import { type Holdings, readHoldings, type SecretRoute } from './holdings.js';
 import { capabilityPorts, type DeployRoute } from './ports.js';
@@ -185,6 +186,17 @@ export function heldOf(
     });
   }
   for (const a of holdings.accounts) {
+    if (a.unaddressed) {
+      held.push({
+        kind: 'account',
+        name: `${a.profile}/${a.actor}`,
+        what: `a test account, role ${a.role}, that cannot sign in yet: its secret names no sign-in address (\`loginRoute\`), so judge-login and a box sign-in refuse it`,
+        door: master
+          ? `add the address, never reading or retyping the password: ${loginRouteDoor(a.unaddressed)}`
+          : 'support.ask_master to add its sign-in address; a room never holds the value',
+      });
+      continue;
+    }
     if (a.needsOrigin) continue;
     held.push({
       kind: 'account',

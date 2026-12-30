@@ -12,13 +12,13 @@ import {
   namedThingsOf,
   notHeldByName,
 } from './check.js';
-import type { Holdings } from './holdings.js';
+import { type Holdings, namesNoSignInAddress } from './holdings.js';
 
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 
 const HELD: Holdings = {
   intakeKeys: [],
-  accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] }],
+  accounts: [{ profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'], unaddressed: null }],
   strayTestSecrets: ['growth-admin'],
   secrets: ['ci/registry-token'],
   secretRoutes: {},
@@ -251,8 +251,8 @@ describe('a capability answer names the thing asked (ISS-2092 c9)', () => {
     const forge: Holdings = {
       ...HELD,
       accounts: [
-        { profile: 'dev', actor: 'owner', role: 'org-owner', environments: ['dev'] },
-        { profile: 'dev', actor: 'member', role: 'project-member', environments: ['dev'] },
+        { profile: 'dev', actor: 'owner', role: 'org-owner', environments: ['dev'], unaddressed: null },
+        { profile: 'dev', actor: 'member', role: 'project-member', environments: ['dev'], unaddressed: null },
       ],
       strayTestSecrets: [],
       secrets: [
@@ -383,13 +383,20 @@ describe('a test account whose sign-in wants an Origin it does not hold (ISS-222
   const wanting: Holdings = {
     ...HELD,
     accounts: [
-      { profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'] },
+      {
+        profile: 'live',
+        actor: 'tester',
+        role: 'project-member',
+        environments: ['live'],
+        unaddressed: null,
+      },
       {
         profile: 'live',
         actor: 'admin',
         role: 'project-admin',
         environments: ['live'],
         needsOrigin: true,
+        unaddressed: null,
       },
     ],
   };
@@ -406,5 +413,41 @@ describe('a test account whose sign-in wants an Origin it does not hold (ISS-222
   it('says nothing of it to a want for something else', () => {
     const a = answerOf(PROJECT, 'an API key for Sentry', wanting, 'master');
     expect(a.say).not.toContain('live/admin');
+    });
+  });
+});
+
+// FB-1709: a test account whose secret holds only `username` and `password` was offered as one that
+// "signs in on staging", while judge-login and a box sign-in both refused it.
+describe('a test account with no sign-in address (ISS-2095 c60)', () => {
+  const at = { projectId: PROJECT, scope: 'test', name: 'sim-employee' };
+  const held: Holdings = {
+    ...HELD,
+    accounts: [
+      { profile: 'stg', actor: 'employee', role: 'project-member', environments: ['staging'], unaddressed: at },
+    ],
+  };
+
+  it('is offered as one that cannot sign in yet, with the filled call and who makes it', () => {
+    const [account] = heldOf(held, PROJECT, 'master').filter((h) => h.kind === 'account');
+    expect(account?.what).toContain('cannot sign in yet');
+    expect(account?.what).toContain('names no sign-in address');
+    expect(account?.what).not.toContain('signs in on');
+    expect(account?.door).toContain(
+      `PATCH /api/projects/${PROJECT}/variables/secrets/test/sim-employee {"set":{"loginRoute"`,
+    );
+    expect(account?.door).toContain("Who makes it: the project's master or a project admin");
+    const [room] = heldOf(held, PROJECT, 'room').filter((h) => h.kind === 'account');
+    expect(room?.door).toContain('support.ask_master');
+  });
+
+  it('reads a secret with a route or a loginUrl path as addressed, and a bare account and password as not', () => {
+    const pw = { username: 'u', password: 'p' };
+    expect(namesNoSignInAddress(JSON.stringify(pw))).toBe(true);
+    expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginUrl: 'https://a.test/' }))).toBe(true);
+    expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginRoute: '/api/auth' }))).toBe(false);
+    expect(namesNoSignInAddress(JSON.stringify({ ...pw, loginUrl: 'https://a.test/login' }))).toBe(false);
+    expect(namesNoSignInAddress(JSON.stringify({ token: 'k' }))).toBe(false);
+    expect(namesNoSignInAddress('plain-api-key')).toBe(false);
   });
 });
