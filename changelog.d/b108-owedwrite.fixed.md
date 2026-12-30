@@ -1,1 +1,0 @@
-**A master's owed read stays fast after a room message.** A message, post or ask in a room re-reads only the room parts of the kept reading in the request; the rest is recomposed behind, as after any write.

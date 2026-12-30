@@ -1,1 +1,0 @@
-**Lessons stay knowledge.** The steward files a lesson to Forge only where its corrections name a Forge step still needing change, once. A draft replaced by its newer version, or a declined lesson-born item, no longer counts as a correction.

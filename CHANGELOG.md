@@ -9,6 +9,24 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1188] - 2026-12-30
+
+Run secrets stay masked, box keys follow their projects, room replies read stricter
+
+### Added
+
+- **An issue watch reads a SidCorp Auto workflow's run log.** Source `workflow_runs` names the workflow code; an expected step records a pass and a bad step reopens the issue, each citing run and step, with scrubbed excerpts (ISS-2283).
+
+### Fixed
+
+- **Room replies read stricter, the replay runs in full.** A receipt, topic, courtesy or description of the post is no outcome, a restated pick no reason; the replay reads a thread several rooms hold, names its threads, counts pictures (ISS-2318).
+- **An uploaded HTML page comes back byte for byte.** Core reads each stored file from its store as opaque bytes no hop may transform, so the edge in front of the store no longer hides email addresses or adds scripts.
+- **A master's owed read stays fast after a room message.** A message, post or ask in a room re-reads only the room parts of the kept reading in the request; the rest is recomposed behind, as after any write.
+- **Product teaching says what its door expects.** The unheld-rules line names the card guide and the org door. Requirement lists take view full. A build job gets only the steps its issue builds. The promise flag is taught from knowledge.
+- **An agent's host root request now says how its session opens.** The grant and a refused claim name the session doors; a host machine refuses it, naming server commands; its reason states one limit, taking role names and dates.
+- **Master guides and verdicts point where the work is.** A case to the orchestrator is refused naming the owner's Needs you; a commit verdict counts at the landing, a later build or a shipped release's build.
+- **Lessons stay knowledge.** The steward files a lesson to Forge only where its corrections name a Forge step still needing change, once. A draft replaced by its newer version, or a declined lesson-born item, no longer counts as a correction.
+
 ## [0.4.0-dev.1187] - 2026-12-30
 
 Peopled rooms can be proven, writable variables are named, room decisions settle by their writer

@@ -1,1 +1,0 @@
-**Master guides and verdicts point where the work is.** A case to the orchestrator is refused naming the owner's Needs you; a commit verdict counts at the landing, a later build or a shipped release's build.

@@ -1,1 +1,0 @@
-**Product teaching says what its door expects.** The unheld-rules line names the card guide and the org door. Requirement lists take view full. A build job gets only the steps its issue builds. The promise flag is taught from knowledge.
