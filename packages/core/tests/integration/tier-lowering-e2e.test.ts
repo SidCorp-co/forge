@@ -1,9 +1,12 @@
 // An agent holding project.admin never opens what the tier policy refuses it (ISS-2034, REQ-141 BC-3).
+// The policy's decision is probed by a plain variable write of the same master under a grant without
+// env.manage: env.manage writes any value directly (ISS-2359), so only that write still follows the tier.
 // @direct-test-of packages/core/src/project-config/tier-loosening.ts
 // @direct-test-of packages/core/src/project-config/service.ts
 // @direct-test-of packages/core/src/knowledge/teaching.ts
 // @direct-test-of packages/core/src/servers/service.ts
 
+import { PROJECT_PERMISSIONS } from '@forge/contracts/permissions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -11,9 +14,12 @@ vi.hoisted(() => {
 });
 
 import { mintPat } from '../../src/credentials/pat.js';
+import { workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { PAT_GRANT_EPOCH } from '../../src/credentials/pat-permissions.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
+  createTestDevice,
   createTestIssue,
   createTestProject,
   createTestUser,
@@ -24,7 +30,7 @@ import { placedMasterToken } from '../helpers/support-master.js';
 import { setTierPolicy, writeTierPolicy } from '../helpers/tier-policy.js';
 
 const CODE = 'TIER_LOOSENING_NEEDS_PERSON';
-const w = { projectId: '', person: '', agent: '', ownerId: '' };
+const w = { projectId: '', person: '', agent: '', prober: '', ownerId: '' };
 const at = (rest: string) => `/api/projects/${w.projectId}${rest}`;
 const text = (r: { body: unknown }) => JSON.stringify(r.body);
 
@@ -56,17 +62,19 @@ async function changeDocument(
   });
 }
 
-const writesProduction = async (environment = 'production') =>
-  (
-    await api(w.agent, 'POST', at('/variables'), {
-      key: 'TIER_PROBE',
-      value: 'probe-value-1',
-      environment,
-      type: 'plain',
-      protected: false,
-      issue: 'ISS-41',
-    })
-  ).status;
+const writesProduction = async (environment = 'production') => {
+  const res = await api(w.prober, 'POST', at('/variables'), {
+    key: 'TIER_PROBE',
+    value: 'probe-value-1',
+    environment,
+    type: 'plain',
+    protected: false,
+    issue: 'ISS-41',
+  });
+  // a 403 is the tier's own decision, never the credential's missing right
+  if (res.status === 403) expect(text(res)).toContain('TIER_ACT_EXCEEDS');
+  return res.status;
+};
 
 const activate = (who: string, id: unknown) =>
   api(who, 'POST', at(`/teaching-snapshots/${String(id)}/activate`));
@@ -80,7 +88,22 @@ beforeEach(async () => {
   await addProjectMember(w.projectId, person.id, 'admin');
   await addProjectMember(w.projectId, agent.id, 'admin');
   w.person = await userToken(person.id);
-  w.agent = await placedMasterToken(agent.id, w.projectId);
+  const deviceId = await createTestDevice(agent.id);
+  w.agent = await placedMasterToken(agent.id, w.projectId, deviceId);
+  w.prober = (
+    await mintPat({
+      permissions: [
+        'projects:read',
+        'projects:write',
+        ...PROJECT_PERMISSIONS.filter((p) => p !== 'env.manage'),
+      ],
+      userId: agent.id,
+      name: `${workspaceTokenNameFor(deviceId, w.projectId)} probe`,
+      deviceId,
+      projectIds: [w.projectId],
+      grantEpoch: PAT_GRANT_EPOCH,
+    })
+  ).plaintext;
   await seedProjectDocument(w.projectId, person.id, {
     defaultBranch: 'main',
     environments: {
