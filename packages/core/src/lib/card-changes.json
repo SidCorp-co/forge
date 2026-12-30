@@ -975,8 +975,8 @@
     "by": "ISS-1869"
   },
   "POST /api/projects/:projectId/release-batches": {
-    "hash": "2fbf0ef3f29734f4",
-    "on": "2026-12-27",
+    "hash": "8c9d617db7f2cbf6",
+    "on": "2026-12-30",
     "by": "ISS-2279"
   },
   "POST /api/projects/:projectId/release-batches/:runId/abort": {
