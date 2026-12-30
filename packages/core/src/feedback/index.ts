@@ -78,7 +78,6 @@ export { requirementFeedbackAs } from './requirement-feedback.js';
 export { sweepDeclinedFeedback } from './retention.js';
 export { joinRoundToSpecFeedback, linkIssueToFeedback } from './round-link.js';
 export { proposedTriageRefusal } from './rules.js';
-export { reproductionRefusal } from './triage-checklist.js';
 export { liveIntakeKeysOf } from './server-keys.js';
 export { createFeedback, lockFeedback, reopenFeedback, verifyFeedback } from './service.js';
 export { fileSignalFeedback, joinSignalFeedback, type SignalFiling } from './signal-filing.js';
@@ -90,6 +89,7 @@ export {
 export { toldOf } from './told.js';
 export { feedbackTargetSchema, targetFieldsOf } from './tool.js';
 export { triageFeedback, triageIn } from './triage.js';
+export { reproductionRefusal } from './triage-checklist.js';
 export { personIssueActsOf } from './triage-person-gate.js';
 export { secondIssueRefusal, unchangedTriageRefusal } from './triage-unchanged.js';
 export { type TriagedSince, triagedSince } from './triaged-since.js';

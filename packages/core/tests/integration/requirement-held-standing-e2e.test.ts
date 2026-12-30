@@ -90,9 +90,11 @@ const decide = (key: string, reversedWhen: string) =>
 
 /** The wait on the requirement's own page and in the project's standings read. */
 async function waitsOf(key: string): Promise<{ page: Wait; standings: Wait }> {
-  const page = ((await ok(onProject('GET', `/requirements/${key}`))).standing as {
-    waitingOn: Wait;
-  }).waitingOn;
+  const page = (
+    (await ok(onProject('GET', `/requirements/${key}`))).standing as {
+      waitingOn: Wait;
+    }
+  ).waitingOn;
   const listed = (await ok(onProject('GET', '/standings'))).standings as {
     subject: { key: string };
     waitingOn: Wait;

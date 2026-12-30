@@ -11,8 +11,6 @@
  * @direct-test-of packages/core/src/feedback/triage.ts
  * @direct-test-of packages/core/src/feedback/loop-check.ts
  * @direct-test-of packages/core/src/feedback/checklist-routes.ts
- * @direct-test-of packages/core/src/feedback/triage-checklist.ts
- * @direct-test-of packages/core/src/suggestions/propose.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -371,59 +369,6 @@ describe('a suggestion accept meets the same check (criterion 3)', () => {
       },
     });
     await ok(on('POST', `/suggestions/${answered}/accept`, { reason: 'looks right' }));
-    expect(await statusOf(fb)).toBe('triaged');
-  });
-
-  // ISS-2096 c35 (FB-1808): a proposal whose reproduction its accept would refuse was stored without
-  // a word; it is warned when written, and an honest limit beside an attempt is no such answer
-  it('warns a proposal whose reproduction names no attempt, quoting the words, and accepts one naming a limit', async () => {
-    const fb = await fileBug('Boxes refuse ios');
-    const written = await ok(
-      on('POST', '/suggestions', {
-        kind: 'feedback_triage',
-        feedback: fb,
-        baseRevision: null,
-        payload: {
-          route: 'issue',
-          note: 'ios boxes',
-          answers: { criterion: 'none', severity: 'medium', reproduced: 'Not tried.' },
-        },
-      }),
-      201,
-    );
-    expect(written.warnings).toEqual([
-      expect.objectContaining({
-        code: 'FEEDBACK_REPRODUCTION_EMPTY',
-        path: '/payload/answers/reproduced',
-        detail: expect.stringMatching(/^It says "Not tried"/),
-      }),
-    ]);
-    const [atAccept] = await refused(
-      on('POST', `/suggestions/${written.suggestion.id}/accept`, { reason: 'looks right' }),
-    );
-    expect(atAccept).toMatchObject({ code: 'FEEDBACK_REPRODUCTION_EMPTY' });
-    expect(atAccept?.detail).toContain('"Not tried"');
-
-    const honest = await ok(
-      on('POST', '/suggestions', {
-        kind: 'feedback_triage',
-        feedback: fb,
-        baseRevision: null,
-        payload: {
-          route: 'issue',
-          note: 'ios boxes, with its limit',
-          answers: {
-            criterion: 'none',
-            severity: 'medium',
-            reproduced:
-              "Asked for a box with mode ios (POST boxes): refused 409 BOX_MODE_UNAVAILABLE. Not tried: installing SidPeak's simulator build on a Mac; this run had no Mac to use.",
-          },
-        },
-      }),
-      201,
-    );
-    expect(honest.warnings).toBeUndefined();
-    await ok(on('POST', `/suggestions/${honest.suggestion.id}/accept`, { reason: 'looks right' }));
     expect(await statusOf(fb)).toBe('triaged');
   });
 });

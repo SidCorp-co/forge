@@ -159,7 +159,7 @@ describe('a requirement a live decision holds', () => {
       status: 'in_delivery',
       revisions: [
         {
-          ...input([]).revisions[0]!,
+          ...(input([]).revisions[0] as ReturnType<typeof input>['revisions'][number]),
           revision: 1,
           createdAt: at('2026-12-27T19:45:51Z'),
           proposedAt: at('2026-12-27T19:46:00Z'),
@@ -183,7 +183,9 @@ describe('a requirement a live decision holds', () => {
 
   it('reads the decision first, as the reversedWhen REQ-158 carried, with no overdue wording', () => {
     const s = req158({ until: null, condition });
-    expect(s.waitingOn.act).toMatch(/^held by a decision while 2027-01-06: if no requirement verdict/);
+    expect(s.waitingOn.act).toMatch(
+      /^held by a decision while 2027-01-06: if no requirement verdict/,
+    );
     expect(s.waitingOn.act).toMatch(/…; then break down$/);
     expect(s.waitingOn.act).not.toMatch(overdueWords);
     expect(s.waitingOn.rule).not.toMatch(overdueWords);

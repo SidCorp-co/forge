@@ -68,7 +68,8 @@ describe('a reproduction answer is judged by whether it names an attempt, not by
     expect(reproductionRefusal({ reproduced: FB1807 })).toBeNull();
     expect(
       reproductionRefusal({
-        reproduced: 'Called POST /feedback/FB-1/triage: 409 as reported. The web form was not tried.',
+        reproduced:
+          'Called POST /feedback/FB-1/triage: 409 as reported. The web form was not tried.',
       }),
     ).toBeNull();
     expect(
@@ -93,8 +94,8 @@ describe('a reproduction answer is judged by whether it names an attempt, not by
       expect(refused, bare).toMatchObject({ code: 'FEEDBACK_REPRODUCTION_EMPTY' });
       expect(refused?.detail, bare).toMatch(/^It says "not tried"/i);
     }
-    expect(reproductionRefusal({ reproduced: 'I did not try it on staging yet' })?.detail).toContain(
-      '"did not try"',
-    );
+    expect(
+      reproductionRefusal({ reproduced: 'I did not try it on staging yet' })?.detail,
+    ).toContain('"did not try"');
   });
 });

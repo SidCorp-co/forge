@@ -77,7 +77,8 @@ export const REPRODUCTION_MIN_WORDS = 3;
 const NOT_TRIED = /\b(?:did ?n[o']t|not|never|no(?:body)?)\s+(?:try|tried|attempt(?:ed)?)\b/i;
 
 /** A quoted span: a message the answer saw (`"Payment not attempted"`), never the answer's own words. */
-const QUOTED = /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|`[^`\n]*`|(?<![\p{L}\p{N}])'[^'\n]+'(?![\p{L}\p{N}])/gu;
+const QUOTED =
+  /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|`[^`\n]*`|(?<![\p{L}\p{N}])'[^'\n]+'(?![\p{L}\p{N}])/gu;
 
 /** Where one clause of an answer ends: a sentence's end, a comma or semicolon, a new line, a "but". */
 const CLAUSE_END = /[.!?;,](?=\s|$)|\n|\s(?:but|while|though|although)\s/giu;
@@ -89,7 +90,15 @@ const CLAUSE_END = /[.!?;,](?=\s|$)|\n|\s(?:but|while|though|although)\s/giu;
  */
 function attemptOf(text: string): { words: number; notTried: string[] } {
   // each quoted word stays a word, so a quote counts as what was seen, but none of it reads as a clause
-  const own = text.replace(QUOTED, (q) => ` ${q.split(/\s+/u).filter(Boolean).map(() => 'q').join(' ')} `);
+  const own = text.replace(
+    QUOTED,
+    (q) =>
+      ` ${q
+        .split(/\s+/u)
+        .filter(Boolean)
+        .map(() => 'q')
+        .join(' ')} `,
+  );
   let words = 0;
   const notTried: string[] = [];
   for (const clause of own.split(CLAUSE_END)) {
