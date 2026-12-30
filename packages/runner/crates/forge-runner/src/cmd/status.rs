@@ -50,6 +50,9 @@ pub async fn run(ctx: Ctx, _args: Args) -> anyhow::Result<()> {
     }
     match Ledger::default_path() {
         Ok(path) => {
+            for line in running_runs(&path, &cfg, now).await {
+                println!("{line}");
+            }
             for line in unanswered_runs(&path, &cfg) {
                 println!("{line}");
             }
@@ -225,6 +228,115 @@ fn project_label(cfg: &Config, project_id: &str) -> String {
         .find(|(_, b)| b.project_id.as_deref() == Some(project_id))
         .map(|(slug, _)| slug.clone())
         .unwrap_or_else(|| project_id.to_string())
+}
+
+pub(crate) struct Running {
+    pub run: runner_core::ledger::Run,
+    pub keys: Vec<String>,
+    pub unpushed: Option<u64>,
+    pub changed: Option<usize>,
+    pub acts: Vec<(&'static str, Option<i64>)>,
+}
+
+async fn running_runs(path: &std::path::Path, cfg: &Config, now: i64) -> Vec<String> {
+    if !path.exists() {
+        return Vec::new();
+    }
+    let read = Ledger::open_read_only(path).and_then(|led| {
+        led.open_runs()?
+            .into_iter()
+            .map(|run| {
+                let keys = led
+                    .issues(&run.run_id)?
+                    .into_iter()
+                    .map(|m| m.issue_key)
+                    .collect();
+                Ok((run, keys))
+            })
+            .collect::<runner_platform::error::Result<Vec<_>>>()
+    });
+    let runs = match read {
+        Ok(runs) => runs,
+        Err(e) => {
+            return vec![format!(
+                "running    UNREADABLE — {}: {e}. Which runs are open cannot be said",
+                path.display()
+            )]
+        }
+    };
+    let mut rows = Vec::with_capacity(runs.len());
+    for (run, keys) in runs {
+        let tree = run.worktree_path.clone();
+        let signs = runner_daemon::run_progress::worktree(&tree, now).await;
+        let ago_at = |ms: Option<u64>| ms.and_then(|m| i64::try_from(m).ok()).map(|m| now - m);
+        let transcript = run.agent_transcript.as_deref().and_then(|t| {
+            std::fs::metadata(t)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .and_then(|d| i64::try_from(d.as_millis()).ok())
+        });
+        let acts = vec![
+            (
+                "commit",
+                ago_at(signs.as_ref().and_then(|w| w.commit_ago_ms)),
+            ),
+            (
+                "file write",
+                ago_at(signs.as_ref().and_then(|w| w.changed_ago_ms)),
+            ),
+            ("transcript write", transcript),
+            ("turn end", run.turn_ended_at_ms),
+            ("declared", Some(run.created_at.saturating_mul(1000))),
+        ];
+        rows.push(Running {
+            unpushed: runner_daemon::run_progress::unpushed(&tree).await,
+            changed: runner_daemon::run_progress::changed(&tree).await,
+            run,
+            keys,
+            acts,
+        });
+    }
+    running_lines(&rows, cfg, now)
+}
+
+pub(crate) fn running_lines(rows: &[Running], cfg: &Config, now: i64) -> Vec<String> {
+    if rows.is_empty() {
+        return vec!["running    no open run on this box".to_string()];
+    }
+    let mut out = vec![format!("running    {} open run(s)", rows.len())];
+    for r in rows {
+        let project = r
+            .run
+            .project_id
+            .as_deref()
+            .map(|p| project_label(cfg, p))
+            .unwrap_or_else(|| "no project".to_string());
+        let keys = if r.keys.is_empty() {
+            "no issue".to_string()
+        } else {
+            r.keys.join(", ")
+        };
+        let progress = match (r.unpushed, r.changed) {
+            (Some(c), Some(f)) => format!("{c} commit(s) on no remote, {f} file(s) changed"),
+            (Some(c), None) => format!("{c} commit(s) on no remote"),
+            _ => "its checkout cannot be read".to_string(),
+        };
+        let last = r
+            .acts
+            .iter()
+            .filter_map(|(what, at)| at.map(|at| (at, *what)))
+            .max_by_key(|(at, _)| *at);
+        let last = match last {
+            Some((at, what)) => format!("last activity {} ago ({what})", span(now - at)),
+            None => "no activity read".to_string(),
+        };
+        out.push(format!(
+            "  {}  {project}  {keys}  {progress}; {last}",
+            short_id(&r.run.run_id)
+        ));
+    }
+    out
 }
 
 /// The runs no master on this box answers for, read without writing the
@@ -645,6 +757,64 @@ mod orientation_tests {
         assert!(said.contains("run-r1.scope") && said.contains("apart from"));
         let w: Vec<&[u8]> = vec![b"/x/claude", b"daemon", b"run"];
         assert!(super::is_claude_daemon(&w));
+    }
+
+    #[tokio::test]
+    async fn status_shows_each_open_run_with_its_progress_and_last_activity_age() {
+        let dir = std::env::temp_dir().join(format!(
+            "forge-status-running-{}-{}",
+            std::process::id(),
+            runner_core::agent_activity::now_ms()
+        ));
+        let tree = dir.join("iss-72");
+        std::fs::create_dir_all(&tree).unwrap();
+        let git = |args: &[&str]| {
+            assert!(std::process::Command::new("git")
+                .arg("-C")
+                .arg(&tree)
+                .args(args)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", "t@t")
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", "t@t")
+                .status()
+                .unwrap()
+                .success());
+        };
+        git(&["init", "-q"]);
+        std::fs::write(tree.join("a.rs"), "a").unwrap();
+        git(&["add", "a.rs"]);
+        git(&["commit", "-q", "-m", "a"]);
+        std::fs::write(tree.join("b.rs"), "b").unwrap();
+        let path = dir.join("ledger.sqlite");
+        let cfg = Config::default();
+        let now = runner_core::agent_activity::now_ms();
+        let mut led = Ledger::open(&path).unwrap();
+        assert_eq!(
+            running_runs(&path, &cfg, now).await,
+            ["running    no open run on this box"]
+        );
+        led.create_run_group(runner_core::ledger::NewRun {
+            run_id: "0b8e7a52-3c4d-4e6f-8a1b-2c3d4e5f6a7b".into(),
+            project_id: "proj-1".into(),
+            master_session_id: "m".into(),
+            worktree_path: tree.clone(),
+            boot_id: "b".into(),
+            issue_keys: vec!["ISS-72".into()],
+            role: None,
+            requirements: Vec::new(),
+            name: None,
+            worktree_origin: runner_core::ledger::TreeOrigin::Created,
+            worktree_base: None,
+            tree_project: None,
+        })
+        .unwrap();
+        let now = runner_core::agent_activity::now_ms() + 1000;
+        let lines = running_runs(&path, &cfg, now + 5 * 60_000).await;
+        assert_eq!(lines[0], "running    1 open run(s)");
+        assert!(lines[1].starts_with("  0b8e7a52  proj-1  ISS-72  1 commit(s) on no remote, 1 file(s) changed; last activity 5m ago ("), "{}", lines[1]);
+        drop(led);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// The count a start's re-arm leaves in the ledger is what `status` says,

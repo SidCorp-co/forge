@@ -426,6 +426,17 @@ impl Ledger {
         rows.collect::<rusqlite::Result<Vec<_>>>().map_err(sql_err)
     }
 
+    pub fn open_runs(&self) -> Result<Vec<Run>> {
+        let mut stmt = self
+            .conn
+            .prepare(&format!(
+                "{SELECT_RUN} WHERE ended_by IS NULL AND session_terminal_at IS NULL ORDER BY created_at"
+            ))
+            .map_err(sql_err)?;
+        let rows = stmt.query_map([], map_run).map_err(sql_err)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().map_err(sql_err)
+    }
+
     /// The runs a master pane started now for `project_id` inherits: declared on
     /// this boot, not ended, and still holding the checkout they were given,
     /// whichever master session declared them (ISS-1312).
