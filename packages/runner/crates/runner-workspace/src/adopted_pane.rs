@@ -1,22 +1,11 @@
-//! Looking at a tmux pane this box did not start, and never doing anything else to it (ISS-2384).
-//!
-//! An adopted session is an operator's own Claude Code session on a tmux socket of theirs. The box
-//! watches it and is its owner in nothing: every call here goes through [`Tmux`], whose only verbs
-//! are the two that read ([`READ_VERBS`]), and the real seam refuses any other verb before tmux is
-//! run. So no path that holds an adoption can create, restart, re-place, end or type into its pane:
-//! there is no write it could reach the pane with.
-//!
-//! [`terminal`](crate::terminal) is the box's OWN tmux server (`-S <config>/tmux.sock`), where it
-//! places and ends panes; nothing here goes through it, and nothing there names another socket.
+//! Reads a tmux pane this box did not start; [`SystemTmux`] runs only [`READ_VERBS`].
 
 use std::time::Duration;
 
 use runner_core::ledger::AdoptRefusal;
 
-/// The tmux verbs an adopted pane is ever asked: what it shows, and what tmux knows of it.
 pub const READ_VERBS: [&str; 2] = ["display-message", "capture-pane"];
 
-/// What tmux answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
     pub ok: bool,
@@ -24,21 +13,16 @@ pub struct Answer {
     pub stderr: String,
 }
 
-/// The one door to the adopted pane's tmux server.
 #[expect(
     async_fn_in_trait,
     reason = "a test seam implemented only inside this workspace; no caller needs its future to be Send"
 )]
 pub trait Tmux {
-    /// Ask the server on `socket` (a `-L` name, or a path for `-S`) one read: `args[0]` is one of
-    /// [`READ_VERBS`]. `Err` where tmux could not be run at all.
     async fn ask(&self, socket: &str, args: &[&str]) -> Result<Answer, String>;
 }
 
-/// The box's tmux binary.
 pub struct SystemTmux;
 
-/// The socket flag for what the operator named: a path is `-S`, a bare name `-L`.
 pub fn socket_flag(socket: &str) -> &'static str {
     if socket.contains('/') {
         "-S"
@@ -72,7 +56,6 @@ impl Tmux for SystemTmux {
     }
 }
 
-/// The pane a target names, as tmux answers for it at adoption.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaneSeen {
     pub pane_id: String,
@@ -85,7 +68,6 @@ pub struct PaneSeen {
 const RESOLVE_FORMAT: &str =
     "#{pane_id}\t#{session_name}\t#{pane_pid}\t#{pane_current_path}\t#{socket_path}";
 
-/// tmux's words for a server that is not there.
 fn no_server(said: &str) -> bool {
     let s = said.to_lowercase();
     s.contains("no server running")
@@ -94,14 +76,11 @@ fn no_server(said: &str) -> bool {
         || s.contains("connection refused")
 }
 
-/// tmux's words for a session, window or pane it does not hold.
 fn no_target(said: &str) -> bool {
     let s = said.to_lowercase();
     s.contains("can't find") || s.contains("not found")
 }
 
-/// Which pane `target` names on `socket`, refused by name where the socket or the session is not
-/// there.
 pub async fn resolve(
     tmux: &impl Tmux,
     socket: &str,
@@ -154,21 +133,16 @@ pub async fn resolve(
     })
 }
 
-/// What one look at an adopted pane found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PaneRead {
-    /// The pane is drawn: what it shows now, and how long its window has written nothing.
     Seen {
         screen: String,
         idle: Option<Duration>,
     },
-    /// The server, the pane, or the process in it is no longer there. Never respawned.
     Gone(String),
-    /// tmux answered something that is neither: the pane's state is not known this look.
     Unread(String),
 }
 
-/// Look at pane `pane_id` on `socket`: is it there, and what does it show.
 pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) -> PaneRead {
     let facts = match tmux
         .ask(
@@ -200,8 +174,7 @@ pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) 
     let line = facts.stdout.lines().next().unwrap_or_default().to_string();
     let mut f = line.split('\t');
     let (id, dead, activity) = (f.next(), f.next(), f.next());
-    // tmux answers a pane id that is gone with the current pane instead of an error on some
-    // versions, so the id it answered for is checked against the one asked
+    // some tmux versions answer a gone pane id with the current pane, not an error
     if id.map(str::trim) != Some(pane_id) {
         return PaneRead::Gone(format!(
             "tmux on `{socket}` holds no pane {pane_id} any more"

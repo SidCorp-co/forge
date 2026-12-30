@@ -1,15 +1,5 @@
-//! Watching a Claude Code session this box did not start (ISS-2384).
-//!
-//! An operator's ops session lives in its own tmux socket and stays interactive, so a person can
-//! attach when it is stuck. `forge-runner session adopt` records a watch over its pane; from then
-//! on its health reaches core as a master pane's does, from the same two sources: what the pane
-//! draws (a dialog, the prompt, a running turn) and what its own Claude Code hooks report. Its
-//! hooks hold no capability, so they name the tmux pane they run in, and only a pane an adoption
-//! watches is heard ([`record_event`]).
-//!
-//! Watch only. Every look goes through [`adopted_pane::Tmux`], which reads and does nothing else;
-//! the pane is never created, restarted, re-placed, ended or typed into, and a pane that exits
-//! reads `gone` and stays gone. `session release` ends the watch and leaves the pane as it is.
+//! Watches a Claude Code session this box did not start. Watch only: its pane is never created,
+//! restarted, ended or typed into, and a pane that exits reads gone and stays gone.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -27,23 +17,18 @@ use runner_workspace::terminal::{CHAT_PREFIX, JOB_PREFIX, MASTER_PREFIX};
 use crate::control::{AdoptedPane, HookNames};
 use crate::master::{dialog_of, PaneSaid};
 
-/// How often each adopted pane is looked at.
 pub const EVERY: Duration = Duration::from_secs(15);
 
-/// How long an unchanged report is held before it is sent again, so core's last activity stays
-/// current while nothing else moves.
+/// Resent while unchanged, so core's last activity stays current while nothing else moves.
 pub const RESEND_EVERY_MS: i64 = 60_000;
 
-/// The longest text a dialog is told in: core's `MASTER_DIALOG_TEXT_MAX`.
+/// core's `MASTER_DIALOG_TEXT_MAX`.
 const DIALOG_CHARS: usize = 400;
 
-/// The key an adopted session's hook events are kept under in [`Activities`], apart from every
-/// Forge session id.
 pub fn activity_key(name: &str) -> String {
     format!("adopted:{name}")
 }
 
-/// What `session adopt` was asked.
 #[derive(Debug, Clone)]
 pub struct AdoptRequest<'a> {
     pub socket: &'a str,
@@ -81,16 +66,12 @@ fn invalid(req: &AdoptRequest<'_>) -> Option<String> {
     None
 }
 
-/// Whether a tmux session name is one this box places itself.
 fn placed_by_this_box(session: &str) -> bool {
     [MASTER_PREFIX, JOB_PREFIX, CHAT_PREFIX]
         .iter()
         .any(|p| session == *p || session.starts_with(&format!("{p}-")))
 }
 
-/// Record a watch over the pane `req` names, or refuse by name with nothing recorded: a field that
-/// is not one, a socket or a session that is not there, a pane this box places itself, a pane or a
-/// name another adoption holds.
 pub async fn adopt(
     led: &mut Ledger,
     tmux: &impl Tmux,
@@ -121,9 +102,6 @@ pub async fn adopt(
     })
 }
 
-/// Keep an adopted session's hook event, or refuse it by name: a pane no adoption watches, an
-/// event whose process is not inside the adopted pane (where both can be read), an event name this
-/// box does not know. Answers the adoption's name and what the session now does.
 pub fn record_event(
     led: &Ledger,
     activity: &Activities,
@@ -164,19 +142,14 @@ pub fn record_event(
     Ok(Ok((row.name, after.doing())))
 }
 
-/// What an adopted session is doing, as core is told it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Health {
-    /// A turn runs.
     Alive,
-    /// Its prompt waits on its operator.
     WaitingPrompt,
-    /// A dialog only a person answers stands on it.
     Stuck {
         dialog: String,
         source: &'static str,
     },
-    /// Its pane, or the server it was on, is no longer there.
     Gone(String),
 }
 
@@ -191,9 +164,6 @@ impl Health {
     }
 }
 
-/// The dialog drawn on `screen` (a `capture-pane -p -e`), named, or `None` where none stands: a
-/// tool permission prompt, the account's usage-limit list, an account switch, or any other choice
-/// list, which only a person answers in a pane nobody here types into.
 pub fn dialog_on_screen(screen: &str) -> Option<String> {
     let said = match composer::standing(screen) {
         Standing::Nothing => return None,
@@ -226,10 +196,8 @@ pub fn dialog_on_screen(screen: &str) -> Option<String> {
     Some(composer::excerpt(&said, DIALOG_CHARS))
 }
 
-/// What the pane read and the hooks say together. A dialog is read off the screen, and the hooks
-/// say one only where the screen could not be read ([`dialog_of`]), so a dialog that closed clears
-/// on the next look. A pane drawing its turn's spinner is alive; a prompt at rest is waiting on
-/// its operator; a screen that shows neither is read from the hooks.
+/// The hooks name a dialog only where the screen could not be read, so a closed one clears on the
+/// next look.
 pub fn health(read: &PaneRead, hooks: Option<&Activity>) -> Health {
     let screen = match read {
         PaneRead::Gone(why) => return Health::Gone(why.clone()),
@@ -257,7 +225,6 @@ pub fn health(read: &PaneRead, hooks: Option<&Activity>) -> Health {
     }
 }
 
-/// One adoption as core is told it.
 pub fn report_of(
     a: &Adopted,
     read: Option<(&PaneRead, &Health)>,
@@ -300,7 +267,6 @@ pub fn report_of(
     }
 }
 
-/// Where the reports go: core, or a test's own record.
 #[expect(
     async_fn_in_trait,
     reason = "a test seam implemented only inside this workspace; no caller needs its future to be Send"
@@ -317,7 +283,6 @@ impl Core for CoreClient {
     }
 }
 
-/// What one look found of one adoption.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
     pub name: String,
@@ -325,14 +290,12 @@ pub struct Seen {
     pub health: Option<Health>,
 }
 
-/// The watch, holding what it last told core so an unchanged report waits [`RESEND_EVERY_MS`].
 #[derive(Default)]
 pub struct Watch {
     sent: Option<(String, i64)>,
     unheard: Option<String>,
 }
 
-/// What of a report moves a send: every field but the ages.
 fn fingerprint(reports: &[AdoptedReport]) -> String {
     reports
         .iter()
@@ -350,8 +313,6 @@ fn fingerprint(reports: &[AdoptedReport]) -> String {
 }
 
 impl Watch {
-    /// Look at every adopted pane once, tell core where anything moved (or the resend is due), and
-    /// drop each released row core has now heard of.
     pub async fn pass(
         &mut self,
         led: &mut Ledger,
@@ -428,7 +389,6 @@ impl Watch {
     }
 }
 
-/// Watch every adopted session until `cancel` says stop.
 pub async fn run(
     client: CoreClient,
     activity: std::sync::Arc<Activities>,

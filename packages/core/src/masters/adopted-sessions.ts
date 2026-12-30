@@ -1,7 +1,3 @@
-// The sessions a box watches and did not start (ISS-2384): an operator's ops session in a tmux socket
-// of its own, kept as the box last reported it and served with the command that opens it. The box is
-// the only writer of its own rows; a released row stays, reading `released`, and is no longer listed.
-
 import type {
   AdoptedSession,
   AdoptedSessionReport,
@@ -14,11 +10,6 @@ import { adoptedSessions, devices } from '../db/schema.js';
 
 const iso = (d: Date | null) => (d === null ? null : d.toISOString());
 
-/**
- * Record what a box reports of the sessions it watches. A session told `released` is let go: its row
- * reads `released` and drops off the list; any other state is kept as reported, its dialog dated from
- * the first report that named it, and a pane first read gone dated then.
- */
 export async function recordAdoptedSessions(args: {
   deviceId: string;
   sessions: AdoptedSessionReport[];
@@ -91,7 +82,6 @@ export async function recordAdoptedSessions(args: {
   return { recorded: args.sessions.length, released };
 }
 
-/** The sessions the given boxes watch, released ones left out, by box then name. */
 export async function listAdoptedSessions(where: {
   deviceId?: string;
   ownerId?: string;

@@ -69,7 +69,7 @@ enum Command {
     Runners(cmd::runners::Args),
     /// Look at, talk to, stand down and end this box's resident masters.
     Master(cmd::master::Args),
-    /// Watch a Claude Code session this box did not start (adopt, release, list).
+    #[command(about = "Watch a Claude Code session this box did not start (adopt, release, list)")]
     Session(cmd::session::Args),
     /// Open a channel's room agent live.
     Chat(cmd::chat::Args),

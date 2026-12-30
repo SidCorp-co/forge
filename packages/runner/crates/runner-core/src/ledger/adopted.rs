@@ -1,35 +1,23 @@
-//! Sessions this box watches and never started (ISS-2384): an operator's long-lived Claude Code
-//! session in a tmux socket of its own, adopted by name so its health reaches core.
-//!
-//! A row is a watch, never an ownership. Nothing that reads this table may create, restart,
-//! re-place, end or type into the pane it names: the row says where to LOOK, and the pane stays its
-//! operator's. A released row stays until core has been told the release, so a session that is
-//! let go reads `released` on Forge rather than vanishing as if it had died.
+//! Sessions this box watches and never started (ISS-2384): a row says where to look, never an
+//! ownership; a released row stays until core is told, so it reads `released` rather than dead.
 
 use super::*;
 
-/// What `session adopt` records, read off the pane at the moment it was adopted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewAdoption {
-    /// The display name the session is known by on Forge, and the key `session release` takes.
     pub name: String,
-    /// The socket as the operator named it: a `tmux -L` name, or a path (`tmux -S`).
     pub socket: String,
-    /// The target as the operator named it: `session[:window.pane]`.
     pub target: String,
-    /// What tmux answered as the server's socket path, which is what a hook's `$TMUX` carries.
+    /// what a hook's `$TMUX` carries
     pub socket_path: String,
-    /// tmux's own pane id (`%N`), stable for the pane's life whatever its window is renamed to.
+    /// `%N`, stable for the pane's life whatever its window is renamed to
     pub pane_id: String,
-    /// The pane's first process, the one a hook's process descends from.
     pub pane_pid: Option<u32>,
-    /// The tmux session the pane belongs to, which the attach command opens.
     pub session: String,
     pub folder: String,
     pub role: String,
 }
 
-/// One adoption as the ledger holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Adopted {
     pub name: String,
@@ -42,13 +30,10 @@ pub struct Adopted {
     pub folder: String,
     pub role: String,
     pub adopted_at: i64,
-    /// When `session release` let it go; the row stays until core is told.
     pub released_at: Option<i64>,
 }
 
 impl Adopted {
-    /// The command a person types to open the session: the socket the operator named, the
-    /// session the pane is in. `-L` for a socket name, `-S` for a path.
     pub fn attach_command(&self) -> String {
         let flag = if self.socket.contains('/') {
             "-S"
@@ -63,8 +48,6 @@ impl Adopted {
     }
 }
 
-/// Quote a word for a shell only where it needs it, so the common `tmux -L roto attach -t roto-crm`
-/// reads as typed.
 fn quoted(word: &str) -> String {
     let plain = !word.is_empty()
         && word
@@ -77,33 +60,40 @@ fn quoted(word: &str) -> String {
     }
 }
 
-/// Why an adoption, a release or a hook event from an adopted session was refused, by name.
-/// Nothing is recorded on any of these.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdoptRefusal {
-    /// A field the command takes is empty or malformed.
     Invalid(String),
-    /// No tmux server answers on that socket.
-    SocketNotFound { socket: String, said: String },
-    /// The server answers and holds no such session or pane.
+    SocketNotFound {
+        socket: String,
+        said: String,
+    },
     SessionNotFound {
         socket: String,
         target: String,
         said: String,
     },
-    /// The pane is one this box places (a master's, a job's or a room agent's): it is watched as
-    /// that already, and an adoption beside it would be a second owner.
-    PaneIsMaster { session: String },
-    /// Another adoption already watches this pane.
-    PaneAlreadyAdopted { pane: String, by: String },
-    /// The display name is held by another adoption.
-    NameTaken { name: String },
-    /// `session release` named no adopted session.
-    NotAdopted { name: String },
-    /// A hook event came from a tmux pane no adoption names.
-    EventNotAdopted { socket: String, pane: String },
-    /// A hook event names an adopted pane but its process does not run inside that pane.
-    EventNotFromPane { name: String, pane: String },
+    /// a pane this box places is watched as that already; an adoption would be a second owner
+    PaneIsMaster {
+        session: String,
+    },
+    PaneAlreadyAdopted {
+        pane: String,
+        by: String,
+    },
+    NameTaken {
+        name: String,
+    },
+    NotAdopted {
+        name: String,
+    },
+    EventNotAdopted {
+        socket: String,
+        pane: String,
+    },
+    EventNotFromPane {
+        name: String,
+        pane: String,
+    },
 }
 
 impl AdoptRefusal {
@@ -198,8 +188,6 @@ fn map_adopted(row: &rusqlite::Row<'_>) -> rusqlite::Result<Adopted> {
 }
 
 impl Ledger {
-    /// Record a watch over a pane, refusing a name or a pane another adoption holds. A released
-    /// row of the same name is replaced: re-adopting is a new watch.
     pub fn adopt(
         &mut self,
         new: &NewAdoption,
@@ -278,8 +266,6 @@ impl Ledger {
         }))
     }
 
-    /// End the watch named `name`. The pane is not touched; the row stays, marked released, until
-    /// core has been told ([`Ledger::forget_released`]).
     pub fn release_adopted(
         &self,
         name: &str,
@@ -308,7 +294,6 @@ impl Ledger {
         Ok(Ok(row))
     }
 
-    /// Every adoption the ledger holds, released ones core has not been told of included.
     pub fn adopted_sessions(&self) -> Result<Vec<Adopted>> {
         let mut stmt = self
             .conn
@@ -322,7 +307,6 @@ impl Ledger {
         Ok(rows)
     }
 
-    /// The live adoption watching tmux pane `pane_id` on the server at `socket_path`.
     pub fn adopted_on_pane(&self, socket_path: &str, pane_id: &str) -> Result<Option<Adopted>> {
         self.conn
             .query_row(
@@ -336,8 +320,7 @@ impl Ledger {
             .map_err(sql_err)
     }
 
-    /// Drop a released row once core holds its release; a re-adoption since (a new row under the
-    /// same name, released_at unset) is left alone.
+    /// a re-adoption since (same name, released_at unset) is left alone
     pub fn forget_released(&self, name: &str, released_at: i64) -> Result<bool> {
         let n = self
             .conn

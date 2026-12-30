@@ -16,7 +16,6 @@ pub enum Wake {
 }
 
 impl Wake {
-    /// The wake a `master.wake` frame's data is, or why it is refused.
     pub fn of_frame(data: &serde_json::Value) -> Result<Self, String> {
         let source = WakeSource::of_frame(data)?;
         let project_id = data
@@ -356,26 +355,16 @@ async fn settle_runs(
     .await;
 }
 
-/// What a look at a session's own screen (a master's roster entry, an adopted pane) said about a
-/// dialog on it.
+/// What a look at a session's own screen (a master's roster entry, an adopted pane) said.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum PaneSaid {
-    /// A dialog only a person answers stands on it, in these words.
     Dialog(String),
-    /// It was read, and no dialog stands.
     Clear,
-    /// It could not be read this look.
     Unread,
 }
 
-/// What a session is stopped on that only a person answers, from the pane's own drawing first and
-/// its hooks second, or `None`.
-///
-/// The hooks are a witness only where the pane could not be read. A `PermissionRequest` hook is
-/// the last word the hooks say about a prompt until the next turn boundary, so a prompt answered,
-/// denied by the relay or timed out leaves the hooks reading `awaiting_permission` long after the
-/// screen moved on; read over a screen that shows no dialog, that was the alarm of FB-1825, raised
-/// minutes after the dialog was gone. A pane read clear is clear (ISS-2384 criterion 4).
+/// The hooks witness a dialog only where the pane could not be read: after a `PermissionRequest`
+/// they read `awaiting_permission` until the next turn boundary, long after the screen moved on.
 pub(crate) fn dialog_of(
     on_pane: PaneSaid,
     reported: Option<&agent_activity::Activity>,
@@ -488,8 +477,6 @@ mod tests {
         assert!(said.is_some_and(|s| s.chars().count() <= 400));
     }
 
-    /// FB-1825, ISS-2384 criterion 4: a permission prompt the hooks last reported reads stuck only
-    /// while the session's screen could not be read; a screen read clear of any dialog is clear.
     #[test]
     fn a_prompt_the_hooks_last_reported_is_no_dialog_once_the_screen_reads_clear() {
         let a = agent_activity::Activities::new();

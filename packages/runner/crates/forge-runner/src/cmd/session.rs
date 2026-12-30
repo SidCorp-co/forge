@@ -1,10 +1,4 @@
-//! `session` — watch a Claude Code session this box did not start (ISS-2384).
-//!
-//! An operator's ops session runs interactive in a tmux socket of its own, so a person can attach
-//! when it is stuck. `adopt` records a watch over its pane: from then on this box tells Forge
-//! whether it is alive, waiting on its prompt, stuck on a dialog or gone, from its pane and its
-//! hooks, beside the command that opens it. The box never starts, restarts, ends or types into it.
-//! `release` ends the watch and leaves the session exactly as it is.
+//! Watch only: the box never starts, restarts, ends or types into an adopted session.
 
 use anyhow::bail;
 use clap::{Args as ClapArgs, Subcommand};
@@ -22,33 +16,37 @@ pub struct Args {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Watch an existing Claude Code session in a tmux pane, read-only: its health reaches Forge.
+    #[command(
+        about = "Watch an existing Claude Code session in a tmux pane, read-only: its health reaches Forge"
+    )]
     Adopt(AdoptArgs),
-    /// End the watch over an adopted session; the session itself is not touched.
+    #[command(about = "End the watch over an adopted session; the session itself is not touched")]
     Release(ReleaseArgs),
-    /// The sessions this box watches.
+    #[command(about = "The sessions this box watches")]
     List,
 }
 
 #[derive(ClapArgs)]
 pub struct AdoptArgs {
-    /// The tmux socket the session runs on: a `tmux -L` name, or a socket path.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "The tmux socket the session runs on: a `tmux -L` name, or a socket path"
+    )]
     pub socket: String,
-    /// The tmux session, or `session:window.pane`.
-    #[arg(long)]
+    #[arg(long, help = "The tmux session, or `session:window.pane`")]
     pub target: String,
-    /// The name the session is shown by on Forge, and the one `release` takes.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "The name the session is shown by on Forge, and the one `release` takes"
+    )]
     pub name: String,
-    /// What the session is for (e.g. ops, dispatcher).
-    #[arg(long)]
+    #[arg(long, help = "What the session is for (e.g. ops, dispatcher)")]
     pub role: String,
 }
 
 #[derive(ClapArgs)]
 pub struct ReleaseArgs {
-    /// The adopted session's name.
+    #[arg(help = "The adopted session's name")]
     pub name: String,
 }
 
@@ -57,8 +55,7 @@ fn ledger() -> anyhow::Result<Ledger> {
     Ok(Ledger::open(&path)?)
 }
 
-/// Whether `folder`'s settings carry this box's hooks, which is what lets the session's own events
-/// reach the daemon.
+/// The settings' hooks are what lets the session's own events reach the daemon.
 fn hooks_in(folder: &str) -> bool {
     std::fs::read_to_string(std::path::Path::new(folder).join(".claude/settings.local.json"))
         .is_ok_and(|s| s.contains(" hook --event "))

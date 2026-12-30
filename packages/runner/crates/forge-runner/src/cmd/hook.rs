@@ -1,8 +1,7 @@
 //! `hook` — what a pane's own Claude Code hooks call to say what it is doing.
 //!
-//! This is the reporting half of the channel `daemon::agent_activity` opens:
-//! the daemon learns a turn boundary from the agent rather than inferring one
-//! from a screen it can only write to.
+//! The reporting half of `daemon::agent_activity`: the daemon learns a turn boundary from the
+//! agent rather than inferring one from a screen it can only write to.
 //!
 //! One event is also ANSWERED here: `PermissionRequest` in a pane this box
 //! placed is denied with how to rephrase (`runner_core::dialog_answer`), since
@@ -29,11 +28,6 @@
 //!
 //! `UserPromptSubmit` also carries what the session's own account was answered on feedback it
 //! filed to Forge, which none of its sessions has been told (`answers`, REQ-47 BC-11).
-//!
-//! A session this box did not start holds no capability. Where an operator adopted it
-//! (`forge-runner session adopt`, ISS-2384), its events still reach the daemon: the hook names the
-//! tmux pane it runs in (`$TMUX`, `$TMUX_PANE`), and the daemon records them only for a pane an
-//! adoption watches, refusing any other by name.
 //!
 //! Everything here is subordinate to one rule: a hook must never be able to
 //! break the agent that runs it. So there is no failure path — no socket, no
@@ -250,9 +244,7 @@ pub async fn run(ctx: Ctx, args: Args) {
     let _ = control::request_agent_event(&sock, &token, &args.event, &names).await;
 }
 
-/// A session this box did not start holds no capability: it names the tmux pane it runs in, and
-/// the daemon records the event where an adoption watches that pane (ISS-2384). A refusal is said
-/// on stderr, which the session keeps out of its turn; the hook still exits 0.
+/// A refusal goes to stderr, which the session keeps out of its turn; the hook still exits 0.
 async fn report_adopted(sock: &std::path::Path, event: &str, names: &control::HookNames) {
     let tmux = std::env::var("TMUX").ok();
     let tmux_pane = std::env::var("TMUX_PANE").ok();

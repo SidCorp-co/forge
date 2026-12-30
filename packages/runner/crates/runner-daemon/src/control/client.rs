@@ -184,9 +184,6 @@ pub async fn request_agent_event(
     ask(path, agent_event_frame(token, event, names)).await
 }
 
-/// Tell a running daemon what an adopted session's hooks just reported (ISS-2384): a session the
-/// daemon did not start holds no capability, so it names the tmux pane it runs in instead, and the
-/// daemon records it only where an adoption watches that pane.
 #[cfg(unix)]
 pub async fn request_adopted_event(
     path: &std::path::Path,
@@ -207,8 +204,7 @@ pub async fn request_adopted_event(
     Err(no_socket())
 }
 
-/// The tmux pane a hook runs in, read off its own environment: `$TMUX` names the server's socket
-/// path first, `$TMUX_PANE` the pane.
+/// `$TMUX` names the tmux server's socket path first, `$TMUX_PANE` the pane the hook runs in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdoptedPane {
     pub socket_path: String,
@@ -216,7 +212,6 @@ pub struct AdoptedPane {
 }
 
 impl AdoptedPane {
-    /// The pane `tmux` and `tmux_pane` (the two variables' values) name, or `None` outside tmux.
     pub fn of_env(tmux: Option<&str>, tmux_pane: Option<&str>) -> Option<Self> {
         let socket_path = tmux?.split(',').next()?.trim();
         let pane_id = tmux_pane?.trim();
@@ -230,7 +225,6 @@ impl AdoptedPane {
     }
 }
 
-/// The frame an adopted session's hook puts on the socket for one event.
 pub fn adopted_event_frame(
     pane: &AdoptedPane,
     event: &str,
@@ -243,8 +237,7 @@ pub fn adopted_event_frame(
     })
 }
 
-/// The frame the pane's hook puts on the socket for one event, built where a
-/// test can decode it into `Request` without a socket.
+/// Built apart from the socket so a test can decode it into `Request`.
 pub fn agent_event_frame(token: &str, event: &str, names: &HookNames) -> serde_json::Value {
     serde_json::json!({
         "op": "agent_event", "token": token, "event": event,

@@ -174,8 +174,6 @@ deviceMasterRoutes.post(
   },
 );
 
-// the sessions the box watches and did not start (ISS-2384): it reports each one's health, and reads
-// back what core holds of its own
 deviceMasterRoutes.post(
   '/me/adopted-sessions',
   requireDevice(),

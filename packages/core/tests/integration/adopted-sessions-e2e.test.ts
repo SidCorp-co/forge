@@ -10,9 +10,7 @@ import {
 } from '../helpers/ecosystem-world.js';
 import { createTestDevice, createTestProject, createTestUser } from '../helpers/factories.js';
 
-// ISS-2384 criteria 5 and 6: core holds each session a box watches and did not start, serves it with
-// its box, folder, role, state, last activity and the exact attach command, reads a pane that exited
-// as gone, and drops a released one off the list reading released, not gone.
+// ISS-2384 criteria 5 and 6: a pane that exited reads gone; a released one drops off reading released.
 
 let as: (
   who: 'box' | 'owner' | 'stranger',

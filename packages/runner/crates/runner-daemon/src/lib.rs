@@ -621,7 +621,6 @@ fn spawn_panes_and_master(
     ));
     #[cfg(unix)]
     actors::control(client, activity, masters, &drain, cancel_rx.clone())?;
-    // the sessions this box watches and never started (ISS-2384)
     tokio::spawn(adopted::run(
         (**client).clone(),
         activity.clone(),

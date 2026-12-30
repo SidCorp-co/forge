@@ -11,9 +11,7 @@ use super::*;
 /// A real Claude Code permission dialog, captured from a tmux pane (`composer/tests.rs`).
 const DIALOG: &str =
     include_str!("../../../runner-workspace/assets/composer/permission-bash-2.1.292.txt");
-/// A composer at rest: its rules, its empty prompt and its footer.
 const AT_PROMPT: &str = "\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n\u{276f} \n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n  ? for shortcuts\n";
-/// A turn running over the composer.
 const WORKING: &str = "\u{273b} Pondering\u{2026} (12s \u{b7} esc to interrupt)\n\n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n\u{276f} \n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n";
 
 /// A ledger of the test's own, in memory, so nothing is left on disk.
@@ -21,7 +19,6 @@ fn ledger() -> Ledger {
     Ledger::open(std::path::Path::new(":memory:")).unwrap()
 }
 
-/// tmux as a test draws it: what the pane shows, whether it is there, and every call it was asked.
 struct Fake {
     calls: RefCell<Vec<Vec<String>>>,
     screen: RefCell<String>,
@@ -73,7 +70,6 @@ impl Tmux for Fake {
     }
 }
 
-/// Core as the test plants it: every report it took, and whether it refuses.
 #[derive(Default)]
 struct Told {
     reports: RefCell<Vec<Vec<AdoptedReport>>>,
@@ -111,7 +107,6 @@ const NOW_SECS: u64 = 1_700_000_030;
 
 // ---- a real tmux server ------------------------------------------------------------------------
 
-/// A tmux server of the test's own on a socket path, ended with the test.
 struct Server(PathBuf);
 
 impl Server {
@@ -197,7 +192,6 @@ impl Drop for Server {
     }
 }
 
-/// Wait until the pane has drawn what its command prints.
 fn drawn(server: &Server, name: &str, marker: &str) {
     for _ in 0..100 {
         if server.capture(name).contains(marker) {
@@ -448,7 +442,6 @@ async fn the_hooks_and_the_pane_reach_core_in_the_master_pane_s_shape() {
         "tmux -L roto attach -t roto-crm"
     );
 
-    // the prompt at rest and the hooks' Stop: waiting on its operator
     *tmux.screen.borrow_mut() = AT_PROMPT.into();
     record_event(
         &led,
