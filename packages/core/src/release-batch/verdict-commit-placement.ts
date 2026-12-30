@@ -1,8 +1,7 @@
 /**
  * Where a commit a verdict names stands against its issue's recorded landing (ISS-981): the verdict
- * door refuses one that is neither the landing, nor a later commit holding it, nor an earlier commit
- * the landing descends from, since the weighing counts such a verdict for nothing
- * (`landed-build-holds.ts`). Asked first of the landings Forge recorded (`recorded-holding.ts`, the
+ * door takes the landing and a later commit holding it, and refuses the rest, an earlier commit the
+ * landing descends from included (`issues/criteria/verdict-landing.ts:offLandingFault`, ISS-2276). Asked first of the landings Forge recorded (`recorded-holding.ts`, the
  * reading `laterHoldersOf` and `earlierCarriageOf` make), then of the project's ancestry reader
  * (`judged-build.ts:ancestryOf`, the source host or the box's bound checkout) the record doors share.
  * A write may ask the host; no read path calls this. A `holds` the reader answered is kept
