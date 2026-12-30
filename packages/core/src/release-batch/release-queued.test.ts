@@ -203,7 +203,9 @@ describe('a draft whose head a shipped release already holds', () => {
   });
 
   it('names the no-release record, never a record on that release, where the draft landed after its cut', () => {
-    const said = JSON.stringify(draftTurn([], true, { headHeldBy: '0.28.0', headHeldLate: true }).waitingOn);
+    const said = JSON.stringify(
+      draftTurn([], true, { headHeldBy: '0.28.0', headHeldLate: true }).waitingOn,
+    );
     expect(said).toContain('version: null');
     expect(said).not.toContain('record its shipped work');
   });

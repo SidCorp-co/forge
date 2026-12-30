@@ -5,6 +5,7 @@ import {
   isCriterionNumber,
 } from '../../messaging/criterion-named.js';
 import type { Actor } from '../activity.js';
+import { acceptedMissedOf } from '../close-accepted-missed.js';
 import { weighingOf } from '../criteria-weighing.js';
 import { criterionRoutesOf } from '../design-record.js';
 import { criteriaWeighingOf } from '../ports.js';
@@ -17,7 +18,6 @@ import {
   verdictsAcrossPut,
 } from './criterion-reword.js';
 import type { CriteriaWriter } from './late-add.js';
-import { acceptedMissedOf } from '../close-accepted-missed.js';
 import { movedOf } from './moved.js';
 import { keptProbesOf } from './probes.js';
 import { renumberWarnings } from './renumbered.js';
