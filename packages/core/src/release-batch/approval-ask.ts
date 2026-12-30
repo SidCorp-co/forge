@@ -129,6 +129,21 @@ const unaskable = (why: string): ReleaseHold => ({
   waitingFor: 'what the approval request rests on to be named',
 });
 
+// FB-1444: the hold names the act that clears it and its call, never only "correct that"
+const noWholeCommitHold = (projectId: string): ReleaseHold => ({
+  code: 'RELEASE_APPROVAL_UNASKABLE',
+  reason:
+    "Forge could not raise this work's approval request: no landing of it names a whole commit, " +
+    'and an approval names the commit it is given for. Nothing was cut. Where the work changed no ' +
+    `code, record that no release ships it: \`POST /api/projects/${projectId}/shipped-in-records\` ` +
+    'with `issueId`, `version: null` and `evidence` (what you read to say no file changed); a ' +
+    'closed issue then leaves every draft. Where it landed code, name its commit: clear the mark ' +
+    '(`DELETE /api/issues/:id/merge`) and mark again with `commit`, or on a closed issue ' +
+    '`POST /api/issues/:id/merge/correction`.',
+  owes: 'agent',
+  waitingFor: 'its landing commit, or its record of shipping in no release',
+});
+
 interface Evidence {
   environment?: string;
   commit: string;
@@ -173,15 +188,8 @@ async function evidenceToRaise(
       ? null
       : await servedOnEnvironment(projectId, environment, read.path.document);
   const commit = requestHead ?? (served?.ok ? served.value.toLowerCase() : landing);
-  if (commit === null || !WHOLE.test(commit)) {
-    return {
-      ok: false,
-      hold: unaskable(
-        'no landing of it names a whole commit, and an approval names the commit it is given for. ' +
-          `Name each landing's commit (on a closed issue, \`POST /api/issues/:id/merge/correction\`), or, for a closed issue that changed no code, \`POST /api/projects/${projectId}/shipped-in-records\` with \`version: null\`, which takes it off the draft`,
-      ),
-    };
-  }
+  if (commit === null || !WHOLE.test(commit))
+    return { ok: false, hold: noWholeCommitHold(projectId) };
   const at = atUtcMinute(now.toISOString());
   const where =
     served === null

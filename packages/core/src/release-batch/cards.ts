@@ -191,12 +191,13 @@ export const RELEASE_REST_CARDS = {
         do: 'send it again with `corrects` naming the version it names now, and a reason',
       },
       {
-        when: 'a closed issue whose mark names nothing changed no code, yet a draft holds it',
-        do: 'send `version: null` with evidence it changed no code: it leaves every draft, and no later one takes it back',
+        when: 'work whose landing names no commit changed no code: a draft holds it, or its approval is held RELEASE_APPROVAL_UNASKABLE',
+        do: 'send `{ issueId, version: null, evidence }`, the evidence saying what you read to know it changed no code: it leaves every draft, and no later one takes it back',
       },
     ],
     practice: [
       'A release that does not contain the commit is refused, and so is one the host cannot read.',
+      '`reason` is sent only together with `corrects`; on a first record it is refused.',
     ],
     example: {
       issueId: ISSUE,

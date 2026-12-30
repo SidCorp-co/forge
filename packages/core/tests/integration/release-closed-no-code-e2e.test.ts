@@ -1,4 +1,5 @@
 // ISS-2276 c54, c34, c10, c48 on Proxy ISS-33's shape: a review closed on a note alone waits for no release.
+// ISS-2279 c50: an issue at the gate on a text-only landing is held naming the record that clears it.
 // @direct-test-of packages/core/src/issues/waiting-for-release.ts
 // @direct-test-of packages/core/src/release-batch/shipped-in.ts
 // @direct-test-of packages/core/src/release-batch/approval-ask.ts
@@ -138,5 +139,31 @@ describe('a closed issue whose mark names nothing waits for no release once it s
     await db.execute(sql`UPDATE issues SET merged_commit_sha = ${'b'.repeat(40)} WHERE id = ${id}`);
 
     expect(await draftReleaseIssueIds(projectId)).toContain(id);
+  });
+});
+
+describe('a landed issue whose landing names no commit, on a project whose releases need approval', () => {
+  it('is held naming the no-release record and its call, which is accepted and clears the hold', async () => {
+    const id = await fx.insertIssue('awaiting_release', CHANGED, true, ['The note is written']);
+    await db.execute(
+      sql`UPDATE issues SET merged_at = now() - interval '3 hours' WHERE id = ${id}`,
+    );
+
+    await sweepAutomaticReleases();
+    const held = await fx.holdOf(id);
+    expect(held?.code).toBe('RELEASE_APPROVAL_UNASKABLE');
+    expect(held?.reason).toContain(`POST /api/projects/${projectId}/shipped-in-records`);
+    expect(held?.reason).toContain('`version: null`');
+    expect(held?.reason).not.toContain('Correct that, or cut the release');
+
+    await recordShippedIn({
+      projectId,
+      issueId: id,
+      version: null,
+      evidence: 'git diff --stat at its landing: no file changed, the deliverable is the note.',
+      userId: ownerId,
+    });
+
+    expect(await fx.holdOf(id)).toBeNull();
   });
 });
