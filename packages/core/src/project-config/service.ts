@@ -17,6 +17,7 @@ import {
   staleBase,
   withDocumentlessAct,
 } from './documents.js';
+import { owedWarnings } from './owed-slots.js';
 import {
   type PolicyDocument,
   policyDocumentSchema,
@@ -372,10 +373,6 @@ export async function writeTestingProfile(input: {
         });
       }
       const refs = credentialRefs(profile);
-      const present = await drizzleConfigStore.secretValues(
-        projectId,
-        refs.map((r) => r.ref),
-      );
       const variables = await keysHeld(
         projectId,
         refs.flatMap((r) => parseVariableRef(r.ref) ?? []),
@@ -398,18 +395,11 @@ export async function writeTestingProfile(input: {
             path,
             detail: `${ref} is under \`${VARIABLE_SECRET_SCOPE}\`, the store of the project's variables, reached only by a variable's own key: name it var://<KEY>.`,
           });
-          continue;
-        }
-        if (!present.has(ref)) {
-          refusals.push({
-            code: 'SECRET_NOT_FOUND',
-            path,
-            detail: `${ref} is not a secret of this project; PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> first.`,
-          });
         }
       }
       return refusals;
     },
+    warn: (profile) => owedWarnings(projectId, credentialRefs(profile)),
     cas: (document) =>
       drizzleConfigStore.casTestingProfile({
         projectId,

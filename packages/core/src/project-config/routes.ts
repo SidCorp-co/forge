@@ -17,6 +17,7 @@ import {
   readGatesWithChanges,
   writeGates,
 } from './gates.js';
+import { withOwed } from './owed-slots.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
 import { signInStandings } from './secret-write.js';
 import {
@@ -183,7 +184,7 @@ projectConfigRoutes.put(
 projectConfigRoutes.get('/:id/testing-profiles', paramOf(idParam), READ, noQuery, async (c) => {
   const { id } = c.req.valid('param');
   const profiles = await listTestingProfiles(id);
-  const standings = await signInStandings(id, profiles);
+  const standings = await withOwed(id, profiles, await signInStandings(id, profiles));
   return c.json({
     profiles: profiles.map((p) => ({
       profileId: p.profileId,
@@ -205,7 +206,8 @@ projectConfigRoutes.get(
     const held = await readTestingProfile(id, profileId);
     if (!held) return c.json(UNDECLARED);
     // whether each actor's stored secret signed in when it was written (ISS-937, `secret-write.ts`)
-    const standings = await signInStandings(id, [{ profileId, document: held.document }]);
+    const one = [{ profileId, document: held.document }];
+    const standings = await withOwed(id, one, await signInStandings(id, one));
     return c.json({
       ...serialise(held),
       valueDoor: profileValueDoor(profileId, held.document),

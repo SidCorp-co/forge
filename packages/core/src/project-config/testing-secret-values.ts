@@ -192,7 +192,7 @@ export async function decryptedValues(
     return refuse(
       422,
       'SECRET_VALUE_MISSING',
-      `testing profile \`${profileId}\` names ${missing.join(', ')}, and this project stores no value for it; PUT /api/projects/${projectId}/secrets/<scope>/<name> first.`,
+      `testing profile \`${profileId}\` names ${missing.join(', ')}, and this project stores no value for it yet: the slot is owed. The master asks for its first value with POST /api/projects/${projectId}/support/master-secret-links; a person writes it with PUT /api/projects/${projectId}/variables/secrets/<scope>/<name>. Nothing was read.`,
       { missing },
     );
   }

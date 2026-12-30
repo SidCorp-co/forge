@@ -457,7 +457,6 @@ function standingOf(
   ref: string,
   write: { at: Date; detail: Record<string, unknown> } | undefined,
 ): ActorStanding {
-  // a profile names only a stored secret, and a named one is never deleted, so a value is held
   const base = { credential: ref, checkedAt: write?.at.toISOString() ?? null, checks: [] };
   if (!write) {
     return {

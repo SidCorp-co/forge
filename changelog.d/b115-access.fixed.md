@@ -1,0 +1,1 @@
+**A testing actor can be declared before its secret exists.** Its slot reads owed, never held, until a first value is written, and the master's secret link asks for that value, so no placeholder is needed.

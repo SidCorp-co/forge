@@ -89,15 +89,18 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
       capabilityPorts().storeTracksOf(projectId),
     ]);
   const environments = document ? environmentsOf(document.document) : [];
+  const valued = new Set(stored.map((s) => s.ref));
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
-    Object.entries(p.document.actors).map(([actor, a]) => ({
-      profile: p.profileId,
-      actor,
-      role: a.role,
-      environments: environments
-        .filter((e) => e.declaration.testing === p.profileId)
-        .map((e) => e.name),
-    })),
+    Object.entries(p.document.actors)
+      .filter(([, a]) => valued.has(a.credential))
+      .map(([actor, a]) => ({
+        profile: p.profileId,
+        actor,
+        role: a.role,
+        environments: environments
+          .filter((e) => e.declaration.testing === p.profileId)
+          .map((e) => e.name),
+      })),
   );
   const named = new Set<string>(
     profiles.flatMap((p) => [

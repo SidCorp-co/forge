@@ -12,12 +12,16 @@ import type { ProjectDocument } from './schema.js';
 
 /** A warning in the refusal shape, with a code of its own: a warning never joins the refusal vocabulary. */
 export interface ConfigWarning {
-  code: typeof PRODUCTION_ENVIRONMENT_NOT_DECLARED | typeof CONNECTOR_NAME_UNKNOWN;
+  code:
+    | typeof PRODUCTION_ENVIRONMENT_NOT_DECLARED
+    | typeof CONNECTOR_NAME_UNKNOWN
+    | typeof TESTING_SECRET_OWED;
   path: string;
   detail: string;
 }
 
 export const PRODUCTION_ENVIRONMENT_NOT_DECLARED = 'PRODUCTION_ENVIRONMENT_NOT_DECLARED';
+export const TESTING_SECRET_OWED = 'TESTING_SECRET_OWED';
 
 /**
  * Whether the project holds a deploy binding (an active binding of role `deploy`, the role an

@@ -309,3 +309,54 @@ describe('a master pane with runs open under it', () => {
     expect(['no run open', after.status]).toEqual(['no run open', 200]);
   });
 });
+
+describe('a testing actor declared before its value', () => {
+  it('declares it owed, and the master’s link asks for its first value', async () => {
+    const profile = (document: Record<string, unknown>) =>
+      api(w.owner, 'PUT', `/api/projects/${hubId}/testing-profiles/stg`, {
+        baseRevision: null,
+        document: {
+          $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
+          version: 1,
+          id: 'stg',
+          services: {},
+          limits: [],
+          ...document,
+        },
+      });
+    const declared = await profile({
+      actors: { simEmployee: { role: 'project-member', credential: 'secret://test/sim-employee' } },
+    });
+    expect(declared.status, JSON.stringify(declared.body)).toBe(200);
+    const warned = (declared.body as { warnings?: { code: string }[] }).warnings ?? [];
+    expect(warned.map((x) => x.code)).toEqual(['TESTING_SECRET_OWED']);
+    const read = await api(w.owner, 'GET', `/api/projects/${hubId}/testing-profiles/stg`);
+    const standing = (read.body as { signIn: { actors: Record<string, { owed: boolean }> } }).signIn
+      .actors.simEmployee;
+    expect(standing?.owed).toBe(true);
+
+    const made = await ask({ profile: 'stg', actor: 'simEmployee', presign: false });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const body = made.body as { held: boolean; says: string };
+    expect(body.held).toBe(false);
+    expect(body.says).toContain('Give this link as the place to enter the value');
+
+    const held = await api(w.owner, 'POST', `/api/projects/${hubId}/capabilities/check`, {
+      want: 'a test account to sign in',
+    });
+    expect(held.status, JSON.stringify(held.body)).toBe(200);
+    const accounts = (held.body as { check: { held: { name: string }[] } }).check.held.map(
+      (h) => h.name,
+    );
+    expect(accounts).toContain('staging/admin');
+    expect(accounts).not.toContain('stg/simEmployee');
+    const stored = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${hubId}/variables/stored-where?q=${encodeURIComponent('sim employee')}`,
+    );
+    expect(stored.status, JSON.stringify(stored.body)).toBe(200);
+    const found = (stored.body as { found: { name: string }[] }).found.map((f) => f.name);
+    expect(found).not.toContain('stg/simEmployee');
+  });
+});

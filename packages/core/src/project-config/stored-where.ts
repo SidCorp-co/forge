@@ -86,7 +86,15 @@ export async function storedIn(projectId: string): Promise<StoredItem[]> {
   for (const s of secrets) {
     if (!named.has(`${s.scope}/${s.name}`)) items.push(secretItem(s.scope, s.name));
   }
-  for (const p of profiles) items.push(...profileItems(p.profileId, p.document));
+  // a testing slot declared before its value is owed, not stored (ISS-2095 c62)
+  const valued = new Set(secrets.map((s) => s.ref));
+  for (const p of profiles) {
+    items.push(
+      ...profileItems(p.profileId, p.document).filter(
+        (i) => i.ref.scheme !== 'secret' || valued.has(`secret://${i.ref.path}`),
+      ),
+    );
+  }
   return items;
 }
 

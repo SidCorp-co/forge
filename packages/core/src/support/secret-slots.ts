@@ -140,7 +140,7 @@ async function testingSlot(
     return no(
       'SUPPORT_SECRET_SLOT_UNKNOWN',
       input.actor !== undefined ? '/actor' : '/service',
-      `testing profile ${profileId} declares no ${asked}; it declares ${names.join(', ') || 'none'}. One is declared on the profile by a project admin; hand it on with support.case_say. No link was made.`,
+      `testing profile ${profileId} declares no ${asked}; it declares ${names.join(', ') || 'none'}. A project admin declares it on the profile, its value not needed yet: the slot is then owed, and this link asks for its first value. Hand that on with support.case_say. No link was made.`,
     );
   }
   if (!parseSecretRef(declared.credential)) {
