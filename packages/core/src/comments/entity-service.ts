@@ -65,12 +65,13 @@ async function lockCommentTarget(tx: Tx, targetId: string): Promise<void> {
 
 const present = <T>(v: T | null): v is T => v !== null;
 
-function scrubbedDecision(level: SensitiveDataLevel, d: DecisionFields): DecisionFields {
+export function scrubbedDecision(level: SensitiveDataLevel, d: DecisionFields): DecisionFields {
   const s = (t: string) => storedText(level, t).text;
   return {
     decision: s(d.decision),
     reason: s(d.reason),
     ...(d.options ? { options: d.options.map(s) } : {}),
+    ...(d.evidence ? { evidence: d.evidence.map(s) } : {}),
     ...(d.authority ? { authority: s(d.authority) } : {}),
     ...(d.reversedWhen ? { reversedWhen: s(d.reversedWhen) } : {}),
     ...(d.node ? { node: d.node } : {}),
