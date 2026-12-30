@@ -14,7 +14,7 @@ import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { owedBy } from './question-task.js';
 import type { ReplyMarks } from './screen-claims.js';
 import type { RoomRow } from './store.js';
-import { answersThread } from './thread-answer.js';
+import { answersOfRow, answersThread, MASTER_SETTLE, postAnswersOf } from './thread-answer.js';
 
 /** How long an owner message may stand with no answer before the day names it. */
 export const OWNER_ANSWER_MINUTES = 30;
@@ -33,7 +33,15 @@ export interface DayMessage {
   thread: string;
   message: string | null;
   at: Date;
+  id?: string;
+  tool?: string | null;
+  named?: unknown;
 }
+
+const answersOwner = (a: DayMessage, m: DayMessage) =>
+  a.thread === m.thread &&
+  a.at > m.at &&
+  (a.tool !== MASTER_SETTLE || (m.id !== undefined && answersOfRow(a.named).includes(m.id)));
 
 /** One reply the day counts against the turn that posted it. */
 export interface DayTurnItem {
@@ -90,7 +98,7 @@ export function roomDayOf(input: {
   );
   const ownerWaiting = input.owner.flatMap((m) => {
     const answer = input.answers
-      .filter((a) => a.thread === m.thread && a.at > m.at)
+      .filter((a) => answersOwner(a, m))
       .sort((a, b) => a.at.getTime() - b.at.getTime())[0];
     const end = answer && answer.at < input.until ? answer.at : input.until;
     const minutes = minutesBetween(m.at, end);
@@ -149,6 +157,7 @@ export async function readRoomDay(room: RoomRow, since: Date, until: Date): Prom
   const ownerRows = owner
     ? await db
         .select({
+          id: supportActions.id,
           thread: supportActions.thread,
           message: supportActions.externalId,
           at: supportActions.createdAt,
@@ -174,6 +183,8 @@ export async function readRoomDay(room: RoomRow, since: Date, until: Date): Prom
             thread: supportActions.thread,
             message: supportActions.externalId,
             at: supportActions.createdAt,
+            tool: supportActions.tool,
+            named: postAnswersOf,
           })
           .from(supportActions)
           .where(

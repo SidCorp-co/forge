@@ -260,6 +260,13 @@ describe("ISS-1417: an owner's message no turn took is listed for the master", (
     expect(await owed()).toEqual([
       expect.objectContaining({ count: 1, threads: ['owner-thread-1417'] }),
     ]);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
+      VALUES (${id}::uuid, ${w.projectId}, 'owner-thread-1417', 'routed', 'session', 'master_settle',
+              '{"answers": ["some-other-wait"], "answer": "x", "reason": "a notice"}'::jsonb)`);
+    expect(await owed()).toEqual([
+      expect.objectContaining({ count: 1, threads: ['owner-thread-1417'] }),
+    ]);
     // answered in his thread, it is owed no more
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)

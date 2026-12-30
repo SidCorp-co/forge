@@ -318,10 +318,9 @@ describe('ISS-2288 c9: a request gets a reaction within 10 minutes, then exactly
       Object.fromEntries(
         ((await casesOwedPorts.requestSlipsOwed?.(projectId)) ?? []).map((r) => [r.id, r.slips]),
       );
+    // ISS-2288 c177 (FB-1828): a breach whose message the owed list no longer holds is no work for the pass
     expect(await owed(w.projectId), "the master's pass reads no slip").toEqual({
       [unacknowledged]: ['no-reaction-in-10-min'],
-      [twice]: ['more-than-one-result'],
-      [late]: ['no-reaction-in-10-min'],
     });
     expect(await owed(EPOD)).toEqual({});
   });
@@ -376,12 +375,13 @@ describe('ISS-2288 c9: a slip names only what is or was owed to this master', ()
     );
     const both = { [asked]: ['no-reaction-in-10-min', 'more-than-one-result'] };
     const read = async () =>
-      Object.fromEntries(
-        ((await casesOwedPorts.requestSlipsOwed?.(w.projectId)) ?? []).map((r) => [r.id, r.slips]),
-      );
+      Object.fromEntries((await requestSlips([roomId])).map((r) => [r.id, r.slips]));
+    const pass = async () => (await casesOwedPorts.requestSlipsOwed?.(w.projectId)) ?? [];
     expect(await read()).toEqual(both);
     expect(await retractBacklogBlocks()).toBeGreaterThan(0);
     expect(await read()).toEqual(both);
+    // ISS-2288 c177 (FB-1828): answered, its breaches are said in the room's record, never handed to the pass again
+    expect(await pass()).toEqual([]);
   });
 
   it("leaves out a core notice, a retracted placement, a bot's reply, talk between others, a quick answer and a settle", async () => {
