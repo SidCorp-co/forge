@@ -8,6 +8,10 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     'Judged on staging; the print fix is on production.',
     'It is live now, so check your order.',
     'bản sửa đã được triển khai', // i18n-allow: the Vietnamese claim being read
+    'ISS-1 shipped.',
+    'ISS-1 went out in the release today.',
+    'Pushed to main; a push releases it automatically.',
+    'It was auto-deployed this morning.',
   ])('reads %s as a claim', (text) => {
     expect(releasedClaimsIn(text)).toHaveLength(1);
   });
@@ -21,6 +25,14 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     'bản sửa chưa được triển khai', // i18n-allow: the Vietnamese denial being read
     'I have not checked whether it is released.',
     'Landed at 3971924c4 and waiting for its release.',
+    'ISS-1 has not shipped.',
+    'ISS-1 will be shipped in the next release.',
+    'ISS-1 is expected to go out in the release today.',
+    'A push will release it once Roto approves.',
+    'Order 1042 has shipped to the customer.',
+    'The order shipped yesterday.',
+    'The email went out this morning.',
+    'Pushed to main; it waits for approval before it is released.',
   ])('reads no claim in %s', (text) => {
     expect(releasedClaimsIn(text, ['preview'])).toEqual([]);
   });
