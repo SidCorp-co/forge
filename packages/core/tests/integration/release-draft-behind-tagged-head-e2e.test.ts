@@ -4,12 +4,13 @@
 // read the same held head, from Forge's own rows and batched statements, never the source host (ISS-774,
 // owner 2026-10-29). Only the cut door, a write, asks the host.
 import { sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
 import { listReleases } from '../../src/release-batch/release-list-read.js';
 import { type ProductionHead, productionHead } from '../../src/release-batch/sweep-head.js';
 import { api, userToken } from '../helpers/api.js';
+import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, truncateAll } from '../helpers/factories.js';
 import { declareProductionDocument, releaseWorld } from '../helpers/release-world.js';
 
@@ -20,6 +21,17 @@ let ownerId: string;
 let token: string;
 let head: ProductionHead;
 const fx = releaseWorld(() => ({ projectId, ownerId }));
+
+// the verdict the c29 case posts goes through the outbox
+beforeAll(async () => {
+  testEnv();
+  await import('../../src/index.js');
+  await startQueue();
+}, 120_000);
+
+afterAll(async () => {
+  await closeWorld();
+});
 
 beforeEach(async () => {
   await truncateAll();
@@ -75,5 +87,20 @@ describe('a draft behind an already-tagged head', () => {
     expect(JSON.stringify((await draftOf())?.waitingOn)).toContain('standing.act.cut');
     expect((await releaseActsOwed(projectId)).map((a) => a.key)).toContain('standing.act.cut');
     expect(productionHead.read, 'a read asked the source host').not.toHaveBeenCalled();
+  });
+
+  // ISS-2279 c29 (sid-growth 12-25): the record the draft asked for, once made, is not asked again
+  it('reads no held head once its issue is recorded shipped in that release', async () => {
+    // landed before 0.0.9 was cut, at the commit its tag holds, with its criteria judged
+    const issueId = await fx.judgedRow(TAGGED, new Date(Date.now() - 3 * 86_400_000).toISOString());
+    const recorded = await api(token, 'POST', `/api/projects/${projectId}/shipped-in-records`, {
+      issueId,
+      version: '0.0.9',
+      evidence: 'git tag --contains: v0.0.9',
+    });
+    expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
+    const draft = await draftOf();
+    expect(JSON.stringify(draft?.waitingOn ?? null)).not.toContain('releases.rule.headHeld');
+    expect(draft?.issueCount ?? 0).toBe(0);
   });
 });
