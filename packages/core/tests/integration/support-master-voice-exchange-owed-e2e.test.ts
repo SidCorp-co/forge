@@ -447,6 +447,6 @@ describe('ISS-2207: the boot sweep carries only what is genuinely owed (the 460 
       sql`SELECT input->>'text' AS text FROM support_actions WHERE room_id = ${roomId}::uuid AND output ? 'voiced' ORDER BY created_at`,
     );
     expect(carried.map((c) => c.text).sort()).toEqual(['owed 1', 'owed 2']);
-    expect(await owedTo(w.projectId)).toEqual(['owed 1', 'owed 2']);
+    expect((await owedTo(w.projectId)).sort()).toEqual(['owed 1', 'owed 2']);
   });
 });

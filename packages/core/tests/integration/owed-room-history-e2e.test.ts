@@ -1,5 +1,4 @@
-// ISS-2304 r22: the owed read right after a room write reads the room parts again in the request; on forge-dev each
-// took 4 s, reading by room history. Here: a voiced room with a month of lines beside other projects' rooms.
+// ISS-2304 r22: the room parts the owed read re-reads after a room write, over a month of a voiced room beside 19 others.
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/request-slips.ts
 // @direct-test-of packages/core/src/support/placed-owner.ts
@@ -113,7 +112,6 @@ async function seedHistory(room: string, project: string, prefix: string): Promi
            (ARRAY['react', 'room_backfill', 'receive'])[1 + g % 3], jsonb_build_object('of', g), ${at(10)}
       FROM generate_series(1, ${n(10)}::int) g`);
   await placeMembers(room, project, prefix);
-  // the questions and cases a core note may name (`master-voice-owed.ts:ofResolvedCase`, `ofSettledQuestion`)
   await db.execute(sql`
     INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps)
     SELECT gen_random_uuid(), ${project}::uuid, (ARRAY['open', 'answered'])[1 + g % 2], 'human', '[]'::jsonb
@@ -124,7 +122,6 @@ async function seedHistory(room: string, project: string, prefix: string): Promi
       FROM generate_series(1, 300) g`);
 }
 
-/** The receiver placed every member line on a point of its thread, as it does on forge-dev (ISS-2193). */
 async function placeMembers(room: string, project: string, prefix: string): Promise<void> {
   const [conv] = (await db.execute(sql`
     INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', ${`conv-${prefix}`}, 'direct')
@@ -223,7 +220,6 @@ function rowsRead(plan: Plan): number {
   return here + (plan.Plans ?? []).reduce((n, p) => n + rowsRead(p), 0);
 }
 
-/** Each statement the room parts send for one read, with the rows its plan visited. */
 async function roomPartsRead(): Promise<{ total: number; each: string[] }> {
   const client = (db as unknown as { $client: Client }).$client;
   const unsafe = client.unsafe;
