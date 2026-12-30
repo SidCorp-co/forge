@@ -1,5 +1,14 @@
 import { agrees } from '../lib/plural.js';
-import type { RequestSlipOwed } from './ports.js';
+import type { RequestSlipOwed, RoomAskOwed } from './ports.js';
+
+/** A breach whose message left the owed list, answered or settled, is no work for the pass (ISS-2288 c177). */
+export const slipsStillOwed = (
+  slips: readonly RequestSlipOwed[],
+  asks: readonly RoomAskOwed[],
+): RequestSlipOwed[] => {
+  const owed = new Set(asks.filter((a) => a.heard && !a.heard.answeredBy).map((a) => a.id));
+  return slips.filter((s) => owed.has(s.id));
+};
 
 function slipWords(slip: RequestSlipOwed['slips'][number]): string {
   if (slip === 'no-reaction-in-10-min') return 'no reaction within 10 minutes';

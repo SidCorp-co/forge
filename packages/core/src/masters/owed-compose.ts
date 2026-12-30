@@ -13,6 +13,7 @@ import { holdOffOf, lineOf } from './owed-held.js';
 import { idleOwed } from './owed-idle.js';
 import { readLiveChecks } from './owed-live-checks.js';
 import { releasesTheMasterNames } from './owed-release-gate.js';
+import { slipsStillOwed } from './owed-request-slips.js';
 import { readRoomIncidents } from './owed-room-incidents.js';
 import { standingActsDue } from './owed-standings.js';
 import { triagesTheMasterTakes } from './owed-triages.js';
@@ -323,7 +324,7 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
     unhandledRoomMessages: p.unhandledRoomMessages,
     cases: p.cases,
     roomAsks: p.roomAsks,
-    requestSlips: p.requestSlips,
+    requestSlips: slipsStillOwed(p.requestSlips, p.roomAsks),
     ownerWaitsToRaise: p.ownerWaits.filter((o) => !o.raisedAt),
     ownerWaitsHeld: p.ownerWaits.filter((o) => o.raisedAt),
     idle: await part('idle', () => idleOwed(projectId, admissibleNow)),

@@ -3,6 +3,7 @@
 // ISS-2288 c9: a request with no reaction in 10 minutes, no result, or two, reached no master; now its pass says it.
 import { describe, expect, it } from 'vitest';
 import { masterWork, type Owed, owedLine } from './owed.js';
+import { slipsStillOwed } from './owed-request-slips.js';
 import type { RequestSlipOwed } from './ports.js';
 import { workLines } from './work-lines.js';
 
@@ -54,5 +55,29 @@ describe("a request's slip on the master's pass line", () => {
 
   it('says nothing where no request slipped', () => {
     expect(owedLine({ ...none, requestSlips: [] })).toBe('');
+  });
+});
+
+describe('a breach whose message left the owed list is no work for the pass (ISS-2288 c177, FB-1828)', () => {
+  it('keeps a breach whose message is still owed, and drops four of one thread that were answered or settled', () => {
+    const slip = (id: string): RequestSlipOwed => ({ ...late, id, thread: 't1' });
+    const heard = (id: string, answered = false) => ({
+      id,
+      rid: 'hrm',
+      thread: 't1',
+      question: 'q',
+      sinceMs: 60_000,
+      heard: {
+        author: 'a',
+        messageId: id,
+        edit: false,
+        ...(answered ? { answeredBy: { project: 'p2', at: '2026-12-30T00:00:00Z' } } : {}),
+      },
+    });
+    const slips = ['a', 'b', 'c', 'd', 'owed'].map(slip);
+    expect(slipsStillOwed(slips, [heard('owed'), heard('d', true)]).map((s) => s.id)).toEqual([
+      'owed',
+    ]);
+    expect(slipsStillOwed(slips, [{ ...heard('a'), heard: undefined, promise: true }])).toEqual([]);
   });
 });

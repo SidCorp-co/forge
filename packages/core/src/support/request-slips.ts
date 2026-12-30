@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { carriedInError, roomMessagesOwed } from './master-voice-owed.js';
+import { carriedInError } from './master-voice-owed.js';
 import { type HeardRow, personsReading } from './master-voice-person.js';
 import { OVERDUE_AFTER_MS, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
 import { isExchange } from './placed-exchange.js';
@@ -66,13 +66,8 @@ export async function projectRequestSlips(
     loose: sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${mayBePlacedOn(projectId)})`,
     keep: (r, points) => r.projects.includes(projectId) || placedOn(points, projectId),
   };
-  const [slips, owed] = await Promise.all([
-    slipsWhere(placedOnIt, now, SLIPS_LISTED_WINDOW_MS, projectId),
-    roomMessagesOwed(projectId, now),
-  ]);
-  const stillOwed = new Set(owed.map((m) => m.id));
+  const slips = await slipsWhere(placedOnIt, now, SLIPS_LISTED_WINDOW_MS, projectId);
   return slips
-    .filter((r) => stillOwed.has(r.id))
     .map((r) => ({
       ...r,
       slips: r.slips.filter(
