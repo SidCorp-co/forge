@@ -348,7 +348,6 @@ export async function shipInto(args: {
     );
   }
   try {
-    // a landed row the record takes is the release's to move first (REQ-137 BC-2)
     const status = await moveOneToGate(row, release.runId, args.authorId);
     const outcome = await closeRoster(
       [{ id: row.id, status, reopenCount: row.reopenCount, projectId: args.projectId }],
