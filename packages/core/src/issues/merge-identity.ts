@@ -43,7 +43,13 @@ import {
 export type MergeIdentity =
   | { holds: true; by: 'subject' | 'change-request'; filing?: undefined }
   | { holds: true; by: 'filing'; filing: number }
-  | { holds: false; code: CommitLandingRefusalCode; detail: string };
+  | {
+      holds: false;
+      code: CommitLandingRefusalCode;
+      detail: string;
+      /** The issues a commit read as not this issue's declares by its subject, by their keys. */
+      declares?: readonly string[];
+    };
 
 /** The activity a refused stamp writes on the issue it would have stamped. */
 export const MERGE_STAMP_REFUSED = 'issue.mergeStampRefused';
@@ -228,6 +234,7 @@ export function mergeIdentityOf(args: {
     return {
       holds: false,
       code: 'COMMIT_NOT_THIS_ISSUE',
+      declares: declared.map(ref),
       detail: `commit ${got.read.sha} is not ${key}'s landing: its subject "${subjectOf(got.read.message)}" does not declare ${key} (it was read for ${lookedFor(prefixes)} numbered ${seq ?? 'unknown'}), ${through}. A link to ${key} on a request that did not land this commit is not its merge`,
     };
   };

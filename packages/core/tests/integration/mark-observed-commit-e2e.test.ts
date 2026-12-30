@@ -122,20 +122,46 @@ describe('a mark naming a commit the repository vouches for is observed', () => 
     expect(detailOf(res.body)).toContain('this mark is a merge Forge observed');
   });
 
-  it('keeps a commit declaring another issue as the caller’s claim, and says why', async () => {
+  // ISS-2093 c8: a mark for ISS-106 at a commit declaring ISS-7 answered 200 and dated the issue landed
+  it('refuses a commit declaring another issue and holding none of its landing, writing nothing', async () => {
     await world_();
     const other = 'd5'.repeat(20);
     messages.set(other, 'fix(core): the header keeps its height (ISS-55)');
     const iss562 = await issue(562, 'in_progress');
 
     const res = await mark(world.token, iss562, other);
+    expect(res.status, JSON.stringify(res.body)).toBe(422);
+    const refusal = res.body.error.refusals[0];
+    expect([refusal.code, refusal.path]).toEqual(['COMMIT_NOT_THIS_ISSUE', '/commit']);
+    expect(refusal.detail).toContain('it declares ISS-55');
+    expect(refusal.detail).toContain('it was read for ISS-<n> numbered 562');
+    expect(refusal.detail).toContain('it has recorded no commit for this issue');
+    const row = await issueRow(iss562);
+    expect([row?.merged_at ?? null, row?.merged_commit_sha ?? null]).toEqual([null, null]);
+  });
+
+  // ISS-2093 c31: a master's mark at a later dev build declaring other work, holding the landing
+  it('keeps a commit declaring another issue as the caller’s claim where it holds the issue’s landing', async () => {
+    await world_();
+    const landing = 'a7'.repeat(20);
+    const later = 'b8'.repeat(20);
+    messages.set(landing, 'fix(core): the old-query probe types its query builders (ISS-562)');
+    messages.set(later, 'feat(core): the header keeps its height (ISS-55)');
+    contains.set(later, new Set([landing]));
+    const iss562 = await issue(562, 'in_progress');
+    expect((await mark(world.token, iss562, landing)).status).toBe(200);
+    const unmarked = await api(world.token, 'DELETE', `/api/issues/${iss562}/merge`, {
+      reason: 'marked again at the build that serves it',
+    });
+    expect(unmarked.status, JSON.stringify(unmarked.body)).toBe(200);
+
+    const res = await mark(world.token, iss562, later);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect((await issueRow(iss562))?.merged_commit_sha).toBeNull();
     const detail = detailOf(res.body);
     expect(detail).toContain('this mark is a CLAIM Forge did not observe');
     expect(detail).toContain('COMMIT_NOT_THIS_ISSUE');
-    expect(detail).toContain('it declares ISS-55');
-    expect(detail).toContain('it was read for ISS-<n> numbered 562');
+    expect(detail).toContain(`it holds commit ${landing}, which is this issue's landing`);
   });
 
   // ISS-1340 (FB-750): ISS-1339 marked at forge-plugin's c49b46a stood with no word of the route, and
@@ -275,7 +301,8 @@ describe('a later observed commit amends an asserted mark in place (ISS-1445)', 
   it('refuses a later mark that is itself only asserted by name, naming the correction door (ISS-2367)', async () => {
     await world_();
     const { id } = await assertedAndClosed(45);
-    messages.set(OWN, 'fix(ui): ISS-44 — another issue’s fix');
+    // declaring no issue, so only asserted; one declaring another issue is refused before (ISS-2093 c8)
+    messages.set(OWN, 'chore(ui): the tab bar keeps its order');
 
     const res = await mark(box, id, OWN);
 
