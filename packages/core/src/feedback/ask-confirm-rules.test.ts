@@ -95,4 +95,26 @@ describe('a reproduction answer is judged by whether it names an attempt, not by
       reproductionRefusal({ reproduced: 'I did not try it on staging yet' })?.detail,
     ).toContain('"did not try"');
   });
+
+  it('refuses a reason given for not trying, which names no attempt (ISS-2096 c35)', () => {
+    for (const why of [
+      'Not tried yet, no access to staging.',
+      'Not tried yet, waiting on the staging key from the owner.',
+      'Not tried. No access to staging this week.',
+      'Did not try it because the staging box is down.',
+    ]) {
+      const refused = reproductionRefusal({ reproduced: why });
+      expect(refused, why).toMatchObject({ code: 'FEEDBACK_REPRODUCTION_EMPTY' });
+      expect(refused?.detail, why).toMatch(/^It says "(?:not tried|did not try)"/i);
+    }
+  });
+
+  it('still takes an attempt said beside what was not tried, after or before it', () => {
+    for (const tried of [
+      'Did not try staging, but ran it locally and saw the 500 on save.',
+      'Not tried on staging. Ran it locally: the save returns 500.',
+    ]) {
+      expect(reproductionRefusal({ reproduced: tried }), tried).toBeNull();
+    }
+  });
 });

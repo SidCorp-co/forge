@@ -78,9 +78,15 @@ const NOT_TRIED = /\b(?:did ?n[o']t|not|never|no(?:body)?)\s+(?:try|tried|attemp
 const QUOTED =
   /"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|`[^`\n]*`|(?<![\p{L}\p{N}])'[^'\n]+'(?![\p{L}\p{N}])/gu;
 
-const CLAUSE_END = /[.!?;,](?=\s|$)|\n|\s(?:but|while|though|although)\s/giu;
+const CLAUSE_END = /([.!?;,](?=\s|$)|\n|\s(?:but|while|though|although)\s)/iu;
 
-/** The attempt words of an answer's clauses, and the words of each clause saying nothing was tried. */
+const REASON =
+  /^\s*(?:because|since|as|due to|without|lacking|unable|could ?n[o']t|can ?n[o']t|cannot|no (?:access|way|time|means|credentials?|account|device|key|login))\b/iu;
+
+/**
+ * The attempt words of an answer's clauses, and the words of each clause saying nothing was tried. A
+ * clause a comma joins to one of those, or a sentence after it opening on a reason, says why: no attempt.
+ */
 function attemptOf(text: string): { words: number; notTried: string[] } {
   const own = text.replace(
     QUOTED,
@@ -92,12 +98,17 @@ function attemptOf(text: string): { words: number; notTried: string[] } {
         .join(' ')} `,
   );
   let words = 0;
+  let why = false;
   const notTried: string[] = [];
-  for (const clause of own.split(CLAUSE_END)) {
-    const count = clause.split(/\s+/u).filter(Boolean).length;
+  const parts = own.split(CLAUSE_END);
+  for (let i = 0; i < parts.length; i += 2) {
+    const clause = parts[i] ?? '';
     const said = NOT_TRIED.exec(clause);
-    if (said) notTried.push(said[0]);
-    else words += count;
+    why = why && (parts[i - 1]?.trim() === ',' || REASON.test(clause));
+    if (said) {
+      notTried.push(said[0]);
+      why = true;
+    } else if (!why) words += clause.split(/\s+/u).filter(Boolean).length;
   }
   return { words, notTried };
 }
