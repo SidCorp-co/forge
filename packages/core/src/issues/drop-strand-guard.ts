@@ -54,7 +54,7 @@ export async function dropStrandFault(ctx: GuardContext): Promise<GuardFault | n
     .join('; ');
   return {
     code: 'DROP_STRANDS_REQUIREMENT',
-    detail: `this issue is the only live issue carrying ${named}, so dropping it would leave that requirement agreed with nothing delivering it. Before the drop, ${ways}; then drop it again.`,
+    detail: `this issue is the only live issue carrying ${named}, so dropping it would leave that requirement agreed with nothing delivering it. Before the drop, ${ways}.`,
     details: {
       from: ctx.from,
       to: ctx.to,

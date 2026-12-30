@@ -72,6 +72,14 @@ async function readyDraft(seq: number) {
   return { ...issue, req: `REQ-${reqSeq}` };
 }
 
+/** A second live issue carrying the draft's requirement, so a drop of the draft strands nothing (FB-1291). */
+async function carriedElsewhere(issueId: string) {
+  await rows(sql`
+    INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, requirement_id)
+    SELECT gen_random_uuid(), project_id, iss_seq + 1000, 'another carrier', 'open', created_by_id, requirement_id
+      FROM issues WHERE id = ${issueId}`);
+}
+
 const decide = (key: string, recommended: string, serious = false) => ({
   name: 'steward_decide',
   args: {
@@ -458,6 +466,7 @@ describe('a draft that leaves draft by another route takes its steward decision 
   it('lets a draft be dropped by the transition route with its reason, the decision voided naming it', async () => {
     const issue = await readyDraft(191);
     const q = await asked(issue);
+    await carriedElsewhere(issue.id);
     const moved = await transition(issue.id, {
       toStatus: 'dropped',
       reason: 'Covered by ISS-618.',
@@ -473,6 +482,7 @@ describe('a draft that leaves draft by another route takes its steward decision 
   it('leaves a question that is not the steward decision open, and a drop still meets it', async () => {
     const issue = await readyDraft(192);
     await asked(issue);
+    await carriedElsewhere(issue.id);
     const theirs = ok(
       await say('owner', 'POST', '/api/questions', {
         issueId: issue.id,

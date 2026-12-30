@@ -351,7 +351,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: HOLDER,
 	},
 	DROP_STRANDS_REQUIREMENT: {
-		way: "before the drop, link another issue to carry the requirement (POST /api/projects/:id/requirements/:req/issues), record a decision at the requirement saying why it stands with no carrier (POST /api/projects/:id/requirements/:req/comments, intent decision), or judge its BCs at the requirement (POST /api/projects/:id/requirements/:req/verdicts); then drop it again",
+		way: "make one of the three calls the refusal names for each requirement it would strand, then drop the issue again",
 		opens: "the project's master, who keeps a requirement's issues",
 	},
 	CLOSE_NO_CRITERIA: {
