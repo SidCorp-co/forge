@@ -366,7 +366,7 @@
     "settings.project.gates.changesNone": "No changes",
     "settings.project.gates.forge": "Forge",
     "settings.project.gates.cause.deploy_failed": "a failed deploy",
-    "settings.project.gates.cause.release_reverted": "a rolled-back release",
+    "settings.project.gates.cause.release_reverted": "a retired release incident",
     "settings.project.gates.raisedAfter": "Raised after {cause}",
     "settings.project.gates.raised": "Raised from {from} to {to} after {cause}, {at}.",
     "settings.project.gates.saved": "Gates saved",

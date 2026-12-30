@@ -196,7 +196,7 @@ export async function writeGates(input: GatesWrite): Promise<WriteOutcome<Projec
           {
             code: 'GATE_PROFILE_RAISED',
             path: '/profile',
-            detail: `Forge raised this project from \`${before.raised.from}\` to \`${before.profile}\` after a ${before.raised.cause === 'deploy_failed' ? 'failed deploy' : 'rolled-back release'} (${before.raised.ref}) on ${before.raised.at}, and only a holder of \`gates.lower\` lowers it again (REQ-76 BC-13), which this caller does not hold; this write would loosen ${looser.length > 0 ? looser.map((g) => `\`${g}\``).join(', ') : 'the profile'}. Ask a holder of \`gates.lower\` to set it, or have it granted.`,
+            detail: `Forge raised this project from \`${before.raised.from}\` to \`${before.profile}\` after a ${before.raised.cause === 'deploy_failed' ? 'failed deploy' : 'release incident of a cause retired by ISS-1638'} (${before.raised.ref}) on ${before.raised.at}, and only a holder of \`gates.lower\` lowers it again (REQ-76 BC-13), which this caller does not hold; this write would loosen ${looser.length > 0 ? looser.map((g) => `\`${g}\``).join(', ') : 'the profile'}. Ask a holder of \`gates.lower\` to set it, or have it granted.`,
           },
         ],
       };
@@ -257,7 +257,7 @@ async function recordChange(
 export type RaiseOutcome = 'raised' | 'not_yolo' | 'undeclared' | 'stale';
 
 /**
- * After a failed deploy or a rolled-back release on a yolo project, Forge raises it to standard
+ * After a failed deploy on a yolo project, Forge raises it to standard
  * (BC-13): the profile becomes `standard`, its overrides are set aside (kept in the change's record),
  * and `raised` says why until a person lowers it. Any other profile is left as it is.
  */

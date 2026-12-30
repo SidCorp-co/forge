@@ -52,3 +52,18 @@ describe('rollback is retired', () => {
     if (!parsed.ok) expect(parsed.refusals[0]?.code).toBe('UNKNOWN_KEY');
   });
 });
+
+// ISS-2276 c44, c68: the gates' raised-profile refusal and settings page still offered "a rolled-back
+// release" as a cause; no rollback wording stays where a raised profile is read.
+describe('no rollback wording where a raised profile is read', () => {
+  it('names no rolled-back release in the gates door or its settings copy', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+    for (const text of [
+      read('./gates.ts'),
+      read('../../../web-v2/src/lib/i18n/copy/project-settings.json'),
+    ]) {
+      expect(text).not.toMatch(/rolled-back release|rolled back release/i);
+    }
+  });
+});

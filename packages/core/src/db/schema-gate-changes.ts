@@ -8,7 +8,8 @@ const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`
 
 /** Who changed a project's gates: a person, an agent account, or Forge itself after an incident. */
 export const GATE_CHANGE_ACTORS = ['person', 'agent', 'forge'] as const;
-/** Why: someone set them, or Forge raised the profile after a failed deploy or a rolled-back release. */
+/** Why: someone set them, or Forge raised the profile after a failed deploy; `release_reverted` is a
+ *  cause retired by ISS-1638, kept only so rows written before it still read. */
 export const GATE_CHANGE_CAUSES = ['set', 'deploy_failed', 'release_reverted'] as const;
 
 /**
