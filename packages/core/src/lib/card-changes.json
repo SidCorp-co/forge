@@ -1055,8 +1055,8 @@
     "by": "ISS-2329"
   },
   "POST /api/projects/:projectId/releases/:version/standing": {
-    "hash": "2f5f99d93cb27f14",
-    "on": "2026-12-27",
+    "hash": "2b38a8857bce5266",
+    "on": "2026-12-30",
     "by": "ISS-2276"
   },
   "POST /api/projects/:projectId/releases/harm-check": {
@@ -1065,9 +1065,9 @@
     "by": "ISS-1658"
   },
   "POST /api/projects/:projectId/shipped-in-records": {
-    "hash": "39e151cc760be58e",
-    "on": "2026-11-21",
-    "by": "ISS-1388"
+    "hash": "ac5fed2aa92a5c17",
+    "on": "2026-12-30",
+    "by": "ISS-2276"
   },
   "POST /api/questions": {
     "hash": "6ba8c2ebb4c965a6",

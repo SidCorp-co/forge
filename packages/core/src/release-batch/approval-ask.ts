@@ -177,7 +177,8 @@ async function evidenceToRaise(
     return {
       ok: false,
       hold: unaskable(
-        'no landing of it names a whole commit, and an approval names the commit it is given for',
+        'no landing of it names a whole commit, and an approval names the commit it is given for. ' +
+          `Name each landing's commit (on a closed issue, \`POST /api/issues/:id/merge/correction\`), or, for a closed issue that changed no code, \`POST /api/projects/${projectId}/shipped-in-records\` with \`version: null\`, which takes it off the draft`,
       ),
     };
   }

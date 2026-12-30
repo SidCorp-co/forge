@@ -19,6 +19,7 @@ import {
   type MarkedCommit,
   recordActivityTx,
   returnTakenClaims,
+  SHIPPED_IN_NONE,
   type TransitionActor,
   waitingForReleaseSql,
   waitingRows,
@@ -37,8 +38,6 @@ import { refuseNotHeld } from './shipped-in-held.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 import { type ShippedVersion, shippedVersions } from './shipped-versions.js';
 import { issueIdsOf } from './versions.js';
-
-export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
 export interface OwedRelease {
   runId: string;

@@ -298,7 +298,6 @@ function mergeOutcome(
   return { closed, failed };
 }
 
-/** The outcome, naming each issue it closed with a criterion no judge passed, as a record's answer does. */
 async function withNotJudged(
   outcome: Pick<ReleaseFinishRecord, 'closed' | 'failed'>,
 ): Promise<Pick<ReleaseFinishRecord, 'closed' | 'failed' | 'notJudged'>> {

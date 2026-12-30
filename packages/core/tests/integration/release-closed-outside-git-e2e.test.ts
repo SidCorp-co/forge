@@ -13,6 +13,8 @@
  * @direct-test-of packages/core/src/issues/waiting-for-release.ts
  * @direct-test-of packages/core/src/release-batch/landed-build.ts
  * @direct-test-of packages/core/src/release-batch/release-sweep.ts
+ * @direct-test-of packages/core/src/release-batch/criteria-hold-words.ts
+ * @direct-test-of packages/core/src/release-batch/criteria-basis.ts
  */
 
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
@@ -42,6 +44,11 @@ import {
 const PRODUCTION_RAN = 'be56fb5000000000000000000000000000000b56';
 const APP = { id: 't-app', label: 'App', resourceUuid: 'app-uuid' };
 const CONFIG = [{ surface: 'config', ref: 'agent routing settings', change: 'changed' }];
+const CHANGED = JSON.stringify({
+  section: 'Changed',
+  title: 'Routing',
+  userFacing: 'Routing moved.',
+});
 
 let projectId: string;
 let ownerId: string;
@@ -139,7 +146,7 @@ describe('a closed issue marked outside git waits for no release (ISS-1129)', ()
     expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
     // a mark naming neither a landing nor an artifact is no landing outside git: it rides a release
     await db.execute(
-      sql`UPDATE issues SET merged_artifacts = NULL, merged_landing = NULL WHERE id = ${id}`,
+      sql`UPDATE issues SET merged_artifacts = NULL, merged_landing = NULL, release_notes = ${CHANGED}::jsonb WHERE id = ${id}`,
     );
     expect(await draftReleaseIssueIds(projectId)).toContain(id);
   });
@@ -158,6 +165,27 @@ describe('a closed issue marked outside git waits for no release (ISS-1129)', ()
     await sweepAutomaticReleases();
     expect(await fx.holdOf(id)).toBeNull();
     expect((await agentOwedHolds(projectId)).map((h) => h.issueId)).not.toContain(id);
+  });
+
+  it('a closed issue on a bare mark is held as closed: never told to leave the gate (ISS-2276 c48, c10)', async () => {
+    const id = await configDoneLive();
+    await db.execute(
+      sql`UPDATE issues SET merged_artifacts = NULL, merged_landing = NULL, release_notes = ${CHANGED}::jsonb WHERE id = ${id}`,
+    );
+    await db.execute(sql`DELETE FROM criterion_verdicts WHERE issue_id = ${id}`);
+    await closeInScope(id);
+    await sweepAutomaticReleases();
+    const held = await fx.holdOf(id);
+    expect(held?.code).toBe('RELEASE_CRITERIA_UNEARNED');
+    expect(held?.reason).not.toContain('out of `awaiting_release`');
+    expect(held?.reason).toContain('`version: null`');
+
+    await db.execute(
+      sql`UPDATE issues SET release_notes = ${JSON.stringify({ section: 'Skip', userFacing: '-' })}::jsonb WHERE id = ${id}`,
+    );
+    expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
+    await sweepAutomaticReleases();
+    expect(await fx.holdOf(id)).toBeNull();
   });
 
   it('keeps a closed issue whose mark names a commit on the roster', async () => {

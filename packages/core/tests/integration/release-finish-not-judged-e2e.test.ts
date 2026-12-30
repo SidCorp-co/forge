@@ -1,9 +1,7 @@
-/**
- * ISS-2093 c33 on sid-growth 0.173.7's shape: a finish names each closed issue's unjudged criteria.
- * @direct-test-of packages/core/src/release-batch/finish-job.ts
- * @direct-test-of packages/core/src/release-batch/finish-record.ts
- * @direct-test-of packages/core/src/release-batch/record-not-judged.ts
- */
+// ISS-2093 c33 on sid-growth 0.173.7's shape: a finish names each closed issue's unjudged criteria.
+// @direct-test-of packages/core/src/release-batch/finish-job.ts
+// @direct-test-of packages/core/src/release-batch/finish-record.ts
+// @direct-test-of packages/core/src/release-batch/record-not-judged.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -65,7 +63,9 @@ describe('a release finish names the criteria no judge passed (ISS-2093 c33)', (
     expect(await statusOf(unjudged)).toBe('closed');
     expect(await statusOf(judged)).toBe('closed');
     const state = await readReleaseRunState(runId);
-    expect(state?.finish?.notJudged).toEqual([{ id: unjudged, key: 'ISS-22', criteria: [1, 2, 3] }]);
+    expect(state?.finish?.notJudged).toEqual([
+      { id: unjudged, key: 'ISS-22', criteria: [1, 2, 3] },
+    ]);
   });
 
   it('adds no such line where every closed issue passed', async () => {

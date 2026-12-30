@@ -1,0 +1,1 @@
+**A closed issue that changed no code stays off release drafts.** One closed on a bare mark with a Skip note, or recorded with `version: null`, joins no draft and no hold; declaring its draft live settles it.

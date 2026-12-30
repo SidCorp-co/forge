@@ -409,6 +409,7 @@ export {
   adoptionOnlyMarkSql,
   closedUnreleasedSql,
   IN_SCOPE_CLOSE_SINCE,
+  SHIPPED_IN_NONE,
   waitingAtSql,
   waitingForReleaseSql,
 } from './waiting-for-release.js';

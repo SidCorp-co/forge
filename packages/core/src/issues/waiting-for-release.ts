@@ -6,8 +6,8 @@
 //
 // Only a close on the machine that has the holder's close counts (`IN_SCOPE_CLOSE_SINCE`): a row
 // closed under the release-only rule keeps what it holds and joins no roster. A design-only or
-// adoption-only close ships nothing a release carries, so it waits for none; nor does a close whose
-// mark names its landing outside git (ISS-1129): artifacts and no commit, a change no build holds.
+// adoption-only close ships nothing a release carries, so it waits for none; nor a close outside git
+// (ISS-1129) or on a bare mark that says it changed no code (FB-1673): no build holds either.
 
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { type SQL, sql } from 'drizzle-orm';
@@ -17,8 +17,10 @@ import {
   mergeSinceLastReopenSql,
   releasesThroughChangeRequestsSql,
 } from './host-landing.js';
-import { markClaimsCommitSql } from './mark-trail.js';
+import { evidenceFreeMarkSql, markClaimsCommitSql } from './mark-trail.js';
 import { releasedSql } from './release-evidence.js';
+
+export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
 /** The shape of the issue machine on which the holder's close (`met.in.scope`) was first declared. */
 const IN_SCOPE_SHAPE = 'a7a32987';
@@ -68,11 +70,23 @@ export function outsideGitMarkSql(i: SQL): SQL {
     ELSE false END)`;
 }
 
+/** Closed on a bare mark, saying it changed no code: a Skip note, or no release recorded since. */
+export function noCodeClosedSql(i: SQL): SQL {
+  return sql`(CASE WHEN ${i}.status = 'closed' AND ${evidenceFreeMarkSql(i)}
+    THEN coalesce(${i}.release_notes ->> 'section' = 'Skip', false) OR EXISTS (
+      SELECT 1 FROM activity_log a
+       WHERE a.issue_id = ${i}.id AND a.action = ${SHIPPED_IN_NONE}
+         AND a.created_at > coalesce((
+           SELECT max(c.created_at) FROM kernel_transitions c
+            WHERE c.entity = 'issue' AND c.entity_id = ${i}.id AND c.to_status = 'closed'),
+           '-infinity'::timestamptz))
+    ELSE false END)`;
+}
+
 /**
  * The issue row aliased `i` is `closed` met in scope by its holder and no shipped release holds its
  * work yet: its merge recorded, its newest close the `awaiting_release` edge on a machine that has
- * the holder's close, not design-only, adoption-only or otherwise outside git, and not
- * `releasedSql`. Never NULL.
+ * the holder's close, holding code a build carries, and not `releasedSql`. Never NULL.
  */
 export function closedUnreleasedSql(i: SQL): SQL {
   return sql`(${closedMetInScopeSql(i)} AND NOT ${releasedSql(sql`${i}.id`, sql`${i}.project_id`)})`;
@@ -84,6 +98,7 @@ export function closedMetInScopeSql(i: SQL): SQL {
     AND NOT ${designOnlyMarkSql(i)}
     AND NOT ${adoptionOnlyMarkSql(i)}
     AND NOT ${outsideGitMarkSql(i)}
+    AND NOT ${noCodeClosedSql(i)}
     AND coalesce((
       SELECT c.from_status = 'awaiting_release' AND coalesce(c.machine_version, 0) >= ${IN_SCOPE_CLOSE_SINCE}
         FROM kernel_transitions c

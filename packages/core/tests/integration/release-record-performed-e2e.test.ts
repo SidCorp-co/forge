@@ -7,13 +7,16 @@
  * accept it, so the deployment record reader is planted to fail if anything calls it.
  * @direct-test-of packages/core/src/release-batch/close-failure.ts
  * @direct-test-of packages/core/src/release-batch/recorded.ts
+ * @direct-test-of packages/core/src/release-batch/release-standing-draft.ts
  */
 
 import { randomBytes } from 'node:crypto';
+import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
+import { seedIssueStatus } from '../helpers/factories.js';
 import {
   F4,
   judgedAll,
@@ -232,6 +235,41 @@ describe('a draft declared live at the standing door (ISS-1864)', () => {
         (x) => x.state === 'shipped',
       ),
     ).toHaveLength(1);
+  });
+
+  it('settles a draft whose only issue closed on a note alone: off every draft, no version made (ISS-2276 c33)', async () => {
+    await performed(7, '0.1.0');
+    const issue = await landedIssue(9, null);
+    const note = { section: 'Changed', title: 'Review', userFacing: 'The review is written.' };
+    await db.execute(
+      sql`UPDATE issues SET release_notes = ${JSON.stringify(note)}::jsonb WHERE id = ${issue}`,
+    );
+    await seedIssueStatus(issue, 'closed');
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, machine_version,
+                                      actor_type, actor_agency, actor_id, source)
+      VALUES ('issue', ${issue}, 'awaiting_release', 'closed', ${ISSUE_MACHINE.shapes.length},
+              'user', 'agent', ${world.ownerId}, 'test')`);
+    const version = (await draftOf())?.version as string;
+    expect(version).toBeTruthy();
+
+    const r = await standing(version, {
+      decision: 'live',
+      why: 'a review: it changed no code',
+      evidence: 'its mark names no commit and no file changed',
+      carried: [{ issueId: issue, version: null }],
+    });
+
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body).toMatchObject({
+      recorded: { closed: [], failed: [], unshipped: [], settled: [{ issueId: issue }] },
+    });
+    expect(await draftOf()).toBeUndefined();
+    const list = await ok(api(token, 'GET', `/api/projects/${projectId}/releases`));
+    const shipped = (list.releases as Array<{ state: string }>).filter(
+      (x) => x.state === 'shipped',
+    );
+    expect(shipped).toHaveLength(1);
   });
 
   it('refuses a supersede on a draft by name, and a lift of a hold it does not carry', async () => {

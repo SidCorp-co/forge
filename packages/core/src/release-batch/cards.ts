@@ -190,6 +190,10 @@ export const RELEASE_REST_CARDS = {
         when: 'an issue’s shipped-in record named the wrong release',
         do: 'send it again with `corrects` naming the version it names now, and a reason',
       },
+      {
+        when: 'a closed issue whose mark names nothing changed no code, yet a draft holds it',
+        do: 'send `version: null` with evidence it changed no code: it leaves every draft, and no later one takes it back',
+      },
     ],
     practice: [
       'A release that does not contain the commit is refused, and so is one the host cannot read.',
@@ -307,7 +311,7 @@ export const RELEASE_REST_CARDS = {
     ],
     practice: [
       'The answer names each issue closed and the version it was recorded under (`recorded.closedUnder`), and `recorded.notes` names each roster issue that carries a recorded hold or no criterion, read before the write: read it, no declaration is refused for it.',
-      'An issue an earlier shipped release carried goes in `carried: [{ issueId, version }]`, recorded there, never under the draft’s version (write that release first where none exists). `version: null`: no shipped release holds it, it waits for the next (`recorded.unshipped`).',
+      '`carried: [{ issueId, version }]` records an issue an earlier shipped release carried there, never under the draft’s version. `version: null`: no shipped release holds it, so it waits for the next (`recorded.unshipped`), or, closed on a bare mark, leaves every draft (`recorded.settled`).',
       'A draft takes `hold`, `lift` and `live`; a dated hold ends early when an issue joins it. A record under the wrong version is moved by POST releases/:version/roster-corrections with `from`.',
     ],
     example: {

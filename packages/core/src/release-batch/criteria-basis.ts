@@ -4,7 +4,7 @@ import { judgedOnOf } from '@forge/contracts/delivery-policy';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { memoizedPerItem } from '../db/read-memo.js';
-import { standingCriteriaOf, waitingForReleaseSql } from '../issues/index.js';
+import { issueCoresOf, standingCriteriaOf, waitingForReleaseSql } from '../issues/index.js';
 import { sameIdentity } from '../messaging/verdict-identity.js';
 import { type ReleasePath, readReleasePath } from '../project-config/index.js';
 import { type LandedCriterion, landedBuildsOf, landedStandings } from './landed-build.js';
@@ -204,6 +204,7 @@ export interface LandingCriteriaReport {
   unearned: Array<{ criterion: number; why: string; liveOnly?: true }>;
   afterRelease: Array<{ criterion: number; why: string }>;
   counted: Array<{ criterion: number; at: string; carried?: string; release?: string }>;
+  closed?: true;
 }
 
 export async function landingCriteriaReports(
@@ -211,11 +212,14 @@ export async function landingCriteriaReports(
   issueIds: readonly string[],
 ): Promise<LandingCriteriaReport[]> {
   if (issueIds.length === 0) return [];
-  const [builds, standing] = await Promise.all([
+  const [builds, standing, cores] = await Promise.all([
     landedBuildsOf(issueIds),
     standingCriteriaOf(issueIds),
+    issueCoresOf(issueIds.map((id) => id.toLowerCase())),
   ]);
   const buildOf = (id: string) => builds.get(id.toLowerCase());
+  const closedOf = (id: string) =>
+    cores.get(id.toLowerCase())?.status === 'closed' ? { closed: true as const } : {};
   const standings = await landedStandings(
     issueIds,
     (id) => buildOf(id)?.sha ?? '',
@@ -241,7 +245,14 @@ export async function landingCriteriaReports(
       const why = build?.why ?? 'nothing says where it landed';
       const owed = standing?.owes ? criteria.map((c) => c.criterion) : [];
       const unearned = owed.map((criterion) => ({ criterion, why }));
-      return { issueId, landing: null, unearned, afterRelease: [], counted: [] };
+      return {
+        issueId,
+        landing: null,
+        unearned,
+        afterRelease: [],
+        counted: [],
+        ...closedOf(issueId),
+      };
     }
     const short = (c: LandedCriterion) =>
       c.counts
@@ -272,6 +283,7 @@ export async function landingCriteriaReports(
             ]
           : [],
       ),
+      ...closedOf(issueId),
     };
   });
 }

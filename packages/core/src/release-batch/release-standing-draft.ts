@@ -4,7 +4,7 @@
 import { and, inArray, ne } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
-import { issueDisplayIds, listCriteriaOf } from '../issues/index.js';
+import { issueDisplayIds, listCriteriaOf, waitingIssueIds } from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { releaseHoldsOf } from './hold.js';
 import {
@@ -151,6 +151,7 @@ export async function declareDraftLive(args: {
   const closed: string[] = [];
   const failed: { id: string; reason: string }[] = [];
   const unshipped: { issueId: string; key: string }[] = [];
+  const settled: { issueId: string; key: string }[] = [];
   let runId = '';
   if (rest.length > 0) {
     const done = await recordPerformedRelease({
@@ -176,8 +177,10 @@ export async function declareDraftLive(args: {
         evidence: `declared live under ${version} and ${c.version === null ? 'held by no shipped release' : `carried by ${c.version}`}: ${body.why}; ${body.evidence}`,
         userId,
       });
-      if (r.version === null) unshipped.push({ issueId: c.issueId, key: keyOf(c.issueId) });
-      else if (r.closed) {
+      if (r.version === null) {
+        const waits = (await waitingIssueIds(projectId)).includes(c.issueId);
+        (waits ? unshipped : settled).push({ issueId: c.issueId, key: keyOf(c.issueId) });
+      } else if (r.closed) {
         closed.push(c.issueId);
         closedUnder.push({
           issueId: c.issueId,
@@ -195,6 +198,6 @@ export async function declareDraftLive(args: {
   return {
     version,
     standing: { settled: null, hold: null, promoted: null },
-    recorded: { runId, closed, failed, closedUnder, unshipped, notes },
+    recorded: { runId, closed, failed, closedUnder, unshipped, settled, notes },
   };
 }

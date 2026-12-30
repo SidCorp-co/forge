@@ -176,6 +176,12 @@ function landingJudgeClause(
   );
 }
 
+function notToShip(closed: boolean): string {
+  return closed
+    ? 'it is closed, so no move takes it off the gate; one that changed no code, on a mark naming no commit, leaves by a shipped-in record with `version: null`.'
+    : 'or move it out of `awaiting_release` if it is not to ship.';
+}
+
 function servedWaitingFor(held: LandingHeld | undefined, owes: CriteriaHoldOwer): string {
   const byHand = owes === 'human' ? ', or the issue closed by hand' : '';
   if (held?.kind === 'lacks') {
@@ -206,8 +212,7 @@ export function criteriaHold(
     code: 'RELEASE_CRITERIA_UNEARNED',
     reason:
       `The automatic release carries only an issue whose every acceptance criterion is earned, and ` +
-      `this one is not — ${reasons}. I${where.slice(1)}. ${clearer(owes)}: ${judge}; ${byHand}or move it out of ` +
-      '`awaiting_release` if it is not to ship.',
+      `this one is not — ${reasons}. I${where.slice(1)}. ${clearer(owes)}: ${judge}; ${byHand}${notToShip(report.closed === true)}`,
     owes,
     waitingFor: servedWaitingFor(held, owes),
     criteria: report.unearned.map((c) => c.criterion),
@@ -249,7 +254,7 @@ export function landingCriteriaHold(
       'The automatic release carries only an issue whose every acceptance criterion is earned, and ' +
       `this one is not — ${reasonsByWhy(report)}. T${landingWhere(basis).slice(1)}, so a criterion is earned ` +
       `where the change has landed, not where production is. ${clearer(owes)}: ${acts.join('; ')}; ` +
-      `or move the issue out of \`awaiting_release\` if it is not to ship.${after}`,
+      `${notToShip(report.closed === true)}${after}`,
     owes,
     waitingFor:
       landed.length === 0

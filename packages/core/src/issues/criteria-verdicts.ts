@@ -182,6 +182,7 @@ export interface IssueCriteriaReport {
    * closed issue and where nothing was read.
    */
   readonly landingHeld?: LandingHeld;
+  readonly closed?: true;
 }
 
 /** Every name and id the tracker holds an attachment under for this issue, its comments' included. */
@@ -416,6 +417,7 @@ async function reportFor(
     runtimes,
     released: anchors.released ?? null,
     ...(landingHeld ? { landingHeld } : {}),
+    ...(row.status === 'closed' ? { closed: true as const } : {}),
   };
   // No parseable criteria is a different, already-owned gap, not this check's to refuse.
   const identities = { ...issueIdentities(row), ...anchors };

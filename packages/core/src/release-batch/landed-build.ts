@@ -121,7 +121,7 @@ async function recordedLandingsRead(
 
 function noCommitWhy(
   key: string,
-  row: Pick<IssueCore, 'id' | 'mergedAt' | 'status' | 'landedOutsideGit'>,
+  row: Pick<IssueCore, 'id' | 'projectId' | 'mergedAt' | 'status' | 'landedOutsideGit'>,
 ): string {
   if (row.mergedAt === null) {
     return `${key} has not merged, so nothing has landed for a verdict to count on`;
@@ -133,7 +133,7 @@ function noCommitWhy(
       : `${key}'s merge names its landing outside git (artifacts, no commit), so no build holds it for a verdict to count on: its holder closes it met in scope, and it ships on its own record with no release`;
   }
   return closed
-    ? `${key}'s merge records no commit, so nothing says which build it landed as: it is closed, so record the commit it landed at with \`POST /api/issues/${row.id}/merge/correction\` (\`commit\`, \`reason\`)`
+    ? `${key}'s merge records no commit, so nothing says which build it landed as: it is closed, so record the commit it landed at with \`POST /api/issues/${row.id}/merge/correction\` (\`commit\`, \`reason\`), or, where it changed no code, record that no release holds it with \`POST /api/projects/${row.projectId}/shipped-in-records\` (\`issueId\`, \`version: null\`, \`evidence\`), which takes it off every draft`
     : `${key}'s merge records no commit, so nothing says which build it landed as: mark it again naming the commit it landed at (\`DELETE /api/issues/${row.id}/merge\` with \`{ reason }\`, then \`POST /api/issues/${row.id}/merge\` with \`target\` and \`commit\`)`;
 }
 

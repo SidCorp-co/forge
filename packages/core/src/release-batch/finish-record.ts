@@ -65,7 +65,6 @@ export interface ReleaseFinishRecord {
   /** Each production site this finish records shipped, with what it serves (ISS-1077); absent on a
    *  record written before sites were recorded. */
   sites?: SiteRecord[] | null;
-  /** Each closed issue with a criterion no judge passed (`record-not-judged.ts`); absent where none. */
   notJudged?: NotJudged[];
 }
 
