@@ -246,14 +246,9 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'a task the owner gave you needs a grant or an approval you do not hold, in a room no master voices',
-        do: 'hand it here as facts: what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back to you; react to the asker’s message with support.react, and tell its thread once, when the answer is in',
+        do: 'hand it here as facts, never to `master-posts` there: what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back; react to the asker’s message with support.react, and tell its thread once, when the answer is in',
         watch:
-          'a room post saying you lack it is refused SUPPORT_PERMISSION_TALK; support.technical is a room session’s door, refused to you',
-      },
-      {
-        when: 'a room no master voices should hear a need of the owner’s',
-        do: 'hand its facts here, never to `master-posts` there: the technical thread’s agent is the one voice and puts it to the owner in one post',
-        watch: 'words naming no `report` are refused SUPPORT_MASTER_POST_NOT_A_REPORT in any room',
+          'there, a post saying you lack it is refused SUPPORT_PERMISSION_TALK and words naming no `report` SUPPORT_MASTER_POST_NOT_A_REPORT; support.technical is a room session’s door, refused to you',
       },
     ],
     practice: [

@@ -341,9 +341,7 @@ describe('ISS-2111 c14: a quiet thread’s unplaced messages reach a receiver tu
     await plantRunning(1);
     for (let k = 1; k <= BACKLOG_TRIES; k++) {
       await receiveOwed(owedAt(k * (WAIT_MIN + 1)));
-      await expect
-        .poll(async () => (await markOf(id))?.state, { timeout: 20_000 })
-        .toBe('pending');
+      await expect.poll(async () => (await markOf(id))?.state, { timeout: 20_000 }).toBe('pending');
     }
     expect((await markOf(id))?.backlog).toBeNull();
     expect((await markOf(id))?.tries).toBe('0');

@@ -26,10 +26,7 @@ describe('an expectation, a promise or an option is no released claim (ISS-2287 
     FINISHED,
     AFTER_APPROVAL,
     'Once you approve I deploy the next one, and this fix is already live on production.',
-  ])(
-    'still reads the claim in %s',
-    (text) => {
-      expect(releasedClaimsIn(text as string)).toHaveLength(1);
-    },
-  );
+  ])('still reads the claim in %s', (text) => {
+    expect(releasedClaimsIn(text as string)).toHaveLength(1);
+  });
 });

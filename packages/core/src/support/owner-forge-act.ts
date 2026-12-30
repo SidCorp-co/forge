@@ -103,10 +103,10 @@ async function ownerOfMessage(
     input.act === 'issue.rule_production'
       ? said.authorKey
       : room.kind === 'operations'
-      ? input.act === 'release.promote'
-        ? (named ?? said.authorKey)
-        : said.authorKey
-      : named;
+        ? input.act === 'release.promote'
+          ? (named ?? said.authorKey)
+          : said.authorKey
+        : named;
   if (!owner) {
     return no(
       'SUPPORT_FORGE_ACT_NO_OWNER',

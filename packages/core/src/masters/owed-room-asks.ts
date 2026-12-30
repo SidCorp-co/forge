@@ -37,7 +37,7 @@ function basisNote(
 }
 
 const LATER =
-  " One you cannot keep yet, put later with what it waits on, posting nothing (`'{\"until\":\"<ISO time>\",\"waitsOn\":\"merge request <number> merged\",\"reason\":\"…\"}'` at the same door): it is raised again at that time.";
+  ' One you cannot keep yet, put later with what it waits on, posting nothing (`\'{"until":"<ISO time>","waitsOn":"merge request <number> merged","reason":"…"}\'` at the same door): it is raised again at that time.';
 
 /**
  * Promises the master made in a room thread whose time is out (ISS-1885): each was recorded by the post that

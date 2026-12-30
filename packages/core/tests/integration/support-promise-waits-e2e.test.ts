@@ -153,7 +153,11 @@ describe('ISS-2283 c116: a promise made to wait on a merge request is not due un
       reason: 'only the owner merges !352, tomorrow',
     });
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
-    expect(moved.body).toMatchObject({ until, waitsOn: 'merge request 352 merged', released: false });
+    expect(moved.body).toMatchObject({
+      until,
+      waitsOn: 'merge request 352 merged',
+      released: false,
+    });
     H.mr = 'open';
     expect(await dueIds()).not.toContain(id);
     const [kept] = await rows<{ moves: { until?: string; by?: string }[] }>(
@@ -164,7 +168,9 @@ describe('ISS-2283 c116: a promise made to wait on a merge request is not due un
       UPDATE support_actions SET input = jsonb_set(input, '{dueAt}', to_jsonb(${new Date(Date.now() - 60_000).toISOString()}::text))
        WHERE id = ${id}::uuid`);
     const back = (await promisesOwed()).find((p) => p.id === id);
-    expect(back?.question).toContain('its later time came; it still waits on merge request 352 merged');
+    expect(back?.question).toContain(
+      'its later time came; it still waits on merge request 352 merged',
+    );
   });
 
   it('a request Forge cannot read is said on the promise, which comes due by its time alone', async () => {
