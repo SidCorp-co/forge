@@ -5,9 +5,10 @@
  * PUT and a write of the `acceptance_criteria` text. A reworded criterion is still retired. Two
  * criteria that swap numbers each keep their own row. A wording repeated on the issue that would
  * have to move is refused CRITERIA_RENUMBER_AMBIGUOUS with nothing written, since which row keeps the
- * verdicts cannot be told. Through the app's own routes, against real Postgres.
+ * verdicts cannot be told; one that moves a kept row is warned CRITERIA_RENUMBERED (ISS-2093 c9).
  *
  * @direct-test-of packages/core/src/issues/criteria/store.ts
+ * @direct-test-of packages/core/src/issues/criteria/renumbered.ts
  * @direct-test-of packages/core/src/issues/criteria/match.ts
  */
 
@@ -261,6 +262,60 @@ describe('a criterion that only moved to another number keeps its row and its ve
     const after = await criteriaOf(issueId);
     expect(after.criteria.slice(0, 2).map((r) => r.id)).toEqual(before.criteria.map((r) => r.id));
     expect(after.criteria[1]?.latest?.verdict).toBe('pass');
+  });
+});
+
+describe('a write that renumbers a kept criterion is warned by name (ISS-2093 c9)', () => {
+  type Warned = { warnings?: Array<{ code: string; detail: string; renumbered?: unknown }> };
+
+  it('names each kept criterion whose number moved, on the write and on its dry run', async () => {
+    const issueId = await openIssue();
+    await ok(
+      put(issueId, [
+        { statement: 'A nurse sees the reminder' },
+        { statement: 'A patient can opt out' },
+        { statement: 'A doctor sees the report' },
+      ]),
+    );
+    await judge(issueId, 3, 'pass');
+    const dropMiddle = [
+      { statement: 'A nurse sees the reminder' },
+      { statement: 'A doctor sees the report' },
+    ];
+
+    const dry = (await ok(
+      api(token, 'PUT', `/api/issues/${issueId}/criteria`, { criteria: dropMiddle, dryRun: true }),
+    )) as Warned;
+    const wrote = (await ok(put(issueId, dropMiddle))) as Warned;
+
+    for (const body of [dry, wrote]) {
+      expect(body.warnings).toEqual([
+        {
+          code: 'CRITERIA_RENUMBERED',
+          path: '/criteria',
+          renumbered: [{ from: 3, to: 2 }],
+          detail: expect.stringContaining('3 is now 2'),
+        },
+      ]);
+    }
+    expect(
+      byStatement((await criteriaOf(issueId)).criteria, 'A doctor sees the report'),
+    ).toMatchObject({
+      n: 2,
+      latest: { verdict: 'pass' },
+    });
+  });
+
+  it('warns nothing where every kept criterion keeps its number', async () => {
+    const issueId = await openIssue();
+    await ok(put(issueId, [{ statement: 'A nurse sees the reminder' }]));
+    const kept = (await ok(
+      put(issueId, [
+        { n: 1, statement: 'A nurse sees the reminder' },
+        { n: 3, statement: 'A doctor sees the report' },
+      ]),
+    )) as Warned;
+    expect(kept.warnings).toEqual([]);
   });
 });
 

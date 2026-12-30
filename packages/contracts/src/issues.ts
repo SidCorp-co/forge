@@ -53,6 +53,13 @@ export const CRITERIA_REFUSAL_CODES = [
 ] as const;
 export type CriteriaRefusalCode = (typeof CRITERIA_REFUSAL_CODES)[number];
 
+export interface CriteriaRenumberedWarning {
+	code: "CRITERIA_RENUMBERED";
+	path: "/criteria";
+	detail: string;
+	renumbered: Array<{ from: number; to: number }>;
+}
+
 export const VERDICT_REFUSAL_CODES = [
 	"VERDICT_REFUSED",
 	"VERDICT_VALUE_UNKNOWN",

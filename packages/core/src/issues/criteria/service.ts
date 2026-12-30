@@ -19,6 +19,7 @@ import {
 import type { CriteriaWriter } from './late-add.js';
 import { movedOf } from './moved.js';
 import { keptProbesOf } from './probes.js';
+import { renumberWarnings } from './renumbered.js';
 import { retractTraceTx } from './retract.js';
 import {
   type CriterionInput,
@@ -104,9 +105,16 @@ export async function replaceCriteria(
     if (!(await lockIssue(tx, issueId))) return null;
     const before = await liveRows(tx, issueId);
     if (!(await putCriteria(tx, issueId, criteria, writer))) return null;
-    const after = new Set((await liveRows(tx, issueId)).map((r) => r.id));
-    return verdictsAcrossPut(tx, before, after);
+    return acrossPut(tx, issueId, before);
   });
+}
+
+async function acrossPut(tx: Tx, issueId: string, before: Awaited<ReturnType<typeof liveRows>>) {
+  const after = await liveRows(tx, issueId);
+  return {
+    ...(await verdictsAcrossPut(tx, before, new Set(after.map((r) => r.id)))),
+    warnings: renumberWarnings(before, after),
+  };
 }
 
 /** Thrown inside a dry run's transaction, once every check passed, so that nothing it wrote is kept. */
@@ -122,14 +130,13 @@ export async function replaceCriteriaDryRun(
   criteria: readonly CriterionInput[],
   writer: CriteriaWriter | null = null,
 ) {
-  let answered: Awaited<ReturnType<typeof verdictsAcrossPut>> | null = null;
+  let answered: Awaited<ReturnType<typeof acrossPut>> | null = null;
   try {
     await db.transaction(async (tx) => {
       if (!(await lockIssue(tx, issueId))) throw DRY_RUN_ROLLBACK;
       const before = await liveRows(tx, issueId);
       if (!(await putCriteria(tx, issueId, criteria, writer))) throw DRY_RUN_ROLLBACK;
-      const after = new Set((await liveRows(tx, issueId)).map((r) => r.id));
-      answered = await verdictsAcrossPut(tx, before, after);
+      answered = await acrossPut(tx, issueId, before);
       throw DRY_RUN_ROLLBACK;
     });
   } catch (err) {

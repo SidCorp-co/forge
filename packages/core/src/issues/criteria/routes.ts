@@ -117,11 +117,13 @@ issueCriteriaRoutes.put(
     if (dryRun) {
       const would = await replaceCriteriaDryRun(id, criteria, writer);
       if (!would) throw notFound('issue not found');
-      return c.json({ dryRun: true as const, written: false as const, verdicts: would });
+      const { warnings, ...verdicts } = would;
+      return c.json({ dryRun: true as const, written: false as const, verdicts, warnings });
     }
-    const verdicts = await replaceCriteria(id, criteria, writer);
-    if (!verdicts) throw notFound('issue not found');
-    return c.json({ ...(await criteriaShown(c.get('agency'), issue)), verdicts });
+    const written = await replaceCriteria(id, criteria, writer);
+    if (!written) throw notFound('issue not found');
+    const { warnings, ...verdicts } = written;
+    return c.json({ ...(await criteriaShown(c.get('agency'), issue)), verdicts, warnings });
   },
 );
 
