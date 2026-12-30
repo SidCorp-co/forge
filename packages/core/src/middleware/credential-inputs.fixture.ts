@@ -417,6 +417,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     credentials/mcp-oauth-shape.ts URL.toString in redirectWith
     boxes/sign-in.ts URL handed to lib:set in environmentsWithAddress
     boxes/sign-in.ts URL.toString in signInBoxAs
+    boxes/sign-in.ts URL.toString in lostOnReopen
     support/look-act.ts URL.toString in lookAct
     integrations/inbound-door.ts URL.search in sameEndpoint
     servers/order-values.ts URL.hash in isPlainUrl
