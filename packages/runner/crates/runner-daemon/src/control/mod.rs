@@ -774,11 +774,7 @@ mod credential_refused_tests {
     /// under the adoption's key where one does.
     #[tokio::test]
     async fn an_adopted_pane_s_tokenless_event_is_heard_and_an_unadopted_one_refused_by_name() {
-        let dir = std::env::temp_dir().join(format!(
-            "forge-adopted-ctl-{}",
-            uuid::Uuid::new_v4().simple()
-        ));
-        let mut led = runner_core::ledger::Ledger::open(&dir.join("ledger.sqlite")).unwrap();
+        let mut led = runner_core::ledger::Ledger::open(Path::new(":memory:")).unwrap();
         let ctl = Arc::new(Control {
             ledger: Arc::new(std::sync::Mutex::new(None)),
             ..Arc::try_unwrap(ctl()).ok().unwrap()

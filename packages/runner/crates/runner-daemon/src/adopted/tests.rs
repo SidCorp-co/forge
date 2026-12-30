@@ -16,13 +16,9 @@ const AT_PROMPT: &str = "\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500
 /// A turn running over the composer.
 const WORKING: &str = "\u{273b} Pondering\u{2026} (12s \u{b7} esc to interrupt)\n\n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n\u{276f} \n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n";
 
+/// A ledger of the test's own, in memory, so nothing is left on disk.
 fn ledger() -> Ledger {
-    let dir = std::env::temp_dir().join(format!(
-        "forge-adopted-{}-{}",
-        std::process::id(),
-        uuid::Uuid::new_v4().simple()
-    ));
-    Ledger::open(&dir.join("ledger.sqlite")).unwrap()
+    Ledger::open(std::path::Path::new(":memory:")).unwrap()
 }
 
 /// tmux as a test draws it: what the pane shows, whether it is there, and every call it was asked.
@@ -195,6 +191,9 @@ impl Drop for Server {
             .arg(&self.0)
             .arg("kill-server")
             .output();
+        if let Some(dir) = self.0.parent() {
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }
 
