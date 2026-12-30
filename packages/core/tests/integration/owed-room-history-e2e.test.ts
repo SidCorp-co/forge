@@ -1,5 +1,14 @@
 // ISS-2304 r22: the owed read right after a room write reads the room parts again in the request; on forge-dev each
 // took 4 s, reading by room history. Here: a voiced room with a month of lines beside other projects' rooms.
+// @direct-test-of packages/core/src/support/master-voice-owed.ts
+// @direct-test-of packages/core/src/support/request-slips.ts
+// @direct-test-of packages/core/src/support/placed-owner.ts
+// @direct-test-of packages/core/src/support/master-voice-person.ts
+// @direct-test-of packages/core/src/support/master-context-linked.ts
+// @direct-test-of packages/core/src/support/master-voice-asked.ts
+// @direct-test-of packages/core/src/support/master-voice-status.ts
+// @direct-test-of packages/core/src/support/owed-reach.ts
+// @direct-test-of packages/core/src/masters/owed-compose.ts
 import { appendFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -33,7 +42,7 @@ let ownerId: string;
 let roomId: string;
 const OTHER_ROOMS = 19;
 /** What the room parts may read for one project over this seed; before r22 they read every project's placements and the room's history. */
-const ROWS_READ = 1_000_000_000;
+const ROWS_READ = 40_000;
 const out = (line: string) => {
   if (process.env.OWED_SCALE_OUT) appendFileSync(process.env.OWED_SCALE_OUT, `${line}\n`);
 };
@@ -245,12 +254,6 @@ async function roomPartsRead(): Promise<{ total: number; each: string[] }> {
     const plan = row?.['QUERY PLAN'][0];
     const read = plan ? rowsRead(plan.Plan) : 0;
     total += read;
-    if (process.env.OWED_SCALE_OUT && read > 5000) {
-      const text = (await client.unsafe(`EXPLAIN (ANALYZE) ${s.text}`, s.args)) as {
-        'QUERY PLAN': string;
-      }[];
-      out(text.map((r) => `    ${r['QUERY PLAN']}`).join('\n'));
-    }
     each.push(
       `${read} read, ${plan?.['Execution Time']?.toFixed(1)} ms | ${s.text.replace(/\s+/g, ' ').slice(0, 160)}`,
     );
