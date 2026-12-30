@@ -2,6 +2,7 @@
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.js';
+import { acceptedMissedOf, acceptedMissedSaid } from '../close-accepted-missed.js';
 import { issueDisplayIds } from '../display-ids.js';
 import { SUPERSEDED, supersededVerdictDetail } from './supersede.js';
 
@@ -69,5 +70,7 @@ export async function goneNumberSaid(
   const superseded = await supersededVerdictDetail(executor, issueId, n);
   if (superseded) return superseded;
   const hit = [...(await movedOf(executor, issueId)).values()].reverse().find((m) => m.n === n);
-  return hit ? `${movedSaid(hit)}.` : null;
+  if (hit) return `${movedSaid(hit)}.`;
+  const missed = [...(await acceptedMissedOf(executor, issueId)).values()].find((m) => m.n === n);
+  return missed ? `${acceptedMissedSaid(missed)}.` : null;
 }

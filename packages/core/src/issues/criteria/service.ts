@@ -17,6 +17,7 @@ import {
   verdictsAcrossPut,
 } from './criterion-reword.js';
 import type { CriteriaWriter } from './late-add.js';
+import { acceptedMissedOf } from '../close-accepted-missed.js';
 import { movedOf } from './moved.js';
 import { keptProbesOf } from './probes.js';
 import { renumberWarnings } from './renumbered.js';
@@ -73,12 +74,13 @@ export async function readCriteriaWithDrafts(issue: { id: string; projectId: str
  * (`criteria-weighing.ts`), and beside them the retired ones with every verdict each earned.
  */
 export async function readCriteriaAndRetired(issue: { id: string; projectId: string }) {
-  const [criteria, retired, weighing, superseded, moved] = await Promise.all([
+  const [criteria, retired, weighing, superseded, moved, missed] = await Promise.all([
     readCriteriaWithDrafts(issue),
     listRetiredCriteria(db, issue.id),
     criteriaWeighingOf(issue),
     supersessionsOf(db, issue.id),
     movedOf(db, issue.id),
+    acceptedMissedOf(db, issue.id),
   ]);
   return {
     criteria: criteria.map((c) => ({ ...c, weighing: weighingOf(weighing, c.n) })),
@@ -87,6 +89,8 @@ export async function readCriteriaAndRetired(issue: { id: string; projectId: str
       ...r,
       supersededBy: superseded.get(r.id) ?? null,
       movedTo: moved.get(r.id)?.to ?? null,
+      // closed accepted-missed (REQ-151): its reason, who accepted it and when, never read as met
+      acceptedMissed: missed.get(r.id) ?? null,
     })),
   };
 }

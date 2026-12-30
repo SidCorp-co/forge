@@ -2,8 +2,9 @@
 // once it is met in scope, and move whatever was not done elsewhere so nothing is lost). The run
 // holding it closes it from `awaiting_release`, its merge recorded, once each criterion it did not meet
 // is moved out on the record: to an issue the next batch works, a new issue filed for it, or the
-// requirement it serves. The close names where each one went, and one left with no destination is
-// refused by name (CLOSE_CRITERION_UNPLACED): silent loss is the one thing ruled out.
+// requirement it serves; one whose only gap is a timing already past closes accepted-missed with its
+// reason (`close-accepted-missed.ts`, REQ-151). The close names where each one went, and one left with
+// no destination is refused by name (CLOSE_CRITERION_UNPLACED): silent loss is the one thing ruled out.
 //
 // A criterion stands unmet where the closer names it in `unmet`, or where its newest verdict is a
 // fail this round, not one at or before the issue's latest reopen (`release-close-failing.ts:failingThisRound`,
@@ -19,6 +20,12 @@ import type { Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { issueCriteria } from '../db/schema-issue-criteria.js';
 import { readAdoptionDelivery } from './adoption-delivery.js';
+import {
+  ACCEPTED_MISSED,
+  ACCEPTED_MISSED_WAY,
+  acceptedMissedFault,
+  writeAcceptedMissed,
+} from './close-accepted-missed.js';
 import { liveUnmetFault } from './close-live-unmet.js';
 import { closeNoteFault } from './close-note-guard.js';
 import { NUMBERED_TRACE_FORM, renderCriteriaText } from './criteria/criteria-text.js';
@@ -33,7 +40,9 @@ import type { GuardContext, GuardFault } from './transition-guards.js';
 /** One criterion the closer says it did not meet, and where it goes, as the transition body sends it. */
 export interface UnmetInput {
   criterion: number;
-  to?: { issue: string } | 'requirement' | undefined;
+  to?: { issue: string } | 'requirement' | typeof ACCEPTED_MISSED | undefined;
+  reason?: string | undefined;
+  timingPassedAt?: string | undefined;
 }
 
 /** A destination issue as read before the move's lock: the key the closer sent, and what it names. */
@@ -61,16 +70,16 @@ export interface MovedCriterion {
   requirementCriterionId: string | null;
   to:
     | { kind: 'issue'; issueId: string; key: string }
-    | { kind: 'requirement'; requirementId: string; label: string };
+    | { kind: 'requirement'; requirementId: string; label: string }
+    | { kind: typeof ACCEPTED_MISSED; reason: string; timingPassedAt: string };
 }
 
 /** Where a criterion's destination is refused: its statuses hold the criteria their verdicts were earned on. */
 // status-tuple: differs — these hold criteria fixed by earned verdicts; ISSUE_DISPATCH_TERMINAL_STATUSES says where a dispatch ends, and may grow a status that still takes criteria
 const FROZEN: ReadonlySet<IssueStatus> = new Set(['awaiting_release', 'closed', 'dropped']);
 
-/** The three places a criterion the issue did not meet may go, as every refusal names them. */
-export const UNMET_DESTINATIONS =
-  'an issue the next batch works (`{"criterion":<n>,"to":{"issue":"<its key>"}}`), a new issue filed for it first and named the same way, or the requirement the issue serves (`{"criterion":<n>,"to":"requirement"}`), which holds it through the BC it traces';
+/** The places a criterion the issue did not meet may go, and the past-timing way, as every refusal names them. */
+export const UNMET_DESTINATIONS = `an issue the next batch works (\`{"criterion":<n>,"to":{"issue":"<its key>"}}\`), a new issue filed for it first and named the same way, or the requirement the issue serves (\`{"criterion":<n>,"to":"requirement"}\`), which holds it through the BC it traces; ${ACCEPTED_MISSED_WAY}`;
 
 /** The destination issues `unmet` names, read before the lock, by key or uuid in the issue's project. */
 export async function readCloseScopeFacts(
@@ -81,7 +90,7 @@ export async function readCloseScopeFacts(
   const named = new Map<string, NamedIssue>();
   for (const entry of unmet) {
     const to = entry.to;
-    if (!to || to === 'requirement' || named.has(to.issue)) continue;
+    if (!to || typeof to === 'string' || named.has(to.issue)) continue;
     const id = await issueIdOfKey(to.issue, projectId);
     if (!id) {
       named.set(to.issue, { sent: to.issue, issue: null });
@@ -134,7 +143,7 @@ export async function closeScopeOf(
   executor: Pick<Tx, 'execute'>,
   issue: { id: string; projectId: string },
   facts: CloseScopeFacts,
-): Promise<{ unplaced: Unplaced[]; moves: MovedCriterion[] }> {
+): Promise<{ unplaced: Unplaced[]; moves: MovedCriterion[]; reasonless: number[] }> {
   const live = await listCriteria(executor, issue.id);
   const byN = new Map(live.map((c) => [c.n, c]));
   const [own] = (await executor.execute(sql`
@@ -150,7 +159,10 @@ export async function closeScopeOf(
   );
   const unplaced: Unplaced[] = [];
   const moves: MovedCriterion[] = [];
+  const reasonless: number[] = [];
   const named = new Set<number>();
+  const thisRound = await failingThisRound(executor, issue.id);
+  const now = new Date();
   for (const entry of facts.unmet) {
     if (named.has(entry.criterion)) {
       unplaced.push({
@@ -178,6 +190,32 @@ export async function closeScopeOf(
     const to = entry.to;
     if (!to) {
       unplaced.push({ criterion: c.n, why: 'it names no destination' });
+      continue;
+    }
+    if (to !== ACCEPTED_MISSED && (entry.reason !== undefined || entry.timingPassedAt !== undefined)) {
+      unplaced.push({
+        criterion: c.n,
+        why: '`reason` and `timingPassedAt` go only with `"to":"accepted_missed"`, and it names another destination',
+      });
+      continue;
+    }
+    if (to === ACCEPTED_MISSED) {
+      const reason = entry.reason?.trim();
+      if (!reason) {
+        reasonless.push(c.n);
+        continue;
+      }
+      const fault = acceptedMissedFault(c, entry, thisRound, now);
+      if (fault) unplaced.push({ criterion: c.n, why: fault });
+      else
+        moves.push({
+          ...base,
+          to: {
+            kind: ACCEPTED_MISSED,
+            reason,
+            timingPassedAt: new Date(entry.timingPassedAt ?? '').toISOString(),
+          },
+        });
       continue;
     }
     if (to === 'requirement') {
@@ -218,17 +256,17 @@ export async function closeScopeOf(
   }
   // a fail recorded at or before the latest reopen judged the build it rejected: the release's close
   // ignores it (ISS-1397), and so does this one, one rule for both closes
-  for (const c of await failingThisRound(executor, issue.id)) {
+  for (const c of thisRound) {
     if (named.has(c.n)) continue;
     unplaced.push({
       criterion: c.n,
       why: 'its newest verdict is a fail, and the close names no destination for it',
     });
   }
-  return { unplaced: unplaced.sort((a, b) => a.criterion - b.criterion), moves };
+  return { unplaced: unplaced.sort((a, b) => a.criterion - b.criterion), moves, reasonless };
 }
 
-/** The refusal of a close leaving criteria with nowhere to go: each named, and the three destinations. */
+/** The refusal of a close leaving criteria with nowhere to go: each named, and the ways to place it. */
 export function unplacedDetail(unplaced: readonly Unplaced[]): string {
   const each = unplaced.map((u) => `criterion ${u.criterion}: ${u.why}`).join('; ');
   return `an issue closes when its criteria are met in scope, and each one it did not meet is moved out on the record first, so none is lost. This close leaves ${unplaced.length === 1 ? 'a criterion' : `${unplaced.length} criteria`} with nowhere to go (${each}). Name a destination for each in \`unmet\` on the move: ${UNMET_DESTINATIONS}.`;
@@ -267,10 +305,15 @@ async function bcCodesOf(
 export async function moveUnmetCriteria(
   tx: Tx,
   moves: readonly MovedCriterion[],
+  by: string,
 ): Promise<{ sentences: string[]; landed: Array<{ issueId: string; n: number; from: number }> }> {
   const sentences: string[] = [];
   const landed: Array<{ issueId: string; n: number; from: number }> = [];
   for (const move of moves) {
+    if (move.to.kind === ACCEPTED_MISSED) {
+      sentences.push(await writeAcceptedMissed(tx, { ...move, ...move.to }, by));
+      continue;
+    }
     if (move.to.kind === 'requirement') {
       await tx.execute(sql`
         UPDATE issue_criteria SET retired_at = now(), moved_to_requirement_id = ${move.to.requirementId}::uuid
@@ -326,14 +369,14 @@ export async function postMovedOut(
   by: string,
   moves: readonly MovedCriterion[],
 ): Promise<string[]> {
-  const { sentences, landed } = await moveUnmetCriteria(tx, moves);
+  const { sentences, landed } = await moveUnmetCriteria(tx, moves, by);
   const keys = await issueDisplayIds([issueId], tx);
   const from = keys.get(issueId) ?? issueId;
   await postIssueNotice(
     {
       issueId,
       authorId: by,
-      body: `Closed met in scope. Each criterion it did not meet was moved out first: ${sentences.join('; ')}.`,
+      body: `Closed met in scope. Each criterion it did not meet was placed first: ${sentences.join('; ')}.`,
     },
     tx,
   );
@@ -405,6 +448,14 @@ export async function inScopeGuard(
     ctx.issue,
     ctx.facts.closeScope ?? { unmet: [], issues: new Map() },
   );
+  if (scope.reasonless.length > 0) {
+    const each = scope.reasonless.map((n) => `criterion ${n}`).join(', ');
+    return {
+      code: 'CLOSE_ACCEPTED_MISSED_REASON_REQUIRED',
+      detail: `a criterion closed accepted-missed keeps why its miss was accepted, and ${each} ${scope.reasonless.length === 1 ? 'names' : 'name'} \`"to":"accepted_missed"\` with no \`reason\`: a reason is required. Send it on the entry: \`{"criterion":<n>,"to":"accepted_missed","reason":"<why the miss is accepted>","timingPassedAt":"<ISO time>"}\`.`,
+      details: { from: ctx.from, to: ctx.to, criteria: scope.reasonless },
+    };
+  }
   if (scope.unplaced.length > 0) {
     return {
       code: 'CLOSE_CRITERION_UNPLACED',
@@ -413,7 +464,7 @@ export async function inScopeGuard(
         from: ctx.from,
         to: ctx.to,
         unplaced: scope.unplaced,
-        destinations: ['next_batch_issue', 'new_issue', 'requirement'],
+        destinations: ['next_batch_issue', 'new_issue', 'requirement', ACCEPTED_MISSED],
       },
     };
   }

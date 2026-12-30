@@ -59,6 +59,12 @@ export const issueCriteria = pgTable(
     movedToCriterionId: uuid('moved_to_criterion_id'),
     /** Where the close that retired it moved it: the requirement, holding it through the BC it traces. */
     movedToRequirementId: uuid('moved_to_requirement_id'),
+    /** Why the close that retired it accepted it as missed: its only gap a timing already past (REQ-151). */
+    acceptedMissedReason: text('accepted_missed_reason'),
+    acceptedMissedBy: uuid('accepted_missed_by'),
+    acceptedMissedAt: timestamp('accepted_missed_at', { withTimezone: true }),
+    /** The moment its timing passed, as the close named it. */
+    timingPassedAt: timestamp('timing_passed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -80,6 +86,10 @@ export const issueCriteria = pgTable(
     movedChk: check(
       'issue_criteria_moved_chk',
       sql`(${t.movedToCriterionId} IS NULL AND ${t.movedToRequirementId} IS NULL) OR (${t.retiredAt} IS NOT NULL AND (${t.movedToCriterionId} IS NULL OR ${t.movedToRequirementId} IS NULL))`,
+    ),
+    acceptedMissedChk: check(
+      'issue_criteria_accepted_missed_chk',
+      sql`${t.acceptedMissedReason} IS NULL OR (${t.retiredAt} IS NOT NULL AND ${t.acceptedMissedAt} IS NOT NULL AND ${t.timingPassedAt} IS NOT NULL AND ${t.movedToCriterionId} IS NULL AND ${t.movedToRequirementId} IS NULL AND ${t.acceptedMissedReason} ~ '[^[:space:]]')`,
     ),
     nChk: check('issue_criteria_n_chk', sql`${t.n} >= 1`),
     titleChk: check('issue_criteria_title_chk', criterionTitleCheck(t.title)),

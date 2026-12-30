@@ -327,7 +327,11 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: "the release that shipped it",
 	},
 	CLOSE_CRITERION_UNPLACED: {
-		way: "name where each unmet criterion goes in `unmet` on the close (the next batch's issue, a new issue or the requirement)",
+		way: "name where each unmet criterion goes in `unmet` on the close (the next batch's issue, a new issue or the requirement), or, where its only gap is a timing already past, close it accepted-missed with a reason",
+		opens: HOLDER,
+	},
+	CLOSE_ACCEPTED_MISSED_REASON_REQUIRED: {
+		way: "send `reason` on each `unmet` entry naming `\"to\":\"accepted_missed\"`",
 		opens: HOLDER,
 	},
 	CLOSE_CRITERION_UNBUILT: {

@@ -41,8 +41,9 @@ export const transitionBodySchema = z
     // a defect stall; both are refused on any other target
     cause: z.enum(REOPEN_CAUSES).optional(),
     evidence: defectEvidenceSchema.optional(),
-    // a close's criteria it did not meet, each with where it goes: an issue by key or id, or the
-    // requirement it serves; one with no `to` is refused by name at the close (`close-in-scope.ts`)
+    // a close's criteria it did not meet, each with where it goes: an issue by key or id, the
+    // requirement it serves, or accepted-missed where its only gap is a past timing; one with no
+    // `to` is refused by name at the close (`close-in-scope.ts`)
     unmet: z
       .array(
         z
@@ -52,8 +53,13 @@ export const transitionBodySchema = z
               .union([
                 z.object({ issue: z.string().trim().min(1).max(200) }).strict(),
                 z.literal('requirement'),
+                z.literal('accepted_missed'),
               ])
               .optional(),
+            // with `accepted_missed` only: why the miss is accepted, and when the timing passed (REQ-151);
+            // one sent without a reason is refused by name at the close, never by its shape
+            reason: z.string().max(REASON_PARAGRAPH_MAX).optional(),
+            timingPassedAt: z.string().max(64).optional(),
           })
           .strict(),
       )
