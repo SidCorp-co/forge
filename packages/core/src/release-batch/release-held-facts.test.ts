@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const headHeldBy = vi.fn();
 vi.mock('./head-already-tagged.js', () => ({ headHeldBy: (...a: unknown[]) => headHeldBy(...a) }));
+const residueReleasesOf = vi.fn(async (_p: string, _ids: readonly string[]) => new Map());
+vi.mock('./residue.js', () => ({
+  residueReleasesOf: (p: string, ids: readonly string[]) => residueReleasesOf(p, ids),
+}));
 vi.mock('./promotion-standing.js', () => ({ mergedPromotionOf: vi.fn(async () => 7) }));
 vi.mock('../project-config/index.js', () => ({
   readReleasePath: vi.fn(async () => ({
@@ -15,7 +19,7 @@ import { heldFactsOf } from './release-held-facts.js';
 import type { Part } from './release-read-views.js';
 
 const part = (state: string, over: Partial<Part> = {}) =>
-  ({ state, version: '1.0.0', landedOn: null, releasedAt: null, ...over }) as unknown as Part;
+  ({ state, version: '1.0.0', issueIds: [], landedOn: null, releasedAt: null, ...over }) as unknown as Part;
 
 beforeEach(() => headHeldBy.mockReset());
 
@@ -30,6 +34,22 @@ describe('heldFactsOf', () => {
     const r = await heldFactsOf('p', [part('shipped')], true);
     expect(r.headHeldBy).toBeNull();
     expect(headHeldBy).not.toHaveBeenCalled();
+  });
+
+  // FB-1630 c2: the draft names the release that shipped its residue, never the head's holder
+  it('names the oldest release whose residue is the whole draft, and none where one issue is new work', async () => {
+    headHeldBy.mockResolvedValue({ version: '0.35.0' });
+    const at = (d: string) => new Date(`2026-12-${d}T00:00:00Z`);
+    residueReleasesOf.mockResolvedValue(
+      new Map([
+        ['a', { version: '0.34.0', releasedAt: at('20') }],
+        ['b', { version: '0.33.0', releasedAt: at('10') }],
+      ]),
+    );
+    const draft = (ids: string[]) => part('draft', { issueIds: ids });
+    expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBe('0.33.0');
+    expect((await heldFactsOf('p', [draft(['a', 'c'])], false)).residueHeldBy).toBeNull();
+    expect((await heldFactsOf('p', [draft([])], false)).residueHeldBy).toBeNull();
   });
 
   it('reads promotions only on the release page', async () => {

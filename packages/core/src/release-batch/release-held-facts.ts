@@ -6,6 +6,7 @@ import { readReleasePath } from '../project-config/index.js';
 import { headHeldBy } from './head-already-tagged.js';
 import { mergedPromotionOf } from './promotion-standing.js';
 import type { Part } from './release-read-views.js';
+import { residueReleasesOf } from './residue.js';
 
 /** The branch production deploys from, as the project document declares it; null where it declares no production. */
 export async function deploysFromOf(projectId: string): Promise<string | null> {
@@ -19,18 +20,33 @@ export async function productionDeclared(projectId: string): Promise<boolean> {
   return read.ok ? read.path.production != null : true;
 }
 
+/** The oldest release that shipped every issue of the draft on its roster and could not close it, or null (FB-1630). */
+async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promise<string | null> {
+  const draft = parts.find((p) => p.state === 'draft');
+  if (!draft || draft.issueIds.length === 0) return null;
+  const residue = await residueReleasesOf(projectId, draft.issueIds);
+  const releases = draft.issueIds.map((id) => residue.get(id));
+  if (releases.some((r) => r === undefined)) return null;
+  const [oldest] = releases.sort((a, b) => (a?.releasedAt.getTime() ?? 0) - (b?.releasedAt.getTime() ?? 0));
+  return oldest?.version ?? null;
+}
+
 export async function heldFactsOf(
   projectId: string,
   parts: readonly Part[],
   withHeld: boolean,
-): Promise<{ headHeldBy: string | null; promotedBy: Map<string, number> }> {
+): Promise<{
+  headHeldBy: string | null;
+  residueHeldBy: string | null;
+  promotedBy: Map<string, number>;
+}> {
   const promotedBy = new Map<string, number>();
   // a cut no door would take names no act, so every read that places a draft asks the head, from rows
   // the shipped read holds for every project at once; only a draft reads it (ISS-1645)
-  const held = parts.some((p) => p.state === 'draft')
-    ? await headHeldBy(projectId, 'records')
-    : null;
-  if (!withHeld) return { headHeldBy: held?.version ?? null, promotedBy };
+  const [held, residueHeldBy] = parts.some((p) => p.state === 'draft')
+    ? await Promise.all([headHeldBy(projectId, 'records'), residueHeldByOf(projectId, parts)])
+    : [null, null];
+  if (!withHeld) return { headHeldBy: held?.version ?? null, residueHeldBy, promotedBy };
   const deploysFrom = await deploysFromOf(projectId);
   if (deploysFrom !== null) {
     for (const p of parts) {
@@ -39,5 +55,5 @@ export async function heldFactsOf(
       if (n !== null) promotedBy.set(p.version, n);
     }
   }
-  return { headHeldBy: held?.version ?? null, promotedBy };
+  return { headHeldBy: held?.version ?? null, residueHeldBy, promotedBy };
 }

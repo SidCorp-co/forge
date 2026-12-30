@@ -10,7 +10,8 @@
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
-import { accountActor } from '../issues/index.js';
+import { rowsOf } from '../db/raw-sql.js';
+import { accountActor, residueUnchangedSql } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { unclosedOf } from './close-failure.js';
 import { shippedIntoCloseReason } from './close-reason.js';
@@ -99,6 +100,31 @@ export async function holdResidue(
       }),
     now: new Date(),
   });
+}
+
+/**
+ * Of `issueIds`, each still the residue of a release that shipped it, with the oldest such release's
+ * version: on its `rosterUnclosed`, never closed into it nor moved off it, and neither reopened nor
+ * landed again since it was cut (FB-1630). Its record is `release-records` against that version.
+ */
+export async function residueReleasesOf(
+  projectId: string,
+  issueIds: readonly string[],
+): Promise<Map<string, { version: string; releasedAt: Date }>> {
+  if (issueIds.length === 0) return new Map();
+  const listed = (key: string) => sql`(r.release_roster -> ${key}) @> to_jsonb(a.id)`;
+  const rows = rowsOf<{ id: string; version: string; at: Date | string }>(
+    await db.execute(sql`
+      SELECT DISTINCT ON (a.id) a.id, r.release_version AS version, r.release_released_at AS at
+        FROM pipeline_runs r
+        JOIN unnest(${sql.param([...issueIds])}::text[]) AS a(id) ON ${listed('rosterUnclosed')}
+       WHERE r.project_id = ${projectId}::uuid
+         AND r.release_version IS NOT NULL AND r.release_released_at IS NOT NULL
+         AND NOT ${listed('rosterClosed')} AND NOT ${listed('rosterSuperseded')}
+         AND ${residueUnchangedSql(sql`a.id`)}
+       ORDER BY a.id, r.release_released_at ASC, r.id`),
+  );
+  return new Map(rows.map((r) => [r.id, { version: r.version, releasedAt: new Date(r.at) }]));
 }
 
 /** A shipped release that still carries a residue, as a release-record against it closes into it. */

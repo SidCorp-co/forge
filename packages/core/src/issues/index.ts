@@ -319,6 +319,7 @@ export {
   releasedSql,
   releaseRunsHoldingSql,
   reopenedAtOf,
+  residueUnchangedSql,
   reopenedMovesOf,
   reopenedRoundsOf,
   reworkedSince,

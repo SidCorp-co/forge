@@ -60,6 +60,7 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     landedOn: p.landedOn,
     promotedBy: p.landedOn ? (s.promotedBy?.get(p.version) ?? null) : null,
     headHeldBy: p.state === 'draft' ? (s.headHeldBy ?? null) : null,
+    residueHeldBy: p.state === 'draft' ? (s.residueHeldBy ?? null) : null,
     released: s.facts.released,
     servedBy: laterCarrierOf(p, s.facts),
     required: s.required,

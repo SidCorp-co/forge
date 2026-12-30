@@ -247,6 +247,7 @@ export async function sharedFor(
     production: deploysFrom !== null,
     deployable: await productionDeclared(projectId),
     headHeldBy: held.headHeldBy,
+    residueHeldBy: held.residueHeldBy,
     current,
     required,
     // `release_approval` reads the document alone, which this read already holds

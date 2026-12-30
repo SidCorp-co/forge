@@ -12,6 +12,7 @@ import {
   issueIdsOf,
   landedBuildsOf,
   type Reading,
+  residueReleasesOf,
   servedCarries,
   servedProductionCommit,
 } from '../release-batch/index.js';
@@ -140,6 +141,12 @@ async function newestWaiting(projectId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+/** Where a shipped release had the issue on its roster and could not close it, that release and the record that closes it there (FB-1630). */
+function residueClause(projectId: string, id: string, version: string | undefined): string {
+  if (!version) return '';
+  return ` (release ${version} shipped it on its roster and could not close it: record it there with POST /api/projects/${projectId}/release-records { issueIds: ["${id}"], version: "${version}", account }, or close it once its criteria are met)`;
+}
+
 async function whyNot(
   projectId: string,
   id: string,
@@ -147,10 +154,12 @@ async function whyNot(
   landing: { sha: string } | { sha: null; why: string } | undefined,
   production: Reading<string>,
   unshipped: ReadonlySet<string>,
+  residue: ReadonlyMap<string, { version: string }>,
 ): Promise<string | null> {
+  const owed = residueClause(projectId, id, residue.get(id)?.version);
   if (!landing || landing.sha === null) {
     return unshipped.has(id)
-      ? `${key} names no landing production could serve (${landing && 'why' in landing ? landing.why : 'not found'})`
+      ? `${key} names no landing production could serve (${landing && 'why' in landing ? landing.why : 'not found'})${owed}`
       : null;
   }
   const holds = production.ok ? await served(projectId, landing.sha, production.value) : production;
@@ -159,7 +168,7 @@ async function whyNot(
     return `production serves ${short(production.value)}, which does not hold ${key}'s landing ${short(landing.sha)}`;
   }
   if (!unshipped.has(id)) return null;
-  return `${key} landed at ${short(landing.sha)}, no shipped release holds it, and what production serves could not be read against it: ${holds.ok ? 'no answer' : holds.why}`;
+  return `${key} landed at ${short(landing.sha)}, no shipped release holds it, and what production serves could not be read against it: ${holds.ok ? 'no answer' : holds.why}${owed}`;
 }
 
 export const postClaimRefusal = (
@@ -200,6 +209,7 @@ export async function releasedClaimRefusal(
     unshippedOf(about),
     servedProductionCommit(projectId),
   ]);
+  const residue = await residueReleasesOf(projectId, [...unshipped]);
   const reasons = await Promise.all(
     about.map((id) =>
       whyNot(
@@ -209,6 +219,7 @@ export async function releasedClaimRefusal(
         builds.get(id.toLowerCase()),
         production,
         unshipped,
+        residue,
       ),
     ),
   );

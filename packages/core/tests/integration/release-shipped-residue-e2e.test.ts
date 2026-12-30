@@ -16,6 +16,8 @@
  * @direct-test-of packages/core/src/release-batch/record-door.ts
  * @direct-test-of packages/core/src/release-batch/state.ts
  * @direct-test-of packages/core/src/release-batch/finish.ts
+ * @direct-test-of packages/core/src/issues/release-evidence.ts
+ * @direct-test-of packages/core/src/support/released-claim.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -314,6 +316,111 @@ describe('adminhub-api 0.9.0: approved, merged, deployed, 12 of 13 closed, one h
     const { version, ids } = await shippedWithOneRefused();
     const stray = await record([ids[0] as string], version);
     expect(codeOf(stray.body), JSON.stringify(stray.body)).toBe('RELEASE_RESIDUE_NOT_HELD');
+  });
+});
+
+// FB-1630 (sid-sso ISS-36): the release deployed the residue's work, and its holder's own close, once
+// what held it lifted, is what counts it shipped there; no record is written for it.
+const shippedIn = async (id: string) => {
+  const { shippedReleasesOf } = await import('../../src/pipeline/release-runs.js');
+  return (await shippedReleasesOf(world.projectId, [id])).get(id)?.version ?? null;
+};
+const draftRoster = async () => {
+  const { draftReleaseIssueIds } = await import('../../src/release-batch/index.js');
+  return draftReleaseIssueIds(world.projectId);
+};
+const postRefused = async (text: string) => {
+  const { postClaimRefusal } = await import('../../src/support/released-claim.js');
+  const out = await postClaimRefusal(world.projectId, { text });
+  return out && !out.ok ? (out.refusals[0] ?? null) : null;
+};
+const closeByHand = (id: string) =>
+  api(world.token, 'POST', `/api/issues/${id}/transition`, { toStatus: 'closed' });
+
+async function answeredResidue() {
+  const shipped = await shippedWithOneRefused();
+  const answered = await api(world.token, 'POST', `/api/questions/${shipped.questionId}/answer`, {
+    round: 1,
+    text: 'Keep the old column for one release.',
+  });
+  expect(answered.status, JSON.stringify(answered.body)).toBeLessThan(300);
+  return shipped;
+}
+
+describe('FB-1630: a residue its holder closes by hand counts as shipped in the release that deployed it', () => {
+  it('names the release, leaves every draft, and lets a room say it is live there', async () => {
+    const { held, version } = await answeredResidue();
+    expect(await shippedIn(held)).toBeNull();
+    expect(await draftRoster()).toContain(held);
+    const closed = await closeByHand(held);
+    expect(closed.status, JSON.stringify(closed.body)).toBeLessThan(300);
+    expect(await statusOf(held)).toBe('closed');
+    expect(await shippedIn(held)).toBe(version);
+    expect(await draftRoster()).not.toContain(held);
+    expect(await postRefused(`ISS-13 is released to production in ${version}.`)).toBeNull();
+    const [records] = await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM pipeline_runs WHERE project_id = ${world.projectId}`);
+    expect(records?.n, 'no shipped-in record or second run was written').toBe(1);
+  });
+
+  it('never counts a release whose deploy did not come up', async () => {
+    const { held, runId } = await answeredResidue();
+    await db.execute(sql`UPDATE pipeline_runs SET release_released_at = NULL WHERE id = ${runId}`);
+    expect((await closeByHand(held)).status).toBeLessThan(300);
+    expect(await shippedIn(held)).toBeNull();
+    expect(await draftRoster()).toContain(held);
+  });
+
+  it('never counts an issue landed again after the release was cut', async () => {
+    const { held } = await answeredResidue();
+    await db.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${held}`);
+    expect((await closeByHand(held)).status).toBeLessThan(300);
+    expect(await shippedIn(held)).toBeNull();
+    expect(await draftRoster()).toContain(held);
+  });
+
+  it('never counts an issue reopened after the release was cut', async () => {
+    const { held } = await answeredResidue();
+    expect((await closeByHand(held)).status).toBeLessThan(300);
+    const reopened = await api(world.token, 'POST', `/api/issues/${held}/transition`, {
+      toStatus: 'reopen',
+      reason: 'the writer drops the column after all',
+    });
+    expect(reopened.status, JSON.stringify(reopened.body)).toBeLessThan(300);
+    expect(await shippedIn(held)).toBeNull();
+  });
+});
+
+describe('FB-1630 c2: a "released" post about a residue still at the gate names its release and record', () => {
+  it('names the release that had it on its roster and the call, which is then accepted as written', async () => {
+    const { held, version, runId } = await answeredResidue();
+    const refused = await postRefused(`ISS-13 is released to production in ${version}.`);
+    expect(refused?.code).toBe('SUPPORT_RELEASED_NOT_SERVED');
+    const route = `POST /api/projects/${world.projectId}/release-records`;
+    expect(refused?.detail).toContain(`release ${version} shipped it on its roster`);
+    expect(refused?.detail).toContain(route);
+    const named = await call('POST', '/release-records', {
+      issueIds: [held],
+      version,
+      account: 'the residue of that release, its question answered',
+    });
+    expect(named.status, JSON.stringify(named.body)).toBe(201);
+    expect(named.body).toMatchObject({ runId, version, closed: [held], failed: [] });
+    expect(await postRefused(`ISS-13 is released to production in ${version}.`)).toBeNull();
+  });
+
+  it('names no record for work no release shipped', async () => {
+    await shippedWithOneRefused();
+    const id = randomUUID();
+    await db.execute(sql`
+      INSERT INTO issues (id, project_id, iss_seq, title, status, created_by_id, release_notes,
+                          merged_at, merged_commit_sha, merged_target)
+      VALUES (${id}, ${world.projectId}, 40, 'later work', 'in_progress', ${world.ownerId},
+              ${JSON.stringify(NOTE)}::jsonb, now(), ${'e'.repeat(40)}, ${STG})`);
+    await seedIssueStatus(id, 'awaiting_release');
+    const refused = await postRefused('ISS-40 is released to production.');
+    expect(refused?.code).toBe('SUPPORT_RELEASED_NOT_SERVED');
+    expect(refused?.detail).not.toContain('release-records');
   });
 });
 

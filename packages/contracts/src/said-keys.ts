@@ -1999,6 +1999,10 @@ export const SAID = {
 		en: "release {v} holds this head: record its shipped work with {route}",
 		vars: { v: "version", route: "code" },
 	},
+	"releases.rule.residueHeld": {
+		en: "release {v} shipped this work and could not close it: record it there with {route}",
+		vars: { v: "version", route: "code" },
+	},
 	"releases.rule.landedPromoted": {
 		en: "landed on {branch}; promotion !{number} merged: record the served release with {route}",
 		vars: { branch: "name", number: "count", route: "code" },

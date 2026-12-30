@@ -115,6 +115,8 @@ export interface Shared {
   deployable?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
+  /** The oldest shipped release whose residue is the draft's whole roster (`release-held-facts.ts`, FB-1630); null where none. */
+  residueHeldBy?: string | null;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
   promotedBy?: ReadonlyMap<string, number>;
   viewer: ViewerFacts | null;

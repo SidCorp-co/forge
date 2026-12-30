@@ -126,6 +126,7 @@ export { type AutomaticReleaseSweepResult, sweepAutomaticReleases } from './rele
 export { registerReleaseTag } from './release-tag.js';
 export type { ViewerFacts } from './release-view.js';
 export { releasedLineReads } from './released-line.js';
+export { residueReleasesOf } from './residue.js';
 export { readServedAncestry, type ServedAncestryPassResult } from './served-ancestry.js';
 export { servedOnEnvironment } from './serving-reading.js';
 export {

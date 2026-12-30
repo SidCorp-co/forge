@@ -92,10 +92,35 @@ export function holdingReleaseRunsSql(issueId: SQL, projectId: SQL): SQL {
 
 type RosterKey = 'issueIds' | 'rosterUnclosed' | 'rosterClosed' | 'rosterSuperseded';
 
+const listedSql = (key: RosterKey, issueId: SQL) =>
+  sql`(r.release_roster -> ${sql.raw(`'${key}'`)}) @> to_jsonb(${issueId}::text)`;
+
+/**
+ * The residue issue `issueId` of the shipped run aliased `r` still carries the work `r` deployed:
+ * neither reopened nor landed again since `r` was cut (FB-1630). Never NULL.
+ */
+export function residueUnchangedSql(issueId: SQL): SQL {
+  return sql`EXISTS (SELECT 1 FROM issues ri
+     WHERE ri.id = ${issueId}::uuid AND ri.merged_at IS NOT NULL AND ri.merged_at <= r.created_at
+       AND NOT EXISTS (SELECT 1 FROM kernel_transitions o
+                        WHERE o.entity = 'issue' AND o.entity_id = ri.id
+                          AND o.to_status = 'reopen' AND o.created_at > r.created_at))`;
+}
+
+/** Its holder closed the residue `issueId` of `r` from the gate after `r` was cut, its work unchanged since (FB-1630). */
+function residueClosedByHolderSql(issueId: SQL): SQL {
+  return sql`(CASE WHEN ${listedSql('rosterUnclosed', issueId)} THEN ${residueUnchangedSql(issueId)}
+      AND coalesce((SELECT c.from_status = 'awaiting_release' AND c.created_at > r.created_at
+                      FROM kernel_transitions c
+                     WHERE c.entity = 'issue' AND c.entity_id = ${issueId}::uuid AND c.to_status = 'closed'
+                     ORDER BY c.created_at DESC, c.id DESC LIMIT 1), false)
+      AND EXISTS (SELECT 1 FROM issues ci WHERE ci.id = ${issueId}::uuid AND ci.status = 'closed')
+    ELSE false END)`;
+}
+
 function holdsWorkSql(issueId: SQL): SQL {
-  const listed = (key: RosterKey) =>
-    sql`(r.release_roster -> ${sql.raw(`'${key}'`)}) @> to_jsonb(${issueId}::text)`;
-  return sql`((${listed('issueIds')} AND NOT ${listed('rosterUnclosed')}) OR ${listed('rosterClosed')})
+  const listed = (key: RosterKey) => listedSql(key, issueId);
+  return sql`((${listed('issueIds')} AND (NOT ${listed('rosterUnclosed')} OR ${residueClosedByHolderSql(issueId)})) OR ${listed('rosterClosed')})
        AND NOT ${listed('rosterSuperseded')}
        AND NOT ${leftClosedAfterSql(issueId, sql`r.release_released_at`)}`;
 }
