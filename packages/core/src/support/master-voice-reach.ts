@@ -22,6 +22,21 @@ import { supportActions } from '../db/schema-support.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
 import { type RoomRow, roomsOnRid } from './store.js';
+import { projectSlugsOfRecordedThreads } from './thread.js';
+
+/**
+ * The projects of `room`'s recorded threads (`operations.threads`), by thread id: a project's own thread
+ * is its own whether or not `masterVoice.projects` lists it (FB-1805).
+ */
+async function recordedOwnersOf(room: RoomRow): Promise<Map<string, string[]>> {
+  const slugs = await projectSlugsOfRecordedThreads(room);
+  if (slugs.size === 0) return new Map();
+  const siblings = await orgSiblingProjects(room.projectId);
+  const idOf = (slug: string) => siblings.find((p) => p.slug === slug)?.id;
+  return new Map(
+    [...slugs].map(([thread, of]) => [thread, of.flatMap((slug) => idOf(slug) ?? [])]),
+  );
+}
 
 /**
  * How the masters of a message were chosen; carried on the row as `output.voiced.basis`. `reconstructed` is
@@ -97,7 +112,9 @@ async function readCandidatesOfChatRoom(
   for (const r of await roomsOnRid(room.rid)) {
     ids.add(r.projectId);
     const voice = await masterVoiceOf(r);
-    if (voice) for (const id of await mastersOfVoicedRoom(r, voice)) ids.add(id);
+    if (!voice) continue;
+    for (const id of await mastersOfVoicedRoom(r, voice)) ids.add(id);
+    for (const owners of (await recordedOwnersOf(r)).values()) for (const id of owners) ids.add(id);
   }
   return db
     .select({
@@ -134,17 +151,25 @@ async function namedIn(text: string, candidates: readonly KeyCandidate[]): Promi
 interface VoicedGroup {
   rooms: { room: RoomRow; candidates: string[] }[];
   candidates: string[];
+  /** Each recorded thread's projects: the thread's own project first, before any a post only names. */
+  recorded: Map<string, string[]>;
 }
 
 /** Every voiced record of `room`'s chat room (itself included), or null where `room` is not voiced. */
 async function voicedGroupOf(room: RoomRow): Promise<VoicedGroup | null> {
   const rooms: VoicedGroup['rooms'] = [];
+  const recorded = new Map<string, string[]>();
   for (const r of await roomsOnRid(room.rid)) {
     const voice = await masterVoiceOf(r);
-    if (voice) rooms.push({ room: r, candidates: await mastersOfVoicedRoom(r, voice) });
+    if (!voice) continue;
+    const own = await recordedOwnersOf(r);
+    for (const [thread, owners] of own)
+      recorded.set(thread, [...new Set([...(recorded.get(thread) ?? []), ...owners])]);
+    const named = await mastersOfVoicedRoom(r, voice);
+    rooms.push({ room: r, candidates: [...new Set([...named, ...[...own.values()].flat()])] });
   }
   if (!rooms.some((r) => r.room.id === room.id)) return null;
-  return { rooms, candidates: [...new Set(rooms.flatMap((r) => r.candidates))] };
+  return { rooms, candidates: [...new Set(rooms.flatMap((r) => r.candidates))], recorded };
 }
 
 /** The shape of a master post that gives the thread away instead of taking it. */
@@ -230,6 +255,8 @@ async function chooseReach(
 ): Promise<VoicedReach> {
   const { candidates } = group;
   if (candidates.length <= 1) return { projects: [...candidates], basis: 'only' };
+  const own = (group.recorded.get(message.thread) ?? []).filter((p) => candidates.includes(p));
+  if (own.length > 0) return { projects: own, basis: 'thread' };
   const home = (group.rooms[0] as VoicedGroup['rooms'][number]).room.projectId;
   const roomIds = group.rooms.map((r) => r.room.id);
   const poster = await threadProjectOf(

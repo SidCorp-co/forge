@@ -1,0 +1,1 @@
+**A message in a project's own thread of a shared room goes to that project.** It is owed to its master, and the receiver is offered it, even where the room's master voice lists only the home project.
