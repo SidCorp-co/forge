@@ -1,28 +1,12 @@
-//! The local socket a session on this box talks to, and why it carries one verb.
-//!
-//! It used to be how a master claimed work: `prepare`, `start`, `discard`,
-//! `release`, `run_open`, `ask`, `decide` — a job pool reached through a unix
-//! socket so the claim and the spawn happened in one process. None of that
-//! exists now. A run is a subagent the master dispatches inside its own
-//! session, so there is nothing on this box left to claim, hold or hand back.
-//! This paragraph used to end "and the lease `forge claim` takes on the issue
-//! is the whole record of it". That stopped being true on 2026-09-13, when a
-//! declaration became the record of what was handed out; the sentence stood
-//! here unread until ISS-1094.
-//!
-//! What survived that removal was the one verb that never acted: a session
-//! telling the daemon what its own hooks just reported.
-//!
-//! Since ISS-1050 there are two more, and they are DECLARATIONS rather than
-//! claims. A master says "I am about to hand these issues to a subagent" and
-//! "that one is finished". Neither selects work from a queue, neither spawns a
-//! process, and neither moves an issue's status — they write a row in this
-//! box's own registry so that, when the master dies, something on disk still
-//! says what it was carrying. The old `run_open` took a job from a pool and
-//! then started it; these take nothing and start nothing.
+//! The local socket a session on this box talks to: its hooks report what they saw, and a master
+//! declares what it hands a subagent and what finished. None of it claims work from a queue, spawns
+//! a process or moves an issue; a declaration is a row in this box's registry, so a dead master
+//! still leaves on disk what it was carrying.
 
 mod client;
 pub use client::*;
+#[cfg(unix)]
+mod adopted;
 #[cfg(unix)]
 mod bind;
 #[cfg(unix)]
@@ -38,6 +22,8 @@ mod pair;
 #[cfg(unix)]
 mod runs;
 pub const RESUME_CHOICES: &[&str] = &["continue", "restart", "leave"];
+#[cfg(unix)]
+use adopted::adopted_reply;
 #[cfg(unix)]
 use bind::*;
 #[cfg(unix)]
@@ -564,68 +550,6 @@ async fn serve_request(
     }
 }
 
-/// Record an adopted session's hook event, or refuse it by name: only a pane an adoption watches
-/// is heard, and only from a process running inside that pane.
-#[cfg(unix)]
-fn adopted_reply(ctl: &Control, req: Request, peer: Option<u32>) -> ClaimReply {
-    let Request::AdoptedEvent {
-        socket_path,
-        pane_id,
-        event,
-        agent_id,
-        conversation_id,
-        agent_type,
-        transcript_path,
-    } = req
-    else {
-        return ClaimReply::refused("not an adopted session's event");
-    };
-    let pane = AdoptedPane {
-        socket_path,
-        pane_id,
-    };
-    let names = HookNames {
-        agent_id,
-        conversation_id,
-        agent_type,
-        transcript_path,
-    };
-    let held = ctl.ledger.lock().expect("ledger poisoned");
-    let Some(led) = held.as_ref() else {
-        return ClaimReply::refused(
-            "this box holds no ledger, so no adopted session can be looked up and the event was not recorded",
-        );
-    };
-    let ancestry = peer.map(|p| {
-        runner_workspace::worktree_processes::ancestry(
-            Path::new(runner_workspace::worktree_processes::PROC),
-            p,
-        )
-    });
-    match crate::adopted::record_event(
-        led,
-        &ctl.activity,
-        &pane,
-        &event,
-        &names,
-        ancestry.as_ref(),
-    ) {
-        Ok(Ok((name, doing))) => ClaimReply {
-            ok: true,
-            job_id: None,
-            agent_session_id: Some(crate::adopted::activity_key(&name)),
-            issue_key: None,
-            reason: Some(format!("{doing:?}")),
-            deny: false,
-        },
-        Ok(Err(refusal)) => ClaimReply::refused(refusal.to_string()),
-        Err(e) => ClaimReply::refused(format!(
-            "the ledger could not be read for the adoption of pane {} ({e}); the event was not recorded",
-            pane.pane_id
-        )),
-    }
-}
-
 /// Keep what the pane's own project refused it, for the job supervisor to end the job on
 /// (`pool_jobs::supervise`). A blank code is refused: it would end a job naming nothing.
 #[cfg(unix)]
@@ -659,7 +583,7 @@ fn credential_refused(ctl: &Control, code: &str, detail: &str, session_id: &str)
 mod credential_refused_tests {
     use super::*;
 
-    fn ctl() -> Arc<Control> {
+    pub(super) fn ctl() -> Arc<Control> {
         Arc::new(Control {
             tokens: SessionTokens::at(
                 std::env::temp_dir().join("forge-credential-refused-tokens.json"),
@@ -752,84 +676,6 @@ mod credential_refused_tests {
                 && reason.contains(&ctl.tokens.path().display().to_string())
                 && reason.contains("forge-runner master kill"),
             "{reason}"
-        );
-    }
-
-    async fn asked(ctl: &Arc<Control>, frame: serde_json::Value) -> ClaimReply {
-        let (near, far) = UnixStream::pair().unwrap();
-        let served = tokio::spawn(serve_one(ctl.clone(), far));
-        let mut near = BufReader::new(near);
-        near.get_mut()
-            .write_all(format!("{frame}\n").as_bytes())
-            .await
-            .unwrap();
-        let mut answer = String::new();
-        near.read_line(&mut answer).await.unwrap();
-        served.await.unwrap();
-        serde_json::from_str(&answer).unwrap()
-    }
-
-    /// ISS-2384 criterion 3: a hook in a session the daemon did not start holds no token; its frame
-    /// names its tmux pane, is refused by name where no adoption watches that pane, and is heard
-    /// under the adoption's key where one does.
-    #[tokio::test]
-    async fn an_adopted_pane_s_tokenless_event_is_heard_and_an_unadopted_one_refused_by_name() {
-        let mut led = runner_core::ledger::Ledger::open(Path::new(":memory:")).unwrap();
-        let ctl = Arc::new(Control {
-            ledger: Arc::new(std::sync::Mutex::new(None)),
-            ..Arc::try_unwrap(ctl()).ok().unwrap()
-        });
-        let pane = AdoptedPane {
-            socket_path: "/tmp/tmux-1000/roto".into(),
-            pane_id: "%0".into(),
-        };
-        let frame = adopted_event_frame(&pane, "UserPromptSubmit", &HookNames::default());
-        let reply = asked(&ctl, frame.clone()).await;
-        assert!(
-            !reply.ok
-                && reply
-                    .reason
-                    .as_deref()
-                    .unwrap_or_default()
-                    .contains("no ledger")
-        );
-
-        led.adopt(&runner_core::ledger::NewAdoption {
-            name: "roto".into(),
-            socket: "roto".into(),
-            target: "roto-crm".into(),
-            socket_path: pane.socket_path.clone(),
-            pane_id: "%7".into(),
-            pane_pid: None,
-            session: "roto-crm".into(),
-            folder: "/f".into(),
-            role: "ops".into(),
-        })
-        .unwrap()
-        .unwrap();
-        *ctl.ledger.lock().unwrap() = Some(led);
-        let reply = asked(&ctl, frame.clone()).await;
-        let reason = reply.reason.unwrap_or_default();
-        assert!(
-            !reply.ok && reason.starts_with("SESSION_NOT_ADOPTED"),
-            "{reason}"
-        );
-        assert!(ctl.activity.get("adopted:roto").is_none());
-
-        let ours = AdoptedPane {
-            pane_id: "%7".into(),
-            ..pane
-        };
-        let reply = asked(
-            &ctl,
-            adopted_event_frame(&ours, "UserPromptSubmit", &HookNames::default()),
-        )
-        .await;
-        assert!(reply.ok, "{:?}", reply.reason);
-        assert_eq!(reply.agent_session_id.as_deref(), Some("adopted:roto"));
-        assert_eq!(
-            ctl.activity.get("adopted:roto").map(|a| a.doing()),
-            Some(runner_core::agent_activity::Doing::Working)
         );
     }
 
