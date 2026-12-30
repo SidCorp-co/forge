@@ -26,6 +26,7 @@ import {
 import { emitEvent } from '../outbox/index.js';
 import { blocker } from './blocker-kit.js';
 import type { ReleaseBlocker } from './blocker-sentences.js';
+import { shippedIntoCloseReason } from './close-reason.js';
 import { closeRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './hold.js';
@@ -327,6 +328,8 @@ export async function shipInto(args: {
   actor: TransitionActor;
   authorId: string;
   notice: string;
+  /** The close's own short reason naming the release; the notice carries the record. */
+  reason: string;
 }): Promise<void> {
   const { row, release } = args;
   const took = await claimIssuesForRelease({
@@ -349,6 +352,7 @@ export async function shipInto(args: {
       release.runId,
       args.actor,
       undefined,
+      args.reason,
     );
     const failed = outcome.failed[0];
     if (failed) {
@@ -430,6 +434,7 @@ export async function recordShippedIn(args: ShippedInArgs): Promise<ShippedInRes
     release,
     actor: await accountActor(args.userId),
     authorId: args.userId,
+    reason: shippedIntoCloseReason(release.version),
     notice: filing
       ? `Shipped in ${release.version}, recorded by its agent: ${args.evidence}. ` +
         `This issue was filed for change request ${filing.number} after that merge landed at \`${filing.commit}\`, ` +

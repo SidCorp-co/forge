@@ -28,6 +28,7 @@ import { admitRoster } from './blockers.js';
 import { type RecordedVerification, resolveReleaseSites } from './channel.js';
 import { claimRoster, RELEASE_RECORD_SOURCE } from './claim-conflicts.js';
 import { unclosedOf } from './close-failure.js';
+import { recordedCloseReason } from './close-reason.js';
 import { recordRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { carryNaming } from './naming.js';
@@ -119,10 +120,6 @@ function issueNote(args: {
   const sha = args.commit ? `, at \`${args.commit}\` as its agent recorded it` : '';
   const handle = args.providerRef ? ` The provider's handle on it: \`${args.providerRef}\`.` : '';
   return `Released as ${args.version}${sha}, recorded by the agent that performed it.\n\n${args.account}${handle}`;
-}
-
-export function recordedCloseReason(version: string): string {
-  return `Released as ${version}, recorded by the agent that performed it; its account is on the issue's notice.`;
 }
 
 /**

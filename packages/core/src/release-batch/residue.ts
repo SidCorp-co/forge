@@ -13,6 +13,7 @@ import { pipelineRuns } from '../db/schema.js';
 import { accountActor } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { unclosedOf } from './close-failure.js';
+import { shippedIntoCloseReason } from './close-reason.js';
 import { writeReleaseHolds } from './hold.js';
 import type { RECORDED_VERIFICATION, RecordedIssue } from './recorded.js';
 import { refuseRelease, type UnclosedIssue } from './refuse.js';
@@ -184,6 +185,7 @@ export async function closeResidue(
         release,
         actor,
         authorId: args.userId,
+        reason: shippedIntoCloseReason(release.version),
         notice:
           `Shipped in ${release.version}, recorded by its agent: ${args.account} ` +
           `That release shipped without closing this issue, which waited as its residue; what held it ` +

@@ -11,6 +11,8 @@
  * @direct-test-of packages/core/src/release-batch/recorded.ts
  * @direct-test-of packages/core/src/release-batch/promotion-release.ts
  * @direct-test-of packages/core/src/release-batch/residue.ts
+ * @direct-test-of packages/core/src/release-batch/close-reason.ts
+ * @direct-test-of packages/core/src/release-batch/close-roster.ts
  * @direct-test-of packages/core/src/release-batch/record-door.ts
  * @direct-test-of packages/core/src/release-batch/state.ts
  * @direct-test-of packages/core/src/release-batch/finish.ts
@@ -293,6 +295,13 @@ describe('adminhub-api 0.9.0: approved, merged, deployed, 12 of 13 closed, one h
     expect(closed.status, JSON.stringify(closed.body)).toBe(201);
     expect(closed.body).toMatchObject({ runId, version, closed: [held], failed: [] });
     expect(await statusOf(held)).toBe('closed');
+    // the later close names the release in a short reason, never empty and never the account (ISS-2276 c64)
+    const [close] = await rows<{ reason: string | null }>(sql`
+      SELECT reason FROM kernel_transitions
+       WHERE entity = 'issue' AND entity_id = ${held} AND to_status = 'closed'`);
+    expect(close?.reason ?? '').toContain(version);
+    expect((close?.reason ?? '').length).toBeLessThan(300);
+    expect(close?.reason).not.toContain('Deployed release/production');
     const run = await runRow(runId);
     expect(run?.metadata.rosterClosed).toContain(held);
     expect(run?.metadata.repair).toBeUndefined();

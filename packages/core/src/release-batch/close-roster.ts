@@ -43,6 +43,8 @@ export async function closeRoster(
   runId: string,
   actor: TransitionActor,
   fence: RosterFence,
+  /** The kernel move's reason, naming the release (`close-reason.ts`); absent, none is written. */
+  reason?: string,
 ): Promise<RosterCloseResult> {
   await recordRoster(runId, claimed);
   const closed: string[] = [];
@@ -64,6 +66,7 @@ export async function closeRoster(
         'closed',
         actor,
         {
+          ...(reason ? { reason } : {}),
           beforeStatusWrite: async (tx) => {
             await fence?.(tx);
             await refuseLostReleaseClaim(tx, issue.id, runId);
