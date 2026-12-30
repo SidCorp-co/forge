@@ -22,10 +22,6 @@ import { no, type Outcome } from './outcome.js';
 import { asksIn, optionLinesIn } from './reply-shape.js';
 
 const RELEASED_RE = /\breleased\b/i;
-/**
- * The other words of a release done (ISS-2093 c2): "shipped" (never an order's or a parcel's), "went
- * out" with a release in its sentence, and a push, merge or landing said to release on its own.
- */
 const SHIPPED_RE =
   /(?<!\b(?:orders?|tickets?|parcels?|packages?|items?|goods|đơn(?:\s+hàng)?)\s+(?:\S+\s+)?(?:has\s+|have\s+|was\s+|were\s+|been\s+)?)\bshipped\b(?!\s+to\s+(?:the\s+)?(?:customers?|clients?|buyers?|you)\b)/iu; // i18n-allow: the Vietnamese "order" whose shipping is no release
 const WENT_OUT_RE =
@@ -141,7 +137,6 @@ async function newestWaiting(projectId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/** Where a shipped release had the issue on its roster and could not close it, that release and the record that closes it there (FB-1630). */
 function residueClause(projectId: string, id: string, version: string | undefined): string {
   if (!version) return '';
   return ` (release ${version} shipped it on its roster and could not close it: record it there with POST /api/projects/${projectId}/release-records { issueIds: ["${id}"], version: "${version}", account }, or close it once its criteria are met)`;

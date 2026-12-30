@@ -3626,7 +3626,6 @@
     "packages/core/tests/integration/group-room-hyphen-handle-e2e.test.ts": 10,
     "packages/core/tests/integration/health-observation-source-e2e.test.ts": 5,
     "packages/core/tests/integration/host-merge-target-head-migration-e2e.test.ts": 10,
-    "packages/core/tests/integration/idle-master-sweep-e2e.test.ts": 8,
     "packages/core/tests/integration/idle-residency-e2e.test.ts": 5,
     "packages/core/tests/integration/idle-strand-reopen-landed-e2e.test.ts": 12,
     "packages/core/tests/integration/idle-strand-withheld-e2e.test.ts": 9,
