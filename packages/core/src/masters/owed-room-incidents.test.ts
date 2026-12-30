@@ -58,3 +58,13 @@ describe('a room incident on the master’s pass line', () => {
     expect(resumed.nudge).not.toContain('STOP POSTING');
   });
 });
+
+describe('ISS-2287 c27: the incident line says whether the master posted in the thread', () => {
+  it('tells a master that never spoke there that it may say so and post nothing', () => {
+    const never = owedLine({ ...none, roomIncidents: [{ ...careful, postedInThread: false }] });
+    expect(never).toContain('You never posted in that thread');
+    const spoke = owedLine({ ...none, roomIncidents: [{ ...careful, postedInThread: true }] });
+    expect(spoke).toContain('You have posted in that thread.');
+    expect(spoke).not.toContain('You never posted');
+  });
+});

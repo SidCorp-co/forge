@@ -23,6 +23,7 @@ import {
   treeWorld,
 } from '../helpers/conversation-tree-world.js';
 import { closeWorld, type Doc, refusedByDb } from '../helpers/ecosystem-world.js';
+import { createTestUser } from '../helpers/factories.js';
 
 let w: TreeWorld;
 
@@ -108,14 +109,14 @@ describe('the outstanding-asks ledger (BC-5)', () => {
       .values({ adapter: 'rocketchat', externalId: `rc-${randomUUID()}`, shape: 'group' })
       .returning({ id: conversations.id });
     const rid = shared?.id ?? '';
-    for (const projectId of [w.project, w.otherProject]) {
-      await db.insert(conversationParticipants).values({
-        conversationId: rid,
-        kind: 'handle',
-        userId: handle?.user_id ?? '',
-        projectId,
-        label: 'agent',
-      });
+    const second = (await createTestUser({ kind: 'agent' })).id;
+    for (const [projectId, userId] of [
+      [w.project, handle?.user_id ?? ''],
+      [w.otherProject, second],
+    ] as const) {
+      await db
+        .insert(conversationParticipants)
+        .values({ conversationId: rid, kind: 'handle', userId, projectId, label: 'agent' });
     }
     await db
       .insert(conversationParticipants)

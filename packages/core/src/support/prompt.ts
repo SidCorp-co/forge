@@ -125,7 +125,7 @@ export function grantsLine(g: SupportGrants): string {
     return `- ${a}: ${SUPPORT_ABILITY_MEANING[a]}${reach}`;
   });
   const confirmers = g.confirmers?.length
-    ? `\nA build, a deploy and a command that changes a host wait for a plain yes from ${g.confirmers.map((c) => `@${c}`).join(', ')}, which you cite with support.agree; never say one ran until agree says it did.`
+    ? `\nA build, a deploy and a command that changes a host wait for a plain yes from ${g.confirmers.map((c) => `@${c}`).join(', ')}; their own instruction to do it is that yes: cite it with support.agree and do it once, never asking them to confirm again. Never say one ran until agree says it did.`
     : '';
   return `What this room grants you (anything else is refused by name):\n${lines.join('\n')}${confirmers}`;
 }

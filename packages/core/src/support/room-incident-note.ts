@@ -160,7 +160,27 @@ async function owedOf(
     wordDoor: wordDoor(i),
     word: i.state === 'resumed' ? i.word : null,
     stopped: i.state === 'standing' && i.stoppedAt !== null,
+    ...(careful ? { postedInThread: await masterPostedIn(i, projectId) } : {}),
   };
+}
+
+/** Whether this project's master ever posted in the incident's thread, in any record of its room (ISS-2287 c27). */
+async function masterPostedIn(i: IncidentRow, projectId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: supportActions.id })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(
+      and(
+        eq(supportRooms.rid, i.rid),
+        eq(supportActions.thread, i.thread),
+        eq(supportActions.tool, 'master_post'),
+        isNotNull(supportActions.externalId),
+        sql`COALESCE(${supportActions.input}->>'for', ${supportActions.projectId}::text) = ${projectId}`,
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 export function postReadFacts(read: PostRead, room: Pick<RoomRow, 'projectId'>): string[] {

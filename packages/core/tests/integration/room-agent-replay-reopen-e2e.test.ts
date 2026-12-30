@@ -154,7 +154,7 @@ describe('ISS-2287 c29: a release whose ship time holds microseconds is not its 
     const shipped = async (version: string, at: string) => {
       const [row] = (await db.execute(sql`
         INSERT INTO pipeline_runs (project_id, kind, status, started_at, release_version, release_released_at, metadata)
-        VALUES (${w.projectId}, 'system', 'success', now(), ${version}, ${at}::timestamptz, '{}'::jsonb)
+        VALUES (${w.projectId}, 'system', 'completed', now(), ${version}, ${at}::timestamptz, '{}'::jsonb)
         RETURNING id`)) as unknown as { id: string }[];
       return String(row?.id);
     };

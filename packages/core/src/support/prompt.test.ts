@@ -438,3 +438,11 @@ describe('the room brief is a map of situations', () => {
     expect(mapLine('member')).toContain('support.member { member, roles, message }');
   });
 });
+
+describe('ISS-2288 c102: a confirmer’s own instruction is the yes, asked for once', () => {
+  it('says so in the grants line every room brief carries', () => {
+    const line = grantsLine({ abilities: ['deploy'], confirmers: ['tan'] } as never);
+    expect(line).toContain('their own instruction to do it is that yes');
+    expect(line).toContain('never asking them to confirm again');
+  });
+});
