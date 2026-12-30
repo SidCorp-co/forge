@@ -337,8 +337,8 @@
     "productDebt": [
       {
         "day": "<clock>",
-        "figures": "143 of 173 open feedback and 0 of 320 open issues have no requirement (71% linked), 14 requirements are still draft against 60 agreed, 0 workflows were touched by an issue and not updated since",
-        "total": 157
+        "figures": "92 of 173 open feedback and 0 of 320 open issues have no requirement (81% linked), 14 requirements are still draft against 60 agreed, 0 workflows were touched by an issue and not updated since",
+        "total": 106
       }
     ],
     "questions": [],
