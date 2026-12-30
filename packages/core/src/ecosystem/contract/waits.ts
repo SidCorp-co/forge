@@ -78,7 +78,6 @@ export interface WaitTarget {
   minVersion: string;
 }
 
-/** The contracts `projectId`'s code calls, as `<provider>/<contract>` refs read off its links (FB-1830). */
 async function linkedContractsOf(executor: Reader, projectId: string): Promise<string[]> {
   const links = await linksWhere(executor, { consumerId: projectId });
   if (links.length === 0) return [];

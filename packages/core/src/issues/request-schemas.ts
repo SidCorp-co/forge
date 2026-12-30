@@ -26,7 +26,6 @@ import { ATTENTION_FILTERS, STANDING_SORT, WAITING_ON_FILTERS } from './standing
 
 const ISSUE_KINDS = Object.keys(ISSUE_CATEGORY_LABELS) as [string, ...string[]];
 
-// a kind the Issues page names, so a change never stores one the open move then reads as none (FB-1412)
 const issueKindSchema = z.enum(ISSUE_KINDS, {
   error: (i) => `"${String(i.input)}" is no issue kind; one of: ${ISSUE_KINDS.join(', ')}`,
 });

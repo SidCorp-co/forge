@@ -81,11 +81,6 @@ export function routedRequirementOf(id: string | null, l: Linked): RoutedRequire
   return { status: q.status, issues: issueFactsOf(l.requirementIssues.get(id) ?? [], l) };
 }
 
-/**
- * The decision holding the requirement an item waits on, where one does now (FB-1756): a revision's
- * own requirement (its suggestion's, else the one the item is about), or the requirement it was
- * routed to. The item's standing follows it.
- */
 export function requirementHeldIn(
   r: Row,
   l: Linked,

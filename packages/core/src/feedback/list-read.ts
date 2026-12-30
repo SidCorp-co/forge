@@ -115,7 +115,6 @@ export interface Linked extends StandingFacts, ReleaseGate {
       revision: number | null;
     }
   >;
-  /** The decision holding each requirement an item waits on now, by requirement id (FB-1756). */
   requirementHolds?: Map<string, { why: string; until: string }>;
   roots: Map<string, Row>;
   names: Map<string, string>;

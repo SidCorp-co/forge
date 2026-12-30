@@ -101,7 +101,6 @@ export function revisionStageOf(
     revision: number | null;
   } | null,
 ): RevisionStage | null {
-  // routed as a revision with no proposal read: it says so, never waits on accepting one (FB-1756)
   if (!s) return { stage: 'none' };
   if (s.status !== 'accepted') return { stage: 'proposal' };
   const live = s.revisionState === 'current' || s.revisionState === 'superseded';
@@ -159,7 +158,6 @@ export interface StandingFacts {
   shippedOwed?: readonly string[];
   reopenedCarriers?: readonly string[];
   requirement?: RequirementOwed | null;
-  /** The decision holding the requirement this item waits on, where one does now (FB-1756). */
   requirementHeld?: { key: string; why: string; until: string } | null;
 }
 
@@ -376,10 +374,6 @@ function revisionWait(revision: RevisionStage | null): FeedbackWaitingOn {
   );
 }
 
-/**
- * An item waiting on its requirement follows that requirement's hold: its wait leads with the
- * decision and its date, is owed by nobody now and so is never overdue (FB-1756).
- */
 function heldOwed(
   phase: FeedbackPhase,
   route: FeedbackRoute | null,
