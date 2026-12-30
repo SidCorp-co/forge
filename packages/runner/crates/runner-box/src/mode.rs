@@ -15,6 +15,7 @@ use tokio::sync::watch;
 use crate::android::{self, Android};
 use crate::browser::Browser;
 use crate::desktop::{self, Desktop};
+use crate::ios::{self, Ios};
 use crate::{display, input, modes, scrcpy};
 
 /// What every box on this device shares: its settings, where its tools are, what is taken.
@@ -51,6 +52,7 @@ pub struct Spec {
     pub mode: String,
     pub viewport: Option<(u32, u32)>,
     pub url: Option<String>,
+    pub app: Option<String>,
     pub within: Duration,
 }
 
@@ -58,6 +60,7 @@ pub enum Running {
     Browser(Browser),
     Android(Android),
     Desktop(Desktop),
+    Ios(Ios),
 }
 
 /// The tool a mode needs, or the refusal naming it.
@@ -152,8 +155,34 @@ impl Running {
                 ctx.displays.release(n);
                 opened.map(|()| Self::Desktop(d))
             }
+            "ios" => Self::open_ios(ctx, spec, dir).await,
             other => Err(format!("this runner serves no `{other}` box")),
         }
+    }
+
+    async fn open_ios(ctx: &Ctx, spec: &Spec, dir: PathBuf) -> Result<Self, String> {
+        let (s, env) = (&ctx.settings, &ctx.env);
+        if !env.macos {
+            return Err("an ios box needs a macOS host with the iOS Simulator".into());
+        }
+        let tools = ios::Tools {
+            xcrun: tool(env.which("xcrun"), "xcrun (Xcode)")?,
+            plutil: tool(env.which("plutil"), "plutil")?,
+            tar: tool(env.which("tar"), "tar")?,
+            agent_device: tool(env.pinned("agent-device", &s.agent_device), "agent-device")?,
+            node_dir: env
+                .which("node")
+                .and_then(|n| n.parent().map(Path::to_path_buf)),
+            device: s.ios_device.clone(),
+        };
+        let i = Ios::new(&spec.box_id, tools, dir);
+        let opened = i
+            .open(spec.app.as_deref(), spec.url.as_deref(), spec.within)
+            .await;
+        if opened.is_err() {
+            i.stop(false).await;
+        }
+        opened.map(|()| Self::Ios(i))
     }
 
     pub fn mode(&self) -> &'static str {
@@ -161,6 +190,7 @@ impl Running {
             Self::Browser(_) => "browser",
             Self::Android(_) => "android",
             Self::Desktop(_) => "desktop",
+            Self::Ios(_) => "ios",
         }
     }
 
@@ -170,6 +200,7 @@ impl Running {
             Self::Browser(b) => b.driver(args),
             Self::Android(a) => a.driver(args),
             Self::Desktop(d) => d.driver(args),
+            Self::Ios(i) => i.driver(args),
         }
     }
 
@@ -179,6 +210,7 @@ impl Running {
             Self::Browser(b) => ("jpeg-frames", b.size),
             Self::Android(a) => ("scrcpy-h264", a.size()),
             Self::Desktop(d) => ("rfb", d.size),
+            Self::Ios(i) => ("jpeg-frames", i.size()),
         };
         serde_json::json!({ "codec": codec, "width": w, "height": h })
     }
@@ -188,6 +220,7 @@ impl Running {
             Self::Browser(b) => &b.recording,
             Self::Android(a) => &a.recording,
             Self::Desktop(d) => &d.recording,
+            Self::Ios(i) => &i.recording,
         }
     }
 
@@ -198,6 +231,7 @@ impl Running {
             Self::Browser(b) => b.rotate(file_start).await,
             Self::Android(a) => a.rotate(file_start).await,
             Self::Desktop(d) => d.rotate(file_start).await,
+            Self::Ios(i) => i.rotate(file_start).await,
         }
     }
 
@@ -206,6 +240,7 @@ impl Running {
             Self::Browser(b) => b.navigate(url).await,
             Self::Android(a) => a.navigate(url).await,
             Self::Desktop(_) => Err("a desktop box opens no url".into()),
+            Self::Ios(i) => i.navigate(url).await,
         }
     }
 
@@ -218,6 +253,7 @@ impl Running {
             Self::Android(a) => a.alive().await,
             Self::Desktop(d) if display::is_up(&ctx.x, d.display) => Ok(()),
             Self::Desktop(d) => Err(format!("the desktop's display :{} is gone", d.display)),
+            Self::Ios(i) => i.alive().await,
         }
     }
 
@@ -227,6 +263,7 @@ impl Running {
             Self::Browser(b) => b.start_recording().await,
             Self::Android(a) => a.start_recording().await,
             Self::Desktop(d) => d.record_on().await,
+            Self::Ios(i) => i.record_on().await,
         }
     }
 
@@ -236,6 +273,7 @@ impl Running {
             Self::Browser(b) => b.stop_recording(file_start).await,
             Self::Android(a) => a.stop_recording(file_start).await,
             Self::Desktop(d) => d.record_off(file_start).await,
+            Self::Ios(i) => i.record_off(file_start).await,
         }
     }
 
@@ -245,6 +283,7 @@ impl Running {
             Self::Browser(b) => b.stop(recording).await,
             Self::Android(a) => a.stop(recording).await,
             Self::Desktop(d) => d.stop().await,
+            Self::Ios(i) => i.stop(recording).await,
         }
     }
 
@@ -275,6 +314,15 @@ impl Running {
                 Some(port) => loopback(port).await,
                 None => Err(ViewFault::Refused("the desktop's view is not up".into())),
             },
+            Self::Ios(i) => {
+                let shooter = i.shooter().map_err(ViewFault::Refused)?;
+                let (ours, theirs) = tokio::io::duplex(1 << 20);
+                let every = Duration::from_millis(1000 / u64::from(fps.clamp(1, 4)));
+                tokio::spawn(ios::serve_frames(ours, every, move || {
+                    shooter.clone().shoot()
+                }));
+                Ok(Box::new(theirs))
+            }
         }
     }
 
@@ -327,6 +375,7 @@ enum Sink {
         _server: Box<scrcpy::Server>,
     },
     Desktop(Arc<Running>),
+    Ios(Arc<Running>, Option<(f64, f64)>),
 }
 
 impl Sink {
@@ -361,6 +410,7 @@ impl Sink {
                 })
             }
             Running::Desktop(_) => Ok(Self::Desktop(running.clone())),
+            Running::Ios(_) => Ok(Self::Ios(running.clone(), None)),
         }
     }
 
@@ -389,6 +439,15 @@ impl Sink {
                 };
                 for argv in input::desktop(line, d.size.0, d.size.1) {
                     let _ = crate::act::run(d.xdotool(&argv), Duration::from_secs(10)).await;
+                }
+            }
+            Self::Ios(running, down) => {
+                let Running::Ios(i) = running.as_ref() else {
+                    return Ok(());
+                };
+                let (w, h) = i.size();
+                for argv in input::ios(line, w, h, down) {
+                    let _ = crate::act::run(i.driver(&argv), Duration::from_secs(20)).await;
                 }
             }
         }

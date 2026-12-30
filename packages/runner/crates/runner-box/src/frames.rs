@@ -35,6 +35,8 @@ pub struct Open {
     pub viewport: Option<Viewport>,
     #[serde(default)]
     pub url: Option<String>,
+    #[serde(default)]
+    pub app: Option<String>,
     pub open_timeout_seconds: u64,
     /// Opened for a person to test by hand: they hold it from the start, so their input stream is
     /// admitted at once. A core that names no holder opens it to the agent.

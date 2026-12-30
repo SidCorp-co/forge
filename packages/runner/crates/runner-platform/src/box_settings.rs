@@ -1,9 +1,8 @@
 //! `[box]` in `config.toml`: what this device runs its Forge Boxes with (ISS-1276, ADR 0015).
 //!
-//! The tool versions are pins, as `claude_version` is: moved only by a passing canary
-//! (`forge-runner box canary`), never by an install. The reserves and the pressure ceiling are the
-//! device's own resource limits, as `max_job_panes` is; the heartbeat reports them beside what it
-//! measured and core decides. There is no count of boxes here: capacity is what is measured.
+//! The tool versions are pins moved only by a passing canary (`forge-runner box canary`). The
+//! reserves and the pressure ceiling are the device's own limits, as `max_job_panes` is; the
+//! heartbeat reports them beside what it measured and core decides, with no count of boxes.
 
 use std::path::{Path, PathBuf};
 
@@ -29,9 +28,12 @@ pub struct BoxSettings {
     /// The base AVD every android box boots read-only from, and its snapshot.
     pub android_avd: String,
     pub android_snapshot: String,
-    /// The Android SDK; unset, `$ANDROID_HOME`, then `~/Android/Sdk` (adopted where it stands).
+    /// The Android SDK; unset, `$ANDROID_HOME`, then `~/Android/Sdk`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub android_sdk: Option<PathBuf>,
+    /// The iPhone an ios box simulates, by its simctl name; unset, the newest the runtime holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ios_device: Option<String>,
     /// The system Chrome agent-browser drives: a downloaded one fails under AppArmor.
     pub chrome: PathBuf,
     /// Memory left free for everything else on the device; a box starts only above it.
@@ -65,6 +67,7 @@ impl Default for BoxSettings {
             android_avd: "forge-base-35".into(),
             android_snapshot: "forge-ready".into(),
             android_sdk: None,
+            ios_device: None,
             chrome: PathBuf::from("/usr/bin/google-chrome"),
             memory_reserve_mb: 16_384,
             disk_reserve_mb: 20_480,

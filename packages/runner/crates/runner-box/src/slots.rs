@@ -208,6 +208,7 @@ impl Boxes {
             mode: f.mode,
             viewport: f.viewport.map(|v| (v.width, v.height)),
             url: f.url,
+            app: f.app,
             within: Duration::from_secs(f.open_timeout_seconds.clamp(10, 600)),
         };
         let opened = Running::open(&self.0.ctx, &spec).await.map(Arc::new);

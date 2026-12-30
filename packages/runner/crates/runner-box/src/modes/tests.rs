@@ -16,6 +16,7 @@ fn env_in(root: &Scratch) -> Env {
         kvm: root.path().join("no-kvm"),
         scrcpy_server: root.path().join("scrcpy-server"),
         atspi_launcher: root.path().join("at-spi-bus-launcher"),
+        macos: false,
     }
 }
 
@@ -107,4 +108,58 @@ fn a_version_line_names_the_pin_only_as_a_whole_word() {
     assert!(says_version("v0.21.38", "0.21.38"));
     assert!(!says_version("agent-browser 0.43.01", "0.43.0"));
     assert!(!says_version("agent-desktop 1.2.0", "1.3.1"));
+}
+
+#[cfg(unix)]
+const SIM_LIST: &str = r#"{"devicetypes":[],"runtimes":[
+ {"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-17-5","platform":"iOS","version":"17.5","isAvailable":true,"name":"iOS 17.5",
+  "supportedDeviceTypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-15","name":"iPhone 15","productFamily":"iPhone"}]},
+ {"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-18-2","platform":"iOS","version":"18.2","isAvailable":true,"name":"iOS 18.2",
+  "supportedDeviceTypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-16","name":"iPhone 16","productFamily":"iPhone"},
+   {"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Air","name":"iPad Air","productFamily":"iPad"}]}]}"#;
+
+#[cfg(unix)]
+#[test]
+fn ios_is_served_only_on_a_mac_whose_xcode_holds_an_iphone_and_names_what_it_lacks() {
+    let root = Scratch::new("iosdoc");
+    let mut env = env_in(&root);
+    let s = settings(&root);
+    assert_eq!(
+        ios(&env, &s).lacks,
+        vec!["a macOS host with the iOS Simulator"]
+    );
+
+    env.macos = true;
+    let bare = ios(&env, &s);
+    assert!(!bare.serves);
+    assert!(
+        bare.lacks
+            .contains(&"xcrun (Xcode command line tools)".to_string()),
+        "{bare:?}"
+    );
+    assert_eq!(bare.fix.as_deref(), Some(IOS_FIX));
+
+    root.script("bin/xcrun", &format!("cat <<'J'\n{SIM_LIST}\nJ"));
+    for bin in ["plutil", "tar", "ffmpeg", "node"] {
+        root.script(&format!("bin/{bin}"), "exit 0");
+    }
+    let no_driver = ios(&env, &s);
+    assert_eq!(no_driver.lacks, vec!["agent-device 0.21.38 (pinned)"]);
+    root.script(
+        "tools/agent-device/0.21.38/node_modules/.bin/agent-device",
+        "exit 0",
+    );
+    let served = ios(&env, &s);
+    assert!(served.serves, "{served:?}");
+    assert_eq!(served.versions["ios-runtime"], "iOS 18.2");
+    assert_eq!(served.versions["ios-device"], "iPhone 16");
+
+    let wanted = BoxSettings {
+        ios_device: Some("iPhone 99".into()),
+        ..settings(&root)
+    };
+    assert_eq!(
+        ios(&env, &wanted).lacks,
+        vec!["the iPhone `iPhone 99` in iOS 18.2 (`[box] ios_device`; it holds iPhone 16)"]
+    );
 }

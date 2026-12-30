@@ -1,7 +1,7 @@
 //! Which modes this device can serve, from the tools it finds, with what each lacks, the command
 //! that fixes it, what a box of it costs and the pinned versions it runs (`boxModeReportSchema`).
-//! `forge-runner doctor` prints the same report core receives on the heartbeat. `ios` is reported
-//! unserved by name: a Linux device has no iOS Simulator.
+//! `forge-runner doctor` prints the same report core receives on the heartbeat. `ios` is served
+//! only on a Mac whose Xcode holds an iOS Simulator runtime with an iPhone.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -40,6 +40,11 @@ pub fn base_cost(mode: &str) -> Cost {
             disk_mb: 300,
             cpu_cores: 1.0,
         },
+        "ios" => Cost {
+            memory_mb: 2_500,
+            disk_mb: 1_024,
+            cpu_cores: 2.0,
+        },
         _ => Cost {
             memory_mb: 0,
             disk_mb: 0,
@@ -69,6 +74,7 @@ pub struct Env {
     pub kvm: PathBuf,
     pub scrcpy_server: PathBuf,
     pub atspi_launcher: PathBuf,
+    pub macos: bool,
 }
 
 impl Env {
@@ -88,6 +94,7 @@ impl Env {
             kvm: PathBuf::from("/dev/kvm"),
             scrcpy_server: PathBuf::from("/usr/share/scrcpy/scrcpy-server"),
             atspi_launcher: PathBuf::from("/usr/libexec/at-spi-bus-launcher"),
+            macos: cfg!(target_os = "macos"),
         }
     }
 
@@ -336,7 +343,7 @@ pub fn desktop(env: &Env, s: &BoxSettings) -> ModeReport {
     report("desktop", needs, versions, base_cost("desktop"))
 }
 
-pub fn ios() -> ModeReport {
+pub fn no_mac() -> ModeReport {
     ModeReport {
         mode: "ios",
         serves: false,
@@ -347,9 +354,65 @@ pub fn ios() -> ModeReport {
     }
 }
 
+pub const IOS_FIX: &str = "install Xcode with an iOS Simulator runtime (Xcode > Settings > Components) and `brew install ffmpeg node`, then `forge-runner box setup`";
+
+pub fn ios(env: &Env, s: &BoxSettings) -> ModeReport {
+    if !env.macos {
+        return no_mac();
+    }
+    let mut lacks = Vec::new();
+    let mut versions = BTreeMap::from([("agent-device".to_string(), s.agent_device.clone())]);
+    match env.which("xcrun").map(|x| simulators(&x)) {
+        None => lacks.push("xcrun (Xcode command line tools)".to_string()),
+        Some(None) => lacks.push("`xcrun simctl` answering (Xcode and its iOS Simulator)".into()),
+        Some(Some(list)) => match crate::ios::pick(&list, s.ios_device.as_deref()) {
+            Ok(p) => {
+                versions.insert("ios-runtime".into(), p.runtime_name);
+                versions.insert("ios-device".into(), p.device_name);
+            }
+            Err(lack) => lacks.push(lack),
+        },
+    }
+    for bin in ["plutil", "tar", "ffmpeg", "node"] {
+        if env.which(bin).is_none() {
+            lacks.push(bin.to_string());
+        }
+    }
+    if env.pinned("agent-device", &s.agent_device).is_none() {
+        lacks.push(format!("agent-device {} (pinned)", s.agent_device));
+    }
+    ModeReport {
+        mode: "ios",
+        serves: lacks.is_empty(),
+        fix: (!lacks.is_empty()).then(|| IOS_FIX.to_string()),
+        lacks,
+        cost: base_cost("ios"),
+        versions,
+    }
+}
+
+fn simulators(xcrun: &Path) -> Option<String> {
+    static CACHE: Mutex<Option<(std::time::Instant, PathBuf, String)>> = Mutex::new(None);
+    let mut cached = CACHE.lock().ok()?;
+    if let Some((at, bin, list)) = cached.as_ref() {
+        if bin == xcrun && at.elapsed() < Duration::from_secs(300) {
+            return Some(list.clone());
+        }
+    }
+    let args = ["simctl", "list", "-j", "runtimes", "devicetypes"];
+    let list = run_within(xcrun, &args, Duration::from_secs(20))?;
+    *cached = Some((std::time::Instant::now(), xcrun.to_path_buf(), list.clone()));
+    Some(list)
+}
+
 /// Every mode, served or not, in the order the contract names them.
 pub fn all(env: &Env, s: &BoxSettings) -> Vec<ModeReport> {
-    vec![browser(env, s), android(env, s), desktop(env, s), ios()]
+    vec![
+        browser(env, s),
+        android(env, s),
+        desktop(env, s),
+        ios(env, s),
+    ]
 }
 
 #[cfg(unix)]

@@ -279,5 +279,50 @@ fn x_keysym(key: &str) -> String {
     .to_string()
 }
 
+pub fn ios(input: &BoxInput, w: u32, h: u32, down: &mut Option<(f64, f64)>) -> Vec<Vec<String>> {
+    let at = |x: f64, y: f64| [px(x, w).to_string(), px(y, h).to_string()];
+    let argv = |verb: &str, rest: &[String]| {
+        let mut v = vec![verb.to_string()];
+        v.extend_from_slice(rest);
+        v
+    };
+    match input {
+        BoxInput::Tap { x, y } => vec![argv("press", &at(*x, *y))],
+        BoxInput::Pointer {
+            action: Press::Down,
+            x,
+            y,
+        } => {
+            *down = Some((*x, *y));
+            Vec::new()
+        }
+        BoxInput::Pointer {
+            action: Press::Move,
+            ..
+        } => Vec::new(),
+        BoxInput::Pointer {
+            action: Press::Up,
+            x,
+            y,
+        } => match down.take() {
+            Some((x0, y0)) if (x0 - x).abs() > 0.02 || (y0 - y).abs() > 0.02 => {
+                vec![argv("swipe", &[at(x0, y0), at(*x, *y)].concat())]
+            }
+            _ => vec![argv("press", &at(*x, *y))],
+        },
+        BoxInput::Scroll { x, y, dy, .. } => {
+            let to = (y - (dy / 2000.0).clamp(-0.4, 0.4)).clamp(0.0, 1.0);
+            vec![argv("swipe", &[at(*x, *y), at(*x, to)].concat())]
+        }
+        BoxInput::Key { key, action } if *action != KeyAction::Up => match key.as_str() {
+            "Enter" => vec![argv("type", &["\n".to_string()])],
+            k if k.chars().count() == 1 => vec![argv("type", &[k.to_string()])],
+            _ => Vec::new(),
+        },
+        BoxInput::Key { .. } => Vec::new(),
+        BoxInput::Text { text } => vec![argv("type", std::slice::from_ref(text))],
+    }
+}
+
 #[cfg(test)]
 mod tests;

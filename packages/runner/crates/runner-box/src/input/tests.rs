@@ -75,3 +75,49 @@ fn a_line_out_of_its_bounds_or_of_another_shape_is_refused_by_name() {
     assert!(parse(r#"{"t":"swipe"}"#).is_err());
     assert!(parse(r#"{"t":"text","text":""}"#).is_err());
 }
+
+#[test]
+fn a_persons_touch_on_an_ios_box_is_a_press_a_drag_a_swipe_and_text_is_typed() {
+    let line = |s: &str| parse(s).unwrap();
+    let mut down = None;
+    let at = |s: &str, d: &mut Option<(f64, f64)>| ios(&line(s), 393, 852, d);
+    assert!(at(
+        r#"{"t":"pointer","action":"down","x":0.5,"y":0.5}"#,
+        &mut down
+    )
+    .is_empty());
+    assert_eq!(
+        at(
+            r#"{"t":"pointer","action":"up","x":0.5,"y":0.5}"#,
+            &mut down
+        ),
+        vec![vec!["press", "196", "426"]]
+    );
+    at(
+        r#"{"t":"pointer","action":"down","x":0.5,"y":0.8}"#,
+        &mut down,
+    );
+    assert_eq!(
+        at(
+            r#"{"t":"pointer","action":"up","x":0.5,"y":0.2}"#,
+            &mut down
+        ),
+        vec![vec!["swipe", "196", "681", "196", "170"]]
+    );
+    assert_eq!(down, None);
+    let scrolled = at(
+        r#"{"t":"scroll","x":0.5,"y":0.5,"dx":0,"dy":400}"#,
+        &mut down,
+    );
+    assert_eq!(scrolled[0][0], "swipe");
+    assert!(scrolled[0][4].parse::<i64>().unwrap() < 426, "{scrolled:?}");
+    assert_eq!(
+        at(r#"{"t":"text","text":"hé"}"#, &mut down),
+        vec![vec!["type", "hé"]]
+    );
+    assert_eq!(
+        at(r#"{"t":"key","key":"Enter","action":"press"}"#, &mut down),
+        vec![vec!["type", "\n"]]
+    );
+    assert!(at(r#"{"t":"key","key":"Shift","action":"down"}"#, &mut down).is_empty());
+}

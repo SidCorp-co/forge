@@ -422,7 +422,7 @@ mod tests {
             mode_line(&served),
             "[ok]   browser  serves (agent-browser 0.43.0)"
         );
-        let ios = runner_box::modes::ios();
+        let ios = runner_box::modes::no_mac();
         assert_eq!(
             mode_line(&ios),
             "[--]   ios      lacks a macOS host with the iOS Simulator"

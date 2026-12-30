@@ -17,6 +17,7 @@ mod endpoints;
 pub mod frames;
 pub mod health;
 pub mod input;
+pub mod ios;
 pub mod mode;
 pub mod modes;
 pub mod proc;

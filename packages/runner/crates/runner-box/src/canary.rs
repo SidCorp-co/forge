@@ -57,6 +57,7 @@ pub async fn run(base: &BoxSettings, tool: &str, version: &str, scratch: &Path) 
         mode: mode.into(),
         viewport: None,
         url: (mode == "browser").then(|| PAGE.to_string()),
+        app: None,
         within: Duration::from_secs(240),
     };
     let mut checks = Vec::new();

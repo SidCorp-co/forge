@@ -72,6 +72,7 @@ pub(super) fn boxes(root: &Scratch, said: Arc<Said>) -> Boxes {
         kvm: root.path().join("kvm"),
         scrcpy_server: root.path().join("scrcpy-server"),
         atspi_launcher: root.path().join("at-spi"),
+        macos: false,
     };
     let ctx = Ctx {
         settings,

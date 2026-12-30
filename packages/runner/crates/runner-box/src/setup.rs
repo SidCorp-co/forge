@@ -332,6 +332,7 @@ mod tests {
             kvm: root.path().join("kvm"),
             scrcpy_server: root.path().join("scrcpy-server"),
             atspi_launcher: root.path().join("at-spi-bus-launcher"),
+            macos: false,
         };
         for b in [
             "ffmpeg", "java", "scrot", "Xvfb", "openbox", "x11vnc", "xdotool", "unzip",
