@@ -202,8 +202,6 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(said).not.toContain('0.35.0');
   });
 
-  // FB-1411: a draft whose work landed after that release was cut told its reader to record it there,
-  // which the record refuses RELEASE_SHIPPED_IN_BEFORE_LANDING
   it('names the no-release record, never a record on that release, where the draft landed after its cut', () => {
     const said = JSON.stringify(draftTurn([], true, { headHeldBy: '0.28.0', headHeldLate: true }).waitingOn);
     expect(said).toContain('version: null');

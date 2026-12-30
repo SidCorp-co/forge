@@ -13,7 +13,6 @@ export interface AgentOwedHold {
   key: string;
   code: string;
   waitingFor: string;
-  /** Closed already: no move takes it off the gate, so no line offers one (FB-1424). */
   closed: boolean;
 }
 

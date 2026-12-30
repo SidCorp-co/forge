@@ -1,1 +1,1 @@
-The gate settings and their refusal no longer give a rolled-back release as a reason a profile was raised.
+**No rollback wording on gate settings.** A raised profile no longer names a rolled-back release.

@@ -2,9 +2,8 @@
 // once it is met in scope, and move whatever was not done elsewhere so nothing is lost). The run
 // holding it closes it from `awaiting_release`, its merge recorded, once each criterion it did not meet
 // is moved out on the record: to an issue the next batch works, a new issue filed for it, or the
-// requirement it serves; one whose only gap is a timing already past closes accepted-missed with its
-// reason (`close-accepted-missed.ts`, REQ-151). The close names where each one went, and one left with
-// no destination is refused by name (CLOSE_CRITERION_UNPLACED): silent loss is the one thing ruled out.
+// requirement it serves, or, its only gap a past timing, accepted-missed (`close-accepted-missed.ts`).
+// The close names where each went; one left with no destination is refused CLOSE_CRITERION_UNPLACED.
 //
 // A criterion stands unmet where the closer names it in `unmet`, or where its newest verdict is a
 // fail this round, not one at or before the issue's latest reopen (`release-close-failing.ts:failingThisRound`,
@@ -192,7 +191,10 @@ export async function closeScopeOf(
       unplaced.push({ criterion: c.n, why: 'it names no destination' });
       continue;
     }
-    if (to !== ACCEPTED_MISSED && (entry.reason !== undefined || entry.timingPassedAt !== undefined)) {
+    if (
+      to !== ACCEPTED_MISSED &&
+      (entry.reason !== undefined || entry.timingPassedAt !== undefined)
+    ) {
       unplaced.push({
         criterion: c.n,
         why: '`reason` and `timingPassedAt` go only with `"to":"accepted_missed"`, and it names another destination',

@@ -2004,7 +2004,7 @@ export const SAID = {
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.headHeldLate": {
-		en: "release {v} holds this head, cut before this work landed: record work that changed no code as shipped in no release (version: null) with {route}",
+		en: "{v} predates this work: record no-code work as version: null via {route}",
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.landedPromoted": {

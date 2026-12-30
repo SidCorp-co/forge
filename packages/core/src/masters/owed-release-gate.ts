@@ -71,7 +71,6 @@ export function releaseHoldsLine(
   return endedRunHoldsLine(ended) + line + heldGateLine(held);
 }
 
-/** The way off the gate a line offers: a move for an open issue, never for a closed one (FB-1424). */
 function outOfGate(list: readonly ReleaseHoldOwed[]): string {
   const closed = list.filter((h) => h.closed).map((h) => h.key);
   const move =

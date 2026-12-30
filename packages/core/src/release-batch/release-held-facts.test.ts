@@ -45,7 +45,11 @@ describe('heldFactsOf', () => {
     const cutAt = new Date('2026-12-01T00:00:00Z');
     headHeldBy.mockResolvedValue({ version: '0.9.0', cutAt });
     landedAfter.mockResolvedValueOnce(true);
-    const r = await heldFactsOf('p', [part('draft', { issueIds: ['a', 'b'] }), part('shipped', { issueIds: ['c'] })], false);
+    const r = await heldFactsOf(
+      'p',
+      [part('draft', { issueIds: ['a', 'b'] }), part('shipped', { issueIds: ['c'] })],
+      false,
+    );
     expect(r.headHeldLate).toBe(true);
     expect(landedAfter).toHaveBeenCalledWith(['a', 'b'], cutAt);
   });

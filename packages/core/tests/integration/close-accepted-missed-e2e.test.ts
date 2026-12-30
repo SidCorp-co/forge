@@ -1,14 +1,9 @@
-/**
- * A criterion whose content is met and whose only gap is a timing already past closes accepted-missed
- * with its reason (REQ-151, ISS-2276 c22-c26). Planted from sidpeak ISS-208 c10: "write the list on
- * the issue before the deploys", judged short after the deploy, held at `awaiting_release` because a
- * close could only move it to work nobody can do.
- *
- * @direct-test-of packages/core/src/issues/close-accepted-missed.ts
- * @direct-test-of packages/core/src/issues/close-in-scope.ts
- * @direct-test-of packages/core/src/issues/criteria/moved.ts
- * @direct-test-of packages/core/src/issues/criteria/service.ts
- */
+// REQ-151 (ISS-2276 c22-c26): a criterion whose only gap is a past timing closes accepted-missed,
+// planted from sidpeak ISS-208 c10, held at `awaiting_release` with nowhere to place it.
+// @direct-test-of packages/core/src/issues/close-accepted-missed.ts
+// @direct-test-of packages/core/src/issues/close-in-scope.ts
+// @direct-test-of packages/core/src/issues/criteria/moved.ts
+// @direct-test-of packages/core/src/issues/criteria/service.ts
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +22,8 @@ import { rows } from '../helpers/factories.js';
 useCloseScopeWorld();
 
 const PAST = '2026-12-01T09:00:00.000Z';
-const REASON = 'the list was written after the deploy; its content is complete and the deploy is past';
+const REASON =
+  'the list was written after the deploy; its content is complete and the deploy is past';
 
 async function shortVerdict(issueId: string, n: number): Promise<void> {
   await rows(sql`
@@ -54,7 +50,12 @@ describe('a criterion whose only gap is a past timing closes accepted-missed (RE
       criteria: Array<{ n: number }>;
       retired: Array<{
         n: number;
-        acceptedMissed: { reason: string; by: string | null; at: string; timingPassedAt: string } | null;
+        acceptedMissed: {
+          reason: string;
+          by: string | null;
+          at: string;
+          timingPassedAt: string;
+        } | null;
       }>;
     };
     expect(body.criteria.map((c) => c.n)).toEqual([1]);
@@ -67,7 +68,6 @@ describe('a criterion whose only gap is a past timing closes accepted-missed (RE
     const [notice] = await rows<{ body: string }>(sql`
       SELECT body FROM comments WHERE issue_id = ${id} AND body LIKE 'Closed met in scope%'`);
     expect(notice?.body).toContain('criterion 2 accepted-missed');
-    // a verdict naming it after is told it reads accepted-missed, never passed
     const { goneNumberSaid } = await import('../../src/issues/criteria/moved.js');
     const { db } = await import('../../src/db/client.js');
     expect(await goneNumberSaid(db, id, 2)).toContain('accepted-missed, never met or passed');

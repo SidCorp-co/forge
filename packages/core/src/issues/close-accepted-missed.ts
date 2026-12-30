@@ -1,19 +1,11 @@
-// A criterion whose content is met and whose only gap is a timing already past ("write the list on
-// the issue before the deploys", sidpeak ISS-208 c10) can never be met after that moment, and filing
-// it elsewhere makes work nobody can do (REQ-151). The close names it accepted-missed with a reason
-// and the moment its timing passed; it retires on the closing issue holding both, who accepted it and
-// when, and every read shows it accepted-missed, never met. A criterion that can still be met is no
-// such case: its timing not past, or a content gap (its newest verdict this round is not a `short`),
-// is refused with the ways to place it.
+// REQ-151: a criterion met in content whose only gap is a past timing closes accepted-missed.
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import type { CriterionWithVerdict } from './criteria/store.js';
 
-/** The `to` that closes a criterion as accepted-missed in `unmet`. */
 export const ACCEPTED_MISSED = 'accepted_missed';
 
-/** The fourth way a close places a criterion, as every refusal names it. */
 export const ACCEPTED_MISSED_WAY =
   'or, where its content is met and its only gap is a timing already past, accepted-missed (`{"criterion":<n>,"to":"accepted_missed","reason":"<why the miss is accepted>","timingPassedAt":"<ISO time the timing passed>"}`), which reads accepted-missed, never met';
 
@@ -23,7 +15,6 @@ export interface AcceptedMissedInput {
   timingPassedAt?: string | undefined;
 }
 
-/** Why a criterion cannot close accepted-missed, or null where it can; `thisRound` is `failingThisRound`'s. */
 export function acceptedMissedFault(
   c: CriterionWithVerdict,
   entry: AcceptedMissedInput,
@@ -44,7 +35,6 @@ export function acceptedMissedFault(
     : 'no verdict this round judges its content met: judge it `short`, naming the past timing as its one gap, or place it';
 }
 
-/** Retires the criterion accepted-missed, holding its reason, who accepted it, when and its passed timing. */
 export async function writeAcceptedMissed(
   tx: Pick<Tx, 'execute'>,
   move: { criterionId: string; n: number; reason: string; timingPassedAt: string },
@@ -68,7 +58,6 @@ export interface AcceptedMissedRead {
   timingPassedAt: string;
 }
 
-/** Each criterion of the issue a close accepted as missed, by row id. */
 export async function acceptedMissedOf(
   executor: Pick<Tx, 'execute'>,
   issueId: string,
@@ -101,7 +90,6 @@ export async function acceptedMissedOf(
   );
 }
 
-/** What a verdict naming an accepted-missed criterion's number is told. */
 export function acceptedMissedSaid(a: AcceptedMissedRead): string {
   return `criterion ${a.n} was closed accepted-missed (${a.reason}): it reads accepted-missed, never met or passed`;
 }

@@ -1,1 +1,1 @@
-The requirement verdict door's card says the list reads back run as the run you sent and runSession as its session.
+**The requirement verdict card names which id reads back.** run is the run you sent; runSession is its session.

@@ -1,7 +1,4 @@
-// `rollback` is retired (ISS-1682): a release is never undone, a deploy that breaks is repaired
-// forward through an urgent hotfix. A write naming it, on the project document or on a binding's
-// target, is refused ROLLBACK_RETIRED saying so, never parsed and ignored, and never the bare
-// UNKNOWN_KEY a typo gets.
+// `rollback` is retired (ISS-1682), refused by name, and no rollback wording stays (ISS-2276 c44).
 
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { describe, expect, it } from 'vitest';
@@ -53,8 +50,6 @@ describe('rollback is retired', () => {
   });
 });
 
-// ISS-2276 c44, c68: the gates' raised-profile refusal and settings page still offered "a rolled-back
-// release" as a cause; no rollback wording stays where a raised profile is read.
 describe('no rollback wording where a raised profile is read', () => {
   it('names no rolled-back release in the gates door or its settings copy', async () => {
     const { readFileSync } = await import('node:fs');

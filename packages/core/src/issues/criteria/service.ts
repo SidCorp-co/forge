@@ -89,7 +89,6 @@ export async function readCriteriaAndRetired(issue: { id: string; projectId: str
       ...r,
       supersededBy: superseded.get(r.id) ?? null,
       movedTo: moved.get(r.id)?.to ?? null,
-      // closed accepted-missed (REQ-151): its reason, who accepted it and when, never read as met
       acceptedMissed: missed.get(r.id) ?? null,
     })),
   };

@@ -1,1 +1,1 @@
-A close can name a criterion whose content is met and whose only gap is a timing already past as accepted-missed, with its reason; it reads accepted-missed, never met (REQ-151).
+**A criterion whose only gap is a past timing closes accepted-missed.** A close names it with a reason; it reads accepted-missed, never met (REQ-151).

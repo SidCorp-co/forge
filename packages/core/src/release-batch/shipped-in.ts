@@ -163,8 +163,6 @@ export async function heldBy<R extends CutRelease>(
     if (!asked.has(row.id) || !row.markedAt) continue;
     const markedAt = row.markedAt;
     if (row.noneAt && row.noneAt >= markedAt) continue;
-    // the release that carries the landing is the first cut at or after it; every later one holds
-    // it only through that one, so it alone is owed (ISS-2123 c2)
     const carrier = [...releases]
       .filter((r) => r.cutAt >= row.landedAt)
       .sort((x, y) => x.cutAt.getTime() - y.cutAt.getTime())[0];

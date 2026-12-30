@@ -25,7 +25,6 @@ import { productionHead } from './sweep-head.js';
  * the release that shipped them with an empty roster. Forge reads no commit to place them: the way on
  * is each issue's agent recording the release that shipped it, or a cut once new work has landed.
  */
-/** Each issue's landing time (its merged mark), one per issue found, read once per request across projects. */
 async function landingTimes(issueIds: readonly string[]): Promise<Array<Date | null>> {
   if (issueIds.length === 0) return [];
   const at = await memoizedPerId('issueLandedAt', issueIds, async (ids) => {
@@ -51,7 +50,6 @@ async function landedBy(issueIds: readonly string[], cutAt: Date): Promise<boole
   );
 }
 
-/** Whether every issue landed after `cutAt`: the release cut then cannot hold its work (FB-1411). */
 export async function landedAfter(issueIds: readonly string[], cutAt: Date): Promise<boolean> {
   const at = await landingTimes(issueIds);
   return at.length > 0 && at.every((t) => t !== null && t.getTime() > cutAt.getTime());
