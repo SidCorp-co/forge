@@ -21,6 +21,12 @@ export const isRunning = (b: BoxRecord) => b.state === "agent" || b.state === "p
 export const isLive = (b: BoxRecord) => b.state === "agent" || b.state === "person";
 export const isEnded = (b: BoxRecord) => b.state === "closed" || b.state === "failed";
 
+/** The project's boxes counted once: the Boxes band and the project bar read these same figures. */
+export function boxFigures(boxes: readonly BoxRecord[]) {
+  const count = (state: BoxState) => boxes.filter((b) => b.state === state).length;
+  return { running: boxes.filter(isRunning).length, held: count("person"), waiting: count("waiting") };
+}
+
 /** Whether `userId` holds the box as a person: only they may send it input. */
 export const heldBy = (b: BoxRecord, userId: string | undefined) => b.holder?.kind === "person" && !!userId && b.holder.userId === userId;
 

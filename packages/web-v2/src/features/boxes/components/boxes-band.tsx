@@ -6,19 +6,20 @@
 import { BOX_STATES, type BoxRecord } from "@forge/contracts/boxes";
 import { OverviewBand } from "@/design";
 import { useCopy } from "@/lib/i18n/interface-language";
-import { isRunning, STATE_TONE } from "../labels";
+import { boxFigures, STATE_TONE } from "../labels";
 
 export function BoxesBand({ boxes }: { boxes: readonly BoxRecord[] }) {
   const t = useCopy();
   const count = (state: string) => boxes.filter((b) => b.state === state).length;
+  const figures = boxFigures(boxes);
   return (
     <OverviewBand
       label={t("boxes.band.label")}
       testId="boxes-band"
       figures={[
-        { key: "running", value: boxes.filter(isRunning).length, label: t("boxes.figure.running") },
-        { key: "held", value: count("person"), label: t("boxes.figure.held") },
-        { key: "waiting", value: count("waiting"), label: t("boxes.figure.waiting") },
+        { key: "running", value: figures.running, label: t("boxes.figure.running") },
+        { key: "held", value: figures.held, label: t("boxes.figure.held") },
+        { key: "waiting", value: figures.waiting, label: t("boxes.figure.waiting") },
       ]}
       flow={BOX_STATES.map((s) => ({ key: s, label: t(`boxes.state.${s}`), count: count(s), tone: STATE_TONE[s] }))}
     />

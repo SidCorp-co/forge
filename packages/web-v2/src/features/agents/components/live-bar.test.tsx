@@ -5,6 +5,7 @@
 // project-room frame says so, reading again only then. Its face is plain words in the person's
 // language, with no issue key, room id, step or box on it: those sit in the tooltip and behind the
 // link (ISS-864, ui-copy-rule 10).
+import type { BoxRecord } from "@forge/contracts/boxes";
 import type { SupportTurnsView } from "@forge/contracts/project-now";
 import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -15,6 +16,7 @@ import { TooltipProvider } from "@/design";
 import { productCopy } from "@/lib/i18n/product-copy";
 import { type Call, fakeCore, renderWithQuery } from "@/test/render";
 import { routeEvent } from "@/lib/ws/event-router";
+import { BOX, projectBoxes } from "@/test/boxes";
 import type { MasterStanding, RunLeasedBuild, RunStanding, RunStandingList } from "../types";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble({}));
@@ -85,12 +87,14 @@ interface World {
   live: RunStandingList;
   recent: RunStandingList;
   rooms: SupportTurnsView | { status: number };
+  boxes?: BoxRecord[];
 }
 
 function core(world: World): Call[] {
   return fakeCore((call) => {
     if (call.path.startsWith(`/projects/${P}/runs/standing?scope=live`)) return { body: world.live };
     if (call.path.startsWith(`/projects/${P}/runs/standing?scope=finished`)) return { body: world.recent };
+    if (call.path === `/projects/${P}/boxes`) return { body: { boxes: world.boxes ?? [] } };
     if (call.path === `/projects/${P}/support/turns`) {
       return "status" in world.rooms ? { status: world.rooms.status, body: { code: "BOOM", message: "down" } } : { body: world.rooms };
     }
@@ -366,5 +370,28 @@ describe("the bar above one issue (ISS-2096 c21)", () => {
     above("ISS-9");
     await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(3));
     await waitFor(() => expect(screen.queryByTestId("live-bar")).toBeNull());
+  });
+});
+
+describe("the project bar reads the project's boxes as the Boxes page counts them (ISS-2284 c122)", () => {
+  const ofState = (states: BoxRecord["state"][]): BoxRecord[] => {
+    const [held, agent] = projectBoxes(Date.now(), true).filter((b) => b.id === BOX.held || b.id === BOX.admin);
+    return states.map((state, i) => ({ ...(i === 0 ? held : agent), id: `b0c0000${i}-0000-4000-8000-000000000001`, projectId: P, state }));
+  };
+
+  it("names one running and one held box, never saying nothing runs, and moves on the box frame", async () => {
+    const world: World = { live: list([]), recent: list([]), rooms: turns([]), boxes: ofState(["person", "agent", "closed"]) };
+    core(world);
+    const qc = client();
+    mount(qc);
+    await waitFor(() => expect(screen.getByRole("link", { name: "2 boxes running · 1 held" })).toBeTruthy());
+    expect(bar().dataset.state).toBe("busy");
+    expect(bar().textContent).not.toContain("Nothing running");
+    world.boxes = ofState(["person"]);
+    routeEvent({ event: "box.changed", data: { projectId: P, boxId: "b0c00001-0000-4000-8000-000000000001" }, timestamp: minutesAgo(0) }, qc);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Box held" })).toBeTruthy());
+    world.boxes = ofState(["closed"]);
+    routeEvent({ event: "box.changed", data: { projectId: P, boxId: "b0c00000-0000-4000-8000-000000000001" }, timestamp: minutesAgo(0) }, qc);
+    await waitFor(() => expect(bar().dataset.state).toBe("quiet"));
   });
 });

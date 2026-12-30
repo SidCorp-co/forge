@@ -15,6 +15,7 @@ import { said } from "@/lib/i18n/said";
 import { Link } from "@/lib/navigation/router";
 import type { SupportRoomTurn } from "@forge/contracts/project-now";
 import { type RunWorkIssue, runWorkName } from "@forge/contracts/run-work";
+import { boxesPageHref, useProjectBoxes } from "@/features/boxes";
 import { RunWorkLine } from "@/features/run-control";
 import { masterHref, runHref } from "@/lib/routes/agents";
 import { sessionHref } from "@/lib/routes/automation";
@@ -90,6 +91,11 @@ function leasedRow(b: RunLeasedBuild, t: Copy, label: Label, slug: string): Row 
 
 type MasterItem = Extract<NowItem, { kind: "master" }>;
 
+function boxesText({ running, held }: Extract<NowItem, { kind: "boxes" }>, t: Copy): string {
+  if (running === 1) return held === 1 ? t("agents.now.boxHeld") : t("agents.now.box");
+  return held > 0 ? t("agents.now.boxesHeld", { n: running, held }) : t("agents.now.boxes", { n: running });
+}
+
 /** The master's line, carrying the step, box and start of the run or leased build on its issue. */
 function masterRow(item: MasterItem, folded: NowItem | undefined, t: Copy, slug: string): Row {
   const fold = folded?.kind === "run" ? folded.run : null;
@@ -153,6 +159,8 @@ function rowsOf(now: ProjectNow, t: Copy, label: Label, language: Language, slug
           tip: tipOf(...item.rooms.map((r) => r.rid)),
           since: null,
         };
+      case "boxes":
+        return { key: "boxes", text: boxesText(item, t), href: boxesPageHref(slug, item.first), tip: "", since: null };
       case "waiting":
         return {
           key: "waiting",
@@ -202,7 +210,8 @@ export function LiveBar({ projectId, slug, item }: { projectId: string; slug: st
   const live = useQuery(nowQueries.live(projectId));
   const recent = useQuery(nowQueries.recent(projectId));
   const rooms = useQuery(nowQueries.rooms(projectId));
-  const whole = projectNowOf(readOfQuery(live), readOfQuery(recent), readOfQuery(rooms));
+  const boxes = useProjectBoxes(projectId);
+  const whole = projectNowOf(readOfQuery(live), readOfQuery(recent), readOfQuery(rooms), readOfQuery(boxes));
   const now = item ? itemNow(whole, item) : whole;
   const label = useLabel();
   const rows = rowsOf(now, t, label, language, slug);

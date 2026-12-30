@@ -1,7 +1,9 @@
 // What runs on a project now, as the project bar draws it (REQ-15 BC-10): read from the run standing
-// with its master and the leased builds no run covers beside it (ISS-1102), and from each support
-// room's turn, and derived into nothing core did not say. A source that did not answer is named unreadable, never read as idle (VISION: state-never-lies).
+// with its master and the leased builds no run covers beside it (ISS-1102), from each support room's
+// turn, and from the boxes counted as the Boxes page counts them (ISS-2284), and derived into nothing core did not say. A source that did not answer is named unreadable, never read as idle (VISION: state-never-lies).
+import type { BoxRecord } from "@forge/contracts/boxes";
 import type { SupportRoomTurn, SupportTurnsView } from "@forge/contracts/project-now";
+import { boxFigures } from "@/features/boxes";
 import type { MasterStanding, RunLeasedBuild, RunStanding, RunStandingList } from "./types";
 
 /** How the bar names the master: present or absent, working or idle. */
@@ -28,12 +30,13 @@ export type NowItem =
   | { kind: "deploy"; run: RunStanding }
   /** The rooms whose bot is answering, or whose members wait on it: one item each, the fact said once (ISS-864). */
   | { kind: "answering"; rooms: SupportRoomTurn[] }
-  | { kind: "waiting"; rooms: SupportRoomTurn[]; messages: number; since: string | null };
+  | { kind: "waiting"; rooms: SupportRoomTurn[]; messages: number; since: string | null }
+  | { kind: "boxes"; running: number; held: number; first: string };
 
 /** A read as the bar holds it: still loading, failed, or its answer. */
 export type Read<T> = { state: "loading" } | { state: "unreadable" } | { state: "read"; data: T };
 
-export type NowSource = "runs" | "rooms";
+export type NowSource = "runs" | "rooms" | "boxes";
 
 export interface ProjectNow {
   items: NowItem[];
@@ -82,7 +85,12 @@ export function itemNow(now: ProjectNow, item: ItemScope): ProjectNow {
   return { ...now, items, busy: items.some((i) => i.kind !== "master" || i.word === "working" || i.word === "waiting") };
 }
 
-export function projectNowOf(live: Read<RunStandingList>, recent: Read<RunStandingList>, rooms: Read<SupportTurnsView>): ProjectNow {
+export function projectNowOf(
+  live: Read<RunStandingList>,
+  recent: Read<RunStandingList>,
+  rooms: Read<SupportTurnsView>,
+  boxes: Read<readonly BoxRecord[]>,
+): ProjectNow {
   const items: NowItem[] = [];
   const unreadable: NowSource[] = [];
   if (live.state === "read") {
@@ -103,6 +111,11 @@ export function projectNowOf(live: Read<RunStandingList>, recent: Read<RunStandi
       items.push({ kind: "waiting", rooms: waiting, messages, since: oldest(waiting.map((r) => r.waitingSince)) });
     }
   } else if (rooms.state === "unreadable") unreadable.push("rooms");
+  if (boxes.state === "read") {
+    const { running, held } = boxFigures(boxes.data);
+    const first = boxes.data.find((b) => b.state === "person") ?? boxes.data.find((b) => b.state === "agent" || b.state === "warm");
+    if (running > 0 && first) items.push({ kind: "boxes", running, held, first: first.id });
+  } else if (boxes.state === "unreadable") unreadable.push("boxes");
   const busy = items.some((i) => i.kind !== "master" || i.word === "working" || i.word === "waiting");
   const finished = recent.state === "read" ? recent.data.items.map((r) => r.finishedAt) : [];
   const lastPass = live.state === "read" ? [live.data.master.lastPass?.endedAt] : [];
@@ -110,7 +123,7 @@ export function projectNowOf(live: Read<RunStandingList>, recent: Read<RunStandi
   return {
     items,
     unreadable,
-    loading: live.state === "loading" || rooms.state === "loading",
+    loading: live.state === "loading" || rooms.state === "loading" || boxes.state === "loading",
     busy,
     lastActivityAt: newest([...finished, ...lastPass, ...roomActs]),
   };
