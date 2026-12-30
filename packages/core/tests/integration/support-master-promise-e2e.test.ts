@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
-import { rows } from '../helpers/factories.js';
+import { createTestIssue, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -141,12 +141,16 @@ describe('FB-1739: a promise naming an issue is made to wait on it', () => {
   });
 
   it('records the wait it names, with no warning', async () => {
+    const { key } = await createTestIssue(w.projectId, w.ownerId, 323, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
     const t = await chat.say(chat.bob, 'Báo em khi xong nhé.');
     const made = await post({
       thread: t,
       rid: chat.rid,
       text: 'Xong em báo.',
-      promise: { what: 'tell the room when ISS-323 is live', waitsOn: 'issue ISS-323 live' },
+      promise: { what: `tell the room when ${key} is live`, waitsOn: `issue ${key} live` },
     });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const body = made.body as { promise?: string; warnings?: unknown };
@@ -154,6 +158,21 @@ describe('FB-1739: a promise naming an issue is made to wait on it', () => {
     const [row] = await rows<{ waits: string | null }>(
       sql`SELECT input->>'waitsOn' AS waits FROM support_actions WHERE id = ${body.promise ?? ''}::uuid`,
     );
-    expect(row?.waits).toBe('issue ISS-323 live');
+    expect(row?.waits).toBe(`issue ${key} live`);
+  });
+
+  it('refuses a wait on an issue the project does not hold, by name, posting nothing (FB-1739)', async () => {
+    const t = await chat.say(chat.bob, 'Báo em khi bản kia xong.');
+    const lines = chat.linesIn(chat.rid).length;
+    const made = await post({
+      thread: t,
+      rid: chat.rid,
+      text: 'Xong em báo.',
+      promise: { what: 'tell the room when ISS-99998 is live', waitsOn: 'issue ISS-99998 live' },
+    });
+    expect(refusalCodes(made.body as Record<string, unknown>)).toEqual([
+      'SUPPORT_PROMISE_WAIT_ISSUE_UNKNOWN',
+    ]);
+    expect(chat.linesIn(chat.rid)).toHaveLength(lines);
   });
 });
