@@ -152,10 +152,17 @@ describe('a room write over a kept owed composition (ISS-2304 r21)', () => {
     expect(said(whole), 'the planted message changes what is owed').not.toBe(said(keep));
     const timing = newQueryTiming();
     const spliced = await withQueryTiming(timing, () =>
-      withReadMemo(() => composeOwed(deviceId, projectId, undefined, { parts, reread: ROOM_PARTS })),
+      withReadMemo(() =>
+        composeOwed(deviceId, projectId, undefined, { parts, reread: ROOM_PARTS }),
+      ),
     );
     expect(said(spliced)).toBe(said(whole));
-    for (const leg of ['owed-standings', 'owed-admissible', 'owed-release-acts', 'owed-live-checks'])
+    for (const leg of [
+      'owed-standings',
+      'owed-admissible',
+      'owed-release-acts',
+      'owed-live-checks',
+    ])
       expect(timing.legs.get(leg)?.queries ?? 0, leg).toBe(0);
     // planted: a splice that leaves the room asks kept hides the message
     const short = new Set([...ROOM_PARTS].filter((k) => k !== 'roomAsks'));

@@ -122,14 +122,14 @@ function refresh(
   return ours;
 }
 
-// one rule for both readers: no older than OWED_STALE_MS, no room ask since it began, and `outdated` once a counted write came since (up to lagMs ago); refreshed behind once past OWED_FRESH_MS
+// one rule for both readers: no older than OWED_STALE_MS, `asked` (and outdated) once a room ask came since its rooms were read, and `outdated` once a counted write came since (up to lagMs ago); refreshed behind once past OWED_FRESH_MS
 async function servable(
   deps: OwedCacheDeps,
   deviceId: string,
   projectId: string,
   written: WrittenBetween,
   lagMs: number,
-): Promise<{ held: Kept; outdated: boolean } | null> {
+): Promise<{ held: Kept; outdated: boolean; asked?: true } | null> {
   watchWrites();
   readAt.set(keyOf(deviceId, projectId), deps.now());
   const held = kept.get(keyOf(deviceId, projectId));
@@ -137,7 +137,8 @@ async function servable(
   const now = deps.now();
   const age = now - held.at;
   if (age > OWED_STALE_MS) return null;
-  if (await askedSince(deps, projectId, held.from)) return null;
+  if (await askedSince(deps, projectId, held.roomsFrom ?? held.from))
+    return { held, outdated: true, asked: true };
   if (await writtenSince(written, projectId, held.from, now - lagMs))
     return { held, outdated: true };
   if (age > OWED_FRESH_MS) void refresh(deps, deviceId, projectId, true).catch(() => {});
@@ -267,7 +268,7 @@ export async function readMasterWorkForVerdict(
   const last = kept.get(keyOf(deviceId, projectId));
   if (
     last &&
-    !(await askedSince(deps, projectId, last.from)) &&
+    !(await askedSince(deps, projectId, last.roomsFrom ?? last.from)) &&
     !(await writtenSince(deps.decidedBetween, projectId, last.from, deps.now() - OWED_FRESH_MS))
   ) {
     return workOf(
@@ -307,13 +308,14 @@ export async function readOwedKept(
   signal?.throwIfAborted();
   const asked = deps.now();
   const roomWritten =
-    served?.outdated === true &&
-    (await writtenSince(
-      deps.roomWrittenBetween,
-      projectId,
-      served.held.roomsFrom ?? served.held.from,
-      asked,
-    ));
+    served?.asked === true ||
+    (served?.outdated === true &&
+      (await writtenSince(
+        deps.roomWrittenBetween,
+        projectId,
+        served.held.roomsFrom ?? served.held.from,
+        asked,
+      )));
   signal?.throwIfAborted();
   if (served && !roomWritten) {
     const { held } = served;
@@ -328,7 +330,8 @@ export async function readOwedKept(
       : null;
   if (served && rooms) {
     const key = keyOf(deviceId, projectId);
-    if (kept.get(key) === served.held) kept.set(key, { ...served.held, roomsFrom: asked, composed: rooms });
+    if (kept.get(key) === served.held)
+      kept.set(key, { ...served.held, roomsFrom: asked, composed: rooms });
     recomposeForReader(deps, deviceId, projectId);
     signal?.throwIfAborted();
     const composed = await asNow(deps, deviceId, projectId, rooms);

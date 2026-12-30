@@ -107,8 +107,7 @@ export type OwedParts = Awaited<ReturnType<typeof readParts>>;
 const partsOf = new WeakMap<OwedComposed, OwedParts>();
 
 /** The parts a composition was assembled from, where this process composed it. */
-export const owedPartsOf = (composed: OwedComposed): OwedParts | undefined =>
-  partsOf.get(composed);
+export const owedPartsOf = (composed: OwedComposed): OwedParts | undefined => partsOf.get(composed);
 
 function readParts(deviceId: string, projectId: string, signal?: AbortSignal, reuse?: OwedReuse) {
   const ports = mastersPorts();

@@ -1,4 +1,4 @@
-// The owed read answers from the verdict's keep, composing again only after an owed-changing write (ISS-2304 r13), which starts that composing itself (r14); the reader takes the previous keep while it runs, unless a room was written (r19).
+// The owed read answers from the verdict's keep, composing again only after an owed-changing write (ISS-2304 r13), which starts that composing itself (r14); the reader takes the previous keep while it runs (r19), after a room write with its room parts read again (r21).
 // @direct-test-of packages/core/src/masters/owed-cache.ts
 // @direct-test-of packages/core/src/masters/owed-read.ts
 // @direct-test-of packages/core/src/masters/owed-written.ts
@@ -38,7 +38,7 @@ async function owed() {
   if (process.env.OWED_SCALE_OUT)
     appendFileSync(process.env.OWED_SCALE_OUT, `owed: ${statements} statements, ${ms} ms\n`);
   expect(res.status, JSON.stringify(body).slice(0, 400)).toBe(200);
-  return { statements, ms, body };
+  return { statements, ms, body, timing };
 }
 
 async function decide(): Promise<number> {
@@ -103,8 +103,8 @@ describe('the owed read from the kept composition', () => {
     expect(fresh.statements).toBeLessThanOrEqual(KEPT_STATEMENTS);
   }, 300_000);
 
-  it('a room line written since the keep is never answered from it: the read waits for the fresh composition (r19)', async () => {
-    await owed();
+  it('a room line written since the keep is never answered from it as kept: the read reads the room parts again, and only them (r19, r21)', async () => {
+    const kept = await owed();
     const [row] = (await db.execute(sql`
       WITH c AS (
         INSERT INTO integration_connections (owner_type, owner_id, provider, active)
@@ -121,8 +121,12 @@ describe('the owed read from the kept composition', () => {
       SELECT r.id, ${projectId}::uuid, 'th-answered', 'reply', 'core', '{}'::jsonb FROM r
       RETURNING created_at`)) as unknown as Array<{ created_at: string }>;
     const after = await owed();
-    expect(after.statements).toBeGreaterThan(KEPT_STATEMENTS * 3);
-    expect(Date.parse(after.body.composedAt)).toBeGreaterThan(Date.parse(String(row?.created_at)));
+    const written = Date.parse(String(row?.created_at));
+    // the write's own recompose behind may land first on a slow box: then the read is that fresh keep
+    if (Date.parse(after.body.composedAt) > written) return;
+    expect(after.body.composedAt).toBe(kept.body.composedAt);
+    expect(after.timing).toMatch(/owed-room-asks;dur=[\d.]+;desc="[1-9]/);
+    expect(after.timing).not.toMatch(/owed-standings;/);
   }, 300_000);
 
   it('a decision starts the composing: a read seconds after it sends no composing statement (r14)', async () => {

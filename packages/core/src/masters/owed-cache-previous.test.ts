@@ -1,4 +1,4 @@
-// The owed read after a write answers the previous keep at once while one composition runs, unless a room was written since it (ISS-2304 r19).
+// The owed read after a write answers the previous keep at once while one composition runs (ISS-2304 r19); after a room write, the keep with its room parts read again (r21).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwedComposed } from './owed-compose.js';
 
@@ -34,7 +34,7 @@ const composed = (n: number): OwedComposed =>
 
 const current = { openBuilderRuns: vi.fn(async () => []), slots: vi.fn() };
 
-describe('the owed read answers the previous keep while one composition runs, never after a room write (ISS-2304 r19)', () => {
+describe('the owed read answers the previous keep while one composition runs, its room parts read again after a room write (ISS-2304 r19, r21)', () => {
   beforeEach(resetOwedCache);
 
   const deps = (over: Partial<Parameters<typeof readOwedKept>[3]> & { clock: { t: number } }) => ({
@@ -107,6 +107,67 @@ describe('the owed read answers the previous keep while one composition runs, ne
       expect(after.composed.admissibleNow, room).toHaveLength(3);
       expect(after.composedAt.getTime(), room).toBe(clock.t);
     }
+  });
+
+  it('after a room line or ask answers the keep with its room parts read again, once, the whole composed behind (r21)', async () => {
+    for (const room of ['written', 'asked'] as const) {
+      resetOwedCache();
+      const clock = { t: 10_000 };
+      const wrote = { at: Number.POSITIVE_INFINITY };
+      let land: (c: OwedComposed) => void = () => {};
+      const compose = vi
+        .fn()
+        .mockResolvedValueOnce(composed(4))
+        .mockImplementationOnce(() => new Promise<OwedComposed>((r) => (land = r)));
+      const recomposeRooms = vi.fn(async () => composed(2));
+      const d = deps({
+        clock,
+        compose,
+        recomposeRooms,
+        writtenBetween: wroteAfter(wrote),
+        roomWrittenBetween: room === 'written' ? wroteAfter(wrote) : vi.fn(async () => false),
+        askedSince: vi.fn(
+          async (_p: string, since: Date) => room === 'asked' && wrote.at > since.getTime(),
+        ),
+      });
+      await readOwedKept('d', 'p', undefined, d);
+      clock.t += 1_000;
+      wrote.at = clock.t;
+      clock.t += 1;
+      const after = await readOwedKept('d', 'p', undefined, d);
+      expect(after.composed.admissibleNow, room).toHaveLength(2);
+      expect(after.composedAt.getTime(), room).toBe(10_000);
+      clock.t += 1;
+      const again = await readOwedKept('d', 'p', undefined, d);
+      expect(again.composed.admissibleNow, room).toHaveLength(2);
+      expect(recomposeRooms, room).toHaveBeenCalledTimes(1);
+      await new Promise((r) => setTimeout(r, 5));
+      expect(compose, room).toHaveBeenCalledTimes(2);
+      land(composed(5));
+      await new Promise((r) => setTimeout(r, 5));
+      const next = await readOwedKept('d', 'p', undefined, d);
+      expect(next.composed.admissibleNow, room).toHaveLength(5);
+    }
+  });
+
+  it('composes the whole in the read where the keep holds no parts to read again (r21)', async () => {
+    const clock = { t: 10_000 };
+    const wrote = { at: Number.POSITIVE_INFINITY };
+    const compose = vi.fn().mockResolvedValueOnce(composed(4)).mockResolvedValueOnce(composed(3));
+    const d = deps({
+      clock,
+      compose,
+      recomposeRooms: vi.fn(async () => null),
+      writtenBetween: wroteAfter(wrote),
+      roomWrittenBetween: wroteAfter(wrote),
+    });
+    await readOwedKept('d', 'p', undefined, d);
+    clock.t += 1_000;
+    wrote.at = clock.t;
+    clock.t += 1;
+    const after = await readOwedKept('d', 'p', undefined, d);
+    expect(after.composed.admissibleNow).toHaveLength(3);
+    expect(after.composedAt.getTime()).toBe(clock.t);
   });
 
   it('waits for the fresh composition when the keep is past its stale window or the room read fails (r19)', async () => {
