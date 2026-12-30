@@ -144,7 +144,7 @@ export const BOX_CARDS = {
   },
   attach: {
     purpose:
-      "Gives an agent on the box's device a browser box's CDP URL, an android box's adb socket or a desktop box's X display, so its own tool drives the screen the person watches.",
+      "Gives an agent on the box's device the box's CDP URL, adb socket or X display, so its own tool drives the screen the person watches.",
     situations: [
       {
         when: 'you drive an android app with your own adb and a person should see it',
