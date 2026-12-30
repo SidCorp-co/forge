@@ -239,6 +239,17 @@ describe('an abort over a roster an earlier release already shipped (ISS-888 sha
 
     const owed = await agentHolds();
     expect(owed.map((h) => h.issueId)).toEqual([x]);
+
+    expect((await fx.holdOf(x))?.reason).toContain('a person to decide what this roster ships');
+    const none = await api(token, 'POST', `/api/projects/${projectId}/shipped-in-records`, {
+      issueId: x,
+      version: null,
+      evidence: `git merge-base --is-ancestor ${A} ${C1} answered 1`,
+    });
+    expect(none.status, JSON.stringify(none.body)).toBe(201);
+    await sweepAutomaticReleases();
+    expect(await fx.holdOf(x)).toMatchObject({ code: 'RELEASE_ABORT_BLOCKED', owes: 'human' });
+    expect(await fx.stored(x)).toMatchObject({ status: 'awaiting_release', claim: null });
   });
 
   it('records the roster on the release the run names, closing it there', async () => {

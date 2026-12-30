@@ -377,7 +377,7 @@ export async function writeReleaseHolds(args: {
   return tally;
 }
 
-async function standingHolds(
+export async function standingHolds(
   issueIds: readonly string[],
   exec: Tx = db,
 ): Promise<Map<string, ReleaseHold>> {

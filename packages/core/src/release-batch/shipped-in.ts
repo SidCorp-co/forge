@@ -32,6 +32,7 @@ import { closeRoster } from './close-roster.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { moveOneToGate } from './gate-move.js';
 import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './hold.js';
+import { settleNoRelease } from './person-wait.js';
 import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
 import { refuseNotHeld } from './shipped-in-held.js';
@@ -266,7 +267,7 @@ interface ShippedInArgs {
 
 export type ShippedInResult =
   | { issueId: string; version: string; runId: string; closed: true }
-  | { issueId: string; version: null; closed: false };
+  | { issueId: string; version: null; closed: false; next: string };
 
 interface ShippedInRow {
   id: string;
@@ -419,8 +420,8 @@ export async function recordShippedIn(args: ShippedInArgs): Promise<ShippedInRes
       action: SHIPPED_IN_NONE,
       payload: { evidence: args.evidence },
     });
-    await clearReleaseHolds([row.id]);
-    return { issueId: row.id, version: null, closed: false };
+    const next = await settleNoRelease(args.projectId, row);
+    return { issueId: row.id, version: null, closed: false, next };
   }
   const release = await shippableRelease(
     args.projectId,

@@ -28,7 +28,14 @@ import {
 } from './abort-stamp.js';
 import { recordCarried, refuseContradiction } from './carried.js';
 import { type ClaimedRow, closeRoster, type RosterCloseResult } from './close-roster.js';
-import { abortBlockedHold, heldFromUnattendedCut, writeReleaseHolds } from './hold.js';
+import {
+  abortBlockedHold,
+  heldFromUnattendedCut,
+  type ReleaseHold,
+  standingHolds,
+  writeReleaseHolds,
+} from './hold.js';
+import { keepingPersonWait } from './person-wait.js';
 import { RECORDED_VERIFICATION } from './recorded.js';
 import { refuseRelease } from './refuse.js';
 import { refuseAbortWhileParked } from './release-park.js';
@@ -300,12 +307,13 @@ export async function abortReleaseBatch(
   const shipped = held
     ? { recorded: [], heldForAgent: [] }
     : await settleShipped(runId, recovery.claimsCleared, reason, actorUserId, options.shippedIn);
-  const settled = new Set([...shipped.recorded, ...shipped.heldForAgent]);
+  const recorded = new Set(shipped.recorded);
   const heldForPerson =
     options.blocker?.owes === 'human' && !held
       ? await holdForPerson(
           runId,
-          recovery.claimsCleared.filter((id) => !settled.has(id)),
+          recovery.claimsCleared.filter((id) => !recorded.has(id)),
+          shipped.heldForAgent,
           reason,
           options.blocker,
         )
@@ -367,6 +375,7 @@ async function settleShipped(
 async function holdForPerson(
   runId: string,
   issueIds: readonly string[],
+  heldForAgent: readonly string[],
   reason: string,
   blocker: AbortBlocker,
 ): Promise<string[]> {
@@ -382,11 +391,15 @@ async function holdForPerson(
     reason,
     waitingFor: blocker.waitingFor,
   });
+  const agentHolds = await standingHolds(heldForAgent);
+  const now = new Date();
+  await writeReleaseHolds({ projectId: run.projectId, issueIds, holdFor: () => hold, now });
   await writeReleaseHolds({
     projectId: run.projectId,
-    issueIds,
-    holdFor: () => hold,
-    now: new Date(),
+    issueIds: heldForAgent.filter((id) => agentHolds.has(id)),
+    holdFor: (id) => keepingPersonWait(agentHolds.get(id) as ReleaseHold, hold),
+    now: new Date(now.getTime() + 1),
   });
-  return [...(await heldFromUnattendedCut(issueIds))];
+  const forAgent = new Set(heldForAgent);
+  return [...(await heldFromUnattendedCut(issueIds.filter((id) => !forAgent.has(id))))];
 }

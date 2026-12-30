@@ -58,6 +58,7 @@ import {
 } from './hold.js';
 import { landingNotHeldHold } from './landing-not-held-hold.js';
 import { bareIssuesOf, noCriteriaHold } from './no-criteria-hold.js';
+import { keepingPersonWait, personWaitsOf } from './person-wait.js';
 import { productionDeploysOnLand } from './production-trigger.js';
 import { waitingIssueIds } from './queries.js';
 import {
@@ -406,8 +407,11 @@ async function sweepProject(
   await clearStaleRefusalHolds(gate);
   const blocked = await heldFromUnattendedCut(gate.filter((id) => !owed.has(id)));
   const base = { projectId, now, result };
-  for (const [id, o] of owed)
-    await hold({ ...base, issueIds: [id], holdFor: () => shippedInHold(o) });
+  const waits = await personWaitsOf([...owed.keys()]);
+  for (const [id, o] of owed) {
+    const holdFor = () => keepingPersonWait(shippedInHold(o), waits.get(id));
+    await hold({ ...base, issueIds: [id], holdFor });
+  }
   const unowed = gate.filter((id) => !owed.has(id) && !blocked.has(id));
   // a row whose only landing is a commit its repository answered it does not hold is drafted into
   // no release, which could never ship it: held naming the route instead (ISS-1340)

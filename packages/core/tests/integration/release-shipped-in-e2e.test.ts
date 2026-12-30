@@ -217,6 +217,69 @@ describe("the agent's record of the release that shipped it", () => {
   });
 });
 
+describe("ISS-2279 c52: a no-release record beside a person's wait an aborted release named", () => {
+  const WAIT = 'a person to migrate the production database';
+  async function heldForPerson(id: string): Promise<void> {
+    const { abortBlockedHold, writeReleaseHolds } = await import('../../src/release-batch/hold.js');
+    const hold = abortBlockedHold({
+      projectId,
+      version: '0.4.0-dev.2',
+      reason: 'migrate.',
+      waitingFor: WAIT,
+    });
+    await writeReleaseHolds({ projectId, issueIds: [id], holdFor: () => hold, now: new Date() });
+  }
+  const claimOf = async (id: string) =>
+    (
+      await rows<{ c: string | null }>(
+        sql`SELECT release_batch_run_id AS c FROM issues WHERE id = ${id}`,
+      )
+    )[0]?.c;
+  const none = (id: string) =>
+    record({
+      issueId: id,
+      version: null,
+      evidence: `git merge-base --is-ancestor ${A} ${C1} answered 1`,
+    });
+
+  it('on an issue held for the person: the wait stands, is answered, and no sweep cuts it', async () => {
+    const id = await markedLate(120);
+    await heldForPerson(id);
+
+    const res = await none(id);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((res.body as { next: string }).next).toContain(WAIT);
+    await sweepAutomaticReleases();
+    expect(await fx.holdOf(id)).toMatchObject({ code: 'RELEASE_ABORT_BLOCKED', waitingFor: WAIT });
+    expect(await claimOf(id)).toBeNull();
+  });
+
+  it('on an issue also held on its shipped-in record: the wait is kept with it and remains', async () => {
+    await shipped('0.4.0-dev.1', C1, 60);
+    const id = await markedLate(120);
+    await heldForPerson(id);
+    await sweepAutomaticReleases();
+    const owed = await fx.holdOf(id);
+    expect(owed?.code).toBe('RELEASE_SHIPPED_IN_OWED');
+    expect(owed?.reason).toContain(WAIT);
+
+    expect((await none(id)).status).toBe(201);
+    await sweepAutomaticReleases();
+    expect(await fx.holdOf(id)).toMatchObject({ code: 'RELEASE_ABORT_BLOCKED', waitingFor: WAIT });
+    expect(await claimOf(id)).toBeNull();
+  });
+
+  it('with no person waited on, the answer says the next automatic release takes it', async () => {
+    await shipped('0.4.0-dev.1', C1, 60);
+    const id = await markedLate(120);
+    await sweepAutomaticReleases();
+
+    const res = await none(id);
+    expect((res.body as { next: string }).next).toContain('the next automatic release takes it');
+    expect((await fx.holdOf(id))?.code).not.toBe('RELEASE_ABORT_BLOCKED');
+  });
+});
+
 // dev, 2026-10-29: ISS-767 and ISS-768 were marked with a commit and answered 200 "recorded here as
 // this call's claim", then read back `mergedCommitSha: null`, so the master read them as naming none
 describe('the commit an agent states on its mark', () => {
