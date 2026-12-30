@@ -1,1 +1,0 @@
-**A release no longer closes an issue over criteria nobody built.** A merge mark names the criteria its landing built (`criteria`); a release holds the issue over any unjudged criterion no mark or commit names.

@@ -9,6 +9,25 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1192] - 2026-12-30
+
+Releases close only finished work, parked questions reach their person, busy pages load faster
+
+### Added
+
+- **An iPhone screenshot reaches a judge on any machine.** Each screenshot taken on an iOS box is attached to its issue as its own picture, in order, ready to cite as evidence.
+
+### Fixed
+
+- **The standings page loads faster.** It reads each requirement's wait, and no longer reads the verdicts and builds of an accepted, dropped or deferred one.
+- **A release no longer closes an issue over criteria nobody built.** A merge mark names the criteria its landing built (`criteria`); a release holds the issue over any unjudged criterion no mark or commit names.
+- **Needs you loads faster.** It reads each requirement's wait without the verdicts and builds of an accepted, dropped or deferred one, and a design's health reads only the revisions its checks look at.
+- **A park reaches the person it names.** A park naming the owner is put to the owner; a standing park can be told whom it waits on; a named non-member is said back and listed as theirs to answer.
+- **A criteria rewrite that renumbers says so, and a beta description edit reaches dev.** Replacing an issue's criteria names each kept criterion whose number moved; a description edited on beta after its port is copied to its dev item once.
+- **A closed issue that changed no code stays off release drafts.** One closed on a bare mark with a Skip note, or recorded with `version: null`, joins no draft and no hold; declaring its draft live settles it.
+- **A release run's finish names the criteria nobody judged.** Its state lists each issue it closed with a criterion no judge passed, by issue and number, as a release record already does; the issues still close.
+- **A dev runner build held for its soak no longer stalls the line.** Core serves the newest soaked build above the one served, and a box's build state names why a newer build is not served.
+
 ## [0.4.0-dev.1191] - 2026-12-30
 
 Rooms, releases, boxes and intake say truthfully what happened and who acts next

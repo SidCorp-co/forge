@@ -1,1 +1,0 @@
-**Needs you loads faster.** It reads each requirement's wait without the verdicts and builds of an accepted, dropped or deferred one, and a design's health reads only the revisions its checks look at.

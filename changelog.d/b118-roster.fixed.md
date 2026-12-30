@@ -1,1 +1,0 @@
-**A release run's finish names the criteria nobody judged.** Its state lists each issue it closed with a criterion no judge passed, by issue and number, as a release record already does; the issues still close.
