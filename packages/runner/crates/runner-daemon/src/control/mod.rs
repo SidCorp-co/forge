@@ -206,10 +206,8 @@ pub struct ClaimReply {
     pub issue_key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
-    /// The dispatch gate refused the hand-off itself, which the pane's hook
-    /// prints as a deny ([`gate_denial`]); on a run close, the box ended the run
-    /// and core has not taken its session's close, which `run close` exits
-    /// non-zero on (ISS-929 c4). Unset on every other reply.
+    /// The dispatch gate refused the hand-off (a hook deny, [`gate_denial`]), or a run
+    /// close core has not taken (`run close` exits non-zero); unset on every other reply.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deny: bool,
 }

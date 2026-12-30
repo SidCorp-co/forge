@@ -56,17 +56,12 @@ pub(super) fn answer(o: &OwnerArgs) -> anyhow::Result<String> {
     ))
 }
 
-/// A project this box binds: its short name, its id and its checkout.
 pub(super) struct Bound {
     pub slug: String,
     pub id: String,
     pub repo: std::path::PathBuf,
 }
 
-/// The project a scope is asked about (ISS-2284 c85): the one named, by short name or id, else the
-/// one the asking pane serves (`FORGE_PROJECT_ID`) or whose checkout it stands in. One this box
-/// does not bind is refused by name; where none can be told the answer asks for it, naming no
-/// builder, since another project's builder is never the asker's.
 pub(super) fn project_asked(
     named: Option<&str>,
     pane: Option<&str>,
