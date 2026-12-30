@@ -5,7 +5,7 @@
 // keeps the result owed after the line, `master-promise.ts`). Past two hours the same line says the
 // wait is overdue, which core never answers by dropping the message (`master-voice-owed.ts`).
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { insertAction } from './store.js';
@@ -23,17 +23,22 @@ export const STATUS_DUE_TOOL = 'status_due';
  * answers the ids recorded now. Run again, it records nothing.
  */
 export async function recordStatusDue(
-  owed: readonly { id: string; sinceMs: number }[],
+  owed: readonly { id: string; sinceMs: number; createdAt?: Date }[],
 ): Promise<string[]> {
   const late = owed.filter((m) => m.sinceMs >= STATUS_DUE_AFTER_MS);
   if (late.length === 0) return [];
   const ids = late.map((m) => m.id);
+  // a record is written after the message it names, so none is older than the oldest of them (ISS-2304 r22)
+  const oldest = late.every((m) => m.createdAt)
+    ? new Date(Math.min(...late.map((m) => (m.createdAt as Date).getTime())))
+    : undefined;
   const had = await db
     .select({ of: sql<string>`${supportActions.input}->>'of'` })
     .from(supportActions)
     .where(
       and(
         eq(supportActions.tool, STATUS_DUE_TOOL),
+        oldest ? gte(supportActions.createdAt, oldest) : undefined,
         inArray(sql`${supportActions.input}->>'of'`, ids),
       ),
     );

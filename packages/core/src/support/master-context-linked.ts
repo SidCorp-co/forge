@@ -55,16 +55,32 @@ async function linesOfThreads(
     threads.map((t) => sql`${t}`),
     sql`, `,
   );
+  // the thread's own lines, and its root by message id, each through its own index (ISS-2304 r22): one OR over both walked
+  // the room's whole history for every thread under 200 lines
+  const kinds = sql`(a.kind = 'message_in' OR (a.kind = 'routed' AND a.tool = 'master_post'))`;
   const found = (await db.execute(sql`
     SELECT t.thread AS at, l.text
       FROM unnest(ARRAY[${asked}]::text[]) AS t(thread)
       CROSS JOIN LATERAL (
-        SELECT a.input->>'text' AS text
-          FROM support_actions a
-         WHERE a.room_id IN (${roomIds})
-           AND (a.kind = 'message_in' OR (a.kind = 'routed' AND a.tool = 'master_post'))
-           AND (a.thread = t.thread OR a.external_id = t.thread)
-         ORDER BY a.created_at DESC
+        SELECT u.text FROM (
+          (SELECT a.input->>'text' AS text, a.created_at
+             FROM support_actions a
+            WHERE a.room_id IN (${roomIds}) AND a.thread = t.thread AND ${kinds}
+            ORDER BY a.created_at DESC LIMIT 200)
+          UNION ALL
+          (SELECT a.input->>'text' AS text, a.created_at
+             FROM support_actions a
+            WHERE a.room_id IN (${roomIds}) AND a.kind = 'message_in' AND a.external_id = t.thread
+              AND a.thread IS DISTINCT FROM t.thread
+            ORDER BY a.created_at DESC LIMIT 200)
+          UNION ALL
+          (SELECT a.input->>'text' AS text, a.created_at
+             FROM support_actions a
+            WHERE a.room_id IN (${roomIds}) AND a.tool = 'master_post' AND a.kind = 'routed'
+              AND a.external_id = t.thread AND a.thread IS DISTINCT FROM t.thread
+            ORDER BY a.created_at DESC LIMIT 200)
+        ) u
+         ORDER BY u.created_at DESC
          LIMIT 200
       ) l`)) as unknown as { at: string; text: string | null }[];
   for (const r of found) out.get(r.at)?.push(r.text ?? '');

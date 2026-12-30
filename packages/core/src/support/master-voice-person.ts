@@ -125,17 +125,22 @@ export async function personsReading(
     roomsOnRid(rid),
   ]);
   const roomIds = roomRows.map((r) => r.id);
+  // only the accounts of `rows` are asked about, through the flagged lines' own index (0919), never the room's history
+  const keys = [...new Set(rows.flatMap((r) => (r.actorKey ? [r.actorKey] : [])))];
   const [flagged, configs] = await Promise.all([
-    db
-      .selectDistinct({ key: supportActions.actorKey })
-      .from(supportActions)
-      .where(
-        and(
-          inArray(supportActions.roomId, roomIds),
-          eq(supportActions.kind, 'message_in'),
-          sql`${supportActions.input}->>'bot' = 'true'`,
-        ),
-      ),
+    keys.length === 0
+      ? []
+      : db
+          .selectDistinct({ key: supportActions.actorKey })
+          .from(supportActions)
+          .where(
+            and(
+              inArray(supportActions.roomId, roomIds),
+              inArray(supportActions.actorKey, keys),
+              // literal, so a cached plan still matches the partial index's predicate
+              sql`${supportActions.kind} = 'message_in' AND ${supportActions.input}->>'bot' = 'true'`,
+            ),
+          ),
     Promise.all(records.map((rec) => supportConfigOf(rec))),
   ]);
   const bots = new Set([...outside, ...flagged].flatMap((b) => (b.key ? [b.key] : [])));

@@ -6,8 +6,15 @@ import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { boundRidsOf, owedByReach } from './owed-reach.js';
 import { ownThreadsOf } from './own-threads.js';
-import { placedAsExchange } from './placed-exchange.js';
-import { placedTreeAny, placedTreeOn } from './placed-owner.js';
+import { isExchange } from './placed-exchange.js';
+import {
+  mayBePlacedOn,
+  type PlacedPoint,
+  placedAnywhere,
+  placedOn,
+  placedPointsOf,
+  pointsKey,
+} from './placed-owner.js';
 import { NOT_IN_RECEIVER } from './receiver-state.js';
 import {
   answersOfRow,
@@ -23,12 +30,9 @@ import {
 } from './thread-answer.js';
 
 /** SQL: the retract mark migration 0802 wrote on a row the 13:08Z startup sweep carried in error (no `at`, no `answeredBy`). */
-const CARRIED_IN_ERROR: SQL = sql`(${supportActions.output}->'voiced'->'retracted'->>'issue' = 'ISS-2207'
+export const carriedInError: SQL = sql`(${supportActions.output}->'voiced'->'retracted'->>'issue' = 'ISS-2207'
   AND NOT (${supportActions.output}->'voiced'->'retracted' ? 'at')
   AND NOT (${supportActions.output}->'voiced'->'retracted' ? 'answeredBy'))`;
-
-export const stillVoiced = (forProject?: string): SQL =>
-  sql`(NOT (${supportActions.output}->'voiced' ? 'retracted') OR (${CARRIED_IN_ERROR} AND ${forProject ? placedTreeOn(forProject) : placedTreeAny}))`;
 
 /** A message older than this is no one's wait any more. */
 const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
@@ -59,11 +63,15 @@ export const CORE_NOTE_AUTHOR = 'Forge (a fact it recorded for this thread)';
 export const asksNothing: SQL = sql`(${supportActions.input}->'report' IS NOT NULL OR COALESCE(${supportActions.input}->>'tell', '') = 'core')`;
 
 /** SQL: the note's case (`case`, or a wait naming `case:<id>`) is resolved, so nobody waits on it. */
-export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id::text = COALESCE(${supportActions.input}->>'case', substring(${supportActions.input}->>'wait' from '^case:(.+)$')) AND c.state = 'resolved')`;
+/** SQL: `text` as the uuid whose text it is, else null: a key lookup where `id::text = text` read every row (ISS-2304 r22). */
+const uuidOfText = (text: SQL): SQL =>
+  sql`(CASE WHEN ${text} ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN (${text})::uuid END)`;
+
+export const ofResolvedCase: SQL = sql`EXISTS (SELECT 1 FROM cases c WHERE c.id = ${uuidOfText(sql`COALESCE(${supportActions.input}->>'case', substring(${supportActions.input}->>'wait' from '^case:(.+)$'))`)} AND c.state = 'resolved')`;
 
 export const ofSettledQuestion: SQL = sql`EXISTS (
   SELECT 1 FROM agent_questions q LEFT JOIN issues qi ON qi.id = q.issue_id
-   WHERE q.id::text = COALESCE(${supportActions.input}->>'forgeQuestion', ${supportActions.input}->>'wait')
+   WHERE q.id = ${uuidOfText(sql`COALESCE(${supportActions.input}->>'forgeQuestion', ${supportActions.input}->>'wait')`)}
      AND (q.status IN ('answered', 'void', 'expired')
           OR qi.status IN ('closed', 'dropped')
           OR CASE WHEN ${supportActions.input} ? 'forgeQuestion'
@@ -122,39 +130,35 @@ export const roomMessagesOwed = async (
   signal?: AbortSignal,
 ): Promise<(HeardMessage & { sinceMs: number })[]> => {
   // owed to a project is where the receiver PLACED it (the tree), else where the row was voiced (ISS-2193, ISS-2227)
-  const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
   // a message of the project's own recorded thread stays owed here when the receiver placed it on another project alone (ISS-2227);
   // the thread's rooms include a shared room another project holds
   const [ownThreads, bound] = await Promise.all([ownThreadsOf(projectId), boundRidsOf(projectId)]);
   const own = ownThreads.map(
     (t) => sql`(${supportRooms.rid} = ${t.rid} AND ${supportActions.thread} = ${t.thread})`,
   );
-  const claimedElsewhere =
-    own.length === 0
-      ? sql`false`
-      : sql`(${sql.join(own, sql` OR `)}) AND (jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`;
-  const takenOver =
-    bound.length === 0
-      ? sql`false`
-      : and(
-          eq(supportActions.actorKind, 'member'),
-          inArray(supportRooms.rid, bound),
-          sql`(jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0 OR ${placedTreeAny})`,
-        );
+  // the scan reads what may be owed; what a placement decides is read from the rows' own points (`keep`, ISS-2304 r22)
+  const loose = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text)
+    OR ${mayBePlacedOn(projectId)}
+    OR ${own.length === 0 ? sql`false` : sql`(${sql.join(own, sql` OR `)})`}
+    OR ${bound.length === 0 ? sql`false` : and(eq(supportActions.actorKind, 'member'), inArray(supportRooms.rid, bound))})`;
+  const voicedAny = (r: OwedRow) => answersOfRow(r.projects).length > 0;
+  const keep = (r: OwedRow, points: readonly PlacedPoint[]) =>
+    answersOfRow(r.projects).includes(projectId) ||
+    placedOn(points, projectId) ||
+    ((ownThreads.some((t) => t.rid === r.rid && t.thread === r.thread) ||
+      (r.actorKind === 'member' && bound.includes(r.rid))) &&
+      (voicedAny(r) || placedAnywhere(points)));
   signal?.throwIfAborted();
-  const owed = await owedRead(
-    sql`(${placedOnIt} OR (${claimedElsewhere}) OR (${takenOver}))`,
-    now,
-    projectId,
-    ownThreads,
-    signal,
-  );
+  const owed = await owedRead({ loose, keep }, now, projectId, ownThreads, signal);
   return owed.map(({ acknowledged: _acknowledged, ...m }) => m);
 };
 
 export const roomMessagesOwedOn = (roomId: string, now: Date = new Date()) =>
   owedRead(
-    sql`${supportActions.roomId} = ${roomId}::uuid AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+    {
+      loose: sql`${supportActions.roomId} = ${roomId}::uuid AND jsonb_array_length(COALESCE(${supportActions.output}->'voiced'->'projects', '[]'::jsonb)) > 0`,
+      keep: () => true,
+    },
     now,
   );
 
@@ -191,7 +195,7 @@ async function nameProjects(names: Map<string, string>): Promise<void> {
   for (const n of named) names.set(n.id, n.name);
 }
 
-function answersAfter(rids: string[], since: Date | undefined) {
+function answersAfter(rids: string[], since: Date | undefined, threads?: string[]) {
   return Promise.resolve(
     db
       .select({
@@ -210,6 +214,7 @@ function answersAfter(rids: string[], since: Date | undefined) {
         and(
           // an answer stored on any record of the chat room answers it: a room several projects bind has one each
           inArray(supportRooms.rid, rids),
+          threads ? inArray(supportActions.thread, threads) : undefined,
           gt(supportActions.createdAt, since as Date),
           closesCarriedNote,
         ),
@@ -229,19 +234,33 @@ const acknowledgedBy = (
       postAcknowledges(postReadOf(a), messageOf(r)),
   );
 
+interface OwedRow {
+  rid: string;
+  thread: string;
+  actorKind: string;
+  projects: unknown;
+}
+
+/** What may be owed, read by an index (`loose`), and what is, decided over each row and its placements (`keep`). */
+interface OwedScope {
+  loose: SQL;
+  keep: (row: OwedRow, points: readonly PlacedPoint[]) => boolean;
+}
+
 async function owedRead(
-  scope: SQL,
+  scope: OwedScope,
   now: Date,
   forProject?: string,
   ownThreads: readonly { rid: string; thread: string }[] = [],
   signal?: AbortSignal,
 ): Promise<(HeardMessage & { sinceMs: number; acknowledged: boolean })[]> {
-  const rows = await db
+  const scanned = await db
     .select({
       id: supportActions.id,
       roomId: supportActions.roomId,
       rid: supportRooms.rid,
       thread: supportActions.thread,
+      conversationId: supportActions.conversationId,
       externalId: supportActions.externalId,
       actorKey: supportActions.actorKey,
       actorLabel: supportActions.actorLabel,
@@ -251,6 +270,9 @@ async function owedRead(
       projects: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
       backlog: sql<boolean>`COALESCE((${supportActions.output}->'voiced'->>'backlog')::boolean, false)`,
       handedAt: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
+      // null where the row holds no `voiced` block, which the read never kept
+      retracted: sql<boolean | null>`(${supportActions.output}->'voiced' ? 'retracted')`,
+      carried: sql<boolean>`COALESCE(${carriedInError}, false)`,
       createdAt: supportActions.createdAt,
     })
     .from(supportActions)
@@ -258,17 +280,12 @@ async function owedRead(
     .where(
       and(
         eq(supportActions.kind, 'message_in'),
-        scope,
+        scope.loose,
         NOT_IN_RECEIVER,
         or(
           and(
             eq(supportActions.actorKind, 'member'),
             gt(supportActions.createdAt, new Date(now.getTime() - STALE_AFTER_MS)),
-            sql`NOT ${placedAsExchange}`,
-            // a retract mark that 0802 wrote ("carried in error by the 13:08Z sweep": no `at`, no `answeredBy`) says the
-            // sweep carried it, not that the receiver's placement is gone: a row still placed on this project stays owed
-            // (ISS-2193, judge 14). A runtime sweep's mark (`at`) and a row a reply answered (`answeredBy`) stay retracted.
-            stillVoiced(forProject),
           ),
           and(
             eq(supportActions.actorKind, 'core'),
@@ -290,13 +307,31 @@ async function owedRead(
     )
     .orderBy(asc(supportActions.createdAt));
   signal?.throwIfAborted();
+  const points = await placedPointsOf(scanned);
+  const rows = scanned.filter((r) => {
+    const at = points.get(pointsKey(r)) ?? [];
+    if (!scope.keep(r, at)) return false;
+    if (r.actorKind !== 'member') return true;
+    // a retract mark that 0802 wrote ("carried in error by the 13:08Z sweep": no `at`, no `answeredBy`) says the
+    // sweep carried it, not that the receiver's placement is gone: a row still placed on this project stays owed
+    // (ISS-2193, judge 14). A runtime sweep's mark (`at`) and a row a reply answered (`answeredBy`) stay retracted.
+    const voiced =
+      r.retracted === false ||
+      (r.carried && (forProject ? placedOn(at, forProject) : placedAnywhere(at)));
+    return voiced && !isExchange(at);
+  });
+  // a project's read settles a row by its own thread's answers alone; a room's read also reads what acknowledges it from another thread
   const answersRead =
     rows.length === 0
       ? null
-      : answersAfter([...new Set(rows.map((r) => r.rid))], rows[0]?.createdAt);
+      : answersAfter(
+          [...new Set(rows.map((r) => r.rid))],
+          rows[0]?.createdAt,
+          forProject ? [...new Set(rows.map((r) => r.thread))] : undefined,
+        );
   answersRead?.catch(() => undefined);
   const undeliverable = forProject
-    ? await owedByReach(rows, forProject, ownThreads)
+    ? await owedByReach(rows, forProject, ownThreads, points)
     : new Map<string, string>();
   if (!answersRead) return [];
   const claimedBy = claimedByOf(rows, forProject);
@@ -345,7 +380,7 @@ async function owedRead(
         answered: core
           ? answers.some((a) => a.rid === r.rid && a.thread === r.thread && a.at > r.createdAt)
           : settlers(r).length > 0,
-        acknowledged: !core && acknowledgedBy(answers, r),
+        acknowledged: !forProject && !core && acknowledgedBy(answers, r),
         sinceMs: Math.max(0, now.getTime() - r.createdAt.getTime()),
       };
     })

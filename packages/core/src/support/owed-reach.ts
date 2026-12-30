@@ -1,6 +1,6 @@
 // A waiting message is owed only to a project the post door would take it from (ISS-2288).
 
-import { placedProjectsOf } from './placed-owner.js';
+import { type PlacedPoint, placedProjectsFrom, placedProjectsOf } from './placed-owner.js';
 import { masterReach, type Postable, postsIn } from './post-reach.js';
 import { heldRoomsOfProject, roomIsBound } from './rooms.js';
 import { roomsOnRid } from './store.js';
@@ -8,6 +8,8 @@ import { answersOfRow } from './thread-answer.js';
 
 interface ReachRow {
   id: string;
+  conversationId?: string | null;
+  externalId?: string | null;
   rid: string;
   thread: string;
   actorKind: string;
@@ -36,8 +38,19 @@ export async function owedByReach(
   rows: ReachRow[],
   forProject: string,
   ownThreads: readonly { rid: string; thread: string }[],
+  points?: ReadonlyMap<string, readonly PlacedPoint[]>,
 ): Promise<Map<string, string>> {
-  const placed = await placedProjectsOf(rows.filter((r) => r.actorKind !== 'core'));
+  const persons = rows.filter((r) => r.actorKind !== 'core');
+  const placed = points
+    ? placedProjectsFrom(
+        persons.map((r) => ({
+          id: r.id,
+          conversationId: r.conversationId ?? null,
+          externalId: r.externalId ?? null,
+        })),
+        points,
+      )
+    : await placedProjectsOf(persons);
   const reachOf = memo<Postable[]>(async (id) => (await masterReach(id, undefined)).rooms);
   const canPost = async (id: string, rid: string) => postsIn(id, rid, await reachOf(id));
   const anyCanPost = async (ids: readonly string[], rid: string) => {

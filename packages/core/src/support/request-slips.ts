@@ -1,11 +1,19 @@
-import { and, eq, gt, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { stillVoiced } from './master-voice-owed.js';
+import { carriedInError } from './master-voice-owed.js';
 import { type HeardRow, personsReading } from './master-voice-person.js';
 import { OVERDUE_AFTER_MS, STATUS_DUE_AFTER_MS } from './master-voice-status.js';
-import { placedAsExchange } from './placed-exchange.js';
-import { keepPlacedOn, placedTreeOn } from './placed-owner.js';
+import { isExchange } from './placed-exchange.js';
+import {
+  keepPlacedOn,
+  mayBePlacedOn,
+  type PlacedPoint,
+  placedAnywhere,
+  placedOn,
+  placedPointsOf,
+  pointsKey,
+} from './placed-owner.js';
 import { REACT_TOOL } from './react-act.js';
 import {
   answersOfRow,
@@ -41,7 +49,11 @@ export function requestSlips(
   windowMs: number = DEFAULT_WINDOW_MS,
 ): Promise<RequestSlipRow[]> {
   if (roomIds.length === 0) return Promise.resolve([]);
-  return slipsWhere(inArray(supportActions.roomId, [...roomIds]), now, windowMs);
+  return slipsWhere(
+    { loose: inArray(supportActions.roomId, [...roomIds]), keep: () => true },
+    now,
+    windowMs,
+  );
 }
 
 const SLIPS_LISTED_WINDOW_MS = 24 * 60 * 60_000;
@@ -50,7 +62,11 @@ export async function projectRequestSlips(
   projectId: string,
   now: Date = new Date(),
 ): Promise<RequestSlipRow[]> {
-  const placedOnIt = sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${placedTreeOn(projectId)})`;
+  // placed on it is read from each row's points (`keep`), the scan reads what may be (ISS-2304 r22)
+  const placedOnIt: SlipScope = {
+    loose: sql`(${supportActions.output}->'voiced'->'projects' @> to_jsonb(${projectId}::text) OR ${mayBePlacedOn(projectId)})`,
+    keep: (r, points) => r.projects.includes(projectId) || placedOn(points, projectId),
+  };
   const slips = await slipsWhere(placedOnIt, now, SLIPS_LISTED_WINDOW_MS, projectId);
   return slips
     .map((r) => ({
@@ -64,6 +80,7 @@ export async function projectRequestSlips(
 
 type Asked = HeardRow & {
   rid: string;
+  conversationId: string | null;
   retracted: boolean;
   actorKind: string;
   handed: string | null;
@@ -71,8 +88,13 @@ type Asked = HeardRow & {
   projects: string[];
 };
 
+interface SlipScope {
+  loose: SQL;
+  keep: (row: { projects: readonly string[] }, points: readonly PlacedPoint[]) => boolean;
+}
+
 /** The voiced member messages the owed reader would hold, answered or not (`master-voice-owed.ts:owedRead`). */
-async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: string) {
+async function owedOnce(scope: SlipScope, now: Date, windowMs: number, forProject?: string) {
   const rows = await db
     .select({
       id: supportActions.id,
@@ -81,32 +103,40 @@ async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: st
       thread: supportActions.thread,
       actorKey: supportActions.actorKey,
       actorKind: supportActions.actorKind,
+      conversationId: supportActions.conversationId,
       externalId: supportActions.externalId,
       input: supportActions.input,
       voiced: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
       handed: sql<string | null>`${supportActions.output}->'receiver'->>'at'`,
       createdAt: supportActions.createdAt,
-      retracted: sql<boolean>`NOT ${stillVoiced(forProject)}`,
+      marked: sql<boolean>`(${supportActions.output}->'voiced' ? 'retracted')`,
+      carried: sql<boolean>`COALESCE(${carriedInError}, false)`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(
       and(
-        scope,
+        scope.loose,
         eq(supportActions.kind, 'message_in'),
         eq(supportActions.actorKind, 'member'),
         isNotNull(sql`${supportActions.output}->'voiced'`),
-        sql`NOT ${placedAsExchange}`,
         lt(supportActions.createdAt, new Date(now.getTime() - STATUS_DUE_AFTER_MS)),
         gt(supportActions.createdAt, new Date(now.getTime() - windowMs)),
       ),
     );
-  const asked: Asked[] = rows.map(({ voiced, ...r }) => {
+  const points = await placedPointsOf(rows);
+  const asked: Asked[] = rows.flatMap(({ voiced, marked, carried, conversationId, ...r }) => {
+    const at = points.get(pointsKey({ conversationId, externalId: r.externalId })) ?? [];
+    const projects = answersOfRow(voiced);
+    if (!scope.keep({ projects }, at) || isExchange(at)) return [];
     const handedAt =
       r.handed && !Number.isNaN(Date.parse(r.handed)) ? new Date(r.handed) : undefined;
-    return { ...r, handedAt, projects: answersOfRow(voiced) };
+    // a retract mark the 0802 sweep wrote in error leaves a row still placed here voiced (`master-voice-owed.ts:owedRead`)
+    const voicedStill =
+      !marked || (carried && (forProject ? placedOn(at, forProject) : placedAnywhere(at)));
+    return [{ ...r, conversationId, handedAt, projects, retracted: !voicedStill }];
   });
-  if (forProject) await keepPlacedOn(asked, forProject, []);
+  if (forProject) await keepPlacedOn(asked, forProject, [], points);
   const reads = await Promise.all(
     [...new Set(asked.map((a) => a.rid))].map((rid) =>
       personsReading(
@@ -121,7 +151,7 @@ async function owedOnce(scope: SQL, now: Date, windowMs: number, forProject?: st
 }
 
 async function slipsWhere(
-  scope: SQL,
+  scope: SlipScope,
   now: Date,
   windowMs: number,
   forProject?: string,
@@ -130,6 +160,7 @@ async function slipsWhere(
   if (asked.length === 0) return [];
   const roomIds = [...new Set(asked.map((a) => a.roomId))];
   const messageIds = asked.flatMap((a) => (a.externalId ? [a.externalId] : []));
+  const oldest = new Date(Math.min(...asked.map((a) => a.createdAt.getTime())));
   const reactionsRead = messageIds.length
     ? db
         .select({ messageId: supportActions.externalId, at: supportActions.createdAt })
@@ -139,6 +170,8 @@ async function slipsWhere(
             inArray(supportActions.roomId, roomIds),
             eq(supportActions.kind, 'operation'),
             eq(supportActions.tool, REACT_TOOL),
+            // a reaction follows its message, so none is older than the oldest asked (ISS-2304 r22)
+            gte(supportActions.createdAt, oldest),
             inArray(supportActions.externalId, messageIds),
           ),
         )
@@ -160,10 +193,7 @@ async function slipsWhere(
     .where(
       and(
         inArray(supportRooms.rid, [...new Set(asked.map((a) => a.rid))]),
-        gt(
-          supportActions.createdAt,
-          new Date(Math.min(...asked.map((a) => a.createdAt.getTime()))),
-        ),
+        gt(supportActions.createdAt, oldest),
         answersThread,
       ),
     );

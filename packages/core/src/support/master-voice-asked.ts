@@ -7,7 +7,7 @@
 // put ONCE to the project's owner (`escalateUnansweredAsks`) and is never listed as owed again, so nothing
 // sends the master back to the person. Only an exact re-send of an ask held open is refused, by name.
 
-import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
@@ -206,11 +206,15 @@ export const ASKS_NO_QUESTION_NOTE =
  * record of the chat room, ends the wait: it is the person's answer on the record.
  */
 export async function askedOf(
-  owed: readonly { id: string; rid: string; thread: string }[],
+  owed: readonly { id: string; rid: string; thread: string; createdAt?: Date }[],
   now: Date = new Date(),
 ): Promise<Map<string, AskedOf>> {
   const out = new Map<string, AskedOf>();
   if (owed.length === 0) return out;
+  // an ask names a message already recorded, so none is older than the oldest of them (ISS-2304 r22)
+  const oldest = owed.every((o) => o.createdAt)
+    ? new Date(Math.min(...owed.map((o) => (o.createdAt as Date).getTime())))
+    : undefined;
   const marks = await db
     .select({
       of: sql<string>`${supportActions.input}->>'of'`,
@@ -224,6 +228,7 @@ export async function askedOf(
     .where(
       and(
         eq(supportActions.tool, ASKED_TOOL),
+        oldest ? gte(supportActions.createdAt, oldest) : undefined,
         inArray(
           sql`${supportActions.input}->>'of'`,
           owed.map((o) => o.id),
