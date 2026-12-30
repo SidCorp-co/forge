@@ -193,6 +193,16 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     why: "selects the case's title only to hand it to caseAnswerNote, which words it through titleWords before the agent reads it",
   },
   {
+    file: 'file-read.ts',
+    at: 'file.name.slice(0, 80)',
+    why: "the name a member gave the file they uploaded to this room (ISS-2288), quoted back to that room's agent to say which file it could not read; a person's own words, never an agent's title",
+  },
+  {
+    file: 'file-read.ts',
+    at: 'name: file.name,',
+    why: "the uploaded file's own name a member gave it in this room (ISS-2288), handed to the agent reading that file; a person's own words, never an agent's title",
+  },
+  {
     file: 'case-answer.ts',
     at: 'title: msg.title',
     why: 'passes the selected title straight to caseAnswerNote, which words it through titleWords before the agent reads it',
