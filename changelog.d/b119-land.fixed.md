@@ -1,0 +1,1 @@
+**Status and release claims now match what shipped.** A hand-closed issue counts in the release that deployed it, "shipped" claims are checked, held reopens stop reading as work, ops readings can prove criteria, and wrong-issue merge marks are refused.
