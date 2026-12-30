@@ -1,0 +1,1 @@
+**A master reads the whole thread.** Every post shows its chat message id or says it has none, the read reaches past the newest 20 posts by message or time, and a thread its promise or hold cites opens.

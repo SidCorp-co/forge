@@ -6,35 +6,34 @@
 // across every binding's record of the group, each text screened as a master's post is.
 
 import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
-import { and, desc, inArray, lte, sql } from 'drizzle-orm';
-import type { Hono } from 'hono';
+import { and, desc, gte, inArray, lt, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
-import { refused } from '../lib/refusal.js';
-import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
-import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
+import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { checkNoticeRead } from './check-notice-read.js';
-import { fileReadOf } from './file-read.js';
+import { carryOf, fileReadOf, pictureReadOf } from './file-read.js';
 import { filesOfInput } from './files.js';
 import { imagesOfInput, type RecordedImage } from './images.js';
 import { roomOfThread, roomRecording, roomRefusal, TOOL } from './master-post.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import { type Answerer, answererIn } from './one-answerer.js';
-import type { Outcome } from './outcome.js';
+import { no, type Outcome } from './outcome.js';
 import { placedProjectsOf } from './placed-owner.js';
 import { isShared, masterReach } from './post-reach.js';
 import { isCheckThread } from './rules.js';
 import { sharedReach } from './shared-thread.js';
 import { type RoomRow, roomsOnRid } from './store.js';
+import { messageAt, threadsWithRecordsBefore } from './thread-window.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';
 
-/** How many of the thread's newest posts are shown. */
-const POSTS_SHOWN = 20;
-/** How many of the thread's records are read to find them: each member line is one per binding. */
-const RECORDS_READ = 120;
+/** How many of the thread's newest posts are shown, and the most one read asks for (ISS-2288 c138). */
+export const POSTS_SHOWN = 20;
+export const POSTS_MAX = 200;
+/** How many records are read per post shown: each member line is one per binding. */
+const RECORDS_PER_POST = 6;
 
 /** What a retired line core once posted in a support thread said, by the tool its record names; core posts none now (ISS-2111 c16). */
 const CORE_LINES: Readonly<Record<string, string>> = {
@@ -54,10 +53,13 @@ export interface ThreadPost {
   text: string;
   tree?: TreeFact;
   claimedBy?: string;
-  message?: string;
-  images?: RecordedImage[];
+  /** The chat message id `answers` and the settle door take; null where its record holds none. */
+  message: string | null;
+  images?: (RecordedImage & { read: string })[];
   imagesOmitted?: number;
   files?: { n: number; name: string; mime: string; size?: number; read: string }[];
+  /** The call that stores the post's files on a feedback or an issue (ISS-2288 c176). */
+  carry?: string;
   filesOmitted?: number;
   attached?: string[];
 }
@@ -69,8 +71,17 @@ export interface MasterThreadRead {
   readers: 'users' | 'team';
   /** Oldest first; a bot post a later one replaced in place shows as the one that stands. */
   posts: ThreadPost[];
+  /** The read of the posts before the first one shown, present only where older posts were left out. */
+  earlier?: string;
+  /** The read of the newest posts, where newer posts than the last one shown were left out. */
+  later?: string;
+  /** Said once a post shows `message: null`. */
+  noMessage?: string;
   treeDoor?: string;
 }
+
+export const NO_MESSAGE =
+  "`message: null`: that post's record holds no chat message id, so it cannot be named as `answer` or in `answers`; name the post after it that has one, or settle with `reason` alone";
 
 export const TREE_DOOR =
   'a member post with `tree` is placed with POST /api/conversations/<tree.conversation>/tree/place naming tree.message (guide channel-tree); placed: false means the tree holds no placement of it yet';
@@ -144,8 +155,15 @@ function postOf(row: Row, rid: string, thread: string): RawPost | null {
             ? { treeAt: { conversation: row.conversationId, external: row.externalId } }
             : {}),
           ...(claim ? { claim } : {}),
-          ...(row.externalId ? { message: row.externalId } : {}),
-          ...(images.length && row.externalId ? { images } : {}),
+          message: row.externalId,
+          ...(images.length && row.externalId
+            ? {
+                images: images.map((image, i) => ({
+                  ...image,
+                  read: pictureReadOf(rid, thread, row.externalId as string, i + 1),
+                })),
+              }
+            : {}),
           ...(files.length && row.externalId
             ? {
                 files: files.map(({ name, mime, size }, i) => ({
@@ -155,6 +173,7 @@ function postOf(row: Row, rid: string, thread: string): RawPost | null {
                   ...(size ? { size } : {}),
                   read: fileReadOf(rid, thread, row.externalId as string, i + 1),
                 })),
+                carry: carryOf(rid, row.externalId),
               }
             : {}),
           ...(typeof filesOmitted === 'number' && filesOmitted > 0 ? { filesOmitted } : {}),
@@ -163,7 +182,9 @@ function postOf(row: Row, rid: string, thread: string): RawPost | null {
   }
   if (row.kind === 'reply' && row.actorKind === 'session') {
     const text = textOf(row.input);
-    return text === null ? null : { by: 'agent', projectId: row.roomProject, at, text };
+    return text === null
+      ? null
+      : { by: 'agent', projectId: row.roomProject, at, text, message: row.externalId };
   }
   if ((row.kind === 'routed' || row.kind === 'announced') && row.tool === TOOL) {
     const text = textOf(row.input);
@@ -177,7 +198,7 @@ function postOf(row: Row, rid: string, thread: string): RawPost | null {
           projectId,
           at,
           text,
-          ...(row.externalId ? { message: row.externalId } : {}),
+          message: row.externalId,
           ...(attached.length > 0 ? { attached } : {}),
         };
   }
@@ -192,7 +213,9 @@ function postOf(row: Row, rid: string, thread: string): RawPost | null {
         ? CORE_LINES[row.tool]
         : undefined;
   if (row.kind === 'refused' && row.actorKind === 'core' && line) {
-    return field(row.output, 'posted') === true ? { by: 'core', at, text: line } : null;
+    return field(row.output, 'posted') === true
+      ? { by: 'core', at, text: line, message: null }
+      : null;
   }
   return null;
 }
@@ -211,6 +234,24 @@ export async function threadPostsEach(
   threads: readonly string[],
   shown: number = POSTS_SHOWN,
 ): Promise<Map<string, ThreadPost[]>> {
+  const windows = await threadWindows(room, threads, { shown });
+  return new Map([...windows].map(([t, w]) => [t, w.posts]));
+}
+
+/** Where a read of one thread starts: its newest posts, those before a time, or from a message on. */
+export interface ThreadWindow {
+  shown: number;
+  before?: Date | undefined;
+  from?: Date | undefined;
+}
+
+export async function threadWindows(
+  room: RoomRow,
+  threads: readonly string[],
+  window: ThreadWindow,
+): Promise<Map<string, { posts: ThreadPost[]; earlier: boolean; later: boolean }>> {
+  const { shown, before, from } = window;
+  const cap = (shown + 1) * RECORDS_PER_POST;
   const asked = [...new Set(threads)];
   if (asked.length === 0) return new Map();
   const holders = await roomsOnRid(room.rid);
@@ -230,9 +271,10 @@ export async function threadPostsEach(
       externalId: supportActions.externalId,
       conversationId: supportActions.conversationId,
       at: supportActions.createdAt,
-      rank: sql<number>`row_number() OVER (PARTITION BY ${supportActions.thread} ORDER BY ${supportActions.createdAt} DESC)`.as(
-        'rank',
-      ),
+      rank: (from
+        ? sql<number>`row_number() OVER (PARTITION BY ${supportActions.thread} ORDER BY ${supportActions.createdAt} ASC)`
+        : sql<number>`row_number() OVER (PARTITION BY ${supportActions.thread} ORDER BY ${supportActions.createdAt} DESC)`
+      ).as('rank'),
     })
     .from(supportActions)
     .where(
@@ -243,22 +285,23 @@ export async function threadPostsEach(
         ),
         inArray(supportActions.thread, asked),
         inArray(supportActions.kind, ['message_in', 'reply', 'routed', 'announced', 'refused']),
+        before ? lt(supportActions.createdAt, before) : undefined,
+        from ? gte(supportActions.createdAt, from) : undefined,
       ),
     )
     .as('ranked');
-  const all = await db
-    .select()
-    .from(ranked)
-    .where(lte(ranked.rank, RECORDS_READ))
-    .orderBy(desc(ranked.at));
+  const all = await db.select().from(ranked).where(lte(ranked.rank, cap)).orderBy(desc(ranked.at));
+  const olderThan = from ? await threadsWithRecordsBefore(rooms, asked, from) : new Set<string>();
   const placed = await placedProjectsOf(
     all.filter((r) => r.kind === 'message_in' && r.actorKind === 'member'),
   );
   // oldest first; a post with a message id already shown is the same message: a member line each
   // binding recorded, or a bot post a later one replaced in place (`one-voice.ts`)
   const newestOf = new Map<string, RawPost[]>();
+  const edges = new Map<string, { earlier: boolean; later: boolean }>();
   for (const thread of asked) {
     const records = all.filter((r) => r.thread === thread);
+    const capped = records.length >= cap;
     const byMessage = new Map<string, number>();
     const posts: RawPost[] = [];
     for (const r of records.reverse()) {
@@ -280,7 +323,14 @@ export async function threadPostsEach(
       if (r.externalId) byMessage.set(r.externalId, posts.length);
       posts.push(post);
     }
-    newestOf.set(thread, posts.slice(-shown));
+    const more = posts.length > shown || capped;
+    newestOf.set(thread, from ? posts.slice(0, shown) : posts.slice(-shown));
+    edges.set(
+      thread,
+      from
+        ? { earlier: olderThan.has(thread), later: more }
+        : { earlier: more, later: before !== undefined },
+    );
   }
   const newest = [...newestOf.values()].flat();
   const ids = [
@@ -297,27 +347,25 @@ export async function threadPostsEach(
     treeFactsOf(newest.flatMap((p) => (p.treeAt ? [p.treeAt] : []))),
   ]);
   const slugOf = (id: string) => projects.find((p) => p.id === id)?.slug ?? id;
-  const out = new Map<string, ThreadPost[]>();
+  const out = new Map<string, { posts: ThreadPost[]; earlier: boolean; later: boolean }>();
   for (const [thread, own] of newestOf) {
-    out.set(
-      thread,
-      await Promise.all(
-        own.map(async ({ projectId, treeAt, claim, ...p }) => {
-          const tree = treeAt ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`) : undefined;
-          return {
-            ...p,
-            ...(tree ? { tree } : {}),
-            ...(claim
-              ? {
-                  claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
-                }
-              : {}),
-            ...(projectId ? { project: slugOf(projectId) } : {}),
-            text: await scrubUnlessVoiced(room, p.text),
-          };
-        }),
-      ),
+    const posts = await Promise.all(
+      own.map(async ({ projectId, treeAt, claim, ...p }) => {
+        const tree = treeAt ? treeOf.get(`${treeAt.conversation}|${treeAt.external}`) : undefined;
+        return {
+          ...p,
+          ...(tree ? { tree } : {}),
+          ...(claim
+            ? {
+                claimedBy: `${(claim.projects ?? [claim.project]).map(slugOf).join(' and ')}${claim.by === 'session' ? "'s room agent" : ''}`,
+              }
+            : {}),
+          ...(projectId ? { project: slugOf(projectId) } : {}),
+          text: await scrubUnlessVoiced(room, p.text),
+        };
+      }),
     );
+    out.set(thread, { posts, ...(edges.get(thread) ?? { earlier: false, later: false }) });
   }
   return out;
 }
@@ -329,7 +377,13 @@ export async function threadPostsEach(
  */
 export async function readThreadAsMaster(
   actor: { userId: string; projectId: string },
-  input: { thread: string; rid?: string | undefined },
+  input: {
+    thread: string;
+    rid?: string | undefined;
+    n?: number | undefined;
+    before?: Date | undefined;
+    message?: string | undefined;
+  },
 ): Promise<Outcome<MasterThreadRead>> {
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
   const { rooms, followed } = await masterReach(actor.projectId, input.rid);
@@ -357,7 +411,14 @@ export async function readThreadAsMaster(
   let at = recording;
   if (!at) {
     // another project's shared operations room shows this project's own thread alone (ISS-1242)
-    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing, true);
+    const reach = await sharedReach(
+      actor.projectId,
+      followed,
+      input.rid,
+      input.thread,
+      nothing,
+      true,
+    );
     if (reach && !reach.ok) return reach;
     const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
     if (reach?.ok) at = reach.value;
@@ -367,16 +428,36 @@ export async function readThreadAsMaster(
       at = found.value.at;
     }
   }
+  const shown = input.n ?? POSTS_SHOWN;
+  const from = input.message ? await messageAt(at.room, input.thread, input.message) : undefined;
+  if (from === null) {
+    return no(
+      'SUPPORT_MESSAGE_UNKNOWN',
+      '/message',
+      `thread ${input.thread} of ${at.room.rid} records no message ${input.message}: name the chat message id a post of this thread shows as \`message\`, or read the thread's newest posts with no \`message\`. ${nothing}`,
+    );
+  }
+  const read = (
+    await threadWindows(at.room, [input.thread], { shown, before: input.before, from })
+  ).get(input.thread) ?? { posts: [], earlier: false, later: false };
+  const { posts } = read;
+  const door = `GET /api/projects/${actor.projectId}/support/master-posts/threads/${input.thread}?rid=${at.room.rid}`;
+  const first = posts[0];
   return {
     ok: true,
     value: {
       rid: at.room.rid,
       thread: input.thread,
       readers: at.team ? 'team' : 'users',
-      ...(await (async () => {
-        const posts = await threadPosts(at.room, input.thread);
-        return { posts, ...(posts.some((p) => p.tree) ? { treeDoor: TREE_DOOR } : {}) };
-      })()),
+      posts,
+      ...(read.earlier && first
+        ? {
+            earlier: `older posts were left out: ${door}&before=${encodeURIComponent(first.at)}&n=${shown} (n up to ${POSTS_MAX}), or &message=<id> to read from a message on`,
+          }
+        : {}),
+      ...(read.later ? { later: `newer posts were left out: ${door}` } : {}),
+      ...(posts.some((p) => p.message === null) ? { noMessage: NO_MESSAGE } : {}),
+      ...(posts.some((p) => p.tree) ? { treeDoor: TREE_DOOR } : {}),
     },
   };
 }
@@ -394,28 +475,3 @@ export const threadParam = zValidator(
     "invalid path: a project uuid, then the chat message id that opens the thread or a check notice's check:<name>:<firing>",
   ),
 );
-
-const threadQuery = zValidator(
-  'query',
-  z.strictObject({ rid: CHAT_ID.optional() }),
-  invalid('invalid query: { rid?: the room the thread is in }'),
-);
-
-/** `GET /:id/support/master-posts/threads/:thread`: the thread's recent posts, read before a post. */
-export function mountMasterThreadRoute(routes: Hono<{ Variables: AuthVars }>): void {
-  routes.get(
-    '/:id/support/master-posts/threads/:thread',
-    threadParam,
-    requiresOnParam('project.write', 'id'),
-    threadQuery,
-    async (c) => {
-      const { id, thread } = c.req.valid('param');
-      const out = await readThreadAsMaster(
-        { userId: c.get('userId'), projectId: id },
-        { thread, rid: c.req.valid('query').rid },
-      );
-      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
-      return c.json(out.value);
-    },
-  );
-}

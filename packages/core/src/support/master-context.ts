@@ -45,7 +45,8 @@ import { mountMasterLedgerRoutes } from './master-ledger-routes.js';
 import { roomOfThread, roomRecording, roomRefusal } from './master-post.js';
 import { mountMasterRecordRoutes } from './master-record-route.js';
 import { mountMasterThreadFileRoute, mountMasterThreadImageRoute } from './master-thread-files.js';
-import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
+import { threadPosts } from './master-thread-read.js';
+import { mountMasterThreadRoute } from './master-thread-route.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { isShared, masterReach, type Postable } from './post-reach.js';
@@ -325,7 +326,14 @@ export async function readContextAsMaster(
   if (input.thread && !at) {
     at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
     if (!at) {
-      const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing, true);
+      const reach = await sharedReach(
+        actor.projectId,
+        followed,
+        input.rid,
+        input.thread,
+        nothing,
+        true,
+      );
       if (reach && !reach.ok) return reach;
       const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
       if (reach?.ok) at = reach.value;

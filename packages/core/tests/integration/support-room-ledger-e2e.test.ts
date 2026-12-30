@@ -389,12 +389,39 @@ describe('ISS-2288 c43, c45 (ISS-2236): a master settles owed messages already a
       VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T2}, 'routed', 'session', 'master_post',
               ${JSON.stringify({ text: 'Đã lên 1.31.1', by: w.ownerId, for: mail })}::jsonb, ${own},
               ${new Date(now - 20 * MIN).toISOString()}::timestamptz)`);
-    expect((await roomMessagesOwed(mail)).map((m) => m.id)).toContain(id);
+    // ISS-2288 c112 (FB-1482): the thread read shows every post's chat id, a room agent's included,
+    // and says so of one whose record holds none; the master settles with the id it read
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id, created_at)
+      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${T2}, 'reply', 'session', ${JSON.stringify({ text: 'AGENT-REPLY đang kiểm tra' })}::jsonb,
+              'agentReply0000001', ${new Date(now - 40 * MIN).toISOString()}::timestamptz),
+             (${epodRoom}::uuid, ${epod}::uuid, ${T2}, 'reply', 'session', ${JSON.stringify({ text: 'AGENT-NOID không có id' })}::jsonb,
+              NULL, ${new Date(now - 39 * MIN).toISOString()}::timestamptz)`);
+    const read = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${mail}/support/master-posts/threads/${T2}?rid=${chat.rid3}`,
+    );
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const posts = read.body.posts as { by: string; text: string; message: string | null }[];
+    const byText = (t: string) => posts.find((p) => p.text.includes(t));
+    expect(byText('AGENT-REPLY')).toMatchObject({ by: 'agent', message: 'agentReply0000001' });
+    expect(byText('AGENT-NOID')).toMatchObject({ by: 'agent', message: null });
+    expect(String(read.body.noMessage)).toContain('`message: null`');
+    const answer = byText('Đã lên 1.31.1')?.message;
+    expect(answer).toBe(own);
+    const unknown = await api(w.owner, 'POST', `/api/projects/${mail}/support/master-settles`, {
+      ...{ rid: chat.rid3, thread: T2, messages: [id] },
+      ...{ answer: 'NoSuchMessage0001', reason: 'an answer nobody posted' },
+    });
+    expect(JSON.stringify(unknown.body)).toContain(
+      'the thread read lists it as `message` on every post',
+    );
     const settled = await api(w.owner, 'POST', `/api/projects/${mail}/support/master-settles`, {
       rid: chat.rid3,
       thread: T2,
       messages: [id],
-      answer: own,
+      answer,
       reason: 'my post of 10:20 answered it and did not name it',
     });
     expect(settled.status, JSON.stringify(settled.body)).toBe(201);
@@ -468,5 +495,45 @@ describe('ISS-2288 c115 (FB-1503): a check notice the master already told is cle
     expect(out.status).toBe(400);
     expect(JSON.stringify(out.body)).toContain('support/master-settles');
     expect(JSON.stringify(out.body)).toContain(CHECK);
+  });
+});
+
+describe('ISS-2288 c138 (FB-1752): a master reads a thread past its newest 20 posts', () => {
+  it('reaches back to a named message however many posts followed it, and says when older or newer posts were left out', async () => {
+    const T = 'WINDOWthread00001';
+    const values = Array.from({ length: 50 }, (_, i) => {
+      const at = new Date(now - (60 - i) * MIN).toISOString();
+      return sql`(${epodRoom}::uuid, ${epod}::uuid, ${T}, 'message_in', 'member', 'u-owner', 'owner',
+        ${JSON.stringify({ text: `WINDOW-${i}` })}::jsonb, ${`windowMsg${String(i).padStart(8, '0')}`}, ${at}::timestamptz)`;
+    });
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, external_id, created_at)
+      VALUES ${sql.join(values, sql`, `)}`);
+    const base = `/api/projects/${mail}/support/master-posts/threads/${T}?rid=${chat.rid3}`;
+    const texts = (body: Record<string, unknown>) =>
+      (body.posts as { text: string }[]).map((p) => p.text);
+
+    const newest = await api(w.owner, 'GET', base);
+    expect(newest.status, JSON.stringify(newest.body)).toBe(200);
+    expect(texts(newest.body)).toHaveLength(20);
+    expect(texts(newest.body)[0]).toBe('WINDOW-30');
+    expect(String(newest.body.earlier)).toContain('older posts were left out');
+    expect(newest.body.later).toBeUndefined();
+
+    const from = await api(w.owner, 'GET', `${base}&message=windowMsg00000003&n=5`);
+    expect(texts(from.body)).toEqual(['WINDOW-3', 'WINDOW-4', 'WINDOW-5', 'WINDOW-6', 'WINDOW-7']);
+    expect(String(from.body.earlier)).toContain('older posts were left out');
+    expect(String(from.body.later)).toContain('newer posts were left out');
+
+    const before = String(newest.body.earlier).match(/&before=([^&\s]+)/)?.[1];
+    const older = await api(w.owner, 'GET', `${base}&before=${before}&n=200`);
+    expect(texts(older.body)).toHaveLength(30);
+    expect(texts(older.body)[0]).toBe('WINDOW-0');
+    expect(older.body.earlier).toBeUndefined();
+
+    const bad = await api(w.owner, 'GET', `${base}&n=201`);
+    expect(bad.status).toBe(400);
+    const gone = await api(w.owner, 'GET', `${base}&message=NoSuchMessage0001`);
+    expect(JSON.stringify(gone.body)).toContain('SUPPORT_MESSAGE_UNKNOWN');
   });
 });

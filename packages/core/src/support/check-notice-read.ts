@@ -8,7 +8,7 @@ import type { Postable } from './post-reach.js';
 
 export interface CheckNotice<T extends Postable = Postable> {
   at: T;
-  lines: { by: 'core'; at: string; text: string }[];
+  lines: { by: 'core'; at: string; text: string; message: null }[];
 }
 
 interface Held {
@@ -71,6 +71,7 @@ export async function checkNoticeRead<T extends Postable>(
         by: 'core' as const,
         at: r.at.toISOString(),
         text: String((r.input as Held | null)?.note ?? ''),
+        message: null,
       })),
     },
   };
