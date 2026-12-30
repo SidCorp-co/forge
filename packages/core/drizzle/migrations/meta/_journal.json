@@ -5715,13 +5715,6 @@
       "breakpoints": true
     },
     {
-      "idx": 904,
-      "version": "7",
-      "when": 1862524800000,
-      "tag": "0917_the_guides_teach_that_only_a_release_moves_an_issue_to_awaiting_release",
-      "breakpoints": true
-    },
-    {
       "idx": 906,
       "version": "7",
       "when": 1862697600000,
@@ -5740,6 +5733,13 @@
       "version": "7",
       "when": 1862870400000,
       "tag": "0921_the_room_reply_guide_keeps_one_numbered_question_per_thread",
+      "breakpoints": true
+    },
+    {
+      "idx": 909,
+      "version": "7",
+      "when": 1862956800000,
+      "tag": "0922_the_guides_teach_that_only_a_release_moves_an_issue_to_awaiting_release",
       "breakpoints": true
     }
   ]

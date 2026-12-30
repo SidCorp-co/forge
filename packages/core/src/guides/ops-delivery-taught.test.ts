@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/drizzle/migrations/0917_the_guides_teach_that_only_a_release_moves_an_issue_to_awaiting_release.sql
+// @direct-test-of packages/core/drizzle/migrations/0922_the_guides_teach_that_only_a_release_moves_an_issue_to_awaiting_release.sql
 // ISS-2281, ISS-2324: the issue-status guides draw the release of an ops delivery nobody holds.
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
