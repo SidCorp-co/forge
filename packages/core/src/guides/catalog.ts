@@ -8,7 +8,7 @@ export const GUIDES: readonly GuideMeta[] = [
   {
     slug: 'project-settings-and-test-credentials',
     index: {
-      gives: 'repo paths, branches, preview URLs, test logins',
+      gives: 'repo paths, branches, previews, test logins',
       when: 'you need a setting or a login',
     },
   },
@@ -32,7 +32,7 @@ export const GUIDES: readonly GuideMeta[] = [
     slug: 'deploy-safety',
     index: {
       gives: 'deploy tiers, once-only and polling rules',
-      when: 'you are about to deploy or poll one',
+      when: 'you deploy or poll one',
     },
   },
   {
@@ -92,7 +92,7 @@ export const GUIDES: readonly GuideMeta[] = [
   {
     slug: 'ecosystem-inbox',
     index: {
-      gives: 'channel documents, interface and contract writes',
+      gives: 'channel documents and contract writes',
       when: 'a channel document or builder run waits',
     },
     doors: [
@@ -173,7 +173,7 @@ export const GUIDES: readonly GuideMeta[] = [
     slug: 'fast-delivery',
     index: {
       gives: 'land-when-green, debt that never waits',
-      when: 'you decide how much to check before landing',
+      when: 'you decide what to check before landing',
     },
   },
   {
@@ -184,7 +184,7 @@ export const GUIDES: readonly GuideMeta[] = [
     slug: 'suggestions',
     index: {
       gives: 'what you write instead of a decided edit',
-      when: 'you may not change a requirement or item',
+      when: 'you may not edit a requirement or item',
     },
   },
   {
@@ -222,7 +222,7 @@ export const GUIDES: readonly GuideMeta[] = [
     slug: 'qa',
     index: {
       gives: 'judging an issue someone else built',
-      when: 'you judge criteria on a running build',
+      when: 'you judge a running build',
     },
   },
   {
@@ -231,7 +231,7 @@ export const GUIDES: readonly GuideMeta[] = [
   },
   {
     slug: 'room-agent',
-    index: { gives: 'a room agent acts, by situation', when: 'you answer a person in a room' },
+    index: { gives: 'a room agent acts, by situation', when: 'you answer in a room' },
     doors: [
       'support.decide',
       'support.thread',
@@ -293,7 +293,7 @@ export const GUIDES: readonly GuideMeta[] = [
     slug: 'channel-tree',
     index: {
       gives: 'a room’s tree: branch, precedents, archive',
-      when: 'you answer a person in a room',
+      when: 'you answer in a room',
     },
     doors: [
       'POST /api/conversations/:id/tree/place',

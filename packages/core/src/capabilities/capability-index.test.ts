@@ -111,7 +111,7 @@ describe('the capability index (ISS-1693)', () => {
       `- boxes: a watchable browser, android or desktop; when you build or judge a screen → POST projects/:id/boxes (+${boxDoors.length - 1})`,
     );
     expect(text).toContain(
-      '- qa: judging an issue someone else built; when you judge criteria on a running build',
+      '- qa: judging an issue someone else built; when you judge a running build',
     );
   });
 
