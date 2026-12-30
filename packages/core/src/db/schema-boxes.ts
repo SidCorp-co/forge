@@ -68,6 +68,7 @@ export const boxes = pgTable(
     queue: jsonb('queue').$type<BoxQueuePlace>(),
     viewport: jsonb('viewport').$type<{ width: number; height: number }>(),
     url: text('url'),
+    app: text('app'),
     view: jsonb('view').$type<{ codec: BoxViewCodec; width: number; height: number }>(),
     /**
      * Where the device's CDP proxy answers for a browser box (ISS-1322), as its `ready` said: a

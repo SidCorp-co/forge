@@ -28,7 +28,7 @@ import {
 import { allocateDevice } from './allocate.js';
 import { handBack } from './hold.js';
 import { boxById, boxRecord, personName } from './read.js';
-import { deviceModeFault, modeFault } from './rules.js';
+import { appFault, deviceModeFault, modeFault } from './rules.js';
 import { sendSession, sessionAtEnd } from './session.js';
 
 export async function rowOf(id: string): Promise<BoxRow> {
@@ -107,6 +107,8 @@ export async function openBox(
   const unserved = modeFault(req.mode);
   if (unserved) throw refuse(unserved.code, unserved.detail, '/mode');
   const mode = req.mode as BoxMode;
+  const wrongApp = appFault(mode, req.app);
+  if (wrongApp) throw refuse(wrongApp.code, wrongApp.detail, '/app');
   await accessFor(projectId, actor, 'boxes.drive', 'open a box');
   const asPerson = req.asPerson === true;
   if (asPerson && actor.agency !== 'human') {
@@ -124,7 +126,7 @@ export async function openBox(
   const id = await db.transaction(async (tx) => {
     await lockXact(tx, 'boxes', device.id);
     const [warm] =
-      req.viewport === undefined
+      req.viewport === undefined && req.app === undefined
         ? await tx
             .select()
             .from(boxes)
@@ -141,6 +143,7 @@ export async function openBox(
       runId: asPerson ? null : (req.runId ?? null),
       openedAs: asPerson ? ('person' as const) : ('agent' as const),
       url: req.url ?? null,
+      app: req.app ?? null,
       createdBy: actor.userId,
       // nothing records unless the open asks (ISS-1321), and only what was asked is sent (ISS-1338)
       recordingWhy: req.record === true ? ('asked' as const) : null,

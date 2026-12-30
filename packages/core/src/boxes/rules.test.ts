@@ -1,20 +1,54 @@
-import { actKindOf } from '@forge/contracts/boxes';
+import { actKindOf, openBoxRequestSchema } from '@forge/contracts/boxes';
 import { describe, expect, it } from 'vitest';
-import { actFault, attachFault, deviceModeFault, modeFault } from './rules.js';
+import { actFault, appFault, attachFault, deviceModeFault, modeFault } from './rules.js';
 
 describe('a box mode', () => {
-  it('refuses ios by name, saying no box serves it yet', () => {
-    expect(modeFault('ios')).toMatchObject({
+  // ISS-2378 c1: ios is a box mode; a device with no Mac refuses it naming what that device lacks
+  it('takes ios as a mode, and a device with no Mac refuses it naming the Mac it lacks', () => {
+    expect(modeFault('ios')).toBeNull();
+    const linux = {
+      mode: 'ios' as const,
+      serves: false,
+      lacks: ['a macOS host with the iOS Simulator'],
+      fix: null,
+      cost: { memoryMb: 0, diskMb: 0, cpuCores: 0 },
+      versions: {},
+    };
+    expect(deviceModeFault('ios', linux, true)).toEqual({
       code: 'BOX_MODE_UNAVAILABLE',
-      detail: expect.stringMatching(/^no box serves ios yet: iOS needs a Mac/),
+      detail:
+        'this device cannot serve a ios box: it lacks a macOS host with the iOS Simulator. Fix: `forge-runner setup` on the device',
     });
+    expect(deviceModeFault('ios', { ...linux, serves: true, lacks: [] }, true)).toBeNull();
   });
 
-  it('refuses a mode that is no box mode, naming the three', () => {
+  it('refuses a mode that is no box mode, naming the four', () => {
     expect(modeFault('tv')?.detail).toBe(
-      '"tv" is not a box mode: a box is one of browser, android, desktop',
+      '"tv" is not a box mode: a box is one of browser, android, desktop, ios',
     );
     expect(modeFault('android')).toBeNull();
+  });
+
+  // ISS-2378 c2: only an ios box is handed a build to install
+  it('refuses an app on a mode that installs none, and takes one on an ios box', () => {
+    expect(appFault('browser', '/Users/qa/SidPeak.app')).toMatchObject({
+      code: 'BOX_APP_INVALID',
+      detail: expect.stringMatching(/^a browser box installs no app: `app` hands an ios box/),
+    });
+    expect(appFault('android', 'https://expo.dev/artifacts/eas/b.tar.gz')?.code).toBe(
+      'BOX_APP_INVALID',
+    );
+    expect(appFault('ios', 'https://expo.dev/artifacts/eas/b.tar.gz')).toBeNull();
+    expect(appFault('browser', undefined)).toBeNull();
+  });
+
+  it('reads an app only as an absolute path on the device or an https URL', () => {
+    const app = (v: string) => openBoxRequestSchema.safeParse({ mode: 'ios', app: v }).success;
+    expect(app('https://expo.dev/artifacts/eas/abc.tar.gz')).toBe(true);
+    expect(app('/Users/qa/builds/SidPeak.app')).toBe(true);
+    expect(app('http://expo.dev/artifacts/eas/abc.tar.gz')).toBe(false);
+    expect(app('builds/SidPeak.app')).toBe(false);
+    expect(app('')).toBe(false);
   });
 
   it('refuses a mode the device lacks with what it lacks and the fix', () => {
@@ -80,13 +114,16 @@ describe('an attach (ISS-1322)', () => {
     );
   });
 
-  it('refuses an android or desktop box BOX_ATTACH_UNAVAILABLE: nothing takes their endpoint back', () => {
+  it('refuses an android, desktop or ios box BOX_ATTACH_UNAVAILABLE: nothing takes their endpoint back', () => {
     expect(attachFault({ ...browser, mode: 'android' }, here)).toMatchObject({
       code: 'BOX_ATTACH_UNAVAILABLE',
       detail: expect.stringMatching(/^an android box's adb serial cannot be taken back/),
     });
     expect(attachFault({ ...browser, mode: 'desktop' }, here)?.detail).toMatch(
       /DISPLAY and AT-SPI bus/,
+    );
+    expect(attachFault({ ...browser, mode: 'ios' }, here)?.detail).toMatch(
+      /^an ios box's simulator UDID cannot be taken back/,
     );
   });
 

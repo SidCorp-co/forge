@@ -10,6 +10,7 @@ const COST: Record<BoxMode, BoxCost> = {
   android: { memoryMb: 4096, diskMb: 512, cpuCores: 3 },
   browser: { memoryMb: 600, diskMb: 100, cpuCores: 1 },
   desktop: { memoryMb: 800, diskMb: 100, cpuCores: 1 },
+  ios: { memoryMb: 2500, diskMb: 1024, cpuCores: 2 },
 };
 const GB = 1024;
 

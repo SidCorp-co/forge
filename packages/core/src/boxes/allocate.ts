@@ -54,6 +54,7 @@ const openFrame = (row: BoxRow, warm: boolean) => ({
   record: !warm && row.recordingWhy === 'asked',
   viewport: row.viewport ?? null,
   url: row.url,
+  app: row.app,
   openTimeoutSeconds: BOX_LIMITS.openTimeoutSeconds,
   asPerson: row.openedAs === 'person',
 });

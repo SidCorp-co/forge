@@ -40,7 +40,7 @@ const inputSchema = z.strictObject({
   actId: z.uuid().optional().describe('redact: the act whose field is redacted'),
   field: z.enum(BOX_ACT_REDACTABLE_FIELDS).optional().describe('redact: command, stdout or stderr'),
   why: z.string().optional().describe('redact: why the field is redacted'),
-  mode: z.string().optional().describe('open: browser, android or desktop'),
+  mode: z.string().optional().describe('open: browser, android, desktop or ios'),
   issueId: z.uuid().optional().describe('open: the issue the box tests'),
   criterion: z.number().int().min(1).optional().describe('open, span: the criterion number'),
   runId: z.string().optional().describe('open, act, attach, sign_in: your run (FORGE_RUN)'),
@@ -49,6 +49,12 @@ const inputSchema = z.strictObject({
     .optional()
     .describe('open: a browser box’s size, e.g. 390×844'),
   url: z.string().optional().describe('open: where a browser box starts'),
+  app: z
+    .string()
+    .optional()
+    .describe(
+      'open: an ios box’s simulator build to install and launch: a path on its device or an https URL of a .app, .zip or .tar.gz',
+    ),
   record: z
     .boolean()
     .optional()
@@ -72,7 +78,7 @@ const inputSchema = z.strictObject({
 export const BOX_CARDS = {
   open: {
     purpose:
-      'Opens a Forge Box: a browser, Android or desktop screen you use a UI in as a person would, which a person can watch live from Forge and take over.',
+      'Opens a Forge Box: a browser, Android, desktop or iPhone screen you use a UI in as a person would, which a person can watch live and take over.',
     situations: [
       {
         when: 'you build or judge a criterion a person sees (a page, an app screen, a desktop window)',
@@ -82,7 +88,7 @@ export const BOX_CARDS = {
       },
     ],
     practice: [
-      'Name the mode (browser, android, desktop), the issue and the criterion; a browser box takes a viewport such as 390×844 and a url. ios, and a mode the device lacks, are refused BOX_MODE_UNAVAILABLE by name.',
+      'Name the mode (browser, android, desktop, ios), the issue and the criterion; a browser box takes a viewport such as 390×844 and a url, an ios box on a Mac the `app` it installs (its simulator build). A mode the device lacks is refused BOX_MODE_UNAVAILABLE naming what it lacks.',
       'Nothing records unless asked: leave `record` off and mark a span for each criterion you show, which records its own clip; `record: true` only when the whole session is evidence.',
       'It reads opening until its screen answers: read it until agent. One failed BOX_DEVICE_GONE names the box its request goes on as. Close the box once the criterion is shown.',
     ],
@@ -305,7 +311,7 @@ export const BOX_CARDS = {
 
 const DESCRIPTION = [
   'Forge Box: a browser, Android or desktop screen you test a UI in, which a person watches live from Forge and can take over.',
-  'open {projectId, mode, issueId, criterion, runId, viewport?, url?, record?}: a box, opening until it is ready, or BOX_SLOT_UNAVAILABLE naming its place and why while it waits.',
+  'open {projectId, mode, issueId, criterion, runId, viewport?, url?, app?, record?}: a box, opening until it is ready, or BOX_SLOT_UNAVAILABLE naming its place and why while it waits.',
   'act {boxId, command, runId}: one driver command; a write is refused BOX_HELD_BY_PERSON while a person holds the box, a read always answers.',
   'attach {boxId, runId}: for an agent on the box’s device, a browser box’s CDP URL for Playwright connectOverCDP or chrome-devtools-mcp --browserUrl; the hold still binds and its writes reach the feed via cdp.',
   'sign_in {boxId, environment, as?, path?, runId}: core signs a browser box in to the project environment as a testing-profile actor, reading the credential itself; nothing secret is passed, a credential the project does not hold is refused BOX_SIGN_IN_NOT_HELD naming what its environments hold, and the screenshot is attached to the issue.',
@@ -358,6 +364,7 @@ export const forgeBoxTool: ContextScopedMcpToolFactory = (ctx) => ({
               ...(input.runId ? { runId: input.runId } : {}),
               ...(input.viewport ? { viewport: input.viewport } : {}),
               ...(input.url ? { url: input.url } : {}),
+              ...(input.app ? { app: input.app } : {}),
               ...(input.record !== undefined ? { record: input.record } : {}),
             },
           ),

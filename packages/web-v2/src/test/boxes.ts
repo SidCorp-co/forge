@@ -35,6 +35,7 @@ function box(now: number, over: Partial<BoxRecord> & Pick<BoxRecord, "id" | "mod
     queue: null,
     viewport: null,
     url: null,
+    app: null,
     view: null,
     recording: null,
     failure: null,

@@ -5722,6 +5722,13 @@
       "breakpoints": true
     },
     {
+      "idx": 907,
+      "version": "7",
+      "when": 1862784000000,
+      "tag": "0920_an_ios_box_installs_a_simulator_build_on_a_mac_and_the_boxes_guide_teaches_it",
+      "breakpoints": true
+    },
+    {
       "idx": 908,
       "version": "7",
       "when": 1862870400000,

@@ -78,7 +78,7 @@ const healthy = (over: Partial<BoxHealthReport> = {}, held: string[] = []): BoxH
     {
       mode: 'ios',
       serves: false,
-      lacks: ['a Mac'],
+      lacks: ['a macOS host with the iOS Simulator'],
       fix: null,
       cost: { memoryMb: 0, diskMb: 0, cpuCores: 0 },
       versions: {},
@@ -170,12 +170,14 @@ afterAll(async () => {
 });
 
 describe('a box mode', () => {
-  it('refuses ios by name, and a mode the device lacks with the fix', async () => {
+  it('refuses ios on a device with no Mac naming what it lacks, and a mode the device lacks with the fix', async () => {
     await beat(healthy());
     const ios = await say('agent', 'POST', `/api/projects/${projectId}/boxes`, { mode: 'ios' });
     expect(ios.status).toBe(409);
     expect(ios.json).toMatchObject({ code: 'BOX_MODE_UNAVAILABLE' });
-    expect(JSON.stringify(ios.json)).toContain('no box serves ios yet');
+    expect(JSON.stringify(ios.json)).toContain(
+      'this device cannot serve a ios box: it lacks a macOS host with the iOS Simulator',
+    );
     const desktop = await say('agent', 'POST', `/api/projects/${projectId}/boxes`, {
       mode: 'desktop',
     });
@@ -188,6 +190,91 @@ describe('a box mode', () => {
       { n: number },
     ];
     expect(n).toBe(0);
+  });
+});
+
+describe('an ios box on a device that serves it (ISS-2378)', () => {
+  const macHealth = () => {
+    const h = healthy();
+    return {
+      ...h,
+      modes: h.modes.map((m) =>
+        m.mode === 'ios'
+          ? {
+              ...m,
+              serves: true,
+              lacks: [],
+              cost: { memoryMb: 2500, diskMb: 1024, cpuCores: 2 },
+              versions: { 'agent-device': '0.21.38' },
+            }
+          : m,
+      ),
+    };
+  };
+  const app = 'https://expo.dev/artifacts/eas/sidpeak-1.2.0-preview.tar.gz';
+
+  it('refuses an app on a mode that installs none, and opens no box', async () => {
+    await beat(macHealth());
+    const before = await db.execute(
+      sql`SELECT count(*)::int AS n FROM boxes WHERE project_id = ${projectId}`,
+    );
+    const r = await say('agent', 'POST', `/api/projects/${projectId}/boxes`, {
+      mode: 'browser',
+      issueId,
+      app,
+    });
+    expect(r.status).toBe(409);
+    expect(r.json).toMatchObject({ code: 'BOX_APP_INVALID' });
+    const after = await db.execute(
+      sql`SELECT count(*)::int AS n FROM boxes WHERE project_id = ${projectId}`,
+    );
+    expect(after).toEqual(before);
+  });
+
+  it('opens on the Mac with the build, and stands at agent once the device says the app is up', async () => {
+    await beat(macHealth());
+    const opened = await say('agent', 'POST', `/api/projects/${projectId}/boxes`, {
+      mode: 'ios',
+      issueId,
+      criterion: 2,
+      runId: 'run-ios',
+      app,
+    });
+    expect(opened.status, JSON.stringify(opened.json)).toBe(201);
+    const id = (opened.json.box as Doc).id as string;
+    expect(opened.json.box).toMatchObject({ mode: 'ios', state: 'opening', app });
+    const [open] = await frames(id, 'box.open');
+    expect(open?.data).toMatchObject({ boxId: id, mode: 'ios', warm: false, app });
+    const ready = await say('device', 'POST', `/api/boxes/${id}/report`, {
+      kind: 'state',
+      state: 'ready',
+      offer: { codec: 'jpeg-frames', width: 393, height: 852 },
+    });
+    expect(ready.status, JSON.stringify(ready.json)).toBe(200);
+    expect(ready.json.box).toMatchObject({
+      state: 'agent',
+      app,
+      view: { codec: 'jpeg-frames', width: 393, height: 852 },
+    });
+    const shooting = say('agent', 'POST', `/api/boxes/${id}/acts`, {
+      command: ['screenshot'],
+      runId: 'run-ios',
+    });
+    await expect.poll(async () => (await frames(id, 'box.act')).length, { timeout: 10_000 }).toBe(1);
+    const sent = (await frames(id, 'box.act'))[0]?.data as Doc;
+    expect(sent).toMatchObject({ command: ['screenshot'], kind: 'read' });
+    const shot = 'Screenshot saved to /Users/qa/forge/boxes/b/shots/0001.png';
+    await say('device', 'POST', `/api/boxes/${id}/report`, {
+      kind: 'act',
+      actId: sent.actId,
+      exitCode: 0,
+      stdout: shot,
+      stderr: '',
+      durationMs: 812,
+    });
+    expect((await shooting).json).toMatchObject({ act: { state: 'done', stdout: shot } });
+    const closed = await say('agent', 'POST', `/api/boxes/${id}/close`, {});
+    expect(closed.status).toBe(200);
   });
 });
 

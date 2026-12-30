@@ -17,7 +17,6 @@ import {
 	BOX_DEVICE_SESSION_FAULTS,
 	BOX_LIMITS,
 	BOX_MODES,
-	BOX_UNSERVED_MODES,
 	type BoxMode,
 } from "./boxes.js";
 
@@ -37,10 +36,10 @@ export type BoxCost = z.infer<typeof boxCostSchema>;
 /**
  * One mode as the device can serve it. `serves: false` names what is missing (`lacks`, e.g.
  * `["adb", "kvm group"]`) and the command that fixes it (`fix`, e.g. `forge-runner setup`); core
- * refuses a request for it `BOX_MODE_UNAVAILABLE` with both. `ios` is reported unserved by name.
+ * refuses a request for it `BOX_MODE_UNAVAILABLE` with both; a device with no Mac lacks it for `ios`.
  */
 export const boxModeReportSchema = z.strictObject({
-	mode: z.enum([...BOX_MODES, ...BOX_UNSERVED_MODES]),
+	mode: z.enum(BOX_MODES),
 	serves: z.boolean(),
 	lacks: z.array(z.string().max(200)).max(20),
 	fix: z.string().max(500).nullable(),
@@ -82,6 +81,7 @@ export const BOX_VIEW_CODECS = {
 	android: "scrcpy-h264",
 	/** x11vnc RFB (`-viewonly -shared` for view); the page runs noVNC. */
 	desktop: "rfb",
+	ios: "jpeg-frames",
 } as const satisfies Record<BoxMode, string>;
 export type BoxViewCodec = (typeof BOX_VIEW_CODECS)[BoxMode];
 
@@ -100,6 +100,7 @@ export interface BoxControlFrames {
 		record: boolean;
 		viewport: { width: number; height: number } | null;
 		url: string | null;
+		app: string | null;
 		openTimeoutSeconds: number;
 		/** Opened for a person to test by hand: they hold it from the open, input admitted at once. */
 		asPerson: boolean;

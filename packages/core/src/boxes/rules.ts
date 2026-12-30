@@ -5,7 +5,6 @@ import type { BoxModeReport } from '@forge/contracts/box-wire';
 import {
   BOX_ATTACH_MODES,
   BOX_MODES,
-  BOX_UNSERVED_MODES,
   type BoxActWarning,
   type BoxMode,
   type BoxRefusalCode,
@@ -18,14 +17,8 @@ export interface BoxFault {
   detail: string;
 }
 
-/** A mode string a request named, refused by name where no box serves it at all. */
+/** A mode string a request named, refused by name where it is no box mode at all. */
 export function modeFault(mode: string): BoxFault | null {
-  if ((BOX_UNSERVED_MODES as readonly string[]).includes(mode)) {
-    return {
-      code: 'BOX_MODE_UNAVAILABLE',
-      detail: `no box serves ${mode} yet: iOS needs a Mac or a device cloud no runner reports (the owner put iOS out of scope on 2026-11-17). Open a ${BOX_MODES.join(', ')} box instead`,
-    };
-  }
   if (!(BOX_MODES as readonly string[]).includes(mode)) {
     return {
       code: 'BOX_MODE_UNAVAILABLE',
@@ -33,6 +26,14 @@ export function modeFault(mode: string): BoxFault | null {
     };
   }
   return null;
+}
+
+export function appFault(mode: BoxMode, app: string | undefined): BoxFault | null {
+  if (app === undefined || mode === 'ios') return null;
+  return {
+    code: 'BOX_APP_INVALID',
+    detail: `a ${mode} box installs no app: \`app\` hands an ios box its iPhone simulator build. Open the ${mode} box without it`,
+  };
 }
 
 /** Whether the device's last report serves `mode`, and if not, what it lacks and the fix. */
@@ -92,6 +93,7 @@ export function actFault(
 const UNGUARDED: Record<Exclude<BoxMode, (typeof BOX_ATTACH_MODES)[number]>, string> = {
   android: "an android box's adb serial",
   desktop: "a desktop box's DISPLAY and AT-SPI bus",
+  ios: "an ios box's simulator UDID",
 };
 
 const attachable = (mode: BoxMode): mode is (typeof BOX_ATTACH_MODES)[number] =>

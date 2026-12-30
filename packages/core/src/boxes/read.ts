@@ -56,6 +56,7 @@ function recordOf(row: BoxRow, name: string | null): BoxRecord {
     queue: row.state === 'waiting' ? (row.queue ?? null) : null,
     viewport: row.viewport ?? null,
     url: row.url,
+    app: row.app,
     view: row.view ?? null,
     recording: row.recordingState
       ? {

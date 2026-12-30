@@ -71,7 +71,7 @@ projectBoxRoutes.post(
     'json',
     openBoxRequestSchema,
     invalid(
-      'invalid body: { mode: browser | android | desktop, issueId?, criterion?, runId?, deviceId?, viewport?: { width, height }, url?, asPerson?, record? }',
+      'invalid body: { mode: browser | android | desktop | ios, issueId?, criterion?, runId?, deviceId?, viewport?: { width, height }, url?, app?, asPerson?, record? }',
     ),
   ),
   async (c) =>

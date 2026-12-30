@@ -12,16 +12,9 @@ import type { RefusalStatuses } from "./refusal.js";
 import { defineMachine } from "./state-machine.js";
 import type { ResourceTier } from "./tiers.js";
 
-/** What a box shows: a web page, an Android emulator, or a Linux desktop app. */
-export const BOX_MODES = ["browser", "android", "desktop"] as const;
+/** What a box shows: a web page, an Android emulator, a Linux desktop app, or an iPhone simulator on a Mac. */
+export const BOX_MODES = ["browser", "android", "desktop", "ios"] as const;
 export type BoxMode = (typeof BOX_MODES)[number];
-
-/**
- * Modes a request or a runner may name that no box serves yet. Each is refused
- * `BOX_MODE_UNAVAILABLE` by name, never read as a typo (owner 2026-11-17: "cái ios từ đã").
- */
-export const BOX_UNSERVED_MODES = ["ios"] as const;
-export type BoxUnservedMode = (typeof BOX_UNSERVED_MODES)[number];
 
 /**
  * `waiting`: asked for, and the device's health has no room for it yet (`BOX_SLOT_UNAVAILABLE`
@@ -317,6 +310,7 @@ export interface BoxRecord {
 	queue: BoxQueuePlace | null;
 	viewport: { width: number; height: number } | null;
 	url: string | null;
+	app: string | null;
 	/** What the runner offered for viewing once ready (`./box-wire.ts` `BoxViewCodec`). */
 	view: { codec: string; width: number; height: number } | null;
 	/**
@@ -422,6 +416,7 @@ export const BOX_READ_VERBS = {
 	browser: ["snapshot", "get", "is", "screenshot", "wait", "console", "errors"],
 	android: ["snapshot", "get", "is", "screenshot", "wait", "logs"],
 	desktop: ["snapshot", "get", "is", "screenshot", "wait"],
+	ios: ["snapshot", "get", "is", "screenshot", "wait", "logs"],
 } as const satisfies Record<BoxMode, readonly string[]>;
 
 export function actKindOf(
@@ -449,8 +444,9 @@ const viewportSchema = z.strictObject({
 
 /**
  * Open a box. `record` asks for the session's recording from the start; without it nothing records
- * until a span or a person starts it. `mode` is any string so that `ios`, or a mode this Forge does not know, is refused
- * `BOX_MODE_UNAVAILABLE` by name rather than as a malformed body. `runId` is the agent's run, which
+ * until a span or a person starts it. `mode` is any string so that a mode this Forge does not know is
+ * refused `BOX_MODE_UNAVAILABLE` by name rather than as a malformed body. `app` is an ios box's
+ * simulator build (ISS-2378), any other mode refused `BOX_APP_INVALID`. `runId` is the agent's run, which
  * holds it; a person's open (`asPerson`) holds it as that person from the start ("Open a box to test
  * by hand"). `deviceId` pins a device; absent, the run's device, else the project's device with the
  * most headroom that serves the mode.
@@ -463,6 +459,15 @@ export const openBoxRequestSchema = z.strictObject({
 	deviceId: z.uuid().optional(),
 	viewport: viewportSchema.optional(),
 	url: z.string().trim().min(1).max(BOX_LIMITS.url).optional(),
+	app: z
+		.string()
+		.trim()
+		.max(BOX_LIMITS.url)
+		.regex(
+			/^(https:\/\/|\/)\S+$/,
+			"an absolute path on the box's device or an https:// URL, of a .app, its .zip or a .tar.gz",
+		)
+		.optional(),
 	asPerson: z.boolean().optional(),
 	/** Record the session from the start (ISS-1321). Absent or false: nothing records until asked. */
 	record: z.boolean().optional(),
@@ -545,8 +550,9 @@ export const BOX_REFUSAL_CODES = [
 	"BOX_FORBIDDEN",
 	/** A person holds the box: the agent's state-changing act is refused, naming who and since when. */
 	"BOX_HELD_BY_PERSON",
-	/** The mode is unknown, unserved (`ios`), or the device lacks it: names what it lacks and the fix. */
+	/** The mode is unknown, or the device lacks it: names what it lacks and the fix. */
 	"BOX_MODE_UNAVAILABLE",
+	"BOX_APP_INVALID",
 	/** The device's health has no room yet: names the queue position and the health reason. */
 	"BOX_SLOT_UNAVAILABLE",
 	/** The box is not running yet (waiting or opening): act on it once it is. */
@@ -591,6 +597,7 @@ export const BOX_REFUSAL_STATUSES = {
 	BOX_FORBIDDEN: 403,
 	BOX_HELD_BY_PERSON: 409,
 	BOX_MODE_UNAVAILABLE: 409,
+	BOX_APP_INVALID: 409,
 	BOX_SLOT_UNAVAILABLE: 409,
 	BOX_NOT_READY: 409,
 	BOX_CLOSED: 409,

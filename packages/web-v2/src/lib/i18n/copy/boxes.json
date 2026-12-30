@@ -15,6 +15,7 @@
     "boxes.mode.browser": "Browser",
     "boxes.mode.android": "Android",
     "boxes.mode.desktop": "Desktop",
+    "boxes.mode.ios": "iPhone",
     "boxes.open": "Open a box to test by hand",
     "boxes.open.mode": "Mode",
     "boxes.open.url": "Address",
