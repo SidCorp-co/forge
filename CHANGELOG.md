@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1186] - 2026-12-30
+
+Asks already put to a person read as asked, so nobody is asked twice
+
+### Fixed
+
+- **A master's first owed read after a restart answers at once.** Core composes each resident master's owed work in the background as it starts, without holding readiness, so the first read finds a kept reading instead of composing one.
+- **A question the master already raised through its wait now reads as asked.** A post naming the wait in `answers`, or a settle naming that post, records when, where and by which message, listed once.
+- **An ask made outside the room counts.** A wait reads as asked once its record cites the case message or another room's master post, or names who asked, where and when (ISS-2282).
+
 ## [0.4.0-dev.1185] - 2026-12-29
 
 Masked secrets in run records, safer release cuts, and uploaded pages served unchanged
