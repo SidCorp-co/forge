@@ -489,7 +489,7 @@ describe('a declared run receives the effective variables of the environment it 
     const listed = await runVariables(stgRun.boxRunId, 'production');
     const [w] = listed.body.withheldWhy as Array<{ key: string; why: string }>;
     expect([w?.key, listed.body.withheld]).toEqual(['STRIPE_KEY', ['STRIPE_KEY']]);
-    expect(JSON.stringify(refused.body)).toContain(`STRIPE_KEY is a protected variable: ${w?.why}`);
+    expect(String(refused.body.detail)).toContain(`STRIPE_KEY is a protected variable: ${w?.why}`);
     expect(JSON.stringify(listed.body)).not.toContain(STRIPE);
 
     await landedIssue(23, 'main');
