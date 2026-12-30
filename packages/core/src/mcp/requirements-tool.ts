@@ -1,6 +1,6 @@
 // forge_requirements: a BA's door onto requirements over /mcp, each action its REST route's own service call.
 
-import { REQUIREMENT_STATES, type RequirementDetail } from '@forge/contracts/requirements';
+import { REQUIREMENT_STATES } from '@forge/contracts/requirements';
 import { REQUIREMENT_TITLE_MAX, titleText } from '@forge/contracts/title-text';
 import { putCriterionStepsRequestSchema } from '@forge/contracts/workflow-health';
 import { z } from 'zod';
@@ -14,7 +14,6 @@ import { egressShown, MCP_DOOR } from '../lib/data-egress.js';
 import {
   type ContextScopedMcpToolFactory,
   type McpContext,
-  refusedAnswer,
   sourceOf,
   zodToMcpSchema,
 } from '../lib/tool.js';
@@ -29,10 +28,7 @@ import {
   listRequirementsAs,
   proposeRevision,
   putCriterionSteps,
-  type RequirementWriteAct,
-  type RequirementWriteChange,
   readRequirementAs,
-  requirementWriteAnswerOf,
   revisionFields,
   similarRequirements,
   unlinkWorkflow,
@@ -42,10 +38,12 @@ import {
 import { ANSWER_LINE, answerOnRequirement } from './requirement-answer.js';
 import {
   LIST_VIEW,
+  latest,
   requirementDetail,
   requirementProgress,
   requirementRow,
   withRevisionBodies,
+  written,
 } from './requirement-views.js';
 import { CARDS } from './requirements-tool.cards.js';
 
@@ -334,22 +332,6 @@ async function similar(ctx: McpContext, projectId: string, input: Input) {
 
 const writable = (ctx: McpContext, projectId: string) =>
   requireDeclaredOn(projectId, ctx.principal.userId, 'project.write');
-
-/** The act, the requirement's head and what the act changed (ISS-87 c4), or the refusal that wrote nothing. */
-function written(
-  act: RequirementWriteAct,
-  outcome: Awaited<ReturnType<typeof writeRevision>>,
-  change: (r: RequirementDetail) => RequirementWriteChange,
-) {
-  if (!outcome.ok) return refusedAnswer(outcome.refusals, 'REQUIREMENT_REFUSED');
-  const r = outcome.requirement;
-  return requirementWriteAnswerOf(r, act, change(r), outcome.created === true);
-}
-
-/** The revision a draft or revise wrote: the one it named, else the newest. */
-const latest = (r: RequirementDetail): RequirementWriteChange => ({
-  revision: r.latestRevision?.revision ?? 0,
-});
 
 async function create(ctx: McpContext, projectId: string, input: Input) {
   const { title } = need(input, input.action, 'title');

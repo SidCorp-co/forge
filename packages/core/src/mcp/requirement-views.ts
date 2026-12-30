@@ -10,13 +10,20 @@ import type {
 import type { RunStanding } from '@forge/contracts/run-standing';
 import { z } from 'zod';
 import { MCP_DOOR } from '../lib/data-egress.js';
+import { refusedAnswer } from '../lib/tool.js';
 import {
   type Progress,
   type ProgressWait,
   pausedWait,
   progressOf,
 } from '../product-progress/index.js';
-import { readRequirementAs } from '../requirements/index.js';
+import {
+  type RequirementOutcome,
+  type RequirementWriteAct,
+  type RequirementWriteChange,
+  readRequirementAs,
+  requirementWriteAnswerOf,
+} from '../requirements/index.js';
 
 /** Why a requirement with no issue has no estimate, by where it stands. */
 const NO_ISSUE: Record<RequirementState, string> = {
@@ -200,3 +207,19 @@ export async function withRevisionBodies(
     );
   }
 }
+
+/** The act, the requirement's head and what the act changed (ISS-87 c4), or the refusal that wrote nothing. */
+export function written(
+  act: RequirementWriteAct,
+  outcome: RequirementOutcome,
+  change: (r: RequirementDetail) => RequirementWriteChange,
+) {
+  if (!outcome.ok) return refusedAnswer(outcome.refusals, 'REQUIREMENT_REFUSED');
+  const r = outcome.requirement;
+  return requirementWriteAnswerOf(r, act, change(r), outcome.created === true);
+}
+
+/** The revision a draft or revise wrote: the one it named, else the newest. */
+export const latest = (r: RequirementDetail): RequirementWriteChange => ({
+  revision: r.latestRevision?.revision ?? 0,
+});

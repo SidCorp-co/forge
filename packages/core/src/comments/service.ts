@@ -1,10 +1,10 @@
 import type { CommentRefusalCode, DecisionFields } from '@forge/contracts/comments';
+import { ISSUE_TERMINAL_STATUSES, type IssueStatus } from '@forge/contracts/issue-machine';
 import {
   COMMENT_INTENTS,
   type CommentIntent,
   isCommentIntent,
 } from '@forge/contracts/record-events';
-import { ISSUE_TERMINAL_STATUSES, type IssueStatus } from '@forge/contracts/issue-machine';
 import type { WrittenLang } from '@forge/contracts/written-lang';
 import { eq } from 'drizzle-orm';
 import type { BodyFormat } from '../body/formats.js';

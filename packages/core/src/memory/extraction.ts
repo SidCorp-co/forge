@@ -2,6 +2,7 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type JobType, memories } from '../db/schema.js';
 import { callFastModel, fastModelConfigured } from '../integrations/llm/index.js';
+import { taughtBody } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { curationOf } from './curation.js';
@@ -9,7 +10,6 @@ import { embedForIndex, heldSubject, indexMemory } from './indexer.js';
 import { factCategory, parseFencedJson, shortHash } from './model-output.js';
 import { memoryIssueReads } from './ports.js';
 import { foreignScriptChars } from './script-guard.js';
-import { taughtBody } from '../knowledge/index.js';
 
 const EXTRACTION_JOB_TYPES: ReadonlySet<JobType> = new Set(['review', 'test', 'fix']);
 const MAX_FACTS = 3;

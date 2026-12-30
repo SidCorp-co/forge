@@ -8,6 +8,7 @@ import {
   embed,
   fastModelConfigured,
 } from '../integrations/llm/index.js';
+import { taughtBody } from '../knowledge/index.js';
 import { canonicalIssueKey, formatIssueRef } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
@@ -20,7 +21,6 @@ import { memoryIssueReads, type ReleasedIssue } from './ports.js';
 import { recheckForLanding } from './recheck.js';
 import { type MemoryHit, searchMemories } from './search.js';
 import { recordUpkeep, upkeepRecorded } from './upkeep.js';
-import { taughtBody } from '../knowledge/index.js';
 
 // Closes the code→memory loop that the nightly consolidation cannot:
 // that pass only reacts to comments/status-changes/reopens from the last
