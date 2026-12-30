@@ -53,7 +53,6 @@ describe('laterCarrierOf', () => {
         ],
       );
     expect(laterCarrierOf(landed, closed(3))).toBe('0.3.0');
-    // landed after the later release stamped: it cannot carry it
     expect(laterCarrierOf(landed, closed(8))).toBeNull();
   });
 

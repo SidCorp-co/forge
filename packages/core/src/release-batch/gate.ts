@@ -36,7 +36,6 @@ export type ReleaseDeclaration =
       path: ReleasePath;
       defaultBranch: string | null;
       production: NamedEnvironment;
-      /** `requestFrom`: the branch shape a release request comes from, where the project names one (ISS-2264). */
       promotion: { from: string; to: string; requestFrom?: string };
     }
   /**

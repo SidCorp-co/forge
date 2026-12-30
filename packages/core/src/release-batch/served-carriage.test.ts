@@ -205,9 +205,6 @@ describe('a pass judged at a later served build, on the release it carries (ISS-
   });
 });
 
-// ISS-2379 c6: the page of 0.4.0-dev.1191 listed 13 passes judged on 0.4.0-dev.1190 as unverified,
-// saying 1190 'does not descend from' 1191: the descent was read backwards, so no pass judged at an
-// earlier release was ever weighed for carrying to the later one.
 describe('a pass judged at an earlier release, on the later release that descends from it (ISS-2379 c6)', () => {
   const EARLY = BASE;
   const DEV_715 = release('0.4.0-dev.715', EARLY, [ISSUE_ID]);

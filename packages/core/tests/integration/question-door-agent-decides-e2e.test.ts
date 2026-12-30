@@ -216,8 +216,6 @@ async function askOn(token: string, body: Json) {
 }
 
 describe('REQ-79 BC-14: an agent asking a person what it may decide is refused by name', () => {
-  // REQ-133 BC-4 (ISS-2379 c4): a real-money question, marked serious with a recommendation, was
-  // refused here on a project with no gates; what only a person owns is theirs on any project
   it('outside strict, refuses a routine ask of a person, takes a serious one, and takes one of the master', async () => {
     const plain = await askOn(tok.agent, {});
     expect(plain.status).toBe(422);

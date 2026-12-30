@@ -50,16 +50,11 @@ const shippedSince = (
  * branch into production (adminhub-api !5066, `fix/shipresolve-webhook-auth`, open beside the
  * promotion) carries something else there, and is never the release's promotion (ISS-1001).
  */
-/** The head-branch pattern `requestFrom` names, as an anchored regular expression (ISS-2264). */
 export function requestFromPattern(shape: string): string {
   const [before = '', after = ''] = shape.split('<version>').map((p) => p.replace(/[.]/g, '\\.'));
   return `^${before}[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?${after}$`;
 }
 
-/**
- * Where the project names the branch a release request comes from (`requestFrom`, gwork's
- * `release/<version>`, ISS-2264), only a request from a branch of that shape is the promotion.
- */
 const carriesSource = (projectId: string, across: Pick<Across, 'from' | 'requestFrom'>) =>
   across.requestFrom
     ? sql`(${repoPullRequests.headRef} ~ ${requestFromPattern(across.requestFrom)})`

@@ -47,10 +47,8 @@ export function criterionView(
 }
 
 /**
- * How a commit verdict judged at another build stands on the release whose build is `build`: at a
- * later one, `carried` where it carries the release's change unchanged (`served-carriage.ts`,
- * ISS-1290); at an earlier one the build descends from, carried unless the files between fall under
- * what it covers, naming them (`carriedToLanding`, ISS-2379 c6). Else why not; null where neither.
+ * How a commit verdict judged at a later build, or an earlier one it descends from (ISS-2379 c6), stands
+ * on the release whose build is `build`: `carried` (`served-carriage.ts`), else why not; null otherwise.
  */
 function laterBuildReading(
   v: CarriedVerdict,

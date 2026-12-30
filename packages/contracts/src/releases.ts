@@ -395,7 +395,6 @@ export interface ReleaseSummary
 	landedOn: string | null;
 	/** What a recorded landing shipped failing; null where nothing it carried failed. */
 	shippedFailing: ReleaseShippedFailing | null;
-	/** Shipped to the production the project declares; false on every other state, and where it declares none (FB-1421). */
 	deployed: boolean;
 	stateLabel: string | null;
 	/** The release's name and its two-to-three-sentence summary, written when it was cut (REQ-40 BC-14); null until written, and on a draft nobody cut. */
@@ -750,7 +749,6 @@ export interface ReleaseCriterionView {
 	acceptedOn?: string;
 	/** Where its issue recorded it judged after the release (ISS-1837, `judged-after-release`) and no verdict stands on it; absent otherwise. */
 	afterRelease?: true;
-	/** Where its pass was judged at an earlier build this one descends from, the carry with the files between (ISS-2379 c6); absent otherwise. */
 	carried?: string;
 }
 
@@ -975,16 +973,10 @@ export interface ReleaseHeldIssue {
 	reason: string;
 }
 
-/**
- * The box a queued release job waits on (ISS-2244, FB-1427): its job panes held against its
- * `max_job_panes`, and the job's place among the release jobs queued there. While one waits, the box
- * refuses every other prepare (RELEASE_WAITS_ON_THIS_BOX), so it starts on the next pane freed.
- */
 export interface ReleaseJobWaitView {
 	box: string;
 	inUse: number;
 	max: number | null;
-	/** 1 for the release job first in line on that box. */
 	position: number;
 	queued: number;
 }
@@ -997,7 +989,6 @@ export type ReleaseJobView =
 			status: string;
 			sessionId: string | null;
 			since: string;
-			/** Where a queued job waits; absent where it is not queued or no box holds its project's master. */
 			wait?: ReleaseJobWaitView;
 	  };
 

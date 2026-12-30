@@ -141,7 +141,6 @@ export async function owedBlockerOf(input: {
   const serious = input.serious === true;
   if (input.decides) return decisionOwedBy(input.projectId, serious);
   if (!input.askedByRun && !input.askedByAgent) return 'human';
-  // what only a person owns is theirs on any project, whatever its gate profile (REQ-133 BC-4)
   if (serious || input.rule !== undefined) return 'human';
   throw refuse(
     'QUESTION_AGENT_DECIDES',

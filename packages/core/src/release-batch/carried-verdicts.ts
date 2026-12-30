@@ -25,7 +25,6 @@ export interface CarriedVerdict extends ReleaseVerdictReading {
   recordedAt: string;
   integrationProof?: IntegrationProof | null;
   named?: VerdictNamed | null;
-  /** The path prefixes the verdict rests on, which a carry to a later build weighs (ISS-845); null where none. */
   covers?: readonly string[] | null;
 }
 

@@ -50,8 +50,6 @@ describe('an owner records a decision on an issue unprompted', () => {
     }
   });
 
-  // ISS-2379 c2: the requirement, workflow and feedback doors answered 201 and stored the options with
-  // no evidence, because the one path they share copied every field but that one
   it('keeps the evidence a requirement, workflow or feedback decision sends, as it keeps the options', () => {
     const kept = scrubbedDecision('off', {
       decision: 'Build REQ-26 first',

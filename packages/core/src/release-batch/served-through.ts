@@ -78,7 +78,6 @@ export function laterCarrierOf(
     const issue = facts.issues.get(id);
     const merged = issue?.merged;
     if (merged?.at == null || latestAt < merged.at.getTime()) return false;
-    // ISS-2279 c46: a closed issue landed before a later shipped release is that release's to carry
     return (
       issue?.status === 'closed' ||
       (read.deploysFrom !== null && merged.target === read.deploysFrom)

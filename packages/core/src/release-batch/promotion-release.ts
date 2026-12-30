@@ -47,7 +47,6 @@ async function otherBranchOf(projectId: string, across: Across, number: number):
   return ` !${number} goes into \`${across.to}\` from \`${other}\`, ${why}: it is not this release's promotion.`;
 }
 
-/** The shape of request this release's promotion takes, as the refusal names it. */
 const acceptedShape = (across: Across) =>
   across.requestFrom
     ? `one from a branch named \`${across.requestFrom}\` (such as \`${across.requestFrom.replace('<version>', '1.2.3')}\`)`

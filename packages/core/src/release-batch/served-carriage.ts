@@ -17,10 +17,6 @@ import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.j
 
 const WHOLE = /^[0-9a-f]{40}$/;
 
-/**
- * What the release's build holds of an earlier commit a pass was judged at (ISS-2379 c6): weighed per
- * verdict by the landing's own rule (`issues/landed-carriage.ts:carriedToLanding`), its diff named.
- */
 export interface EarlierBuild {
   earlier: Carriage;
 }
@@ -28,11 +24,6 @@ export interface EarlierBuild {
 /** Per issue, per `carriageKey(release head, other commit)`, what a later commit holds of the release, or the release of an earlier one. */
 export type ServedCarriages = ReadonlyMap<string, ReadonlyMap<string, ServedBuild | EarlierBuild>>;
 
-/**
- * Whether `head` descends from `judged` and what changed between, by the release record: `judged` is
- * an earlier shipped release's commit, or the host's kept answer says `head` holds it. The files are
- * each later release's kept range, chained from `judged` to `head`; unchained, they are not named.
- */
 function earlierOf(
   judged: string,
   head: string,
@@ -129,7 +120,6 @@ export async function servedCarriagesOf(
           ),
         )
     : undefined;
-  // a pass judged at an earlier release's build is weighed for carrying to this one, never read as a later build
   const earlierKept = deps.heldAncestry
     ? await deps.heldAncestry(
         projectId,
