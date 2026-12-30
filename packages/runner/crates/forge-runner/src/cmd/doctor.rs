@@ -202,11 +202,19 @@ async fn update_row(ctx: &Ctx, cfg: &Config) {
         )
         .await
         {
-            Ok(Ok(m)) if update::is_newer(&m.version, update::CURRENT_VERSION) => println!(
-                "⬆ update       {} available (run `forge-runner update`)",
-                m.version
-            ),
-            Ok(Ok(_)) => println!("✔ update       on the latest version"),
+            Ok(Ok(m)) => {
+                if update::is_newer(&m.version, update::CURRENT_VERSION) {
+                    println!(
+                        "⬆ update       {} available (run `forge-runner update`)",
+                        m.version
+                    );
+                } else {
+                    println!("✔ update       on the latest version");
+                }
+                if let Some(line) = m.hold_line() {
+                    println!("⚠ update       {line}");
+                }
+            }
             _ => println!("• update       could not check (manifest missing/unreachable)"),
         }
     }

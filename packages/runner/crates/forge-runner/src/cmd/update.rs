@@ -30,6 +30,7 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
 
     if !update::is_newer(&manifest.version, update::CURRENT_VERSION) {
         println!("✔ up to date (latest {})", manifest.version);
+        print_hold(&manifest);
         if args.restart {
             restart_this_configurations_daemon(Applied::No);
         }
@@ -43,6 +44,7 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     if let Some(n) = &manifest.notes {
         println!("  {n}");
     }
+    print_hold(&manifest);
     if args.check {
         println!("  run `forge-runner update` to install");
         return Ok(());
@@ -85,6 +87,12 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         update::Applied::UpToDate => println!("✔ already up to date"),
     }
     Ok(())
+}
+
+fn print_hold(manifest: &update::Manifest) {
+    if let Some(line) = manifest.hold_line() {
+        println!("⚠ {line}");
+    }
 }
 
 /// Whether this command has just replaced the file on disk in this same run.

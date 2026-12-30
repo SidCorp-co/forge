@@ -70,6 +70,26 @@ pub struct Manifest {
     /// target-triple -> downloadable asset.
     #[serde(default)]
     pub assets: HashMap<String, Asset>,
+    /// Why core serves no newer build than this one, where its refetch was held (ISS-2385).
+    #[serde(default)]
+    pub hold: Option<ReleaseHold>,
+}
+
+/// Core's refetch record: `code` names the rule (`RUNNER_SOAK_MISSING`, `RUNNER_INSTALL_FAILED`,
+/// ...), `detail` the build it held and what ends the hold.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ReleaseHold {
+    pub code: String,
+    pub detail: String,
+}
+
+impl Manifest {
+    /// The line `update` and `doctor` print under the version they were offered, if core held one.
+    pub fn hold_line(&self) -> Option<String> {
+        self.hold
+            .as_ref()
+            .map(|h| format!("core serves no newer build: {}: {}", h.code, h.detail))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
