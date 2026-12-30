@@ -125,9 +125,9 @@
     "by": "ISS-1855"
   },
   "PATCH /api/projects/:id/variables/secrets/:scope/:name": {
-    "hash": "a44843763e276d3f",
-    "on": "2026-12-27",
-    "by": "ISS-2321"
+    "hash": "f04513d96047a100",
+    "on": "2026-12-30",
+    "by": "ISS-2095"
   },
   "PATCH /api/projects/:projectId/integrations/:id": {
     "hash": "fa54380c26a7d84a",
