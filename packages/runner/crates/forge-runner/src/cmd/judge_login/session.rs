@@ -261,7 +261,10 @@ pub(crate) fn login_route_who(scope: Option<&str>) -> String {
 }
 
 /// The secret's sign-in, or the line refusing it. A refusal names keys and the kind, never a value.
-pub(crate) fn parse_secret(value: &str, place: Option<(&str, &str)>) -> Result<Secret, String> {
+pub(crate) fn parse_secret(
+    value: &str,
+    place: Option<(&str, &str, &str)>,
+) -> Result<Secret, String> {
     let Ok(Value::Object(o)) = serde_json::from_str::<Value>(value) else {
         return Err(format!(
             "the secret is not the self-describing form judge-login signs in with ({SHAPE}); \
@@ -304,8 +307,8 @@ pub(crate) fn parse_secret(value: &str, place: Option<(&str, &str)>) -> Result<S
         None => (login_url_path(&o), true),
     };
     let Some(route) = route else {
-        let (scope, name) = place.unwrap_or(("<scope>", "<name>"));
-        let door = format!("PATCH /api/projects/<id>/variables/secrets/{scope}/{name}");
+        let (project, scope, name) = place.unwrap_or(("<id>", "<scope>", "<name>"));
+        let door = format!("PATCH /api/projects/{project}/variables/secrets/{scope}/{name}");
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
@@ -314,7 +317,7 @@ pub(crate) fn parse_secret(value: &str, place: Option<(&str, &str)>) -> Result<S
              `{{<account field>, password}}` POST also sets `loginBody` and `tokenPath`, a GraphQL \
              one as {door} {GRAPHQL_SET}. {}",
             keys_of(&o),
-            login_route_who(place.map(|(scope, _)| scope))
+            login_route_who(place.map(|(_, scope, _)| scope))
         ));
     };
     for (key, refusal) in SIGN_IN_KEYS.iter().zip([

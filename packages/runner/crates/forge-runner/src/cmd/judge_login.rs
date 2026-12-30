@@ -182,12 +182,19 @@ pub(crate) fn secret_of(answer: &Value) -> Result<&str, String> {
         .ok_or_else(|| "core's secret carries no `value`; nothing was written".to_string())
 }
 
-pub(crate) fn place_of(answer: &Value) -> Option<(&str, &str)> {
+/// Where core stores the one secret it answered: its project (`<id>` where an older core names none),
+/// scope and name, so a refusal names the call that fixes it whole (ISS-2095 c60).
+pub(crate) fn place_of(answer: &Value) -> Option<(&str, &str, &str)> {
     let [secret] = answer.get("secrets")?.as_array()?.as_slice() else {
         return None;
     };
     let rest = secret.get("ref")?.as_str()?.strip_prefix("secret://")?;
-    rest.split_once('/')
+    let (scope, name) = rest.split_once('/')?;
+    let project = answer
+        .get("projectId")
+        .and_then(Value::as_str)
+        .unwrap_or("<id>");
+    Some((project, scope, name))
 }
 
 /// Sign in with the secret core answered and write the session into `dir`. Every refusal comes

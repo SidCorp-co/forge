@@ -54,7 +54,7 @@ pub(super) fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value
         (
             "no sign-in route",
             answer(api, &with(json!({ "loginRoute": null }))),
-            "add `loginRoute` without retyping the value: PATCH /api/projects/<id>/variables/secrets/dev/qa {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
+            "add `loginRoute` without retyping the value: PATCH /api/projects/7c1e0f2a-2095-4c60-9d11-5a1d6e0b2c60/variables/secrets/dev/qa {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}",
         ),
         (
             "a route under a key no real secret uses",

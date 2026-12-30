@@ -189,6 +189,7 @@ export async function resolveForRequirementRun(args: {
     resolved: {
       jobId: null,
       run: { session: run.sessionId, id: run.runId },
+      projectId: run.projectId,
       environment,
       profileId,
       secrets: values.secrets,
