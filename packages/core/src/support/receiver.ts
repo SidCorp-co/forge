@@ -44,7 +44,6 @@ const UNPLACED_WINDOW_MS = 2 * 60 * 60_000;
 export const RECEIVER_FAILED_TOOL = 'receiver_failed';
 
 const keyOf = (r: ActionRow) => `${r.conversationId}|${r.externalId}`;
-// a try an offer gave back can leave the count at 0: the key's presence marks a backlog offer
 const fromBacklog = (r: ActionRow) =>
   typeof (r.output as { receiver?: { backlogTries?: number } } | null)?.receiver?.backlogTries ===
   'number';
@@ -155,8 +154,7 @@ async function ownProjectsOf(room: RoomRow): Promise<string[]> {
   return [...new Set([...own, ...offered.map((c) => c.id)])];
 }
 
-// no box or a turn still running waits, spending no attempt; a refused dispatch spends one. A backlog
-// message is old by nature, so its age never spends it, and an offer no turn carried gives its try back (FB-1577)
+// no box or a busy turn waits, spending no attempt (a backlog try is given back, FB-1577); a refused dispatch spends one
 async function handOnNotStarted(
   room: RoomRow,
   owed: readonly ActionRow[],

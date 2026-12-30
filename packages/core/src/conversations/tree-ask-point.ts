@@ -20,7 +20,6 @@ export function outstandingDetail(
   return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" ${held}: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room'}${here ? ` (${earlier.statement})` : ''}. Do not ask it again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle. ${TREE_ASK_OTHER_MATTER}`;
 }
 
-/** The person's outstanding ask in this room by this project: another project's ask never holds it (FB-1418). */
 export async function outstandingInRoom(
   tx: Executor,
   conversationId: string,

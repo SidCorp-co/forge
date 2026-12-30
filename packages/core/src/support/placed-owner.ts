@@ -14,7 +14,6 @@ export interface PlacedPoint {
   kind: string;
   state: string;
   placedAt: Date;
-  /** The person a wait is held with (`fields.owedBy`), where one member owes it another (FB-1617). */
   owedBy?: string | null;
 }
 

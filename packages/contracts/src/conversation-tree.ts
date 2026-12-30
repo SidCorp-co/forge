@@ -237,7 +237,6 @@ export const reserveAskRequestSchema = z.strictObject({
 	statement: statementSchema,
 	project: z.uuid().optional(),
 	node: z.uuid().optional(),
-	/** A different matter from the person's outstanding ask in this project: the ask opens its own point. */
 	opensPoint: z.literal(true).optional(),
 });
 export type ReserveAskRequest = z.infer<typeof reserveAskRequestSchema>;

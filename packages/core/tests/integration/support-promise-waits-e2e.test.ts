@@ -147,7 +147,6 @@ describe('ISS-2283 c116: a promise made to wait on a merge request is not due un
       expect(JSON.stringify(refused.body)).toContain('SUPPORT_PROMISE_UNTIL_INVALID');
     }
     const until = new Date(Date.now() + 24 * HOUR).toISOString();
-    // red before: the door took no time, so `until` was refused as an unknown key
     const moved = await api(w.owner, 'POST', door(id), {
       until,
       waitsOn: 'merge request 352 merged',
@@ -281,7 +280,6 @@ describe('FB-1739: a promise waiting on an issue is owed the moment that issue c
     await seedIssueStatus(issue, 'closed');
     expect(await dueIds()).toContain(id);
 
-    // FB-1739 c1: red before, the key was taken and the promise came due by its time alone
     const none = await promise({ what: 'tell the room about ISS-99999', dueInH: -1 });
     const refused = await api(w.owner, 'POST', door(none), {
       waitsOn: 'issue ISS-99999 closed or release 0.54.0',

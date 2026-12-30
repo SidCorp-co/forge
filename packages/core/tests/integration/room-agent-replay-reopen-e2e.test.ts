@@ -159,7 +159,6 @@ describe('ISS-2287 c29: a release whose ship time holds microseconds is not its 
       return String(row?.id);
     };
     const first = await shipped('9.1.0', '2030-01-01T10:00:00.123456Z');
-    // red before: the Date read back lost the microseconds, so the run was later than itself
     expect(await dbReplayStore.nextShippedAfter(first)).toBeNull();
     await shipped('9.1.1', '2030-01-01T11:00:00Z');
     expect((await dbReplayStore.nextShippedAfter(first))?.toISOString()).toBe(

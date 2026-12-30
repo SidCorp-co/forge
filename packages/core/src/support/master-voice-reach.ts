@@ -24,10 +24,6 @@ import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { projectSlugsOfRecordedThreads } from './thread.js';
 
-/**
- * The projects of `room`'s recorded threads (`operations.threads`), by thread id: a project's own thread
- * is its own whether or not `masterVoice.projects` lists it (FB-1805).
- */
 async function recordedOwnersOf(room: RoomRow): Promise<Map<string, string[]>> {
   const slugs = await projectSlugsOfRecordedThreads(room);
   if (slugs.size === 0) return new Map();
@@ -151,7 +147,6 @@ async function namedIn(text: string, candidates: readonly KeyCandidate[]): Promi
 interface VoicedGroup {
   rooms: { room: RoomRow; candidates: string[] }[];
   candidates: string[];
-  /** Each recorded thread's projects: the thread's own project first, before any a post only names. */
   recorded: Map<string, string[]>;
 }
 

@@ -38,9 +38,7 @@ const DONE = new RegExp(
   'iu',
 );
 const PRODUCTION = /\bprod(?:uction)?\b/i;
-// "after X" / "sau X" with nothing said done: an expectation in either language (ISS-2287 c19)
 const AFTER = /\bafter\b|(?<![\p{L}])sau(?![\p{L}])/iu; // i18n-allow: the Vietnamese "after"
-// a promise joined to a claim by ", and" or ";" conditions only its own part (ISS-2287 c45)
 const JOINED = /[,;]\s*(?:and|but)\s+|;\s*/i;
 const VERSION = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[\w.]+)?)(?![\w])/g;
 const short = (sha: string) => sha.slice(0, 12);

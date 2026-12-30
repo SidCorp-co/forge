@@ -728,7 +728,6 @@ export const promiseWaitsOnSchema = z
 		"what the promise waits on, in a hold's words: `issue <key> closed` or `issue <key> live` (a release records it), `merge request <number> merged`, `branch <name> moves from <commit>`, `question <id> answered`, `case <id> due`, `variable <KEY> set` (or `set in <environment>`), `secret <scope>/<name> stored`, a release of this project by its version, several joined with `or`; it is not due until the first happens",
 	);
 
-/** The furthest a promise's time may be set, from now: as far as a new promise's `dueInHours` reaches. */
 export const PROMISE_DUE_MAX_HOURS = 720;
 
 export const supportMasterPostRequestSchema = z.strictObject({
@@ -849,7 +848,6 @@ export type SupportMasterPostAsksRequest = z.infer<
 export const supportMasterPromiseMoveRequestSchema = z.strictObject({
 	to: z.string().trim().min(1).max(100).optional(),
 	waitsOn: promiseWaitsOnSchema.optional(),
-	/** A later time for the promise (FB-1610): not due before it, raised again at it with what it waits on. */
 	until: z.iso.datetime({ offset: true }).optional(),
 	reason: z.string().trim().min(3).max(REASON_LINE_MAX),
 });

@@ -56,7 +56,6 @@ async function reservedBefore(
 ): Promise<Outcome<{ conversationId: string; askId: string }>> {
   const { namespace } = await roomAuth(room);
   const conversation = await threadConversationOf(room, namespace, thread);
-  // the ask is the master's own project's where the room lists it: a shared room names no single one (FB-1418)
   const own = (await derivedScope(conversation.id)).includes(actor.projectId);
   const reserved = await reserveAsk(
     actor.userId,

@@ -45,14 +45,12 @@ const MAY_SAY_NEED: ReadonlySet<string> = new Set(['ask_owner', 'technical']);
 /** Whether a post of `tool` is screened for permission talk: every post in a work thread is. */
 export const screensPermissionTalk = (tool: string): boolean => !MAY_SAY_NEED.has(tool);
 
-/** Who wrote the post: a room's own session, or a project's master answering at a session's door (a check). */
 export type Poster = 'session' | 'master';
 
 /**
  * The door a poster raises the need at, one its own credential is accepted at (ISS-1405): a project
- * master's post (`master-post.ts:TOOL`, its edit too) and a master's check answer (FB-1743) go to its
- * own twin of the technical door, since the room session's `support.technical` refuses every
- * credential but that session's (FB-813); every other post is a room session's.
+ * master's post or check answer (FB-1743) goes to its own twin of the technical door, as
+ * `support.technical` refuses every credential but the room session's (FB-813).
  */
 export const needDoorOf = (tool: string, by: Poster = 'session'): string =>
   tool === 'master_post' || by === 'master'
@@ -74,7 +72,6 @@ export async function permissionTalkRefusal(
   if (!screensPermissionTalk(tool)) return null;
   const quote = permissionTalkIn(text);
   if (!quote) return null;
-  // a master says its need in a room it voices itself: no room session stands there to hand it to (FB-1743)
   if (by === 'master' && (await masterVoiceOf(room))) return null;
   await insertAction({
     roomId: room.id,

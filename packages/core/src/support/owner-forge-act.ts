@@ -99,7 +99,6 @@ async function ownerOfMessage(
   // deciding, as its other writes run (ISS-1299: the owner's word there had no door at all)
   // a promotion is the owner's go: where the binding names him, only his message gives it, even there
   const named = grantsOf(await supportConfigOf(room)).owner;
-  // a production ruling is any project admin's, read from the writer's own account (FB-1803)
   const owner =
     input.act === 'issue.rule_production'
       ? said.authorKey

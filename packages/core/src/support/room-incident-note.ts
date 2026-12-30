@@ -164,7 +164,6 @@ async function owedOf(
   };
 }
 
-/** Whether this project's master ever posted in the incident's thread, in any record of its room (ISS-2287 c27). */
 async function masterPostedIn(i: IncidentRow, projectId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: supportActions.id })

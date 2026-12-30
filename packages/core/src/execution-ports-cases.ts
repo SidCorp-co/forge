@@ -45,7 +45,6 @@ async function roomPromisesDue(projectId: string, now = new Date()): Promise<Roo
     const waited = p.waitsOn
       ? promiseWaitDue(p.waitsOn, p.sinceMs > 0, releases, happened)
       : { due: true, said: null };
-    // a promise put on a later time is raised again at it, saying what it still waits on (FB-1610)
     const seen =
       !waited.due && p.deferred && p.sinceMs > 0
         ? { due: true, said: `its later time came; it still waits on ${p.waitsOn}` }

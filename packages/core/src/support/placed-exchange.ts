@@ -24,19 +24,12 @@ type Point = {
   owedBy?: string | null | undefined;
 };
 
-/** Who a wait held with a member names: never the agent or the master, which owe the waits of the room (FB-1617). */
 const OF_THE_ROOM = new Set(['', 'agent', 'master']);
-export const heldWithMember = (owedBy: string | null | undefined): boolean =>
-  !OF_THE_ROOM.has((owedBy ?? '').trim().toLowerCase());
-
-/**
- * A point that asks nothing of the master: a fact placed under the v6 teaching, a point already closed or dropped, or a
- * wait one member owes another (`fields.owedBy`, guide-room-receiver v8), whose messages only move it on.
- */
+/** A point that asks nothing: a fact under the v6 teaching, a wait held with a member (v8), or a closed point. */
 export const asksNothingOfAnyone = (node: Point): boolean =>
   (node.kind === 'fact' &&
     (node.placedAt === undefined || node.placedAt >= FACT_MEANS_EXCHANGE_FROM)) ||
-  (node.kind === 'wait' && heldWithMember(node.owedBy)) ||
+  (node.kind === 'wait' && !OF_THE_ROOM.has((node.owedBy ?? '').trim().toLowerCase())) ||
   node.state === 'closed' ||
   node.state === 'dropped';
 

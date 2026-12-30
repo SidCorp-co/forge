@@ -29,7 +29,6 @@ export interface PromiseOwed {
   /** Milliseconds past its time. */
   sinceMs: number;
   waitsOn: string | null;
-  /** Set where a move put it on a later time (FB-1610): at that time it is due, whatever it waits on. */
   deferred: boolean;
 }
 
@@ -45,10 +44,6 @@ export const promiseWaitRefusal = (
         `Forge reads nothing to wait on in "${waitsOn}": name ${PROMISE_WAIT_FORMS}. Nothing was changed.`,
       );
 
-/**
- * The refusal of a wait naming an issue the project does not hold (FB-1739): a key Forge cannot read
- * would leave the promise due only by its time, so it is refused by name and nothing is changed.
- */
 export async function promiseWaitIssueRefusal(
   projectId: string,
   waitsOn: string | undefined,
@@ -405,11 +400,6 @@ async function waitOn(
   };
 }
 
-/**
- * Put a promise on a later time (FB-1610), alone or beside what it waits on: it leaves the due line until
- * then and is raised again at it, nothing posted. A time already past, or past the furthest a new promise
- * may be set, is refused by name.
- */
 async function putLater(
   promiseId: string,
   owner: string,

@@ -159,7 +159,6 @@ export interface PicturePost {
   projectId: string;
   rid?: string | undefined;
   thread?: string | undefined;
-  /** False where the room is no room this master voices: master-posts refuses its file, master-tells carries it (FB-1821). */
   voiced?: boolean | undefined;
 }
 

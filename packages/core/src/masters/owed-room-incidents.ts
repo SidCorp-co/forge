@@ -17,7 +17,6 @@ export interface RoomIncidentOwed {
   stopped: boolean;
   /** The owner's recorded word, once given. */
   word: string | null;
-  /** Whether this master ever posted in the incident's thread (ISS-2287 c27). */
   postedInThread?: boolean;
 }
 
@@ -36,6 +35,9 @@ export function roomIncidentsLine(incidents: readonly RoomIncidentOwed[] | undef
   return (incidents ?? []).map(lineOf).join('');
 }
 
+const NEVER_POSTED =
+  ' You never posted in that thread: where the complaint is not about you, say so in your pass and post nothing there.';
+
 function lineOf(i: RoomIncidentOwed): string {
   if (i.word !== null) {
     return ` The word on ${at(i)} is recorded: "${i.word}". You may post in that thread again.`;
@@ -44,24 +46,8 @@ function lineOf(i: RoomIncidentOwed): string {
     return ` STOP POSTING IN THREAD ${i.thread} OF ROOM ${i.rid}: a stop was said there (${at(i)}): ${quote(i)} Post nothing in that thread until the project's owner or the person who complained says you may; the room's other threads are not affected. This outranks every line below that asks for a post or a status in that thread, and a message waiting there waits on their word. Keep working on what was asked. No post is refused; one made before their word is kept on the incident and shown to the owner. When they say it, in any chat, record it: \`forge-runner api ${i.wordDoor.replace(/^\/api\//, '')} -X POST -d '{"word":"<their words>","message":"<the id of their message>"}'\`.`;
   }
   if (i.signal === ROOM_INCIDENT_CAREFUL) {
-    return careLine(i) + postedNote(i);
+    return ` CARE IN THREAD ${i.thread} OF ROOM ${i.rid}: a person complained about you there (${at(i)}): ${quote(i)} You are not paused: before you post there, read the decisions that stand in that thread and the complaint, and say in your post what you changed. Only an explicit stop ('dừng', 'stop') said in that thread by the owner or the complainant stops you there; record it at \`${i.wordDoor.replace(/\/word$/, '/stop')}\` with the id of that message.${i.postedInThread === false ? NEVER_POSTED : i.postedInThread ? ' You have posted in that thread.' : ''}`; // i18n-allow: the Vietnamese stop word a person says, read by meaning
   }
-  return otherLine(i);
-}
-
-/** Whether the master spoke in the thread: one that never did can say so and post nothing (ISS-2287 c27). */
-const postedNote = (i: RoomIncidentOwed): string =>
-  i.postedInThread === false
-    ? ' You never posted in that thread: where the complaint is not about you, say so in your pass and post nothing there.'
-    : i.postedInThread
-      ? ' You have posted in that thread.'
-      : '';
-
-function careLine(i: RoomIncidentOwed): string {
-  return ` CARE IN THREAD ${i.thread} OF ROOM ${i.rid}: a person complained about you there (${at(i)}): ${quote(i)} You are not paused: before you post there, read the decisions that stand in that thread and the complaint, and say in your post what you changed. Only an explicit stop ('dừng', 'stop') said in that thread by the owner or the complainant stops you there; record it at \`${i.wordDoor.replace(/\/word$/, '/stop')}\` with the id of that message.`; // i18n-allow: the Vietnamese stop word a person says, read by meaning
-}
-
-function otherLine(i: RoomIncidentOwed): string {
   if (i.signal === 'question_repeated') {
     return ` You asked one question again before anyone answered it (${at(i)}): ${quote(i)} Wait on the first ask, and do not ask it a third time.`;
   }

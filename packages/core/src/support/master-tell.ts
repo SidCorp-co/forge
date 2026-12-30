@@ -136,7 +136,6 @@ async function tellTargetOf(
   return { ok: true, value: { thread: ask.thread, rid: room?.rid } };
 }
 
-/** Where a need goes when the technical thread is in a room the master voices: the call, ready to send (FB-1743, FB-1789). */
 function needInVoicedThread(projectId: string, rid: string, thread: string): string {
   const post = `POST /api/projects/${projectId}/support/master-posts { rid: "${rid}", thread: "${thread}", text, ask: { person, subject, statement }, matter }`;
   const secret = `POST /api/projects/${projectId}/support/master-secret-links`;

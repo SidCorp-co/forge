@@ -11,9 +11,7 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-voice-reach.ts
-//
-// FB-1805 (galewshot, 2026-12-30): a member's answer in project B's own recorded thread of a shared room
-// whose home is A, B absent from `masterVoice.projects`, was owed to A and the receiver was not offered B.
+// FB-1805 (galewshot): an answer in B's recorded thread of A's shared room was owed to A, B not offered.
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
