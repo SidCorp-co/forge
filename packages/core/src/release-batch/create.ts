@@ -32,7 +32,7 @@ import { resolveReleasePlan } from './channel.js';
 import { claimRoster } from './claim-conflicts.js';
 import { cleanupCarriedOf, issuesWaiting } from './cleanup-cut.js';
 import { type CutRangeUnchecked, checkCutRange } from './cut-range.js';
-import { assertDeclaredGate, CUT_ANSWER_SECONDS, gateAtProduction } from './declared-gate.js';
+import { assertDeclaredGate, CUT_GATE_WAIT, gateAtProduction } from './declared-gate.js';
 import { withCutHold } from './draft-hold-cut.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { assertHeadNotTagged } from './head-already-tagged.js';
@@ -312,10 +312,7 @@ async function cutReleaseBatch(sent: CreateReleaseBatchArgs): Promise<CreateRele
   const decl = report.declaration;
   if (decl?.kind !== 'gated') throw blockerRefusal('NO_RELEASE_GATE');
   // the project's declared validation gate, read at the commit this release would put on production
-  await assertDeclaredGate(projectId, gateAtProduction(decl), {
-    wait: true,
-    maxWaitSeconds: CUT_ANSWER_SECONDS,
-  });
+  await assertDeclaredGate(projectId, gateAtProduction(decl), CUT_GATE_WAIT);
   await assertHeadNotTagged(projectId, issueIds);
   const answered = await checkCutRange(projectId, issueIds);
   const { defaultBranch, promotePlanned } = releaseBranches(decl.path);

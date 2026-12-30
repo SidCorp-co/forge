@@ -35,6 +35,6 @@ describe("the release job on a running release's page", () => {
       /^Release job 1 of 2 on sid-xeon-1, 4\/4 panes held, queued /,
     );
     fireEvent.click(screen.getByTestId("release-job-toggle"));
-    expect(screen.getByTestId("release-job-detail").textContent).toContain("starts on the next one freed");
+    expect(screen.getByTestId("release-job-detail").textContent).toContain("next free pane before other jobs");
   });
 });

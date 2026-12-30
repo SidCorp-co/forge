@@ -1228,7 +1228,7 @@ export const SAID = {
 		vars: { since: "instant" },
 	},
 	"standing.act.releaseJobQueuedOnBox": {
-		en: "waiting since {since} for a job pane on {box}: {inUse} of {max} held (its max_job_panes); release {position} of {queued} in line, and no other job takes a pane before it",
+		en: "since {since}, {position} of {queued} on {box}, {inUse}/{max} panes held (max_job_panes)",
 		vars: {
 			since: "instant",
 			box: "name",
@@ -1665,7 +1665,7 @@ export const SAID = {
 	"runs.act.dispatchIt": { en: "dispatch it" },
 	"runs.act.releaseNextPane": { en: "start it on the next free job pane" },
 	"runs.rule.releaseNextPane": {
-		en: "queued: a release job takes its box's next free job pane (max_job_panes) before any other job, which the box refuses while it waits; no master dispatches it",
+		en: "a release job takes the next free pane (max_job_panes) before other jobs",
 	},
 	"runs.rule.queuedMaster": {
 		en: "queued: the project master takes it in a pass",

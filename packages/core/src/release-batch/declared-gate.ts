@@ -136,6 +136,7 @@ interface GateDeps {
 export const GATE_POLL_SECONDS = 15;
 
 export const CUT_ANSWER_SECONDS = 25;
+export const CUT_GATE_WAIT = { wait: true, maxWaitSeconds: CUT_ANSWER_SECONDS } as const;
 
 export const gateClock = {
   now: (): Date => new Date(),

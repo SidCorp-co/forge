@@ -147,8 +147,7 @@ describe('an approved release run is not held behind builders (ISS-2244)', () =>
       wait: { box: BOX, inUse: 2, max: 2, position: 1, queued: 1 },
     });
     const says = sayEn(releaseJobAct(view ?? { state: 'none' }));
-    expect(says).toContain(`a job pane on ${BOX}: 2 of 2 held (its max_job_panes)`);
-    expect(says).toContain('release 1 of 1 in line');
+    expect(says).toContain(`1 of 1 on ${BOX}, 2/2 panes held (max_job_panes)`);
     expect(says).not.toContain('waiting for a free slot');
   });
 
@@ -161,7 +160,7 @@ describe('an approved release run is not held behind builders (ISS-2244)', () =>
     );
     const said = JSON.stringify(res.body);
     expect(res.status, said).toBe(200);
-    expect(said).toContain('takes its box');
+    expect(said).toContain('takes the next free pane (max_job_panes)');
     expect(said).not.toContain('dispatch it');
   });
 });
