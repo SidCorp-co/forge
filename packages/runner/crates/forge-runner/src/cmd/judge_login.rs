@@ -202,8 +202,9 @@ pub(crate) async fn login_into(
     let secret = session::parse_secret(secret_of(answer)?, place_of(answer))?;
     let deployment = session::deployment_of(answer);
     let url = session::sign_in_url(secret.route(), deployment.as_ref())?;
-    let signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;
+    let mut signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;
     drop(secret);
+    session::with_csrf(&mut signed_in, session::csrf_of(answer))?;
     let files = session::write_session(dir, profile, actor, &signed_in).map_err(|e| {
         format!(
             "the session could not be written into {} ({e})",
@@ -227,7 +228,8 @@ pub(crate) fn said(
     format!(
         "signed in as actor `{actor}` of profile `{profile}` at {origin}{path}; the password stayed \
          inside this process and no file holds it.\n\
-         - API: `curl -H @{header} {origin}/<path>` — the file is one request header line.\n\
+         - API: `curl -H @{header} {origin}/<path>` — the file is the request's header lines, \
+         the CSRF header included where the profile declares one.\n\
          - Browser: {state} is a Playwright storage state holding {holds}: \
          `browser.newContext({{ storageState: '{state}' }})`, or `--load-storage={state}` on the \
          Playwright CLI.\n\

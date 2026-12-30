@@ -12,6 +12,7 @@ import { forbidden } from '../middleware/route-errors.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOwnCredential } from '../permissions/index.js';
 import type { SecretChoice } from './testing-secret-values.js';
+import { readTestingProfile } from './service.js';
 import { resolveTestingSecrets } from './testing-secrets.js';
 
 export const jobTestingSecretsRoutes = new Hono();
@@ -147,6 +148,8 @@ jobTestingSecretsRoutes.get(
       });
     }
     c.header('Cache-Control', 'no-store');
-    return c.json(outcome.resolved);
+    // the profile's CSRF pair rides the read, so judge-login writes its header (ISS-2293)
+    const profile = await readTestingProfile(outcome.reader.projectId, outcome.resolved.profileId);
+    return c.json({ ...outcome.resolved, csrf: profile?.document.csrf ?? null });
   },
 );

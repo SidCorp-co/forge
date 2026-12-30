@@ -111,6 +111,17 @@ export const testingProfileSchema = z.strictObject({
   limits: unique(
     z.array(z.strictObject({ id: slug(), note: z.string().min(1).max(REASON_LINE_MAX) })).max(30),
   ),
+  /**
+   * The double-submit pair an app's writes need (ISS-2293): the cookie its sign-in sets and the
+   * header a write echoes it in. `forge-runner judge-login` adds that header to the session it
+   * writes, so a judge's protected request passes with no copying and no app-specific code.
+   */
+  csrf: z
+    .strictObject({
+      cookie: z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/, 'a cookie name'),
+      header: z.string().regex(/^[A-Za-z][A-Za-z0-9-]{0,63}$/, 'a header name'),
+    })
+    .optional(),
 });
 
 export type TestingProfile = z.infer<typeof testingProfileSchema>;

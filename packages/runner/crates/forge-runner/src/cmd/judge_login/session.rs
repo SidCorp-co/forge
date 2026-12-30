@@ -150,6 +150,8 @@ pub(crate) struct Session {
     cookies: Vec<Cookie>,
     local_storage: Vec<(String, String)>,
     origin: String,
+    /// The CSRF header a write echoes the profile's cookie in, and that cookie's value (ISS-2293).
+    csrf: Option<(String, String)>,
 }
 
 impl std::fmt::Debug for Session {
@@ -652,7 +654,54 @@ async fn sign_in_at(
         cookies,
         local_storage,
         origin,
+        csrf: None,
     })
+}
+
+/// The CSRF pair a testing profile declares (`csrf: { cookie, header }`, ISS-2293), as core's read
+/// carries it; none where the profile declares none.
+pub(crate) fn csrf_of(answer: &Value) -> Option<(&str, &str)> {
+    let c = answer.get("csrf")?;
+    Some((c.get("cookie")?.as_str()?, c.get("header")?.as_str()?))
+}
+
+/// Echo the declared CSRF cookie in its header on every request the session's files make, or refuse
+/// naming the cookie the sign-in did not set. Nothing of a value is said.
+pub(crate) fn with_csrf(
+    session: &mut Session,
+    declared: Option<(&str, &str)>,
+) -> Result<(), String> {
+    let Some((cookie, header)) = declared else {
+        return Ok(());
+    };
+    let Some(set) = session.cookies.iter().find(|c| c.name == cookie) else {
+        return Err(format!(
+            "the testing profile declares CSRF cookie `{cookie}` echoed in `{header}`, and the \
+             sign-in set no cookie of that name, so no protected write could pass; the profile's \
+             `csrf.cookie` names the cookie the app's sign-in sets"
+        ));
+    };
+    session.csrf = Some((header.to_string(), set.value.clone()));
+    Ok(())
+}
+
+/// The CSRF header line a write sends, where the profile declares one (ISS-2293).
+pub(crate) fn csrf_line(session: &Session) -> Option<String> {
+    session.csrf.as_ref().map(|(h, v)| format!("{h}: {v}"))
+}
+
+/// The header lines `curl -H @<file>` sends: the session's credential, and where the profile
+/// declares CSRF, every cookie and the header echoing the CSRF cookie (ISS-2293).
+pub(crate) fn header_file(session: &Session) -> String {
+    let mut lines = header_line(session);
+    if let Some((header, value)) = &session.csrf {
+        if session.bearer.is_some() {
+            let (_, cookie) = parts_of(session);
+            lines.push_str(&format!("Cookie: {}\n", cookie.unwrap_or_default()));
+        }
+        lines.push_str(&format!("{header}: {value}\n"));
+    }
+    lines
 }
 
 /// The one header line `curl -H @<file>` sends: the bearer, or else the cookies.
@@ -758,7 +807,7 @@ pub(crate) fn write_session(
         header: dir.join(format!("{stem}.header")),
         state: dir.join(format!("{stem}.storage-state.json")),
     };
-    write_private(&files.header, header_line(session).as_bytes())?;
+    write_private(&files.header, header_file(session).as_bytes())?;
     let state = serde_json::to_string_pretty(&storage_state(session))?;
     if let Err(e) = write_private(&files.state, format!("{state}\n").as_bytes()) {
         let _ = std::fs::remove_file(&files.header);

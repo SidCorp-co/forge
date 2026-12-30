@@ -67,6 +67,8 @@ describe('a run a master declared reads the testing secrets of the environment i
         services: {},
         routes: null,
       },
+      // the profile declares no CSRF pair, so judge-login writes no CSRF header (ISS-2293)
+      csrf: null,
     });
     const audit = await rows<{ payload: Record<string, unknown> }>(sql`
       SELECT payload FROM activity_log WHERE issue_id = ${issueId} AND action = 'testing_secrets.resolved'`);
@@ -390,9 +392,17 @@ describe('a run receives only the one secret it names', () => {
           },
           services: { store: { access: 'readonly', credential: STORE_REF } },
           limits: [],
+          csrf: { cookie: 'gw_csrf', header: 'X-CSRF-Token' },
         },
       }),
     );
+  });
+
+  it('carries the CSRF pair the profile declares, for judge-login to echo (ISS-2293 c1)', async () => {
+    const r = await run();
+    const res = await secrets(world.boxToken, r.boxRunId, 'actor=admin');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body).toMatchObject({ csrf: { cookie: 'gw_csrf', header: 'X-CSRF-Token' } });
   });
 
   async function run() {

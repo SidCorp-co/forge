@@ -24,6 +24,7 @@ const TOKEN: &str = "session-jwt-0b7e2c";
 const COOKIE_JWT: &str = "cookie-jwt-51d0aa";
 const REFRESH: &str = "refresh-7f3e19";
 const RUN: &str = "53077902-cb16-408f-904c-e0e4b762a1c9";
+const CSRF: &str = "csrf-2293-a1b2";
 
 /// A directory under `$TMPDIR`, removed when the test ends.
 struct Scratch(PathBuf);
@@ -158,6 +159,27 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
                 &["location: https://elsewhere.example/api/auth/local".to_string()],
                 "{}",
             ),
+        };
+    }
+    if line.starts_with("POST /api/gw/login ") {
+        // a double-submit app (ISS-2293): its sign-in sets a session and a CSRF cookie
+        let cookies = vec![
+            format!("set-cookie: gw_session={COOKIE_JWT}; Path=/; HttpOnly"),
+            format!("set-cookie: gw_csrf={CSRF}; Path=/"),
+        ];
+        return http("200 OK", &cookies, r#"{"user":{}}"#);
+    }
+    if line.starts_with("POST /api/gw/write ") {
+        let cookie = headers.lines().any(|l| {
+            l.starts_with("cookie:")
+                && l.contains(&format!("gw_session={COOKIE_JWT}"))
+                && l.contains(&format!("gw_csrf={CSRF}"))
+        });
+        let echoed = headers.contains(&format!("x-csrf-token: {CSRF}"));
+        return if cookie && echoed {
+            http("200 OK", &[], "{}")
+        } else {
+            http("403 Forbidden", &[], r#"{"code":"CSRF_MISMATCH"}"#)
         };
     }
     if line.starts_with("POST /api/guarded/login ") {
@@ -409,6 +431,51 @@ async fn the_header_file_reaches_the_api_as_curl_sends_it() {
         format!("Cookie: forge_auth={COOKIE_JWT}; forge_refresh={REFRESH}\n")
     );
     assert_eq!(get_me_with(&files.header, &cookies_only).await, "200");
+}
+
+/// The status a POST to `url` got, every line of `header` sent as a header, as `curl -H @file` sends them.
+async fn post_with(header: &Path, url: &str) -> u16 {
+    let mut req = reqwest::Client::new().post(url);
+    for l in std::fs::read_to_string(header).unwrap().lines() {
+        let (name, value) = l.split_once(": ").unwrap();
+        req = req.header(name, value);
+    }
+    req.send().await.unwrap().status().as_u16()
+}
+
+/// ISS-2293 c1: a profile declaring its CSRF cookie and header gets a header file a protected
+/// write passes with; the same write without the echo is refused; a cookie the sign-in never set is
+/// refused by name before anything is written.
+#[tokio::test]
+async fn a_declared_csrf_pair_lets_a_protected_write_pass_with_no_copying() {
+    let (api, _) = stub(Answers::CookiesOnly).await;
+    let root = Scratch::new("csrf");
+    let gw = secret(json!({ "loginRoute": "/api/gw/login", "email": EMAIL, "password": PASSWORD }));
+    let mut answered = answer(&api, &gw);
+    answered["csrf"] = json!({ "cookie": "gw_csrf", "header": "X-CSRF-Token" });
+    let dir = root.0.join("declared");
+    let (files, _) = login_into(&answered, &dir, "dev", "member").await.unwrap();
+    let text = std::fs::read_to_string(&files.header).unwrap();
+    assert!(text.ends_with(&format!("X-CSRF-Token: {CSRF}\n")), "{text}");
+    assert_eq!(
+        post_with(&files.header, &format!("{api}/api/gw/write")).await,
+        200
+    );
+
+    let bare = root.0.join("bare.header");
+    std::fs::write(&bare, text.lines().next().unwrap()).unwrap();
+    assert_eq!(post_with(&bare, &format!("{api}/api/gw/write")).await, 403);
+
+    answered["csrf"] = json!({ "cookie": "xsrf_token", "header": "X-XSRF-Token" });
+    let none = root.0.join("undeclared-cookie");
+    let refused = login_into(&answered, &none, "dev", "member")
+        .await
+        .unwrap_err();
+    assert!(
+        refused.contains("declares CSRF cookie `xsrf_token`"),
+        "{refused}"
+    );
+    assert!(!refused.contains(CSRF) && !none.exists(), "{refused}");
 }
 
 #[tokio::test]

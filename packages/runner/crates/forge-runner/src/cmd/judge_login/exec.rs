@@ -223,6 +223,9 @@ pub(crate) fn session_handoff(
     if let Some(c) = &cookie {
         env.push(("FORGE_SESSION_COOKIE".to_string(), c.clone()));
     }
+    if let Some(line) = session::csrf_line(signed_in) {
+        env.push(("FORGE_SESSION_CSRF_HEADER".to_string(), line));
+    }
     for (name, key) in wanted {
         let given = match key.as_deref() {
             None => token.clone().or_else(|| cookie.clone()),
