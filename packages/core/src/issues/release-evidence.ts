@@ -95,10 +95,6 @@ type RosterKey = 'issueIds' | 'rosterUnclosed' | 'rosterClosed' | 'rosterSuperse
 const listedSql = (key: RosterKey, issueId: SQL) =>
   sql`(r.release_roster -> ${sql.raw(`'${key}'`)}) @> to_jsonb(${issueId}::text)`;
 
-/**
- * The residue issue `issueId` of the shipped run aliased `r` still carries the work `r` deployed:
- * neither reopened nor landed again since `r` was cut (FB-1630). Never NULL.
- */
 export function residueUnchangedSql(issueId: SQL): SQL {
   return sql`EXISTS (SELECT 1 FROM issues ri
      WHERE ri.id = ${issueId}::uuid AND ri.merged_at IS NOT NULL AND ri.merged_at <= r.created_at
@@ -107,7 +103,6 @@ export function residueUnchangedSql(issueId: SQL): SQL {
                           AND o.to_status = 'reopen' AND o.created_at > r.created_at))`;
 }
 
-/** Its holder closed the residue `issueId` of `r` from the gate after `r` was cut, its work unchanged since (FB-1630). */
 function residueClosedByHolderSql(issueId: SQL): SQL {
   return sql`(CASE WHEN ${listedSql('rosterUnclosed', issueId)} THEN ${residueUnchangedSql(issueId)}
       AND coalesce((SELECT c.from_status = 'awaiting_release' AND c.created_at > r.created_at

@@ -192,7 +192,6 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(JSON.stringify(turn.waitingOn)).not.toContain('cut 0.3.0');
   });
 
-  // FB-1630 c2: a draft of residue alone names the release that shipped it, not the head's holder
   it('names the release whose residue is its whole roster, and that release record', () => {
     const turn = draftTurn([], true, { headHeldBy: '0.35.0', residueHeldBy: '0.34.0' });
     const said = JSON.stringify(turn.waitingOn);

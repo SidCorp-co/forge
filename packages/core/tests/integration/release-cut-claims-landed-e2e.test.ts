@@ -253,8 +253,6 @@ describe('an abort over a roster an earlier release already shipped (ISS-888 sha
     expect(await fx.stored(x)).toMatchObject({ status: 'awaiting_release', claim: null });
   });
 
-  // ISS-2093 c7: the next cut lists only what landed since the release before it, never the roster
-  // an abort left owing its shipped-in record
   it('lets the next cut list only the landing made since, leaving the aborted roster out', async () => {
     const { x, aborted } = await abortedOverShipped({});
     expect(aborted.status, JSON.stringify(aborted.body)).toBe(200);

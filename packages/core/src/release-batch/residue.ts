@@ -108,12 +108,6 @@ interface ResidueOf {
   releasedAt: Date;
 }
 
-/**
- * Of `issueIds`, each still the residue of a release that shipped it, with the oldest such release's
- * version: on its `rosterUnclosed`, never closed into it nor moved off it, and neither reopened nor
- * landed again since it was cut (FB-1630). Its record is `release-records` against that version. Read
- * once a request for every project asked, as `pipeline/release-runs.ts:shippedReleasesOf` is.
- */
 export async function residueReleasesOf(
   projectId: string,
   issueIds: readonly string[],

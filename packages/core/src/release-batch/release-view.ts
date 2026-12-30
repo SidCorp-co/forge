@@ -169,7 +169,6 @@ function queuedTurn(f: TurnFacts): Turn | null {
 }
 
 function draftTurn(f: TurnFacts): Turn {
-  // what stands here already shipped in that release: its record there is the act, not this cut
   if (f.residueHeldBy) {
     return doneOn(
       say('releases.rule.residueHeld', {

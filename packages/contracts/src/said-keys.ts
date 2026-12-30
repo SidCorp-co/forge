@@ -2000,7 +2000,7 @@ export const SAID = {
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.residueHeld": {
-		en: "release {v} shipped this work and could not close it: record it there with {route}",
+		en: "release {v} shipped this unclosed work: record it there with {route}",
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.landedPromoted": {

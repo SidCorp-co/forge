@@ -319,8 +319,6 @@ describe('adminhub-api 0.9.0: approved, merged, deployed, 12 of 13 closed, one h
   });
 });
 
-// FB-1630 (sid-sso ISS-36): the release deployed the residue's work, and its holder's own close, once
-// what held it lifted, is what counts it shipped there; no record is written for it.
 const shippedIn = async (id: string) => {
   const { shippedReleasesOf } = await import('../../src/pipeline/release-runs.js');
   return (await shippedReleasesOf(world.projectId, [id])).get(id)?.version ?? null;
