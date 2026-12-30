@@ -109,7 +109,11 @@ import {
 import { knowledgeRoutes, orgKnowledgeRoutes, teachingRoutes } from './knowledge/routes.js';
 import { labelProjectRoutes, labelRoutes } from './labels/routes.js';
 import { lessonRoutes } from './lessons/index.js';
-import { deviceMasterRoutes, masterStandingRoutes } from './masters/routes.js';
+import {
+  adoptedSessionRoutes,
+  deviceMasterRoutes,
+  masterStandingRoutes,
+} from './masters/routes.js';
 import { mcpHandler, mcpMethodNotAllowed, mcpRequestClass } from './mcp/index.js';
 import { meAttentionRoutes, mePulseRoutes } from './me/index.js';
 import { memoryListRoutes, memorySearchRoutes, memoryWriteRoutes } from './memory/routes.js';
@@ -435,6 +439,7 @@ function mountAdminAndDeviceRoutes(app: Hono<{ Variables: RequestIdVars }>): voi
   app.route('/api/devices', devicePoolRoutes);
   app.route('/api/devices', deviceMasterRoutes);
   app.route('/api', deviceOwnerRoutes);
+  app.route('/api', adoptedSessionRoutes);
 }
 /** Pipeline analytics, release batches, schedules, knowledge and the remaining resources. */
 function mountRemainingRoutes(app: Hono<{ Variables: RequestIdVars }>): void {

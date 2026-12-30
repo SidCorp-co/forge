@@ -146,6 +146,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:overReleaseJob`,
   'the mobile app a store track write names, as people say it, never a credential (ISS-2341)': words`
     field:json:app`,
+  'the sessions a box reports it watches and did not start: name, folder, role, tmux socket and target, state and dialog, never a credential (ISS-2384)': words`
+    field:json:sessions`,
   'whether a sign-in page follows a sign-out (`session=ended`), so a demo core shows its form': words`
     query:session`,
   'a header core’s own clients send: what they render, the project an /mcp call names, the run a box read is recorded against, the plugin version a narrowing is weighed against, the job a job pane acts for, the seat in a box’s pane a call was made from': words`

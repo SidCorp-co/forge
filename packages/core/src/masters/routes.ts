@@ -101,4 +101,5 @@ masterStandingRoutes.get(
   },
 );
 
+export { adoptedSessionRoutes } from './adopted-routes.js';
 export { deviceMasterRoutes } from './device-routes.js';

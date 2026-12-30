@@ -834,6 +834,7 @@
       "kind": "domain",
       "context": "execution",
       "owns": [
+        "adoptedSessions",
         "masterPassCosts",
         "masterPasses",
         "masterStandDowns",

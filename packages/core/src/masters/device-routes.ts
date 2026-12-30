@@ -1,4 +1,10 @@
 import {
+  ADOPTED_SESSIONS_SHAPE,
+  type AdoptedSessionsList,
+  type AdoptedSessionsResponse,
+  adoptedSessionsRequestSchema,
+} from '@forge/contracts/adopted-sessions';
+import {
   MASTER_STANDING_SHAPE,
   masterStandingRequestSchema,
 } from '@forge/contracts/master-failure';
@@ -25,8 +31,9 @@ import { Hono } from 'hono';
 import { assertDeviceBoundToProject } from '../devices/index.js';
 import { refused } from '../lib/refusal.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
-import { strictBody } from '../middleware/zod-validator.js';
+import { noQuery, strictBody } from '../middleware/zod-validator.js';
 import { requiresNoPermission } from '../permissions/index.js';
+import { listAdoptedSessions, recordAdoptedSessions } from './adopted-sessions.js';
 import {
   declareMasterSession,
   judgeMaster,
@@ -166,3 +173,25 @@ deviceMasterRoutes.post(
     return c.json({ projectId: body.projectId, op: body.op });
   },
 );
+
+// the sessions the box watches and did not start (ISS-2384): it reports each one's health, and reads
+// back what core holds of its own
+deviceMasterRoutes.post(
+  '/me/adopted-sessions',
+  requireDevice(),
+  BOX_OWN,
+  strictBody(adoptedSessionsRequestSchema, ADOPTED_SESSIONS_SHAPE),
+  async (c) => {
+    const body = c.req.valid('json');
+    const answer = await recordAdoptedSessions({
+      deviceId: c.get('device').id,
+      sessions: body.sessions,
+    });
+    return c.json(answer satisfies AdoptedSessionsResponse);
+  },
+);
+
+deviceMasterRoutes.get('/me/adopted-sessions', requireDevice(), BOX_OWN, noQuery, async (c) => {
+  const sessions = await listAdoptedSessions({ deviceId: c.get('device').id });
+  return c.json({ sessions } satisfies AdoptedSessionsList);
+});

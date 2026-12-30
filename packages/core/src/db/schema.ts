@@ -13,6 +13,7 @@ export {
   actorAgencies,
   actorTypes,
 } from './schema-activity.js';
+export * from './schema-adopted-sessions.js';
 export * from './schema-agent-reports.js';
 export * from './schema-agent-sessions.js';
 export * from './schema-agreements.js';
