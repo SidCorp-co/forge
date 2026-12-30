@@ -370,7 +370,6 @@ const NEEDS_YOU_STATEMENTS = 141;
 // carriers' failing criteria touched 3,931 buffers on this seed, every criterion holding `fail` under
 // its latest pass (rare on forge); priced until a stored latest verdict per criterion answers it.
 const READS = (p: string): Ceiling[] => [
-  // ISS-2304 c3: a requirement's check runs read once (`delivery-check.ts:checkRunsRead`), 138 to 137 and 73 to 72
   { path: `/api/projects/${p}/needs-you`, statements: 137, buffers: 47000 },
   { path: `/api/projects/${p}/standings`, statements: 72, buffers: 21000 },
   {

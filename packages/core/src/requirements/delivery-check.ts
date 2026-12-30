@@ -345,7 +345,6 @@ interface CheckRuns {
   lastTry: DeliveryLastTry | null;
 }
 
-// when each was last checked and its latest try, one statement for both: the standing read them in two steps (ISS-2304 c3)
 function checkRunsOf(ids: readonly string[]): Promise<Map<string, CheckRuns>> {
   return memoizedPerId('deliveryCheckRuns', ids, checkRunsRead);
 }

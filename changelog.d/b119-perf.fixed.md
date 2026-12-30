@@ -1,1 +1,1 @@
-- A master's first owed read after a restart is served from the composition core made at boot, rather than read again; the standings and Needs you pages send one statement fewer.
+**Faster owed reads after a restart.** A master's first owed read after a restart is served from the composition made at boot; standings and Needs you send one statement fewer.

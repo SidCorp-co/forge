@@ -2,12 +2,6 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { decisionWrittenBetween } from '../issues/index.js';
 
-/**
- * The record the owed read writes for itself when a room message passes its status mark
- * (`support/master-voice-status.ts:recordStatusDue`): no owed part reads it, so it outdates no keep.
- * Counted, a composition that wrote one outdated its own keep, and the first read after a restart
- * read the room parts again in the request instead of the boot composition (ISS-2304 c2).
- */
 export const STATUS_DUE_TOOL = 'status_due';
 
 export const OWED_WRITTEN_TABLES = [
@@ -17,7 +11,7 @@ export const OWED_WRITTEN_TABLES = [
   'support_actions',
 ] as const;
 
-// a decision (`issues/decided-since.ts`), an issue's move or mark, a comment or a room action since `since`; a write to OWED_WRITTEN_TABLES starts the recompose (ISS-2304 r13, r14)
+// a decision (`issues/decided-since.ts`), an issue's move or mark, a comment or a room action since `since`, never the status-due record the owed read writes itself (ISS-2304 c2); a write to OWED_WRITTEN_TABLES starts the recompose (r13, r14)
 export async function owedWrittenBetween(
   projectId: string,
   since: Date,
