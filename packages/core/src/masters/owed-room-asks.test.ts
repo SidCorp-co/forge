@@ -190,9 +190,25 @@ describe('the tree and the attachments in the pushed text (ISS-2041, ISS-2081)',
       roomAsksLine(pushed({ tree: { conversation: 'c', message: 'm', placed: true } })),
     ).toContain('m, placed]');
   });
-  it('says plainly that an attachment no door fetches was not shown', () => {
-    const line = roomAsksLine(pushed({ imagesOmitted: 2 }));
-    expect(line).toContain('2 more attachments not shown: no door fetches');
+  it('says plainly that pictures or files past the per-message cap were not recorded', () => {
+    const line = roomAsksLine(pushed({ imagesOmitted: 2, filesOmitted: 1 }));
+    expect(line).toContain('2 more pictures past the 4 a message records were not recorded');
+    expect(line).toContain('1 more file past the 4 a message records was not recorded');
+    expect(line).not.toContain('no door fetches');
+  });
+  it('names each file a member posted with the read that saves it whole (ISS-2288 c123)', () => {
+    const files = [
+      { n: 1, name: 'mockup-37.html', mime: 'text/html', size: 5120 },
+      { n: 2, name: 'clip.mov', mime: 'video/quicktime' },
+    ];
+    const line = roomAsksLine(pushed({ message: 'M1', files }));
+    expect(line).toContain(
+      'mockup-37.html (text/html, 5120 bytes, n=1); clip.mov (video/quicktime, n=2)',
+    );
+    expect(line).toContain(
+      "forge-runner api 'projects/<projectId>/support/master-posts/threads/t1/files?rid=r1&message=M1&n=<n>' > <path>",
+    );
+    expect(line).toContain('past the 60000000 bytes Forge keeps for a room document');
   });
 });
 

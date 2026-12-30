@@ -293,7 +293,7 @@ export async function readImage(
       'SUPPORT_IMAGE_UNKNOWN',
       '/n',
       found.images.length === 0
-        ? `message ${input.message} carries no picture: only png, jpeg, gif and webp pictures are recorded and read, any other attachment is not`
+        ? `message ${input.message} carries no picture (png, jpeg, gif or webp); any other file it carries is listed under \`files\` with the read that opens it, a master's thread read and context read included`
         : `message ${input.message} carries ${found.images.length} picture(s); n is 1..${found.images.length}`,
     );
   }

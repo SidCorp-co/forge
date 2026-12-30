@@ -301,6 +301,8 @@ describe('the master voice carries the room agent teaching: look, show, short, n
   const RULES: Record<string, string> = {
     'read every picture first, a screenshot is evidence':
       "every picture the thread or those records hold, opened one by one before you state anything (a person's screenshot is evidence and comes first, before anything you read in code or records",
+    'every file a member posts is opened whole by its read (ISS-2288 c123)':
+      'every file a member posted, saved whole by the `read` the thread and context reads list beside it',
     'a picture you cannot open is said in one line':
       'one you cannot open, say so in one line and never answer as if you had seen it',
     'look at the product as the user sees it before stating the UI':

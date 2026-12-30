@@ -760,9 +760,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/support/master-carries": {
-    "hash": "41b3ee7def49b298",
-    "on": "2026-12-29",
-    "by": "ISS-2366"
+    "hash": "dacd5abdad699202",
+    "on": "2026-12-30",
+    "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-draft-checks": {
     "hash": "0b7fae2be188db4d",

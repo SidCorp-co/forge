@@ -50,10 +50,11 @@ export async function fetchAttachment(
   auth: RocketChatRestAuth,
   ref: string,
   maxBytes: number,
+  timeoutMs: number = FILE_FETCH_TIMEOUT_MS,
 ): Promise<AttachmentFetch> {
   if (!onServer(auth, ref)) return { ok: false, why: 'off_server' };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FILE_FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     let url = ref;
     let res: Response | null = null;

@@ -113,7 +113,10 @@ export function noFileAt(count: number, message: string): Outcome<never> {
   );
 }
 
-const FAILURE: Record<AttachmentFetchFailure, { code: SupportRefusalCode; why: string }> = {
+export const FILE_FAILURE: Record<
+  AttachmentFetchFailure,
+  { code: SupportRefusalCode; why: string }
+> = {
   off_server: {
     code: 'SUPPORT_FILE_OFF_SERVER',
     why: "it is named on another host than the room's chat server, which is never sent the bot's credential",
@@ -132,6 +135,7 @@ export async function messageFiles(
   room: RoomRow,
   message: string,
 ): Promise<{
+  thread: string;
   files: RecordedFile[];
   images: RecordedImage[];
   from: RoomRow;
@@ -140,7 +144,7 @@ export async function messageFiles(
   const where = await citableRoomOf(room, message);
   if (!where.ok) return null;
   const [row] = await db
-    .select({ input: supportActions.input })
+    .select({ thread: supportActions.thread, input: supportActions.input })
     .from(supportActions)
     .where(
       and(
@@ -155,7 +159,13 @@ export async function messageFiles(
   const channel = (row.input as { technicalChannel?: unknown } | null)?.technicalChannel;
   const technical = typeof channel === 'string' ? await technicalThreadOf(room) : null;
   const from = technical && technical.shared.rid === channel ? technical.shared : where.at;
-  return { files: filesOfInput(row.input), images: imagesOfInput(row.input), from, at: where.at };
+  return {
+    thread: row.thread,
+    files: filesOfInput(row.input),
+    images: imagesOfInput(row.input),
+    from,
+    at: where.at,
+  };
 }
 
 /** The item `attachTo` names in a project the room reaches: an issue by its key or a feedback by FB-n. */
@@ -209,7 +219,7 @@ export async function attachFile(
   const { auth } = await roomAuth(found.from);
   const got = await fetchAttachment(auth, file.ref, cap);
   if (!got.ok) {
-    const f = FAILURE[got.why];
+    const f = FILE_FAILURE[got.why];
     return no(
       f.code,
       '/n',

@@ -97,6 +97,7 @@ export const SUPPORT_REST_CARDS = {
     practice: [
       'Read the files first through the context door (`GET …/support/context`): it shows what is already on the item, so you carry only what is missing; carrying twice adds nothing.',
       'The files are the record’s from then on: the builder of the issue reads them there, never from your session.',
+      'A file you must read before you answer, with no item for it yet, is saved whole by the `read` the thread and context reads list beside it (`forge-runner api … > <path>`); one past the room document cap or gone from the chat server is refused by name.',
     ],
     example: { rid: 'GENERAL', message: 'q7XkP2mN9aB4cD8e', attachTo: 'FB-62' },
     // roto, 2026-12-18, SidCRM: FB-62 and ISS-125 carried none of the three files its member sent

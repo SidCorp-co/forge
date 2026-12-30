@@ -90,6 +90,8 @@ export interface PushedRoomContext {
     message?: string;
     images?: { name: string; mime: string; ref: string }[];
     imagesOmitted?: number;
+    files?: { n: number; name: string; mime: string; size?: number }[];
+    filesOmitted?: number;
     tree?: { conversation: string; message: string; placed: boolean };
     claimedBy?: string;
   }[];

@@ -1,3 +1,4 @@
+import { ROOM_DOCUMENT_CAPS, ROOM_IMAGE_CAPS } from '@forge/contracts/support';
 import { agrees } from '../lib/plural.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
 import { treeLines } from './owed-room-tree.js';
@@ -89,12 +90,21 @@ export function groupsOf(rest: readonly RoomAskOwed[]): string {
 }
 
 function attachmentsOf(rid: string, thread: string, p: PushedRoomContext['posts'][number]): string {
-  const omitted = p.imagesOmitted
-    ? ` [${p.imagesOmitted} more attachment${agrees(p.imagesOmitted, '', 's')} not shown: no door fetches a file that is not a picture within the recording cap, so say so to the person rather than answer as if you had seen ${agrees(p.imagesOmitted, 'it', 'them')}]`
+  const left = (n: number | undefined, what: string) =>
+    n
+      ? ` [${n} more ${what}${agrees(n, '', 's')} past the ${ROOM_IMAGE_CAPS.perMessage} a message records ${agrees(n, 'was', 'were')} not recorded, so say so to the person rather than answer as if you had seen ${agrees(n, 'it', 'them')}]`
+      : '';
+  const omitted = left(p.imagesOmitted, 'picture') + left(p.filesOmitted, 'file');
+  if (!p.message) return omitted;
+  const door = (kind: string) =>
+    `projects/<projectId>/support/master-posts/threads/${thread}/${kind}?rid=${rid}&message=${p.message}&n=<n>`;
+  const pictures = p.images?.length
+    ? ` [pictures: ${p.images.map((i, k) => `${i.name} (${i.mime}, ref ${i.ref}, n=${k + 1})`).join('; ')}; fetch one with \`forge-runner api '${door('images')}'\`, which answers its bytes as base64 and refuses one past the size cap or the picture types by name]`
     : '';
-  if (!p.images?.length || !p.message) return omitted;
-  const each = p.images.map((i, k) => `${i.name} (${i.mime}, ref ${i.ref}, n=${k + 1})`).join('; ');
-  return ` [attachments: ${each}; fetch one with \`GET /api/projects/<projectId>/support/master-posts/threads/${thread}/images?rid=${rid}&message=${p.message}&n=<n>\`, which answers its bytes as base64 and refuses one past the size cap or the picture types by name]${omitted}`;
+  const files = p.files?.length
+    ? ` [files: ${p.files.map((f) => `${f.name} (${f.mime}${f.size ? `, ${f.size} bytes` : ''}, n=${f.n})`).join('; ')}; save one whole with \`forge-runner api '${door('files')}' > <path>\`, which refuses one past the ${ROOM_DOCUMENT_CAPS.bytes} bytes Forge keeps for a room document or gone from the chat server by name]`
+    : '';
+  return `${pictures}${files}${omitted}`;
 }
 
 function treeOf(p: PushedRoomContext['posts'][number]): string {

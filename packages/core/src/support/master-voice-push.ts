@@ -34,6 +34,8 @@ export interface PushedContext {
     message?: string;
     images?: { name: string; mime: string; ref: string }[];
     imagesOmitted?: number;
+    files?: { n: number; name: string; mime: string; size?: number }[];
+    filesOmitted?: number;
   }[];
   linked: {
     key: string;
@@ -149,8 +151,20 @@ export async function pushedContextsOf(
             text: clip(p.text, TURN_CLIP),
             ...(p.tree ? { tree: p.tree } : {}),
             ...(p.claimedBy ? { claimedBy: p.claimedBy } : {}),
-            ...(p.images?.length && p.message ? { message: p.message, images: p.images } : {}),
+            ...(p.message && (p.images?.length || p.files?.length) ? { message: p.message } : {}),
+            ...(p.images?.length && p.message ? { images: p.images } : {}),
             ...(p.imagesOmitted ? { imagesOmitted: p.imagesOmitted } : {}),
+            ...(p.files?.length
+              ? {
+                  files: p.files.map(({ n, name, mime, size }) => ({
+                    n,
+                    name,
+                    mime,
+                    ...(size ? { size } : {}),
+                  })),
+                }
+              : {}),
+            ...(p.filesOmitted ? { filesOmitted: p.filesOmitted } : {}),
           })),
           linked: linked.map((l) => ({
             key: l.key,

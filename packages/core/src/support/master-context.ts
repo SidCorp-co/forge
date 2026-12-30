@@ -27,6 +27,7 @@ import { actorFor, projectResource, requireCan, requiresOnParam } from '../permi
 import { mountCarryRoute } from './carry-route.js';
 import { sessionChannelView } from './channel-read.js';
 import { checkNoticeRead } from './check-notice-read.js';
+import { type PostedFile, postedInThread } from './file-read.js';
 import { readersOf } from './grants.js';
 import { linkedTo } from './master-context-linked.js';
 import {
@@ -43,11 +44,8 @@ import { mountMasterFixRoutes } from './master-fix-route.js';
 import { mountMasterLedgerRoutes } from './master-ledger-routes.js';
 import { roomOfThread, roomRecording, roomRefusal } from './master-post.js';
 import { mountMasterRecordRoutes } from './master-record-route.js';
-import {
-  mountMasterThreadImageRoute,
-  mountMasterThreadRoute,
-  threadPosts,
-} from './master-thread-read.js';
+import { mountMasterThreadFileRoute, mountMasterThreadImageRoute } from './master-thread-files.js';
+import { mountMasterThreadRoute, threadPosts } from './master-thread-read.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import type { Outcome } from './outcome.js';
 import { isShared, masterReach, type Postable } from './post-reach.js';
@@ -138,6 +136,7 @@ export interface MasterContext {
   quoted: QuotedMessage[];
   /** The feedback and issues this thread became, each with the files already attached. */
   linked: LinkedItem[];
+  posted: PostedFile[];
   /** Every other group the project sits in. */
   groups: ContextGroup[];
   /** What was recorded for each group the project reaches, read back across them (BC-10). */
@@ -346,6 +345,7 @@ export async function readContextAsMaster(
     root: null,
     quoted: [],
     linked: [],
+    posted: [],
     groups: [],
     records: [],
     kept: await keptOf(actor.projectId),
@@ -356,6 +356,7 @@ export async function readContextAsMaster(
     const here = holders.some((r) => r.id === at.room.id) ? holders : [at.room, ...holders];
     base.quoted = await quotedIn(reachable, at.room, input.thread);
     base.linked = await linkedTo(actor.projectId, here, input.thread);
+    base.posted = await postedInThread(here, at.room.rid, input.thread);
   }
   const others = [
     ...own.map((o) => ({ at: o, followed: false })),
@@ -385,6 +386,7 @@ const CHAT_ID = z
 export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): void {
   mountMasterThreadRoute(routes);
   mountMasterThreadImageRoute(routes);
+  mountMasterThreadFileRoute(routes);
   mountCarryRoute(routes);
   mountMasterRecordRoutes(routes);
   mountMasterFixRoutes(routes);

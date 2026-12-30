@@ -17,8 +17,9 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { checkNoticeRead } from './check-notice-read.js';
+import { fileReadOf } from './file-read.js';
 import { filesOfInput } from './files.js';
-import { type ImageRead, imagesOfInput, type RecordedImage, readImage } from './images.js';
+import { imagesOfInput, type RecordedImage } from './images.js';
 import { roomOfThread, roomRecording, roomRefusal, TOOL } from './master-post.js';
 import { scrubUnlessVoiced } from './master-voice.js';
 import { type Answerer, answererIn } from './one-answerer.js';
@@ -56,7 +57,8 @@ export interface ThreadPost {
   message?: string;
   images?: RecordedImage[];
   imagesOmitted?: number;
-  files?: { name: string; mime: string; size?: number }[];
+  files?: { n: number; name: string; mime: string; size?: number; read: string }[];
+  filesOmitted?: number;
   attached?: string[];
 }
 
@@ -122,7 +124,7 @@ type RawPost = Omit<ThreadPost, 'project' | 'tree'> & {
   treeAt?: { conversation: string; external: string };
 };
 
-function postOf(row: Row): RawPost | null {
+function postOf(row: Row, rid: string, thread: string): RawPost | null {
   const at = row.at.toISOString();
   if (row.kind === 'message_in' && row.actorKind === 'member') {
     const text = textOf(row.input);
@@ -130,6 +132,7 @@ function postOf(row: Row): RawPost | null {
     const files = filesOfInput(row.input);
     const claim = claimOf(row);
     const omitted = (row.input as { imagesOmitted?: unknown } | null)?.imagesOmitted;
+    const filesOmitted = (row.input as { filesOmitted?: unknown } | null)?.filesOmitted;
     return text === null
       ? null
       : {
@@ -143,15 +146,18 @@ function postOf(row: Row): RawPost | null {
           ...(claim ? { claim } : {}),
           ...(row.externalId ? { message: row.externalId } : {}),
           ...(images.length && row.externalId ? { images } : {}),
-          ...(files.length
+          ...(files.length && row.externalId
             ? {
-                files: files.map(({ name, mime, size }) => ({
+                files: files.map(({ name, mime, size }, i) => ({
+                  n: i + 1,
                   name,
                   mime,
                   ...(size ? { size } : {}),
+                  read: fileReadOf(rid, thread, row.externalId as string, i + 1),
                 })),
               }
             : {}),
+          ...(typeof filesOmitted === 'number' && filesOmitted > 0 ? { filesOmitted } : {}),
           ...(typeof omitted === 'number' && omitted > 0 ? { imagesOmitted: omitted } : {}),
         };
   }
@@ -256,11 +262,15 @@ export async function threadPostsEach(
     const byMessage = new Map<string, number>();
     const posts: RawPost[] = [];
     for (const r of records.reverse()) {
-      const post = postOf({
-        ...r,
-        roomProject: projectOf.get(r.roomId) ?? room.projectId,
-        ...(placed.get(r.id) ? { placedOn: placed.get(r.id) } : {}),
-      });
+      const post = postOf(
+        {
+          ...r,
+          roomProject: projectOf.get(r.roomId) ?? room.projectId,
+          ...(placed.get(r.id) ? { placedOn: placed.get(r.id) } : {}),
+        },
+        room.rid,
+        thread,
+      );
       if (!post) continue;
       const held = r.externalId ? byMessage.get(r.externalId) : undefined;
       if (held !== undefined) {
@@ -371,45 +381,13 @@ export async function readThreadAsMaster(
   };
 }
 
-// ISS-2081: one picture of a thread's message for the master, under the room's caps; refused by name past them
-export async function readThreadImageAsMaster(
-  actor: { userId: string; projectId: string },
-  input: { thread: string; message: string; n?: number | undefined; rid?: string | undefined },
-): Promise<Outcome<ImageRead>> {
-  await requireCan(actorFor(actor.userId), 'project.write', projectResource(actor.projectId));
-  const { rooms, followed } = await masterReach(actor.projectId, input.rid);
-  const nothing = 'Nothing was read.';
-  if (input.rid && !rooms.some((r) => r.room.rid === input.rid)) {
-    return roomRefusal(actor.projectId, input.rid, rooms, nothing);
-  }
-  const picture = { message: input.message, n: input.n, thread: input.thread };
-  if (isCheckThread(input.thread)) {
-    const notice = await checkNoticeRead(actor.projectId, rooms, input.rid, input.thread);
-    if (notice && !notice.ok) return notice;
-    if (notice) return readImage(notice.value.at.room, picture);
-  }
-  let at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
-  if (!at) {
-    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing);
-    if (reach && !reach.ok) return reach;
-    const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
-    if (reach?.ok) at = reach.value;
-    else {
-      const found = await roomOfThread(open, input.rid, input.thread, nothing);
-      if (!found.ok) return found;
-      at = found.value.at;
-    }
-  }
-  return readImage(at.room, picture);
-}
-
-const CHAT_ID = z
+export const CHAT_ID = z
   .string()
   .min(1)
   .max(100)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-const threadParam = zValidator(
+export const threadParam = zValidator(
   'param',
   z.object({ id: z.uuid(), thread: masterLedgerThreadSchema }),
   invalid(
@@ -435,37 +413,6 @@ export function mountMasterThreadRoute(routes: Hono<{ Variables: AuthVars }>): v
       const out = await readThreadAsMaster(
         { userId: c.get('userId'), projectId: id },
         { thread, rid: c.req.valid('query').rid },
-      );
-      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
-      return c.json(out.value);
-    },
-  );
-}
-
-const imageQuery = zValidator(
-  'query',
-  z.strictObject({
-    rid: CHAT_ID.optional(),
-    message: CHAT_ID,
-    n: z.coerce.number().int().min(1).max(20).optional(),
-  }),
-  invalid(
-    'invalid query: { message: the chat message id that carries the picture, n?: which of its pictures (1..), rid?: the room the thread is in }',
-  ),
-);
-
-export function mountMasterThreadImageRoute(routes: Hono<{ Variables: AuthVars }>): void {
-  routes.get(
-    '/:id/support/master-posts/threads/:thread/images',
-    threadParam,
-    requiresOnParam('project.write', 'id'),
-    imageQuery,
-    async (c) => {
-      const { id, thread } = c.req.valid('param');
-      const q = c.req.valid('query');
-      const out = await readThreadImageAsMaster(
-        { userId: c.get('userId'), projectId: id },
-        { thread, message: q.message, n: q.n, rid: q.rid },
       );
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json(out.value);

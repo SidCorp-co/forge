@@ -5783,6 +5783,13 @@
       "when": 1863734400000,
       "tag": "0931_the_run_prompts_and_the_checkout_orientation_are_taught_from_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 919,
+      "version": "7",
+      "when": 1863820800000,
+      "tag": "0932_the_master_rooms_guide_teaches_opening_any_file_a_member_posts",
+      "breakpoints": true
     }
   ]
 }
