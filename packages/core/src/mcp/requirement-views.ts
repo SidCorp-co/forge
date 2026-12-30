@@ -208,7 +208,6 @@ export async function withRevisionBodies(
   }
 }
 
-/** The act, the requirement's head and what the act changed (ISS-87 c4), or the refusal that wrote nothing. */
 export function written(
   act: RequirementWriteAct,
   outcome: RequirementOutcome,
@@ -219,7 +218,6 @@ export function written(
   return requirementWriteAnswerOf(r, act, change(r), outcome.created === true);
 }
 
-/** The revision a draft or revise wrote: the one it named, else the newest. */
 export const latest = (r: RequirementDetail): RequirementWriteChange => ({
   revision: r.latestRevision?.revision ?? 0,
 });

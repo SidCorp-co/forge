@@ -1,10 +1,9 @@
 /**
  * Only a comment marked as a question is owed a reply: a note, a reply and an explicit note owe
  * nothing by any door, a PAT's comment with no intent is stored as a note and says so, an intent
- * outside the closed set is refused by name, and the project master owes a reply to exactly the
- * questions (`devices/comment-inbox.ts:readOwedComments`), and only those wake it
- * (`ws/master-wake.ts`, by `comment.created`'s `owesReply`). A question waiting on a person is read in
- * Approvals and on its item; there is no Questions page (REQ-33 BC-8).
+ * outside the closed set is refused by name, and the master owes a reply to, and is woken by, exactly
+ * the questions (`devices/comment-inbox.ts:readOwedComments`). A question waiting on a person is read
+ * in Approvals and on its item; there is no Questions page (REQ-33 BC-8).
  *
  * @direct-test-of packages/core/src/comments/issue-comment.ts
  */

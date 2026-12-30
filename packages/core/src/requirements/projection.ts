@@ -28,12 +28,7 @@ export type LinkAct =
   | 'link_contract'
   | 'unlink_contract';
 
-/**
- * What a link or unlink write answers by default: the act, the requirement's head and the three
- * link lists it changes, one line per link. Its revisions, criteria, baselines, history and
- * feedback are read by id with `view=full` (ISS-87), so a confirmation is a few hundred characters
- * and not the 36k a whole requirement reads as.
- */
+// a write answers its act, the head and what it changed, never the whole requirement (ISS-87)
 export function requirementLinkAnswerOf(r: RequirementDetail, act: LinkAct) {
   return {
     act,
@@ -49,7 +44,6 @@ export function requirementLinkAnswerOf(r: RequirementDetail, act: LinkAct) {
   };
 }
 
-/** A write by the agents' requirement tool (`mcp/requirements-tool.ts`). */
 export type RequirementWriteAct =
   | 'create'
   | 'revise'
@@ -59,7 +53,6 @@ export type RequirementWriteAct =
   | 'unlink_design'
   | 'trace_criterion';
 
-/** What one write changed, as the answer names it beside the act and the requirement's head. */
 export type RequirementWriteChange =
   | { revision: number }
   | { workflow: string }
@@ -89,11 +82,6 @@ function revisionChanged(r: RequirementDetail, n: number) {
   };
 }
 
-/**
- * What a requirement write answers (ISS-87 c4): the act, the requirement's head, and what the act
- * changed — the revision it wrote or moved, against its base; the design it linked or unlinked; the
- * criterion it traced. The whole requirement is read with `get`.
- */
 export function requirementWriteAnswerOf(
   r: RequirementDetail,
   act: RequirementWriteAct,

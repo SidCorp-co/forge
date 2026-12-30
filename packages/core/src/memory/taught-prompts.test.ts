@@ -3,8 +3,7 @@
 // @direct-test-of packages/core/src/memory/reconcile.ts
 // @direct-test-of packages/core/src/support/case-reuse.ts
 // @direct-test-of packages/core/drizzle/migrations/0946_the_memory_prompts_and_the_case_brief_are_taught_from_knowledge.sql
-// REQ-140 BC-1 (ISS-2286 c19): what the memory models are asked, and the weekly case brief, are
-// taught texts a knowledge write changes, read by slug with every placeholder their caller fills.
+// REQ-140 BC-1 (ISS-2286 c19): the memory prompts and the case brief are taught texts.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { taughtBody } from '../knowledge/index.js';
 import { forgetTeaching, provideTeachingReader } from '../knowledge/teaching.js';

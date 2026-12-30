@@ -59,8 +59,6 @@ export type CommentNode<R extends CommentRow = CommentRow> = R & {
   author?: ResolvedActor | null;
 };
 
-/** What a comment's record was stored as: the typed event its fence was mirrored into, or the
- *  criterion verdicts a verdict fence was recorded as. */
 export type StoredRecord = Pick<RecordEvent, 'id' | 'contract' | 'fields'> & {
   readonly kind: RecordEvent['kind'] | CommentVerdictRecord['kind'];
 };

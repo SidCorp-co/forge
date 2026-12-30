@@ -1,13 +1,10 @@
-// The verdicts a comment's `forge-record: verdict` fence was recorded as (`event-verdicts.ts`), read
-// back from `criterion_verdicts` as a record, so the comment tree shows what was recorded and never
-// what the comment's text says now (ISS-56 c11).
+// A verdict fence read back as recorded, never as its comment's text says now (ISS-56 c11).
 
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { db, type Tx } from '../../db/client.js';
 import { criterionVerdicts, issueCriteria } from '../../db/schema-issue-criteria.js';
 import type { RecordEventField } from '../record-events/store.js';
 
-/** A comment's recorded verdicts as one `verdict` record: a block per criterion, by its number. */
 export interface CommentVerdictRecord {
   readonly id: string;
   readonly kind: 'verdict';
