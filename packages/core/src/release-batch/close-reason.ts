@@ -7,7 +7,7 @@ export function recordedCloseReason(version: string): string {
   return `Released as ${version}, recorded by the agent that performed it; its account is on the issue's notice.`;
 }
 
-/** The close of an issue into a release that shipped without it: its residue, or a shipped-in record. */
+/** The close of an issue into a release that shipped without closing it (`shipped-in.ts:shipInto`). */
 export function shippedIntoCloseReason(version: string): string {
-  return `Released as ${version}, closed into it by its agent's record; the record is on the issue's notice.`;
+  return `Released as ${version}, closed into it after it shipped; why is on the issue's notice.`;
 }

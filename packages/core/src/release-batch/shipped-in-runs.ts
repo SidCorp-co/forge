@@ -11,6 +11,7 @@ import { markedCommitsOf, type TransitionActor } from '../issues/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal, refusalCodeOf } from '../lib/refusal.js';
 import { writeRunMetadata } from '../pipeline/index.js';
+import { shippedIntoCloseReason } from './close-reason.js';
 import { writeReleaseHolds } from './hold.js';
 import { waitingIssueIds } from './queries.js';
 import { FENCE_LOST, reasonOf } from './refuse.js';
@@ -87,6 +88,7 @@ export async function claimMarkedLate(
         release,
         actor,
         authorId: authorOf(actor),
+        reason: shippedIntoCloseReason(release.version),
         notice:
           `Shipped in ${release.version}, recorded by that release's finish: this issue landed at ` +
           `${row.landedAt.toISOString()}, before ${release.version} was cut at ` +

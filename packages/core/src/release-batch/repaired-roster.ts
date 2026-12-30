@@ -12,6 +12,7 @@ import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { accountActor } from '../issues/index.js';
 import { isRefusal, refusalCodeOf } from '../lib/refusal.js';
+import { shippedIntoCloseReason } from './close-reason.js';
 import { RELEASE_SHIPPED_IN_OWED, type ReleaseHold, writeReleaseHolds } from './hold.js';
 import { FENCE_LOST, reasonOf } from './refuse.js';
 import {
@@ -98,6 +99,7 @@ export async function settleRepairedRoster(args: {
         release,
         actor,
         authorId: args.userId,
+        reason: shippedIntoCloseReason(release.version),
         notice:
           `Shipped in ${release.version}: that release ended failed and was repaired to shipped ` +
           `(${args.evidence}), and its roster carried this issue, so it is closed into ${release.version}.`,
