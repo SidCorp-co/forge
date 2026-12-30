@@ -15,6 +15,7 @@ import { provideDoorCatalog } from '../lib/door-catalog.js';
 import { DIRECT_NUDGE, NUDGE } from '../masters/pass-order.js';
 import { servedDoorCatalog } from '../mcp/door-catalog.js';
 import { errorHandler } from '../middleware/error.js';
+import type { RequestIdVars } from '../middleware/request-id.js';
 import { strictBody } from '../middleware/zod-validator.js';
 
 provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new Map() });
@@ -67,7 +68,7 @@ describe('an access you lack is tried through its seat, and the raise names the 
 
 describe("the orchestrator is reached through the owner's Needs you, as taught and as refused (ISS-2282 c40)", () => {
   const openCase = async (waitOn: { role: string }) => {
-    const app = new Hono();
+    const app = new Hono<{ Variables: RequestIdVars }>();
     app.post('/cases', strictBody(openCaseRequestSchema, OPEN_CASE_SHAPE), (c) => c.json({}));
     app.onError(errorHandler);
     const res = await app.request('/cases', {
