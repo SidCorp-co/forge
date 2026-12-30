@@ -11,7 +11,10 @@ it('the door catalog builds from the real registry and the REST cards, as boot d
   expect(() => servedDoorCatalog()).not.toThrow();
 });
 
-it('no REST card names a read route: a card sits on an MCP action or a REST write', () => {
+// ISS-2288 c140: a read with a card is a door, so the card page serves it rather than refusing at boot
+it('a REST card for a read route is a door of the catalog boot builds', () => {
   const reads = REST_CARDS.map((c) => c.id).filter((id) => id.startsWith('GET '));
-  expect(reads, `a card for a GET is refused at boot: ${reads.join(', ')}`).toEqual([]);
+  expect(reads).toContain('GET /api/projects/:id/support/master-posts/threads/:thread/images');
+  const doors = new Set(servedDoorCatalog().doors.map((d) => d.id));
+  expect(reads.filter((id) => !doors.has(id))).toEqual([]);
 });

@@ -280,6 +280,15 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/approverIds with those members/i],
   },
   {
+    name: 'a master looked for a member’s picture at the session’s door (FB-1774)',
+    card: 'GET /api/projects/:id/support/master-posts/threads/:thread/images',
+    source: 'FB-1774: support.image refused the master and named no read of its own',
+    situation: 'A member posts a screenshot in a room the master voices',
+    bad: 'it called support.image, was refused, and asked the member to describe the screenshot',
+    good: 'call the `read` the thread read lists beside the picture and answer from what it shows',
+    teaches: [/serves the room’s own session/i],
+  },
+  {
     name: 'a master told a member they need not resend files it had not carried (SidCRM, FB-62)',
     card: 'POST /api/projects/:id/support/master-carries',
     source:

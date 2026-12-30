@@ -5,6 +5,9 @@ import {
   type SupportForgeActRequest,
   type SupportMasterRulingRequest,
 } from '@forge/contracts/support-channel';
+import { and, eq, inArray } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
 import { RefusalError } from '../lib/refusal.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { roomRefusal } from './master-post.js';
@@ -57,6 +60,41 @@ export function rulingRefusalForMaster(
   });
   const call = `POST /api/projects/${projectId}/support/master-rulings { "rid": "<the room you voice>", ${fields.slice(1)}`;
   const lead = `In a room your binding converted, record ${input.act} at your own door, citing the same message: ${call}.`;
+  return new RefusalError(
+    err.refusals.map((r) =>
+      r.code === 'SUPPORT_NOT_THE_ROOM_SESSION' ? { ...r, detail: `${lead} ${r.detail}` } : r,
+    ),
+    err.fallbackCode,
+  );
+}
+
+/** The master's own picture read, led with where a master calls the session's picture door (ISS-2288 c140). */
+export async function imageRefusalForMaster(
+  err: unknown,
+  projectId: string,
+  act: { action: string; message?: string | undefined; n?: number | undefined },
+): Promise<unknown> {
+  if (!(err instanceof RefusalError) || act.action !== 'image') return err;
+  const { rooms } = await masterReach(projectId, undefined);
+  const [at] = act.message
+    ? await db
+        .select({ thread: supportActions.thread, rid: supportRooms.rid })
+        .from(supportActions)
+        .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+        .where(
+          and(
+            inArray(
+              supportActions.roomId,
+              rooms.map((r) => r.room.id),
+            ),
+            eq(supportActions.kind, 'message_in'),
+            eq(supportActions.externalId, act.message),
+          ),
+        )
+        .limit(1)
+    : [];
+  const call = `GET /api/projects/${projectId}/support/master-posts/threads/${at?.thread ?? '<thread>'}/images?rid=${at?.rid ?? '<room>'}&message=${act.message ?? '<message id>'}&n=${act.n ?? 1}`;
+  const lead = `A master opens a member's picture with ${call}; this door serves the room's own session.`;
   return new RefusalError(
     err.refusals.map((r) =>
       r.code === 'SUPPORT_NOT_THE_ROOM_SESSION' ? { ...r, detail: `${lead} ${r.detail}` } : r,

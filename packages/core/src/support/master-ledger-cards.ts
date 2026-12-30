@@ -3,6 +3,27 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const MASTER_LEDGER_REST_CARDS = {
+  'GET /api/projects/:id/support/master-posts/threads/:thread/images': {
+    purpose:
+      'Opens a picture a member posted in a thread of a room your project’s master reaches, fetched by Forge from the chat server.',
+    situations: [
+      {
+        when: 'a post the thread read lists carries `images`',
+        do: 'call the `read` it names beside each picture: `?rid=<room>&message=<message id>&n=<n>`, n counting that message’s pictures from 1',
+        watch:
+          'a message holding other files and no picture is refused naming each file, the read that opens it and the carry call that stores it on an item',
+      },
+    ],
+    practice: [
+      'support.image serves the room’s own session; this is the master’s read of the same picture.',
+    ],
+    example: {},
+    // FB-1774: a master that tried support.image and the card page first found no way to this read
+    redFlag: 'Asking a member to describe a screenshot this read opens.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: ['a master looked for a member’s picture at the session’s door (FB-1774)'],
+  },
   'POST /api/projects/:id/support/master-promises/:promise': {
     purpose:
       'Hands a promise on, makes it wait on what Forge reads, puts it later, or releases it, posting nothing in the room.',
@@ -83,7 +104,7 @@ export const MASTER_LEDGER_REST_CARDS = {
       },
     ],
     practice: [
-      'Read the thread first (`GET …/master-posts/threads/:thread`): settle only what a message in it answered, and name that message.',
+      'Read the thread first (`GET …/master-posts/threads/:thread`): settle only what a message in it answered, and name that post’s `message` as `answer`; one shown `message: null` holds no id to name.',
       'The settle shows on the thread’s record (`GET …/master-settles?rid=&thread=`) with who settled it and why; a person who disagrees reopens it and the message is owed to you again.',
     ],
     example: {

@@ -60,7 +60,7 @@ import { noteReleaseRead } from './live-claims.js';
 import { liveWorkAct, type SystemActInput } from './live-work-act.js';
 import { type LookActInput, lookAct } from './look-act.js';
 import { masterCheckRoom } from './master-check.js';
-import { rulingRefusalForMaster } from './master-ruling.js';
+import { imageRefusalForMaster, rulingRefusalForMaster } from './master-ruling.js';
 import { recordNotGranted } from './not-granted.js';
 import { type OperationsActInput, type OpsOutcome, operationsAct } from './ops-acts.js';
 import { runRead } from './ops-read.js';
@@ -297,6 +297,7 @@ async function roomOfCaller(
     return { room: await sessionCaller(caller, hintOf(input, rid)) };
   } catch (err) {
     if (!isRefusal(err, 'SUPPORT_NOT_THE_ROOM_SESSION')) throw err;
+    if (input.action === 'image') throw await imageRefusalForMaster(err, caller.projectId, input);
     if (input.action !== 'check_result') throw rulingRefusalForMaster(err, caller.projectId, input);
     const held = await masterCheckRoom(caller, input.check);
     if (held) return { room: held, master: caller };

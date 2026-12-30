@@ -22,6 +22,10 @@ export const fileReadOf = (rid: string, thread: string, message: string, n: numb
 export const pictureReadOf = (rid: string, thread: string, message: string, n: number | string) =>
   `forge-runner api '${threadDoor(rid, thread, 'images', message)}&n=${n}'`;
 
+/** The call that stores every file of a member's message on the feedback or issue filed from it (ISS-1885). */
+export const carryOf = (rid: string, message: string) =>
+  `forge-runner api projects/<projectId>/support/master-carries -X POST -d '{"rid":"${rid}","message":"${message}","attachTo":"<FB-n or ISS-n>"}'`;
+
 export interface PostedFileRead {
   message: string;
   n: number;

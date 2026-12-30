@@ -8,11 +8,12 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { actorFor, projectResource, requireCan, requiresOnParam } from '../permissions/index.js';
 import { checkNoticeRead } from './check-notice-read.js';
-import { readPostedFile } from './file-read.js';
+import { carryOf, fileReadOf, readPostedFile } from './file-read.js';
+import { messageFiles } from './files.js';
 import { type ImageRead, readImage } from './images.js';
 import { roomOfThread, roomRecording, roomRefusal } from './master-post.js';
 import { CHAT_ID, threadParam } from './master-thread-read.js';
-import type { Outcome } from './outcome.js';
+import { no, type Outcome } from './outcome.js';
 import { isShared, masterReach } from './post-reach.js';
 import { isCheckThread } from './rules.js';
 import { sharedReach } from './shared-thread.js';
@@ -35,7 +36,14 @@ async function threadRoomAsMaster(
   }
   let at = await roomRecording(actor.projectId, rooms, input.rid, input.thread);
   if (!at) {
-    const reach = await sharedReach(actor.projectId, followed, input.rid, input.thread, nothing, true);
+    const reach = await sharedReach(
+      actor.projectId,
+      followed,
+      input.rid,
+      input.thread,
+      nothing,
+      true,
+    );
     if (reach && !reach.ok) return reach;
     const open = rooms.filter((r) => !(followed.includes(r) && isShared(r.room)));
     if (reach?.ok) at = reach.value;
@@ -54,7 +62,29 @@ export async function readThreadImageAsMaster(
 ): Promise<Outcome<ImageRead>> {
   const room = await threadRoomAsMaster(actor, input);
   if (!room.ok) return room;
-  return readImage(room.value, { message: input.message, n: input.n, thread: input.thread });
+  const out = await readImage(room.value, {
+    message: input.message,
+    n: input.n,
+    thread: input.thread,
+  });
+  if (out.ok || !out.refusals.some((r) => r.code === 'SUPPORT_IMAGE_UNKNOWN')) return out;
+  return (await otherFilesRefusal(room.value, input.thread, input.message)) ?? out;
+}
+
+/** A message holding files and no picture: the refusal names each and the two calls that take them (ISS-2288 c176). */
+async function otherFilesRefusal(
+  room: RoomRow,
+  thread: string,
+  message: string,
+): Promise<Outcome<never> | null> {
+  const found = await messageFiles(room, message);
+  if (!found || found.images.length > 0 || found.files.length === 0) return null;
+  const named = found.files.map((f, i) => `${f.name} (${f.mime}, n=${i + 1})`).join('; ');
+  return no(
+    'SUPPORT_IMAGE_UNKNOWN',
+    '/n',
+    `message ${message} carries no picture; it holds ${named}. Open one: ${fileReadOf(room.rid, thread, message, '<n>')}. Store every file on a feedback or an issue without opening it: ${carryOf(room.rid, message)}`,
+  );
 }
 
 export async function readThreadFileAsMaster(

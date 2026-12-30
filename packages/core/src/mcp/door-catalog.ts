@@ -1,7 +1,8 @@
 // The doors agents are given, built once from the two sources that already list them (ISS-1251):
 // every MCP action the registry serves (`action-catalog.ts`, the catalog `forge_find` searches, which
 // holds a room agent's acts as `support.*`), and every REST write the published API contract lists
-// (`contracts/forge-api.openapi.json`). A REST read is not a door here: no log records one.
+// (`contracts/forge-api.openapi.json`). A REST read is a door only where a card is written for it
+// (ISS-2288 c140): no log records one, so it is taught, never counted.
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -44,10 +45,15 @@ export function servedRoutes(document: OpenApi): string[] {
     );
 }
 
-/** The REST writes the published contract lists, each as a door. */
-export function restDoors(document: OpenApi): CatalogDoor[] {
+/** The REST writes the published contract lists, and each read a card names, each as a door. */
+export function restDoors(
+  document: OpenApi,
+  cardedReads: ReadonlySet<string> = new Set(),
+): CatalogDoor[] {
   return Object.entries(document.paths).flatMap(([path, ops]) =>
-    WRITES.filter((m) => m in ops).map((m) => {
+    ROUTE_METHODS.filter(
+      (m) => m in ops && (m !== 'get' || cardedReads.has(`GET ${templateOf(path)}`)),
+    ).map((m) => {
       const template = templateOf(path);
       return {
         id: `${m.toUpperCase()} ${template}`,
@@ -214,7 +220,12 @@ export function servedDoorCatalog(): DoorCatalog {
     readFileSync(resolve(CONTRACTS_DIR, 'forge-api.openapi.json'), 'utf8'),
   ) as OpenApi;
   built = catalogOf(
-    twinned(carded([...mcpDoors(), ...restDoors(document)], [...AFFORDANCE_CARDS, ...REST_CARDS])),
+    twinned(
+      carded(
+        [...mcpDoors(), ...restDoors(document, new Set(REST_CARDS.map((c) => c.id)))],
+        [...AFFORDANCE_CARDS, ...REST_CARDS],
+      ),
+    ),
     servedRoutes(document),
   );
   return built;

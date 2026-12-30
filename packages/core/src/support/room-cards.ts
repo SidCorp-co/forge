@@ -219,7 +219,10 @@ export const ROOM_ACT_CARDS = {
         do: 'list every picture the thread holds with support.image { thread } and read each before you answer: a person’s screenshot is evidence and comes before code',
       },
     ],
-    practice: ['A record carries only the pictures you name; leave out one showing a secret.'],
+    practice: [
+      'A record carries only the pictures you name; leave out one showing a secret.',
+      'It serves the room’s own session: a project’s master opens a member’s picture with `GET /api/projects/:id/support/master-posts/threads/:thread/images?rid=<room>&message=<message id>&n=<n>`.',
+    ],
     example: { message: MESSAGE, n: 1 },
     // ISS-1010: screenshots never reached the agent, which asked people to describe them; ISS-1243,
     // AdminHub-Support 14/11: one user, 40 posts of instruction, error screenshot, new instruction

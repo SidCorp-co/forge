@@ -79,6 +79,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "GET /api/projects/:id/support/master-posts/threads/:thread/images": {
+    "hash": "d93fecf9c2d7d9ef",
+    "on": "2026-12-30",
+    "by": "ISS-2288"
+  },
   "PATCH /api/comments/:id": {
     "hash": "3f6fe2261f398c64",
     "on": "2026-11-17",
@@ -820,9 +825,9 @@
     "by": "ISS-2095"
   },
   "POST /api/projects/:id/support/master-settles": {
-    "hash": "124272fc5bad6d14",
-    "on": "2026-12-29",
-    "by": "ISS-2282"
+    "hash": "11b9a99425857d53",
+    "on": "2026-12-30",
+    "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-tells": {
     "hash": "fcea7685a3b92587",
@@ -2050,9 +2055,9 @@
     "by": "ISS-1693"
   },
   "support.image": {
-    "hash": "6eac3f37a666de77",
-    "on": "2026-12-02",
-    "by": "ISS-1522"
+    "hash": "23aae76311899daa",
+    "on": "2026-12-30",
+    "by": "ISS-2288"
   },
   "support.issues": {
     "hash": "e7121f1b16b78403",

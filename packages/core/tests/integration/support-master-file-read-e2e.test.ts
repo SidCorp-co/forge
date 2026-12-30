@@ -10,7 +10,7 @@ import { app } from '../../src/index.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { pushedContextOf } from '../../src/support/master-voice-push.js';
 import { api } from '../helpers/api.js';
-import { rows } from '../helpers/factories.js';
+import { createTestIssue, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -30,6 +30,10 @@ const w = new SupportWorld();
 let chat: StandInRocketChat;
 const MIN = 60_000;
 const HTML = Buffer.from('<!doctype html><html><body><h1>Mockup 37</h1></body></html>\n');
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n');
 
 async function recorded(id: string): Promise<string> {
@@ -208,8 +212,94 @@ describe('a master opens any file a member posts in a room it voices', () => {
       `/api/projects/${w.projectId}/support/master-posts/threads/${thread}/images?rid=${chat.rid}&message=${posted.id}&n=1`,
     );
     expect(refusalCodes(pictures.body)).toEqual(['SUPPORT_IMAGE_UNKNOWN']);
-    const said = JSON.stringify(pictures.body);
-    expect(said).toContain('listed under `files` with the read that opens it');
+    const said =
+      (pictures.body.error as { refusals: { detail: string }[] }).refusals[0]?.detail ?? '';
+    expect(said).toContain('mockup-35.html (text/html, n=1)');
+    expect(said).toContain(readOf(thread, posted.id, '<n>'));
     expect(said).not.toContain('any other attachment is not');
+
+    // ISS-2288 c176: the carry call the refusal names, followed as written, stores the same bytes
+    const carry = said.match(
+      /forge-runner api (projects\/\S+\/support\/master-carries) -X POST -d '([^']+)'/,
+    );
+    expect(carry, said).not.toBeNull();
+    const issue = await createTestIssue(w.projectId, w.ownerId, 176, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const body = JSON.parse(String(carry?.[2]).replace('<FB-n or ISS-n>', issue.key));
+    const carried = await api(
+      w.owner,
+      'POST',
+      `/api/${String(carry?.[1]).replace('<projectId>', w.projectId)}`,
+      body,
+    );
+    expect(carried.status, JSON.stringify(carried.body)).toBeLessThan(300);
+    const held = await rows<{ name: string; size: number }>(
+      sql`SELECT name, size FROM issue_attachments WHERE issue_id = ${issue.id}::uuid`,
+    );
+    expect(held).toEqual([{ name: 'mockup-35.html', size: HTML.byteLength }]);
+
+    // the thread read names the same carry call beside the files it lists
+    const read = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/master-posts/threads/${thread}?rid=${chat.rid}`,
+    );
+    const post = (read.body.posts as { message?: string; carry?: string }[]).find(
+      (p) => p.message === posted.id,
+    );
+    expect(post?.carry).toBe(carry?.[0]);
+  });
+});
+
+describe('ISS-2288 c140 (FB-1774): a master finds the room picture read', () => {
+  it('from the session door’s refusal, the thread read and the card page', async () => {
+    const posted = await chat.sayWithImages(chat.alice, 'lỗi ở màn hình này', [
+      { name: 'loi.png', mime: 'image/png', bytes: PNG },
+    ]);
+    const thread = await recorded(posted.id);
+    const door = `GET /api/projects/${w.projectId}/support/master-posts/threads/${thread}/images?rid=${chat.rid}&message=${posted.id}&n=1`;
+
+    const session = await api(
+      w.owner,
+      'POST',
+      `/api/projects/${w.projectId}/support/session/images`,
+      {
+        message: posted.id,
+        n: 1,
+      },
+    );
+    expect(refusalCodes(session.body)).toContain('SUPPORT_NOT_THE_ROOM_SESSION');
+    const said =
+      (session.body.error as { refusals: { code: string; detail: string }[] }).refusals.find(
+        (r) => r.code === 'SUPPORT_NOT_THE_ROOM_SESSION',
+      )?.detail ?? '';
+    expect(said.indexOf(door), said).toBeGreaterThanOrEqual(0);
+    expect(said.indexOf(door)).toBeLessThan(200);
+
+    const read = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/master-posts/threads/${thread}?rid=${chat.rid}`,
+    );
+    const post = (read.body.posts as { message?: string; images?: { read: string }[] }[]).find(
+      (p) => p.message === posted.id,
+    );
+    expect(post?.images?.[0]?.read).toBe(
+      `forge-runner api 'projects/<projectId>/support/master-posts/threads/${thread}/images?rid=${chat.rid}&message=${posted.id}&n=1'`,
+    );
+
+    const opened = await api(w.owner, 'GET', door.slice('GET '.length));
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    expect(Buffer.from(String(opened.body.dataBase64), 'base64').equals(PNG)).toBe(true);
+
+    const card = await app.fetch(
+      new Request(
+        `http://forge.test/api/guides/doors.md?door=${encodeURIComponent('GET /api/projects/:id/support/master-posts/threads/:thread/images')}`,
+      ),
+    );
+    expect(card.status).toBe(200);
+    expect(await card.text()).toContain('support.image serves the room’s own session');
   });
 });
