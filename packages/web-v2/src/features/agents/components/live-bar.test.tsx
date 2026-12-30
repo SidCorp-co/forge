@@ -374,6 +374,8 @@ describe("the bar above one issue (ISS-2096 c21)", () => {
 });
 
 describe("the project bar reads the project's boxes as the Boxes page counts them (ISS-2284 c122)", () => {
+  const boxChanged = (boxId: string, state: BoxRecord["state"]) =>
+    ({ event: "box.changed", data: { boxId, projectId: P, issueId: null, state, holder: null, actSeq: null, at: minutesAgo(0) }, timestamp: minutesAgo(0) }) as const;
   const ofState = (states: BoxRecord["state"][]): BoxRecord[] => {
     const [held, agent] = projectBoxes(Date.now(), true).filter((b) => b.id === BOX.held || b.id === BOX.admin);
     return states.map((state, i) => ({ ...(i === 0 ? held : agent), id: `b0c0000${i}-0000-4000-8000-000000000001`, projectId: P, state }));
@@ -388,10 +390,10 @@ describe("the project bar reads the project's boxes as the Boxes page counts the
     expect(bar().dataset.state).toBe("busy");
     expect(bar().textContent).not.toContain("Nothing running");
     world.boxes = ofState(["person"]);
-    routeEvent({ event: "box.changed", data: { projectId: P, boxId: "b0c00001-0000-4000-8000-000000000001" }, timestamp: minutesAgo(0) }, qc);
+    routeEvent(boxChanged("b0c00001-0000-4000-8000-000000000001", "closed"), qc);
     await waitFor(() => expect(screen.getByRole("link", { name: "Box held" })).toBeTruthy());
     world.boxes = ofState(["closed"]);
-    routeEvent({ event: "box.changed", data: { projectId: P, boxId: "b0c00000-0000-4000-8000-000000000001" }, timestamp: minutesAgo(0) }, qc);
+    routeEvent(boxChanged("b0c00000-0000-4000-8000-000000000001", "closed"), qc);
     await waitFor(() => expect(bar().dataset.state).toBe("quiet"));
   });
 });
