@@ -1,9 +1,10 @@
-// The attach door (ISS-1322): an agent on a box's own device takes the mode's native endpoint and
-// drives the box with a tool it already uses (Playwright `connectOverCDP`, chrome-devtools-mcp
-// `--browserUrl`), on the same browser the person watches. The device serves it through its CDP
-// proxy, which refuses an attached session's writes while a person holds the box and reports each
-// write; core writes those into the act feed `via: cdp`, beside the act door's acts and the person's
-// input, so one feed says what reached the box. The act door stays the default.
+// The attach door (ISS-1322, ISS-2284): an agent on a box's own device takes the mode's native
+// endpoint and drives the box with a tool it already uses (Playwright `connectOverCDP`,
+// chrome-devtools-mcp `--browserUrl`, its own `adb`), on the same screen the person watches. The
+// device serves it through its CDP or adb proxy, which refuses an attached session's writes while a
+// person holds the box and reports each write; core writes those into the act feed `via: cdp` or
+// `via: adb`, beside the act door's acts and the person's input, so one feed says what reached the
+// box. The act door stays the default.
 
 import type { BoxReport } from '@forge/contracts/box-wire';
 import {
@@ -29,11 +30,12 @@ interface CdpLine {
   warning: BoxActWarning | null;
 }
 
-/** Write `lines` into the box's feed `via: cdp`, in order, as `actor`; the room learns of them. */
+/** Write `lines` into the box's feed `via` its endpoint, in order, as `actor`; the room learns of them. */
 async function feedLines(
   boxId: string,
   lines: CdpLine[],
   actor: (row: BoxRow) => { key: string; userId: string | null },
+  via: 'cdp' | 'adb',
 ): Promise<BoxRow> {
   return db.transaction(async (tx) => {
     const row = await lockedRow(tx, boxId);
@@ -55,7 +57,7 @@ async function feedLines(
         actor: who.key,
         actorUserId: who.userId,
         kind: l.kind,
-        via: 'cdp' as const,
+        via,
         command: l.command,
         state: l.refused ? ('refused' as const) : ('done' as const),
         refusal: l.refused ? 'BOX_HELD_BY_PERSON' : null,
@@ -83,8 +85,8 @@ export async function attachBox(
   const row = await ownedRow(boxId, actor, 'attach to a box');
   const fault = attachFault(row, callerDevice);
   if (fault) throw refuse(fault.code, fault.detail);
-  const cdp = row.attach?.cdp;
-  if (!cdp) throw new Error('boxes: attachFault passed a box with no endpoint');
+  const at = row.attach;
+  if (!at) throw new Error('boxes: attachFault passed a box with no endpoint');
   const after = await feedLines(
     boxId,
     [{ kind: 'read', command: ['attach'], refused: false, warning: null }],
@@ -92,11 +94,16 @@ export async function attachBox(
       key: `agent:${runId ?? r.runId ?? 'unnamed'}`,
       userId: actor.userId,
     }),
+    'adb' in at ? 'adb' : 'cdp',
   );
-  return { box: await boxRecord(after), attach: { mode: 'browser', cdp } };
+  const attach =
+    'adb' in at
+      ? { mode: 'android' as const, adb: at.adb, serial: at.serial }
+      : { mode: 'browser' as const, cdp: at.cdp };
+  return { box: await boxRecord(after), attach };
 }
 
-/** What attached sessions did, as the device reported it: each method a line `via: cdp`. */
+/** What attached sessions did, as the device reported it: each method a line `via` its endpoint. */
 export async function recordCdpActs(
   row: BoxRow,
   report: Extract<BoxReport, { kind: 'cdp' }>,
@@ -109,5 +116,10 @@ export async function recordCdpActs(
     refused: a.refused,
     warning: a.refused ? null : warning,
   }));
-  await feedLines(row.id, lines, (r) => ({ key: `agent:${r.runId ?? 'unnamed'}`, userId: null }));
+  await feedLines(
+    row.id,
+    lines,
+    (r) => ({ key: `agent:${r.runId ?? 'unnamed'}`, userId: null }),
+    report.via ?? 'cdp',
+  );
 }

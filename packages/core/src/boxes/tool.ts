@@ -144,8 +144,14 @@ export const BOX_CARDS = {
   },
   attach: {
     purpose:
-      "Gives an agent on the box's device a browser box's CDP URL, so its Playwright or MCP flow drives the browser the person watches.",
+      "Gives an agent on the box's device a browser box's CDP URL or an android box's adb socket, so its own tool drives the screen the person watches.",
     situations: [
+      {
+        when: 'you drive an android app with your own adb and a person should see it',
+        do: 'attach and run adb against the socket it answers: `ADB_SERVER_SOCKET=<adb> adb -s <serial> shell input tap 100 200`',
+        watch:
+          'while a person holds the box input, am, installs and pushes answer BOX_HELD_BY_PERSON; screencap and uiautomator dump still answer',
+      },
       {
         when: 'you already drive browsers with Playwright or chrome-devtools-mcp and the screen is one a person should see',
         do: 'attach to your box and connect the tool to the URL it answers (`chromium.connectOverCDP(url)`, `chrome-devtools-mcp --browserUrl url`); a browser of your own on the machine is allowed too, where nobody needs to watch',
@@ -155,8 +161,8 @@ export const BOX_CARDS = {
     ],
     practice: [
       'The act door comes first: agent-browser’s snapshot and refs are compact for an agent. Attach only when a flow you already have is worth keeping.',
-      'Only an agent on the box’s device attaches (BOX_ATTACH_REMOTE elsewhere), and only a browser box (BOX_ATTACH_UNAVAILABLE for android and desktop): use act for those.',
-      'Every write your tool makes reaches the box’s feed `via: cdp` by its method name; a refused one reads refused.',
+      'Only an agent on the box’s device attaches (BOX_ATTACH_REMOTE elsewhere), and only a browser or android box (BOX_ATTACH_UNAVAILABLE for desktop and ios): use act for those.',
+      'Every write your tool makes reaches the box’s feed `via: cdp` by method or `via: adb` by service and verb; a refused one reads refused.',
     ],
     example: { boxId: '<box id>', runId: '<your run>' },
     restExample: { runId: '<your run>' },

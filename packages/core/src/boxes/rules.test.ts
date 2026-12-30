@@ -149,11 +149,21 @@ describe('an attach (ISS-1322)', () => {
     );
   });
 
-  it('refuses an android, desktop or ios box BOX_ATTACH_UNAVAILABLE: nothing takes their endpoint back', () => {
-    expect(attachFault({ ...browser, mode: 'android' }, here)).toMatchObject({
-      code: 'BOX_ATTACH_UNAVAILABLE',
-      detail: expect.stringMatching(/^an android box's adb serial cannot be taken back/),
-    });
+  it('hands an android box whose device reported its adb proxy, held or not (ISS-2284)', () => {
+    const android = {
+      ...browser,
+      mode: 'android' as const,
+      attach: { adb: 'tcp:127.0.0.1:41801', serial: 'emulator-5556' },
+    };
+    expect(attachFault(android, here)).toBeNull();
+    expect(attachFault({ ...android, state: 'person' }, here)).toBeNull();
+    expect(attachFault({ ...android, attach: null }, here)?.detail).toMatch(
+      /^the device reported no adb endpoint for this box: its runner predates attach \(ISS-2284\)/,
+    );
+    expect(attachFault({ ...browser, mode: 'android' }, here)?.code).toBe('BOX_ATTACH_UNAVAILABLE');
+  });
+
+  it('refuses a desktop or ios box BOX_ATTACH_UNAVAILABLE: nothing takes their endpoint back', () => {
     expect(attachFault({ ...browser, mode: 'desktop' }, here)?.detail).toMatch(
       /DISPLAY and AT-SPI bus/,
     );

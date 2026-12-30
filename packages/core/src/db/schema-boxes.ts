@@ -1,4 +1,4 @@
-import type { BoxViewCodec } from '@forge/contracts/box-wire';
+import type { BoxAttachAt, BoxViewCodec } from '@forge/contracts/box-wire';
 import {
   BOX_ACT_VIA,
   BOX_CLOSED_WHY,
@@ -71,10 +71,11 @@ export const boxes = pgTable(
     app: text('app'),
     view: jsonb('view').$type<{ codec: BoxViewCodec; width: number; height: number }>(),
     /**
-     * Where the device's CDP proxy answers for a browser box (ISS-1322), as its `ready` said: a
-     * loopback URL, handed only to an agent on that device (`attachBox`), never on the record.
+     * Where the device's proxy answers for a browser box's CDP (ISS-1322) or an android box's adb
+     * (ISS-2284), as its `ready` said: a loopback address, handed only to an agent on that device
+     * (`attachBox`), never on the record.
      */
-    attach: jsonb('attach').$type<{ cdp: string }>(),
+    attach: jsonb('attach').$type<BoxAttachAt>(),
     recordingState: text('recording_state', { enum: BOX_RECORDING_STATES }),
     /**
      * Who wants it recording (ISS-1321): an open or an agent that asked, a criterion's span, or a
@@ -159,7 +160,7 @@ export const boxActs = pgTable(
     actor: text('actor').notNull(),
     actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
     kind: text('kind', { enum: BOX_ACT_KINDS }).notNull(),
-    /** How it reached the box: the act door, a person's input socket, or an attached CDP session. */
+    /** How it reached the box: the act door, a person's input socket, or an attached CDP or adb. */
     via: text('via', { enum: BOX_ACT_VIA }).notNull(),
     command: jsonb('command').$type<string[]>().notNull(),
     state: text('state', { enum: BOX_ACT_STATES }).notNull(),

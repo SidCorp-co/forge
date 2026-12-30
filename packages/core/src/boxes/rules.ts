@@ -1,7 +1,7 @@
 // The box's pure guards (ISS-1276, ADR 0015): whether a mode can be served on a device, and whether
 // an act may reach a box in the state it stands. Each answers the refusal's code and words, or null.
 
-import type { BoxModeReport } from '@forge/contracts/box-wire';
+import type { BoxAttachAt, BoxModeReport } from '@forge/contracts/box-wire';
 import {
   BOX_ATTACH_MODES,
   BOX_MODES,
@@ -103,24 +103,26 @@ export function actFault(
 
 /** Why each mode outside `BOX_ATTACH_MODES` attaches nothing: what an attached tool would hold. */
 const UNGUARDED: Record<Exclude<BoxMode, (typeof BOX_ATTACH_MODES)[number]>, string> = {
-  android: "an android box's adb serial",
   desktop: "a desktop box's DISPLAY and AT-SPI bus",
   ios: "an ios box's simulator UDID",
 };
 
 const attachable = (mode: BoxMode): mode is (typeof BOX_ATTACH_MODES)[number] =>
-  (BOX_ATTACH_MODES as readonly BoxMode[]).includes(mode);
+  (BOX_ATTACH_MODES as readonly string[]).includes(mode);
 
 const ACT_DOOR =
   'Drive it through the act door instead (`forge-runner box act <box> -- <command>`, forge_box act), which works from anywhere and where the hold binds';
 
+/** The endpoint each attachable mode's device reports, as the refusal names it. */
+const ENDPOINT = { browser: 'CDP endpoint', android: 'adb endpoint' } as const;
+
 /**
  * Whether an agent calling from `caller` (the device its credential is bound to, or none) may attach
- * to a box (ISS-1322): it runs, the caller is on its device, its mode's endpoint can be taken back
- * when a person takes the box, and the device reported one.
+ * to a box (ISS-1322, ISS-2284): it runs, the caller is on its device, its mode's endpoint can be
+ * taken back when a person takes the box, and the device reported that endpoint.
  */
 export function attachFault(
-  box: { state: BoxState; mode: BoxMode; deviceId: string; attach: { cdp: string } | null },
+  box: { state: BoxState; mode: BoxMode; deviceId: string; attach: BoxAttachAt | null },
   caller: string | null,
 ): BoxFault | null {
   const state = actFault(box.state, 'read', null);
@@ -140,10 +142,12 @@ export function attachFault(
       detail: `${UNGUARDED[box.mode]} cannot be taken back when a person takes the box, so Forge hands out no native endpoint for it. ${ACT_DOOR}`,
     };
   }
-  if (!box.attach) {
+  const reported = box.mode === 'browser' ? 'cdp' : 'adb';
+  if (!box.attach || !(reported in box.attach)) {
+    const since = box.mode === 'browser' ? 'ISS-1322' : 'ISS-2284';
     return {
       code: 'BOX_ATTACH_UNAVAILABLE',
-      detail: `the device reported no CDP endpoint for this box: its runner predates attach (ISS-1322) or its proxy did not start (the runner's log says why). ${ACT_DOOR}`,
+      detail: `the device reported no ${ENDPOINT[box.mode]} for this box: its runner predates attach (${since}) or its proxy did not start (the runner's log says why). ${ACT_DOOR}`,
     };
   }
   return null;

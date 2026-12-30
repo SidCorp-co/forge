@@ -5,9 +5,10 @@
 //! lock no tool has, refusing a write `BOX_HELD_BY_PERSON` while a person holds the box, and
 //! records every act. It prints what the driver printed and exits with its exit code.
 //!
-//! `attach` (ISS-1322) asks core for a browser box's CDP URL, which core hands only to a credential
-//! bound to the box's own device: the device's proxy serves it, where the person's hold binds and
-//! every write reaches the act feed. It prints the URL alone on stdout.
+//! `attach` (ISS-1322, ISS-2284) asks core for a browser box's CDP URL or an android box's adb
+//! socket, which core hands only to a credential bound to the box's own device: the device's proxy
+//! serves it, where the person's hold binds and every write reaches the act feed. It prints the
+//! endpoint alone on stdout.
 
 use std::time::Duration;
 
@@ -72,8 +73,9 @@ pub enum Command {
         clear: bool,
     },
     /// For an agent on the box's device: print a browser box's CDP URL for Playwright
-    /// (`connectOverCDP`) or chrome-devtools-mcp (`--browserUrl`). Elsewhere it is refused
-    /// BOX_ATTACH_REMOTE; an android or desktop box BOX_ATTACH_UNAVAILABLE.
+    /// (`connectOverCDP`) or chrome-devtools-mcp (`--browserUrl`), or an android box's adb socket
+    /// (`ADB_SERVER_SOCKET`). Elsewhere it is refused BOX_ATTACH_REMOTE; a desktop or ios box
+    /// BOX_ATTACH_UNAVAILABLE.
     Attach {
         /// The box's id.
         #[arg(name = "BOX")]
@@ -202,11 +204,20 @@ async fn attach(ctx: &Ctx, box_id: &str, run: Option<String>) -> anyhow::Result<
     Ok(())
 }
 
-/// The URL `attach` answered, and the line saying how to use it.
+/// The endpoint `attach` answered, and the line saying how to use it: a browser box's CDP URL, or
+/// an android box's adb server socket (ISS-2284).
 fn attach_lines(answer: &Value) -> anyhow::Result<(String, String)> {
-    let url = answer["attach"]["cdp"]
+    let at = &answer["attach"];
+    if let (Some(socket), Some(serial)) = (at["adb"].as_str(), at["serial"].as_str()) {
+        let how = format!(
+            "adb: ADB_SERVER_SOCKET={socket} adb -s {serial} shell input tap 100 200 (or adb -H 127.0.0.1 -P {}). While a person holds the box, input, am, installs and pushes answer BOX_HELD_BY_PERSON and an open shell is cut; screencap, uiautomator dump and dumpsys still answer.",
+            socket.rsplit(':').next().unwrap_or_default()
+        );
+        return Ok((socket.to_string(), how));
+    }
+    let url = at["cdp"]
         .as_str()
-        .ok_or_else(|| anyhow::anyhow!("core answered no CDP URL: {answer}"))?;
+        .ok_or_else(|| anyhow::anyhow!("core answered no CDP URL or adb socket: {answer}"))?;
     let how = format!(
         "Playwright: chromium.connectOverCDP(\"{url}\"); chrome-devtools-mcp: --browserUrl {url}. While a person holds the box, input and navigation answer BOX_HELD_BY_PERSON; reads still answer."
     );
@@ -443,6 +454,13 @@ mod tests {
         );
         assert!(how.contains("--browserUrl http://127.0.0.1:41733"), "{how}");
         assert!(attach_lines(&json!({ "box": {} })).is_err());
+        let (socket, how) = attach_lines(&json!({
+            "attach": { "mode": "android", "adb": "tcp:127.0.0.1:41801", "serial": "emulator-5556" }
+        }))
+        .unwrap();
+        assert_eq!(socket, "tcp:127.0.0.1:41801");
+        assert!(how.contains("ADB_SERVER_SOCKET=tcp:127.0.0.1:41801 adb -s emulator-5556"), "{how}");
+        assert!(how.contains("-P 41801"), "{how}");
     }
 
     #[test]

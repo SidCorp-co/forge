@@ -6,6 +6,7 @@
 //! reports what it measured. It holds no maximum: the heartbeat's `box` health says what is free.
 
 pub mod act;
+pub mod adb;
 pub mod android;
 pub mod browser;
 pub mod canary;

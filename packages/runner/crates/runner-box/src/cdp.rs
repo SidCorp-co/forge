@@ -66,9 +66,9 @@ impl Drop for Proxy {
 
 /// One method an attached session called that is not a read, and whether the hold refused it.
 #[derive(Debug, Clone, PartialEq)]
-struct Seen {
-    method: String,
-    refused: bool,
+pub(crate) struct Seen {
+    pub(crate) method: String,
+    pub(crate) refused: bool,
 }
 
 /// Start the proxy for box `box_id`: `held` is the hold core said (`box.take`/`box.release`), and
@@ -87,7 +87,7 @@ pub async fn serve(
         .map_err(|e| format!("the CDP proxy's port: {e}"))?
         .port();
     let (seen, feed) = mpsc::unbounded_channel();
-    tokio::spawn(report(box_id.to_string(), feed, core));
+    tokio::spawn(report(box_id.to_string(), feed, core, "cdp"));
     let id = box_id.to_string();
     let task = tokio::spawn(async move {
         let mut open = JoinSet::new();
@@ -340,8 +340,15 @@ async fn respond(sock: &mut TcpStream, status: &str, kind: &str, body: &str) -> 
 }
 
 /// The writes attached sessions made, gathered for [`FLUSH`] and reported in order, a run of one
-/// method collapsed into one line with its count. Ends once the proxy and its connections are gone.
-async fn report(box_id: String, mut feed: mpsc::UnboundedReceiver<Seen>, core: Arc<dyn Core>) {
+/// method collapsed into one line with its count, `via` the endpoint they came through (`cdp`
+/// reports bare, as cores before the adb door read it). Ends once the proxy and its connections
+/// are gone.
+pub(crate) async fn report(
+    box_id: String,
+    mut feed: mpsc::UnboundedReceiver<Seen>,
+    core: Arc<dyn Core>,
+    via: &'static str,
+) {
     while let Some(first) = feed.recv().await {
         let mut acts = vec![(first, 1u64)];
         let until = tokio::time::Instant::now() + FLUSH;
@@ -358,7 +365,10 @@ async fn report(box_id: String, mut feed: mpsc::UnboundedReceiver<Seen>, core: A
             .into_iter()
             .map(|(s, n)| json!({ "method": s.method, "count": n, "refused": s.refused }))
             .collect();
-        core.report(&box_id, json!({ "kind": "cdp", "acts": acts }))
-            .await;
+        let mut body = json!({ "kind": "cdp", "acts": acts });
+        if via != "cdp" {
+            body["via"] = via.into();
+        }
+        core.report(&box_id, body).await;
     }
 }

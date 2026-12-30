@@ -1,34 +1,62 @@
-//! A box's attach door on this device (ISS-1322): a browser box gets a CDP proxy when it opens,
-//! bound by the hold core says (`box.take`/`box.release`) and reporting into the act feed; its URL
-//! rides the `ready` report, and core hands it only to an agent on this device. An android box's
-//! adb serial and a desktop's display cannot be taken back when a person takes the box, so they are
-//! never handed out: core refuses their attach `BOX_ATTACH_UNAVAILABLE` by name.
+//! A box's attach door on this device (ISS-1322, ISS-2284): a browser box gets a CDP proxy and an
+//! android box an adb proxy when it opens, each bound by the hold core says (`box.take` /
+//! `box.release`) and reporting into the act feed; its address rides the `ready` report, and core
+//! hands it only to an agent on this device. A desktop's display and an ios simulator have no proxy
+//! that can take back what an attached tool sends, so core refuses their attach
+//! `BOX_ATTACH_UNAVAILABLE` by name.
 
 use super::*;
-use crate::cdp;
+use crate::{adb, cdp};
+
+/// A box's running attach endpoint.
+pub(super) enum Door {
+    Cdp(cdp::Proxy),
+    Adb(adb::Proxy, String),
+}
+
+impl Door {
+    /// What the `ready` report carries for it (`box-wire.ts` `state.attach`).
+    fn said(&self) -> Value {
+        match self {
+            Door::Cdp(p) => json!({ "cdp": p.url() }),
+            Door::Adb(p, serial) => json!({ "adb": p.socket(), "serial": serial }),
+        }
+    }
+}
 
 impl Boxes {
-    /// Start a browser box's CDP proxy, kept in its slot until the box goes; the `attach` its
-    /// `ready` report carries. None for another mode, or where the proxy could not start (said).
+    /// Start a browser box's CDP proxy or an android box's adb proxy, kept in its slot until the
+    /// box goes; the `attach` its `ready` report carries. None for another mode, or where the proxy
+    /// could not start (said).
     pub(super) async fn attach_on(&self, id: &str, running: &Arc<Running>) -> Option<Value> {
-        if !matches!(running.as_ref(), Running::Browser(_)) {
-            return None;
-        }
         let held = self.slots().get(id)?.held.subscribe();
-        let r = running.clone();
-        let upstream: cdp::Upstream = Arc::new(move || {
-            let r = r.clone();
-            Box::pin(async move {
-                match r.as_ref() {
-                    Running::Browser(b) => b.cdp_upstream().await,
-                    _ => Err("not a browser box".to_string()),
-                }
-            })
-        });
-        match cdp::serve(id, upstream, held, self.0.core.clone()).await {
-            Ok(proxy) => {
-                let said = json!({ "cdp": proxy.url() });
-                self.slots().get_mut(id)?.attach = Some(proxy);
+        let door = match running.as_ref() {
+            Running::Browser(_) => {
+                let r = running.clone();
+                let upstream: cdp::Upstream = Arc::new(move || {
+                    let r = r.clone();
+                    Box::pin(async move {
+                        match r.as_ref() {
+                            Running::Browser(b) => b.cdp_upstream().await,
+                            _ => Err("not a browser box".to_string()),
+                        }
+                    })
+                });
+                cdp::serve(id, upstream, held, self.0.core.clone())
+                    .await
+                    .map(Door::Cdp)
+            }
+            Running::Android(a) => {
+                adb::serve(id, &a.serial, adb::server_port(), held, self.0.core.clone())
+                    .await
+                    .map(|p| Door::Adb(p, a.serial.clone()))
+            }
+            _ => return None,
+        };
+        match door {
+            Ok(door) => {
+                let said = door.said();
+                self.slots().get_mut(id)?.attach = Some(door);
                 Some(said)
             }
             Err(why) => {
@@ -41,8 +69,7 @@ impl Boxes {
     /// The `attach` a box's proxy answers at, for a `ready` after its hand-out.
     pub(super) fn attach_of(&self, id: &str) -> Option<Value> {
         let slots = self.slots();
-        let proxy = slots.get(id)?.attach.as_ref()?;
-        Some(json!({ "cdp": proxy.url() }))
+        Some(slots.get(id)?.attach.as_ref()?.said())
     }
 }
 

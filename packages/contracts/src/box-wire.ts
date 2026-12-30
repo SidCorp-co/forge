@@ -202,10 +202,12 @@ const offerSchema = z.strictObject({
  *   tool's words in `detail`), after `box.recording.set` or a span's `recording`.
  * - `cdp`: what sessions attached to a browser box's CDP did (ISS-1322): each method that is not a
  *   read, in order, a run of one method as one line with its `count`, `refused` where the person's
- *   hold refused it. Core writes each into the act feed `via: cdp`.
+ *   hold refused it. Core writes each into the act feed `via: cdp`, or `via: adb` where the report
+ *   says so: an android box's attached adb, each line a service and its verb (ISS-2284).
  *
- * A browser box's `ready` carries `attach.cdp`, the loopback URL of the device's CDP proxy, which
- * core hands only to an agent on that device (`BOX_ROUTES.attach`).
+ * A browser box's `ready` carries `attach.cdp`, the loopback URL of the device's CDP proxy, and an
+ * android box's `attach.adb` and `serial`, its adb proxy's socket; core hands either only to an
+ * agent on that device (`BOX_ROUTES.attach`).
  */
 export const boxReportSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -214,14 +216,25 @@ export const boxReportSchema = z.discriminatedUnion("kind", [
 		offer: offerSchema.optional(),
 		recordingStartedAt: z.iso.datetime().optional(),
 		attach: z
-			.strictObject({
-				cdp: z
-					.string()
-					.regex(
-						/^http:\/\/127\.0\.0\.1:\d{1,5}$/,
-						"the device's loopback proxy: http://127.0.0.1:<port>",
-					),
-			})
+			.union([
+				z.strictObject({
+					cdp: z
+						.string()
+						.regex(
+							/^http:\/\/127\.0\.0\.1:\d{1,5}$/,
+							"the device's loopback proxy: http://127.0.0.1:<port>",
+						),
+				}),
+				z.strictObject({
+					adb: z
+						.string()
+						.regex(
+							/^tcp:127\.0\.0\.1:\d{1,5}$/,
+							"the device's loopback adb proxy: tcp:127.0.0.1:<port>",
+						),
+					serial: z.string().regex(/^emulator-\d{4,5}$/, "the emulator's serial"),
+				}),
+			])
 			.optional(),
 		failure: z
 			.enum([
@@ -261,6 +274,7 @@ export const boxReportSchema = z.discriminatedUnion("kind", [
 	}),
 	z.strictObject({
 		kind: z.literal("cdp"),
+		via: z.enum(["cdp", "adb"]).optional(),
 		acts: z
 			.array(
 				z.strictObject({
@@ -280,6 +294,8 @@ export const boxReportSchema = z.discriminatedUnion("kind", [
 	}),
 ]);
 export type BoxReport = z.infer<typeof boxReportSchema>;
+/** Where a box's attach proxy answers on its device, as its `ready` said. */
+export type BoxAttachAt = NonNullable<Extract<BoxReport, { kind: "state" }>["attach"]>;
 
 // ---------- the tunnel: one stream per viewer or input socket ----------
 
