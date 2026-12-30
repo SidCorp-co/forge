@@ -80,7 +80,7 @@
     "by": "ISS-1251"
   },
   "GET /api/projects/:id/support/master-posts/threads/:thread/images": {
-    "hash": "d93fecf9c2d7d9ef",
+    "hash": "5331fafa586835fe",
     "on": "2026-12-30",
     "by": "ISS-2288"
   },

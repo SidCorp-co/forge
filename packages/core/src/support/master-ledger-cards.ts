@@ -8,7 +8,7 @@ export const MASTER_LEDGER_REST_CARDS = {
       'Opens a picture a member posted in a thread of a room your project’s master reaches, fetched by Forge from the chat server.',
     situations: [
       {
-        when: 'a post the thread read lists carries `images`',
+        when: 'the thread read shows `images` on a member’s message',
         do: 'call the `read` it names beside each picture: `?rid=<room>&message=<message id>&n=<n>`, n counting that message’s pictures from 1',
         watch:
           'a message holding other files and no picture is refused naming each file, the read that opens it and the carry call that stores it on an item',

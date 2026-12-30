@@ -350,7 +350,7 @@ describe('ISS-2282 c35: a post naming an open question in `asks` records the ask
     await untilReceived();
     await expect
       .poll(async () => (await lineOf(q)).line, { timeout: 15_000 })
-      .toContain('a reply in that thread since: read it');
+      .toMatch(/answered there by bob in message \w+: read it with/);
   });
 
   it('a question of another project is refused by name, and nothing is posted', async () => {
