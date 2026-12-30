@@ -5811,6 +5811,13 @@
       "when": 1864252800000,
       "tag": "0937_a_box_reports_the_sessions_it_watches_and_did_not_start",
       "breakpoints": true
+    },
+    {
+      "idx": 926,
+      "version": "7",
+      "when": 1864425600000,
+      "tag": "0939_a_beta_description_edit_is_copied_once",
+      "breakpoints": true
     }
   ]
 }

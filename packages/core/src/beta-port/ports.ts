@@ -55,6 +55,7 @@ interface BetaPortPorts {
     actor: { userId: string; agency: ActorAgency };
     text: string;
   }) => Promise<{ ok: true } | { ok: false; refusals: Refusal[] }>;
+  feedbackBodyOf: (projectId: string, itemId: string) => Promise<string | null>;
 }
 
 const slot = portSlot<BetaPortPorts>('beta-port', 'provideBetaPortPorts');
@@ -66,3 +67,4 @@ export const triageOutcomesOf = port('triageOutcomesOf');
 export const feedbackIdOfSeq = port('feedbackIdOfSeq');
 export const attachToFiled = port('attachToFiled');
 export const noteOnFeedback = port('noteOnFeedback');
+export const feedbackBodyOf = port('feedbackBodyOf');

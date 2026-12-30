@@ -49,6 +49,10 @@ export interface FeedbackActor {
 export type Row = typeof feedback.$inferSelect;
 
 /** An item of `projectId` by uuid, `FB-n` or `n`, locked for update when asked; 404 otherwise. */
+export async function feedbackBodyOf(projectId: string, itemId: string): Promise<string | null> {
+  return (await rowIn(db, projectId, itemId).catch(() => null))?.body ?? null;
+}
+
 export async function rowIn(tx: Tx, projectId: string, ref: string, lock = false): Promise<Row> {
   const seq = /^(?:FB-)?(\d{1,9})$/i.exec(ref.trim())?.[1];
   const uuid = isUuid(ref) ? ref : null;

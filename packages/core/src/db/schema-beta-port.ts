@@ -161,9 +161,9 @@ export const betaPortCopies = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     /** The beta issue the row belongs to on forge-beta. */
     betaIssueId: text('beta_issue_id').notNull(),
-    /** The beta comment or attachment copied, by its id on forge-beta. */
+    /** The beta comment or attachment copied, by its id on forge-beta; a description, by its issue id and text digest. */
     betaRowId: text('beta_row_id').notNull(),
-    kind: text('kind', { enum: ['comment', 'attachment'] }).notNull(),
+    kind: text('kind', { enum: ['comment', 'attachment', 'description'] }).notNull(),
     devProjectId: uuid('dev_project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
@@ -172,6 +172,9 @@ export const betaPortCopies = pgTable(
   (t) => ({
     copyUq: uniqueIndex('beta_port_copies_row_uq').on(t.kind, t.betaRowId),
     issueIdx: index('beta_port_copies_issue_idx').on(t.betaIssueId),
-    kindChk: check('beta_port_copies_kind_chk', sql`${t.kind} IN ('comment', 'attachment')`),
+    kindChk: check(
+      'beta_port_copies_kind_chk',
+      sql`${t.kind} IN ('comment', 'attachment', 'description')`,
+    ),
   }),
 );

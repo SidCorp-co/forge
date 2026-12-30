@@ -59,7 +59,7 @@ export { sendMessage } from './messages.js';
 export { addOccurrenceIn } from './occurrences.js';
 export { owedTriages } from './owed-triage.js';
 export { confirmsOwedByShip, type OwedAgentConfirm, owedAgentConfirms } from './owed-verify.js';
-export { detailAs, rowIn } from './read.js';
+export { detailAs, feedbackBodyOf, rowIn } from './read.js';
 export { forgeRecordingTool } from './recording-tool.js';
 export { feedbackRefIn, issueRefIn, requirementRefIn } from './refs.js';
 export {

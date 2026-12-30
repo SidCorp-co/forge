@@ -18,6 +18,11 @@ import {
 } from '../integrations/peer-forge/index.js';
 import { persistIssueAttachment } from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
+import {
+  carryDescription,
+  type DescriptionDeps,
+  realDescriptionDeps,
+} from './carry-description.js';
 import { attachToFiled, noteOnFeedback } from './ports.js';
 import type { BetaPortReport } from './report.js';
 import { copiedRowsOf, recordCopy } from './store.js';
@@ -166,11 +171,13 @@ export async function carryCopies(args: {
   peer: PeerForge;
   report: BetaPortReport;
   twin: { id: string; slug: string; createdBy: string };
-  betaIssues: readonly { id: string; key: string }[];
+  betaIssues: readonly { id: string; key: string; description?: string | null | undefined }[];
   pairs: ReadonlyMap<string, { devIssueId: string | null; devFeedbackId: string | null }>;
   deps?: CopyDeps;
+  descriptionDeps?: DescriptionDeps;
 }): Promise<void> {
   const deps = args.deps ?? realCopyDeps(args.peer);
+  const described = args.descriptionDeps ?? realDescriptionDeps(args.peer, deps.writeNote);
   for (const beta of args.betaIssues) {
     const pair = args.pairs.get(beta.id);
     if (!pair) continue;
@@ -191,6 +198,19 @@ export async function carryCopies(args: {
         args.report.carried.push(copiedLine(args.twin.slug, beta.key, result));
       }
       args.report.refused.push(...result.refused.map((r) => `${args.twin.slug}: ${r}`));
+      const edit = await carryDescription(described, {
+        betaIssueId: beta.id,
+        betaKey: beta.key,
+        listed: beta.description,
+        target,
+        uploaderId: args.twin.createdBy,
+      });
+      if (edit.carried) {
+        args.report.carried.push(
+          `${args.twin.slug}: beta ${beta.key}: its edited description copied to its dev item`,
+        );
+      }
+      args.report.refused.push(...edit.refused.map((r) => `${args.twin.slug}: ${r}`));
     } catch (err) {
       const said = err instanceof Error ? err.message : String(err);
       args.report.refused.push(

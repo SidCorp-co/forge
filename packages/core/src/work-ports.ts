@@ -48,6 +48,7 @@ import {
   attachToFiled,
   createFeedback,
   feedbackAttachmentOf,
+  feedbackBodyOf,
   feedbackIdOfSeq,
   feedbackIdsRoutingTo,
   rowIn as feedbackRowIn,
@@ -294,6 +295,7 @@ function provideIssueSidePorts(): void {
     feedbackIdOfSeq,
     attachToFiled,
     noteOnFeedback: (input) => sendFeedbackMessage({ ...input, audience: 'internal' }),
+    feedbackBodyOf,
   });
   provideIssueFindPort({ issueIdsFound: issueIdsThroughFind });
   provideIssueModuleMapPort({ landingMapOf });
@@ -408,11 +410,7 @@ export function provideWorkPorts(): void {
   });
   provideIssueSidePorts();
 
-  provideAutomationPorts({
-    lastFires,
-    readScheduleStreaks,
-    streakFails,
-  });
+  provideAutomationPorts({ lastFires, readScheduleStreaks, streakFails });
 
   provideCommentPorts({
     requirementRowIn,

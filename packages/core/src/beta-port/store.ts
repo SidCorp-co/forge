@@ -383,11 +383,11 @@ export async function copiedRowsOf(betaIssueId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => `${r.kind}:${r.betaRowId}`));
 }
 
-/** Record one beta comment or file as copied, so no fire copies it again; a second write changes nothing. */
+/** Record one beta comment, file or description as copied, so no fire copies it again; a second write changes nothing. */
 export async function recordCopy(copy: {
   betaIssueId: string;
   betaRowId: string;
-  kind: 'comment' | 'attachment';
+  kind: 'comment' | 'attachment' | 'description';
   devProjectId: string;
 }): Promise<void> {
   await db

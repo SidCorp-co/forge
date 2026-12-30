@@ -1,0 +1,1 @@
+**A criteria rewrite that renumbers says so, and a beta description edit reaches dev.** Replacing an issue's criteria names each kept criterion whose number moved; a description edited on beta after its port is copied to its dev item once.
