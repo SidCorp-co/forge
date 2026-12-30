@@ -116,6 +116,52 @@ describe('the release replay runs as core’s own step on a shipped release', ()
     ]);
   });
 
+  // 0.4.0-dev.1188: its two issues touched owed-cache.ts and owed-written.ts; its range 3efc392097..ddf9ae750f carried ISS-2318's last round.
+  const RANGE_1188 = {
+    base: '3efc392097'.padEnd(40, '0'),
+    head: 'ddf9ae750f'.padEnd(40, '0'),
+    files: [
+      'packages/core/src/masters/owed-cache.ts',
+      'packages/core/src/support/reply-lead.ts',
+      'packages/core/src/support/reply-shape.ts',
+      'packages/core/src/support/reply-release-check.ts',
+      'packages/core/src/support/reply-replay-release.ts',
+      'packages/core/src/support/thread-fixture.ts',
+    ],
+  };
+  const ROSTER_1188 = {
+    'iss-2356': ['packages/core/src/masters/owed-cache.ts'],
+    'iss-2361': ['packages/core/src/masters/owed-written.ts'],
+  };
+
+  it('planted red: release 0.4.0-dev.1188, whose roster touches no reply file but whose range does, is replayed (ISS-2287 c52)', async () => {
+    const { store, checks } = memoryStore(both);
+    const out = await run({ store, rangeOf: async () => RANGE_1188 }, ROSTER_1188);
+    expect(out.outcome?.report.verdict).toBe('pass');
+    expect(out.outcome?.report.touched).toEqual([
+      'packages/core/src/support/reply-lead.ts',
+      'packages/core/src/support/reply-shape.ts',
+      'packages/core/src/support/reply-release-check.ts',
+    ]);
+    expect(out.modelCalls.length).toBeGreaterThan(0);
+    expect(checks.get('run-1')?.verdict).toBe('pass');
+  });
+
+  it('a range touching no reply file still records not_required, naming the range, though an issue carried no paths (ISS-2287 c52)', async () => {
+    const { store, checks } = memoryStore(both);
+    const files = ['packages/core/src/masters/owed-cache.ts'];
+    const out = await run(
+      { store, rangeOf: async () => ({ ...RANGE_1188, files }) },
+      {
+        ...ROSTER_1188,
+        'iss-x': [],
+      },
+    );
+    expect(out.outcome?.report.verdict).toBe('not_required');
+    expect(out.modelCalls).toEqual([]);
+    expect(checks.get('run-1')?.reason).toContain('over its range 3efc392097..ddf9ae750f');
+  });
+
   it('planted red: a handler failure keeps an error row with the error text, throws, and a retry runs again', async () => {
     const { store, checks } = memoryStore(both);
     await expect(

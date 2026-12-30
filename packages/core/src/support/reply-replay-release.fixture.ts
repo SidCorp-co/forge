@@ -105,6 +105,7 @@ export function run(
       threads: THREADS,
       rooms: async () => [],
       pathsOf: async () => new Map(Object.entries(paths)),
+      rangeOf: async () => null,
       reopen: async ({ issueId, what }) => {
         reopened.push(issueId);
         whats.push(what);

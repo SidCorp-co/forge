@@ -128,7 +128,12 @@ export type { ViewerFacts } from './release-view.js';
 export { releasedLineReads } from './released-line.js';
 export { readServedAncestry, type ServedAncestryPassResult } from './served-ancestry.js';
 export { servedOnEnvironment } from './serving-reading.js';
-export { type RangeChange, type RangeReading, readRange } from './shipped-range.js';
+export {
+  keptRangesOf,
+  type RangeChange,
+  type RangeReading,
+  readRange,
+} from './shipped-range.js';
 export {
   releasesCarryingAt,
   type ShippedReleaseRun,

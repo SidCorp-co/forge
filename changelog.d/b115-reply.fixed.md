@@ -1,0 +1,1 @@
+**A second question waits its turn, and the replay sees every room change.** A draft asking a new numbered question while one is unanswered in the thread is advised to fold both into one lettered block or wait; a release whose range changes room-reply code is replayed (ISS-2287).

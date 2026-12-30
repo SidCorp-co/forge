@@ -1,6 +1,6 @@
 // Core runs the per-release replay of the room agent's replies itself (ISS-1528, orchestrator ruling
-// 2026-12-02): when a release run ships, the issues it carries are read for the files they changed
-// (`issues.merged_paths`); a release that touched a room agent file re-exports the configured real
+// 2026-12-02): when a release run ships, its kept range and the issues it carries are read for the files
+// they changed (`issues.merged_paths`); a release that touched a room agent file re-exports the configured real
 // threads into core's storage (`thread-fixture-export.ts`), regenerates their replies with the current
 // prompt over the stored fixtures, has the reply audit judge them (`reply-release-check.ts`), and keeps
 // pass, fail, not_run, not_required or error on the release run (`support_replay_checks`). A fail sends the room-agent issues
@@ -21,6 +21,7 @@ import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
+import { keptRangesOf } from '../release-batch/index.js';
 import { runDailyBars } from './reply-bars-daily.js';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 import { breachesByOwner, countReleaseBars, ownerIssueOf } from './reply-release-bars.js';
@@ -52,6 +53,8 @@ export interface ReplayDeps {
   threads?: readonly ReplayThread[];
   /** The issues' changed paths; read from `issues.merged_paths` where not given. */
   pathsOf?: (issueIds: readonly string[]) => Promise<Map<string, string[]>>;
+  /** The release run's kept range and the files it changed, null where unread; read from the run where not given. */
+  rangeOf?: (runId: string) => Promise<ShippedRange | null>;
   reopen?: (input: { issueId: string; what: string }) => Promise<'reopened' | 'stays' | 'unknown'>;
   system?: string;
   /** The issue of the project holding `ISS-<seq>`, the owner a reply-rule breach reopens; read from the issues where not given. */
@@ -59,6 +62,17 @@ export interface ReplayDeps {
   /** The user rooms' reply metrics over `[since, until)`; read from the reply rows where not given. */
   rooms?: (since: Date, until: Date) => Promise<RoomReplyMetrics[]>;
   now?: () => Date;
+}
+
+export interface ShippedRange {
+  base: string;
+  head: string;
+  files: string[];
+}
+
+async function keptRangeOf(runId: string): Promise<ShippedRange | null> {
+  const kept = (await keptRangesOf([runId])).get(runId);
+  return kept?.changed ? { ...kept, files: kept.changed.map((c) => c.path) } : null;
 }
 
 /** The paths each issue's landing changed, as the box read them at its merge. */
@@ -228,14 +242,18 @@ export async function replayOnShip(
     const byIssue = [...paths].map(([id, files]) => ({ id, touched: roomAgentTouched(files) }));
     const named = byIssue.filter((i) => i.touched.length > 0).map((i) => i.id);
     const unread = byIssue.filter((i) => (paths.get(i.id) ?? []).length === 0).map((i) => i.id);
-    if (named.length === 0) {
+    const range = await (deps.rangeOf ?? keptRangeOf)(p.runId);
+    const unrostered = range ? roomAgentTouched(range.files) : [];
+    if (named.length === 0 && unrostered.length === 0) {
       const report: ReleaseReplayReport = {
-        verdict: unread.length > 0 ? 'not_run' : 'not_required',
+        verdict: !range && unread.length > 0 ? 'not_run' : 'not_required',
         touched: [],
         threads: 0,
         replies: 0,
         findings: [],
-        reason: notRequiredWhy(p.issueIds, paths, p.version),
+        reason: range
+          ? `release ${p.version} touches no room agent file over its range ${range.base.slice(0, 10)}..${range.head.slice(0, 10)} (${range.files.length} changed file(s)), so there is nothing to regenerate`
+          : notRequiredWhy(p.issueIds, paths, p.version),
       };
       await keep(report, []);
       return { report, named, reopened: [], exported: [] };
@@ -243,7 +261,7 @@ export async function replayOnShip(
     const threads = deps.threads ?? REPLAY_THREADS;
     const exported = await exportReplayThreads(deps);
     const checked = await releaseReplayCheck({
-      changedFiles: [...paths.values()].flat(),
+      changedFiles: [...[...paths.values()].flat(), ...(range?.files ?? [])],
       fixtures: await store.fixtures(),
       model: deps.model ?? deploymentModel,
       expected: threads.map((t) => t.name),
