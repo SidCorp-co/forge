@@ -1,6 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { RunnerBuildComparison, RunnerBuildState } from '../runners/index.js';
 import { devicesPorts } from './ports.js';
-import { getPublishedRunnerBuild } from './published-build.js';
+import { getPublishedRunnerBuild, releaseDir } from './published-build.js';
 
 export type { RunnerBuildComparison };
 
@@ -17,6 +19,55 @@ interface ReferenceBuild {
    * cut from (`main`, or `dev` on RUNNER_RELEASE_CHANNEL=dev), or null.
    */
   channelHead: string | null;
+  hold: RunnerReleaseHold | null;
+}
+
+interface RunnerReleaseHold {
+  version: string | null;
+  code: string;
+  detail: string;
+  at: string | null;
+}
+
+function parseRecord(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readReleaseHold(): Promise<RunnerReleaseHold | null> {
+  const dir = releaseDir();
+  if (!dir) return null;
+  const raw = await readFile(join(dir, 'REFETCH.json'), 'utf8').catch(() => null);
+  if (raw === null) return null;
+  const r = parseRecord(raw);
+  if (r !== null && typeof r.code === 'string' && typeof r.detail === 'string') {
+    return {
+      version: typeof r.version === 'string' ? r.version : null,
+      code: r.code,
+      detail: r.detail,
+      at: typeof r.at === 'string' ? r.at : null,
+    };
+  }
+  return {
+    version: null,
+    code: 'RUNNER_REFETCH_RECORD_UNREADABLE',
+    detail: `${join(dir, 'REFETCH.json')} is not the record the runner refetch writes`,
+    at: null,
+  };
+}
+
+function currentHold(
+  hold: RunnerReleaseHold | null,
+  published: ReferenceBuild['published'],
+): RunnerReleaseHold | null {
+  if (hold === null || hold.version === null || published === null) return hold;
+  return devicesPorts().cmpVersion(hold.version, published.version) > 0 ? hold : null;
 }
 
 function short(sha: string): string {
@@ -24,7 +75,13 @@ function short(sha: string): string {
 }
 
 function judgeRelease(reference: ReferenceBuild): { state: RunnerBuildState; detail: string } {
-  const { published, channelHead: head } = reference;
+  const { published, channelHead: head, hold } = reference;
+  if (hold !== null) {
+    return {
+      state: hold.version !== null && published !== null ? 'behind' : 'unknown',
+      detail: `${hold.code}: ${hold.detail}`,
+    };
+  }
   if (published === null) {
     return { state: 'unknown', detail: 'no runner release is published' };
   }
@@ -99,8 +156,10 @@ function compareRunnerBuild(device: DeviceBuild, reference: ReferenceBuild): Run
   // release's follows only where it changes the verdict or the box's is clean.
   const detail =
     box.state === 'behind'
-      ? box.detail
-      : release.state === 'behind'
+      ? reference.hold
+        ? `${box.detail}; ${release.detail}`
+        : box.detail
+      : release.state === 'behind' || reference.hold
         ? `${box.detail}, but ${release.detail}`
         : box.detail;
   return { state: box.state, releaseState: release.state, outdated, detail };
@@ -118,10 +177,11 @@ interface DeviceRowBuild {
 export async function annotateDeviceBuilds<T extends DeviceRowBuild>(rows: T[]) {
   const published = await getPublishedRunnerBuild();
   const head = devicesPorts().channelRunnerHead();
+  const hold = currentHold(await readReleaseHold(), published);
   return rows.map((r) => {
     const build = compareRunnerBuild(
       { version: r.agentVersion, commit: r.agentCommit },
-      { published, channelHead: head },
+      { published, channelHead: head, hold },
     );
     return {
       ...r,
@@ -133,6 +193,7 @@ export async function annotateDeviceBuilds<T extends DeviceRowBuild>(rows: T[]) 
       runnerReleaseState: build.releaseState,
       agentBuildDetail: build.detail,
       agentOutdated: build.outdated,
+      runnerReleaseHold: hold,
     };
   });
 }

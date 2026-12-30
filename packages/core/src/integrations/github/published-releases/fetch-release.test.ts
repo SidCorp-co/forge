@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/integrations/github/published-releases/channel.ts
 // @direct-test-of packages/core/src/integrations/github/published-releases/channel-runner-head.ts
 // @direct-test-of packages/core/src/devices/install-routes.ts
+// @direct-test-of packages/core/src/devices/build-state.ts
 // @direct-test-of packages/core/src/integrations/github/published-releases/soak-gate.ts
 //
 // ISS-1358: a core whose RUNNER_RELEASE_CHANNEL is `dev` serves the newest dev-channel prerelease
@@ -35,7 +36,7 @@ function release(tag: string, prerelease: boolean, commit: string): PublicReleas
         at('forge-runner-x86_64-unknown-linux-gnu'),
         at('COMMIT'),
         at('VERSION'),
-        ...(soakBody === null ? [] : [at('SOAK')]),
+        ...((soaks[tag] ?? soakBody) === null ? [] : [at('SOAK')]),
       ];
     },
     commit,
@@ -54,12 +55,16 @@ let dir: string;
 let branchesRead: string[];
 let comparedFiles: string[] = [];
 let soakBody: string | null = null;
+let soaks: Record<string, string> = {};
+let releasesStatus = 200;
+let missingAssets: string[] = [];
 
 function github(releases: PublicRelease[]) {
   branchesRead = [];
   return vi.fn(async (input: string | URL) => {
     const url = String(input);
     if (url.includes('/releases?')) {
+      if (releasesStatus !== 200) return new Response('down', { status: releasesStatus });
       const page = Number(new URL(url).searchParams.get('page') ?? '1');
       return Response.json(page === 1 ? releases : []);
     }
@@ -74,7 +79,8 @@ function github(releases: PublicRelease[]) {
     const hit = releases.find((r) => url.startsWith(`https://github.test/${r.tag_name}/`));
     if (!hit) return new Response('missing', { status: 404 });
     const name = url.slice(url.lastIndexOf('/') + 1);
-    if (name === 'SOAK') return new Response(soakBody ?? '');
+    if (missingAssets.includes(name)) return new Response('missing', { status: 404 });
+    if (name === 'SOAK') return new Response(soaks[hit.tag_name] ?? soakBody ?? '');
     const body =
       name === 'COMMIT'
         ? `${(hit as PublicRelease & { commit: string }).commit}\n`
@@ -93,6 +99,9 @@ async function latestJson(): Promise<Record<string, unknown>> {
 beforeEach(async () => {
   comparedFiles = [];
   soakBody = null;
+  soaks = {};
+  releasesStatus = 200;
+  missingAssets = [];
   dir = await mkdtemp(join(tmpdir(), 'runner-release-'));
   vi.resetModules();
   vi.stubEnv('RUNNER_RELEASE_DIR', dir);
@@ -255,5 +264,88 @@ describe('ISS-1542 (REQ-117 BC-7): a build touching login or the room sandbox wa
         prefix,
       ).toBe(true);
     }
+  });
+});
+
+describe('ISS-2385: the dev line moves past a held build, and a refetch that serves nothing says why', () => {
+  const LOGIN_FILE = 'packages/runner/crates/forge-runner/src/cmd/judge_login.rs';
+  const NEWEST_SHA = 'c'.repeat(40);
+  const LINE = [release('runner-v0.18.0-dev.11', true, NEWEST_SHA), ...PLANTED.slice(0, 2)];
+
+  async function tick(releases: PublicRelease[]) {
+    vi.resetModules();
+    vi.stubGlobal('fetch', github(releases));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { refetchRunnerRelease, cmpVersion } = await import('./fetch-release.js');
+    await refetchRunnerRelease();
+    warn.mockRestore();
+    const { provideDevicesPorts } = await import('../../../devices/ports.js');
+    provideDevicesPorts({ cmpVersion, channelRunnerHead: () => null } as unknown as Parameters<
+      typeof provideDevicesPorts
+    >[0]);
+    const { annotateDeviceBuilds } = await import('../../../devices/build-state.js');
+    const [row] = await annotateDeviceBuilds([
+      { agentVersion: '0.18.0-dev.8', agentCommit: 'b'.repeat(40) },
+    ]);
+    return { served: (await readFile(join(dir, 'VERSION'), 'utf8')).trim(), row };
+  }
+
+  beforeEach(async () => {
+    vi.stubEnv('RUNNER_RELEASE_CHANNEL', 'dev');
+    await writeFile(join(dir, 'VERSION'), '0.18.0-dev.9\n');
+    await writeFile(join(dir, 'COMMIT'), `${OLD_DEV_SHA}\n`);
+  });
+
+  it('c1: a soaked build is served though a newer unsoaked one was cut after it, and the newer follows once it changes nothing gated', async () => {
+    comparedFiles = [LOGIN_FILE];
+    soaks['runner-v0.18.0-dev.10'] = JSON.stringify({
+      verdict: 'pass',
+      build: '0.18.0-dev.10',
+      sha: DEV_SHA,
+    });
+    const first = await tick(LINE);
+    expect(first.served).toBe('0.18.0-dev.10');
+    expect(first.row?.runnerReleaseHold?.code).toBe('RUNNER_SOAK_MISSING');
+    expect(first.row?.runnerReleaseHold?.version).toBe('0.18.0-dev.11');
+
+    comparedFiles = ['packages/runner/crates/runner-agent/src/other.rs'];
+    const second = await tick(LINE);
+    expect(second.served).toBe('0.18.0-dev.11');
+    expect(second.row?.runnerReleaseHold).toBeNull();
+    await expect(readFile(join(dir, 'REFETCH.json'), 'utf8')).rejects.toThrow();
+  });
+
+  it('c2: a held newest build is named on the box build state, not only in the log', async () => {
+    comparedFiles = [LOGIN_FILE];
+    const { served, row } = await tick(LINE);
+    expect(served).toBe('0.18.0-dev.9');
+    expect(row?.runnerReleaseState).toBe('behind');
+    expect(row?.agentOutdated).toBe(true);
+    expect(row?.agentBuildDetail).toContain(
+      'runner 0.18.0-dev.8 is behind the published 0.18.0-dev.9',
+    );
+    expect(row?.agentBuildDetail).toContain('RUNNER_SOAK_MISSING');
+    expect(row?.agentBuildDetail).toContain(LOGIN_FILE);
+  });
+
+  it('c2: a refetch that cannot read GitHub, or cannot install the build, is named on the box build state', async () => {
+    releasesStatus = 503;
+    const unread = await tick(LINE);
+    expect(unread.served).toBe('0.18.0-dev.9');
+    expect(unread.row?.runnerReleaseHold?.code).toBe('RUNNER_REFETCH_FAILED');
+    expect(unread.row?.runnerReleaseState).toBe('unknown');
+    expect(unread.row?.agentBuildDetail).toContain('GitHub releases API 503');
+
+    releasesStatus = 200;
+    missingAssets = ['forge-runner-x86_64-unknown-linux-gnu'];
+    const uninstalled = await tick(LINE);
+    expect(uninstalled.served).toBe('0.18.0-dev.9');
+    expect(uninstalled.row?.runnerReleaseHold).toMatchObject({
+      code: 'RUNNER_INSTALL_FAILED',
+      version: '0.18.0-dev.11',
+    });
+    expect(uninstalled.row?.agentBuildDetail).toContain(
+      'download forge-runner-x86_64-unknown-linux-gnu: 404',
+    );
   });
 });

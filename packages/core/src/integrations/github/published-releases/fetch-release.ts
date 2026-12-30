@@ -9,7 +9,7 @@ import {
   listRepoReleases,
   type PublicRelease as Release,
 } from './public-releases.js';
-import { assertSoaked } from './soak-gate.js';
+import { assertSoaked, SOAK_ASSET, type SoakHold } from './soak-gate.js';
 
 const REPO = process.env.RUNNER_RELEASE_REPO ?? 'SidCorp-co/forge';
 const TAG_PREFIX = 'runner-v';
@@ -83,18 +83,6 @@ function onChannel(r: Release, channel: RunnerReleaseChannel): boolean {
   return channel === 'dev' ? r.prerelease && line === 'dev' : !r.prerelease && line === 'main';
 }
 
-/** The highest-versioned release of `channel`'s line in `releases`, or null when none is. */
-export function pickLatestRunnerRelease(
-  releases: Release[],
-  channel: RunnerReleaseChannel,
-): Release | null {
-  const runner = releases.filter((r) => onChannel(r, channel));
-  if (runner.length === 0) return null;
-  return runner.reduce((best, r) =>
-    cmpVersion(tagToVersion(r.tag_name), tagToVersion(best.tag_name)) > 0 ? r : best,
-  );
-}
-
 /** The release's `COMMIT` asset, trimmed, or null where it published none. */
 async function fetchCommitAsset(release: Release): Promise<string | null> {
   const asset = release.assets.find((a) => a.name === COMMIT_ASSET);
@@ -104,17 +92,16 @@ async function fetchCommitAsset(release: Release): Promise<string | null> {
   return got.bytes.toString('utf8').trim() || null;
 }
 
-/**
- * The newest release of `channel`'s line, read page by page down GitHub's newest-first list: dev
- * prereleases are cut far more often than `main`'s releases and would push them off one page.
- */
-async function latestRunnerRelease(channel: RunnerReleaseChannel): Promise<Release | null> {
+/** `channel`'s line, newest first, from the first page of GitHub's list holding any of it. */
+async function lineReleases(channel: RunnerReleaseChannel): Promise<Release[]> {
   for (let page = 1; page <= MAX_PAGES; page++) {
     const releases = await listRepoReleases(REPO, page);
-    const picked = pickLatestRunnerRelease(releases, channel);
-    if (picked !== null || releases.length === 0) return picked;
+    const line = releases.filter((r) => onChannel(r, channel));
+    if (line.length > 0 || releases.length === 0) {
+      return line.sort((a, b) => cmpVersion(tagToVersion(b.tag_name), tagToVersion(a.tag_name)));
+    }
   }
-  return null;
+  return [];
 }
 
 /**
@@ -127,45 +114,47 @@ function servesAlready(current: string, version: string, channel: RunnerReleaseC
   return channelOfVersion(current) === channel && cmpVersion(current, version) >= 0;
 }
 
-async function run(): Promise<void> {
-  const dir = process.env.RUNNER_RELEASE_DIR;
-  if (!dir) {
-    console.log('[runner-release] RUNNER_RELEASE_DIR unset — skipping runner asset fetch');
-    return;
-  }
+interface RefetchHold {
+  version: string | null;
+  code:
+    | SoakHold['code']
+    | 'RUNNER_RELEASE_NONE'
+    | 'RUNNER_RELEASE_NO_ASSETS'
+    | 'RUNNER_INSTALL_FAILED'
+    | 'RUNNER_REFETCH_FAILED';
+  detail: string;
+}
 
-  const channel = servedRunnerChannel();
-  const release = await latestRunnerRelease(channel);
-  if (!release) {
-    console.log(
-      `[runner-release] no published ${channel}-channel runner-v* release found — skipping`,
-    );
-    return;
-  }
-  const version = tagToVersion(release.tag_name);
+const REFETCH_RECORD = 'REFETCH.json';
 
-  const current = await readFile(join(dir, 'VERSION'), 'utf8')
-    .then((s) => s.trim())
-    .catch(() => '');
-  if (current && servesAlready(current, version, channel)) {
-    console.log(
-      `[runner-release] up to date (have ${current}, latest ${channel} ${version}) — skipping`,
-    );
-    return;
-  }
+async function recordRefetch(dir: string, hold: RefetchHold | null): Promise<void> {
+  if (hold === null) return rm(join(dir, REFETCH_RECORD), { force: true });
+  await mkdir(dir, { recursive: true });
+  const tmp = join(dir, `${REFETCH_RECORD}.${process.pid}.tmp`);
+  await writeFile(tmp, `${JSON.stringify({ ...hold, at: new Date().toISOString() })}\n`, 'utf8');
+  await rename(tmp, join(dir, REFETCH_RECORD));
+}
 
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function install(
+  dir: string,
+  release: Release,
+  version: string,
+): Promise<Omit<RefetchHold, 'version'> | null> {
   const commit = await fetchCommitAsset(release);
   const hold = await assertSoaked(REPO, release, version, commit, dir);
-  if (hold) {
-    console.warn(`[runner-release] not served: ${hold.code}: ${hold.detail}`);
-    return;
-  }
+  if (hold) return hold;
 
   await mkdir(dir, { recursive: true });
   const assets = release.assets.filter((a) => a.name.startsWith(ASSET_PREFIX));
   if (assets.length === 0) {
-    console.log(`[runner-release] ${release.tag_name} has no ${ASSET_PREFIX}* assets — skipping`);
-    return;
+    return {
+      code: 'RUNNER_RELEASE_NO_ASSETS',
+      detail: `${release.tag_name} publishes no ${ASSET_PREFIX}* asset to serve`,
+    };
   }
 
   for (const asset of assets) {
@@ -191,9 +180,63 @@ async function run(): Promise<void> {
 
   // Write VERSION last — the install route keys "published?" off this file.
   await writeFile(join(dir, 'VERSION'), `${version}\n`, 'utf8');
-  console.log(
-    `[runner-release] published ${channel}-channel runner ${version} (${commit ?? 'no commit'}) to ${dir}`,
-  );
+  console.log(`[runner-release] published runner ${version} (${commit ?? 'no commit'}) to ${dir}`);
+  return null;
+}
+
+/** The newest build, else the newest soaked one above the served: dev cuts outrun a soak (ISS-2385). */
+async function refetch(dir: string): Promise<RefetchHold | null> {
+  const channel = servedRunnerChannel();
+  const line = await lineReleases(channel);
+  const newest = line[0];
+  if (!newest) {
+    return {
+      version: null,
+      code: 'RUNNER_RELEASE_NONE',
+      detail: `${REPO} publishes no ${channel}-channel runner-v* release`,
+    };
+  }
+
+  const current = await readFile(join(dir, 'VERSION'), 'utf8')
+    .then((s) => s.trim())
+    .catch(() => '');
+  const above = (r: Release) =>
+    !current || !servesAlready(current, tagToVersion(r.tag_name), channel);
+  if (!above(newest)) {
+    const latest = tagToVersion(newest.tag_name);
+    console.log(`[runner-release] up to date (have ${current}, latest ${channel} ${latest})`);
+    return null;
+  }
+
+  const soaked = line
+    .slice(1)
+    .filter((r) => above(r) && r.assets.some((a) => a.name === SOAK_ASSET));
+  let held: RefetchHold | null = null;
+  for (const release of [newest, ...soaked]) {
+    const version = tagToVersion(release.tag_name);
+    const kept = await install(dir, release, version).catch((err: unknown) => ({
+      code: 'RUNNER_INSTALL_FAILED' as const,
+      detail: `runner ${version} could not be installed: ${message(err)}`,
+    }));
+    if (kept === null) return held;
+    console.warn(`[runner-release] not served: ${kept.code}: ${kept.detail}`);
+    held ??= { version, ...kept };
+  }
+  return held;
+}
+
+async function run(): Promise<void> {
+  const dir = process.env.RUNNER_RELEASE_DIR;
+  if (!dir) {
+    console.log('[runner-release] RUNNER_RELEASE_DIR unset — skipping runner asset fetch');
+    return;
+  }
+  const hold = await refetch(dir).catch((err: unknown): RefetchHold => {
+    const detail = `the runner refetch could not read what to serve: ${message(err)}`;
+    console.warn(`[runner-release] RUNNER_REFETCH_FAILED: ${detail}`);
+    return { version: null, code: 'RUNNER_REFETCH_FAILED', detail };
+  });
+  await recordRefetch(dir, hold);
 }
 
 /** Whether this core serves runner builds from its own disk, and so keeps them fresh. */
@@ -208,15 +251,11 @@ export function servesRunnerReleases(): boolean {
 export async function refetchRunnerRelease(): Promise<void> {
   await refreshChannelRunnerHead();
   await run().catch((err: unknown) => {
-    console.warn(
-      `[runner-release] periodic refetch skipped: ${err instanceof Error ? err.message : String(err)}`,
-    );
+    console.warn(`[runner-release] periodic refetch skipped: ${message(err)}`);
   });
 }
 
-// Only run when invoked directly (`node dist/integrations/github/published-releases/fetch-release.js`), not
-// when imported by the unit tests — otherwise importing the pure helpers would
-// trigger a live GitHub fetch and `process.exit(0)`.
+// Only when run directly (the image's boot fetch), never on a test's import.
 const isMain = argv[1] && import.meta.url === pathToFileURL(argv[1]).href;
 if (isMain) {
   run()

@@ -80,3 +80,23 @@ describe('a box judged against the dev channel release', () => {
     expect(row.latestAgentVersion).toBeNull();
   });
 });
+
+describe('ISS-2385: the refetch record beside the published build', () => {
+  it('a record for a build no newer than the served one is stale and not named', async () => {
+    await writeFile(
+      join(dir, 'REFETCH.json'),
+      JSON.stringify({ version: '0.18.0-dev.10', code: 'RUNNER_SOAK_MISSING', detail: 'held' }),
+    );
+    const row = await box('0.18.0-dev.10', DEV_SHA);
+    expect(row.runnerReleaseHold).toBeNull();
+    expect(row.runnerReleaseState).toBe('current');
+  });
+
+  it('a record that is not the refetch’s is named unreadable, never read as served', async () => {
+    await writeFile(join(dir, 'REFETCH.json'), 'not json');
+    const row = await box('0.18.0-dev.10', DEV_SHA);
+    expect(row.runnerReleaseHold?.code).toBe('RUNNER_REFETCH_RECORD_UNREADABLE');
+    expect(row.runnerReleaseState).toBe('unknown');
+    expect(row.agentBuildDetail).toContain('RUNNER_REFETCH_RECORD_UNREADABLE');
+  });
+});
