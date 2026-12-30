@@ -30,6 +30,12 @@ export interface Allowed {
 
 export const ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/work-cards.ts',
+    phrase: 'A master answering in a room it voices may say a missing permission there',
+    reason:
+      "the check_result card's line for a project master answering a check at that door (FB-1743), read by the caller, never posted in a room",
+  },
+  {
     file: 'support/room-setup-tool.ts',
     reason:
       "the rooms.setup door's description and card (ISS-2327), read by the agent calling it, never posted in a room",

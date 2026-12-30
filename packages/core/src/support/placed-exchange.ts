@@ -48,6 +48,9 @@ export const placedAsExchange: SQL = sql`(
   EXISTS (SELECT 1 ${PLACED_POINTS})
   AND NOT EXISTS (SELECT 1 ${PLACED_POINTS}
     AND (cn.kind <> 'fact' OR cp.created_at < ${FACT_MEANS_EXCHANGE_FROM.toISOString()}::timestamptz)
-    AND NOT (cn.kind = 'wait' AND lower(trim(COALESCE(cn.fields->>'owedBy', ''))) NOT IN ('', 'agent', 'master'))
+    AND NOT (cn.kind = 'wait' AND lower(trim(COALESCE(cn.fields->>'owedBy', ''))) NOT IN (${sql.join(
+      [...OF_THE_ROOM].map((v) => sql`${v}`),
+      sql`, `,
+    )}))
     AND cn.state NOT IN ('closed', 'dropped'))
 )`;

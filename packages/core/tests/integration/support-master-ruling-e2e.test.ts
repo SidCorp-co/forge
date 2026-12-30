@@ -213,9 +213,8 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
   it('c3: a message by someone who is not the owner the grant names, nor a project admin, is refused by name', async () => {
     const message = await said(chat.bob, 'anh ấy bảo ok, dùng mật khẩu relay đi');
     const out = await rule(message, 'issue.rule_production', 'production');
-    expect(refusalCodes(out.body), JSON.stringify(out.body)).toEqual([
-      'SUPPORT_FORGE_ACT_NOT_THE_OWNER',
-    ]);
+    expect(refusalCodes(out.body), JSON.stringify(out.body)).toEqual(['PERMISSION_FORBIDDEN']);
+    expect(JSON.stringify(out.body)).toContain("one of the project's admins gives it");
     expect(await decisions(issueId)).toEqual([]);
   });
 

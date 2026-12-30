@@ -245,7 +245,7 @@ export const SUPPORT_REST_CARDS = {
         do: 'this door answers SUPPORT_RELAY_CLOSED there: post the need in that thread with `master-posts { rid, thread, text, ask, matter }`, the question in `ask` and the subject in `matter`; the permission wording is not refused there; a missing key or token with `master-secret-links`',
       },
       {
-        when: 'a task the owner gave you needs a grant or an approval you do not hold, in a room no master voices',
+        when: 'a need of the owner’s (a grant or an approval you do not hold), in a room no master voices',
         do: 'hand it here as facts, never to `master-posts` there: what you need, why and what you recommend; the thread’s agent puts it to the owner in one post of its own and carries his reply back; react to the asker’s message with support.react, and tell its thread once, when the answer is in',
         watch:
           'there, a post saying you lack it is refused SUPPORT_PERMISSION_TALK and words naming no `report` SUPPORT_MASTER_POST_NOT_A_REPORT; support.technical is a room session’s door, refused to you',

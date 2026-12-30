@@ -17,6 +17,7 @@ vi.mock('../db/client.js', () => ({
   },
 }));
 vi.mock('./master-post.js', () => ({ TOOL: 'master_post' }));
+vi.mock('./master-voice-post.js', () => ({ isVoiced: async () => true }));
 vi.mock('./post-reach.js', () => ({
   masterReach: async () => ({ rooms: [{ room: { rid: 'OPS', kind: 'operations' } }] }),
 }));
