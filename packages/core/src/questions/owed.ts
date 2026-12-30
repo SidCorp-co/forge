@@ -1,9 +1,9 @@
-// Who owes a decision (REQ-79 BC-13, BC-14; owner ruling 2026-10-31): agents decide by default and
-// record what they decided. A person is asked only on a project that asked for control (`strict`),
-// and there only for a decision its asker judged serious: irreversible, real money, credentials or
-// product direction; or where the project's own rule names that person's act (ISS-869): a project
-// that wrote a rule asking for its owner keeps it, whatever its gate profile. Every other decision is
-// the project's master's or agent's. The ask doors, the questions core asks, the answer door and the
+// Who owes a decision (REQ-79 BC-13, BC-14; owner ruling 2026-10-31; REQ-133 BC-4): agents decide by
+// default and record what they decided. An agent asks a person, on any project, only what only a person
+// owns, which its asker marks serious: irreversible, real money, credentials or product direction; or
+// where the project's own rule names that person's act (ISS-869). A decision core asks itself is a
+// person's only where the project asked for control (`strict`) and it is serious. Every other decision
+// is the project's master's or agent's. The ask doors, the questions core asks, the answer door and the
 // void door all read it here; what makes an act serious is the one table's (`@forge/contracts/who-owes`).
 
 import type { QuestionRefusalCode } from '@forge/contracts/questions';
@@ -141,11 +141,11 @@ export async function owedBlockerOf(input: {
   const serious = input.serious === true;
   if (input.decides) return decisionOwedBy(input.projectId, serious);
   if (!input.askedByRun && !input.askedByAgent) return 'human';
-  const why = await agentDecidesWhy(input.projectId, { serious, rule: input.rule });
-  if (why === null) return 'human';
+  // what only a person owns is theirs on any project, whatever its gate profile (REQ-133 BC-4)
+  if (serious || input.rule !== undefined) return 'human';
   throw refuse(
     'QUESTION_AGENT_DECIDES',
-    `an agent asks a person only for a decision it judged serious (${SERIOUS}) on a project that asked for control, or for an act the project's own rule names as that person's: ${why}. Decide it and record the decision on the item it shapes, or ask the project's master with \`blockerKind: "master_or_peer"\`; on a strict project, a serious one is asked with \`serious: true\`; where a rule of this project asks for the person's act, name it with \`rule: "<its knowledge slug>"\``,
+    `an agent asks a person, on any project, only what only a person owns (${SERIOUS}), marked \`serious: true\`, or an act the project's own rule names as that person's, and this question is neither. Decide it and record the decision on the item it shapes, or ask the project's master with \`blockerKind: "master_or_peer"\`; where a rule of this project asks for the person's act, name it with \`rule: "<its knowledge slug>"\``,
     '/blockerKind',
   );
 }

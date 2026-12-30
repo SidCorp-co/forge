@@ -34,11 +34,8 @@ const RECORD_CASE_ASK = `forge-runner api issues/<id>/events -X POST -d '{"kind"
 export function unaskedWaitLine(waits: readonly UnaskedWaitOwed[] | undefined): string {
   if (!waits || waits.length === 0) return '';
   const named = waits.map((w) => `${w.key} on ${w.who}, ${w.hours} h at \`${w.status}\``);
-  const profile = waits[0]?.profile ?? 'standard';
-  const ask =
-    profile === 'strict'
-      ? ` Where the matter is serious (${OWNER_ASK_LIST}), ask it as a question on the issue, \`${SERIOUS_ASK}\`, and the owner reads it on his Needs you; anything else is yours to decide on this strict project.`
-      : ` Forge leaves the matter to you on this \`${profile}\` project: a question to the person is refused \`QUESTION_AGENT_DECIDES\` unless a rule of this project names their act.`;
+  // what only a person owns is asked of them on any profile (REQ-133 BC-4); the rest is the master's
+  const ask = ` Where the matter is serious (${OWNER_ASK_LIST}), ask it as a question on the issue, \`${SERIOUS_ASK}\`, and the owner reads it on his Needs you; anything else is yours to decide, and a question to the person about it is refused \`QUESTION_AGENT_DECIDES\`.`;
   return ` Rule \`${waits[0]?.rule ?? 'person-wait-unasked'}\`: ${waits.length} issue${agrees(waits.length, ' waits', 's wait')} on a named person and nobody has asked them (${named.join('; ')}).${ask} Where it is a choice, decide it and record the decision on the issue. Where only that person can make the check (their own account or device, such as their mailbox), put it to them in the project's room in one block (guide \`room-reply\`, \`${ROOM_ASK}\`), then record the ask as a decision citing the post's chat message id (the post's reply names it as \`messageId\`), \`${RECORD_ASK}\`, and the issue reads as asked from then on; where you already asked them in chat, only record that ask. Where another seat asked them (another project's agent, or a person by direct message) and a message of a case your project has a seat in records it, record a decision citing that message as \`case <case id> message <n>\`, \`${RECORD_CASE_ASK}\`. Where no chat or case message records the ask, record who asked, where and when as the decision's three named parts, \`${RECORD_OUTSIDE_ASK}\`: all three, or it is refused naming the missing one; the words alone are no record. The owner is told at 12 hours of silence; if the issue does not wait on a person, record a decision that says what it does wait on.`;
 }
 

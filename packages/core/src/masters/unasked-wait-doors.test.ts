@@ -62,16 +62,25 @@ describe('the unasked-wait line gives only asks Forge takes, on each gate profil
     profile.now = 'standard';
   });
 
-  it.each(['standard', 'yolo'] as const)(
-    'on a %s project it says the matter is the master’s and shows no question to the person',
+  // REQ-133 BC-4 (ISS-2379 c4): what only a person owns is theirs on any project, not on strict alone
+  it.each(['standard', 'yolo', 'strict'] as const)(
+    'on a %s project it shows the serious question and leaves a routine one to the master',
     async (p) => {
       profile.now = p;
       const line = lineFor(p);
-      expect(line).toContain(`Forge leaves the matter to you on this \`${p}\` project`);
-      expect(bodyAfter(line, 'questions')).toBeNull();
+      expect(line).toContain('anything else is yours to decide');
+      expect(bodyAfter(line, 'questions')).toMatchObject({ serious: true });
       await expect(
         owedBlockerOf({ projectId: PROJECT, blockerKind: 'human', askedByAgent: true }),
       ).rejects.toThrow(/^QUESTION_AGENT_DECIDES:/);
+      await expect(
+        owedBlockerOf({
+          projectId: PROJECT,
+          blockerKind: 'human',
+          serious: true,
+          askedByAgent: true,
+        }),
+      ).resolves.toBe('human');
     },
   );
 
@@ -148,9 +157,8 @@ describe('the unasked-wait line gives only asks Forge takes, on each gate profil
     ).toBeNull();
   });
 
-  it('on a strict project the serious question it shows passes the option and owing checks', async () => {
-    profile.now = 'strict';
-    const body = fill(bodyAfter(lineFor('strict'), 'questions')) as {
+  it('the serious question it shows passes the option and owing checks', async () => {
+    const body = fill(bodyAfter(lineFor('standard'), 'questions')) as {
       options: Parameters<typeof checkAnswer>[0] extends infer A
         ? A extends { options: infer O }
           ? O

@@ -11,7 +11,7 @@
  * decision. Outside `strict`, and under it for a question its asker did not judge serious (BC-13),
  * an agent's token answers a question a person was asked, with its reason, recorded as an agent's;
  * one marked serious on a strict project stays a person's. An agent asking a person what it may
- * decide is refused by name, and a decision core asks on a requirement is owed to the project's
+ * decide is refused by name, on any project (REQ-133 BC-4), and a decision core asks on a requirement is owed to the project's
  * master unless the project is strict. Against real Postgres, over REST and `/mcp`.
  */
 
@@ -216,13 +216,20 @@ async function askOn(token: string, body: Json) {
 }
 
 describe('REQ-79 BC-14: an agent asking a person what it may decide is refused by name', () => {
-  it('outside strict, refuses an agent’s ask of a person, serious or not, and takes one of the master', async () => {
+  // REQ-133 BC-4 (ISS-2379 c4): a real-money question, marked serious with a recommendation, was
+  // refused here on a project with no gates; what only a person owns is theirs on any project
+  it('outside strict, refuses a routine ask of a person, takes a serious one, and takes one of the master', async () => {
     const plain = await askOn(tok.agent, {});
     expect(plain.status).toBe(422);
     expect(plain.body.code).toBe('QUESTION_AGENT_DECIDES');
     expect(JSON.stringify(plain.body)).toContain('master_or_peer');
+    expect(JSON.stringify(plain.body)).not.toContain('asked for control');
     const serious = await askOn(tok.agent, { blockerKind: 'human', serious: true });
-    expect(serious.body.code).toBe('QUESTION_AGENT_DECIDES');
+    expect(serious.status, JSON.stringify(serious.body)).toBe(201);
+    expect(await stored(serious.body.id as string)).toMatchObject({
+      blocker_kind: 'human',
+      serious: true,
+    });
     const ofMaster = await askOn(tok.agent, { blockerKind: 'master_or_peer' });
     expect(ofMaster.status, JSON.stringify(ofMaster.body)).toBe(201);
   });
