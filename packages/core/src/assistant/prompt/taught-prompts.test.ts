@@ -136,4 +136,20 @@ describe('the assistant reads its prompt texts from knowledge (REQ-140 BC-1)', (
     }
     expect(served).not.toContain('OWN-session-auto-title');
   });
+
+  it("fills a session title's message as written, never reading $& or $' in it as a replacement pattern", async () => {
+    const asked: string[] = [];
+    provideSessionTitleTeaching({
+      taughtText: async () => ({ body: 'Title this: {message} END' }),
+    });
+    provideAgentSessionsPorts({
+      callFastModel: async (_scope: unknown, prompt: string) => {
+        asked.push(prompt);
+        return null;
+      },
+    } as never);
+    const message = "How do I deploy $& the app $' and $` here?";
+    await applyAutoTitleAsync({ sessionId: 's1', userMessage: message, fallbackTitle: 'x' });
+    expect(asked).toEqual([`Title this: ${message} END`]);
+  });
 });

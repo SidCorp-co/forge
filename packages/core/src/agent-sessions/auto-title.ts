@@ -42,7 +42,7 @@ async function generateSessionTitle(userMessage: string): Promise<string | null>
   const { body } = await teaching.get().taughtText(TITLE_PROMPT_SLUG);
   const raw = await agentSessionsPorts().callFastModel(
     { surface: 'agent-session' },
-    body.replace('{message}', sanitized),
+    body.replace('{message}', () => sanitized),
     TITLE_MAX_TOKENS,
   );
   if (!raw) return null;
