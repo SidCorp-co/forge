@@ -90,6 +90,13 @@ describe('a wait on the master a decision holds reads held, not queued (ISS-1751
     expect(s.waitingOn.rule).not.toContain('a decision holds it');
   });
 
+  it('a condition naming a date that has passed reads queued again (ISS-2096 c34)', () => {
+    const lapsed = dated(null, 'the key is issued, or 2026-12-09, whichever comes first');
+    const s = deriveIssueStanding(answeredPark({ decision: lapsed }));
+    expect(s.attentionGroup).not.toBe('paused');
+    expect(s.waitingOn.rule).not.toContain('a decision holds it');
+  });
+
   it('a decision recorded before the wait began holds nothing', () => {
     const before = {
       ...dated(new Date('2026-12-20T00:00:00Z')),

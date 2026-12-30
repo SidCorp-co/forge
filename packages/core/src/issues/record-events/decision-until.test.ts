@@ -1,5 +1,5 @@
 // ISS-607: a decision's `until` names a date only where it is an ISO 8601 date or a date-time with
-// its zone; any other text is a condition no clock ends. `Date.parse` reads the sentences below as
+// its zone; any other text is a condition, ended only by a date it names. `Date.parse` reads the sentences below as
 // dates, which is the guess this reader refuses to make.
 
 import { describe, expect, it } from 'vitest';
@@ -53,6 +53,15 @@ describe('decisionUntilWarnings', () => {
     expect(rest).toEqual([]);
     expect(warning).toMatch(/^DECISION_UNTIL_CONDITION: /u);
     expect(warning).toContain('`the owner admits or drops ISS-304`');
+  });
+
+  it('names the date a condition lapses on, where it names one (ISS-2096 c34)', () => {
+    const [warning] = decisionUntilWarnings(
+      'decision',
+      decision('ISS-1885 is landed and live, or 2026-12-24, whichever comes first'),
+      NOW,
+    );
+    expect(warning).toContain('lapses on 2026-12-24T00:00:00.000Z, the latest date it names');
   });
 
   it('names a date already passed', () => {

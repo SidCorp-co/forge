@@ -207,4 +207,16 @@ describe('a requirement a live decision holds', () => {
     expect(s.waitingOn.act).toBe('break down now; overdue since 2026-12-29');
     expect(s.tasks.find((t) => t.kind === 'breakdown')).toMatchObject({ overdue: true });
   });
+
+  it('lapses a condition at the date it names, as REQ-90 read (ISS-2096 c34)', () => {
+    const req90 = 'ISS-1885 is landed and live, or 2026-12-24, whichever comes first';
+    const before = req158({ until: null, condition: req90 }, at('2026-12-23T23:00:00Z'));
+    expect(before.waitingOn.act).toMatch(/^held by a decision while ISS-1885 is landed/);
+    expect(before.waitingOn.act).not.toMatch(overdueWords);
+    const after = req158({ until: null, condition: req90 });
+    expect(after.waitingOn.act).toBe('break down now; overdue since 2026-12-29');
+    expect(after.waitingOn.rule).not.toContain('a decision holds it');
+    const lapsed = req158({ until: null, condition }, at('2027-01-07T00:00:00Z'));
+    expect(lapsed.waitingOn.act).toBe('break down now; overdue since 2026-12-29');
+  });
 });

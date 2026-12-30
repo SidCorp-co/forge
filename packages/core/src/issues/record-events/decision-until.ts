@@ -1,29 +1,20 @@
 // How a decision record's `until` field is read (ISS-607). It ends the decision on a date only where
 // it names one unambiguously: an ISO 8601 date (`2026-11-01`, read as its start, 00:00 UTC) or a
 // date-time carrying its zone (`2026-11-01T09:00Z`, `2026-11-01T09:00+07:00`). Any other text is a
-// condition, which no clock ends: the decision holds while the item waits on the act it was recorded
-// on, its wait turning overdue included, and ends once another act is owed (ISS-1037). `Date.parse`
+// condition: the decision holds while the item waits on the act it was recorded on, and ends once
+// another act is owed (ISS-1037) or the latest date it names passes (ISS-2096 c34). `Date.parse`
 // is never asked to guess, since it reads many sentences as old dates ("the owner admits or drops
 // ISS-304" as the year 303) and so expired a person's decision as it was written. The write is told
 // how its `until` was read, so the reading is never a silent one.
 
 import { type IssueStatus, TAKEABLE_STATUSES } from '@forge/contracts/issue-machine';
+import { conditionLapsesAt, isCalendarDay } from '../../lib/held-by-decision.js';
 
 export type DecisionUntil = { kind: 'date'; at: Date } | { kind: 'condition'; text: string };
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const DATE_TIME =
   /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u;
-
-/** Whether year, month and day name a day of the calendar: `Date.parse` rolls 02-30 into March. */
-function isCalendarDay(year: string, month: string, day: string): boolean {
-  const at = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
-  return (
-    at.getUTCFullYear() === Number(year) &&
-    at.getUTCMonth() === Number(month) - 1 &&
-    at.getUTCDate() === Number(day)
-  );
-}
 
 /** The `until` text read as a date where it names one unambiguously, else as a condition. */
 export function readDecisionUntil(text: string): DecisionUntil {
@@ -50,8 +41,12 @@ interface Field {
 export function untilReadingWarnings(name: string, text: string, now: Date): string[] {
   const until = readDecisionUntil(text);
   if (until.kind === 'condition') {
+    const lapses = conditionLapsesAt(until.text);
+    const ends = lapses
+      ? `, and lapses on ${lapses.toISOString()}, the latest date it names`
+      : ', however long, and no date ends it';
     return [
-      `DECISION_UNTIL_CONDITION: ${name} \`${until.text}\` is no ISO 8601 date (2026-11-01) or date-time with a zone (2026-11-01T09:00Z), so it is read as a condition: the decision holds while the item waits on the same act, however long, and no date ends it`,
+      `DECISION_UNTIL_CONDITION: ${name} \`${until.text}\` is no ISO 8601 date (2026-11-01) or date-time with a zone (2026-11-01T09:00Z), so it is read as a condition: the decision holds while the item waits on the same act${ends}`,
     ];
   }
   if (until.at <= now) {

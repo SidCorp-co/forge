@@ -44,7 +44,7 @@ const fieldOf = (fields: unknown, key: string): string | null => {
   return value.length > 0 ? value : null;
 };
 
-/** The date an `until` names, or null for none or a condition, which no clock ends (`decision-until.ts`). */
+/** The date an `until` names, or null for none or a condition, which only a date it names ends (`decision-until.ts`). */
 const dateOf = (text: string | null): Date | null => {
   if (!text) return null;
   const until = readDecisionUntil(text);
