@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/support/room-day.ts
-// ISS-2288 c141 (FB-1800): Forge-Communicate's window 2026-12-29T01:00:15Z..2026-12-30T01:00:15Z read
-// WOke0B2gIQccGn66N as answered only because a settle of a wait notice came later in its thread.
+// ISS-2288 c141 (FB-1800): WOke0B2gIQccGn66N read answered by a later settle of a wait notice.
 import { describe, expect, it } from 'vitest';
 import { roomDayOf } from './room-day.js';
 import { MASTER_POST, MASTER_SETTLE } from './thread-answer.js';
