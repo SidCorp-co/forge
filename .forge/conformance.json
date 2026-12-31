@@ -459,6 +459,11 @@
           "why": "voidReason is the line a question's Activity prints when it dies with its work, so it is a page line wherever a core file writes it, listed or not (ISS-1746); none of core's agent text is written under that name"
         },
         {
+          "file": "packages/core/src/masters/session-stops.ts",
+          "only": ["STOPPED_ON"],
+          "why": "what a session is stopped on, inside the case title Needs you shows (ISS-2408)"
+        },
+        {
           "file": "packages/core/src/issues/pipeline-health-reasons.ts",
           "only": [
             "SHORT"
