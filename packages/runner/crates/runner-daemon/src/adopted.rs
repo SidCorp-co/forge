@@ -10,6 +10,7 @@ use runner_platform::error::Result;
 use runner_transport::adopted::{self as adopted_api, AdoptedReport, Dialog};
 use runner_transport::CoreClient;
 use runner_workspace::adopted_pane::{self, PaneRead, Tmux};
+use runner_workspace::adopted_transcript::Seat;
 use runner_workspace::bg_session::prompt;
 use runner_workspace::composer::{self, Composer, Standing};
 use runner_workspace::terminal::{CHAT_PREFIX, JOB_PREFIX, MASTER_PREFIX};
@@ -225,10 +226,12 @@ pub fn health(read: &PaneRead, hooks: Option<&Activity>) -> Health {
     }
 }
 
+/// `written_ms` is when the session last wrote its transcript (unix ms), where it was found.
 pub fn report_of(
     a: &Adopted,
     read: Option<(&PaneRead, &Health)>,
     hooks: Option<&Activity>,
+    written_ms: Option<i64>,
     now_ms: i64,
 ) -> AdoptedReport {
     let (state, dialog) = match read.map(|(_, h)| h) {
@@ -243,13 +246,8 @@ pub fn report_of(
         Some(h) => (h.wire(), None),
     };
     let pane = hooks.map(|h| crate::master_pass::pane_facts(h, None, now_ms));
-    let drawn = match read.map(|(r, _)| r) {
-        Some(PaneRead::Seen {
-            idle: Some(idle), ..
-        }) => Some(u64::try_from(idle.as_millis()).unwrap_or(u64::MAX)),
-        _ => None,
-    };
-    let last_activity_ago_ms = match (pane.as_ref().map(|p| p.last_event_ago_ms), drawn) {
+    let written = written_ms.map(|at| u64::try_from(now_ms.saturating_sub(at)).unwrap_or(0));
+    let last_activity_ago_ms = match (pane.as_ref().map(|p| p.last_event_ago_ms), written) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
     };
@@ -318,9 +316,9 @@ impl Watch {
         led: &mut Ledger,
         tmux: &impl Tmux,
         activity: &Activities,
+        seat: &Seat,
         core: &impl Core,
         now_ms: i64,
-        now_secs: u64,
     ) -> Vec<Seen> {
         let rows = match led.adopted_sessions() {
             Ok(rows) => rows,
@@ -338,16 +336,26 @@ impl Watch {
         for a in &rows {
             let hooks = activity.get(&activity_key(&a.name));
             if a.released_at.is_some() {
-                reports.push(report_of(a, None, hooks.as_ref(), now_ms));
+                reports.push(report_of(a, None, hooks.as_ref(), None, now_ms));
                 seen.push(Seen {
                     name: a.name.clone(),
                     health: None,
                 });
                 continue;
             }
-            let read = adopted_pane::read(tmux, &a.socket, &a.pane_id, now_secs).await;
+            let read = adopted_pane::read(tmux, &a.socket, &a.pane_id).await;
             let h = health(&read, hooks.as_ref());
-            reports.push(report_of(a, Some((&read, &h)), hooks.as_ref(), now_ms));
+            let written = match &read {
+                PaneRead::Seen { pid: Some(pid), .. } => seat.last_written_ms(*pid),
+                _ => None,
+            };
+            reports.push(report_of(
+                a,
+                Some((&read, &h)),
+                hooks.as_ref(),
+                written,
+                now_ms,
+            ));
             seen.push(Seen {
                 name: a.name.clone(),
                 health: Some(h),
@@ -396,6 +404,7 @@ pub async fn run(
 ) {
     let client = client.bounded(crate::session_beat::CALL_BOUND);
     let mut watch = Watch::default();
+    let seat = Seat::system();
     let mut ledger: Option<Ledger> = None;
     let mut tick = tokio::time::interval(EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -411,9 +420,9 @@ pub async fn run(
                         led,
                         &adopted_pane::SystemTmux,
                         &activity,
+                        &seat,
                         &client,
                         agent_activity::now_ms(),
-                        u64::try_from(runner_platform::clock::now_secs()).unwrap_or(0),
                     )
                     .await;
             }

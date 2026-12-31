@@ -24,6 +24,8 @@ struct Fake {
     screen: RefCell<String>,
     gone: RefCell<bool>,
     socket_path: String,
+    /// When the pane last printed (unix s), tmux's `window_activity`.
+    drawn_at: RefCell<u64>,
 }
 
 impl Fake {
@@ -33,7 +35,26 @@ impl Fake {
             screen: RefCell::new(screen.to_string()),
             gone: RefCell::new(false),
             socket_path: "/tmp/tmux-1000/roto".into(),
+            drawn_at: RefCell::new(1_700_000_000),
         }
+    }
+
+    /// tmux's answer to a `display-message` format: each `#{name}` it asks, tab-joined.
+    fn format(&self, asked: &str) -> String {
+        let fields: Vec<String> = asked
+            .split('\t')
+            .map(|f| match f {
+                "#{pane_id}" => "%0".to_string(),
+                "#{session_name}" => "roto-crm".to_string(),
+                "#{pane_pid}" => "4242".to_string(),
+                "#{pane_current_path}" => "/home/dev/forge/projects/forge-core".to_string(),
+                "#{socket_path}" => self.socket_path.clone(),
+                "#{pane_dead}" => "0".to_string(),
+                "#{window_activity}" => self.drawn_at.borrow().to_string(),
+                other => panic!("the fake tmux was asked an unknown format `{other}`"),
+            })
+            .collect();
+        format!("{}\n", fields.join("\t"))
     }
 
     fn verbs(&self) -> Vec<String> {
@@ -54,11 +75,7 @@ impl Tmux for Fake {
             });
         }
         let stdout = match args[0] {
-            "display-message" if args[4].starts_with("#{pane_id}\t#{session_name}") => format!(
-                "%0\troto-crm\t4242\t/home/dev/forge/projects/forge-core\t{}\n",
-                self.socket_path
-            ),
-            "display-message" => "%0\t0\t1700000000\n".to_string(),
+            "display-message" => self.format(args[4]),
             "capture-pane" => self.screen.borrow().clone(),
             _ => String::new(),
         };
@@ -103,7 +120,14 @@ async fn adopted(led: &mut Ledger, tmux: &Fake) -> Adopted {
 }
 
 const NOW_MS: i64 = 1_700_000_030_000;
-const NOW_SECS: u64 = 1_700_000_030;
+
+/// A seat with no process tree and no Claude Code files: no transcript is ever found.
+fn seat() -> Seat {
+    Seat {
+        proc_root: PathBuf::from("/nonexistent/forge-adopted-proc"),
+        claude_dir: None,
+    }
+}
 
 // ---- a real tmux server ------------------------------------------------------------------------
 
@@ -267,27 +291,20 @@ async fn every_look_at_an_adopted_pane_is_a_read_whether_it_shows_a_dialog_or_is
     adopted(&mut led, &tmux).await;
     let (activity, core) = (Activities::new(), Told::default());
     let mut w = Watch::default();
-    w.pass(&mut led, &tmux, &activity, &core, NOW_MS, NOW_SECS)
+    w.pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS)
         .await;
     *tmux.screen.borrow_mut() = AT_PROMPT.into();
-    w.pass(
-        &mut led,
-        &tmux,
-        &activity,
-        &core,
-        NOW_MS + 15_000,
-        NOW_SECS + 15,
-    )
-    .await;
+    w.pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS + 15_000)
+        .await;
     *tmux.gone.borrow_mut() = true;
     for i in 0..3 {
         w.pass(
             &mut led,
             &tmux,
             &activity,
+            &seat(),
             &core,
             NOW_MS + 30_000 + i,
-            NOW_SECS + 30,
         )
         .await;
     }
@@ -323,14 +340,7 @@ async fn a_watched_pane_on_a_real_server_stands_untouched_under_its_dialog() {
     let mut w = Watch::default();
     for i in 0..3 {
         let seen = w
-            .pass(
-                &mut led,
-                &SystemTmux,
-                &activity,
-                &core,
-                NOW_MS + i,
-                NOW_SECS,
-            )
+            .pass(&mut led, &SystemTmux, &activity, &seat(), &core, NOW_MS + i)
             .await;
         assert!(
             matches!(seen[0].health, Some(Health::Stuck { source: "pane", .. })),
@@ -421,7 +431,7 @@ async fn the_hooks_and_the_pane_reach_core_in_the_master_pane_s_shape() {
     let core = Told::default();
     let mut w = Watch::default();
     let now = agent_activity::now_ms();
-    w.pass(&mut led, &tmux, &activity, &core, now, NOW_SECS)
+    w.pass(&mut led, &tmux, &activity, &seat(), &core, now)
         .await;
     let sent = core.reports.borrow()[0][0].clone();
     assert_eq!(sent.state, "alive");
@@ -454,12 +464,12 @@ async fn the_hooks_and_the_pane_reach_core_in_the_master_pane_s_shape() {
     .unwrap()
     .unwrap();
     let seen = w
-        .pass(&mut led, &tmux, &activity, &core, now + 1, NOW_SECS)
+        .pass(&mut led, &tmux, &activity, &seat(), &core, now + 1)
         .await;
     assert_eq!(seen[0].health, Some(Health::WaitingPrompt));
     assert_eq!(core.reports.borrow().len(), 2, "a moved state was not sent");
     let seen = w
-        .pass(&mut led, &tmux, &activity, &core, now + 2, NOW_SECS)
+        .pass(&mut led, &tmux, &activity, &seat(), &core, now + 2)
         .await;
     assert_eq!(seen[0].health, Some(Health::WaitingPrompt));
     assert_eq!(
@@ -506,7 +516,7 @@ async fn a_dialog_that_closes_clears_stuck_on_the_next_look_though_the_hooks_las
     let mut w = Watch::default();
 
     let seen = w
-        .pass(&mut led, &tmux, &activity, &core, NOW_MS, NOW_SECS)
+        .pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS)
         .await;
     match &seen[0].health {
         Some(Health::Stuck { dialog, source }) => {
@@ -528,7 +538,7 @@ async fn a_dialog_that_closes_clears_stuck_on_the_next_look_though_the_hooks_las
         Doing::AwaitingPermission
     );
     let seen = w
-        .pass(&mut led, &tmux, &activity, &core, NOW_MS + 15_000, NOW_SECS)
+        .pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS + 15_000)
         .await;
     assert_eq!(
         seen[0].health,
@@ -563,7 +573,7 @@ fn a_screen_that_cannot_be_read_falls_back_to_the_hooks_dialog() {
         health(
             &PaneRead::Seen {
                 screen: AT_PROMPT.into(),
-                idle: None
+                pid: None
             },
             Some(&h)
         ),
@@ -587,9 +597,9 @@ async fn a_pane_that_exits_reads_gone_and_stays_gone() {
                 &mut led,
                 &tmux,
                 &activity,
+                &seat(),
                 &core,
                 NOW_MS + i * RESEND_EVERY_MS,
-                NOW_SECS,
             )
             .await;
         assert!(matches!(seen[0].health, Some(Health::Gone(_))), "{seen:?}");
@@ -616,7 +626,7 @@ async fn a_release_is_told_as_released_without_a_look_at_the_pane_then_forgotten
         ..Told::default()
     };
     let mut w = Watch::default();
-    w.pass(&mut led, &tmux, &activity, &down, NOW_MS, NOW_SECS)
+    w.pass(&mut led, &tmux, &activity, &seat(), &down, NOW_MS)
         .await;
     assert_eq!(
         led.adopted_sessions().unwrap().len(),
@@ -626,7 +636,7 @@ async fn a_release_is_told_as_released_without_a_look_at_the_pane_then_forgotten
 
     let core = Told::default();
     let seen = w
-        .pass(&mut led, &tmux, &activity, &core, NOW_MS + 1, NOW_SECS)
+        .pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS + 1)
         .await;
     assert_eq!(seen[0].health, None);
     assert_eq!(
@@ -644,10 +654,85 @@ async fn a_release_is_told_as_released_without_a_look_at_the_pane_then_forgotten
         &mut led,
         &tmux,
         &activity,
+        &seat(),
         &core,
         NOW_MS + RESEND_EVERY_MS * 2,
-        NOW_SECS,
     )
     .await;
     assert_eq!(core.reports.borrow().len(), 1, "an empty box was reported");
+}
+
+// ---- criterion 5: last activity ----------------------------------------------------------------
+
+/// The pane's process 4242 runs Claude Code as 5000, whose session record names `sid` in the
+/// pane's folder, under a config directory of its own; its transcript was written at `at` (ms).
+struct SessionOnDisk(PathBuf);
+
+impl SessionOnDisk {
+    fn written(sid: &str, at: i64) -> Self {
+        let root = std::env::temp_dir().join(format!("fad-transcript-{}", uuid::Uuid::new_v4()));
+        let config = root.join("claude");
+        let shell = root.join("proc/4242/task/4242");
+        std::fs::create_dir_all(&shell).unwrap();
+        std::fs::write(shell.join("children"), "5000").unwrap();
+        std::fs::create_dir_all(root.join("proc/5000")).unwrap();
+        std::fs::write(
+            root.join("proc/5000/environ"),
+            format!("CLAUDE_CONFIG_DIR={}\0", config.display()),
+        )
+        .unwrap();
+        std::fs::create_dir_all(config.join("sessions")).unwrap();
+        std::fs::write(
+            config.join("sessions/5000.json"),
+            serde_json::json!({ "pid": 5000, "sessionId": sid, "cwd": "/home/dev/forge/projects/forge-core" })
+                .to_string(),
+        )
+        .unwrap();
+        let folder = config.join("projects/-home-dev-forge-projects-forge-core");
+        std::fs::create_dir_all(&folder).unwrap();
+        let f = std::fs::File::create(folder.join(format!("{sid}.jsonl"))).unwrap();
+        f.set_modified(std::time::UNIX_EPOCH + Duration::from_millis(u64::try_from(at).unwrap()))
+            .unwrap();
+        Self(root)
+    }
+
+    fn seat(&self) -> Seat {
+        Seat {
+            proc_root: self.0.join("proc"),
+            claude_dir: None,
+        }
+    }
+}
+
+impl Drop for SessionOnDisk {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[tokio::test]
+async fn a_session_working_without_drawing_reads_its_transcript_s_time_not_the_pane_s() {
+    let tmux = Fake::showing(WORKING);
+    // the screen last printed two hours ago; the session wrote its transcript five seconds ago
+    *tmux.drawn_at.borrow_mut() = 1_700_000_030 - 7_200;
+    let disk = SessionOnDisk::written("bcb2be27-6807-440a-8e35-caeb864ed163", NOW_MS - 5_000);
+    let mut led = ledger();
+    adopted(&mut led, &tmux).await;
+    let (activity, core) = (Activities::new(), Told::default());
+    let mut w = Watch::default();
+    w.pass(&mut led, &tmux, &activity, &disk.seat(), &core, NOW_MS)
+        .await;
+    let sent = core.reports.borrow()[0][0].clone();
+    assert_eq!(
+        sent.last_activity_ago_ms,
+        Some(5_000),
+        "the last activity was not the transcript's"
+    );
+
+    // no transcript found and no hook heard: nothing says when it last worked, and tmux's
+    // drawing time is not taken in its place
+    let (core, mut w) = (Told::default(), Watch::default());
+    w.pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS)
+        .await;
+    assert_eq!(core.reports.borrow()[0][0].last_activity_ago_ms, None);
 }

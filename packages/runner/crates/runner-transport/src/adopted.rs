@@ -34,7 +34,8 @@ pub struct AdoptedReport {
     pub dialog: Option<Dialog>,
     /// What its hooks last said; `None` where none has reported since the daemon started.
     pub pane: Option<PaneFacts>,
-    /// Since the newest sign of activity: a hook event or the pane's own drawing.
+    /// Since the newest sign of activity: a hook event or the session's transcript being written,
+    /// never the pane's drawing.
     pub last_activity_ago_ms: Option<u64>,
 }
 

@@ -1,7 +1,5 @@
 //! Reads a tmux pane this box did not start; [`SystemTmux`] runs only [`READ_VERBS`].
 
-use std::time::Duration;
-
 use runner_core::ledger::AdoptRefusal;
 
 pub const READ_VERBS: [&str; 2] = ["display-message", "capture-pane"];
@@ -137,13 +135,17 @@ pub async fn resolve(
 pub enum PaneRead {
     Seen {
         screen: String,
-        idle: Option<Duration>,
+        /// The pane's own process: the Claude Code session runs as it or beneath it. Never when
+        /// the pane last drew: tmux's `window_activity` stands still while a session works
+        /// without printing, so a session's last activity is read from its transcript
+        /// ([`crate::adopted_transcript`]).
+        pid: Option<u32>,
     },
     Gone(String),
     Unread(String),
 }
 
-pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) -> PaneRead {
+pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str) -> PaneRead {
     let facts = match tmux
         .ask(
             socket,
@@ -152,7 +154,7 @@ pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) 
                 "-p",
                 "-t",
                 pane_id,
-                "#{pane_id}\t#{pane_dead}\t#{window_activity}",
+                "#{pane_id}\t#{pane_dead}\t#{pane_pid}",
             ],
         )
         .await
@@ -173,7 +175,7 @@ pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) 
     }
     let line = facts.stdout.lines().next().unwrap_or_default().to_string();
     let mut f = line.split('\t');
-    let (id, dead, activity) = (f.next(), f.next(), f.next());
+    let (id, dead, pid) = (f.next(), f.next(), f.next());
     // some tmux versions answer a gone pane id with the current pane, not an error
     if id.map(str::trim) != Some(pane_id) {
         return PaneRead::Gone(format!(
@@ -183,9 +185,7 @@ pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) 
     if dead.map(str::trim) == Some("1") {
         return PaneRead::Gone(format!("the process in pane {pane_id} has exited"));
     }
-    let idle = activity
-        .and_then(|a| a.trim().parse::<u64>().ok())
-        .map(|at| Duration::from_secs(now_secs.saturating_sub(at)));
+    let pid = pid.and_then(|p| p.trim().parse::<u32>().ok());
     let shown = match tmux
         .ask(socket, &["capture-pane", "-p", "-e", "-t", pane_id])
         .await
@@ -194,10 +194,7 @@ pub async fn read(tmux: &impl Tmux, socket: &str, pane_id: &str, now_secs: u64) 
         Ok(a) => return PaneRead::Unread(a.stderr),
         Err(e) => return PaneRead::Unread(e),
     };
-    PaneRead::Seen {
-        screen: shown,
-        idle,
-    }
+    PaneRead::Seen { screen: shown, pid }
 }
 
 #[cfg(test)]
