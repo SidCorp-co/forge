@@ -3,6 +3,7 @@
 
 import type {
   ServerCreateRequest,
+  ServerEnvironment,
   ServerServiceCreateRequest,
   ServerServiceView,
   ServerUpdateRequest,
@@ -18,7 +19,12 @@ import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts, serverLooseningRefusals } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { serviceActions } from './approval.js';
-import { recordSetChange, recordStandingChange } from './approvers.js';
+import {
+  liftFault,
+  liftsApproval,
+  recordSetChange,
+  recordStandingChange,
+} from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   approverRefusal,
@@ -248,9 +254,15 @@ export async function addService(
   machineProjectId: string,
   machine: string,
   request: ServerServiceCreateRequest,
+  by: { id: string; agency: 'human' | 'agent' },
 ): Promise<ServerOutcome<{ service: ServerServiceView }>> {
   const found = await resolveOwnMachine(machineProjectId, machine);
   if (!found.ok) return found;
+  if (liftsApproval(found.server, null, request.environment ?? null)) {
+    const environment = request.environment as ServerEnvironment;
+    const fault = await liftFault(found.server, request.name, environment, by);
+    if (fault) return { ok: false, refusals: [fault] };
+  }
   const [head] = await listProjectHeads([request.projectId]);
   if (!head) return { ok: false, refusals: [serviceProjectRefusal(request.projectId)] };
   const facts = await readTierFacts(request.projectId);

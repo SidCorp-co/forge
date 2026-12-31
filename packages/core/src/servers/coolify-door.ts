@@ -176,6 +176,7 @@ async function writeFault(
     tierDecisionFrom(facts, resource, 'write'),
     entry,
     service.environment,
+    server.environment,
   );
   if ('refusal' in reached) return reached.refusal;
   if (!reached.entry.needsApproval) return null;

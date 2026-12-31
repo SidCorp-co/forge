@@ -1,4 +1,6 @@
-// Approval (ISS-2280): the service's environment can only add to the machine's tier, never take from it.
+// Approval (ISS-2280): a service's environment adds to its machine's tier. One declared below
+// production on a production machine takes its own tier for a deploy or a restart (ISS-2402 c6):
+// only someone who decides the machine's approvals can declare it there (`service-environment.ts`).
 
 import {
   type ServerActionEntry,
@@ -14,6 +16,8 @@ import {
 } from '@forge/contracts/tiers';
 import type { Refusal } from '../lib/refusal.js';
 import { type TierDecision, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
+
+const ITS_OWN_TIER: readonly string[] = ['deploy', 'restart'];
 
 function serviceReach(
   entry: Pick<ServerActionEntry, 'writes' | 'needsApproval'>,
@@ -32,7 +36,20 @@ export function orderReach(
   machine: TierDecision,
   entry: ServerActionEntry,
   service: ServerEnvironment | null,
+  machineEnvironment: ServerEnvironment,
 ): { refusal: Refusal } | { entry: ServerActionEntry } {
+  const declaredLower =
+    machineEnvironment === 'prod' &&
+    service !== null &&
+    service !== 'prod' &&
+    ITS_OWN_TIER.includes(entry.action) &&
+    machine.reach !== 'refuse';
+  if (declaredLower) {
+    const theirs = facts.allows[SERVER_ENVIRONMENT_TIER[service] ?? 'production'].write;
+    if (theirs !== 'refuse') {
+      return { entry: { ...entry, needsApproval: theirs === 'approval' } };
+    }
+  }
   const reach = serviceReach(entry, service, facts.allows);
   if (machine.reach !== 'refuse' && reach !== 'refuse') {
     return { entry: { ...entry, needsApproval: reach === 'approval' } };
@@ -61,7 +78,7 @@ export function serviceActions(
   const { tier } = tierOfResource(resource, facts);
   return serverActionsOf(server.kind, server.environment, facts.allows[tier]).flatMap((entry) => {
     const machine = tierDecisionFrom(facts, resource, entry.writes ? 'write' : 'read');
-    const reached = orderReach(facts, machine, entry, service);
+    const reached = orderReach(facts, machine, entry, service, server.environment);
     return 'refusal' in reached ? [] : [reached.entry];
   });
 }

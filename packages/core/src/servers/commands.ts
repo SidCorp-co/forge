@@ -235,7 +235,13 @@ export async function orderCommand(
     { kind: 'server', name: server.name, serverEnvironment: server.environment },
     offeredEntry.writes ? 'write' : 'read',
   );
-  const reached = orderReach(facts, decision, offeredEntry, service.environment);
+  const reached = orderReach(
+    facts,
+    decision,
+    offeredEntry,
+    service.environment,
+    server.environment,
+  );
   if ('refusal' in reached) return { ok: false, refusals: [reached.refusal] };
   const { entry } = reached;
   const isApprovalAct =

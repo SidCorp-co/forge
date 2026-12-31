@@ -120,8 +120,48 @@ describe("a write's approval follows its service's environment, never only its m
     expect(await stateOf('try-api', devbox)).toBe('approved');
   });
 
-  it('still waits for a staging service on a prod machine: the service never loosens the machine', async () => {
-    expect(await stateOf('stg-hub-api', cluster)).toBe('waiting_approval');
+  it('runs a restart or deploy of a declared staging service on a prod machine at once (ISS-2402 c6)', async () => {
+    expect(await stateOf('stg-hub-api', cluster)).toBe('approved');
+    const listedNow = await api(owner, 'GET', `/api/projects/${projectId}/servers/commands`);
+    expect(
+      (listedNow.body.commands as { service: string; serviceEnvironment: string }[]).find(
+        (c) => c.service === 'stg-hub-api',
+      )?.serviceEnvironment,
+    ).toBe('stg');
+  });
+
+  it('still waits for a scale of it, and for a restart of its prod neighbour', async () => {
+    const scaled = await api(owner, 'POST', `/api/projects/${projectId}/servers/commands`, {
+      server: cluster,
+      service: 'stg-hub-api',
+      action: 'scale',
+      params: { target: 'deployment/stg-hub-api', replicas: 2 },
+    });
+    expect(scaled.body.command, JSON.stringify(scaled.body)).toMatchObject({
+      state: 'waiting_approval',
+    });
+    expect(await stateOf('hub-api', cluster)).toBe('waiting_approval');
+  });
+
+  it('lets only a person who decides the machine’s approvals declare a service staging there', async () => {
+    const url = `/api/projects/${projectId}/servers/${cluster}/services`;
+    const added = await api(agent, 'POST', url, {
+      name: 'stg-new',
+      projectId,
+      environment: 'stg',
+    });
+    expect(added.status, JSON.stringify(added.body)).toBe(403);
+    expect(JSON.stringify(added.body)).toContain('SERVER_SERVICE_LIFT_REFUSED');
+    const patched = await api(agent, 'PATCH', `${url}/hub-api`, { environment: 'stg' });
+    expect(JSON.stringify(patched.body)).toContain('SERVER_SERVICE_LIFT_REFUSED');
+    expect(await environmentOf(cluster, 'hub-api')).toBeNull();
+    const byPerson = await api(owner, 'POST', url, {
+      name: 'stg-by-person',
+      projectId,
+      environment: 'stg',
+    });
+    expect(byPerson.status, JSON.stringify(byPerson.body)).toBe(201);
+    expect(await stateOf('stg-by-person', cluster)).toBe('approved');
   });
 });
 

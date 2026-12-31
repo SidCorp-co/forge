@@ -207,7 +207,7 @@ projectServerRoutes.post(
   strictBody(serverServiceCreateSchema, SERVER_SERVICE_CREATE_SHAPE),
   async (c) => {
     const { id, server } = c.req.valid('param');
-    const out = await addService(id, server, c.req.valid('json'));
+    const out = await addService(id, server, c.req.valid('json'), restActor(c));
     return out.ok ? c.json(out, 201) : refused(c, out.refusals, 'SERVER_REFUSED');
   },
 );

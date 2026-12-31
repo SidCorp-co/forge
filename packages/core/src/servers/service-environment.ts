@@ -11,6 +11,7 @@ import { serverCommands, serverServices } from '../db/schema-servers.js';
 import { readTierFacts } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { serviceActions } from './approval.js';
+import { liftFault, liftsApproval } from './approvers.js';
 import { viewsOf } from './command-views.js';
 import {
   notWaitingRefusal,
@@ -72,7 +73,12 @@ export async function setServiceEnvironment(
   if (held.environment === environment) {
     return { ok: false, refusals: [sameServiceEnvironmentRefusal(service, environment)] };
   }
-  if (held.environment === 'prod') {
+  const lifts = liftsApproval(found.server, held.environment, environment);
+  if (lifts) {
+    const fault = await liftFault(found.server, service, environment, by);
+    if (fault) return { ok: false, refusals: [fault] };
+  }
+  if (held.environment === 'prod' && !lifts) {
     const row = await recordServiceEnvironment(
       found.server,
       held,

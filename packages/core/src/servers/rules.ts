@@ -193,7 +193,15 @@ export function prodServiceHeldRefusal(services: string[]): Refusal {
   return {
     code: 'SERVER_SERVICE_PROD_HELD',
     path: '/service',
-    detail: `an agent's credential does not remove a service declared prod (${services.join(', ')}), since it could be added again at a lower environment; lower it first with PATCH /api/projects/<id>/servers/<server>/services/<service>, which waits for an approval, or a person signed in to Forge removes it`,
+    detail: `an agent's credential does not remove a service declared prod (${services.join(', ')}), since it could be added again at a lower environment; lower it first with PATCH /api/projects/<id>/servers/<server>/services/<service>, which waits for an approval (on a production machine, a person who decides its approvals sends it), or a person signed in to Forge removes it`,
+  };
+}
+
+export function liftRefusal(service: string, machine: string, environment: string): Refusal {
+  return {
+    code: 'SERVER_SERVICE_LIFT_REFUSED',
+    path: '/environment',
+    detail: `declaring service ${service} ${environment} on production machine ${machine} lets its deploys and restarts run with no approval, so only a person who decides that machine's approvals may: a holder of servers.approve named in its approver set; an agent's credential never does`,
   };
 }
 

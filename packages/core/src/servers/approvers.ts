@@ -4,12 +4,14 @@
 // (ISS-1847, roto's policy): no one approves a person's production write by default. Reads the set from the table, so a view that hides it
 // from another project cannot hide it from the check.
 
+import type { ServerEnvironment } from '@forge/contracts/servers';
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverCommands, servers } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
-import { noApproverRefusal, notInSetRefusal } from './rules.js';
+import { actorFor, can, projectResource } from '../permissions/index.js';
+import { liftRefusal, noApproverRefusal, notInSetRefusal } from './rules.js';
 
 /** The set of a machine by id: empty when it names none or is gone. */
 async function setsOf(serverIds: string[]): Promise<{ name: string; approverIds: string[] }[]> {
@@ -101,4 +103,31 @@ export async function recordStandingChange(
     decidedAt: now,
     finishedAt: now,
   });
+}
+
+type Machine = { id: string; projectId: string; name: string; environment: ServerEnvironment };
+type Caller = { id: string; agency: 'human' | 'agent' };
+
+/** Whether this declaration takes a production machine's approval off the service's deploys. */
+export function liftsApproval(
+  machine: Pick<Machine, 'environment'>,
+  from: ServerEnvironment | null,
+  to: ServerEnvironment | null,
+): boolean {
+  const waited = from === null || from === 'prod';
+  return machine.environment === 'prod' && waited && to !== null && to !== 'prod';
+}
+
+/** Why `by` may not lift that approval; null when they decide the machine's approvals. */
+export async function liftFault(
+  machine: Machine,
+  service: string,
+  to: ServerEnvironment,
+  by: Caller,
+): Promise<Refusal | null> {
+  const decides =
+    by.agency === 'human' &&
+    (await can(actorFor(by.id, by.agency), 'servers.approve', projectResource(machine.projectId)));
+  if (!decides) return liftRefusal(service, machine.name, to);
+  return approverFault([machine.id], by.id);
 }
