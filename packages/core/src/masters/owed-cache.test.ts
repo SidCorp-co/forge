@@ -22,6 +22,7 @@ vi.mock('./owed-compose.js', () => ({
 vi.mock('../db/read-memo.js', () => ({ withReadMemo: (fn: () => unknown) => fn() }));
 
 const {
+  OWED_BUDGET_MS,
   OWED_FRESH_MS,
   OWED_STALE_MS,
   PENDING_DIGEST,
@@ -59,6 +60,39 @@ describe('the verdict does not wait for the owed composer (ISS-2207 c8)', () => 
     expect(read.work.owed).toBeGreaterThan(0);
     expect(read.work.owedLine).toContain('projects/p/masters/owed');
     expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits on a composition under 1 s with the route's budget, with nothing kept and after a decision outdates the keep (ISS-2304 c3)", async () => {
+    vi.useFakeTimers();
+    try {
+      let clock = 1_000;
+      let decided = false;
+      const compose = vi.fn(() => new Promise<OwedComposed>(() => {}));
+      const deps = {
+        compose,
+        now: () => clock,
+        budgetMs: OWED_BUDGET_MS,
+        decidedBetween: async () => decided,
+        ...current,
+      };
+      const answeredWithin = async (ms: number) => {
+        let digest: string | undefined;
+        void readMasterWorkForVerdict('d', 'p', null, false, deps).then((r) => {
+          digest = r.work.digest;
+        });
+        await vi.advanceTimersByTimeAsync(ms);
+        return digest;
+      };
+      expect(await answeredWithin(700)).toBe(PENDING_DIGEST);
+      resetOwedCache();
+      compose.mockResolvedValueOnce(composed(0) as never);
+      await readMasterWorkForVerdict('d', 'p', null, false, deps);
+      decided = true;
+      clock += OWED_FRESH_MS * 3;
+      expect(await answeredWithin(700)).toBe(PENDING_DIGEST);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers from the keep at once and composes once in the background when the keep is old', async () => {

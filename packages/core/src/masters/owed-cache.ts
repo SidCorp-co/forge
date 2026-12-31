@@ -23,7 +23,7 @@ import { PENDING_DIGEST } from './verdict.js';
 
 export const OWED_FRESH_MS = 30_000;
 export const OWED_STALE_MS = 15 * 60_000;
-export const OWED_BUDGET_MS = 3_000;
+export const OWED_BUDGET_MS = 300;
 export const OWED_WRITE_SETTLE_MS = 1_000;
 export const OWED_BEHIND_CONNECTIONS = 3;
 export const OWED_BEHIND_AT_ONCE = 1;
@@ -75,6 +75,7 @@ function refresh(
   projectId: string,
   behind = false,
   fresh = false,
+  apart = behind,
 ): Promise<Kept> {
   const key = keyOf(deviceId, projectId);
   const running = fresh ? undefined : composing.get(key);
@@ -91,9 +92,10 @@ function refresh(
     if (run && composing.get(key) === run) composingFrom.set(key, from);
     return deps.compose(deviceId, projectId);
   };
-  const started = behind
-    ? composeBehind(key, () => withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose)))
-    : compose();
+  const own = apart
+    ? () => withoutQueryTiming(() => withQueryTiming(newQueryTiming(), compose))
+    : compose;
+  const started = behind ? composeBehind(key, own) : own();
   run = started.then((composed): Kept => {
     const done = { at: deps.now(), from, composed };
     if ((kept.get(key)?.from ?? Number.NEGATIVE_INFINITY) <= from) kept.set(key, done);
@@ -220,7 +222,8 @@ export async function readMasterWorkForVerdict(
     return workOf(served, projectId, lastDigest, whole);
   }
   const fresh = await runningPredatesAsk(deps, deviceId, projectId);
-  const pending = refresh(deps, deviceId, projectId, false, fresh).catch((): null => null);
+  // the verdict waits only its budget, so the composition is the keep's work and never counted as the request's
+  const pending = refresh(deps, deviceId, projectId, false, fresh, true).catch((): null => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const budget = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), deps.budgetMs);

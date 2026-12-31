@@ -76,7 +76,7 @@ async function fromBox(route: '' | '/verdict', body: unknown) {
       `master-session${route}: ${statements} statements, ${rows} rows, ${ms} ms\n`,
     );
   expect(res.status, JSON.stringify(answer).slice(0, 400)).toBe(200);
-  return { answer, statements, rows, timing };
+  return { answer, statements, rows, ms, timing };
 }
 
 async function owed() {
@@ -206,7 +206,7 @@ describe('the owed read from the kept composition', () => {
 });
 
 describe('the master-session routes a box waits 15 s on (ISS-2304 c3)', () => {
-  it('registers a live master, and answers its verdict from the kept composition, in bounded statements, rows and steps', async () => {
+  it('registers a live master, and answers its verdict, with nothing kept and from the keep, in bounded statements, rows and steps', async () => {
     const register = { projectId, name: 'master', maxJobPanes: 3, maxSubagents: 3 };
     await startQueue();
     await fromBox('', register);
@@ -216,6 +216,10 @@ describe('the master-session routes a box waits 15 s on (ISS-2304 c3)', () => {
     resetOwedCache();
     const verdict = () =>
       fromBox('/verdict', { projectId, runnerId: box.runnerId, facts: paneFacts });
+    const nothingKept = await verdict();
+    expect(nothingKept.statements, nothingKept.timing).toBeLessThanOrEqual(VERDICT_STATEMENTS);
+    expect(nothingKept.rows, nothingKept.timing).toBeLessThanOrEqual(VERDICT_ROWS);
+    expect(nothingKept.ms, nothingKept.timing).toBeLessThan(1_000);
     for (let tries = 0; (await verdict()).answer.work?.digest === 'pending'; tries++) {
       expect(tries, 'the first composition never landed').toBeLessThan(120);
       await new Promise((r) => setTimeout(r, 500));
