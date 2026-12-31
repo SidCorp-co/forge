@@ -33,6 +33,16 @@ pub struct RelayTicket {
 /// The relay ticket a header value carries, or `None` where it carries anything else — a header
 /// that is not a bearer JWT under [`RELAY_ISSUER`] naming a binding and both its times.
 pub fn relay_ticket(header: &str) -> Option<RelayTicket> {
+    let claims = relay_claims(header)?;
+    Some(RelayTicket {
+        binding: claims.get("sub")?.as_str()?.to_string(),
+        issued: claims.get("iat")?.as_i64()?,
+        expires: claims.get("exp")?.as_i64()?,
+    })
+}
+
+/// The claims of a bearer JWT under [`RELAY_ISSUER`], unverified: what the ticket says of itself.
+fn relay_claims(header: &str) -> Option<Value> {
     let token = header.strip_prefix("Bearer ")?;
     let mut parts = token.split('.');
     let (_, payload, _, None) = (parts.next()?, parts.next()?, parts.next()?, parts.next()) else {
@@ -42,14 +52,13 @@ pub fn relay_ticket(header: &str) -> Option<RelayTicket> {
         .decode(payload)
         .ok()?;
     let claims: Value = serde_json::from_slice(&bytes).ok()?;
-    if claims.get("iss")?.as_str()? != RELAY_ISSUER {
-        return None;
-    }
-    Some(RelayTicket {
-        binding: claims.get("sub")?.as_str()?.to_string(),
-        issued: claims.get("iat")?.as_i64()?,
-        expires: claims.get("exp")?.as_i64()?,
-    })
+    (claims.get("iss")?.as_str()? == RELAY_ISSUER).then_some(claims)
+}
+
+/// The project a relay ticket was signed for (`pid`), so a pane takes only its own project's
+/// ticket from a config it reads (REQ-163).
+pub fn relay_ticket_project(header: &str) -> Option<String> {
+    Some(relay_claims(header)?.get("pid")?.as_str()?.to_string())
 }
 
 /// The relay tickets one server entry carries, in its `headers`.

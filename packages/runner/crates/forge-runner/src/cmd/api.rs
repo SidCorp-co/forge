@@ -146,7 +146,7 @@ fn refused_on(exit_code: i32, sent_as: &str) -> Option<String> {
     })
 }
 
-fn name_run_and_seat(headers: &mut Vec<(String, String)>) {
+pub(crate) fn name_run_and_seat(headers: &mut Vec<(String, String)>) {
     let seat_env = std::env::var(super::pane_seat::SEAT_ENV).ok();
     let seat = super::pane_seat::seat_of(seat_env.as_deref());
     if let Ok(here) = std::env::current_dir() {

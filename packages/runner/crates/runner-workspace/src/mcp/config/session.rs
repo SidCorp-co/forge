@@ -31,6 +31,37 @@ pub(crate) fn sweep_stale(dir: &Path) {
     }
 }
 
+/// Every session config a pane of this box may have been started with, for a reader looking for
+/// its own pane's (REQ-163): the master's for `slug`, then each job pane's, newest first. Which
+/// one a pane holds is not known from inside it, so the reader takes a relay entry only where its
+/// ticket names the pane's own project.
+pub fn pane_session_paths(slug: Option<&str>) -> Vec<PathBuf> {
+    pane_session_paths_in(&mcp_read_dir(), slug)
+}
+
+pub(crate) fn pane_session_paths_in(dir: &Path, slug: Option<&str>) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = slug.map(|s| session_path_in(dir, s)).into_iter().collect();
+    let mut jobs: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.starts_with(JOB_SESSION_PREFIX) && name.ends_with(".json")
+        })
+        .map(|e| {
+            let at = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            (at, e.path())
+        })
+        .collect();
+    jobs.sort_by_key(|j| std::cmp::Reverse(j.0));
+    out.extend(jobs.into_iter().map(|(_, p)| p));
+    out
+}
+
 /// Where the session configs live, for a message that names the path an
 /// operator has to make writable.
 pub fn session_dir() -> PathBuf {

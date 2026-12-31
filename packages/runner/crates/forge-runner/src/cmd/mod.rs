@@ -20,6 +20,7 @@ pub mod logs;
 pub mod master;
 mod pane_seat;
 pub mod question;
+pub mod relay;
 pub mod release;
 pub mod run;
 pub mod runners;
