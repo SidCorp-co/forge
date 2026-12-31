@@ -1,8 +1,5 @@
-//! A checkout's own Claude Code settings can pin `$FORGE_BORROW_FROM` in their `env` block, which
-//! Claude Code applies over the environment a pane is started with, so a pin left at a moved
-//! credential beats the path this runner hands (ISS-2405, FB-1842). Before a session starts, the
-//! local pin is made to name the handed path, and the path the session will really call with is
-//! answered with where it came from.
+//! Claude Code applies a checkout's settings `env` block over a pane's environment, so a pin of a
+//! moved credential beat the path this runner hands (ISS-2405, FB-1842).
 
 use std::path::{Path, PathBuf};
 
@@ -13,7 +10,6 @@ use crate::mcp::config::CLI_BORROW_VAR;
 const LOCAL: &str = ".claude/settings.local.json";
 const SHARED: &str = ".claude/settings.json";
 
-/// The credential path a session started in a checkout calls with, and where it came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Effective {
     pub path: PathBuf,
@@ -22,13 +18,10 @@ pub struct Effective {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Settled {
-    /// What was changed or could not be, for the journal.
     pub said: Option<String>,
     pub effective: Option<Effective>,
 }
 
-/// Make `cwd`'s local settings pin name `handed`, where a project-level pin names another path.
-/// A local file is never created for it, and with nothing handed no pin is touched.
 pub fn settle(cwd: &Path, handed: Option<&Path>) -> Settled {
     let local_file = cwd.join(LOCAL);
     let shared_file = cwd.join(SHARED);
@@ -86,7 +79,6 @@ pub fn settle(cwd: &Path, handed: Option<&Path>) -> Settled {
     Settled { said, effective }
 }
 
-/// Why `path` cannot be read, or `None` where it can; its bytes are never kept.
 pub fn unreadable(path: &Path) -> Option<std::io::Error> {
     std::fs::read(path).err()
 }

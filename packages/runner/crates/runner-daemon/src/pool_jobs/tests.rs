@@ -603,7 +603,6 @@ async fn a_job_pane_is_started_naming_its_own_job() {
     assert_eq!(named, vec!["d80cba45"], "{:?}", opened[0].1);
 }
 
-/// A pool holding one release job prepared in `checkout`, counting the starts core is asked for.
 struct PinnedJob {
     checkout: PathBuf,
     started: Mutex<u32>,
@@ -652,9 +651,6 @@ impl Pool for PinnedJob {
     }
 }
 
-/// ISS-2405 c2 (FB-1842): a release job whose session would call with a credential path it cannot
-/// read fails at once, naming the path and where it came from, in the words core reads as terminal,
-/// so it neither reads as working until the silence bound nor is retried into the same file.
 #[tokio::test]
 async fn a_job_that_cannot_read_its_checkout_credential_fails_at_once_naming_the_path_and_its_origin(
 ) {

@@ -1,6 +1,3 @@
-//! A job that cannot reach its project is failed at once by name, before any pane opens, rather
-//! than read as working until its silence bound and retried into the same refusal.
-
 use std::path::{Path, PathBuf};
 
 use runner_core::job_exit;
@@ -10,9 +7,6 @@ use runner_workspace::mcp::config::CLI_BORROW_VAR;
 
 use super::{give_back, JobPorts, Took};
 
-/// The checkout credential the job's session will call with, settled first: a pin in the
-/// checkout's own settings is made to name the path `env` hands (ISS-2405 c1), and a path the
-/// session still could not read fails the job, naming it and where it came from (c2).
 pub(super) async fn unreadable_credential(
     ports: &JobPorts<'_>,
     prepared: &PreparedJob,
@@ -38,8 +32,7 @@ pub(super) async fn unreadable_credential(
     Some(fail_at_once(ports, prepared, session_id, project_id, code, &reason).await)
 }
 
-/// Start the job and fail it on `reason` at once, which core reads as terminal; a start core
-/// refuses or does not answer is what is returned instead.
+/// Failed at once under a `[CREDENTIAL_REFUSED]` reason, which core ends unretried (ISS-2405).
 pub(super) async fn fail_at_once(
     ports: &JobPorts<'_>,
     prepared: &PreparedJob,

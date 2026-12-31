@@ -364,8 +364,6 @@ fn prepare_pane(
     })
 }
 
-/// Make the checkout's own settings pin name the credential the pane is handed, which Claude Code
-/// would otherwise apply over it (ISS-2405), saying what was changed and a path still unreadable.
 fn settle_credential_pin(repo: &std::path::Path, slug: &str, handed: Option<&std::path::Path>) {
     use runner_workspace::checkout_key_pin::{settle, unreadable};
     let settled = settle(repo, handed);

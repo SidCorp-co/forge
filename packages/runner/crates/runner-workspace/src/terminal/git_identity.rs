@@ -1,8 +1,4 @@
-//! The committer identity a pane's git falls back to on a box that configures none (ISS-2409).
-//!
-//! It is handed as the SYSTEM config file, the lowest scope git reads: a person's global config,
-//! every repository's own config and any identity set after the pane started all outrank it.
-//! `GIT_AUTHOR_*`/`GIT_COMMITTER_*` or `GIT_CONFIG_COUNT` would outrank a repository's own.
+//! The system config is the lowest scope git reads; `GIT_AUTHOR_*` outranks a repo's own (ISS-2409).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -12,8 +8,6 @@ pub const AGENT_NAME: &str = "Forge agent";
 const SYSTEM_VAR: &str = "GIT_CONFIG_SYSTEM";
 const FILE: &str = "git/fallback-identity.gitconfig";
 
-/// What a pane is started with, writing the fallback file under this daemon's config dir first;
-/// empty, and said, where it cannot be written.
 pub fn git_identity_env() -> Vec<(String, String)> {
     let Some(dir) = runner_platform::config::config_dir() else {
         return Vec::new();
@@ -30,8 +24,6 @@ pub fn git_identity_env() -> Vec<(String, String)> {
     }
 }
 
-/// [`git_identity_env`] as a pane started now would carry it, writing and saying nothing: the file
-/// is named only where it already holds what a start would write.
 pub fn git_identity_env_read() -> Vec<(String, String)> {
     let Some(dir) = runner_platform::config::config_dir() else {
         return Vec::new();
@@ -48,8 +40,6 @@ fn handed(path: &Path) -> Vec<(String, String)> {
     vec![(SYSTEM_VAR.into(), path.to_string_lossy().into_owned())]
 }
 
-/// Write the fallback file under `dir`, including `system` (the config git would otherwise read as
-/// its system scope) after the identity, so a system-wide identity still wins over it.
 pub(crate) fn fallback_in(dir: &Path, system: Option<&Path>) -> std::io::Result<PathBuf> {
     let path = dir.join(FILE);
     let body = body(system);
@@ -91,7 +81,6 @@ fn quoted(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// The system config git reads in this daemon's environment, unless it is already this file.
 fn real_system_config() -> Option<PathBuf> {
     let out = Command::new("git")
         .args(["var", SYSTEM_VAR])

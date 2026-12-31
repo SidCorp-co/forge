@@ -416,8 +416,6 @@ pub async fn take_one(
     Took::Started(prepared.job_id)
 }
 
-/// The environment a job's pane is started with and its hook channel, or the job failed at once
-/// where its session could not read the credential it would call with.
 async fn job_env(
     ports: &JobPorts<'_>,
     prepared: &PreparedJob,

@@ -254,8 +254,6 @@ pub fn credential_refused_reason(pane: &str, code: &str, detail: &str) -> String
     )
 }
 
-/// The code a job is failed under where its session could not read the checkout credential it
-/// would call with (ISS-2405): led by [`CREDENTIAL_REFUSED`], so core ends it there, unretried.
 pub const CHECKOUT_CREDENTIAL_UNREADABLE: &str = "CHECKOUT_CREDENTIAL_UNREADABLE";
 
 pub fn credential_unreadable_reason(

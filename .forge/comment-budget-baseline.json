@@ -4511,7 +4511,6 @@
     "packages/runner/crates/runner-daemon/src/pool_jobs/ports.rs": 70,
     "packages/runner/crates/runner-daemon/src/pool_jobs/prepare_retry.rs": 29,
     "packages/runner/crates/runner-daemon/src/pool_jobs/prepare_retry_tests.rs": 5,
-    "packages/runner/crates/runner-daemon/src/pool_jobs/tests.rs": 13,
     "packages/runner/crates/runner-daemon/src/pool_reads.rs": 60,
     "packages/runner/crates/runner-daemon/src/previews.rs": 12,
     "packages/runner/crates/runner-daemon/src/probation.rs": 7,

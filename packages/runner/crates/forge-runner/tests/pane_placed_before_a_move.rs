@@ -191,8 +191,6 @@ fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it
     assert_eq!(seen.lock().unwrap().len(), 2, "a refused call reached core");
 }
 
-/// The environment Claude Code gives a session started in `checkout` with `env`: the `env` block of
-/// the checkout's local settings applied over it, as it applies it to the session's tools and hooks.
 fn as_claude_code_applies(checkout: &Path, env: &[(String, String)]) -> Vec<(String, String)> {
     let mut out = env.to_vec();
     let text = std::fs::read_to_string(checkout.join(".claude/settings.local.json")).unwrap();
@@ -204,9 +202,7 @@ fn as_claude_code_applies(checkout: &Path, env: &[(String, String)]) -> Vec<(Str
     out
 }
 
-/// ISS-2405 c1 (FB-1842): agenfold's checkout pinned the old slug path in its own settings, which
-/// Claude Code applies over the path the runner hands, so a release job started two hours after
-/// the move called with a removed file. The runner settles the pin before the session starts.
+/// ISS-2405 c1 (FB-1842): a checkout's settings pin of the old path beat the one the runner hands.
 #[test]
 fn a_session_started_after_the_move_reaches_its_project_through_a_checkout_pinning_the_old_path() {
     let (core, seen) = stand_in_core();
