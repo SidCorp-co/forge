@@ -32,6 +32,17 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { UNREACHABLE_PLACE_PATTERN } from '../messaging/internal-codes.js';
 import { maxInWindow, median, percentile } from './reply-burst.js';
+import {
+  type CaseFigures,
+  type CaseRule,
+  caseBreaches,
+  caseColumns,
+  caseFieldsOf,
+  caseFiguresOf,
+  caseLine,
+  readTurnCounts,
+  type TurnCounts,
+} from './reply-case-figures.js';
 import { readCoordinationPosts } from './reply-coordination.js';
 import { readUninvestigatedOutcomes } from './reply-investigation.js';
 import { ledgerSql, questionSql } from './reply-ledger-sql.js';
@@ -117,7 +128,7 @@ export function replyMetricsLine(m: ReplyMetrics): string {
   const perRoom =
     m.rooms.length === 0
       ? ''
-      : `; reply rules over ${m.rooms.length} user room(s): ${bars.length === 0 ? 'held' : breachLine(bars)}; reply length, a diagnostic and no rule: ${m.rooms.map((r) => `${r.room} median ${r.medianLength}, p90 ${r.p90Length}, ${r.overLong} of ${r.replies} over ${REPLY_BARS.longLength}`).join('; ')}; settled records reused per room: ${m.rooms.map((r) => `${r.room} ${r.reuseHits}`).join(', ')}`;
+      : `; reply rules over ${m.rooms.length} user room(s): ${bars.length === 0 ? 'held' : breachLine(bars)}; reply length, a diagnostic and no rule: ${m.rooms.map((r) => `${r.room} median ${r.medianLength}, p90 ${r.p90Length}, ${r.overLong} of ${r.replies} over ${REPLY_BARS.longLength}`).join('; ')}; settled records reused per room: ${m.rooms.map((r) => `${r.room} ${r.reuseHits}`).join(', ')}; ${m.rooms.map(caseLine).join('; ')}`;
   return `${m.replies} replies to ${m.messages} messages (${per}); reply length median ${m.medianLength}, longest ${m.maxLength} characters; audit findings by rule over ${m.audited} audited replies: ${rules || 'none'}; screen claims ${m.screenClaims}, ${m.looked} with a look taken before${perRoom}`;
 }
 
@@ -195,7 +206,7 @@ export const REPLY_BARS = {
 
 export type { ReplyRow } from './reply-row.js';
 
-export interface RoomReplyMetrics {
+export interface RoomReplyMetrics extends CaseFigures {
   room: string;
   replies: number;
   /** Length, a DIAGNOSTIC only (owner 2026-12-04): read, shown and never a rule, a finding or a reopen. */
@@ -245,11 +256,17 @@ export function roomReplyMetricsOf(
   uninvestigated: ReadonlyMap<string, number> = new Map(),
   tells: TellCounts = { unposted: new Map(), edited: new Map(), late: new Map() },
   reuse: ReadonlyMap<string, number> = new Map(),
+  turns: ReadonlyMap<string, TurnCounts> = new Map(),
 ): RoomReplyMetrics[] {
   const byRoom = new Map<string, ReplyRow[]>();
   for (const r of rows) byRoom.set(r.room, [...(byRoom.get(r.room) ?? []), r]);
   // a room whose only trace is a master's post in it is counted too: that post is the breach
-  for (const room of [...coordination.keys(), ...tellRooms(tells), ...reuse.keys()]) {
+  for (const room of [
+    ...coordination.keys(),
+    ...tellRooms(tells),
+    ...reuse.keys(),
+    ...turns.keys(),
+  ]) {
     if (!byRoom.has(room)) byRoom.set(room, []);
   }
   return [...byRoom]
@@ -297,6 +314,7 @@ export function roomReplyMetricsOf(
         editedTells: tells.edited.get(room) ?? 0,
         lateEdits: tells.late.get(room) ?? 0,
         reuseHits: reuse.get(room) ?? 0,
+        ...caseFiguresOf(rs, turns.get(room), reuse.get(room) ?? 0),
       };
     });
 }
@@ -316,6 +334,7 @@ export interface BarBreach {
     | 'unreachable_place'
     | 'coordination_post'
     | 'no_investigation'
+    | CaseRule
     | TellRule;
   detail: string;
 }
@@ -398,7 +417,7 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask or answer behind them in their turn, the bar is none`,
       });
     }
-    out.push(...messageBreaches(m), ...tellBreaches(m));
+    out.push(...messageBreaches(m), ...tellBreaches(m), ...caseBreaches(m));
   }
   return out;
 }
@@ -455,6 +474,7 @@ export async function readReplyRows(
       recommendations: sql<number>`(select count(*)::int from regexp_matches(coalesce(${supportActions.input}->>'text', ''), ${RECOMMENDATION_PATTERN}, 'gi'))`,
       escalation: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${ESCALATION_PATTERN}`,
       place: sql<boolean>`coalesce(${supportActions.input}->>'text', '') ~* ${UNREACHABLE_PLACE_PATTERN}`,
+      ...caseColumns(),
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -484,6 +504,7 @@ export async function readReplyRows(
     recommendations: r.recommendations,
     escalation: r.escalation,
     place: r.place,
+    ...caseFieldsOf(r),
   }));
 }
 
@@ -499,5 +520,6 @@ export async function readRoomReplyMetrics(
     await readUninvestigatedOutcomes(since, until, projectId, DECISION_PATTERN),
     await readTellCounts(since, until, projectId),
     await reuseHitsPerRoom(since, until, projectId),
+    await readTurnCounts(since, until, projectId),
   );
 }

@@ -1,5 +1,6 @@
 // The planted harness of the release replay's tests (ISS-1528, ISS-1534): an in-memory store, a stubbed
 // model and thread reader, and a user room's metrics builder. Nothing here reads a stored message.
+import { caseFiguresOf } from './reply-case-figures.js';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 import { type ReplayDeps, replayOnShip } from './reply-replay-release.js';
 import type { PreviousReplay, ReplayStore } from './reply-replay-store.js';
@@ -149,5 +150,6 @@ export const roomMetrics = (o: Partial<RoomReplyMetrics>): RoomReplyMetrics => (
   editedTells: 0,
   lateEdits: 0,
   reuseHits: 0,
+  ...caseFiguresOf([], undefined, 0),
   ...o,
 });

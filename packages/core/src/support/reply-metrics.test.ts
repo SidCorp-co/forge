@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/src/support/reply-burst.ts
 // @direct-test-of packages/core/src/support/reply-reuse.ts
 // @direct-test-of packages/core/src/support/case-reuse-tool.ts
+// @direct-test-of packages/core/src/support/reply-case-figures.ts
 // ISS-1524 criterion 3: the daily review's reply metrics line, from counted rows alone.
 import { describe, expect, it, vi } from 'vitest';
 
@@ -348,5 +349,70 @@ describe('flow answers and posts to one message (ISS-1534, ISS-1535)', () => {
     const rooms = roomReplyMetricsOf([], new Map(), new Map(), undefined, new Map([['room-r', 3]]));
     expect(rooms).toMatchObject([{ room: 'room-r', replies: 0, reuseHits: 3 }]);
     expect(barBreaches(rooms)).toEqual([]);
+  });
+});
+
+describe('the case figures and internal progress posts (ISS-1535 c5)', () => {
+  const turns = new Map([['room-a', { turns: 5, internalTurns: 3, internalPostingTurns: 1 }]]);
+  const figures = (rows: ReturnType<typeof row>[], reuse = new Map<string, number>()) =>
+    roomReplyMetricsOf(rows, new Map(), new Map(), undefined, reuse, turns);
+
+  it('planted red: a post no new message of the person started that only says waiting is named internal_progress_post', () => {
+    const rooms = figures([row({ internal: true, waiting: true, thread: 't1' })]);
+    expect(barBreaches(rooms).map((b) => [b.room, b.rule])).toEqual([
+      ['room-a', 'internal_progress_post'],
+    ]);
+    expect(barBreaches(figures([row({ internal: true, hedge: true })])).map((b) => b.rule)).toEqual(
+      ['internal_progress_post'],
+    );
+  });
+
+  it('names no rule for a case outcome an internal event started, nor for a waiting phrase answering the person', () => {
+    expect(barBreaches(figures([row({ internal: true }), row({ waiting: true })]))).toEqual([]);
+  });
+
+  it('counts turns internal events started against those that posted, investigations per outcome post, the hedge or waiting share and reuse per case', () => {
+    const [m] = figures(
+      [
+        row({ thread: 't1', investigations: 3 }),
+        row({ thread: 't1', investigations: 0, waiting: true }),
+        row({ thread: 't2', investigations: 2, decisions: 1, recommendations: 1 }),
+        row({ thread: 't2', investigations: null }),
+      ],
+      new Map([['room-a', 3]]),
+    );
+    expect(m).toMatchObject({
+      turns: 5,
+      internalTurns: 3,
+      internalPostingTurns: 1,
+      outcomePosts: 2,
+      toolCallsPerOutcomePost: 1.5,
+      waiting: 1,
+      hedgeShare: 0.25,
+      cases: 2,
+      reuseHitsPerCase: 1.5,
+    });
+    expect(
+      replyMetricsLine(
+        replyMetricsOf({ messages: 1, replies: [], verdicts: [], rooms: [m as never] }),
+      ),
+    ).toContain(
+      'room-a: 1 of 3 turns internal events started posted (of 5), 1.5 investigations per outcome post',
+    );
+  });
+
+  it('matches the waiting and not-known phrases in both languages, and not an answer', async () => {
+    const { WAITING_PATTERN } = await import('./reply-case-figures.js');
+    const re = new RegExp(WAITING_PATTERN, 'i');
+    for (const s of [
+      'M\u00ecnh \u0111ang ch\u1edd b\u00ean k\u1ef9 thu\u1eadt.',
+      'Hi\u1ec7n ch\u01b0a r\u00f5 nguy\u00ean nh\u00e2n.',
+      'Still waiting for the build.',
+      "I don't know yet.",
+    ])
+      expect(s, s).toMatch(re);
+    expect(
+      'C\u1ed9t size \u0111\u00e3 c\u00f3 l\u1ea1i, b\u1ea1n ch\u1ea1y l\u1ea1i nh\u00e9.',
+    ).not.toMatch(re);
   });
 });

@@ -5,6 +5,7 @@
  * @direct-test-of packages/core/src/support/dispatch.ts
  * @direct-test-of packages/core/src/support/master-tell.ts
  * @direct-test-of packages/core/src/support/reply-metrics.ts
+ * @direct-test-of packages/core/src/support/reply-case-figures.ts
  */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -201,5 +202,45 @@ describe('ISS-1535 part B: an outcome post with no investigation is measured and
     await handIn('30 seconds', 'other:planted-3', { note: 'Invented reminder.' });
     await reply(turn('3'), '31 seconds', 'Invented: nothing to add.');
     expect(await mine()).toBe(base + 1);
+  });
+});
+
+describe('ISS-1535 c5: turns and posts internal events start are counted, and a waiting post they start is named', () => {
+  it('planted red: a handed core event starts a turn whose only post says it is waiting, named internal_progress_post', async () => {
+    const thread = await opened('Is the size column back?');
+    const [room] = await rows<{ id: string; rid: string; project_id: string; session_id: string }>(
+      sql`SELECT id, rid, project_id, session_id FROM support_rooms LIMIT 1`,
+    );
+    const since = new Date(Date.now() - 3_600_000);
+    const until = new Date(Date.now() + 3_600_000);
+    const mine = async () =>
+      (await readRoomReplyMetrics(since, until, room?.project_id)).find(
+        (m) => m.room === room?.rid,
+      );
+    const reply = (turnId: string, at: string, text: string) =>
+      db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, session_id, turn_id, created_at)
+        VALUES (${room?.id}::uuid, ${room?.project_id}::uuid, ${thread}, 'reply', 'session', ${JSON.stringify({ text })}::jsonb, ${room?.session_id}::uuid, ${turnId}::uuid, now() + ${at}::interval)`);
+    const before = await mine();
+    await reply(
+      '00000000-0000-4000-8000-000000000201',
+      '35 seconds',
+      'Invented: the size column is back.',
+    );
+    await db.execute(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, output, external_id, delivered_at, created_at)
+      VALUES (${room?.id}::uuid, ${room?.project_id}::uuid, ${thread}, 'message_in', 'core', ${JSON.stringify({ note: 'Invented case answer.' })}::jsonb, '{"path":"send"}'::jsonb, 'case-answer:planted:c5', now() + interval '40 seconds', now() + interval '40 seconds')`);
+    await reply(
+      '00000000-0000-4000-8000-000000000202',
+      '41 seconds',
+      'Still waiting for the team to confirm.',
+    );
+    const after = await mine();
+    expect(after?.internalTurns).toBe((before?.internalTurns ?? 0) + 1);
+    expect(after?.internalPostingTurns).toBe((before?.internalPostingTurns ?? 0) + 1);
+    expect(after?.internalPosts).toBe((before?.internalPosts ?? 0) + 1);
+    expect(after?.internalProgressPosts).toBe((before?.internalProgressPosts ?? 0) + 1);
+    expect(after?.waiting).toBe((before?.waiting ?? 0) + 1);
+    expect(
+      barBreaches(after ? [after] : []).filter((b) => b.rule === 'internal_progress_post'),
+    ).toEqual([expect.objectContaining({ room: room?.rid, rule: 'internal_progress_post' })]);
   });
 });

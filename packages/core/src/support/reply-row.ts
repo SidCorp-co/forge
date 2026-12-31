@@ -3,6 +3,7 @@
 /** One real reply as the rows hold it: its room, who it answered, when, and counts. Never its words. */
 export interface ReplyRow {
   room: string;
+  thread?: string;
   /** The person it answered (the latest member message before it in its thread), or its thread where none is known. */
   asker: string;
   /** The message it answered: a burst is replies to ONE message (ISS-1534); the asker where none is known. */
@@ -28,4 +29,7 @@ export interface ReplyRow {
   escalation: boolean;
   /** The reply names a box path, a file link or a localhost link (`UNREACHABLE_PLACE_PATTERN`): a place nobody in a room can open (ISS-1567). */
   place: boolean;
+  waiting?: boolean;
+  internal?: boolean;
+  investigations?: number | null;
 }

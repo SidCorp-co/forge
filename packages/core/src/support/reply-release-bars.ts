@@ -31,6 +31,7 @@ const BAR_OWNER_SEQ: Partial<Record<BarBreach['rule'], number>> = {
   coordination_post: 1535,
   unreachable_place: 1535,
   no_investigation: 1535,
+  internal_progress_post: 1535,
   // ISS-1585: a hand-over's tell is posted and not edited; ISS-1588: no late edit
   tell_unposted: 1585,
   tell_edited: 1585,

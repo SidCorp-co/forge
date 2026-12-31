@@ -18,7 +18,7 @@ import { STATE_READ_TOOLS } from './dated-reads.js';
 const USER_ROOM_KINDS = ['support'] as const;
 
 /** The tools whose act in a turn is an investigation besides a state read: a case said to a master. */
-const ASKING_TOOLS = ['case_say'] as const;
+export const ASKING_TOOLS = ['case_say'] as const;
 
 /**
  * The `external_id` prefixes of a core `message_in` that hands a master's result into a thread as a
