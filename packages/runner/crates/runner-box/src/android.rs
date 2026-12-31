@@ -105,7 +105,7 @@ pub struct Android {
 }
 
 impl Android {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn adopt_emulator(&self, child: tokio::process::Child) {
         *self.emulator.lock().unwrap_or_else(|p| p.into_inner()) = Some(child);
     }

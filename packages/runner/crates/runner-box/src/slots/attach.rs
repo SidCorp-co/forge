@@ -4,11 +4,14 @@
 //! only to an agent on this device. An ios box gets none: core refuses BOX_ATTACH_UNAVAILABLE.
 
 use super::*;
-use crate::{adb, cdp, x11};
+#[cfg(unix)]
+use crate::x11;
+use crate::{adb, cdp};
 
 pub(super) enum Door {
     Cdp(cdp::Proxy),
     Adb(adb::Proxy, String),
+    #[cfg(unix)]
     X11(x11::Proxy),
 }
 
@@ -17,6 +20,7 @@ impl Door {
         match self {
             Door::Cdp(p) => json!({ "cdp": p.url() }),
             Door::Adb(p, serial) => json!({ "adb": p.socket(), "serial": serial }),
+            #[cfg(unix)]
             Door::X11(p) => json!({ "display": p.display() }),
         }
     }
@@ -48,12 +52,16 @@ impl Boxes {
                     .await
                     .map(|p| Door::Adb(p, a.serial.clone()))
             }
+            #[cfg(unix)]
             Running::Desktop(d) => {
                 let socket = self.0.ctx.x.sockets.join(format!("X{}", d.display));
                 x11::serve(id, socket, held, self.0.core.clone())
                     .await
                     .map(Door::X11)
             }
+            // An X display is a unix socket, so the X proxy is unix-only.
+            #[cfg(not(unix))]
+            Running::Desktop(_) => Err("this platform has no X display to proxy".to_string()),
             Running::Ios(_) => return None,
         };
         match door {

@@ -416,5 +416,5 @@ pub fn driver_args(a: &Android, args: &[String]) -> Vec<String> {
     out
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;

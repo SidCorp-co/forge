@@ -119,7 +119,11 @@ impl FakeClaude {
             script.display()
         );
     }
+}
 
+/// The entry-listing fake, which only the Linux-gated prune and room tests drive.
+#[cfg(target_os = "linux")]
+impl FakeClaude {
     /// One file per entry, so `stop`, `rm` and `--bg` change the list as Claude Code does.
     pub(crate) fn listing(tag: &str, entries: &[String]) -> Self {
         let fake = Self::new(tag, "[]");
@@ -175,7 +179,9 @@ impl FakeClaude {
     pub(crate) fn keeps_conversation(&self, session_id: &str) -> bool {
         self.at(&format!("conversations/{session_id}")).is_file()
     }
+}
 
+impl FakeClaude {
     /// What `claude --bg` prints, and the roster it leaves (`None`: unchanged).
     pub(crate) fn on_bg(&self, said: &str, roster_after: Option<&str>) {
         self.write("bg-said", said);
