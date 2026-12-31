@@ -5974,10 +5974,10 @@
       "breakpoints": true
     },
     {
-      "idx": 959,
+      "idx": 964,
       "version": "7",
-      "when": 1867449600000,
-      "tag": "0972_a_proposed_read_waits_for_a_project_admin",
+      "when": 1867881600000,
+      "tag": "0977_a_proposed_read_waits_for_a_project_admin",
       "breakpoints": true
     }
   ]
