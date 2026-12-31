@@ -1,3 +1,5 @@
+import type { IntegrationProvider } from "@forge/contracts/integrations";
+
 export type V1Document = Record<string, unknown>;
 
 export type V1Read =
@@ -85,7 +87,7 @@ export type EnvironmentState =
 			/** A store that keeps no deployment: what it has published, read off the store. */
 			state: "published";
 			evidence: "store-read";
-			store: { provider: "autoflow"; shop: string; storeId: string | null; repoPath: string | null };
+			store: { provider: IntegrationProvider; shop: string; storeId: string | null; repoPath: string | null };
 			workflows: { code: string; version: number | null; publishedAt: string | null }[];
 	  }
 	| {

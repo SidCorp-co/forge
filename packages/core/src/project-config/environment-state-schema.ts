@@ -2,7 +2,7 @@
 // (`environment-state.ts`): kept beside the project document's schema, which declares the probes.
 
 import { z } from 'zod';
-import { deploymentProviderSchema, httpsUrl, slug } from './schema.js';
+import { deploymentProviderSchema, httpsUrl, STOREFRONT_PROVIDERS, slug } from './schema.js';
 
 const observedIdentity = () => z.string().min(1).max(200);
 const probeIdentity = { url: httpsUrl(), identifies: z.enum(['source', 'artifact']) };
@@ -93,7 +93,7 @@ const publishedEnvironmentStateSchema = z.strictObject({
   state: z.literal('published'),
   evidence: z.literal('store-read'),
   store: z.strictObject({
-    provider: z.literal('autoflow'),
+    provider: z.enum(STOREFRONT_PROVIDERS),
     shop: z.string().min(1).max(63),
     storeId: z.string().min(1).max(100).nullable(),
     repoPath: z.string().min(1).max(200).nullable(),
