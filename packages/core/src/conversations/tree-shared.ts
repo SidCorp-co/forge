@@ -351,7 +351,7 @@ export function askView(row: typeof conversationAsks.$inferSelect): TreeAskView 
     reservedAt: iso(row.reservedAt),
     sentAt: row.sentAt ? iso(row.sentAt) : null,
     settledAt: row.settledAt ? iso(row.settledAt) : null,
-    question: row.questionId,
+    ...(row.questionId ? { question: row.questionId } : {}),
   };
 }
 
