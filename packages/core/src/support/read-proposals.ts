@@ -137,18 +137,23 @@ const proposalParam = zValidator(
 );
 
 export function mountReadProposalRoutes(routes: Hono<{ Variables: AuthVars }>): void {
-  const path = '/:id/support/read-proposals';
-  routes.get(path, projectParam, requiresOnParam('project.write', 'id'), noQuery, async (c) => {
-    const proposals = await db
-      .select()
-      .from(supportReadProposals)
-      .where(eq(supportReadProposals.projectId, c.req.valid('param').id))
-      .orderBy(desc(supportReadProposals.createdAt))
-      .limit(100);
-    return c.json({ proposals });
-  });
+  routes.get(
+    '/:id/support/read-proposals',
+    projectParam,
+    requiresOnParam('project.write', 'id'),
+    noQuery,
+    async (c) => {
+      const proposals = await db
+        .select()
+        .from(supportReadProposals)
+        .where(eq(supportReadProposals.projectId, c.req.valid('param').id))
+        .orderBy(desc(supportReadProposals.createdAt))
+        .limit(100);
+      return c.json({ proposals });
+    },
+  );
   routes.post(
-    path,
+    '/:id/support/read-proposals',
     projectParam,
     requiresOnParam('project.write', 'id'),
     noQuery,
@@ -163,7 +168,7 @@ export function mountReadProposalRoutes(routes: Hono<{ Variables: AuthVars }>): 
     },
   );
   routes.post(
-    `${path}/:proposal/decision`,
+    '/:id/support/read-proposals/:proposal/decision',
     proposalParam,
     requiresOnParam('project.admin', 'id'),
     noQuery,
