@@ -25,6 +25,7 @@ import {
   createTestUser,
   makeAgreeReady,
 } from '../helpers/factories.js';
+import { underStrict } from '../helpers/project-controls.js';
 
 let projectId = '';
 let ownerId = '';
@@ -38,7 +39,7 @@ async function token(who: string, permissions: StatedPatGrant): Promise<void> {
   ).plaintext;
 }
 
-/** A breakdown proposed on an agreed requirement: a suggestion only a holder of suggestions.approve decides. */
+/** A breakdown proposed on an agreed requirement: on a strict project, only a holder of suggestions.approve decides it. */
 async function proposedSuggestion(): Promise<string> {
   const key = ok(
     await say('session', 'POST', at('/requirements'), {
@@ -108,9 +109,9 @@ describe('a Full token decides what its owner may decide (REQ-27 BC-4)', () => {
   });
 
   it('a named grant that does not name suggestions.approve is refused PERMISSION_FORBIDDEN', async () => {
-    const res = await say('named', 'POST', at(`/suggestions/${suggestion}/reject`), {
-      reason: 'not this slice',
-    });
+    const res = await underStrict(projectId, ownerId, () =>
+      say('named', 'POST', at(`/suggestions/${suggestion}/reject`), { reason: 'not this slice' }),
+    );
     expect(res.status, JSON.stringify(res.json)).toBe(403);
     expect(res.json?.code).toBe('PERMISSION_FORBIDDEN');
     expect(String(res.json?.detail)).toContain('suggestions.approve');
@@ -120,9 +121,11 @@ describe('a Full token decides what its owner may decide (REQ-27 BC-4)', () => {
   });
 
   it('a Full token of an admin rejects the suggestion', async () => {
-    const res = await say('full', 'POST', at(`/suggestions/${suggestion}/reject`), {
-      reason: 'the owner decides by token',
-    });
+    const res = await underStrict(projectId, ownerId, () =>
+      say('full', 'POST', at(`/suggestions/${suggestion}/reject`), {
+        reason: 'the owner decides by token',
+      }),
+    );
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     const listed = ok(await say('session', 'GET', at('/suggestions?status=rejected')));
     expect((listed.suggestions as { id: string }[]).map((s) => s.id)).toContain(suggestion);
@@ -130,9 +133,11 @@ describe('a Full token decides what its owner may decide (REQ-27 BC-4)', () => {
 
   it('a named grant that names suggestions.approve decides as well', async () => {
     const next = await proposedSuggestion();
-    const res = await say('namedApprover', 'POST', at(`/suggestions/${next}/reject`), {
-      reason: 'named on purpose',
-    });
+    const res = await underStrict(projectId, ownerId, () =>
+      say('namedApprover', 'POST', at(`/suggestions/${next}/reject`), {
+        reason: 'named on purpose',
+      }),
+    );
     expect(res.status, JSON.stringify(res.json)).toBe(200);
   });
 });
