@@ -28,7 +28,7 @@ const CHOICE_WORDS =
 const SENTENCE = /(?:[^.?!\n]|[.?!](?=[^\s.?!]))+[.?!]*/gu;
 
 const VI_ASK_WORDS =
-  'anh\\s+(?:chọn|duyệt|quyết|cho\\s+phép|xác\\s+nhận)|chọn\\s+(?:một|giúp|cho)|duyệt\\s+hay|có\\s+cho\\s+phép|em\\s+đề\\s+xuất|cho\\s+em\\s+biết|vui\\s+lòng\\s+(?:chọn|duyệt|cho\\s+biết)'; // i18n-allow: Vietnamese ask words
+  'anh\\s+(?:chọn|duyệt|quyết|cho\\s+phép|xác\\s+nhận)(?!\\s+(?:đã|rồi|xong)(?![\\p{L}\\p{N}_]))|chọn\\s+(?:một|giúp|cho)|duyệt\\s+hay|có\\s+cho\\s+phép|em\\s+đề\\s+xuất|cho\\s+em\\s+biết|vui\\s+lòng\\s+(?:chọn|duyệt|cho\\s+biết)'; // i18n-allow: Vietnamese ask words, never one the person already did ('anh duyệt đã chạy')
 const ASK_REQUEST = new RegExp(
   `(?<![\\p{L}\\p{N}_])(?:${[
     VI_ASK_WORDS,
