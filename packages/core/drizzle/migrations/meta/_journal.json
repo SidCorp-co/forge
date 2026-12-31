@@ -5951,6 +5951,13 @@
       "when": 1867536000000,
       "tag": "0973_the_land_guide_says_a_mark_claims_the_criteria_it_names",
       "breakpoints": true
+    },
+    {
+      "idx": 961,
+      "version": "7",
+      "when": 1867622400000,
+      "tag": "0974_an_admin_act_is_asked_of_the_admin_agent_on_its_own_seat",
+      "breakpoints": true
     }
   ]
 }

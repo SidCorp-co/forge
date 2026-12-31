@@ -45,8 +45,13 @@ type Answered = { ok: true; value: unknown } | { ok: false; refusals: CaseRefusa
 
 const answer = (out: Answered): OpsOutcome<unknown> => out;
 
-/** A case the room agent opens seats the project's master, the owner (so it can be escalated) and the asker beside it. */
-const OPENING_SEATS = [{ role: 'master' }, { role: 'owner' }, { role: 'asker' }] as const;
+/** A case the room agent opens seats the project's master, the owner, the admin agent (so it can be asked either) and the asker beside it. */
+const OPENING_SEATS = [
+  { role: 'master' },
+  { role: 'owner' },
+  { role: 'asker' },
+  { role: 'admin_agent' },
+] as const;
 
 /** `case_say`, `case_read` and `case_wait`: the room agent's three acts in a case. */
 export async function caseAct(room: RoomRow, input: CaseActInput): Promise<OpsOutcome<unknown>> {

@@ -18,6 +18,7 @@ export const CASE_ROLES = [
 	"owner",
 	"peer_master",
 	"approver",
+	"admin_agent",
 ] as const;
 export type CaseRole = (typeof CASE_ROLES)[number];
 
@@ -28,6 +29,7 @@ export const CASE_SPEAKING_ROLES = [
 	"owner",
 	"peer_master",
 	"approver",
+	"admin_agent",
 ] as const;
 
 /** Open: nobody is owed an answer. Waiting: one named seat is. Resolved: terminal, with its outcome. */
@@ -51,6 +53,7 @@ export const CASE_ROLE_PERMISSION = {
 	peer_master: "project.write",
 	owner: "project.admin",
 	approver: "servers.approve",
+	admin_agent: "project.admin",
 } as const satisfies Record<(typeof CASE_SPEAKING_ROLES)[number], string>;
 
 export const CASE_LIMITS = {
@@ -133,8 +136,9 @@ export function overtakenEntry<T extends { seq: number; move: CaseMove }>(
 	return record && !(after && after.seq > record.seq) ? record : undefined;
 }
 
-export const ORCHESTRATOR_CASE_DOOR =
-	'the orchestrator holds no case seat: it reads the owner\'s Needs you, so a case reaches it by waiting on { role: "owner" } with options and a recommendation; an issue that needs it is parked naming the orchestrator in `needs`';
+export const ADMIN_AGENT_CASE_ROUTE =
+	'open a case (POST /api/projects/<id>/cases, or support.case_say in a room) with waitOn: { role: "admin_agent" } seated, options and a recommendation: it stands in that agent\'s Needs you, not the owner\'s';
+export const ORCHESTRATOR_CASE_DOOR = `the orchestrator is no seat of its own: as an agent holding project.admin it is the admin_agent seat, so ${ADMIN_AGENT_CASE_ROUTE}; wait on { role: "owner" } only after that agent refused or could not, saying what it said`;
 const NAMES_THE_ORCHESTRATOR = /^(?:orchestrator|operator)$/i;
 
 export const CASE_SEAT_PROJECT_READ =

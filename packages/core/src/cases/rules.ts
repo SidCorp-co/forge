@@ -451,12 +451,13 @@ export function sayMove(
         ),
       };
     }
-    if (target.seat.role === 'owner' && (!req.options || !req.recommendation)) {
+    const decides = target.seat.role === 'owner' || target.seat.role === 'admin_agent';
+    if (decides && (!req.options || !req.recommendation)) {
       return {
         refusal: refusal(
           'CASE_ESCALATION_NEEDS_OPTIONS',
           req.options ? '/recommendation' : '/options',
-          'waiting on the owner carries options (at least two, each a label) and a recommendation: the owner decides from them',
+          `waiting on the ${target.seat.role} carries options (at least two, each a label) and a recommendation: they decide from them`,
         ),
       };
     }

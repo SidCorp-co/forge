@@ -341,7 +341,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         when: 'a person links a Google Sheet and the work needs what it holds',
         do: 'post the read with `link` as posted (or `spreadsheetId`), then `tab` or `range` and `rows` for more, and work from the rows returned',
         watch:
-          'GOOGLE_SHEET_NOT_SHARED names the service account address: tell the person in one line to share the sheet with it at Viewer, never to paste the rows; GOOGLE_NO_BINDING or GOOGLE_NOT_GRANTED means an owner binds or grants it, which is not yours to do',
+          'GOOGLE_SHEET_NOT_SHARED names the service account address: tell the person in one line to share the sheet with it at Viewer, never to paste the rows; GOOGLE_NO_BINDING or GOOGLE_NOT_GRANTED takes project.admin (POST /api/integration-connections/:id/bindings binds it): make the call if you hold it, else ask the holder the refusal names',
       },
     ],
     practice: [

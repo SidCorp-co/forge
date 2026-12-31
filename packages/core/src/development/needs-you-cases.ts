@@ -1,5 +1,5 @@
 /**
- * A case that waits on the owner, as a decision of his Needs you (ISS-1536 phase 4, REQ-110): the
+ * A case that waits on the owner or the admin agent, as a decision of their Needs you (ISS-1536 phase 4, REQ-110): the
  * escalation's options are the buttons, its recommendation the recommended one, and pressing one is
  * his say in the case (`case.answer`, the case's own door), so his answer from this list lands in the
  * case exactly as one written on the Cases page. One list: the rows, the nav count and the chat's
@@ -13,7 +13,8 @@ import {
   type NeedsYouDecision,
   needsYouDecisionSchema,
 } from '@forge/contracts/needs-you-decisions';
-import { casesWaitingOnOwner } from '../cases/index.js';
+import type { ActorAgency } from '@forge/contracts/permissions';
+import { casesWaitingOn, holdsAdminSeat } from '../cases/index.js';
 import type { ProjectAccess } from '../lib/authz.js';
 import { holds } from '../permissions/index.js';
 import { clip, filled } from './needs-you-decision-builders.js';
@@ -23,10 +24,16 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export async function caseDecisionsOf(
   projectId: string,
   access: ProjectAccess,
+  viewer: { userId: string; agency: ActorAgency },
 ): Promise<NeedsYouDecision[]> {
   if (!holds(access, CASE_ROLE_PERMISSION.owner)) return [];
-  const waiting = await casesWaitingOnOwner(projectId);
-  return waiting.map((c) => {
+  const seats = (await holdsAdminSeat(viewer, projectId))
+    ? (['owner', 'admin_agent'] as const)
+    : (['owner'] as const);
+  const waiting = await Promise.all(
+    seats.map(async (seat) => (await casesWaitingOn(projectId, seat)).map((c) => ({ ...c, seat }))),
+  );
+  return waiting.flat().map((c) => {
     const recommendation = c.recommendation;
     const chosen = recommendation
       ? c.options.findIndex(
@@ -40,7 +47,7 @@ export async function caseDecisionsOf(
       label: clip(o.label, 120),
       act: 'case.answer' as const,
       path: filled('case.answer', { caseId: c.id }),
-      body: { as: 'owner', body: o.label },
+      body: { as: c.seat, body: o.label },
       needsReason: false,
       declines: false,
       effect: o.detail ? clip(o.detail, 300) : null,

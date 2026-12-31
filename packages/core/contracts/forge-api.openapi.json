@@ -5230,7 +5230,8 @@
                       "master",
                       "owner",
                       "peer_master",
-                      "approver"
+                      "approver",
+                      "admin_agent"
                     ],
                     "type": "string"
                   },
@@ -5319,7 +5320,8 @@
                           "master",
                           "owner",
                           "peer_master",
-                          "approver"
+                          "approver",
+                          "admin_agent"
                         ],
                         "type": "string"
                       }
@@ -5407,7 +5409,8 @@
                       "master",
                       "owner",
                       "peer_master",
-                      "approver"
+                      "approver",
+                      "admin_agent"
                     ],
                     "type": "string"
                   },
@@ -5431,7 +5434,8 @@
                           "master",
                           "owner",
                           "peer_master",
-                          "approver"
+                          "approver",
+                          "admin_agent"
                         ],
                         "type": "string"
                       }
@@ -34109,7 +34113,8 @@
                 "master",
                 "owner",
                 "peer_master",
-                "approver"
+                "approver",
+                "admin_agent"
               ],
               "type": "string"
             }
@@ -34168,7 +34173,8 @@
                       "master",
                       "owner",
                       "peer_master",
-                      "approver"
+                      "approver",
+                      "admin_agent"
                     ],
                     "type": "string"
                   },
@@ -34232,7 +34238,8 @@
                             "master",
                             "owner",
                             "peer_master",
-                            "approver"
+                            "approver",
+                            "admin_agent"
                           ],
                           "type": "string"
                         }
@@ -34265,7 +34272,8 @@
                           "master",
                           "owner",
                           "peer_master",
-                          "approver"
+                          "approver",
+                          "admin_agent"
                         ],
                         "type": "string"
                       }
@@ -68123,7 +68131,8 @@
                           "master",
                           "owner",
                           "peer_master",
-                          "approver"
+                          "approver",
+                          "admin_agent"
                         ],
                         "type": "string"
                       }

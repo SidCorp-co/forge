@@ -569,7 +569,8 @@
               "master",
               "owner",
               "peer_master",
-              "approver"
+              "approver",
+              "admin_agent"
             ],
             "type": "string"
           },
@@ -676,7 +677,8 @@
                   "master",
                   "owner",
                   "peer_master",
-                  "approver"
+                  "approver",
+                  "admin_agent"
                 ],
                 "type": "string"
               }
@@ -703,7 +705,8 @@
                     "master",
                     "owner",
                     "peer_master",
-                    "approver"
+                    "approver",
+                    "admin_agent"
                   ],
                   "type": "string"
                 }
@@ -752,7 +755,8 @@
                   "master",
                   "owner",
                   "peer_master",
-                  "approver"
+                  "approver",
+                  "admin_agent"
                 ],
                 "type": "string"
               }
@@ -770,7 +774,8 @@
               "master",
               "owner",
               "peer_master",
-              "approver"
+              "approver",
+              "admin_agent"
             ],
             "type": "string"
           },
@@ -5175,7 +5180,8 @@
                   "master",
                   "owner",
                   "peer_master",
-                  "approver"
+                  "approver",
+                  "admin_agent"
                 ],
                 "type": "string"
               }
@@ -5786,5 +5792,5 @@
       }
     }
   ],
-  "version": "17.16.1"
+  "version": "17.16.2"
 }

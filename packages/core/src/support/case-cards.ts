@@ -34,6 +34,10 @@ export const CASE_ACT_CARDS = {
           'read the open cases first (support.case_read); a new need of theirs is a new case, never a second case for the same one; a refusal is a problem to solve, never a line to repeat',
       },
       {
+        when: 'the need is a configuration act that takes project.admin: a binding, a setting, a grant',
+        do: 'support.case_say { case, body, waitOn: { role: admin_agent }, options, recommendation }: it stands in the Needs you of the agent holding project.admin, not the owner’s; wait on the owner only after that agent refused or could not, saying what it said',
+      },
+      {
         when: 'only the owner can decide it',
         do: 'support.case_say { case, body, waitOn: { role: owner }, options, recommendation }: two options or more, each a label, and the one you recommend; it then waits in his Waiting-on-you list in Forge, where he answers it',
         watch:

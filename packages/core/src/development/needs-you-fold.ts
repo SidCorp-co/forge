@@ -405,7 +405,7 @@ export async function foldedDecisions(
     waitingSuggestionsFor(projectId, (p) => holds(access, p)),
     waitingMockupsAs(projectId, { userId: viewer.userId, agency: viewer.agency }),
     holds(access, 'previews.approve') ? approvablePreviewsOf(projectId) : [],
-    caseDecisionsOf(projectId, access),
+    caseDecisionsOf(projectId, access, { userId: viewer.userId, agency: viewer.agency }),
   ]);
   const items = await triagedItemsOf(
     suggestions.filter((s) => s.kind === 'feedback_triage').map((s) => s.target.id),

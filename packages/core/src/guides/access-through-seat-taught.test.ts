@@ -5,6 +5,7 @@
 // @direct-test-of packages/core/src/masters/pass-order.ts
 // @direct-test-of packages/core/drizzle/migrations/0913_the_master_guides_reach_the_orchestrator_through_the_owners_needs_you.sql
 // @direct-test-of packages/contracts/src/cases.ts
+// @direct-test-of packages/core/drizzle/migrations/0974_an_admin_act_is_asked_of_the_admin_agent_on_its_own_seat.sql
 // ISS-1830 (REQ-129): a bot or master lacking an access tries the seat holding it before telling a person "cannot".
 import { OPEN_CASE_SHAPE, openCaseRequestSchema } from '@forge/contracts/cases';
 import { Hono } from 'hono';
@@ -66,7 +67,7 @@ describe('an access you lack is tried through its seat, and the raise names the 
   });
 });
 
-describe("the orchestrator is reached through the owner's Needs you, as taught and as refused (ISS-2282 c40)", () => {
+describe('the orchestrator is reached on the admin_agent seat, as taught and as refused (ISS-2394 c6)', () => {
   const openCase = async (waitOn: { role: string }) => {
     const app = new Hono<{ Variables: RequestIdVars }>();
     app.post('/cases', strictBody(openCaseRequestSchema, OPEN_CASE_SHAPE), (c) => c.json({}));
@@ -84,34 +85,35 @@ describe("the orchestrator is reached through the owner's Needs you, as taught a
     return { status: res.status, text: JSON.stringify(await res.json()) };
   };
 
-  it('no master page teaches a case to the orchestrator; both name the Needs you door', () => {
+  it('both master pages name the admin_agent seat and neither routes through his Needs you', () => {
     const main = read('forge-master');
     expect(main).not.toContain('a case for the orchestrator');
     expect(main).not.toContain(
       "open a case to the seat that holds it (another project's master, the orchestrator)",
     );
-    expect(main).toContain(
-      "the orchestrator, which holds no case seat, through the owner's Needs you",
-    );
+    expect(main).toContain('the orchestrator included, through a case waiting on `admin_agent`');
+    expect(main).not.toContain("through the owner's Needs you");
     const access = flat(seededTeaching().get('guide-forge-master-access')?.body ?? '');
     expect(access).not.toContain('a case for the orchestrator');
-    expect(access).toContain('a case waiting on the owner (`waitOn: { role: "owner" }`');
-    expect(access).toContain('parked naming the orchestrator in `needs`');
+    expect(access).toContain('`waitOn: { role: "admin_agent" }` with options and a recommendation');
+    expect(access).not.toContain("it reads the owner's Needs you");
+    expect(access).not.toContain('parked naming the orchestrator');
+    expect(access).not.toContain('naming it in `needs`');
   });
 
-  it("a case waiting on the orchestrator is refused naming the owner's Needs you, nothing written", async () => {
+  it('a case waiting on the orchestrator is refused naming the admin_agent seat, nothing written', async () => {
     const { status, text } = await openCase({ role: 'orchestrator' });
     expect(status).toBe(400);
     expect(text).toContain('/waitOn/role');
-    expect(text).toContain("the orchestrator holds no case seat: it reads the owner's Needs you");
-    expect(text).toContain('{ role: \\"owner\\" }');
+    expect(text).toContain('it is the admin_agent seat');
+    expect(text).toContain('{ role: \\"admin_agent\\" }');
   });
 
   it('another unknown seat is refused with the seat list alone; a wait on the owner passes the shape', async () => {
     const other = await openCase({ role: 'vendor' });
     expect(other.status).toBe(400);
     expect(other.text).toContain(
-      'is not a case seat: one of asker|room_agent|master|owner|peer_master|approver',
+      'is not a case seat: one of asker|room_agent|master|owner|peer_master|approver|admin_agent',
     );
     expect(other.text).not.toContain('orchestrator');
     expect((await openCase({ role: 'owner' })).status).toBe(200);

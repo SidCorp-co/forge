@@ -1,5 +1,6 @@
 // Whom an agent asks for an act that takes project.admin: the admin-holding agent first, the owner last.
 
+import { ADMIN_AGENT_CASE_ROUTE } from '@forge/contracts/cases';
 import { forgeReads } from './forge-reads.js';
 import type { AdminHolder } from './types.js';
 
@@ -25,7 +26,11 @@ export function holdersSaid(admins: readonly AdminHolder[]): string {
     agents.length > 0
       ? `Ask ${listed(agents)} first, which holds project.admin, by name${after ? `; a person only after: ${after}` : ''}.`
       : `No agent holds project.admin here: ask ${after}.`;
-  return `${first} If you hold project.admin yourself, make the call.`;
+  const route =
+    agents.length + people.length > 0
+      ? ` Ask it as your own ask: ${ADMIN_AGENT_CASE_ROUTE}; the owner only after it refused or could not, saying what it said.`
+      : '';
+  return `${first}${route} If you hold project.admin yourself, make the call.`;
 }
 
 export async function holdersToAsk(projectId: string): Promise<string> {

@@ -22,6 +22,7 @@ import { projects } from '../db/schema-projects.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { emitEvent } from '../outbox/index.js';
 import { type CaseActor, caseReader, holdsSeat, permissionOfRole } from './access.js';
+import { adminSeatAbsence } from './admin-seat.js';
 import { isKeepMovingTitle } from './keep-moving-title.js';
 import { caseOrders } from './order-port.js';
 import { caseRowOf, caseView, projectsOfCase, seatOfRow, seatsOf } from './read.js';
@@ -65,7 +66,10 @@ async function unknownProjects(seats: readonly Seat[]): Promise<Seat | null> {
 }
 
 async function absentSeatRefusal(seat: Seat): Promise<CaseRefusal | null> {
-  const why = await seatAbsence(seat.projectId, seat.role);
+  const why =
+    seat.role === 'admin_agent'
+      ? await adminSeatAbsence(seat.projectId)
+      : await seatAbsence(seat.projectId, seat.role);
   if (!why) return null;
   return {
     code: 'CASE_WAIT_TARGET_INVALID',
@@ -162,7 +166,7 @@ export async function openCase(
       recommendation: req.recommendation ?? null,
     });
     if (move.waitingOn) await emitSeatWoken(tx, row.id, projectId, move.waitingOn, 'waiting');
-    if (move.waitingOn?.role === 'owner') await emitOwnerWaitMoved(tx, row.id, projectId);
+    if (inNeedsYou(move.waitingOn)) await emitNeedsYouWaitMoved(tx, row.id, projectId);
     return row.id;
   });
   if (order !== null && move.waitingOn?.role === 'approver') {
@@ -195,12 +199,14 @@ export const emitSeatWoken = (
     why,
   });
 
+const inNeedsYou = (s: Seat | null) => s?.role === 'owner' || s?.role === 'admin_agent';
+
 /**
- * His Needs-you list changed: a case began to wait on the owner, or stopped (his answer, a resolve, a
- * hand to another seat). It is the event every other settled act reports, so the workspace's Activity
+ * A Needs-you list changed: a case began to wait on the owner or the admin agent, or stopped (an
+ * answer, a resolve, a hand to another seat). It is the event every other settled act reports, so the workspace's Activity
  * and the project's open pages read the list again (`activity/settle-events.ts`, act `case.answer`).
  */
-const emitOwnerWaitMoved = (tx: Tx, caseId: string, projectId: string) =>
+const emitNeedsYouWaitMoved = (tx: Tx, caseId: string, projectId: string) =>
   emitEvent(tx, 'decision.settled', { projectId, act: 'case.answer', subject: caseId });
 
 /** What the opening message does to a new case: a plain say, or the wait it names, judged as a later say is. */
@@ -415,7 +421,7 @@ export async function sayInCase(
     if (
       move.move !== 'overtaken' &&
       move.move !== 'withdrawn' &&
-      (as.seat.role === 'master' || as.seat.role === 'peer_master')
+      ['master', 'peer_master', 'admin_agent'].includes(as.seat.role)
     ) {
       await emitEvent(tx, 'case.masterSaid', {
         caseId,
@@ -423,10 +429,9 @@ export async function sayInCase(
         seq,
       });
     }
-    // his list reads again when a wait on him begins or ends
-    const wasOwner = was?.role === 'owner';
-    if (wasOwner !== (move.waitingOn?.role === 'owner') || req.overtaken || req.takeUp) {
-      await emitOwnerWaitMoved(tx, caseId, locked.facts.projectId);
+    // the list reads again when a wait that stands on it begins or ends
+    if (inNeedsYou(was) !== inNeedsYou(move.waitingOn) || req.overtaken || req.takeUp) {
+      await emitNeedsYouWaitMoved(tx, caseId, locked.facts.projectId);
     }
     return null;
   });

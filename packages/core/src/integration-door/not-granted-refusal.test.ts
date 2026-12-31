@@ -63,6 +63,7 @@ describe('a binding agents are not granted', () => {
     expect(out.message).toContain('roto (agent)');
     expect(out.message).toContain('PUT /api/projects/p1/bindings/b1');
     expect(out.message).toContain('not_granted');
+    expect(out.message).toContain('admin_agent');
   });
 
   it('says the same in the message text itself', async () => {

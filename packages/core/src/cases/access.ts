@@ -8,6 +8,7 @@
 import { CASE_ROLE_PERMISSION, CASE_SPEAKING_ROLES, type CaseRole } from '@forge/contracts/cases';
 import type { ActorAgency } from '@forge/contracts/permissions';
 import { actorFor, can, projectResource } from '../permissions/index.js';
+import { holdsAdminSeat } from './admin-seat.js';
 import { caseOrders } from './order-port.js';
 import type { Seat } from './rules.js';
 
@@ -44,6 +45,7 @@ export async function holdsSeat(
   if (seat.role === 'room_agent' && actor.roomAgentFor === seat.projectId) return true;
   const permission = permissionOfRole(seat.role);
   if (!permission) return false;
+  if (seat.role === 'admin_agent') return holdsAdminSeat(actor, seat.projectId);
   const granted = await can(
     actorFor(actor.userId, actor.agency),
     permission,
