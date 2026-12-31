@@ -125,7 +125,7 @@ export {
   designLandingNotice,
   markApprovedDesign,
 } from './design-landing.js';
-export { criterionRoutesOf } from './design-record.js';
+export { criterionRoutesOfIssues } from './design-record.js';
 export { isValidDetectorKey } from './detector-key.js';
 export {
   compareDispatchOrder,

@@ -18,7 +18,7 @@ import {
   activeIssuePrefix,
   afterReleaseOf,
   criteriaLinesOf,
-  criterionRoutesOf,
+  criterionRoutesOfIssues,
   reopenedMovesOf,
 } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
@@ -286,7 +286,7 @@ export async function loadReleaseFacts(
   const landingRead = landingCountedOf(projectId, ids);
   // awaited at the end, where its failure is thrown; never an unhandled rejection meanwhile
   landingRead.catch(() => undefined);
-  const [rows, prefix, cutters, judge, held, criteria] = await Promise.all([
+  const [rows, prefix, cutters, judge, held, criteria, routes] = await Promise.all([
     rowsPerId(
       'releaseIssueRows',
       ids,
@@ -317,15 +317,15 @@ export async function loadReleaseFacts(
     readProjectDocument(projectId),
     // no verdict read here: each criterion's latest is its newest carried one, a close's left out of both (ISS-1148)
     criteriaLinesOf(ids),
+    criterionRoutesOfIssues(ids),
   ]);
   const criterionIds = [...criteria.values()].flatMap((list) => list.map((c) => c.id));
-  const [reqs, verdicts, routes, reopened, afterRelease] = await Promise.all([
+  const [reqs, verdicts, reopened, afterRelease] = await Promise.all([
     requirementFacts(
       projectId,
       rows.flatMap((r) => (r.requirementId ? [r.requirementId] : [])),
     ),
     carriedVerdictsOf(criterionIds),
-    criterionRoutesOf(criterionIds),
     // only a reopen's void reads a close: read with the reopen, a wave in, where the line's rounds
     // (`released-line.ts:reworkedOf`) ask theirs, so the two are one statement
     reopenedMovesOf(db, ids),
