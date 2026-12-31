@@ -1,7 +1,14 @@
 // ISS-2374: what the list's caller may write, as `variables-service.ts:requireWriter` decides it.
 
 import { ENV_MANAGE } from '@forge/contracts/variables';
-import { actsAsMaster, holds, masterActRefusal } from '../permissions/index.js';
+import { RefusalError } from '../lib/refusal.js';
+import {
+  actsAsMaster,
+  holderNames,
+  holds,
+  masterActRefusal,
+  permissionRefusal,
+} from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
 import { tierDecisionOf } from './tiers.js';
 import type { Caller } from './variables-service.js';
@@ -83,4 +90,18 @@ export async function callerWrites(
     },
     says: `You cannot write a secret or file value here: ${detail}${plain === 'propose' ? ` A plain change you propose at ${proposals}.` : ''}`,
   };
+}
+
+/** A sensitive write without the right: who holds it, and the call they make (REQ-146 BC-2). */
+export async function refuseSensitiveWriter(caller: Caller, act: string): Promise<void> {
+  const denied = permissionRefusal(caller.access, ENV_MANAGE, act);
+  if (!denied) return;
+  const projectId = caller.access.projectId;
+  const names = await holderNames(ENV_MANAGE, projectId);
+  const who =
+    names.length > 0
+      ? `${ENV_MANAGE} is held here by ${names.join(', ')}`
+      : `nobody on this project holds ${ENV_MANAGE} yet; an org owner or admin grants it`;
+  const detail = `${denied.detail} ${who}. A holder, person or agent, makes this same write directly, with no approval: POST /api/projects/${projectId}/variables { key, value, environment, type: "secret", protected } adds it, PUT or DELETE /api/projects/${projectId}/variables/<variable> changes it. Nothing was written.`;
+  throw new RefusalError([{ ...denied, detail }], denied.code);
 }

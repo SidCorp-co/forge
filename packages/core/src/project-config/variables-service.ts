@@ -55,7 +55,7 @@ import {
   variableById,
 } from './variables-store.js';
 import { withValueDoors } from './variables-value-doors.js';
-import { callerWrites } from './variables-writes.js';
+import { callerWrites, refuseSensitiveWriter } from './variables-writes.js';
 
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
@@ -92,10 +92,9 @@ export const isSensitive = (type: VariableType) => MASKED_VARIABLE_TYPES.include
 
 /**
  * A credential holding env.manage writes directly, a person's or an agent's (ISS-2359: the right is
- * the approval, and the write is logged with who and which credential). Outside strict, the project's
- * own master writes a sensitive value on any environment it declares, and a plain one where the tier
- * policy lets an agent configure it (ISS-2034); past that tier a plain change is proposed (BC-6). A
- * sensitive value is never proposed: without the right it is refused naming env.manage.
+ * the approval, logged with who and which credential). Outside strict, the project's own master
+ * writes a sensitive value anywhere declared, and a plain one where its tier lets an agent (ISS-2034).
+ * Past that tier a plain change is proposed (BC-6); a sensitive value never is.
  */
 export async function requireWriter(
   caller: Caller,
@@ -141,6 +140,7 @@ export async function requireWriter(
       `${act} needs ${ENV_MANAGE}, which this agent credential does not hold: propose the plain change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it.`,
     );
   }
+  if (target && !('absent' in target) && target.sensitive) await refuseSensitiveWriter(caller, act);
   await requireDeclaredOn(projectId, caller.userId, ENV_MANAGE, act);
 }
 

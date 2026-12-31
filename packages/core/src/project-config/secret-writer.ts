@@ -46,7 +46,7 @@ export async function requireSecretWriter(input: {
   };
   if (!actsAsMaster(access, { agency: input.agency, profile: await readGateProfile(projectId) })) {
     refuse(
-      `Outside strict the project's placed master also stores a new testing secret its environments' tier opens; any other write is made by ${admins}.`,
+      `Outside strict the project's placed master also stores a new testing secret its environments' tier opens; any other write is made by ${admins} with ${same}.`,
     );
   }
   const held = await drizzleConfigStore.secretValues(projectId, [ref]);

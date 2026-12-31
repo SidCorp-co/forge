@@ -180,6 +180,27 @@ describe('BC-2: a project admin reveals it, audited; a member is refused by name
   });
 });
 
+describe('BC-2: an agent without the write right is refused naming who holds it and the call', () => {
+  it('names the holder and the direct write, with no approval step', async () => {
+    const agent = await createTestUser({ kind: 'agent' });
+    await addProjectMember(w.projectId, agent.id, 'member');
+    await db.execute(sql`UPDATE users SET display_name = 'Ada Owner' WHERE id = ${w.ownerId}`);
+    const res = await api(await userToken(agent.id), 'POST', base(), {
+      key: 'API_TOKEN',
+      value: 'whatever-long',
+      type: 'secret',
+      environment: null,
+      protected: false,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(codeOf(res.body)).toBe('PERMISSION_FORBIDDEN');
+    const said = JSON.stringify(res.body);
+    expect(said).toContain('held here by Ada Owner');
+    expect(said).toContain(`POST ${base()}`);
+    expect(said).toContain('no approval');
+  });
+});
+
 describe('BC-4: the testing and acting doors read the same stored value', () => {
   it('reads by ref what the reveal door answers', async () => {
     await stored();
