@@ -522,7 +522,6 @@ export function unmetUnread(
   };
 }
 
-/** Asked at the move's write of every close that moved nothing, so no closing edge takes an `unmet` it never read (ISS-2389). */
 export const unmetLeft = (
   from: GuardContext['from'],
   to: GuardContext['to'],

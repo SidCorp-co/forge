@@ -30,7 +30,6 @@ if [ -n "$PREPUSH_FULL" ]; then
   exit 1
 fi
 
-# A landing that skipped the merge check is refused before anything else runs (ISS-2403).
 (cd "$repo_root" && node scripts/check-landing-record.mjs <<< "$stdin_input") || {
   echo "[pre-push] Push aborted."
   exit 1

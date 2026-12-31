@@ -197,7 +197,6 @@ describe('PREPUSH_BUILD measures a new branch from where it lands', () => {
 });
 
 describe('a landing that skips the merge check is refused (ISS-2403)', () => {
-  /** A push of HEAD onto the landing branch, from the tip `origin/dev` holds. */
   const land = () => {
     const head = git(clone, 'rev-parse', 'HEAD');
     const base = git(clone, 'rev-parse', 'origin/dev');

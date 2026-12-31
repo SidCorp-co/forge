@@ -46,11 +46,6 @@ export async function markResidue(
   );
 }
 
-/**
- * A residue its holder closed by hand is written onto `rosterClosed` of each shipped release that
- * holds it (`issues/release-evidence.ts:holdingReleaseRunsSql`, which decides whether it counts), so
- * the release's page and every roster reader name it, as its issue page already does (FB-1630).
- */
 export async function nameClosedResidue(issueId: string): Promise<void> {
   const rows = rowsOf<{ id: string }>(
     await db.execute(sql`
