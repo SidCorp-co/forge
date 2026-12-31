@@ -1,5 +1,4 @@
-//! The written session in use: the header file sent as curl sends it, a declared CSRF pair or
-//! answered token passing a protected write, and `judge exec` handing a command the session.
+//! The written session in use: its header file, its CSRF pair, and `judge exec`.
 
 use super::*;
 
