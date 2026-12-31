@@ -156,6 +156,9 @@ pub(crate) struct Declaration<'a> {
     /// The builder this run is declared for (`--agent`), where the master resumes one rather than
     /// dispatching a new subagent: a resume makes no Agent call, so the run is bound here.
     pub agent: Option<&'a str>,
+    /// The declaring call named the seat it came from (`FORGE_SEAT`), so this pane's calls tell
+    /// its session from a subagent's.
+    pub seated: bool,
     pub dry_run: bool,
 }
 
@@ -227,6 +230,28 @@ fn keys_refusal(issue_keys: &[String]) -> Option<String> {
     ))
 }
 
+/// Why a run over the master's own checkout cannot be declared from a pane whose calls name no
+/// seat (ISS-2402 c12): the box would take the master's own calls there for the run's.
+fn unseated_refusal(
+    seated: bool,
+    cut: bool,
+    worktree: &str,
+    checkout: Option<&Path>,
+) -> Option<String> {
+    let same = |a: &Path, b: &Path| {
+        std::fs::canonicalize(a).unwrap_or_else(|_| a.into())
+            == std::fs::canonicalize(b).unwrap_or_else(|_| b.into())
+    };
+    (!seated && !cut && checkout.is_some_and(|c| same(c, Path::new(worktree)))).then(|| {
+        format!(
+            "{worktree} is this master's own checkout, and this pane's calls do not say whether its \
+             session or a subagent makes them, so while the run is open the master would lose the \
+             doors that are its alone. Declare it in a worktree of its own, `--worktree <new path> \
+             --cut <branch>`. Nothing was recorded"
+        )
+    })
+}
+
 pub(crate) async fn run_declare_as(
     ctl: &Arc<Control>,
     holder: &Holder,
@@ -244,6 +269,7 @@ pub(crate) async fn run_declare_as(
         cut,
         scope,
         agent,
+        seated,
         dry_run,
     } = declared;
     // First, before anything is read or written: a drain that admits a run is
@@ -282,6 +308,11 @@ pub(crate) async fn run_declare_as(
     let checkout = peer
         .and_then(|p| ctl.hosts.above(p))
         .and_then(|host| ctl.hosts.cwd(host.pid));
+    if let Some(refused) =
+        unseated_refusal(seated, cut.is_some(), worktree_path, checkout.as_deref())
+    {
+        return ClaimReply::refused(refused);
+    }
     let paired = match tree_of(
         ctl,
         project_id,
@@ -1338,6 +1369,7 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                seated: true,
                 dry_run: false,
             },
             MASTER,
@@ -1362,6 +1394,7 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                seated: true,
                 dry_run: true,
             },
             MASTER,
@@ -1546,6 +1579,7 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                seated: true,
                 dry_run: false,
             },
             session,
@@ -1683,6 +1717,31 @@ mod tree_tests {
             panic!("a worktree of another repository was taken for this project's");
         };
         assert_ne!(theirs, own);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_pane_naming_no_seat_declares_no_run_over_its_own_checkout() {
+        let dir = scratch();
+        let (repo, tree) = repo_with_tree(&dir);
+        let why = unseated_refusal(false, false, &repo.to_string_lossy(), Some(&repo))
+            .expect("a run over the master's own checkout was taken from a pane naming no seat");
+        assert!(
+            why.contains("--cut") && why.contains("Nothing was recorded"),
+            "{why}"
+        );
+        for (seated, cut, at) in [
+            (true, false, &repo),
+            (false, true, &repo),
+            (false, false, &tree),
+        ] {
+            assert_eq!(
+                unseated_refusal(seated, cut, &at.to_string_lossy(), Some(&repo)),
+                None,
+                "seated {seated}, cut {cut}, {}",
+                at.display()
+            );
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2013,6 +2072,7 @@ mod tree_tests {
                 cut: None,
                 scope: None,
                 agent: None,
+                seated: true,
                 dry_run: false,
             },
             &session,

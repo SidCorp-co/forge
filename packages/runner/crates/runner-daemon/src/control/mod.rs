@@ -134,6 +134,8 @@ enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        seated: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         dry_run: bool,
     },
     #[serde(rename_all = "camelCase")]
@@ -490,6 +492,7 @@ async fn serve_request(
             from,
             scope,
             agent,
+            seated,
             dry_run,
             ..
         } => {
@@ -509,6 +512,7 @@ async fn serve_request(
                     }),
                     scope: scope.as_deref(),
                     agent: agent.as_deref(),
+                    seated,
                     dry_run,
                 },
                 session_id,

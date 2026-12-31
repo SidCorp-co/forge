@@ -190,6 +190,7 @@ async fn declare(ctl: &Arc<Control>, tree: &Path, cut: Option<Cut<'_>>) -> Claim
             cut,
             scope: None,
             agent: None,
+            seated: true,
             dry_run: false,
         },
         MASTER,

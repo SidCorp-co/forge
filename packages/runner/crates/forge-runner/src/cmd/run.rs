@@ -285,6 +285,10 @@ async fn declare(
             from: o.from.as_deref(),
             scope: o.scope.as_deref(),
             agent: o.agent.as_deref(),
+            seated: super::pane_seat::seat_of(
+                std::env::var(super::pane_seat::SEAT_ENV).ok().as_deref(),
+            )
+            .is_some(),
             dry_run: o.dry_run,
         },
     )

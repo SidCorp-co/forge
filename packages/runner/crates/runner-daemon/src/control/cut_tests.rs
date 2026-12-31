@@ -204,6 +204,7 @@ async fn declare_for(
             cut,
             scope,
             agent,
+            seated: true,
             dry_run: false,
         },
         MASTER,
