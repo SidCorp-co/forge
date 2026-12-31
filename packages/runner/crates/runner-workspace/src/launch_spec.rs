@@ -1,6 +1,4 @@
-//! How a managed session is started again (ISS-2408): read off `/proc` while it runs. Nothing that
-//! looks like a secret is stored: an argument that does is refused by its position, never printed,
-//! and only environment names holding a path are kept.
+//! A managed session's launch, read off `/proc`; a secret-looking argument is refused (ISS-2408).
 
 use std::path::Path;
 
@@ -58,8 +56,6 @@ fn nul_words(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// The program as an absolute path, looked up on the session's own `PATH`: a restart after a reboot
-/// runs under the box's, which may not hold it.
 fn program(argv0: &str, path: Option<&str>) -> String {
     if argv0.contains('/') {
         return argv0.to_string();
@@ -120,7 +116,6 @@ pub fn capture(
 }
 
 impl LaunchSpec {
-    /// The command line that continues the stored conversation, its channels and flags kept.
     pub fn resume_argv(&self) -> Vec<String> {
         let mut out = Vec::new();
         let mut words = self.argv.iter().peekable();

@@ -1,6 +1,4 @@
-//! What a Claude Code screen shows it has stopped on (ISS-2408): a dialog, or a line it prints and
-//! then waits at its empty composer under, which reads as idle to anything that only asks whether
-//! a dialog stands.
+//! What a Claude Code screen shows it has stopped on (ISS-2408).
 
 use runner_transport::adopted::Stop;
 use runner_workspace::bg_session::prompt;
@@ -9,14 +7,12 @@ use runner_workspace::composer::{self, Standing};
 const TEXT_CHARS: usize = 400;
 const OPTION_CHARS: usize = 200;
 const OPTIONS_MAX: usize = 8;
-/// A banner stands near the bottom; one further up was followed by work.
 const BANNER_LINES: usize = 6;
 
 const GLYPHS: [char; 8] = [
     '\u{23bf}', '\u{25cf}', '\u{26a0}', '\u{273b}', '\u{00b7}', '>', '|', '!',
 ];
 
-/// The kinds that stop a session with nothing asked of a tool: they read `stalled`, not `stuck`.
 pub fn stalls(kind: &str) -> bool {
     matches!(
         kind,

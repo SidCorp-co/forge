@@ -1,6 +1,4 @@
-//! The acts a managed session takes and a watch-only one never does (ISS-2408): started again when
-//! it is gone, and a dialog its allowlist names answered. Both reach tmux through [`Hands`], which
-//! nothing else in the watch holds.
+//! The acts only a managed session takes, both through [`Hands`] (ISS-2408).
 
 use runner_core::ledger::{Adopted, Ledger, Managed};
 use runner_workspace::adopted_pane::{self, Hands, PaneRead, Tmux};
@@ -13,10 +11,8 @@ use super::Seen;
 const RESTARTS_IN_WINDOW: i64 = 3;
 const RESTART_WINDOW_MS: i64 = 30 * 60_000;
 
-/// Allowlisted kinds: a permission prompt and an unknown dialog are a person's.
 pub const ANSWERABLE: [&str; 3] = ["account_switch", "usage_limit", "development_channels"];
 
-/// The arrow presses from the highlighted option to the one `answer` opens, then Enter.
 fn keys_to(screen: &str, answer: &str) -> Option<Vec<&'static str>> {
     let (options, at) = composer::choice_list(screen)?;
     let want = answer.to_lowercase();
@@ -33,7 +29,6 @@ fn spec_of(led: &mut Ledger, name: &str) -> Option<LaunchSpec> {
     serde_json::from_str(&led.launch(name).ok()??).ok()
 }
 
-/// A conversation can move on to a new id while the session runs, and a restart continues the last.
 fn follow_conversation(led: &mut Ledger, a: &Adopted, seat: &Seat, pid: u32) {
     let Some(mut spec) = spec_of(led, &a.name) else {
         return;
@@ -126,7 +121,6 @@ async fn answer(
     else {
         return Ok(());
     };
-    // the screen is read again here, and only the dialog recorded is answered
     if crate::stop::on_screen(&screen).is_none_or(|s| s.kind != open.kind) {
         return Ok(());
     }

@@ -1,5 +1,4 @@
-//! What a box holds about an adopted session beyond the watch (ISS-2408): the managed opt-in, the
-//! launch it is started again from, and each stop and act Forge has not yet been told of.
+//! Managed adopted sessions: opt-in, stored launch, and what Forge is still owed (ISS-2408).
 
 use super::*;
 
@@ -7,7 +6,6 @@ use super::*;
 pub struct Managed {
     pub holder: String,
     pub alert_after_ms: i64,
-    /// Stop kind to the option that answers it; a kind not named is only alerted.
     pub answers: Vec<(String, String)>,
 }
 
@@ -74,7 +72,6 @@ impl Ledger {
         Ok(())
     }
 
-    /// Back to watch only.
     pub fn unmanage(&self, name: &str) -> Result<()> {
         self.conn
             .execute("DELETE FROM adopted_managed WHERE name = ?1", params![name])
@@ -99,8 +96,6 @@ impl Ledger {
             .map_err(sql_err)
     }
 
-    /// The stop standing now, `None` for none: a new kind closes the last episode and opens one.
-    /// Answers whether anything opened or closed.
     pub fn note_stop(
         &self,
         name: &str,
@@ -138,7 +133,6 @@ impl Ledger {
         Ok(true)
     }
 
-    /// Every episode Forge is still owed: those standing, and those closed since it last heard.
     pub fn stops(&self, name: &str) -> Result<Vec<StopRow>> {
         let mut q = self
             .conn
@@ -201,7 +195,6 @@ impl Ledger {
         rows.collect::<rusqlite::Result<_>>().map_err(sql_err)
     }
 
-    /// Forge holds these: a closed episode and a told act are dropped, a standing one stays.
     pub fn told(&self, name: &str, closed: &[i64], acts: &[ActRow]) -> Result<()> {
         for first_seen_at in closed {
             self.conn
@@ -223,7 +216,6 @@ impl Ledger {
         Ok(())
     }
 
-    /// Count this restart, and answer how many the name has had since `since_ms`.
     pub fn restarts_since(&self, name: &str, since_ms: i64) -> Result<i64> {
         self.conn
             .query_row(
@@ -244,7 +236,6 @@ impl Ledger {
         Ok(())
     }
 
-    /// A restarted session stands in a new pane.
     pub fn repoint(
         &self,
         name: &str,
