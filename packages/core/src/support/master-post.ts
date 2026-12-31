@@ -20,6 +20,7 @@
 
 import type { SupportMasterPostRequest } from '@forge/contracts/support-channel';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
+import { askableQuestion } from '../questions/index.js';
 import { matterKey, matterToldRefusal } from './master-post-matter.js';
 import {
   memberThreadRefusal,
@@ -346,18 +347,36 @@ export async function roomRecording(
   return null;
 }
 
+async function askOfQuestion(
+  projectId: string,
+  input: SupportMasterPostRequest,
+): Promise<Outcome<SupportMasterPostRequest>> {
+  if (!input.ask || !input.asks || (await askableQuestion(projectId, input.asks)) !== 'open')
+    return { ok: true, value: input };
+  if (input.ask.question && input.ask.question !== input.asks)
+    return no(
+      'SUPPORT_ASKS_UNKNOWN',
+      '/ask/question',
+      `\`ask.question\` names question ${input.ask.question} and \`asks\` names question ${input.asks}: a post puts one question; name the same id in both, or leave \`ask.question\` out. Nothing was posted.`,
+    );
+  return { ok: true, value: { ...input, ask: { ...input.ask, question: input.asks } } };
+}
+
 /**
  * Posts the master's text in a room its project binds, as that room's bot: in the thread it names,
  * its project's own thread of an operations room recording one, or in the report thread of the team
  * room it names or the project's one team room, never at a top level; recorded as the master's.
  */
-export async function postAsMaster(actor: Actor, input: SupportMasterPostRequest): Promise<Posted> {
-  const empty = noContentRefusal(input.text, '/text');
+export async function postAsMaster(actor: Actor, asked: SupportMasterPostRequest): Promise<Posted> {
+  const empty = noContentRefusal(asked.text, '/text');
   if (empty) return empty;
-  if (input.asks) {
-    const unknown = await asksRefusal(actor.projectId, input.asks);
+  if (asked.asks) {
+    const unknown = await asksRefusal(actor.projectId, asked.asks);
     if (unknown) return no(unknown.code, '/asks', unknown.detail);
   }
+  const named = await askOfQuestion(actor.projectId, asked);
+  if (!named.ok) return named;
+  const input = named.value;
   const resend = await resendRefusal(actor.projectId, input.text, input.asks);
   if (resend)
     return no(

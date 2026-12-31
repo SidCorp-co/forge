@@ -27,6 +27,7 @@ const chat = vi.hoisted(() => ({
   posts: [] as { to: { kind: string; rid?: string }; text: string }[],
   opened: [] as string[],
   handed: [] as { projectId: string; note: string }[],
+  messageId: null as string | null,
 }));
 const room = { id: 'room-1', rid: 'rid-shared' };
 
@@ -50,7 +51,13 @@ vi.mock('../../src/support/technical-channel.js', async (orig) => {
     postTo: async (r: unknown, to: { kind: string; rid?: string }, text: string) => {
       if (!chat.on) return real.postTo(r as never, to as never, text);
       chat.posts.push({ to, text });
-      return { ok: true, value: {} };
+      const at = to as { rid?: string; room?: { rid: string }; thread?: string };
+      return {
+        ok: true,
+        value: chat.messageId
+          ? { messageId: chat.messageId, rid: at.room?.rid ?? at.rid, thread: at.thread ?? null }
+          : {},
+      };
     },
   };
 });
@@ -329,6 +336,38 @@ describe('a product question goes where the project says (REQ-136, ISS-2112)', (
     const note = (await deciderOpenNote('rid-shared', 'tmid-crm')) as string;
     for (const id of asked) expect(note).toContain(id);
     expect(note).toContain('door: "answer"');
+  });
+
+  it('a question core put to the decider reads as asked of them, where and when (ISS-2400 c5)', async () => {
+    const [made] = await rows<{ id: string }>(sql`
+      WITH c AS (
+        INSERT INTO integration_connections (owner_type, owner_id, provider, active)
+        VALUES ('user', ${decider}, 'rocketchat', true) RETURNING id
+      ), b AS (
+        INSERT INTO integration_bindings (connection_id, project_id, provider, role, active, config)
+        SELECT c.id, ${projectId}::uuid, 'rocketchat', 'service', true, '{"provider":"rocketchat"}'::jsonb FROM c
+        RETURNING id, connection_id
+      )
+      INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+      SELECT ${projectId}::uuid, b.id, b.connection_id, 'rid-shared', ${decider}::uuid FROM b RETURNING id`);
+    const fake = room.id;
+    room.id = String(made?.id);
+    chat.messageId = 'msg-put-to-decider';
+    try {
+      ok(await setVenue(projectId, thread));
+      const asked = await ask('Recorded: may exports carry drafts?');
+      expect(asked.delivery).toMatchObject({ reached: true, venue: 'named' });
+      const read = ok(await say('owner', 'GET', `/api/questions/${asked.id as string}`)) as Doc;
+      expect((read.facts as Doc).asked).toMatchObject({
+        to: await _deciderName(),
+        rid: 'rid-shared',
+        thread: 'tmid-crm',
+        messageId: 'msg-put-to-decider',
+      });
+    } finally {
+      room.id = fake;
+      chat.messageId = null;
+    }
   });
 
   it('a direct message is named: the room is not tried though the decider reads it', async () => {

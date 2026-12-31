@@ -157,11 +157,15 @@ export const conversationAsks = pgTable(
       onDelete: 'set null',
     }),
     reservedBy: uuid('reserved_by').references(() => users.id, { onDelete: 'set null' }),
+    questionId: uuid('question_id'),
   },
   (t) => ({
     outstandingUq: uniqueIndex('conversation_asks_outstanding_uq')
       .on(t.personKey, t.projectId, t.subjectKey)
       .where(sql`state IN ('reserved', 'sent')`),
+    questionOutstandingUq: uniqueIndex('conversation_asks_question_outstanding_uq')
+      .on(t.questionId)
+      .where(sql`question_id IS NOT NULL AND state IN ('reserved', 'sent')`),
     conversationIdx: index('conversation_asks_conversation_idx').on(t.conversationId, t.state),
     stateChk: check('conversation_asks_state_chk', sql`${t.state} IN (${inList(TREE_ASK_STATES)})`),
     visibilityChk: check(

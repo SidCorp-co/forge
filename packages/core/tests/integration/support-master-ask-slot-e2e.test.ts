@@ -89,3 +89,61 @@ describe('a question a master posts names its slot', () => {
     expect(refusalCodes(open.body)).toContain('SUPPORT_ASK_NOT_VOICED');
   });
 });
+
+describe('a master post putting an open question holds it (ISS-2400 c5)', () => {
+  it('binds the ask to the question its `asks` names, and refuses that question to anyone else while it stands', async () => {
+    const steps = [
+      {
+        round: 1,
+        prompt: 'Ship the March layout?',
+        askedAt: new Date().toISOString(),
+        answerShape: 'free_text',
+        needed: 'x',
+      },
+    ];
+    const [q] = await rows<{ id: string }>(
+      sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps)
+          VALUES (gen_random_uuid(), ${w.projectId}::uuid, 'open', 'human', ${JSON.stringify(steps)}::jsonb) RETURNING id`,
+    );
+    const thread = await chat.say(chat.bob, 'Layout tháng 3 thế nào rồi?');
+    await expect
+      .poll(
+        async () =>
+          (await rows(sql`SELECT 1 FROM support_actions WHERE external_id = ${thread}`)).length,
+      )
+      .toBeGreaterThan(0);
+    const first = await post({
+      thread,
+      rid: chat.rid,
+      text: 'Anh duyệt layout tháng 3 chưa ạ?',
+      asks: q?.id,
+      ask: question('Does bob ship the March layout?', 'march layout to bob'),
+    });
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const [held] = await rows<{ question_id: string | null }>(
+      sql`SELECT question_id FROM conversation_asks WHERE subject = 'march layout to bob'`,
+    );
+    expect(held?.question_id).toBe(q?.id);
+    const elsewhere = await chat.say(chat.alice, 'Em hỏi layout tháng 3.');
+    await expect
+      .poll(
+        async () =>
+          (await rows(sql`SELECT 1 FROM support_actions WHERE external_id = ${elsewhere}`)).length,
+      )
+      .toBeGreaterThan(0);
+    const other = await post({
+      thread: elsewhere,
+      rid: chat.rid,
+      text: 'Chị duyệt layout tháng 3 giúp em nhé?',
+      ask: {
+        ...question('Does the owner ship the March layout?', 'march layout to owner'),
+        person: chat.alice.userId,
+        question: q?.id,
+        opensPoint: true,
+      },
+    });
+    expect(other.status, JSON.stringify(other.body)).toBe(422);
+    expect(JSON.stringify(other.body)).toContain('TREE_ASK_OUTSTANDING');
+    expect(JSON.stringify(other.body)).toContain((first.body as { ask: string }).ask);
+  });
+});

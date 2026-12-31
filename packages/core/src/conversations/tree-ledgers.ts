@@ -31,6 +31,7 @@ import {
   outstandingInRoom,
   when,
 } from './tree-ask-point.js';
+import { conflictRefusal, questionHeld } from './tree-ask-question.js';
 import { askDecided } from './tree-decided.js';
 import {
   fingerprintOf,
@@ -91,10 +92,10 @@ async function askIn(tx: Executor, conversationId: string, askId: string) {
 }
 
 /**
- * Reserve the slot a question to a person holds, before it is sent. Refused
- * `TREE_ASK_OUTSTANDING`, naming the earlier ask, its state and its time, where the person holds an
- * outstanding ask of this project on the subject, in any room, or here naming no point nor `opensPoint`. The earlier ask's wording is
- * not shown outside the room it was asked in; the subject is the caller's own.
+ * Reserve the slot a question to a person holds, before it is sent. Refused `TREE_ASK_OUTSTANDING`, naming the
+ * earlier ask, its state and its time, where the person holds an outstanding ask of this project on the subject,
+ * in any room, or here naming no point nor `opensPoint`, or the `question` it names holds an outstanding ask of
+ * anyone, in any room. The earlier ask's wording is not shown outside its room; the subject is the caller's own.
  */
 export async function reserveAsk(
   actorUserId: string,
@@ -118,6 +119,8 @@ export async function reserveAsk(
       if ('refusal' in who) return { ok: false as const, refusals: [who.refusal] };
       const decided = await askDecided(tx, conversationId, project.project, req);
       if (decided) return decided;
+      const held = await questionHeld(tx, req.question, project.project, conversationId);
+      if (held) return held;
       if (req.node) {
         await nodeIn(tx, conversationId, req.node, '/node');
         const [onPoint] = await tx
@@ -175,29 +178,18 @@ export async function reserveAsk(
               nodeId,
               visibility: channel.visibility,
               reservedBy: actorUserId,
+              questionId: req.question ?? null,
             })
             .returning();
         });
       } catch (err) {
         if (!isUniqueViolation(err)) throw err;
-        const [earlier] = await tx
-          .select()
-          .from(conversationAsks)
-          .where(
-            and(
-              eq(conversationAsks.personKey, who.person.key),
-              eq(conversationAsks.projectId, project.project),
-              eq(conversationAsks.subjectKey, subjectKey),
-              inArray(conversationAsks.state, ['reserved', 'sent']),
-            ),
-          )
-          .limit(1);
-        if (!earlier) throw err;
-        return refuse(
-          'TREE_ASK_OUTSTANDING',
-          '/subject',
-          outstandingDetail(earlier, who.person.label, conversationId, project.project),
-        );
+        const held = await conflictRefusal(tx, req.question, who.person, subjectKey, {
+          projectId: project.project,
+          conversationId,
+        });
+        if (!held) throw err;
+        return held;
       }
       if (!row) throw new Error('conversations: reserving an ask returned no row');
       if (nodeId) {

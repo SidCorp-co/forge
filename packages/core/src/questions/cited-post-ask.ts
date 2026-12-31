@@ -53,6 +53,7 @@ export async function citedPostAsksOf(
       rid: p.rid,
       thread,
       messageId: p.messageId,
+      to: null,
       replied: Boolean(reply),
       ...(reply ? { reply } : {}),
     });

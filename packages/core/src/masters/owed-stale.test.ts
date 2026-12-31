@@ -80,6 +80,34 @@ describe('personQuestionsLine names the door that records an earlier post as the
   });
 });
 
+describe('personQuestionsLine says who a question was put to, and teaches naming it (ISS-2400 c5)', () => {
+  it('names the person, room, thread and time of an ask, and the tree ask holding it', () => {
+    const line = personQuestionsLine([
+      q('35893dd0', {
+        asked: {
+          at: '2027-01-01T08:00:00Z',
+          rid: 'R1',
+          thread: 'TA',
+          messageId: null,
+          to: 'Lan',
+          ask: 'a5k',
+          replied: false,
+        },
+      }),
+    ]);
+    expect(line).toContain(
+      '35893dd0 (645 h open, asked of Lan 2027-01-01T08:00:00Z in thread TA of room R1 held by ask a5k, no answer yet)',
+    );
+    expect(line).toContain('do not put it again');
+  });
+
+  it('teaches naming the question in an ask, so a second ask of it is refused', () => {
+    expect(personQuestionsLine([q('ca0235c8')])).toContain(
+      '`ask.question` where it reserves an ask',
+    );
+  });
+});
+
 describe('unaskedWaitLine teaches recording an ask made in chat (ISS-2282 c34)', () => {
   it('names a decision on the issue citing the post’s message id, at the events door', () => {
     const line = unaskedWaitLine([

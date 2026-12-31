@@ -2,6 +2,8 @@ import { questionDecisionId } from '@forge/contracts/needs-you-decisions';
 import { and, eq, gt, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
+import { conversationAsks } from '../db/schema-conversation-tree.js';
+import { conversations } from '../db/schema-conversations.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { type AskedReply, askedReplyOf } from './asked-reply.js';
@@ -12,7 +14,9 @@ export interface QuestionAsked {
   at: string;
   rid: string;
   thread: string;
-  messageId: string;
+  messageId: string | null;
+  to: string | null;
+  ask?: string;
   replied: boolean;
   reply?: AskedReply;
 }
@@ -186,6 +190,64 @@ async function raisedWaitsOf(questionIds: readonly string[]) {
   });
 }
 
+async function treeAsksOf(questionIds: readonly string[]) {
+  const rows = await db
+    .select({
+      of: sql<string>`${conversationAsks.questionId}::text`,
+      ask: conversationAsks.id,
+      state: conversationAsks.state,
+      to: sql<string>`COALESCE(${conversationAsks.personLabel}, ${conversationAsks.personKey})`,
+      at: sql<Date>`COALESCE(${conversationAsks.sentAt}, ${conversationAsks.reservedAt})`.mapWith(
+        (v: string | Date) => new Date(v),
+      ),
+      venue: conversations.externalId,
+      adapter: conversations.adapter,
+      messageId: sql<string | null>`COALESCE(
+        (SELECT m.external_id FROM conversation_messages m WHERE m.id = ${conversationAsks.sentMessageId}),
+        (SELECT p.external_id FROM support_actions p WHERE p.tool = ${MASTER_POST} AND p.input->>'ask' = ${conversationAsks.id}::text LIMIT 1))`,
+    })
+    .from(conversationAsks)
+    .innerJoin(conversations, eq(conversations.id, conversationAsks.conversationId))
+    .where(
+      and(
+        inArray(conversationAsks.questionId, [...questionIds]),
+        inArray(conversationAsks.state, ['reserved', 'sent', 'answered']),
+      ),
+    );
+  return rows.map((r) => {
+    // a chat thread's venue is `<namespace> <rid> <thread>` (`support/rules.ts:supportVenueId`)
+    const parts = r.adapter === 'rocketchat' ? r.venue.split(' ') : [];
+    const [rid, thread] = parts.length >= 3 ? parts.slice(-2) : [r.venue, r.venue];
+    return { ...r, rid: rid as string, thread: thread as string };
+  });
+}
+
+async function postedToOf(messageIds: readonly string[]): Promise<Map<string, string>> {
+  if (messageIds.length === 0) return new Map();
+  const posts = await db
+    .select({
+      messageId: supportActions.externalId,
+      text: sql<string | null>`${supportActions.input}->>'text'`,
+      to: conversationAsks.personLabel,
+    })
+    .from(supportActions)
+    .leftJoin(conversationAsks, sql`${conversationAsks.id}::text = ${supportActions.input}->>'ask'`)
+    .where(
+      and(
+        eq(supportActions.tool, MASTER_POST),
+        inArray(supportActions.externalId, [...messageIds]),
+      ),
+    );
+  const out = new Map<string, string>();
+  for (const p of posts) {
+    const mentioned = p.text?.match(/@([A-Za-z0-9._-]+)/)?.[1];
+    const to =
+      p.to ?? (mentioned && mentioned !== 'all' && mentioned !== 'here' ? `@${mentioned}` : null);
+    if (p.messageId && to) out.set(p.messageId, to);
+  }
+  return out;
+}
+
 export async function questionAsksOf(
   questionIds: readonly string[],
 ): Promise<Map<string, QuestionAsked>> {
@@ -195,10 +257,11 @@ export async function questionAsksOf(
     .select({
       of: sql<string>`${supportActions.input}->>'of'`,
       roomId: supportActions.roomId,
-      rid: supportRooms.rid,
+      rid: sql<string>`COALESCE(${supportActions.input}->>'rid', ${supportRooms.rid})`,
       thread: supportActions.thread,
       at: supportActions.createdAt,
       messageId: sql<string | null>`${supportActions.output}->>'messageId'`,
+      to: sql<string | null>`${supportActions.input}->>'to'`,
     })
     .from(supportActions)
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
@@ -209,17 +272,29 @@ export async function questionAsksOf(
       ),
     )
     .orderBy(supportActions.createdAt);
-  const marks = [...named, ...(await raisedWaitsOf(questionIds))].sort(
-    (a, b) => a.at.getTime() - b.at.getTime(),
-  );
-  for (const m of marks) {
-    if (out.has(m.of) || !m.messageId) continue;
-    const reply = await askedReplyOf({ ...m, messageId: m.messageId });
+  const tree = await treeAsksOf(questionIds);
+  const raised = await raisedWaitsOf(questionIds);
+  const postedTo = await postedToOf([
+    ...new Set([...named, ...raised].flatMap((m) => (m.messageId ? [m.messageId] : []))),
+  ]);
+  const marks = [
+    ...named,
+    ...raised.map((r) => ({ ...r, to: null })),
+    ...tree.map((t) => ({ ...t, ask: t.ask })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
+  // an outstanding tree ask is the question's ask while it stands; else the first post that put it
+  const outstanding = (m: (typeof marks)[number]) =>
+    'state' in m && (m.state === 'reserved' || m.state === 'sent');
+  for (const m of [...marks.filter(outstanding), ...marks.filter((x) => !outstanding(x))]) {
+    if (out.has(m.of) || (!m.messageId && !('ask' in m))) continue;
+    const reply = m.messageId ? await askedReplyOf({ ...m, messageId: m.messageId }) : null;
     out.set(m.of, {
       at: m.at.toISOString(),
       rid: m.rid,
       thread: m.thread,
       messageId: m.messageId,
+      to: m.to ?? (m.messageId ? (postedTo.get(m.messageId) ?? null) : null),
+      ...('ask' in m && m.ask ? { ask: m.ask } : {}),
       replied: Boolean(reply),
       ...(reply ? { reply } : {}),
     });

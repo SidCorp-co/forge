@@ -1,6 +1,7 @@
 import type { DecisionVenue } from '@forge/contracts/support-technical';
 import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { users } from '../db/schema-auth.js';
 import { agentQuestions, isChoiceStep } from '../db/schema-questions.js';
 import { assistantSpeakerLinks, speakerLinkNamings } from '../db/schema-speaker-links.js';
 import { directRoomFor } from '../integrations/rocketchat/index.js';
@@ -8,6 +9,7 @@ import { logger } from '../lib/logger.js';
 import { holderNames } from '../permissions/index.js';
 import { type DeciderDelivery, recordDeciderDm, recordDeciderThread } from '../questions/index.js';
 import { decisionVenueOf, roomOfVenue, type VenueSaid } from './decision-venue.js';
+import { recordQuestionAskedBy } from './master-post-asks.js';
 import { heldRoomsOfProject } from './rooms.js';
 import type { RoomRow } from './store.js';
 import { type Destination, postTo, sharedThreadOf } from './technical-channel.js';
@@ -67,6 +69,50 @@ export async function questionText(questionId: string): Promise<string | null> {
   return [words, ...(options ? [options] : [])].join('\n\n');
 }
 
+async function recordDelivered(
+  args: { projectId: string; questionId: string; deciderId: string },
+  room: RoomRow,
+  posted: { messageId: string | null; thread: string | null; rid: string },
+): Promise<void> {
+  if (!posted.messageId) return;
+  // the question went out: a failure to record it is logged, never turned into an undelivered question
+  try {
+    await recordAsked(args, room, { ...posted, messageId: posted.messageId });
+  } catch (err) {
+    logger.error(
+      { err, questionId: args.questionId },
+      'support: a delivered question was not recorded as asked',
+    );
+  }
+}
+
+async function recordAsked(
+  args: { projectId: string; questionId: string; deciderId: string },
+  room: RoomRow,
+  posted: { messageId: string; thread: string | null; rid: string },
+): Promise<void> {
+  const [user] = await db
+    .select({ name: users.displayName, email: users.email })
+    .from(users)
+    .where(eq(users.id, args.deciderId))
+    .limit(1);
+  await recordQuestionAskedBy(
+    args.projectId,
+    args.questionId,
+    posted.messageId,
+    {
+      roomId: room.id,
+      thread: posted.thread ?? posted.messageId,
+      conversationId: null,
+      createdAt: new Date(),
+    },
+    {
+      ...(user ? { to: user.name?.trim() || (user.email.split('@')[0] as string) } : {}),
+      ...(posted.rid === room.rid ? {} : { rid: posted.rid }),
+    },
+  );
+}
+
 const failed = async (projectId: string, cause: string): Promise<DeciderDelivery> => {
   const admins = (await holderNames('project.admin', projectId)).join(', ');
   return {
@@ -78,10 +124,7 @@ const failed = async (projectId: string, cause: string): Promise<DeciderDelivery
   };
 };
 
-/**
- * Put the question to the decider where the project's `decisionVenue` says, else in the shared room
- * where they read it, else a direct message. Never throws for a route that is missing: that is the result.
- */
+/** Put the question to the decider where `decisionVenue` says, else the shared room they read, else a direct message; a missing route is the result, never a throw. */
 export async function deliverToDecider(args: {
   projectId: string;
   questionId: string;
@@ -120,6 +163,7 @@ export async function deliverToDecider(args: {
         const posted = await postTo(anchor, to, text);
         if (posted.ok) {
           await recordDeciderDm(questionId, null);
+          await recordDelivered(args, shared.value.room, posted.value);
           return {
             reached: true,
             via: 'room',
@@ -140,6 +184,7 @@ export async function deliverToDecider(args: {
       const posted = await postTo(anchor, { kind: 'dm', rid: direct.rid, user: id }, text);
       if (posted.ok) {
         await recordDeciderDm(questionId, direct.rid);
+        await recordDelivered(args, anchor, posted.value);
         return {
           reached: true,
           via: 'dm',
@@ -195,6 +240,7 @@ async function deliverToThread(
     }
     await recordDeciderDm(questionId, null);
     await recordDeciderThread(questionId, { rid: venue.rid, tmid: venue.tmid });
+    if (posted.ok) await recordDelivered(args, named.room, posted.value);
     return {
       reached: true,
       via: 'room',

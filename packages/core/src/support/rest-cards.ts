@@ -46,7 +46,7 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'a post in a thread of a room you voice puts a question to a person',
-        do: `name it in \`ask\` (\`person\`, \`subject\`, \`statement\`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s \`ask\` is its id. For an open Forge question, name its id in \`asks\` too: your brief then lists it asked, not to put again. ${TREE_ASK_OTHER_MATTER}`,
+        do: `name it in \`ask\` (\`person\`, \`subject\`, \`statement\`, the tree ask door’s fields): core reserves its slot before the words go out and marks it sent once they have; the answer’s \`ask\` is its id. For an open Forge question, name its id in \`asks\` (or \`ask.question\`): the ask holds the question for anyone in any room, and your brief and the question read list it asked of that person, not to put again. ${TREE_ASK_OTHER_MATTER}`,
         watch:
           'your project’s outstanding ask to the person on the subject, or any in this room when you name no `node` or `opensPoint`, refuses the post TREE_ASK_OUTSTANDING naming the earlier ask, and nothing is posted: wait for it. An `ask` outside a thread of a room you voice is refused SUPPORT_ASK_NOT_VOICED, an `asks` naming another project’s question SUPPORT_ASKS_OTHER_PROJECT',
       },

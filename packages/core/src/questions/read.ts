@@ -293,7 +293,9 @@ export async function readQuestionFor(questionId: string, userId: string) {
   if (!row?.projectId) return null;
   const access = await accessOn(row.projectId, userId);
   if (!access) return null;
-  const [seen] = await withSubject(await withAsker(await withAwaitedMerge([seenBy(row, access)])));
+  const [seen] = await withFacts(
+    await withSubject(await withAsker(await withAwaitedMerge([seenBy(row, access)]))),
+  );
   return seen ?? null;
 }
 

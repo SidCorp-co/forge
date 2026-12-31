@@ -56,7 +56,11 @@ export const CONVERSATION_TREE_REST_CARDS = {
     situations: [
       {
         when: 'you are about to ask a person something, and you have looked up the precedents (`GET …/tree/precedents?kind=…&subject=…&person=…`) and none covers the case and it is not a low-impact reversible one',
-        do: `reserve the slot with \`person\`, \`subject\` and your own wording, send the question, then mark it sent with the transcript message that carried it. ${TREE_ASK_OTHER_MATTER}`,
+        do: `reserve the slot with \`person\`, \`subject\` and your own wording, and \`question\` where it puts an open Forge question of your project, send the question, then mark it sent with the transcript message that carried it. ${TREE_ASK_OTHER_MATTER}`,
+      },
+      {
+        when: 'what you ask is an open Forge question of your project',
+        do: 'name its id in `question`: it is held for anyone in any room, so a second ask of it is refused TREE_ASK_OUTSTANDING naming the first until that is settled withdrawn or expired, and the question reads as asked, of whom, where and when',
       },
       {
         when: 'the person answers or the question is dead',

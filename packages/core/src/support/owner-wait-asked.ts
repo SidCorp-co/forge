@@ -141,7 +141,7 @@ export async function ownerAskedOf(
     const found: Found[] = [];
     for (const q of records[i]?.questions ?? []) {
       const asked = named.get(q);
-      if (asked && asked.rid === at.rid && asked.thread === at.thread)
+      if (asked?.messageId && asked.rid === at.rid && asked.thread === at.thread)
         found.push({ at: new Date(asked.at), messageId: asked.messageId, where: at });
     }
     const mine = new Set(cited[i]);

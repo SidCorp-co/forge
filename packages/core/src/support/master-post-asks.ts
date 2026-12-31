@@ -30,6 +30,8 @@ export async function recordQuestionAskedBy(
   questionId: string,
   messageId: string,
   post: AskingPost,
+  /** Who it was put to, and the room a direct message went in where it is not `post.roomId`'s. */
+  put: { to?: string; rid?: string } = {},
 ): Promise<{ at: Date } | null> {
   const externalId = `question-asked:${questionId}:${messageId}`;
   const [held] = await db
@@ -48,7 +50,7 @@ export async function recordQuestionAskedBy(
     kind: 'routed',
     actorKind: 'core',
     tool: QUESTION_ASKED_TOOL,
-    input: { of: questionId },
+    input: { of: questionId, ...put },
     output: { messageId },
     externalId,
     createdAt: post.createdAt,

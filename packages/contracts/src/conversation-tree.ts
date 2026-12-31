@@ -115,6 +115,7 @@ export const TREE_REFUSAL_CODES = [
 	/** An ask still waits on a person at this point: it is never archived while one does. */
 	"TREE_ARCHIVE_ASK_WAITING",
 	"TREE_ROOM_UNKNOWN",
+	"TREE_QUESTION_NOT_ASKABLE",
 ] as const;
 export type TreeRefusalCode = (typeof TREE_REFUSAL_CODES)[number];
 
@@ -229,7 +230,7 @@ export const placeRequestSchema = z.strictObject({
 export type PlaceRequest = z.infer<typeof placeRequestSchema>;
 
 export const RESERVE_ASK_SHAPE =
-	"{ person: <participant id, user id or external key>, subject, statement, project?, node?, opensPoint?: true }";
+	"{ person: <participant id, user id or external key>, subject, statement, project?, node?, opensPoint?: true, question?: <the open question's id> }";
 export const TREE_ASK_OTHER_MATTER =
 	"Another project's ask never holds yours. To ask this person about a different matter now, send `opensPoint: true` (`ask.opensPoint` on a master post), or name its point in `node`";
 
@@ -246,6 +247,7 @@ export const reserveAskRequestSchema = z.strictObject({
 	project: z.uuid().optional(),
 	node: z.uuid().optional(),
 	opensPoint: z.literal(true).optional(),
+	question: z.uuid().optional(),
 });
 export type ReserveAskRequest = z.infer<typeof reserveAskRequestSchema>;
 
@@ -419,6 +421,7 @@ export interface TreeAskView {
 	reservedAt: string;
 	sentAt: string | null;
 	settledAt: string | null;
+	question?: string | null;
 }
 
 export interface TreeDecisionView {

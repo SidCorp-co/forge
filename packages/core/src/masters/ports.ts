@@ -158,7 +158,9 @@ export interface PersonQuestionOwed {
       at: string;
       rid: string;
       thread: string;
-      messageId: string;
+      messageId: string | null;
+      to: string | null;
+      ask?: string;
       replied: boolean;
       reply?: { message: string; by: string | null };
     } | null;
