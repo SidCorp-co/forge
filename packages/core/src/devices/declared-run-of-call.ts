@@ -250,11 +250,11 @@ export type CallRunRead =
   | { ok: true; run: { sessionId: string; runId: string; boxRunId: string | null } }
   | { ok: false; why: string };
 
-const NOT_OPEN: Readonly<Record<'ended' | 'queued' | 'foreign', string>> = {
-  ended: 'that run has ended',
-  queued: 'that run is declared and queued, so core has not admitted it',
-  foreign: 'that run works a project this credential does not reach',
-};
+function notOpen(reason: 'ended' | 'queued' | 'foreign'): string {
+  if (reason === 'ended') return 'that run has ended';
+  if (reason === 'queued') return 'that run is declared and queued, so core has not admitted it';
+  return 'that run works a project this credential does not reach';
+}
 
 export async function runNamedByCall(
   caller: {
@@ -272,7 +272,7 @@ export async function runNamedByCall(
   }
   const read = await declaredRunOfCall(caller, asked);
   if (read.kind === 'none') return { ok: false, why: 'no run declared on this box answers to it' };
-  if (read.kind === 'refused') return { ok: false, why: NOT_OPEN[read.reason] };
+  if (read.kind === 'refused') return { ok: false, why: notOpen(read.reason) };
   return {
     ok: true,
     run: { sessionId: read.sessionId, runId: read.runId, boxRunId: read.boxRunId },
