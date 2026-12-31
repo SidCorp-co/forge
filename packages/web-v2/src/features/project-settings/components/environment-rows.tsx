@@ -40,6 +40,9 @@ function LiveNow({ live }: { live: EnvironmentState | null | undefined }) {
   if (live.state === "serving") {
     return <span>{t("settings.project.raw.probeServes", { observed: live.source.revision.slice(0, 8) })}</span>;
   }
+  if (live.state === "published") {
+    return <span>{t("settings.project.env.livePublished", { count: live.workflows.length })}</span>;
+  }
   const revision = live.source.kind === "revision" ? live.source.revision.slice(0, 8) : null;
   const probe = live.probes?.[0];
   return (

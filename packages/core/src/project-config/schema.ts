@@ -344,6 +344,15 @@ const bindingLabel = () =>
     .max(60)
     .regex(/^[a-z0-9][a-z0-9-]*$/)
     .optional();
+// the folder of a git repository a store is built from, e.g. `platform/`
+const repoFolder = () =>
+  z
+    .string()
+    .max(200)
+    .regex(
+      /^(?!\/)(?!(?:.*\/)?\.\.?(?:\/|$))[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\/?$/,
+      'a folder inside the repository, relative to its root, such as `platform/`',
+    );
 const targetOf = <P extends string, S extends z.ZodRawShape>(provider: P, shape: S) =>
   z.strictObject({
     provider: z.literal(provider),
@@ -374,7 +383,10 @@ const BINDING_TARGETS = [
     themeRole: z.enum(['main', 'unpublished']).optional(),
   }),
   targetOf('epodsystem', {}),
-  targetOf('autoflow', { shop: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/) }),
+  targetOf('autoflow', {
+    shop: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+    path: repoFolder().optional(),
+  }),
   targetOf('github', {
     installationId: z.number().int().positive(),
     owner: z.string().min(1).max(200),

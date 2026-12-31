@@ -88,8 +88,31 @@ const servingEnvironmentStateSchema = z.strictObject({
   probes: z.array(probeOutcomeSchema).min(1).max(3),
 });
 
+// a store keeps no deployment and no commit: what it serves is the workflows it has published
+const publishedEnvironmentStateSchema = z.strictObject({
+  environment: slug(),
+  state: z.literal('published'),
+  evidence: z.literal('store-read'),
+  store: z.strictObject({
+    provider: z.literal('autoflow'),
+    shop: z.string().min(1).max(63),
+    storeId: z.string().min(1).max(100).nullable(),
+    repoPath: z.string().min(1).max(200).nullable(),
+  }),
+  workflows: z
+    .array(
+      z.strictObject({
+        code: z.string().min(1).max(200),
+        version: z.number().int().nullable(),
+        publishedAt: z.string().min(1).max(64).nullable(),
+      }),
+    )
+    .max(500),
+});
+
 export const environmentStateSchema = z.discriminatedUnion('state', [
   unknownEnvironmentStateSchema,
+  publishedEnvironmentStateSchema,
   recordedEnvironmentStateSchema,
   servingEnvironmentStateSchema,
 ]);
@@ -97,4 +120,5 @@ export const environmentStateSchema = z.discriminatedUnion('state', [
 export type EnvironmentState = z.infer<typeof environmentStateSchema>;
 export type RecordedEnvironmentState = z.infer<typeof recordedEnvironmentStateSchema>;
 export type ServingEnvironmentState = z.infer<typeof servingEnvironmentStateSchema>;
+export type PublishedEnvironmentState = z.infer<typeof publishedEnvironmentStateSchema>;
 export type ProbeOutcomeState = z.infer<typeof probeOutcomeSchema>;

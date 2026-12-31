@@ -55,7 +55,7 @@ const NO_ROUTE =
 /** A recorded state, read into what it says is served: each probe that answered an identity, and
  *  the record's own commit once the deployment has finished. */
 function fromState(
-  state: Exclude<EnvironmentState, { state: 'unknown' }>,
+  state: Exclude<EnvironmentState, { state: 'unknown' | 'published' }>,
   readAt: string,
 ): ServingReading {
   const served: ServedAt[] = [];
@@ -115,7 +115,7 @@ export async function servedOnEnvironment(
   }
   const state = await readEnvironmentState(projectId, held, { name, declaration });
   if (state.state === 'unknown') return { ok: false, why: state.reason.message };
-  const reading = fromState(state, new Date().toISOString());
+  const reading = readingOf(state, () => new Date(), NO_ROUTE);
   if (reading.kind === 'unreadable') return { ok: false, why: reading.why };
   if (reading.kind === 'undeclared') return { ok: false, why: reading.missing };
   const commits = [...new Set(reading.served.map((s) => s.commit.toLowerCase()))];
@@ -173,6 +173,10 @@ const servingKey = (
 /** A state read into what it says is served; an environment that cannot be read reads as such. */
 function readingOf(state: EnvironmentState, now: () => Date, route: string): ServingReading {
   const readAt = now().toISOString();
+  if (state.state === 'published') {
+    const why = `the ${state.store.provider} store \`${state.store.shop}\` keeps no commit, so it names none it serves`;
+    return { kind: 'unreadable', why, hosts: [], readAt };
+  }
   if (state.state !== 'unknown') return fromState(state, readAt);
   if (
     state.reason.cause === 'adapter-error' ||

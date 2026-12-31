@@ -26,7 +26,12 @@ const connectionFields = {
 export const autoflowConnectionConfig = z.object(connectionFields);
 
 /** A binding names the site it builds; one without it has nothing to point the token at. */
-export const autoflowBindingConfig = z.object({ ...connectionFields, shop: autoflowShop });
+export const autoflowBindingConfig = z.object({
+  ...connectionFields,
+  shop: autoflowShop,
+  // the repository folder a git project builds the site from; its shape is the binding document's
+  path: z.string().min(1).max(200).optional(),
+});
 
 const secretFields = {
   accessToken: z.string().max(2000).startsWith('sat_', {
@@ -80,5 +85,5 @@ export const AUTOFLOW_INDEPENDENT_SECRET_FIELDS = [
   'clientId',
 ] as const;
 
-export const AUTOFLOW_BINDING_CONFIG_KEYS = [...RELEASE_CHANNEL_KEYS, 'shop'] as const;
-export const AUTOFLOW_BINDING_ONLY_CONFIG_KEYS = ['shop'] as const;
+export const AUTOFLOW_BINDING_CONFIG_KEYS = [...RELEASE_CHANNEL_KEYS, 'shop', 'path'] as const;
+export const AUTOFLOW_BINDING_ONLY_CONFIG_KEYS = ['shop', 'path'] as const;

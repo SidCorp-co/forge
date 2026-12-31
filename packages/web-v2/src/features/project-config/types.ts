@@ -82,6 +82,14 @@ export type EnvironmentState =
 	  }
 	| {
 			environment: string;
+			/** A store that keeps no deployment: what it has published, read off the store. */
+			state: "published";
+			evidence: "store-read";
+			store: { provider: "autoflow"; shop: string; storeId: string | null; repoPath: string | null };
+			workflows: { code: string; version: number | null; publishedAt: string | null }[];
+	  }
+	| {
+			environment: string;
 			state: "deployed" | "deploying" | "failed" | "cancelled";
 			evidence:
 				| "runtime-confirmed"

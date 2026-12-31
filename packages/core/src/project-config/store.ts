@@ -34,6 +34,7 @@ interface BindingRow {
   role: BindingRole;
   provider: string;
   label: string;
+  config?: unknown;
 }
 
 export interface SecretName {
@@ -313,6 +314,7 @@ export const drizzleConfigStore = {
         role: integrationBindings.role,
         provider: integrationBindings.provider,
         label: integrationBindings.label,
+        config: integrationBindings.config,
       })
       .from(integrationBindings)
       .where(

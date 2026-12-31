@@ -332,6 +332,7 @@
     "settings.project.env.liveNoRecord": "No deployment",
     "settings.project.env.liveUnread": "Its deployment could not be read",
     "settings.project.env.liveRevision": "{revision}, {at}",
+    "settings.project.env.livePublished": "{count} workflows published",
     "settings.project.env.notSet": "Not set",
     "settings.project.env.runs": "Runs code of",
     "settings.project.env.outside": "Outside Forge",

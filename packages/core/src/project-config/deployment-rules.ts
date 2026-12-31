@@ -101,11 +101,11 @@ export function checkGitlessBindings(
     for (const { deployment, at } of deploymentsOf(name, env)) {
       if (!('binding' in deployment)) continue;
       const facts = ctx.bindings.get(deployment.binding);
-      if (!facts || !GITLESS_PROVIDERS.includes(facts.provider)) continue;
+      if (!facts || !GITLESS_PROVIDERS.includes(facts.provider) || facts.repoPath) continue;
       out.push({
         code: 'GITLESS_BINDING_ON_GIT_SOURCE',
         path: pointer(...at, 'binding'),
-        detail: `binding ${deployment.binding} is ${withArticle(facts.provider)} binding, whose work lives on ${facts.provider} and in no repository, and this project's source.type is "git"; declare source {"type": "storefront", "storefront": {"provider": "${facts.provider}", ...}} with workspace.isolation "remote-draft".`,
+        detail: `binding ${deployment.binding} is ${withArticle(facts.provider)} binding, whose work lives on ${facts.provider} and in no repository, and this project's source.type is "git". Where this repository builds it, give the binding a \`target.path\`, the folder it is built from (such as "platform/"); where no repository does, declare source {"type": "storefront", "storefront": {"provider": "${facts.provider}", ...}} with workspace.isolation "remote-draft".`,
       });
     }
   }

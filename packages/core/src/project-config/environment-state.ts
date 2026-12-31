@@ -7,6 +7,12 @@ import {
   readRuntimeProbe,
   type TargetedDeployAdapter,
 } from '../integrations/deploy/index.js';
+import {
+  decryptConnectionSecrets,
+  effectiveConfig,
+  getIntegration,
+  heldBindingWithConnection,
+} from '../integrations/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { deployAdapterForBinding } from './deploy-adapters/index.js';
 import {
@@ -16,7 +22,7 @@ import {
   type RecordedEnvironmentState,
 } from './environment-state-schema.js';
 import type { NamedEnvironment } from './release-path.js';
-import type { EnvironmentDeclaration, ProjectDocument } from './schema.js';
+import { type EnvironmentDeclaration, GITLESS_PROVIDERS, type ProjectDocument } from './schema.js';
 
 type RuntimeProbe = NonNullable<EnvironmentDeclaration['verification']>['runtime'][number];
 type UnknownCause = Extract<EnvironmentState, { state: 'unknown' }>['reason']['cause'];
@@ -190,6 +196,63 @@ async function readExternalProbes(
   });
 }
 
+type StoreRow = { code?: unknown; version?: unknown; publishedAt?: unknown };
+
+/**
+ * What a store that keeps no deployment serves, read live off the store itself; null where the
+ * binding is no such store, so its deployment record is read instead.
+ */
+async function readPublishedStore(
+  projectId: string,
+  environment: string,
+  bindingId: string,
+): Promise<EnvironmentState | null> {
+  const pair = await heldBindingWithConnection(bindingId);
+  if (!pair || pair.binding.projectId !== projectId || !pair.binding.active) return null;
+  const decl = getIntegration(pair.binding.provider);
+  if (!decl?.storefrontTarget || !GITLESS_PROVIDERS.includes(decl.provider)) return null;
+  const config = effectiveConfig<Record<string, unknown>>(pair);
+  const shop = typeof config.shop === 'string' ? config.shop : null;
+  const unreached = (why: string) =>
+    unknown(
+      environment,
+      'adapter-error',
+      `the ${decl.provider} store \`${shop ?? 'unnamed'}\` of environment \`${environment}\` could not be read (${why}): bind it again, by reconnecting the connection behind binding ${bindingId} with a token of that store`,
+    );
+  let target: Record<string, unknown>;
+  try {
+    target = await decl.storefrontTarget({
+      connectionId: pair.connection.id,
+      config,
+      readSecrets: () => decryptConnectionSecrets(pair.connection),
+    });
+  } catch (err) {
+    return unreached(why(err));
+  }
+  if (target.backendResolvedLive !== true || !shop) {
+    return unreached(String(target.backendUnresolvedBecause ?? 'the binding names no shop'));
+  }
+  return environmentStateSchema.parse({
+    environment,
+    state: 'published',
+    evidence: 'store-read',
+    store: {
+      provider: decl.provider,
+      shop,
+      storeId: typeof config.storeId === 'string' ? config.storeId : null,
+      repoPath: typeof config.path === 'string' ? config.path : null,
+    },
+    workflows: (target.workflows as StoreRow[])
+      .filter((w) => typeof w.code === 'string' && w.publishedAt)
+      .slice(0, 500)
+      .map((w) => ({
+        code: w.code,
+        version: typeof w.version === 'number' ? w.version : null,
+        publishedAt: typeof w.publishedAt === 'string' ? w.publishedAt : null,
+      })),
+  });
+}
+
 /** What one declared environment runs now, read off its deployment record. */
 export async function readEnvironmentState(
   projectId: string,
@@ -207,6 +270,8 @@ export async function readEnvironmentState(
       `environment \`${environment}\` is deployed outside Forge, with no binding to read and no source probe declared`,
     );
   }
+  const store = await readPublishedStore(projectId, environment, decl.deployment.binding);
+  if (store !== null) return store;
   const latest = await latestRecord(projectId, environment, decl.deployment.binding);
   if (!latest.ok) return latest.state;
   const { record, bound } = latest;

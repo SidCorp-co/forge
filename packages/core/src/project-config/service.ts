@@ -198,6 +198,7 @@ async function buildProjectConfigContext(projectId: string): Promise<ProjectConf
           provider: b.provider,
           canDeploy: providerCanDeploy(b.provider),
           readsHistory: getAdapter(b.provider)?.deploymentRecords !== undefined,
+          ...repoPathOf(b.config),
         },
       ]),
     ),
@@ -206,6 +207,11 @@ async function buildProjectConfigContext(projectId: string): Promise<ProjectConf
     ...(tiersDeclared ? { tiersDeclared } : {}),
     ...(policy ? { policy: policy.document } : {}),
   };
+}
+
+function repoPathOf(config: unknown): { repoPath?: string } {
+  const path = (config as { path?: unknown } | null)?.path;
+  return typeof path === 'string' && path ? { repoPath: path } : {};
 }
 
 /** The project document's own door: every key but `gates`, which only its door changes. */
