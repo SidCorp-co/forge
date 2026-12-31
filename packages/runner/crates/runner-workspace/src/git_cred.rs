@@ -210,8 +210,24 @@ pub fn point_origin_at_relay(
     Ok(true)
 }
 
+/// Whether the checkout's helper for `host` already is the one this runner would write.
+fn helper_is_current(repo_path: &std::path::Path, host: &str) -> bool {
+    let args = credential_helper_git_args(host);
+    let Some((key, wanted)) = args.get(3).and_then(|v| v.split_once('=')) else {
+        return true;
+    };
+    std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo_path)
+        .args(["config", "--local", "--get-all", key])
+        .output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).lines().last() == Some(wanted))
+}
+
 /// Points a checkout whose origin is still its host at Forge's relay, and its credential helper at
 /// Forge's host, so the box's next fetch asks core for a relay ticket rather than the host's token.
+/// A checkout already on the relay has a helper written before it named its runner's config
+/// directory rewritten, so a box of two cores needs no binding made again (ISS-2402 c11).
 pub async fn reach_through_relay(slug: &str, repo: &std::path::Path, relay: Option<&str>) {
     let Some(relay) = relay else { return };
     let origin = runner_platform::git::origin_url(repo).await;
@@ -219,7 +235,9 @@ pub async fn reach_through_relay(slug: &str, repo: &std::path::Path, relay: Opti
         Ok(moved) => moved,
         Err(e) => return tracing::warn!("[relay] {slug}: {e}"),
     };
-    if !moved {
+    let on_relay = origin.as_deref().map(str::trim) == Some(relay.trim());
+    let stale = on_relay && https_host(relay).is_some_and(|h| !helper_is_current(repo, &h));
+    if !moved && !stale {
         return;
     }
     let helped = https_host(relay)
@@ -320,6 +338,34 @@ mod tests {
             shell_quote(base.to_str().unwrap())
         );
         assert!(helper.starts_with(&named), "{helper}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_checkout_already_on_the_relay_has_its_old_helper_rewritten() {
+        let _env = TEST_ENV.lock().unwrap_or_else(|p| p.into_inner());
+        let dir = std::env::temp_dir().join(format!("forge-helper-old-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let o = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(args)
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&o.stdout).trim().to_string()
+        };
+        git(&["init", "-q"]);
+        git(&["remote", "add", "origin", RELAY]);
+        let key = "credential.https://forge.example.helper";
+        git(&["config", key, "!'/old/forge-runner' git-credential"]);
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(reach_through_relay("acme", &dir, Some(RELAY)));
+        let helper = git(&["config", "--get", key]);
+        assert!(helper.starts_with("!FORGE_RUNNER_CONFIG_DIR="), "{helper}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
