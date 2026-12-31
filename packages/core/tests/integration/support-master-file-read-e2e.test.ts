@@ -6,11 +6,20 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { mintPat } from '../../src/credentials/pat.js';
+import { WORKSPACE_TOKEN_NAME_PREFIX } from '../../src/credentials/pat-format.js';
+import { db } from '../../src/db/client.js';
 import { app } from '../../src/index.js';
 import { roomAsksLine } from '../../src/masters/owed-room-asks.js';
 import { pushedContextOf } from '../../src/support/master-voice-push.js';
 import { api } from '../helpers/api.js';
-import { createTestIssue, rows } from '../helpers/factories.js';
+import {
+  bindTestRunner,
+  createTestDevice,
+  createTestIssue,
+  createTestRunSession,
+  rows,
+} from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -301,5 +310,60 @@ describe('ISS-2288 c140 (FB-1774): a master finds the room picture read', () => 
     );
     expect(card.status).toBe(200);
     expect(await card.text()).toContain('support.image serves the room’s own session');
+  });
+});
+
+describe('ISS-2402 c15 (FB-1861): a run reads what its leased issue links', () => {
+  it('hands the linked thread and its picture to the run, and refuses a thread it does not link', async () => {
+    const posted = await chat.sayWithImages(chat.alice, 'kiosk bị lệch', [
+      { name: 'kiosk.png', mime: 'image/png', bytes: PNG },
+    ]);
+    const thread = await recorded(posted.id);
+    const other = await recorded(await chat.say(chat.alice, 'chuyện khác'));
+    const device = await createTestDevice(w.ownerId);
+    await bindTestRunner(w.projectId, device);
+    const box = (
+      await mintPat({
+        userId: w.ownerId,
+        name: `${WORKSPACE_TOKEN_NAME_PREFIX}${device}:${w.projectId}`,
+        scopes: ['read', 'write'],
+        permissions: ['*'],
+        projectIds: [w.projectId],
+        onBehalfOf: w.ownerId,
+        deviceId: device,
+      })
+    ).plaintext;
+    const issue = await createTestIssue(w.projectId, w.ownerId, 46, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    });
+    await db.execute(
+      sql`UPDATE issues SET description = ${`Ảnh kiosk ở thread ${thread}.`} WHERE id = ${issue.id}::uuid`,
+    );
+    const run = await createTestRunSession(w.projectId, device, new Date(), null);
+    await db.execute(sql`
+      INSERT INTO issue_leases (project_id, issue_key, device_id, session_id, run_id)
+      SELECT ${w.projectId}::uuid, 'ISS-46', ${device}::uuid, s.id, s.pipeline_run_id
+        FROM agent_sessions s WHERE s.pipeline_run_id = ${run}::uuid`);
+    const base = `/api/projects/${w.projectId}/support/master-posts/threads`;
+    const get = (path: string, named: boolean) =>
+      api(box, 'GET', path, undefined, named ? { 'x-forge-run': run } : {});
+
+    const read = await get(`${base}/${thread}?rid=${chat.rid}`, true);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const picture = await get(
+      `${base}/${thread}/images?rid=${chat.rid}&message=${posted.id}&n=1`,
+      true,
+    );
+    expect(picture.status, JSON.stringify(picture.body)).toBe(200);
+
+    const unlinked = await get(`${base}/${other}?rid=${chat.rid}`, true);
+    expect(refusalCodes(unlinked.body)).toEqual(['SUPPORT_MASTER_SEAT_REQUIRED']);
+    expect(JSON.stringify(unlinked.body)).toContain(`links thread ${other}`);
+    const unnamed = await get(`${base}/${thread}?rid=${chat.rid}`, false);
+    expect(refusalCodes(unnamed.body)).toEqual(['SUPPORT_MASTER_SEAT_REQUIRED']);
+    await db.execute(sql`DELETE FROM issue_leases WHERE issue_key = 'ISS-46'`);
+    const unleased = await get(`${base}/${thread}?rid=${chat.rid}`, true);
+    expect(refusalCodes(unleased.body)).toEqual(['SUPPORT_MASTER_SEAT_REQUIRED']);
   });
 });

@@ -7,6 +7,7 @@ import { currentPatScope } from '../credentials/pat-scope.js';
 import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
 import { no } from './outcome.js';
+import { runThreadRead } from './run-thread-read.js';
 
 const MASTER_DOOR = /^\/api\/projects\/([^/]+)\/support\/(master-|context$)/;
 
@@ -17,11 +18,12 @@ export function masterDoorsSeat(): MiddlewareHandler<{ Variables: AuthVars }> {
       const seat = currentPatScope()?.seat;
       const admitted =
         seat?.kind === 'person' || (seat?.kind === 'master' && seat.projectId === door[1]);
-      if (!admitted) {
+      const byRun = admitted ? false : await runThreadRead(c, door[1] as string);
+      if (!admitted && byRun !== true) {
         const out = no(
           'SUPPORT_MASTER_SEAT_REQUIRED',
           '',
-          `this door is the placed master's of project ${door[1]}, and this is ${seat?.what ?? 'a token no seat was read for'}${seat?.kind === 'master' ? ` of project ${seat.projectId}` : ''}. Only the project's live master session, calling with its checkout's credential and naming no run or job, may act here. Return the act to the master that dispatched you: it makes the call from its own pane. Nothing was done.`,
+          `this door is the placed master's of project ${door[1]}, and this is ${seat?.what ?? 'a token no seat was read for'}${seat?.kind === 'master' ? ` of project ${seat.projectId}` : ''}. Only the project's live master session, calling with its checkout's credential and naming no run or job, may act here. Return the act to the master that dispatched you: it makes the call from its own pane. Nothing was done.${typeof byRun === 'string' ? ` A run does read a thread its leased issue links: ${byRun}` : ''}`,
         );
         if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       }

@@ -25,3 +25,20 @@ describe('a door report names a REST door by its map name (ISS-2222)', () => {
     });
   });
 });
+
+describe('a door report names a served route as a refusal writes it (ISS-2402 c16)', () => {
+  it.each([
+    'support/master-posts/threads/:thread',
+    "forge-runner api 'projects/<projectId>/support/master-posts/threads/abc/images?rid=r'",
+    'GET support/master-posts/threads/:thread/files',
+    '/api/projects/:id/support/master-posts',
+  ])('%s', (ref) => {
+    expect(reportedDoor(ref)).toMatchObject({ ok: true });
+  });
+
+  it('a path nothing serves is still refused by name', () => {
+    expect(reportedDoor('support/no-such-thing')).toMatchObject({
+      code: 'DOOR_REPORT_UNKNOWN_DOOR',
+    });
+  });
+});

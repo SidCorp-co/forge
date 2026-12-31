@@ -46,6 +46,29 @@ const templateOf = (path: string) =>
     .map((s) => (UUID.test(s) ? ':id' : s))
     .join('/');
 
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const WRITTEN =
+  /^(?:(GET|POST|PUT|PATCH|DELETE)\s+)?\/?(?:api\/)?([a-z][^\s?]*\/[^\s?]*)(?:\?\S*)?$/;
+
+/** A served route as a refusal writes it: `/api`, the method or the project segment left out (ISS-2402 c16). */
+function writtenRoute(ref: string): string | null {
+  const said = ref
+    .trim()
+    .replace(/^forge-runner api\s+/, '')
+    .replace(/^'|'$/g, '');
+  const written = WRITTEN.exec(said);
+  if (!written) return null;
+  const [, method, rest = ''] = written;
+  const path = rest.replace(/<[^/>]*>|\{[^/}]*\}/g, ':id');
+  for (const at of [`/api/${path}`, `/api/projects/:id/${path}`]) {
+    for (const m of method ? [method] : METHODS) {
+      const served = doorCatalog().servedRoute(`${m} ${at}`);
+      if (served) return served;
+    }
+  }
+  return null;
+}
+
 /** The door a report names, or the refusal saying which refs are doors. */
 export function reportedDoor(ref: string): { ok: true; door: ReportedDoor } | Refusal {
   const teaching = TEACHING.exec(ref);
@@ -58,7 +81,7 @@ export function reportedDoor(ref: string): { ok: true; door: ReportedDoor } | Re
     };
   }
   const catalog = doorCatalog();
-  const route = ROUTE.exec(ref);
+  const route = ROUTE.exec(writtenRoute(ref) ?? ref);
   if (route) {
     const [, method, path] = route as unknown as [string, string, string];
     const found = catalog.doorOf({ tool: 'rest', action: `${method} ${path}` });
