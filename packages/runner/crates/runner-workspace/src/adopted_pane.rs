@@ -135,10 +135,7 @@ pub async fn resolve(
 pub enum PaneRead {
     Seen {
         screen: String,
-        /// The pane's own process: the Claude Code session runs as it or beneath it. Never when
-        /// the pane last drew: tmux's `window_activity` stands still while a session works
-        /// without printing, so a session's last activity is read from its transcript
-        /// ([`crate::adopted_transcript`]).
+        /// The session's root process: its last activity is its transcript's ([`crate::adopted_transcript`]), as tmux's `window_activity` stands still while a session works without printing.
         pid: Option<u32>,
     },
     Gone(String),

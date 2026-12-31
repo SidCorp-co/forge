@@ -1,6 +1,3 @@
-//! ISS-2384: an adopted session is adopted only where it stands, watched only by reading, heard
-//! from its own hooks, read stuck only while its dialog is drawn, and let go without being touched.
-
 use std::cell::RefCell;
 use std::path::PathBuf;
 
@@ -14,7 +11,6 @@ const DIALOG: &str =
 const AT_PROMPT: &str = "\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n\u{276f} \n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n  ? for shortcuts\n";
 const WORKING: &str = "\u{273b} Pondering\u{2026} (12s \u{b7} esc to interrupt)\n\n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n\u{276f} \n\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\n";
 
-/// A ledger of the test's own, in memory, so nothing is left on disk.
 fn ledger() -> Ledger {
     Ledger::open(std::path::Path::new(":memory:")).unwrap()
 }
@@ -24,7 +20,6 @@ struct Fake {
     screen: RefCell<String>,
     gone: RefCell<bool>,
     socket_path: String,
-    /// When the pane last printed (unix s), tmux's `window_activity`.
     drawn_at: RefCell<u64>,
 }
 
@@ -39,7 +34,6 @@ impl Fake {
         }
     }
 
-    /// tmux's answer to a `display-message` format: each `#{name}` it asks, tab-joined.
     fn format(&self, asked: &str) -> String {
         let fields: Vec<String> = asked
             .split('\t')
@@ -121,7 +115,6 @@ async fn adopted(led: &mut Ledger, tmux: &Fake) -> Adopted {
 
 const NOW_MS: i64 = 1_700_000_030_000;
 
-/// A seat with no process tree and no Claude Code files: no transcript is ever found.
 fn seat() -> Seat {
     Seat {
         proc_root: PathBuf::from("/nonexistent/forge-adopted-proc"),
@@ -530,8 +523,7 @@ async fn a_dialog_that_closes_clears_stuck_on_the_next_look_though_the_hooks_las
     }
     assert_eq!(core.reports.borrow()[0][0].state, "stuck");
 
-    // the dialog was answered by a person: the screen shows the prompt, the hooks still read
-    // awaiting_permission until the session's next turn boundary
+    // a person answered the dialog: the prompt shows while the hooks read awaiting_permission until the next turn boundary
     *tmux.screen.borrow_mut() = AT_PROMPT.into();
     assert_eq!(
         activity.get(&activity_key("roto")).unwrap().doing(),
@@ -664,8 +656,7 @@ async fn a_release_is_told_as_released_without_a_look_at_the_pane_then_forgotten
 
 // ---- criterion 5: last activity ----------------------------------------------------------------
 
-/// The pane's process 4242 runs Claude Code as 5000, whose session record names `sid` in the
-/// pane's folder, under a config directory of its own; its transcript was written at `at` (ms).
+/// Pane process 4242 runs Claude Code as 5000, whose own config holds `sid`'s record and transcript written at `at` (ms).
 struct SessionOnDisk(PathBuf);
 
 impl SessionOnDisk {
@@ -729,8 +720,7 @@ async fn a_session_working_without_drawing_reads_its_transcript_s_time_not_the_p
         "the last activity was not the transcript's"
     );
 
-    // no transcript found and no hook heard: nothing says when it last worked, and tmux's
-    // drawing time is not taken in its place
+    // no transcript and no hook: no last activity, and tmux's drawing time never stands in for it
     let (core, mut w) = (Told::default(), Watch::default());
     w.pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS)
         .await;

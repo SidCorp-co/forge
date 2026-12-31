@@ -1,30 +1,14 @@
-//! When an adopted Claude Code session last wrote its transcript (ISS-2384): the box's only sign
-//! of a session working without drawing. tmux's `window_activity` moves only when the screen
-//! prints, so a session silent for half an hour inside one tool call or a foreground subagent read
-//! idle by it while its transcript kept growing.
-//!
-//! The pane's own process tree names the session: the Claude Code process in it keeps
-//! `<config>/sessions/<pid>.json` (`sessionId`, `cwd`, `procStart`), its config directory being its
-//! own `CLAUDE_CONFIG_DIR`, else the box's. Never the newest transcript of the pane's folder: two
-//! sessions in one checkout (a master and an ops session in `forge-core`, measured 2026-12-31) would
-//! lend one's activity to the other.
-
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use runner_core::claude_paths::project_dir_name;
 
-/// How deep below the pane's process a Claude Code process is looked for: the pane runs it
-/// directly, or under a shell or a wrapper or two.
-const DEPTH: usize = 4;
+const MAX_DEPTH_BELOW_PANE: usize = 4;
 
-/// Where a pane's process tree and Claude Code's files are read from.
 #[derive(Debug, Clone)]
 pub struct Seat {
-    /// `/proc`, or a test's stand-in for it.
     pub proc_root: PathBuf,
-    /// The box's Claude Code config directory, taken where the session names none of its own.
     pub claude_dir: Option<PathBuf>,
 }
 
@@ -36,18 +20,16 @@ impl Seat {
         }
     }
 
-    /// When the session running under `pane_pid` last wrote its transcript or one of its
-    /// subagents' (unix ms), or `None` where no Claude Code session record names a process there.
     pub fn last_written_ms(&self, pane_pid: u32) -> Option<i64> {
-        let (config, record) = self.session_under(pane_pid)?;
-        transcripts(&config, &record)
+        // by the pane's own session record, never its folder's newest transcript: two sessions in one checkout would lend one's activity to the other
+        let (config, record) = self.first_own_session_breadth_first(pane_pid)?;
+        transcripts_and_subagents(&config, &record)
             .iter()
             .filter_map(|p| modified_ms(p))
             .max()
     }
 
-    /// The first process at or below `pane_pid` (breadth first) whose session record is its own.
-    fn session_under(&self, pane_pid: u32) -> Option<(PathBuf, Record)> {
+    fn first_own_session_breadth_first(&self, pane_pid: u32) -> Option<(PathBuf, Record)> {
         let mut queue = VecDeque::from([(pane_pid, 0usize)]);
         let mut seen = std::collections::BTreeSet::new();
         while let Some((pid, depth)) = queue.pop_front() {
@@ -57,8 +39,12 @@ impl Seat {
             if let Some(found) = self.record_of(pid) {
                 return Some(found);
             }
-            if depth < DEPTH {
-                queue.extend(self.children(pid).into_iter().map(|c| (c, depth + 1)));
+            if depth < MAX_DEPTH_BELOW_PANE {
+                queue.extend(
+                    self.children_of_every_thread(pid)
+                        .into_iter()
+                        .map(|c| (c, depth + 1)),
+                );
             }
         }
         None
@@ -72,9 +58,11 @@ impl Seat {
             session_id: raw.get("sessionId")?.as_str()?.to_string(),
             cwd: raw.get("cwd").and_then(|c| c.as_str()).map(PathBuf::from),
         };
-        // a record left by an earlier process that held this pid is not this one's
-        let started = raw.get("procStart").and_then(|s| s.as_str());
-        if started.is_some_and(|want| self.start_of(pid).as_deref() != Some(want)) {
+        let left_by_earlier_holder_of_pid = raw
+            .get("procStart")
+            .and_then(|s| s.as_str())
+            .is_some_and(|want| self.start_of(pid).as_deref() != Some(want));
+        if left_by_earlier_holder_of_pid {
             return None;
         }
         Some((config, record))
@@ -99,8 +87,7 @@ impl Seat {
             .map(str::to_string)
     }
 
-    /// Every thread's children: a child is listed under the thread that forked it.
-    fn children(&self, pid: u32) -> Vec<u32> {
+    fn children_of_every_thread(&self, pid: u32) -> Vec<u32> {
         let tasks = self.proc_root.join(pid.to_string()).join("task");
         std::fs::read_dir(tasks)
             .into_iter()
@@ -122,10 +109,8 @@ struct Record {
     cwd: Option<PathBuf>,
 }
 
-/// The session's transcript and its subagents', under the folder its working directory names
-/// first, then under every other project folder holding its id: Claude Code can keep one session
-/// under two folders (where it started and where it moved, ISS-2094).
-fn transcripts(config: &Path, rec: &Record) -> Vec<PathBuf> {
+// every project folder, its cwd's first: Claude Code can keep one session under where it started and where it moved (ISS-2094)
+fn transcripts_and_subagents(config: &Path, rec: &Record) -> Vec<PathBuf> {
     let projects = config.join("projects");
     let mut folders: Vec<PathBuf> = rec
         .cwd

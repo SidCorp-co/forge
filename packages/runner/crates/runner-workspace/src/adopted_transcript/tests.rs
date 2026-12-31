@@ -11,7 +11,6 @@ struct Box_ {
 }
 
 impl Box_ {
-    /// A pane whose shell (4242) runs Claude Code (5000) with its own config directory.
     fn new() -> Self {
         let root =
             std::env::temp_dir().join(format!("adopted-transcript-{}", uuid::Uuid::new_v4()));
