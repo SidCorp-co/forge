@@ -5,6 +5,7 @@ import {
   AFTER_RELEASE_FIELD,
   ASK_RECORD_FIELDS,
   afterReleaseNumbers,
+  RECORD_BY_FIELD,
   type RecordEventRefusalCode,
 } from '@forge/contracts/record-events';
 import { scrubSecretsDeep } from '@forge/observability';
@@ -77,6 +78,29 @@ function assertAskParts(input: ScreenedRecordEventInput): void {
   );
 }
 
+const NAMES_THE_MASTER = /^(?:the\s+)?(?:project(?:'s)?\s+|resident\s+)?master$/i;
+
+/** A `record-by` the pass would not hold the issue on is refused, never read as nothing. */
+function assertRecordBy(input: ScreenedRecordEventInput): void {
+  if (input.kind !== 'decision') return;
+  const at = input.fields.findIndex((f) => f.key === RECORD_BY_FIELD);
+  if (at < 0) return;
+  if (NAMES_THE_MASTER.test(input.fields[at]?.value.trim() ?? '')) {
+    throw refuse(
+      'EVENT_RECORD_BY_INVALID',
+      `\`${RECORD_BY_FIELD}\` names the person or role who writes the release record instead of the project's master, so naming the master holds nothing. Name who writes it, or withdraw the decision that gave it away. Nothing was written.`,
+      `/fields/${at}/value`,
+    );
+  }
+  if (!input.fields.some((f) => f.key === 'why' && f.value.trim() !== '')) {
+    throw refuse(
+      'EVENT_RECORD_BY_INVALID',
+      `a \`${RECORD_BY_FIELD}\` decision carries a \`why\` beside it, the rule that gives them the record: a decision with no \`why\` holds nothing. Nothing was written.`,
+      '/fields',
+    );
+  }
+}
+
 /** Check the draft, screen it as the comment door screens a record, store it scrubbed if nothing refused. */
 export async function writeScreenedRecordEvent(
   input: ScreenedRecordEventInput,
@@ -85,6 +109,7 @@ export async function writeScreenedRecordEvent(
   assertRecordEventDraft(input);
   await assertAfterRelease(input, executor);
   assertAskParts(input);
+  assertRecordBy(input);
   const record = recordOfFields(input.kind, input.contract, input.fields);
   // a verdict is kernel-only here (`assertRecordEventDraft`), so no record names a criterion
   const refusals = await recordRefusals(input.projectId, record, [], executor);

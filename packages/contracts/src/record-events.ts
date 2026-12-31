@@ -124,6 +124,7 @@ export const DECISION_RECORD_FIELDS = [
 	"lead",
 	"production",
 	"judged-after-release",
+	"record-by",
 	"asked-by",
 	"asked-where",
 	"asked-at",
@@ -146,6 +147,12 @@ export function afterReleaseNumbers(value: string): number[] | null {
 	if (parts.some((p) => !/^[1-9][0-9]{0,5}$/.test(p))) return null;
 	return [...new Set(parts.map(Number))];
 }
+
+/**
+ * The decision field naming who writes the issue's release record where that is not the project's
+ * master (ISS-2392): a person or a role. While it stands, the pass asks no record of the master.
+ */
+export const RECORD_BY_FIELD = "record-by" satisfies (typeof DECISION_RECORD_FIELDS)[number];
 
 /** The decision field a ruling for a production act names its environment in (REQ-80 BC-11). */
 export const RULING_ENVIRONMENT_FIELD = "production" satisfies (typeof DECISION_RECORD_FIELDS)[number];
@@ -209,6 +216,7 @@ export const RECORD_EVENT_REFUSAL_CODES = [
 	"EVENT_FIELD_UNKNOWN",
 	"EVENT_AFTER_RELEASE_INVALID",
 	"EVENT_ASK_INCOMPLETE",
+	"EVENT_RECORD_BY_INVALID",
 	"EVENT_WITHDRAW_KIND",
 	"EVENT_WITHDRAW_CORE_ACT",
 	"EVENT_WITHDRAW_IN_COMMENT",

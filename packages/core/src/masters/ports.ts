@@ -435,6 +435,7 @@ export interface MastersPorts {
       commit: string | null;
       mergedAt: string;
       status: 'in_progress' | 'open';
+      recordBy?: string;
     }[]
   >;
   wedgedWorkOwed(projectId: string): Promise<{ issueId: string; key: string; since: string }[]>;

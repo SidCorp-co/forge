@@ -40,7 +40,7 @@ import { stewardAsksLine } from './owed-steward-asks.js';
 import { stoppedDeploysLine } from './owed-stopped-deploys.js';
 import { type TriageOwed, triagesLine } from './owed-triages.js';
 import { type UnprovenRoomOwed, unprovenRoomsLine } from './owed-unproven-rooms.js';
-import { wedgedWorkLine } from './owed-wedge.js';
+import { landedWorkHeldLine, wedgedWorkLine } from './owed-wedge.js';
 import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import type {
   AgentConfirmOwed,
@@ -132,6 +132,8 @@ export interface Owed {
     mergedAt: string;
     status: 'in_progress' | 'open';
   }[];
+  /** Landed work whose release record a standing decision gives to another (ISS-2392): said, never counted. */
+  landedWorkHeld?: { issueId: string; key: string; recordBy: string }[];
   /** `in_progress` issues the wedge pass found nothing holding and left where they stand, each owed a decision (ISS-1104). */
   wedgedWork: { issueId: string; key: string; since: string }[];
   /** Issues a merged change request delivered that hold no merged mark, owed the mark (ISS-774). */
@@ -236,6 +238,7 @@ export function owedLine(owed: Owed): string {
     stewardAsksLine(owed.stewardAsks) +
     questionsLine(owed.questions) +
     landedWorkLine(owed.landedWork) +
+    landedWorkHeldLine(owed.landedWorkHeld) +
     wedgedWorkLine(owed.wedgedWork) +
     mergesLine(owed.marks, owed.filings) +
     recordingsLine(owed.recordings) +

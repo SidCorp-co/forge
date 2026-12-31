@@ -21,6 +21,7 @@ export const SAID_NOT_COUNTED: ReadonlySet<string> = new Set([
   'requestSlips',
   'ownerWaitsHeld',
   'releaseHoldsHeld',
+  'landedWorkHeld',
 ]);
 
 const OWED_KEYS: OwedKeys = {
@@ -35,6 +36,7 @@ const OWED_KEYS: OwedKeys = {
   stewardAsks: (a) => `steward-ask:${a.actId}`,
   questions: (q) => `question:${q.id}`,
   landedWork: (l) => `landed-work:${l.issueId}|${l.mergedAt}`,
+  landedWorkHeld: (l) => `landed-work-held:${l.issueId}|${l.recordBy}`,
   wedgedWork: (w) => `wedged-work:${w.issueId}|${w.since}`,
   marks: (m) => `mark:${m.issueId}|${m.commit}`,
   filings: (f) => `filing:${f.commit}`,

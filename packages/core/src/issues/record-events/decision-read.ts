@@ -3,7 +3,7 @@
 // suggestion carries no `why`, so it is never read as somebody's answer here, and a withdrawn one
 // is nobody's answer any more (ISS-585).
 
-import { ASK_RECORD_FIELDS, recordAction } from '@forge/contracts/record-events';
+import { ASK_RECORD_FIELDS, RECORD_BY_FIELD, recordAction } from '@forge/contracts/record-events';
 import { and, desc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { activityLog } from '../../db/schema-activity.js';
@@ -30,6 +30,8 @@ export interface ReasonedDecision {
    */
   condition: string | null;
   askedOutside?: { by: string; where: string; at: string };
+  /** Who writes the release record instead of the master (`record-by`, ISS-2392). */
+  recordBy?: string;
 }
 
 interface Field {
@@ -117,7 +119,13 @@ export function reasonedOf(row: {
     until: dateOf(fieldOf(fields, 'until')),
     condition: conditionOf(fieldOf(fields, 'until')),
     ...askedOutsideOf(fields),
+    ...recordByOf(fields),
   };
+}
+
+function recordByOf(fields: unknown): Pick<ReasonedDecision, 'recordBy'> {
+  const recordBy = fieldOf(fields, RECORD_BY_FIELD);
+  return recordBy ? { recordBy } : {};
 }
 
 function askedOutsideOf(fields: unknown): Pick<ReasonedDecision, 'askedOutside'> {

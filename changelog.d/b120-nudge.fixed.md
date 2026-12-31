@@ -1,0 +1,1 @@
+**The pass no longer asks a master for a release record given to someone else.** A decision naming who writes it (`record-by`) holds the landed issue on them, listed as theirs, and the line teaches that decision.

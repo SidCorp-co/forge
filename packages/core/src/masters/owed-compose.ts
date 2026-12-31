@@ -319,7 +319,7 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
     answers: p.answers,
     stewardAsks: p.stewardAsks,
     questions: p.questions,
-    landedWork: p.landedWork,
+    ...landedApart(p.landedWork),
     wedgedWork: p.wedgedWork,
     marks: p.merges.marks,
     filings: p.merges.filings,
@@ -352,6 +352,14 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
   });
   const waits = waitsOf(p.releaseActs, standingDue, p.channel.builderRuns);
   return { admissibleNow, owedNow, mode: p.mode, slots: p.slots, waits };
+}
+
+/** Landed work a decision gives another to record is said as held on them, never asked (ISS-2392). */
+function landedApart(rows: OwedParts['landedWork']): Pick<Owed, 'landedWork' | 'landedWorkHeld'> {
+  return {
+    landedWork: rows.filter((l) => !l.recordBy),
+    landedWorkHeld: rows.flatMap((l) => (l.recordBy ? [{ ...l, recordBy: l.recordBy }] : [])),
+  };
 }
 
 /** FB-1484: a release-gate row the master's own decision holds is said as held, not owed, until that decision lapses. */
