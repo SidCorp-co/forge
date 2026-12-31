@@ -22,7 +22,7 @@ mod launch;
 mod pane_env;
 mod submit;
 mod typing;
-pub use git_identity::git_identity_env;
+pub use git_identity::{git_identity_env, git_identity_env_read};
 pub use launch::*;
 pub use pane_env::{missing_binaries, pane_env, pane_env_in, pane_env_read};
 use runner_platform::error::{Error, Result};

@@ -149,7 +149,7 @@ pub(crate) fn inputs_now(
     servers: Option<&ServersRead>,
 ) -> master_build::Inputs {
     let (mut env, _) = terminal::pane_env_read(project_id, &resolved.slug);
-    env.extend(terminal::git_identity_env(&resolved.repo_path));
+    env.extend(terminal::git_identity_env_read());
     let lapsing = carried_lapsing(&resolved.slug, jiff::Timestamp::now().as_second());
     master_build::Inputs::of(&master_build::Handed {
         slug: &resolved.slug,

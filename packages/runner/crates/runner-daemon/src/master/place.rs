@@ -330,7 +330,7 @@ fn prepare_pane(
         resolved.connector_policy.as_ref(),
     );
     let mut env = terminal::pane_env(project_id, &resolved.slug);
-    env.extend(terminal::git_identity_env(&resolved.repo_path));
+    env.extend(terminal::git_identity_env());
     let standing = master_build::Inputs::of(&master_build::Handed {
         slug: &resolved.slug,
         repo: &resolved.repo_path,

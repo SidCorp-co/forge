@@ -532,7 +532,7 @@ fn open_channel(
     hooks_can_report: bool,
 ) -> (Vec<(String, String)>, Option<String>) {
     let mut env = terminal::pane_env(project_id, slug);
-    env.extend(terminal::git_identity_env(cwd));
+    env.extend(terminal::git_identity_env());
     if !hooks_can_report {
         tracing::info!(
             "[pool] {project_id}: this platform hosts no control socket — {pane} starts unhooked, and nothing will be concluded from its silence"
