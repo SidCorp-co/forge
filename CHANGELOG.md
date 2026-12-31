@@ -9,6 +9,27 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1196] - 2026-12-31
+
+Agents reach what they need, and issue and release status reads true
+
+### Fixed
+
+- **Release claims and rosters stay truthful.** A push said to release is refused, a draft names the release that shipped its residue, and work reaching the gate after a cut is owed that release first.
+- **Blocked agents are told the way on.** An undeclared read can be proposed for admin approval, a master rejects breakdowns it may accept, and missing sign-in addresses name who adds them (ISS-2095).
+- **A plain status post is no longer read as a question.** The draft check stops flagging a post where the owner already approved (anh duyệt đã, rồi or xong) as missing its recommendation.
+- **A value write that needs a secret now says how to send it.** The variables door names the `secret: true` field it expects, in its refusal and in a proposal.
+- **A full disk no longer hides a failed runner refetch.** The update check and box list now name why the newer build was not installed, even where the note could not be written.
+- **A relayed storefront call names its acting master.** Forge now tells the provider the resident master of the project on the calling box, beside the project, box and any run the call names.
+- **A close sent with `unmet` that moves nothing is refused.** A requirement fail's way back answered 200 and left the named criterion live; it now answers UNMET_NOT_APPLICABLE.
+- **An ask for an admin act reaches the admin agent.** A case waits on its new admin_agent seat, in that agent's Needs you; missing Google, Sentry and source bindings name the door and holder.
+- **Agents reach more of what their project needs.** Box sign-in refusals, Autoflow stores, service logs, staging and auxiliary services, stdout secrets, one-time codes, CSRF tokens, linked room posts and runs beside their master (ISS-2402).
+- **Landing and release tell the truth.** Unchecked dev pushes and early finishes are refused, release proof counts the newest in-lineage pass, release pages name later-closed residue, and unnamed marks list unclaimed criteria.
+- **A job reaches its project through a checkout pinning a moved credential.** The runner rewrites the checkout's settings pin to the path it hands, and a job whose credential cannot be read fails at once, naming it.
+- **An adopted session can be managed.** A stuck or stalled session is told to its holder's admin agent, a lost one restarts, allowlisted dialogs are answered, and every stop is kept.
+- **A pane's fallback git identity no longer overrides a repository's own.** It sits below every config scope, so a paired repository's name and email, or one set after the pane started, sign its commits.
+- **A lease and a run header must name a real holder.** A lease taken under a sentence or an ended run, or a write naming no open run in `x-forge-run`, is refused by name; `in_progress` → `open` names its hand-back.
+
 ## [0.4.0-dev.1195] - 2026-12-31
 
 One settings section for variables and secrets, safer replies, faster pages, fresher run trees
