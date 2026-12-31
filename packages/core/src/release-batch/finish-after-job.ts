@@ -1,5 +1,6 @@
 // A finish from outside a live release job that has deployed and tagged nothing is refused (ISS-2403).
 
+import { LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { jobs, pipelineRuns } from '../db/schema.js';
@@ -8,8 +9,6 @@ import { deployHoldsOf } from '../pipeline/index.js';
 import { readFinishRecord } from './finish-record.js';
 import { refuseRelease } from './refuse.js';
 import { releaseTagOf } from './release-tag-record.js';
-
-const LIVE = ['queued', 'held', 'dispatched'] as const;
 
 export async function assertJobDeployed(runId: string, header: string | undefined): Promise<void> {
   if (header?.trim()) return;
@@ -20,7 +19,7 @@ export async function assertJobDeployed(runId: string, header: string | undefine
       and(
         eq(jobs.pipelineRunId, runId),
         eq(jobs.type, 'release_batch'),
-        inArray(jobs.status, [...LIVE]),
+        inArray(jobs.status, [...LIVE_JOB_STATUSES]),
       ),
     )
     .limit(1);
