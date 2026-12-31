@@ -2,10 +2,9 @@
  * ISS-845 (owner, 2026-10-31, REQ-79 r6) — a pass judged at an earlier commit counts at a later
  * landing that descends from it: a fix round landing again no longer voids every pass the round
  * before it earned (adminhub-api ISS-78 lost 237 of 452 that way when its round 11 changed two
- * files). It is reported as carried, naming both commits and the files that changed between them
- * where they were read. A verdict that declares `covers` rests on those path prefixes, and does not
- * carry where a file between the two falls under one, or where what changed between them was not
- * read: an unread answer earns nothing.
+ * files). It is reported as carried, naming both commits and the files that changed between them;
+ * where those were not read it is not carried, as nothing shows it still holds (ISS-2401 c2). A
+ * verdict declaring `covers` does not carry where a file between the two falls under one.
  *
  * What the landing holds of the judged commit is a `Carriage` (`issues/weighing.ts`), as the runtime
  * weighing carries a pass to a served commit that descends from it (`issues/runtime-standing.ts`):
@@ -62,13 +61,16 @@ export function carriedToLanding(
   const by = carriage.by ? ` (${carriage.by})` : '';
   const paths = carriage.paths;
   const named = covers && covers.length > 0 ? covers.map((c) => `\`${c}\``).join(', ') : null;
-  if (named && paths === undefined) {
+  if (paths === undefined) {
+    const why = named
+      ? `it covers ${named}: what changed between them was not read, so whether that still holds is unknown`
+      : `what changed between them was not read, so nothing shows it still holds: a pass is carried only over the files read to change between, and counts at \`${short(judged)}\` alone`;
     return {
       kind: 'refused',
-      why: `${at}, which \`${short(build)}\` descends from${by}, and it covers ${named}: what changed between them was not read, so whether that still holds is unknown`,
+      why: `${at}, which \`${short(build)}\` descends from${by}, and ${why}`,
     };
   }
-  const hit = coveredChanges(covers, paths ?? []);
+  const hit = coveredChanges(covers, paths);
   if (hit.length > 0) {
     return {
       kind: 'refused',
@@ -76,11 +78,9 @@ export function carriedToLanding(
     };
   }
   const between =
-    paths === undefined
-      ? 'what changed between them was not read'
-      : paths.length === 0
-        ? 'no file changed between them'
-        : `${filesNamed(paths)} changed between them`;
+    paths.length === 0
+      ? 'no file changed between them'
+      : `${filesNamed(paths)} changed between them`;
   return {
     kind: 'carried',
     words: `carried from \`${short(judged)}\` to \`${short(build)}\`, which descends from it${by}; ${between}`,

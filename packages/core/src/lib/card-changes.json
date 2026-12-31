@@ -350,9 +350,9 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/transition": {
-    "hash": "42db0b68d8ff3963",
-    "on": "2026-12-18",
-    "by": "ISS-1865"
+    "hash": "c89ba0a8b6a539f9",
+    "on": "2026-12-31",
+    "by": "ISS-2401"
   },
   "POST /api/issues/:id/undo": {
     "hash": "c85c70f2f6e15715",
@@ -1330,9 +1330,9 @@
     "by": "ISS-1536"
   },
   "cases.say": {
-    "hash": "ea9ae4f8529e906b",
-    "on": "2026-12-27",
-    "by": "ISS-2282"
+    "hash": "3438e70d1e672852",
+    "on": "2026-12-31",
+    "by": "ISS-2395"
   },
   "channel.contracts": {
     "hash": "c06a11ebf39482e2",

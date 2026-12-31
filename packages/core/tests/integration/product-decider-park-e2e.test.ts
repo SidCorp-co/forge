@@ -257,6 +257,7 @@ describe('a park for a product decision goes where the project says (REQ-136, IS
         reason,
         waitingKind: 'needs_decision',
         needs: 'the product decider rules on it',
+        serious: true,
       }),
     ) as { parkQuestion?: Doc };
 

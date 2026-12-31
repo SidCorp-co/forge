@@ -171,7 +171,7 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('a promotion served commit holds the landing branch’s landing (ISS-1169)', () => {
-  it('reads a pass at production and one at the landing’s parent unread, then counts both from the kept answers', async () => {
+  it('reads a pass at production and one at the landing’s parent unread, then counts the one at production from the kept answers', async () => {
     const req = await agreedRequirement(['Accounts list', 'An account opens', 'A search narrows']);
     await judgedIssue(req, [PRODUCTION, PARENT, LANDING]);
 
@@ -190,11 +190,12 @@ describe('a promotion served commit holds the landing branch’s landing (ISS-11
     expect(held.issues[0]?.identity).toBe(
       `judged at commit ${short(PRODUCTION)}, which holds landing ${short(LANDING)}`,
     );
-    const carried = await bcOf(req, 'BC-2');
-    expect(carried.verdict).toBe('passing');
-    expect(carried.issues[0]?.identity).toContain(
-      `carried from \`${short(PARENT)}\` to \`${short(LANDING)}\`, which descends from it (the source host answered so at`,
+    const parent = await bcOf(req, 'BC-2');
+    expect(parent.verdict).toBe('not_judged');
+    expect(parent.issues[0]?.notCounted).toContain(
+      `which \`${short(LANDING)}\` descends from (the source host answered so at`,
     );
+    expect(parent.issues[0]?.notCounted).toContain('what changed between them was not read');
     expect((await bcOf(req, 'BC-3')).verdict).toBe('passing');
     // the reads answered from the kept rows, and asked no host
     expect(H.state.calls).toBe(asked);

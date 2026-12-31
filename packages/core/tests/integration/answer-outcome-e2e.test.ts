@@ -97,6 +97,7 @@ async function parked(): Promise<{ id: string; key: string; questionId: string }
       reason: 'which of the two flows ships first?',
       waitingKind: 'needs_decision',
       needs: 'the owner names the flow that ships first',
+      serious: true,
     }),
   );
   const [question] = await questionsOn(issue.id);

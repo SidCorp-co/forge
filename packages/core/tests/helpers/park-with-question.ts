@@ -16,6 +16,7 @@ export async function issueWithOpenQuestion(projectId: string, ownerId: string, 
       transitionReason: 'needs a decision',
       needs: 'Whether to keep this',
       waitingKind: 'needs_decision',
+      serious: true,
     },
   );
   return issue;

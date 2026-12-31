@@ -172,6 +172,7 @@ describe('a park on a resource or another issue is no person’s (ISS-1127)', ()
         reason: 'Upgrading the box runner is the owner’s act.',
         waitingKind: 'needs_decision',
         needs: `Upgrade forge-runner on the box to a build at or after ${shipped.key}`,
+        serious: true,
       });
       expect(q.blocker_kind, status).toBe('human');
       expect(q.answer.parkQuestion, status).toMatchObject({ id: q.id, owedBy: 'human' });
@@ -199,6 +200,7 @@ describe('a park on a resource or another issue is no person’s (ISS-1127)', ()
       reason: 'Which GitLab group does the mirror read from?',
       waitingKind: 'needs_decision',
       needs: `the group ${issue.key} mirrors, and who decided`,
+      serious: true,
     });
     expect(q.blocker_kind).toBe('human');
     // the read the planted parks were in: a person's park question is there
@@ -217,6 +219,7 @@ describe('a park names the one member it is asked of (ISS-1863, FB-1160)', () =>
       waitingKind: 'needs_answer',
       needs: 'a yes or no on the production role',
       askedOf: askedMember,
+      serious: true,
     });
     expect(q.blocker_kind).toBe('human');
     const [row] = await rows<{ asked_of_user_id: string | null }>(
@@ -235,6 +238,7 @@ describe('a park names the one member it is asked of (ISS-1863, FB-1160)', () =>
       waitingKind: 'needs_answer',
       needs: 'a yes or no on the production role',
       askedOf: askedMember,
+      serious: true,
     });
     const { projectWaits } = await import('../../src/support/wait-reminder-waits.js');
     const waits = await projectWaits(projectId, 'forge', null, new Date());
@@ -249,6 +253,7 @@ describe('a park names the one member it is asked of (ISS-1863, FB-1160)', () =>
       reason: 'Which of the two?',
       waitingKind: 'needs_answer',
       needs: 'which of the two',
+      serious: true,
     });
     expect(await needsYouOf('owner')).toContain(q.id);
     expect(await needsYouOf('asked')).not.toContain(q.id);
@@ -318,6 +323,7 @@ describe('a park states whom it waits on, and its words are only a reported fall
       waitingKind: 'needs_decision',
       needs: 'Which pricing plan ships first?',
       waitsOn: 'owner',
+      serious: true,
     });
     expect(q.blocker_kind).toBe('human');
     expect(await ownersNeedsYou()).toContain(q.id);
@@ -337,6 +343,7 @@ describe('a park states whom it waits on, and its words are only a reported fall
       reason: 'Needs a go-live time.',
       waitingKind: 'needs_answer',
       needs: 'The pricing page goes live at 5 pm.',
+      serious: true,
     });
     expect(plain.blocker_kind).toBe('human');
     expect(plain.answer.parkQuestion.because).toContain('the park gave no party');
@@ -379,5 +386,67 @@ describe('a park states whom it waits on, and its words are only a reported fall
     });
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(res.json)).toContain('waitsOn');
+  });
+});
+
+describe('a park asks a person only what only a person owns (ISS-2401 c1, REQ-133 BC-4)', () => {
+  const routine = {
+    toStatus: 'needs_info',
+    reason: 'Should the button read Save or Store?',
+    waitingKind: 'needs_decision',
+    needs: 'Save or Store on the toolbar button',
+  };
+
+  it('a routine choice parked on a person is refused QUESTION_AGENT_DECIDES, writing nothing', async () => {
+    const issue = await plantIssue();
+    for (const extra of [{}, { waitsOn: 'owner' }, { askedOf: askedMember }]) {
+      const res = await say('master', 'POST', `/api/issues/${issue.id}/transition`, {
+        ...routine,
+        ...extra,
+      });
+      expect(res.status, JSON.stringify(extra)).toBeGreaterThanOrEqual(400);
+      expect(JSON.stringify(res.json)).toContain('QUESTION_AGENT_DECIDES');
+    }
+    const [now] = await rows<{ status: string }>(
+      sql`SELECT status FROM issues WHERE id = ${issue.id}`,
+    );
+    expect(now?.status).toBe('in_progress');
+    const asked = await rows(sql`SELECT id FROM agent_questions WHERE issue_id = ${issue.id}`);
+    expect(asked).toHaveLength(0);
+    const said = await rows(sql`SELECT id FROM comments WHERE issue_id = ${issue.id}`);
+    expect(said).toHaveLength(0);
+  });
+
+  it('a park on what only a person owns, marked serious, reaches them and keeps the mark', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, {
+      reason: 'The monitor plan costs 400 USD a month; does it go ahead?',
+      waitingKind: 'needs_decision',
+      needs: 'a yes or no on spending 400 USD a month',
+      serious: true,
+    });
+    expect(q.blocker_kind).toBe('human');
+    const [row] = await rows<{ serious: boolean }>(
+      sql`SELECT serious FROM agent_questions WHERE id = ${q.id}`,
+    );
+    expect(row?.serious).toBe(true);
+    expect(await ownersNeedsYou()).toContain(q.id);
+  });
+
+  it('a routine park on a party that is no person-owner, the master, is accepted', async () => {
+    const issue = await plantIssue();
+    const q = await park(issue.id, { ...routine, waitsOn: 'master' });
+    expect(q.blocker_kind).toBe('master_or_peer');
+  });
+
+  it('serious on a move that asks no person is refused by name', async () => {
+    const issue = await plantIssue();
+    const res = await say('master', 'POST', `/api/issues/${issue.id}/transition`, {
+      toStatus: 'on_hold',
+      reason: 'Paused for the batch.',
+      serious: true,
+    });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(res.json)).toContain('`serious`');
   });
 });

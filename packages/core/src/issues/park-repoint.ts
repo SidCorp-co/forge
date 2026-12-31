@@ -44,6 +44,7 @@ interface RepointOptions {
   askedOf?: string | undefined;
   waitsOn?: WaitsOnParty | undefined;
   who?: string | undefined;
+  serious?: true | undefined;
 }
 
 /** The first line of a re-point's notice, which `transition-reason.ts:announcesAMove` reads as no reply. */

@@ -273,9 +273,9 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       },
       {
         when: 'a person owes an answer, a decision or a resource you cannot make',
-        do: 'park it through `issues/<id>/transition`, sending `{"toStatus":"needs_info"}` with `reason`, `waitingKind` and `needs` on the one call, `needs` written as the ask itself',
+        do: 'park it through `issues/<id>/transition`, sending `{"toStatus":"needs_info"}` with `reason`, `waitingKind`, `needs` and `"serious":true` on the one call, `needs` written as the ask itself',
         watch:
-          'on an issue that delivers a requirement or carries feedback, `needs` with no `about` is refused `QUESTION_ABOUT_REQUIRED`: name the item it is asked on, in the shapes `POST /api/questions` takes',
+          'a park asking a person what is not theirs alone (irreversible, money, credentials, a new expectation no requirement holds) is refused `QUESTION_AGENT_DECIDES`: decide it. With a requirement or feedback on the issue, `needs` with no `about` is refused `QUESTION_ABOUT_REQUIRED`: name the item it is asked on, in the shapes `POST /api/questions` takes',
         for: ['run'],
       },
       {
@@ -303,9 +303,9 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       reason: 'The owner decides whether a reorder keeps the old prices.',
       waitingKind: 'needs_decision',
       needs: 'Does a reorder keep the prices of the original order, or take today’s?',
+      serious: true,
     },
-    // forge, 2026-10-17..11-16: 264 of 1,828 moves refused; a park naming another issue's landing
-    // is QUESTION_MERGE_IS_ORDERING, a blocks edge's job
+    // forge 2026-10-17..11-16: 264 of 1,828 moves refused; a park on another issue's landing is a blocks edge's
     redFlag:
       'Parking an issue that waits on another issue’s landing, where a blocks edge orders it.',
     family: 'issue-landing',

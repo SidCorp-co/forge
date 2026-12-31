@@ -101,6 +101,7 @@ interface ApplyStatusTransitionOptions {
   askedOf?: string | undefined;
   waitsOn?: WaitsOnParty | undefined;
   who?: string | undefined;
+  serious?: true | undefined;
   about?: QuestionAboutRequest | undefined;
   voidQuestions?: string | undefined;
   requireNoOpenQuestions?: boolean;

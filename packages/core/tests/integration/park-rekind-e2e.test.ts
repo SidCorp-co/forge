@@ -82,7 +82,11 @@ async function plantIssue(): Promise<{ id: string; key: string }> {
 }
 
 const transition = (issueId: string, body: Doc, who: 'owner' | 'master' = 'master') =>
-  say(who, 'POST', `/api/issues/${issueId}/transition`, { toStatus: 'needs_info', ...body });
+  say(who, 'POST', `/api/issues/${issueId}/transition`, {
+    toStatus: 'needs_info',
+    ...(who === 'master' && !body.awaitsMerge && !body.awaitsDesign ? { serious: true } : {}),
+    ...body,
+  });
 
 /** The FB-264 park: a decision asked, with what would settle it. */
 const parkOnDecision = (issueId: string) =>

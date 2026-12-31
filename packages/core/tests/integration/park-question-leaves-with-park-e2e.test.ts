@@ -45,6 +45,7 @@ async function parkTheOldWay(seq: number, from: 'open' | 'awaiting_release') {
       transitionReason: CAP_REASON,
       needs: CAP_NEEDS,
       waitingKind: 'needs_decision',
+      serious: true,
     },
   );
   return issue;

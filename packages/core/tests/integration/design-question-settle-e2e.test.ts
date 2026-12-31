@@ -126,6 +126,7 @@ const park = (issueId: string, body: Doc, who: 'owner' | 'master' = 'master') =>
     toStatus: 'needs_info',
     reason: 'the build waits on the design approval',
     waitingKind: 'needs_decision',
+    ...(who === 'master' && !body.awaitsMerge && !body.awaitsDesign ? { serious: true } : {}),
     ...body,
   });
 const decide = (workflowId: string, revision: number, decision: string, reason?: string) =>

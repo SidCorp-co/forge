@@ -50,10 +50,20 @@ function earlierOf(
   const descends = (paths?: readonly string[]): EarlierBuild => ({
     earlier: { kind: 'descends', ...(by ? { by } : {}), ...(paths ? { paths } : {}) },
   });
-  if (!byRecord) return descends();
+  if (!byRecord && !listedBy) return descends();
   const changed = new Set<string>();
   let at = judged;
-  for (const r of releases.slice(from + 1, to + 1)) {
+  let after = from;
+  if (!byRecord && listedBy) {
+    const range = ranges.get(listedBy.runId);
+    const commits = range?.commits ?? [];
+    if (range?.head.toLowerCase() !== listedBy.commit.toLowerCase()) return descends();
+    const own = commits.findIndex((c) => c.sha.toLowerCase() === judged);
+    for (const c of commits.slice(0, own)) for (const p of c.paths) changed.add(p);
+    at = listedBy.commit.toLowerCase();
+    after = releases.indexOf(listedBy);
+  }
+  for (const r of releases.slice(after + 1, to + 1)) {
     const range = ranges.get(r.runId);
     if (!range?.changed || range.base.toLowerCase() !== at || range.head.toLowerCase() !== r.commit)
       return descends();

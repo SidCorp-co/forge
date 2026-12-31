@@ -57,10 +57,19 @@ describe('a fix round landing two files on keeps the passes of the round before 
     }
   });
 
-  it('carries on descent alone where the files between were not read, saying so', () => {
+  it('does not carry on descent alone where the files between were not read, naming why (ISS-2401 c2)', () => {
     const w = weigh(judged(1, L1), descends());
-    expect(w.counts).toBe(true);
-    expect(w.counts && w.carried).toContain('what changed between them was not read');
+    expect(w.counts).toBe(false);
+    expect(!w.counts && w.why).toContain(
+      `it was judged at \`${L1.slice(0, 12)}\`, which \`${L2.slice(0, 12)}\` descends from, and what changed between them was not read`,
+    );
+  });
+
+  it('carries over a read diff, naming the files changed, and over none where no file changed', () => {
+    const many = Array.from({ length: 5 }, (_, i) => `src/f${i}.ts`);
+    const w = weigh(judged(2, L1), descends(many));
+    expect(w.counts && w.carried).toContain('5 files: `src/f0.ts`');
+    expect(weigh(judged(2, L1), descends([])).counts).toBe(true);
   });
 
   it('does not carry a pass covering a file that changed, naming the file and the prefix', () => {

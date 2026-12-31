@@ -100,6 +100,7 @@ const park = (issueId: string, body: Doc, who: 'owner' | 'master' = 'master') =>
     toStatus: 'needs_info',
     reason: 'built and verified; the release waits for the landing to be recorded',
     waitingKind: 'needs_decision',
+    ...(who === 'master' && !body.awaitsMerge && !body.awaitsDesign ? { serious: true } : {}),
     ...body,
   });
 const mark = (issueId: string, body: Doc = {}) =>

@@ -98,6 +98,7 @@ const park = (issueId: string, body: Doc, who: 'owner' | 'master' = 'master') =>
     reason: 'May a referral manager download the aggregate report?',
     waitingKind: 'needs_decision',
     needs: 'yes or no, and who decided',
+    ...(who === 'master' && !body.awaitsMerge && !body.awaitsDesign ? { serious: true } : {}),
     ...body,
   });
 

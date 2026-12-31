@@ -16,6 +16,7 @@ import { actorAgency, type TransitionActor } from './actor-agency.js';
 import type { DrizzleTx } from './dependency-executor.js';
 import { landedSql } from './host-landing.js';
 import { activeIssuePrefix, heldIssuePrefixes } from './issue-prefix-read.js';
+import { refuseRoutinePark } from './park-class.js';
 import type { ParkDelivery } from './park-delivery.js';
 import { issuesNamedBy, type ParkBlockerKind, parkOwedBy, seqOfNamed } from './park-owed.js';
 import { openParkParties, readdressParkQuestions } from './park-party-port.js';
@@ -26,6 +27,7 @@ import {
   personOwesAnAnswer,
   readProjectDocument,
 } from './ports.js';
+import { projectOutsidersOf } from './project-outsiders.js';
 import { projectMembersOf, projectOwnerOf } from './project-people.js';
 
 const DECISION_KIND: WaitingKind = 'needs_decision';
@@ -76,6 +78,7 @@ interface MintParkQuestionInput {
     /** Whom the park waits on, as the agent stated it (ISS-1865), and the name it shows. */
     waitsOn?: WaitsOnParty | undefined;
     who?: string | undefined;
+    serious?: true | undefined;
   };
 }
 
@@ -114,6 +117,7 @@ export async function mintParkQuestion(
     return null;
   const prompt = input.options.transitionReason?.trim() || input.options.reason?.trim() || '';
   const owed = await parkOwedOf(input, tx, needs);
+  if (designs.length === 0 && !awaitsMerge) refuseRoutinePark(owed, input.options.serious);
   const decider = (await readProjectDocument(input.issue.projectId))?.document.productDecider
     ?.userId;
   const ask = (
@@ -130,6 +134,7 @@ export async function mintParkQuestion(
       ...(about ? { about } : {}),
       ...(linked ? { linkedUnderIssue: true } : {}),
       ...(awaited.awaitsDesign ? {} : { blockerKind: owed.blockerKind }),
+      ...(input.options.serious ? { serious: true } : {}),
       ...(owed.askedOfUserId && !awaited.awaitsDesign ? { askedOfUserId: owed.askedOfUserId } : {}),
     });
   const first = (q: { id: string; steps: Array<{ prompt: string }> }): ParkQuestion => ({
@@ -211,6 +216,7 @@ export async function readdressPark(
       w.waitsOnName === to.waitsOnName,
   );
   if (same) return null;
+  refuseRoutinePark(owed, input.options.serious);
   const moved = await readdressParkQuestions(tx, {
     issueId: input.issue.id,
     questionIds: open.map((w) => w.questionId),
@@ -263,6 +269,7 @@ async function parkOwedOf(input: MintParkQuestionInput, tx: DrizzleTx, needs: st
     shipped: await shippedAmong(tx, input.issue.projectId, named),
     people: members.map((m) => m.name),
     members,
+    outsiders: await projectOutsidersOf(input.issue.projectId, tx),
   });
 }
 
@@ -329,6 +336,14 @@ async function designDrawnHere(input: MintParkQuestionInput, tx: DrizzleTx) {
 /** Why `needs`, `about`, `awaitsDesign` or `awaitsMerge` cannot be taken on this move: each shapes the question an agent's park mints. */
 export function needsNotApplicable(input: MintParkQuestionInput): string | null {
   const { waitsOn, who } = input.options;
+  if (input.options.serious) {
+    if (!mintsAt(input.toStatus) || actorAgency(input.actor) !== 'agent') {
+      return `\`serious\` marks the question an agent's park at \`${AUTONOMOUS_QUESTION_STATUS}\` asks a person, and this move mints none: drop it.`;
+    }
+    if (input.options.awaitsMerge || input.options.awaitsDesign?.length) {
+      return '`serious` was sent with `awaitsMerge` or `awaitsDesign`, whose own fact answers the park, so no person is asked: drop it.';
+    }
+  }
   if (who && !waitsOn) {
     return '`who` names the party `waitsOn` states: send `waitsOn` (owner, ba, master, peer or person) with it.';
   }

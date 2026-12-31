@@ -247,6 +247,20 @@ describe('a pass judged at an earlier release, on the later release that descend
     expect(read.view.unverified).not.toContain('does not descend');
   });
 
+  it('counts no pass declaring no paths where what changed was not read, naming why (ISS-2401 c2)', async () => {
+    const read = await onDev716From715(null, null);
+    expect(read.view.proven).toBe(false);
+    expect(read.view.carried ?? null).toBeNull();
+    expect(read.view.unverified).toContain('what changed between them was not read');
+    expect(read.view.unverified).toContain(`counts at \`${EARLY.slice(0, 12)}\` alone`);
+  });
+
+  it('carries a pass declaring no paths over the read diff, naming its files (ISS-2401 c2)', async () => {
+    const read = await onDev716From715(null, REPORTED_716);
+    expect(read.view.proven).toBe(true);
+    expect(read.view.carried).toContain(`\`${FILE}\``);
+  });
+
   it('names that what changed was not read where the later release kept no range, and refuses a covering pass', async () => {
     const read = await onDev716From715(['packages/core/src/masters/'], null);
     expect(read.view.proven).toBe(false);
@@ -260,7 +274,10 @@ describe('a later pass at an ancestor of the head supersedes an earlier fail (IS
   const PRIOR = release('0.90.0', FAILED_AT, []);
   const range: KeptRange = {
     ...changedIn([FILE], FAILED_AT, HEAD),
-    commits: [{ sha: PASSED_AT, subject: 'fix: the failing criterion', paths: [FILE] }],
+    commits: [
+      { sha: HEAD, subject: 'chore: the head', paths: [FILE] },
+      { sha: PASSED_AT, subject: 'fix: the failing criterion', paths: [FILE] },
+    ],
   };
 
   it.each([

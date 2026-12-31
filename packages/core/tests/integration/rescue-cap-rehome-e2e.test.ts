@@ -42,6 +42,7 @@ async function parkTheOldWay(seq: number, reason: string) {
       transitionReason: reason,
       needs: OLD_NEEDS,
       waitingKind: 'needs_decision',
+      serious: true,
     },
   );
   return issue;

@@ -181,13 +181,13 @@ interface IssuePorts {
       /** The design revision whose decision answers the question (ISS-254); `linkedUnderIssue`, core linked it. */
       awaitsDesign?: { workflowId: string; revision: number } | undefined;
       linkedUnderIssue?: boolean | undefined;
-      /** The issue whose merge mark answers the question. */
-      awaitsMerge?: { issueId: string } | undefined;
+      awaitsMerge?: { issueId: string } | undefined; // the issue whose merge mark answers it
       /** What the question is about (ISS-583), in the ask door's shapes. */
       about?: QuestionAboutRequest | undefined;
       blockerKind?: 'human' | 'machine' | 'master_or_peer' | undefined; // `park-owed.ts:parkOwedBy`
-      /** The one member it is asked of (ISS-1863). */
+      /** The one member it is asked of (ISS-1863); `serious`, only a person owns it (REQ-133 BC-4). */
       askedOfUserId?: string | undefined;
+      serious?: true | undefined;
     },
   ) => Promise<{ id: string; steps: Array<{ prompt: string }> }>;
   /** Answer the open questions waiting on this issue's mark, in the stamp's transaction. */

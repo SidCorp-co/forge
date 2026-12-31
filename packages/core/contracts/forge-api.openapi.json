@@ -23677,6 +23677,10 @@
                     "const": true,
                     "type": "boolean"
                   },
+                  "serious": {
+                    "const": true,
+                    "type": "boolean"
+                  },
                   "toStatus": {
                     "enum": [
                       "draft",
@@ -74458,6 +74462,39 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "about": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "question": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "question"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "case": {
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "case"
+                        ],
+                        "type": "object"
+                      }
+                    ],
+                    "description": "the Forge question or the case wait this need asks the person to decide, where it is one: where the project names a decision thread, their reply there is recorded on it"
+                  },
                   "answers": {
                     "description": "the message id a held raise named (his latest in the technical thread): pass it once you read it, and your words answer him rather than ask him again",
                     "maxLength": 64,
@@ -87450,6 +87487,10 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "decline": {
+                    "const": true,
+                    "type": "boolean"
+                  },
                   "note": {
                     "maxLength": 1000,
                     "type": "string"
@@ -87512,7 +87553,8 @@
                 ],
                 "type": "object",
                 "x-forge-refinements": [
-                  "the answer is required: send optionId or text, or `stillWaits` alone, which answers nothing and leaves the question open"
+                  "the answer is required: send optionId or text, or `stillWaits` alone, which answers nothing and leaves the question open",
+                  "a decline answers none of the options: send { round, decline: true, text } without optionId, or choose the option alone"
                 ]
               }
             }

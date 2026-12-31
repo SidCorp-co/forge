@@ -33,6 +33,7 @@ export const transitionBodySchema = z
       })
       .optional(),
     who: z.string().trim().min(1).max(80).optional(),
+    serious: z.literal(true).optional(),
     // what the park's question is about, in the shapes and under the refusal POST /api/questions has
     about: questionAboutRequestSchema.optional(),
     voidQuestions: z.string().max(2000).optional(),

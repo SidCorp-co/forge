@@ -6,8 +6,8 @@
  *
  * The release hold's landing weighing (`criteria-basis.ts:landingCriteriaReports`) and the steward's
  * facts read the descent from Forge's own records (`recorded-holding.ts`, the issue's earlier mark
- * among them) and ask the host nothing; the record door reads the files between from the source
- * host and refuses a pass covering one of them. Against real Postgres.
+ * among them) and ask the host nothing, so no pass is carried there (ISS-2401 c2); the record door
+ * reads the files between from the source host and refuses a pass covering one. Against real Postgres.
  *
  * @direct-test-of packages/core/src/release-batch/landed-build-holds.ts
  * @direct-test-of packages/core/src/issues/landed-carriage.ts
@@ -139,7 +139,7 @@ async function fixRound(issueId: string, failing: number) {
 const statements = (n: number) => Array.from({ length: n }, (_, i) => `Criterion ${i + 1} holds`);
 
 describe('ISS-78 round 11: a fix round landing two files on keeps every pass of round 10', () => {
-  it('counts all 107 criteria at L2: 106 carried from L1 by Forge’s records, the refixed one at L2', async () => {
+  it('counts none of round 10’s passes at L2 on a read path, where what changed between was not read', async () => {
     const issue = await landedIssue(78, L1, statements(107));
     for (let n = 1; n <= 107; n++) await judge(issue, n, 'pass', L1);
     await fixRound(issue, 107);
@@ -147,19 +147,18 @@ describe('ISS-78 round 11: a fix round landing two files on keeps every pass of 
     const [report] = await landingCriteriaReports(world.projectId, [issue]);
 
     expect(report?.landing).toBe(L2);
-    expect(report?.unearned).toEqual([]);
-    expect(report?.counted).toHaveLength(107);
-    const carried = report?.counted.filter((c) => c.carried) ?? [];
-    expect(carried.map((c) => c.criterion)).toEqual(Array.from({ length: 106 }, (_, i) => i + 1));
-    expect(carried[0]?.carried).toBe(
-      `carried from \`${short(L1)}\` to \`${short(L2)}\`, which descends from it (Forge recorded \`${short(L1)}\` landing on its branch before \`${short(L2)}\`); what changed between them was not read`,
+    expect(report?.counted).toEqual([{ criterion: 107, at: L2 }]);
+    expect(report?.unearned).toHaveLength(106);
+    expect(report?.unearned[0]?.why).toContain(
+      `it was judged at \`${short(L1)}\`, which \`${short(L2)}\` descends from (Forge recorded \`${short(L1)}\` landing on its branch before \`${short(L2)}\`), and what changed between them was not read, so nothing shows it still holds`,
     );
-    expect(report?.counted.find((c) => c.criterion === 107)).toEqual({ criterion: 107, at: L2 });
-    // the steward reads the same carriage: nothing is missing, no judge is owed at L2
-    expect(await stewardReleaseFacts(world.projectId, issue)).toContain('No evidence is missing');
+    // the steward reads the same carriage: the passes at L1 are not evidence at L2
+    expect(await stewardReleaseFacts(world.projectId, issue)).not.toContain(
+      'No evidence is missing',
+    );
   });
 
-  it('earns nothing on a read path for a pass covering a path, since no host is asked what changed', async () => {
+  it('earns nothing on a read path for a pass at L1, covering a path or not, since no host is asked what changed', async () => {
     const issue = await landedIssue(78, L1, statements(3));
     await judge(issue, 1, 'pass', L1);
     await judge(issue, 2, 'pass', L1, { covers: ['src/billing/'] });
@@ -167,9 +166,12 @@ describe('ISS-78 round 11: a fix round landing two files on keeps every pass of 
 
     const [report] = await landingCriteriaReports(world.projectId, [issue]);
 
-    expect(report?.counted.map((c) => c.criterion)).toEqual([1, 3]);
-    expect(report?.unearned).toHaveLength(1);
+    expect(report?.counted.map((c) => c.criterion)).toEqual([3]);
+    expect(report?.unearned.map((u) => u.criterion)).toEqual([1, 2]);
     expect(report?.unearned[0]?.why).toContain(
+      'what changed between them was not read, so nothing',
+    );
+    expect(report?.unearned[1]?.why).toContain(
       'and it covers `src/billing/`: what changed between them was not read',
     );
   });
@@ -254,7 +256,7 @@ describe('a reopen voids only the criterion that was not passing', () => {
 });
 
 describe('a requirement reads the carriage its issue’s release reads', () => {
-  it('counts a pass at round 10’s landing at round 11’s, as the release does, naming the carriage', async () => {
+  it('does not count a pass at round 10’s landing at round 11’s where what changed was not read, as the release does not', async () => {
     const req = await agreedRequirement(['Invoices total their lines', 'Tax is added once']);
     const issue = await landedIssue(78, L1, statements(2));
     await traced(req, issue, 78, { 1: 'BC-1', 2: 'BC-2' });
@@ -262,14 +264,12 @@ describe('a requirement reads the carriage its issue’s release reads', () => {
     await fixRound(issue, 2);
 
     const [report] = await landingCriteriaReports(world.projectId, [issue]);
-    expect(report?.counted.map((c) => c.criterion)).toEqual([1, 2]);
+    expect(report?.counted.map((c) => c.criterion)).toEqual([2]);
 
-    const carried = await bcOf(req, 'BC-1');
-    expect(carried.verdict).toBe('passing');
-    expect(carried.issues[0]?.notCounted).toBeNull();
-    expect(carried.issues[0]?.identity).toBe(
-      `judged at commit ${short(L1)}, carried from \`${short(L1)}\` to \`${short(L2)}\`, which descends from it (Forge recorded \`${short(L1)}\` landing on its branch before \`${short(L2)}\`); what changed between them was not read`,
-    );
+    const held = await bcOf(req, 'BC-1');
+    expect(held.verdict).toBe('not_judged');
+    expect(held.issues[0]?.notCounted).toBe(report?.unearned[0]?.why.split('; it needs')[0]);
+    expect(held.issues[0]?.notCounted).toContain('what changed between them was not read');
     expect(await bcOf(req, 'BC-2')).toMatchObject({ verdict: 'passing' });
   });
 

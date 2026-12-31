@@ -296,6 +296,7 @@ export async function askParkQuestion(
     blockerKind?: QuestionBlockerKind | undefined;
     /** The one member it is asked of (ISS-1863); the park door has checked they are a project member. */
     askedOfUserId?: string | undefined;
+    serious?: true | undefined;
   },
 ) {
   const blockerKind = input.blockerKind ?? 'human';
@@ -338,6 +339,7 @@ export async function askParkQuestion(
       blockerKind,
       answer,
       ...(input.askedOfUserId ? { askedOfUserId: input.askedOfUserId } : {}),
+      ...(input.serious ? { serious: true } : {}),
       ...(input.awaitsDesign ? { awaitsDesign: input.awaitsDesign } : {}),
       ...(input.awaitsMerge ? { awaitsMerge: input.awaitsMerge } : {}),
     },
