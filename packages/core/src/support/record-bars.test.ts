@@ -13,7 +13,7 @@ describe('a long quoted utterance', () => {
     expect(hasLongQuote(`The owner said "${over}" and that is the rule`)).toBe(true);
     expect(hasLongQuote(`He wrote “${over}”`)).toBe(true);
     expect(hasLongQuote(`He wrote «${over}»`)).toBe(true);
-    expect(hasLongQuote(`Context\n> ${over}\n`)).toBe(true);
+    expect(hasLongQuote(`Context\n> ${over}\n— Lan, 2026-12-31`)).toBe(true);
   });
 
   it('holds at the bar, for a short named quote, and for code', () => {
@@ -68,5 +68,21 @@ describe('one working day', () => {
     expect(f[0]?.detail).toContain('3 owner message(s) in 2 thread(s)');
     expect(ideaOwedNote('m1')).toContain('m1');
     expect(ideaOwedNote(null)).toContain('It blocks nothing');
+  });
+});
+
+// ISS-2286 c85 (FB-1883): the opening blockquote the writing-an-issue guide asks for is the writer's
+// own words and quotes nobody, so it owes no rewrite; a long quote of a named person still does
+describe('a blockquote counts only where it quotes a person', () => {
+  const forty = sentence(40);
+  it('lets an issue opening with a 40-word blockquote of its own words through', () => {
+    expect(hasLongQuote(`> ${forty}\n\n## Outcome\nThe room answers.`)).toBe(false);
+    expect(hasLongQuote(`Context\n> ${forty}\n> and more of the same\n`)).toBe(false);
+  });
+
+  it('still names a 40-word quote of a named person, however it is attributed', () => {
+    expect(hasLongQuote(`> ${forty}\n— Lan (owner), 2026-12-31`)).toBe(true);
+    expect(hasLongQuote(`> Lan (owner, 12-31): ${forty}`)).toBe(true);
+    expect(hasLongQuote(`The owner wrote:\n> ${forty}`)).toBe(true);
   });
 });

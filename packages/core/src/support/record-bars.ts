@@ -32,19 +32,36 @@ const NAMED = 5;
 
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 
+const QUOTED_LINE = /^\s*>/;
+/** A line naming who spoke: `— Lan, 12-31` under a quote, or `Lan (owner, 12-31): …` opening one. */
+const ATTRIBUTION = /^\s*(?:>+\s*)?(?:[—–]|--|~)\s*\S|^\s*>+\s*[\p{Lu}@][^:\n]{0,60}:\s/u;
+/** The line before a quote that hands it to a person: `Lan wrote:`, `the owner said:`. */
+const HANDED = /\b(?:said|wrote|asked|says|writes|asks)\s*:\s*$/i;
+
 /**
- * Whether `text` carries a span in double quotes (straight, curly or guillemets) or a markdown
- * blockquote of more than `LONG_QUOTE_WORDS` words. Code (fenced or inline) is no quote.
+ * Whether `text` carries a span in double quotes (straight, curly or guillemets), or a markdown
+ * blockquote quoting a person, of more than `LONG_QUOTE_WORDS` words. Code (fenced or inline) is no
+ * quote. A blockquote counts only where it names who spoke (`ATTRIBUTION`, `HANDED`): the opening
+ * line the writing-an-issue guide asks every issue for is the writer's own words in a blockquote, and
+ * quotes nobody (ISS-2286, FB-1883).
  */
 export function hasLongQuote(text: string): boolean {
   const plain = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
   for (const m of plain.matchAll(/"([^"]+)"|“([^”]+)”|«([^»]+)»/g)) {
     if (words(m[1] ?? m[2] ?? m[3] ?? '') > LONG_QUOTE_WORDS) return true;
   }
-  let run = 0;
-  for (const line of plain.split('\n')) {
-    run = /^\s*>/.test(line) ? run + words(line.replace(/^\s*>+/, '')) : 0;
-    if (run > LONG_QUOTE_WORDS) return true;
+  const lines = plain.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (!QUOTED_LINE.test(lines[i] ?? '')) continue;
+    let end = i;
+    while (QUOTED_LINE.test(lines[end + 1] ?? '')) end++;
+    const run = lines.slice(i, end + 1);
+    const said = run.reduce((n, l) => n + words(l.replace(/^\s*>+/, '')), 0);
+    const ofPerson =
+      HANDED.test(lines[i - 1] ?? '') ||
+      [...run, lines[end + 1] ?? ''].some((l) => ATTRIBUTION.test(l));
+    if (said > LONG_QUOTE_WORDS && ofPerson) return true;
+    i = end;
   }
   return false;
 }
