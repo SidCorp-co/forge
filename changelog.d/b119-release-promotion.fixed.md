@@ -1,1 +1,0 @@
-**A promotion can come from a release branch per version.** A project declares `requestFrom: "release/<version>"`; the cut takes that request and refuses one from any other branch, naming the accepted shape.

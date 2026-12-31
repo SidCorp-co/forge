@@ -1,1 +1,0 @@
-**A master's sign-in edit follows what a secret is used for.** A test-scope secret declared for acting, or one a production environment signs in with, keeps its sign-in fields a project admin's; the master is refused by name.

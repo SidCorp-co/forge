@@ -1,1 +1,0 @@
-**A master hears of a release run that ended on its own.** A run the system cancelled, or whose job died, is named in the master's next pass with its cause and last step; an approval on it is refused.

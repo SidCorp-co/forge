@@ -1,1 +1,0 @@
-**A long command's permission prompt still reaches a person.** The question is cut to what Forge takes, keeping the command's start and its length; once settled, the master no longer reads as stopped.

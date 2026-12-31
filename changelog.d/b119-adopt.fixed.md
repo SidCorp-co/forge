@@ -1,1 +1,0 @@
-**An adopted session that works without printing no longer reads idle.** Its last activity comes from its own Claude Code transcript, subagents included, found through the pane's process, never from when tmux last drew the screen.

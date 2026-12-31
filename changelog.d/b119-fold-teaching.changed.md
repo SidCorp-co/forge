@@ -1,1 +1,0 @@
-**The guides teach the batch's new reads and close.** The judging guide names a secret's fields read and `judge-exec`, the monitoring guide `series_below`, and the landing guide the accepted-missed close with its required reason.

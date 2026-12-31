@@ -1,1 +1,0 @@
-**A settle answers only the messages it names.** The room's day and the dropped-message list no longer read an owner's message as answered by a settle of another wait, and an answered request's breaches leave the master's pass.

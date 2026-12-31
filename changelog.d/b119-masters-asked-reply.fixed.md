@@ -1,1 +1,0 @@
-**An ask is answered by the person asked.** A question reads as answered only once that person writes, naming the message, and a late request names its writer, its words and that a result is still owed.

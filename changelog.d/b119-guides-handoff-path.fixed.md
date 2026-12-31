@@ -1,1 +1,0 @@
-**Handoff texts name a path that answers.** Every text sending a finding to another project names `projects/<id>/channel/handoffs` and says the receiving id is read at `GET /api/projects/<id>/ecosystems`.

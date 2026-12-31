@@ -9,6 +9,104 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1193] - 2026-12-31
+
+Faster pages, truthful releases and room replies, and iPhone and Android boxes for judging
+
+### Added
+
+- **A judge can ask what a testing secret holds without its value.** Adding `fields=true` to the secret read answers each field's name and length; the read's own words name it and judge-exec ahead of the value.
+- **Monitoring can alert on a falling gauge.** A `series_below` rule fires when a named series drops under its threshold, such as a container-up series reaching 0; `series_above` renders as before.
+- **An agent on MCP reads a mockup's content.** design.mockup_content answers an HTML page or wireframe as text, an image as a picture, and a short-lived download link; a project keeping data from providers refuses it.
+- **An agent files an agreed requirement's issue in one call.** Issue create takes `requirement` and links the issue in the same act; the feature refusal now names that way first.
+- **A master can put a room promise on a later time.** `until` moves it off the due line with what it waits on, and it returns then; a wait on an issue the project does not hold is refused.
+- **A master can hold the next release before anything is drafted.** It names the version the next cut takes; work landing under that hold waits for its lift. The release-flow guide teaches when to promote a landed release.
+- **A criterion whose only gap is a past timing closes accepted-missed.** A close names it with a reason; it reads accepted-missed, never met (REQ-151).
+- **An android Forge Box attaches your own adb.** `forge-runner box attach` answers an adb socket for that emulator alone; a person's hold refuses its input by name, and each write shows in the act feed.
+- **A desktop Forge Box attaches your own X tools.** `forge-runner box attach` answers an X display; a person's hold refuses its input (BadAccess), and each input shows in the act feed.
+- **A testing profile can declare its CSRF cookie and header.** `forge-runner judge-login` writes that header beside the session, so a protected write passes with no copying.
+- **`forge-runner status` shows each open run.** It lists commits on no remote, changed files and how long since its last activity.
+- **A project's master sets up a test sign-in on its own project.** Outside strict it names a new secret in a testing profile its policy opens and stores its first value; a stored value stays an admin's.
+
+### Changed
+
+- **The guides teach the batch's new reads and close.** The judging guide names a secret's fields read and `judge-exec`, the monitoring guide `series_below`, and the landing guide the accepted-missed close with its required reason.
+- **A governing text is rewritten from understanding.** The memory-and-knowledge guide and the landing step say a rule or guide is rewritten from the whole text, never by regex or search-replace.
+- **The judging and release guides say what closes an issue.** A release closes over a skipped or unjudged criterion; only a fail, short, open question or pending wait keeps it open.
+- **A requirement write answers what it changed.** The agents' requirement tool names the act, the requirement's head and the revision, design or criterion the write changed.
+- **An agent may ask a person a serious question on any project.** Money, credentials, an irreversible act or product direction reach the person; a routine choice is still the agent's to decide.
+- **A dev runner pre-release can ship Linux alone when macOS got no machine.** Only under a named switch, its notes naming the missing platform; a stable release is refused naming the missing build.
+
+### Fixed
+
+- **A server order's history row says why its before is missing.** Where the machine's report carries no before state, the row reads that it was not read, instead of leaving it empty.
+- **judge-login's missing-route refusal names the whole call.** The PATCH it hands on carries the project's id as well as the secret's scope and name, so a master can make it as written.
+- **`forge-runner question ask` reaches a person where the door allows.** It takes `--rule` and `--serious`, resolves a renamed project by its current name, and the box door refuses a name sent as `projectId` by name instead of answering 500.
+- **A test account with no sign-in address is no longer offered as one that signs in.** The capability check and orientation say it cannot sign in yet and name the filled call that adds the address.
+- **A master's sign-in edit follows what a secret is used for.** A test-scope secret declared for acting, or one a production environment signs in with, keeps its sign-in fields a project admin's; the master is refused by name.
+- **An adopted session that works without printing no longer reads idle.** Its last activity comes from its own Claude Code transcript, subagents included, found through the pane's process, never from when tmux last drew the screen.
+- **A runner restart no longer cuts running panes off the tracker.** Panes started before the runner moves a project's checkout credential keep calling on their given path until they end; where it is gone, the call names the new one.
+- **A case seat named by a short name says where the id is read.** The refusal and the case-opening card name `GET /api/projects/<id>/ecosystems` and how an unlisted project gets linked.
+- **Handoff texts name a path that answers.** Every text sending a finding to another project names `projects/<id>/channel/handoffs` and says the receiving id is read at `GET /api/projects/<id>/ecosystems`.
+- **The suggestion card says what a triage diagnosis is.** Optional, issue route only, naming a reproduce recording already on the item; without one, what was run goes in the answers.
+- **A malformed thread id is refused naming both shapes.** A master's thread reads name the chat message id and a check notice's firing, instead of only "Invalid input".
+- **A triage proposal with a diagnosis its accept would refuse is refused when proposed.** The steward brief and triage guides now say a diagnosis is optional, rides the issue route only and names a reproduce recording.
+- **An issue can wait on a contract its code links to.** A project with no interface waits on a version its link names; a refused wait lists what it can wait on and the link to write.
+- **Feedback follows its requirement's hold.** An item whose requirement a decision holds waits until that date and is never overdue; one routed as a revision with no proposal says so.
+- **An unknown issue kind is refused.** Changing an issue's category to a kind the Issues page does not name is refused, listing the kinds it takes.
+- **Status and release claims now match what shipped.** A hand-closed issue counts in the release that deployed it, "shipped" claims are checked, held reopens stop reading as work, ops readings can prove criteria, and wrong-issue merge marks are refused.
+- **Any project admin's OK for a production act is recorded as theirs.** The room's named owner is no longer the only writer taken; a writer without project.admin is refused, naming who can give it.
+- **An ask is answered by the person asked.** A question reads as answered only once that person writes, naming the message, and a late request names its writer, its words and that a result is still owed.
+- **Another project's ask no longer blocks yours.** In a shared room an ask is held against the asking project's own asks only, and `opensPoint: true` asks the same person about a different matter as its own point.
+- **An old room message offered while the receiver is busy keeps its tries.** It waits and is read once the receiver is free, and is marked out of the backlog only after three turns that carried it.
+- **A hold on its date alone stays quiet until that date.** A decision saying it waits on no person, only its date, leaves the unnamed-hold line and the owner digest; a dated hold naming no waiter is warned at once.
+- **The master marks a draft user-visible from its own session.** On a draft, as on a parked issue, it sends `run: "master"` with no run declared; a building run holding the draft is still refused.
+- **A confirmer's own instruction is their yes.** The room agent cites it and acts once, never asking them to confirm again; a complaint line tells the master whether it ever posted in that thread.
+- **Two members' exchange on work one owes the other no longer wakes the master.** That wait is held with the member who owes it; only a message asking the master is owed. Impatience is a complaint only toward the agent.
+- **A master's brief no longer hands a room message settled minutes before.** A room answer or settle older than 30 seconds reads the rooms again, and the thread context says when it was read.
+- **A message in a project's own thread of a shared room goes to that project.** It is owed to its master, and the receiver is offered it, even where the room's master voice lists only the home project.
+- **A master placed in a shared room finishes its own asks.** It reads its points, marks its ask sent, settles it with an answer from any thread of that room, and records decisions; another project's ask is refused by name.
+- **Room post checks read right.** "After 0.85.0" reads as an expectation in Vietnamese too, a live claim beside a promise is caught, a release's reply rules are counted, and a master's file posts in any room it voices.
+- **A master finds a member's files.** The session picture door's refusal and its card name the master's picture read, and a message holding other files names each one and the call that carries it.
+- **A settle answers only the messages it names.** The room's day and the dropped-message list no longer read an owner's message as answered by a settle of another wait, and an answered request's breaches leave the master's pass.
+- **A master's need of its owner always has a call it can make.** In a technical room its master voices, the refusal names the thread and room for master-posts, and a check answer may say the missing permission there.
+- **A master reads the whole thread.** Every post shows its chat message id or says it has none, the read reaches past the newest 20 posts by message or time, and a thread its promise or hold cites opens.
+- **Faster owed reads after a restart.** A master's first owed read after a restart is served from the composition made at boot; standings and Needs you send one statement fewer.
+- **A verdict in an issue thread shows what was recorded.** The thread reads each verdict from its criterion record, so a later edit of the comment's text no longer changes it.
+- **A master wakes only for a question it owes.** A person's question on a live issue wakes it; a note, an agent's comment or a question on a closed or dropped issue does not.
+- **A release page counts a pass judged at an earlier release.** Where the files changed since touch nothing the criterion covers, the pass is carried and names those files, instead of reading the earlier release as no ancestor.
+- **A release cut asked while the project's check still runs answers at once.** Within 25 seconds it names the running check and how the cut goes on, and opens no release run.
+- **Decisions on requirements, workflows and feedback keep their evidence.** The evidence sent with a decision was dropped there; it is now stored and shown as on an issue.
+- **A release reads deployed only once it reached production.** A draft, an aborted or failed release and a landing read not deployed on the release list and page.
+- **A held draft speaks up when new work joins it.** The master's reminder returns naming the issue, whether the hold has a date or a condition. A landed release a later shipped release carries reads done by itself.
+- **A hold on a landing with no commit names the record that clears it.** It gives the call recording the issue shipped in no release; that record keeps any wait an aborted release left on a person.
+- **A promotion can come from a release branch per version.** A project declares `requestFrom: "release/<version>"`; the cut takes that request and refuses one from any other branch, naming the accepted shape.
+- **A waiting release job says where it stands in line.** It names its box, the panes held against that box's limit and its place in the queue, and its run reads as waiting on the box, not the master.
+- **A master hears of a release run that ended on its own.** A run the system cancelled, or whose job died, is named in the master's next pass with its cause and last step; an approval on it is refused.
+- **The release-gate line offers no move for a closed issue.** It names the no-release record instead.
+- **A draft never names a release cut before its work landed.** It names the no-release record, or re-dating the mark.
+- **No rollback wording on gate settings.** A raised profile no longer names a rolled-back release.
+- **A late-marked issue owes one release record.** Only the first release cut after its landing is named, never later ones.
+- **The requirement verdict card names which id reads back.** run is the run you sent; runSession is its session.
+- **`forge-runner update --check` and `doctor` now say why no newer runner is offered.** The build core holds back, its reason (a missing soak record, a failed install or download) and what ends it are printed under the offered version.
+- **A test secret with two account fields no longer fails.** Its `accountField` picks the field; without one, judge-login and the write check name both and how to settle it.
+- **A test account that needs a `signInOrigin` is no longer listed as held.** The capability check says what is missing and how to set it.
+- **The capability check names how each stored secret is read.** An acting secret shows its address and readers, a testing secret its profile; a refused reader is told how the permitted one reads it.
+- **A box command whose result never came back stops reading pending.** After the five minutes a command may run, it reads failed with its result unknown.
+- **A box sign-in names a cookie it cannot place.** A Secure cookie over http or a misplaced __Host- cookie is refused by name, never its value.
+- **Signing in an android, desktop or ios box is refused with the step that works.** A person takes the box and signs the app in.
+- **A box sign-in must survive reopening the page.** A session lost on reopening is refused by name instead of reported signed in.
+- **A run's report counts a file cited by its name.** A verdict naming a file on the issue it judges reads that file as cited, as an id or download address already did.
+- **`run close` goes red while core has not taken the close.** `run owner` answers only for the asking project, by short name or id, and refuses an unbound one.
+- **A closed issue with work still owed names its way back.** A building run refused it is told to undo the close with the reason, then declare again.
+- **A declare over a held issue is refused before anything is made.** No worktree or run is left behind, and one that loses the issue before its open gives its cut tree back.
+- **judge-exec is offered only where the runner has it.** An older box reading a testing profile is told which runner version brings it.
+- **A long command's permission prompt still reaches a person.** The question is cut to what Forge takes, keeping the command's start and its length; once settled, the master no longer reads as stopped.
+- **A silent run is judged by its real work.** Its clock counts a commit, a checkout write or transcript growth, never a process read alive, and the suspect notice names the last sign.
+- **A tier the policy declares for one secret is read again.** The `secret:<name>` line earlier refusals taught counts beside the environments signing in through that secret, never lowering their tier, and an environment is read by its own line.
+- **A sign-in secret takes the tier of the environments using it.** An agent setting its sign-in fields is no longer refused as production, and a refusal names the environment, its tier and the policy line that opens it.
+- **Closing a reopened issue with `unmet` is refused by name, not a server error.** With nothing landed since the reopen, the close names `UNMET_NOT_APPLICABLE` and how to close, and the count sent reads `unmetSent`.
+
 ## [0.4.0-dev.1192] - 2026-12-30
 
 Releases close only finished work, parked questions reach their person, busy pages load faster

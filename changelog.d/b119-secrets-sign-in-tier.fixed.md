@@ -1,1 +1,0 @@
-**A sign-in secret takes the tier of the environments using it.** An agent setting its sign-in fields is no longer refused as production, and a refusal names the environment, its tier and the policy line that opens it.

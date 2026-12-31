@@ -1,1 +1,0 @@
-**An agent on MCP reads a mockup's content.** design.mockup_content answers an HTML page or wireframe as text, an image as a picture, and a short-lived download link; a project keeping data from providers refuses it.

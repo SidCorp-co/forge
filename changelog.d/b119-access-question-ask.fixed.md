@@ -1,1 +1,0 @@
-**`forge-runner question ask` reaches a person where the door allows.** It takes `--rule` and `--serious`, resolves a renamed project by its current name, and the box door refuses a name sent as `projectId` by name instead of answering 500.

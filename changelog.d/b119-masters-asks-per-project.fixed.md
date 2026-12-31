@@ -1,1 +1,0 @@
-**Another project's ask no longer blocks yours.** In a shared room an ask is held against the asking project's own asks only, and `opensPoint: true` asks the same person about a different matter as its own point.

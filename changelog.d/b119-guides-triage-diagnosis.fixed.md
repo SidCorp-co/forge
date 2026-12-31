@@ -1,1 +1,0 @@
-**A triage proposal with a diagnosis its accept would refuse is refused when proposed.** The steward brief and triage guides now say a diagnosis is optional, rides the issue route only and names a reproduce recording.
