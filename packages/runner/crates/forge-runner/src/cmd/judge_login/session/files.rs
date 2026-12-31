@@ -11,7 +11,7 @@ pub(crate) fn csrf_line(session: &Session) -> Option<String> {
     session.csrf.as_ref().map(|(h, v)| format!("{h}: {v}"))
 }
 
-fn header_file(session: &Session) -> String {
+pub(crate) fn header_file(session: &Session) -> String {
     let mut lines = header_line(session);
     if let Some((header, value)) = &session.csrf {
         if session.bearer.is_some() {

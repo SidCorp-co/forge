@@ -456,6 +456,7 @@ dependencies = [
  "runner-update",
  "runner-workspace",
  "serde_json",
+ "sha1",
  "tokio",
  "toml",
  "tracing-subscriber",

@@ -30,6 +30,8 @@ dirs-next = { workspace = true }
 webbrowser = { workspace = true }
 # ISS-959 — judge-login signs in at the judged deployment itself, following no redirect
 reqwest = { workspace = true }
+# ISS-2402 — the one-time code a secret's `totpSeed` makes (RFC 6238 is HMAC-SHA1)
+sha1 = "0.11"
 
 [dev-dependencies]
 # the owner-mode session as the runner spawns it, for the end-to-end test of its confinement

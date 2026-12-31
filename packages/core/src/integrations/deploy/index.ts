@@ -56,3 +56,4 @@ export {
   trySignIn,
   valueAt,
 } from './sign-in-probe.js';
+export { parseSecondFactor, type SecondFactor, totpAt } from './sign-in-second.js';

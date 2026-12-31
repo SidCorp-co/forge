@@ -25,6 +25,7 @@ const COOKIE_JWT: &str = "cookie-jwt-51d0aa";
 const REFRESH: &str = "refresh-7f3e19";
 const RUN: &str = "53077902-cb16-408f-904c-e0e4b762a1c9";
 const CSRF: &str = "csrf-2293-a1b2";
+const SEED: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const PROJECT: &str = "7c1e0f2a-2095-4c60-9d11-5a1d6e0b2c60";
 
 /// A directory under `$TMPDIR`, removed when the test ends.
@@ -131,6 +132,46 @@ fn http(status: &str, extra: &[String], body: &str) -> String {
     )
 }
 
+/// An app whose sign-in asks for a CSRF token first and a one-time code with the password.
+fn respond_mfa(line: &str, headers: &str, body: &str) -> String {
+    if line.starts_with("GET /api/mfa/csrf ") {
+        let set = vec!["set-cookie: XSRF-TOKEN=pre%3Dtoken; Path=/".to_string()];
+        return http("204 No Content", &set, "");
+    }
+    if line.starts_with("POST /api/mfa/login ") {
+        let sent: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let codes = [now, now - 30].map(|t| crate::cmd::judge_login::session::code_for(SEED, t));
+        if !headers.contains("x-xsrf-token: pre=token")
+            || !headers.contains("XSRF-TOKEN=pre%3Dtoken")
+        {
+            return http("419 Page Expired", &[], r#"{"code":"CSRF_MISMATCH"}"#);
+        }
+        return if codes.iter().any(|c| sent["code"] == json!(c)) {
+            let set = vec![
+                format!("set-cookie: gw_session={COOKIE_JWT}; Path=/; HttpOnly"),
+                "set-cookie: XSRF-TOKEN=after%3Dtoken; Path=/".to_string(),
+            ];
+            http("200 OK", &set, r#"{"user":{}}"#)
+        } else {
+            http("401 Unauthorized", &[], r#"{"code":"TOTP_REQUIRED"}"#)
+        };
+    }
+    if line.starts_with("POST /api/mfa/write ") {
+        let ok = headers.contains("x-xsrf-token: after=token")
+            && headers.contains(&format!("gw_session={COOKIE_JWT}"));
+        return if ok {
+            http("200 OK", &[], "{}")
+        } else {
+            http("403 Forbidden", &[], r#"{"code":"CSRF_MISMATCH"}"#)
+        };
+    }
+    http("404 Not Found", &[], "{}")
+}
+
 fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
     if let Some(answered) = graphql::respond(line, body).or_else(|| strapi::respond(line, body)) {
         return answered;
@@ -181,6 +222,9 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
         } else {
             http("403 Forbidden", &[], r#"{"code":"CSRF_MISMATCH"}"#)
         };
+    }
+    if line.contains("/api/mfa/") {
+        return respond_mfa(line, headers, body);
     }
     if line.starts_with("POST /api/guarded/login ") {
         // an app whose sign-in refuses a request from no approved browser Origin (ISS-1576)
@@ -473,6 +517,50 @@ async fn a_declared_csrf_pair_lets_a_protected_write_pass_with_no_copying() {
         "{refused}"
     );
     assert!(!refused.contains(CSRF) && !none.exists(), "{refused}");
+}
+
+#[tokio::test]
+async fn a_secret_declaring_totp_and_csrf_signs_in_and_its_session_writes() {
+    let (api, _) = stub(Answers::CookiesOnly).await;
+    let root = Scratch::new("mfa");
+    let base = json!({ "loginRoute": "/api/mfa/login", "email": EMAIL, "password": PASSWORD });
+    let mut declared = base.clone();
+    declared["totpSeed"] = json!(SEED);
+    declared["totpField"] = json!("code");
+    declared["csrf"] =
+        json!({ "route": "/api/mfa/csrf", "cookie": "XSRF-TOKEN", "header": "X-XSRF-TOKEN" });
+    let dir = root.0.join("declared");
+    let (files, _) = login_into(
+        &answer(&api, &secret(declared.clone())),
+        &dir,
+        "dev",
+        "member",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        post_with(&files.header, &format!("{api}/api/mfa/write")).await,
+        200
+    );
+    let text = std::fs::read_to_string(&files.header).unwrap();
+    assert!(!text.contains(SEED), "{text}");
+
+    for (gone, said) in [("csrf", "419"), ("totpSeed", "401")] {
+        let mut without = declared.clone();
+        without.as_object_mut().unwrap().remove(gone);
+        if gone == "totpSeed" {
+            without.as_object_mut().unwrap().remove("totpField");
+        }
+        let none = root.0.join(gone);
+        let refused = login_into(&answer(&api, &secret(without)), &none, "dev", "member")
+            .await
+            .unwrap_err();
+        assert!(refused.contains(said) && !none.exists(), "{refused}");
+        assert!(
+            !refused.contains(SEED) && !refused.contains(PASSWORD),
+            "{refused}"
+        );
+    }
 }
 
 #[tokio::test]

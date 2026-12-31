@@ -73,7 +73,7 @@ pub(crate) fn login_body_refusal(body: &Value) -> Option<String> {
             .next()
             .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
             && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
-        if !is_word || matches!(*leaf, "$account" | "$password") {
+        if !is_word || matches!(*leaf, "$account" | "$password" | "$totp") {
             continue;
         }
         let said = shown(word).map_or("a `$`-word".to_string(), |w| format!("`${w}`"));
@@ -125,26 +125,37 @@ pub(crate) fn sign_in_origin_refusal(v: &Value) -> Option<String> {
 
 /// The body a sign-in POSTs: the secret's `loginBody` with each whole leaf `$account` or
 /// `$password` replaced, else the account under its field and the password.
-pub(crate) fn sign_in_body(secret: &Secret) -> Value {
-    fn fill(v: &Value, secret: &Secret) -> Value {
+pub(crate) fn sign_in_body(secret: &Secret, unix: u64) -> Value {
+    let code = secret.second.totp.as_ref().map(|t| t.at(unix));
+    fn fill(v: &Value, secret: &Secret, code: Option<&str>) -> Value {
         match v {
+            Value::String(s) if s == "$totp" => json!(code),
             Value::String(s) if s == "$account" => json!(secret.account),
             Value::String(s) if s == "$password" => json!(secret.password),
-            Value::Array(a) => Value::Array(a.iter().map(|i| fill(i, secret)).collect()),
+            Value::Array(a) => Value::Array(a.iter().map(|i| fill(i, secret, code)).collect()),
             Value::Object(o) => Value::Object(
                 o.iter()
-                    .map(|(k, i)| (k.clone(), fill(i, secret)))
+                    .map(|(k, i)| (k.clone(), fill(i, secret, code)))
                     .collect(),
             ),
             other => other.clone(),
         }
     }
     match &secret.body {
-        Some(template) => fill(template, secret),
+        Some(template) => fill(template, secret, code.as_deref()),
         None => {
             let mut body = Map::new();
             body.insert(secret.field.to_string(), json!(secret.account));
             body.insert("password".to_string(), json!(secret.password));
+            if let Some((field, code)) = secret
+                .second
+                .totp
+                .as_ref()
+                .and_then(|t| t.field.as_ref())
+                .zip(code)
+            {
+                body.insert(field.clone(), json!(code));
+            }
             Value::Object(body)
         }
     }

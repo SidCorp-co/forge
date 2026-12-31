@@ -258,7 +258,7 @@ pub(crate) fn session_handoff(
     }
     Ok(Handoff {
         env,
-        stdin: stdin.then(|| format!("{header}\n")),
+        stdin: stdin.then(|| session::header_file(signed_in)),
         needles: needles_of(secret),
     })
 }

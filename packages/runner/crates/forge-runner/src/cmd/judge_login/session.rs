@@ -31,6 +31,9 @@
 //!   string leaf that is exactly `$account` or `$password` replaced (a `$email` inside a string is
 //!   left alone); `tokenPath` is the JSON pointer the token is read at in place of `TOKEN_PATHS`.
 //!   A 2xx answer carrying a GraphQL `errors` array signs nobody in, and its text is never read.
+//! - `totpSeed` with `totpField` (or a `$totp` leaf of `loginBody`), and `csrf`
+//!   `{route, cookie, header}`, optional, for a sign-in that asks for a one-time code or a CSRF
+//!   token (`session/second.rs`, ISS-2402).
 //!
 //! The answer's token (`token`, `accessToken`, `access_token` or `jwt`, at the top or under `data`:
 //! `TOKEN_PATHS`) becomes an `Authorization: Bearer` line;
@@ -48,14 +51,17 @@ mod described;
 mod egress;
 mod files;
 mod origin;
+mod second;
 mod storage;
 use described::{
     bearer_of, login_body_refusal, sign_in_body, sign_in_origin_refusal, token_path_refusal,
     GRAPHQL_SET, SIGN_IN_KEYS,
 };
 pub(crate) use egress::{Reach, PUBLIC_ONLY};
-pub(crate) use files::{csrf_line, header_line, parts_of, values_of, write_session};
+pub(crate) use files::{csrf_line, header_file, header_line, parts_of, values_of, write_session};
 use origin::{origin_hint, sent_origin, SentOrigin};
+#[cfg(test)]
+pub(crate) use second::code_for;
 pub(crate) use storage::state_says;
 
 /// The fields an account may be named by: each is also the field the sign-in route reads. Core's
@@ -95,6 +101,7 @@ pub(crate) struct Secret {
     token_path: Option<String>,
     sign_in_origin: Option<String>,
     from_login_url: bool,
+    second: second::Second,
 }
 
 impl Secret {
@@ -330,6 +337,8 @@ pub(crate) fn parse_secret(
             return Err(format!("the secret{kind}'s {why}"));
         }
     }
+    let second = second::parse(&o, o.get(SIGN_IN_KEYS[0]))
+        .map_err(|why| format!("the secret{kind}'s {why}"))?;
     let storage = storage::entries_of(&o).map_err(|why| format!("the secret{kind}'s {why}"))?;
     let storage_origin =
         storage::origin_named(&o).map_err(|why| format!("the secret{kind}'s {why}"))?;
@@ -338,6 +347,7 @@ pub(crate) fn parse_secret(
         account: account.to_string(),
         password: password.to_string(),
         route,
+        second,
         from_login_url,
         storage,
         storage_origin,
@@ -541,6 +551,15 @@ pub(crate) fn parse_set_cookie(header: &str, host: &str, now: i64) -> Option<Coo
     Some(cookie)
 }
 
+fn cookies_of(headers: &reqwest::header::HeaderMap, host: &str, now: i64) -> Vec<Cookie> {
+    headers
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .filter_map(|v| parse_set_cookie(v, host, now))
+        .collect()
+}
+
 /// Sign in at `url` with `secret`, following no redirect. The refusal names the status and the
 /// code the route answered, never the body, the account or the password.
 pub(crate) async fn sign_in(
@@ -577,10 +596,19 @@ async fn sign_in_at(
         .map_err(|why| format!("the sign-in at {shown_at} was not sent: {why}"))?
         .build()
         .map_err(|e| format!("no HTTP client could be built ({e})"))?;
-    let body = sign_in_body(secret);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or_default();
+    let host = url.host_str().unwrap_or_default().to_string();
+    let sent = sent_origin(secret, deployment);
+    let preflight = second::preflight(secret.second.csrf.as_ref(), &http, url, &host, now)
+        .await
+        .map_err(|why| format!("the sign-in at {shown_at} was not sent: {why}"))?;
+    let body = sign_in_body(secret, u64::try_from(now).unwrap_or_default());
     // forge-dev is judged at the deployment a rollover answers 503 for, like core (ISS-1022).
     let mut request = http.post(url.clone()).json(&body);
-    let sent = sent_origin(secret, deployment);
+    request = preflight.apply(request);
     if let SentOrigin::Secret(o) | SentOrigin::Environment(o) = &sent {
         request = request.header("origin", o);
     }
@@ -599,18 +627,10 @@ async fn sign_in_at(
              password to no second origin; name the route it redirects to"
         ));
     }
-    let host = url.host_str().unwrap_or_default().to_string();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or_default();
-    let cookies: Vec<Cookie> = resp
-        .headers()
-        .get_all("set-cookie")
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .filter_map(|v| parse_set_cookie(v, &host, now))
-        .collect();
+    let (cookies, csrf) = preflight.settle(
+        secret.second.csrf.as_ref(),
+        cookies_of(resp.headers(), &host, now),
+    );
     let answer: Value = resp.json().await.unwrap_or(Value::Null);
     if !status.is_success() {
         let code = answer
@@ -652,7 +672,7 @@ async fn sign_in_at(
         cookies,
         local_storage,
         origin,
-        csrf: None,
+        csrf,
     })
 }
 

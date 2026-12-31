@@ -28,7 +28,12 @@
 
 import { serviceRouting } from '@forge/contracts/criterion-probes';
 import { TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
-import { keySaid, type SignInBody, shown } from '../integrations/deploy/index.js';
+import {
+  keySaid,
+  parseSecondFactor,
+  type SignInBody,
+  shown,
+} from '../integrations/deploy/index.js';
 import type { JudgedDeployment } from './testing-secret-values.js';
 
 /** The fields an account may be named by, each also the field its sign-in route reads. judge-login
@@ -62,7 +67,7 @@ export const STORAGE_KEYS = ['storageKey', 'storage', 'storageOrigin'] as const;
 const STORAGE_MOST = 32;
 
 /** The whole leaves of a `loginBody` replaced with the secret's account and password. */
-export const PLACEHOLDERS = ['$account', '$password'] as const;
+export const PLACEHOLDERS = ['$account', '$password', '$totp'] as const;
 
 /** The merge that describes a GraphQL sign-in, as the refusals naming the door show it. judge-login
  * names the same (`judge_login/session/described.rs`: `GRAPHQL_SET`), held equal by
@@ -350,12 +355,15 @@ export function parseActorSecret(
   if ('why' in target) return target;
   const keysWhy = signInKeysRefusal(obj);
   if (keysWhy) return { why: `the secret${kind}'s ${keysWhy}` };
+  const second = parseSecondFactor(obj);
+  if ('why' in second) return { why: `the secret${kind}'s ${second.why}` };
   return {
     secret: {
       field: account.one.key as ActorSecret['field'],
       account: account.one.value,
       password,
       route: target,
+      ...second.second,
       ...(obj.loginBody !== undefined && { template: obj.loginBody as Record<string, unknown> }),
       ...(obj.tokenPath !== undefined && { tokenPath: obj.tokenPath as string }),
       ...(obj.signInOrigin !== undefined && { signInOrigin: obj.signInOrigin as string }),

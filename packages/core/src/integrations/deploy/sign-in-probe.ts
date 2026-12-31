@@ -7,6 +7,7 @@
  */
 
 import { guardedFetch } from '../../lib/public-egress.js';
+import { type SecondFactor, totpAt } from './sign-in-second.js';
 
 export const SIGN_IN_TIMEOUT_MS = 10_000;
 /**
@@ -58,7 +59,7 @@ const TOKENS_SAID = '`token`, `accessToken`, `access_token` or `jwt`, at the top
 /** What is sent: the account under the field its route reads, and the password; or, where the
  * secret describes its sign-in (ISS-1141), its `template` with each leaf that is exactly `$account`
  * or `$password` replaced, and the token read at its `tokenPath`. */
-export interface SignInBody {
+export interface SignInBody extends SecondFactor {
   field: string;
   account: string;
   password: string;
@@ -75,9 +76,18 @@ export interface SignInBody {
 }
 
 /** The body a sign-in POSTs: whole leaves alone are replaced, so `$email` inside a string stays. */
-export function signInBody(secret: SignInBody): Record<string, unknown> {
-  if (!secret.template) return { [secret.field]: secret.account, password: secret.password };
+export function signInBody(secret: SignInBody, now = Date.now()): Record<string, unknown> {
+  const code = secret.totp ? totpAt(secret.totp.seed, now / 1000) : undefined;
+  if (!secret.template) {
+    const field = secret.totp?.field;
+    return {
+      [secret.field]: secret.account,
+      password: secret.password,
+      ...(field !== undefined && { [field]: code }),
+    };
+  }
   const fill = (v: unknown): unknown => {
+    if (v === '$totp') return code;
     if (v === '$account') return secret.account;
     if (v === '$password') return secret.password;
     if (Array.isArray(v)) return v.map(fill);
@@ -165,6 +175,24 @@ function deletes(cookie: string): boolean {
   return age !== null && Number(age[1]) <= 0;
 }
 
+/** The `Cookie` and CSRF header the login POST carries, from the cookies the CSRF route set. */
+function csrfHeaders(
+  csrf: NonNullable<SecondFactor['csrf']>,
+  setCookies: string[],
+): Record<string, string> | null {
+  const jar = setCookies.filter((c) => !deletes(c)).map((c) => (c.split(';')[0] ?? '').trim());
+  const held = jar.find((c) => c.startsWith(`${csrf.cookie}=`));
+  if (!held) return null;
+  const value = held.slice(csrf.cookie.length + 1);
+  let echoed = value;
+  try {
+    echoed = decodeURIComponent(value);
+  } catch {
+    // a cookie that is no percent-encoding is echoed as it stands
+  }
+  return { cookie: jar.join('; '), [csrf.header]: echoed };
+}
+
 /** Sign in at `url` with `secret`, following no redirect; the answer names a status and a code only. */
 export async function trySignIn(secret: SignInBody, url: URL): Promise<SignInAnswer> {
   return (await signInAt(secret, url)).answer;
@@ -184,7 +212,25 @@ export interface SignedIn {
 export async function signInAt(secret: SignInBody, url: URL): Promise<SignedIn> {
   const at = `${url.origin}${url.pathname}`;
   let res: Response;
+  let before: string[] = [];
+  let csrf: Record<string, string> = {};
   try {
+    if (secret.csrf) {
+      const first = await guardedFetch(new URL(secret.csrf.route, url), {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
+      });
+      before = first.headers.getSetCookie();
+      const echoed = csrfHeaders(secret.csrf, before);
+      if (!echoed) {
+        const says = `the CSRF route answered ${first.status} and set no cookie ${keySaid(secret.csrf.cookie)}`;
+        return {
+          answer: { answer: 'refused', at, status: first.status, code: null, says },
+          session: null,
+        };
+      }
+      csrf = echoed;
+    }
     res = await guardedFetch(url, {
       method: 'POST',
       redirect: 'manual',
@@ -192,6 +238,7 @@ export async function signInAt(secret: SignInBody, url: URL): Promise<SignedIn> 
         'content-type': 'application/json',
         accept: 'application/json',
         ...(secret.signInOrigin !== undefined && { origin: secret.signInOrigin }),
+        ...csrf,
       },
       body: JSON.stringify(signInBody(secret)),
       signal: AbortSignal.timeout(SIGN_IN_TIMEOUT_MS),
@@ -210,7 +257,8 @@ export async function signInAt(secret: SignInBody, url: URL): Promise<SignedIn> 
   const body: unknown = await res.json().catch(() => null);
   const setCookies = res.headers.getSetCookie();
   const answer = answerOf(secret, at, res.status, body, setCookies);
-  return { answer, session: answer.answer === 'signs-in' ? { setCookies, body } : null };
+  const session = { setCookies: [...before, ...setCookies], body };
+  return { answer, session: answer.answer === 'signs-in' ? session : null };
 }
 
 /** What a sign-in's status, body and cookies say of the value, as judge-login reads them. */
