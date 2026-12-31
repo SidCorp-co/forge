@@ -35,6 +35,21 @@ vi.mock('../integrations/mcp-relay.js', async (orig) => ({
   relayUpstreamOf: (...args: unknown[]) => upstreamOf(...args),
 }));
 
+const RUN = '11ea4de0-c653-4539-a86b-45b468003c03';
+const runPort = vi.fn(async (caller: { deviceId: string | null }, asked: string) =>
+  asked === RUN && caller.deviceId === 'device-sid-xeon-1'
+    ? { ok: true, run: { sessionId: 's-1', runId: RUN, boxRunId: null } }
+    : { ok: false, why: 'no run declared on this box answers to it' },
+);
+vi.mock('../permissions/ports.js', async (orig) => {
+  const real = await orig<typeof import('../permissions/ports.js')>();
+  return {
+    ...real,
+    permissionsPort: (name: string) =>
+      name === 'runNamedByCall' ? runPort : real.permissionsPort(name as never),
+  };
+});
+
 const relay = await import('../integrations/mcp-relay.js');
 const { mcpRelayRoutes } = await import('./mcp-relay-routes.js');
 const { errorHandler } = await import('../middleware/error.js');
@@ -81,8 +96,6 @@ const call = async (bindingId: string, ticket: string, body: string, run?: strin
     body,
   });
 
-const RUN = '11ea4de0-c653-4539-a86b-45b468003c03';
-
 describe('the project relay a master calls on its pane ticket (REQ-163)', () => {
   it('relays an 830 KB bundle whole, names the acting master, and answers without the credential', async () => {
     const bundle = 'a'.repeat(830 * 1024);
@@ -110,10 +123,16 @@ describe('the project relay a master calls on its pane ticket (REQ-163)', () => 
     expect([...res.headers.values()].join(' ')).not.toContain(ticket);
   });
 
-  it('names no run the pane did not send as a run id', async () => {
+  it('refuses a call naming no declared open run of its box by name, and sends nothing (ISS-2410)', async () => {
     const ticket = await ticketFor('b-own', 'p-own');
-    await call('b-own', ticket, '{}', 'not a run; x-other: y');
-    expect(sent[0]?.headers.get('x-forge-acting-run')).toBeNull();
+    for (const named of ['not a run; x-other: y', '53077902-cb16-408f-904c-e0e4b762a1c9']) {
+      const res = await call('b-own', ticket, '{}', named);
+      expect(res.status).toBe(422);
+      const answer = (await res.json()) as { code: string; detail: string };
+      expect(answer.code).toBe('RUN_HEADER_UNKNOWN');
+      expect(answer.detail).toContain(named);
+    }
+    expect(sent).toHaveLength(0);
   });
 
   it("refuses a ticket for another project's binding by name, saying who grants it, and sends nothing", async () => {

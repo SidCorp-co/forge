@@ -24,7 +24,7 @@ export async function runNamedByCall(
   if (read.ok) return { asked, ...read.run };
   throw refuse(
     'RUN_HEADER_UNKNOWN',
-    `${RUN_CONTEXT_RUN_HEADER} names the run a call is made in, and \`${asked.slice(0, 200)}\` is none: ${read.why}. Send the id of an open run this box declared (its session id, core's run id or the box's run id), or leave the header out to act as the box itself.`,
+    `${RUN_CONTEXT_RUN_HEADER} names the run a call is made in, and \`${asked.slice(0, 200)}\` is none: ${read.why}. Send the id of an open run this box declared (its session id, core's run id or the box's run id), or leave the header out to act as the box itself: \`forge-runner api\` adds it from $FORGE_RUN, else from the open run declared over the checkout it is called from, and sends none under \`-H 'x-forge-run:'\`.`,
     `/headers/${RUN_CONTEXT_RUN_HEADER}`,
   );
 }

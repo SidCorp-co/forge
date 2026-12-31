@@ -18,7 +18,7 @@ import {
 } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import { noQuery, rawBody } from '../middleware/zod-validator.js';
-import { requiresOwnCredential } from '../permissions/index.js';
+import { requiresOwnCredential, runNamedByCall } from '../permissions/index.js';
 
 const refuse = refuser<IntegrationRefusalCode>('INTEGRATION_REFUSED');
 
@@ -52,6 +52,11 @@ mcpRelayRoutes.on(
         '/headers/authorization',
       );
     }
+    const run = c.req.header('x-forge-run')?.trim();
+    if (run) {
+      const box = { deviceId: grant.deviceId ?? null, boundProjectId: grant.projectId };
+      await runNamedByCall({ ...box, projectIds: [grant.projectId] }, run);
+    }
     const pair = await relayedBinding(grant);
     if (!pair) {
       throw refuse(
@@ -83,7 +88,7 @@ mcpRelayRoutes.on(
       ),
       ...(body ? { body } : {}),
       signal: c.req.raw.signal,
-      acting: actingHeaders(grant, c.req.header('x-forge-run')),
+      acting: actingHeaders(grant, run),
     });
   },
 );
