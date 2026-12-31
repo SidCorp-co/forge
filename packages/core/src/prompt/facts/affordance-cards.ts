@@ -275,7 +275,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
         when: 'a person owes an answer, a decision or a resource you cannot make',
         do: 'park it through `issues/<id>/transition`, sending `{"toStatus":"needs_info"}` with `reason`, `waitingKind`, `needs` and `"serious":true` on the one call, `needs` written as the ask itself',
         watch:
-          'a park asking a person what is not theirs alone (irreversible, money, credentials, a new expectation no requirement holds) is refused `QUESTION_AGENT_DECIDES`: decide it. With a requirement or feedback on the issue, `needs` with no `about` is refused `QUESTION_ABOUT_REQUIRED`: name the item it is asked on, in the shapes `POST /api/questions` takes',
+          'a park without `serious` is refused `QUESTION_AGENT_DECIDES`: a person is asked only what they alone own; decide the rest. With a requirement or feedback on the issue, `needs` with no `about` is refused `QUESTION_ABOUT_REQUIRED`: name that item',
         for: ['run'],
       },
       {
