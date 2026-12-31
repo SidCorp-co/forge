@@ -1,5 +1,4 @@
-// ISS-2321 c7, c8, c14: a sign-in takes the strictest tier of the environments signing in through it,
-// and of a `secret:<name>` line its tier policy declares, never below those environments.
+// ISS-2321 c7, c8, c14: a sign-in takes the strictest tier of its environments and its `secret:<name>` line.
 
 import { parseSecretRef } from '@forge/contracts/project-config';
 import {

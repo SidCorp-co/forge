@@ -43,8 +43,6 @@ export async function heldFactsOf(
     ? await headHeldBy(projectId, 'records')
     : null;
   const residueHeldBy = held ? await residueHeldByOf(projectId, parts) : null;
-  // a release cut before every draft issue landed cannot hold them: the draft names the no-release
-  // record, never a record on it (FB-1411)
   const draftIds = parts.filter((p) => p.state === 'draft').flatMap((p) => p.issueIds);
   const headHeldLate = held ? await landedAfter(draftIds, held.cutAt) : false;
   if (!withHeld) {

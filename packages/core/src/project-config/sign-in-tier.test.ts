@@ -1,6 +1,5 @@
 // @direct-test-of packages/core/src/project-config/sign-in-tier.ts
-// The tier line a project wrote for one secret (`declared["secret:<name>"]`), as earlier refusals taught,
-// stays one input to the strictest-tier rule, and an environment is read as an environment (b119 fold).
+// A tier policy's `secret:<name>` line stays one input to the strictest-tier rule (ISS-2321, b119 fold).
 import { effectiveTierAllows, type TierFacts } from '@forge/contracts/tiers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 

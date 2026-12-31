@@ -22,7 +22,6 @@ import {
 import { capabilityPorts } from './ports.js';
 
 export interface HeldAccount {
-  /** The testing profile that names it. */
   profile: string;
   actor: string;
   role: string;
@@ -71,7 +70,6 @@ export interface Holdings {
   strayTestSecrets: string[];
   /** Every other stored secret, by `scope/name`: held, never readable here. */
   secrets: string[];
-  /** How each of `secrets` is read: its acting readers, the testing profiles naming it (ISS-2219). */
   secretRoutes: Record<string, SecretRoute>;
   variables: HeldVariable[];
   environments: HeldEnvironment[];

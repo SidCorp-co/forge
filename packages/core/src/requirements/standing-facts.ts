@@ -151,7 +151,6 @@ export async function acceptanceDecisionsOf(
   return (await statusFactsOf(ids)).decisions;
 }
 
-/** The decision holding each of `ids` now, as its own standing reads it (`standing.ts`, FB-1756). */
 export async function requirementHoldsOf(
   ids: readonly string[],
   now: Date,

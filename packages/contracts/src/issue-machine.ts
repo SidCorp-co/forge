@@ -71,7 +71,6 @@ export const ISSUE_TRANSITION_REFUSAL_CODES = [
 	"CLOSE_ONLY_BY_RELEASE",
 	/** A close leaving a criterion it did not meet with no destination named for it. */
 	"CLOSE_CRITERION_UNPLACED",
-	/** A close naming a criterion accepted-missed with no reason (REQ-151 BC-3). */
 	"CLOSE_ACCEPTED_MISSED_REASON_REQUIRED",
 	/** A release's close of an issue with an unjudged criterion no landing claims: it was never built (ISS-2383). */
 	"CLOSE_CRITERION_UNBUILT",
