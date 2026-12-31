@@ -186,7 +186,6 @@ describe("ISS-1058 the cleanup row says a run going now, and a run that ended wi
     expect(within(peek).queryByTestId("cleanup-unreported")).toBeNull();
   });
 
-  // ISS-2396 c5: a run failed for silence, then a report filed naming it, read only "reported" with no time or commit
   it("a run whose report was filed after it ended reads Finished later, when and at which commit on hover", async () => {
     const late = { reportId: "r-9", at: ago(60), branch: "dev", commit: "c".repeat(40) };
     serve(read([API, FE]), {

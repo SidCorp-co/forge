@@ -227,8 +227,6 @@ describe('a judge declared over a closed issue', () => {
     expect(await statusOf(world.closedId), 'judging moved a closed issue').toBe('closed');
   });
 
-  // FB-1884: run 64c55d63's fails that reopened closed issues were stored under no run, so the run's
-  // writes listed only its passes; a judge naming no `run` is the one run declared over the issue on its box
   it('records a verdict sent with no run under the run declared over the closed issue, and its writes list it', async () => {
     const runId = randomUUID();
     const opened = await declare(runId, ['ISS-1'], 'qa');

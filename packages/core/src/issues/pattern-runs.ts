@@ -307,8 +307,6 @@ async function leaseSessionOn(
      LIMIT 1
   `)) as unknown as Array<{ session_id: string }>;
   if (rows[0]) return rows[0].session_id;
-  // a judge declared over a closed issue holds no lease on it, so its verdict that reopens it would
-  // be stored under no run and read by no run's writes (FB-1884); one such run on the box is the run
   const declared = (await executor.execute(sql`
     SELECT d.session_id
       FROM ${runSessionsDeclaredOverSql({

@@ -271,7 +271,6 @@ const RECORD_MISSING = sql`EXISTS (
 
 const ENDED_WITHOUT_REPORT = sql`'ended without a report: the cleanup session completed, and no cleanup report names fire ' || ${scheduleRuns.id}::text || '. The run posts one, red or green, with ' || chr(96) || 'fire' || chr(96) || ' set (POST /api/projects/:id/cleanup-reports) before its turn ends'`;
 
-/** Where a silent session's box went offline since it was last heard, so the end names the box and not only the silence (ISS-2396 c5). */
 const BOX_WENT_DOWN = sql`(SELECT '; its box ' || d.name || ' went offline at ' || to_char(off.at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI"Z"')
        || coalesce(' and came back at ' || to_char(back.at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI"Z"') || ', so it restarted or lost contact with Forge', ' and is still out of contact')
      FROM devices d

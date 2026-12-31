@@ -38,7 +38,6 @@ async function lastRunOf(
       error: scheduleRuns.error,
       // the column named whole: a bare "id" here would read the report's own id
       reported: sql<boolean>`EXISTS (SELECT 1 FROM cleanup_reports c WHERE c.schedule_run_id = schedule_runs.id)`,
-      // a current report filed after the fire ended: work finished after the run, never its own (ISS-2396 c5)
       lateReport: sql<CleanupLateReport | null>`(SELECT jsonb_build_object('reportId', c.id, 'at', to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), 'branch', c.branch, 'commit', c.head_sha)
           FROM cleanup_reports c
          WHERE c.schedule_run_id = schedule_runs.id AND c.superseded_by IS NULL
@@ -87,14 +86,12 @@ export async function readCleanupWindow(
   return row ? windowOf(row, await lastRunOf(row.id, executor)) : null;
 }
 
-/** A cleanup run that ended before a fire and left no report, which the next brief names to close it out (ISS-2396 c5). */
 export interface UnreportedCleanupRun {
   id: string;
   finishedAt: string;
   error: string | null;
 }
 
-/** The newest fire of the project's cleanup window before `fireId` that ended with no report naming it. */
 export async function unreportedRunBefore(
   projectId: string,
   fireId: string,

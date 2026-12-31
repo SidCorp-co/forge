@@ -286,14 +286,12 @@ export type CleanupReportsQuery = z.infer<typeof cleanupReportsQuerySchema>;
  * the fire records it (a run that ended without its report says so there).
  */
 export interface CleanupWindowRun {
-	/** The fire's id: a report filed for it later names this as its `fire` (ISS-2396 c5). */
 	id: string;
 	status: ScheduleRunStatus;
 	startedAt: string;
 	finishedAt: string | null;
 	reported: boolean;
 	error: string | null;
-	/** The newest report naming this fire filed after it ended: work finished after the run, never the run's own. */
 	lateReport: CleanupLateReport | null;
 }
 

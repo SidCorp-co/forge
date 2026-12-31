@@ -363,7 +363,6 @@ export function cleanupBrief(args: {
   ].join('\n');
 }
 
-/** An earlier cleanup run that ended with no report, named so whoever lands its work closes it out (ISS-2396 c5). */
 export function unreportedWords(projectId: string, run: UnreportedCleanupRun): string {
   const why = run.error ? ` (${run.error.slice(0, 300)})` : '';
   return `The cleanup run ${run.id} ended at ${run.finishedAt} without its report${why}. Its worktree may hold work it never landed: land what it left, then report it once with POST /api/projects/${projectId}/cleanup-reports { fire: "${run.id}", ... }, which the window shows as finished after that run ended.`;
