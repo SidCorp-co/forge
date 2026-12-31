@@ -66419,7 +66419,7 @@
                     ]
                   },
                   "reason": {
-                    "maxLength": 500,
+                    "maxLength": 1000,
                     "minLength": 3,
                     "type": "string"
                   }
@@ -66501,7 +66501,7 @@
                     "type": "string"
                   },
                   "reason": {
-                    "maxLength": 500,
+                    "maxLength": 1000,
                     "minLength": 3,
                     "type": "string"
                   }

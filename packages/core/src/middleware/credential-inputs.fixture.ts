@@ -134,6 +134,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:overtaken field:json:withdraw`,
   'the project secret an exec order’s stdout is stored to: a project id, scope and name, never a value (ISS-2402)': words`
     field:json:stdoutSecret`,
+  'the chat binding a proposed read is for, and the message id a run’s thread read cites: ids of records, never a credential (ISS-2095, ISS-2402)': words`
+    field:json:bindingId query:message`,
   'the waiting server order a case seats the approver of: a command id, never a credential (ISS-2347)': words`
     field:json:order`,
   'the room message or case a person asked for a credential in, named on a variable proposal; an id, never a credential (ISS-2321)': words`
@@ -514,6 +516,7 @@ export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
     web-host/host.ts HonoRequest.url in webHost
     middleware/route-refs.ts Request.url in resolveRouteRefs
     middleware/pat-rest-surface.ts HonoRequest.url in beginPatRequest
+    support/run-thread-read.ts HonoRequest.url in runThreadRead
     devices/install-routes.ts HonoRequest.url in module code
     guides/routes.ts HonoRequest.url in module code
     lib/reached-origin.ts HonoRequest.url in reachedOrigin

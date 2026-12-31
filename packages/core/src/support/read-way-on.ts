@@ -30,5 +30,5 @@ export async function readWayOn(projectId: string, name: string, bindingId?: str
     .replace(/^[^a-z]+/, '')
     .slice(0, 40);
   const offered = supportReadSchema.shape.name.safeParse(legal).success ? legal : 'read-name';
-  return ` To declare it, ${await granters(projectId)}; or the project's master proposes it with POST ${door} {"bindingId":"${id}","read":{"name":"${offered}","summary":"<what it reads>","argv":["<absolute path of the program on the box>"]},"reason":"<why it is needed>"}, and it runs once a project admin approves it at POST ${door}/<the proposal's id>/decision {"decision":"approve","reason":"<why>"}.`;
+  return ` To declare it, ${await granters(projectId)}; or propose it for that approval with POST ${door} {"bindingId":"${id}","read":{"name":"${offered}","summary":"<what it reads>","argv":["<absolute path of the program on the box>"]},"reason":"<why it is needed>"}, and it runs once a project admin approves it at POST ${door}/<the proposal's id>/decision {"decision":"approve","reason":"<why>"}.`;
 }

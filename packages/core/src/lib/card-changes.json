@@ -84,11 +84,6 @@
     "on": "2026-12-30",
     "by": "ISS-2288"
   },
-  "GET /api/projects/:id/support/read-proposals": {
-    "hash": "e975e8bcd8a22e1d",
-    "on": "2026-12-31",
-    "by": "ISS-2095"
-  },
   "PATCH /api/comments/:id": {
     "hash": "3f6fe2261f398c64",
     "on": "2026-11-17",
@@ -845,12 +840,12 @@
     "by": "ISS-2042"
   },
   "POST /api/projects/:id/support/read-proposals": {
-    "hash": "624b429f544fec09",
+    "hash": "0e07c4dde13f4a97",
     "on": "2026-12-31",
     "by": "ISS-2095"
   },
   "POST /api/projects/:id/support/read-proposals/:proposal/decision": {
-    "hash": "db93d65a2091b838",
+    "hash": "deb8953049031b2d",
     "on": "2026-12-31",
     "by": "ISS-2095"
   },
@@ -1525,7 +1520,7 @@
     "by": "ISS-1251"
   },
   "design.suggestion_accept": {
-    "hash": "37f9e32455624de1",
+    "hash": "1bf1483b48e024ae",
     "on": "2026-12-31",
     "by": "ISS-2095"
   },
@@ -1540,7 +1535,7 @@
     "by": "ISS-1251"
   },
   "design.suggestion_reject": {
-    "hash": "ca540a0ceadcb28d",
+    "hash": "07f9d6a74223dda7",
     "on": "2026-12-31",
     "by": "ISS-2095"
   },

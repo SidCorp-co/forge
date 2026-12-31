@@ -8,6 +8,7 @@
 // connection holds the product API's base URL, the hosts it grants and the scoped credential, and
 // its binding declares the tools. The refusals below are the kernel.
 
+import { REASON_NOTE_MAX } from "./reason-text.js";
 import { z } from "zod";
 import { ISSUE_STATUSES } from "./issue-machine.js";
 import { refusePrivateHostPort, refusePrivateUrl } from "./public-url.js";
@@ -294,13 +295,13 @@ export type SupportRead = z.infer<typeof supportReadSchema>;
 export const supportReadProposalSchema = z.strictObject({
 	bindingId: z.uuid().optional(),
 	read: supportReadSchema,
-	reason: z.string().trim().min(3).max(500),
+	reason: z.string().trim().min(3).max(REASON_NOTE_MAX),
 });
 export type SupportReadProposalRequest = z.infer<typeof supportReadProposalSchema>;
 
 export const supportReadDecisionSchema = z.strictObject({
 	decision: z.enum(["approve", "reject"]),
-	reason: z.string().trim().min(3).max(500),
+	reason: z.string().trim().min(3).max(REASON_NOTE_MAX),
 });
 export type SupportReadDecisionRequest = z.infer<typeof supportReadDecisionSchema>;
 
