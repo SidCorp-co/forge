@@ -369,10 +369,8 @@ const NEEDS_YOU_STATEMENTS = 141;
 // 27k, 24k, 30k, 7k and 15k). ISS-1159 prices +4,000 on each read that lists feedback: its shipped
 // carriers' failing criteria touched 3,931 buffers on this seed, every criterion holding `fail` under
 // its latest pass (rare on forge); priced until a stored latest verdict per criterion answers it.
-// ISS-2379 c6: Needs you 137 to 138, the second persistedCarriage round that weighs an earlier build's
-// carriage (release-batch/served-carriage.ts:servedCarriagesOf); priced until both directions are
-// read in one round (debt f5fbff66).
 const READS = (p: string): Ceiling[] => [
+  // ISS-2379 c6, 137 to 138: served-carriage.ts:servedCarriagesOf weighs an earlier build's carriage in a second round; priced until one round reads both directions (debt f5fbff66)
   { path: `/api/projects/${p}/needs-you`, statements: 138, buffers: 47000 },
   { path: `/api/projects/${p}/standings`, statements: 72, buffers: 21000 },
   {
@@ -380,8 +378,7 @@ const READS = (p: string): Ceiling[] => [
     statements: NEEDS_YOU_STATEMENTS,
     buffers: 47000,
   },
-  // ISS-1070 r10's seed moved it: 20,283 buffers on the code before r10, 20,075 after; 20,601 under
-  // plan noise beside other guards with the route unchanged (ISS-1200's run), so the seed's spread
+  // ISS-1070 r10's seed moved it: 20,283 buffers on the code before r10, 20,075 after; 20,601 under plan noise beside other guards with the route unchanged (ISS-1200's run), so the seed's spread
   { path: `/api/projects/${p}/releases/shipped?limit=3`, statements: 84, buffers: 21000 },
   // ISS-1070 r9's mixed-shape seed: the open standing read touches 5,262-5,452 buffers, 5,287 on the
   // code before r9, so the seed and not the read moved it; priced until a stored fact replaces its scans
