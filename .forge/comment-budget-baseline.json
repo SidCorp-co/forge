@@ -4332,7 +4332,7 @@
     "packages/runner/crates/forge-runner/src/cmd/hook/relay.rs": 21,
     "packages/runner/crates/forge-runner/src/cmd/hook/stop.rs": 35,
     "packages/runner/crates/forge-runner/src/cmd/judge_login.rs": 50,
-    "packages/runner/crates/forge-runner/src/cmd/judge_login/session.rs": 79,
+    "packages/runner/crates/forge-runner/src/cmd/judge_login/session.rs": 73,
     "packages/runner/crates/forge-runner/src/cmd/judge_login/session/described.rs": 22,
     "packages/runner/crates/forge-runner/src/cmd/judge_login/session/storage.rs": 39,
     "packages/runner/crates/forge-runner/src/cmd/judge_login/tests.rs": 33,
