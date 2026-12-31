@@ -9,7 +9,7 @@ export const GUIDES: readonly GuideMeta[] = [
     slug: 'project-settings-and-test-credentials',
     index: {
       gives: 'repo paths, branches, previews, test logins',
-      when: 'you need a setting or a login',
+      when: 'you need a setting or login',
     },
   },
   {
@@ -38,7 +38,7 @@ export const GUIDES: readonly GuideMeta[] = [
   {
     slug: 'what-is-an-issue',
     index: {
-      gives: 'what is an issue, where a finding goes',
+      gives: 'what an issue is, where findings go',
       when: 'you would file, close or park an issue',
     },
   },
@@ -66,7 +66,7 @@ export const GUIDES: readonly GuideMeta[] = [
   {
     slug: 'agent-setup',
     index: {
-      gives: 'role starts, the Product to Delivery loop',
+      gives: 'role starts, the Product-Delivery loop',
       when: 'you are new to this repo or role',
     },
   },
@@ -121,7 +121,7 @@ export const GUIDES: readonly GuideMeta[] = [
   {
     slug: 'mockups',
     index: {
-      gives: 'mockups MK-n, comments, approval',
+      gives: 'MK-n, comments, approval',
       when: 'a screen is better shown than told',
     },
     doors: ['design.mockup_get', 'design.mockup_content'],

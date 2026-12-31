@@ -26,7 +26,7 @@ import {
 
 const FENCE = '```';
 const JUDGED = '3641ba21fec5096e2d1a91a40f2d9e50e9239068';
-const PLAIN = 'The run judged criterion 3 and it passed. Nothing structured in this one.';
+const PLAIN = 'The run looked at criterion 3 and left notes. Nothing structured in this one.';
 
 const fenced = (kind: string, judged: string | null = JUDGED): string =>
   [

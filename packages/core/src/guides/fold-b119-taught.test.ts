@@ -16,7 +16,7 @@ describe('the judging guide names the fields read and judge-exec (ISS-2095 c61)'
 
   it('asks first what a secret holds, with fields=true, which answers no value', () => {
     expect(qa).toContain('secrets?actor=<actor>&fields=true');
-    expect(qa).toContain("answers its field names and each one's length, and no value");
+    expect(qa).toContain('answers the name and length of each of its fields, and no value');
   });
 
   it('names judge-login and judge-exec ahead of reading the value', () => {

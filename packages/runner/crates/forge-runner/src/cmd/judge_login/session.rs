@@ -215,7 +215,7 @@ fn one_of<'a>(
 
 fn account_of<'a>(
     o: &'a Map<String, Value>,
-    place: Option<(&str, &str)>,
+    place: Option<(&str, &str, &str)>,
 ) -> Result<Option<(&'static str, &'a str)>, String> {
     if let Some(declared) = o.get(ACCOUNT_FIELD_KEY) {
         let Some(field) = declared
@@ -235,10 +235,10 @@ fn account_of<'a>(
         };
     }
     one_of(o, &ACCOUNT_FIELDS).map_err(|both| {
-        let (scope, name) = place.unwrap_or(("<scope>", "<name>"));
+        let (project, scope, name) = place.unwrap_or(("<id>", "<scope>", "<name>"));
         format!(
-            "{both}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/<id>/variables/secrets/{scope}/{name} {{\"set\":{{\"{ACCOUNT_FIELD_KEY}\":\"<the field the sign-in route reads>\"}}}}. {}",
-            login_route_who(place.map(|(scope, _)| scope))
+            "{both}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/{project}/variables/secrets/{scope}/{name} {{\"set\":{{\"{ACCOUNT_FIELD_KEY}\":\"<the field the sign-in route reads>\"}}}}. {}",
+            login_route_who(place.map(|(_, scope, _)| scope))
         )
     })
 }
@@ -907,12 +907,15 @@ mod tests {
     fn an_account_field_settles_two_accounts_and_none_is_picked_without_it() {
         let two = json!({ "loginRoute": "/api/auth/local", "email": "e@x.test",
                           "login": "judge-name", "password": "pw-1680" });
-        let refused = parse_secret(&two.to_string(), Some(("test", "growth-admin"))).unwrap_err();
+        let refused = parse_secret(&two.to_string(), Some(("p-1680", "test", "growth-admin"))).unwrap_err();
         assert!(
             refused.contains("names `email` and `login` at once"),
             "{refused}"
         );
-        assert!(refused.contains("secrets/test/growth-admin"), "{refused}");
+        assert!(
+            refused.contains("projects/p-1680/variables/secrets/test/growth-admin"),
+            "{refused}"
+        );
         assert!(
             !refused.contains("judge-name") && !refused.contains("pw-1680"),
             "{refused}"
