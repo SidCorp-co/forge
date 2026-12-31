@@ -9,6 +9,23 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1194] - 2026-12-31
+
+Agents reach relays, Coolify mounts and askers' threads; long pages stay in the window
+
+### Added
+
+- **A project agent edits its Coolify app's file mounts and copies an env value between its apps.** Mount edits answer size and digest; copied values never reach the agent, its answer or the record.
+- **A master calls its project's relayed MCP tools with `forge-runner relay`.** It uses the pane's own relay ticket, reads a large argument such as an app bundle from a file, and names the acting master to the provider.
+
+### Fixed
+
+- **A missing repository binding names what the organization already holds.** The refusal, prompts, capability check and master guides show the covering connection and the admin agent to ask before any person. (ISS-2394)
+- **A case keeps the room message it came from.** Reading a case answers the asker's room, thread and message, and the master's pass names the thread of a resolved case whose asker was not told.
+- **A workflow run log watch can name one of two bindings to the same store.** `scope.binding` takes the binding id, and a store name fitting more than one binding is refused listing each with its environment.
+- **The pass no longer asks a master for a release record given to someone else.** A decision naming who writes it (`record-by`) holds the landed issue on them, listed as theirs, and the line teaches that decision.
+- **Long pages no longer scroll the app off the window.** The sidebar and content stay filled to the bottom, and Prometheus connections show what their health check read instead of "Not verified" (ISS-2393).
+
 ## [0.4.0-dev.1193] - 2026-12-31
 
 Faster pages, truthful releases and room replies, and iPhone and Android boxes for judging
