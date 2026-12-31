@@ -9,7 +9,7 @@ export function repositoryHeld(
   projectId: string,
   master: boolean,
 ): CapabilityHeld[] {
-  const room = 'support.case_say to the project master, which binds it';
+  const room = 'support.case_say, raising the binding';
   const repository = source.repository ?? 'no declared repository';
   const bound = source.bound.map((b) => ({
     kind: 'repository' as const,

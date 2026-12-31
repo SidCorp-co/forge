@@ -40,6 +40,10 @@ vi.mock('./ops-scope.js', () => ({
   peerProjectsOf: async () => [],
   peerReadRoomRefusal: () => null,
 }));
+vi.mock('../integrations/source-host/index.js', () => ({
+  readSourceAccess: async () => ({ repository: null, bound: [], covering: [], admins: [] }),
+  sourceDoorSaid: () => 'the door',
+}));
 vi.mock('./case-threads.js', () => ({ linkedThreadsOf: async () => [] }));
 vi.mock('./reference-acts.js', () => ({
   asRoomAgent: async (_r: unknown, _p: unknown, run: () => unknown) => run(),
@@ -145,6 +149,19 @@ describe('case_say and another project’s thread of a shared room (ISS-1981)', 
 describe('support.project in an operations room (ISS-1981)', () => {
   it('returns the project’s own recorded thread', async () => {
     const out = await readProjectFacts(shared);
-    expect(out).toEqual({ ok: true, value: { project: 'sidcorp-mail', thread: 'own-thread' } });
+    expect(out).toEqual({
+      ok: true,
+      value: {
+        project: 'sidcorp-mail',
+        thread: 'own-thread',
+        source: {
+          repository: null,
+          binding: [],
+          connectionsCovering: [],
+          projectAdmins: [],
+          toBind: 'the door',
+        },
+      },
+    });
   });
 });
