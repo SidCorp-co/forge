@@ -6,6 +6,12 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  createLocalSink,
+  createToolset,
+  type TreeToolDoor,
+} from '../../../argument-tree/src/index.js';
+import { UNKNOWN_ROOM, UNKNOWN_ROOM_CALLS } from '../../../argument-tree/tests/contract.js';
 import { db } from '../../src/db/client.js';
 import { conversationMessages } from '../../src/db/schema-conversations.js';
 import {
@@ -81,5 +87,52 @@ describe('ISS-2137', () => {
     expect([miss.status, code(miss)]).toEqual([404, 'TREE_MESSAGE_UNKNOWN']);
     const bare = await call(w.ownerTok, 'GET', room(w.groupA, '/message'));
     expect([bare.status, code(bare)]).toEqual([400, 'BAD_REQUEST']);
+  });
+});
+
+describe('ISS-2400 c4', () => {
+  it('a room that does not exist is refused alike by Forge and the local store, at every door', async () => {
+    const tools = createToolset(createLocalSink({ path: ':memory:' }));
+    const at = (tail: string) => room(UNKNOWN_ROOM, tail);
+    const { askId, node } = {
+      askId: UNKNOWN_ROOM_CALLS.sent.askId,
+      node: UNKNOWN_ROOM_CALLS.archive.node,
+    };
+    const rest: Record<Exclude<TreeToolDoor, 'analyse'>, ['GET' | 'POST', string]> = {
+      place: ['POST', at('/place')],
+      ask: ['POST', at('/asks')],
+      sent: ['POST', at(`/asks/${askId}/sent`)],
+      settle: ['POST', at(`/asks/${askId}/settle`)],
+      decision: ['POST', at('/decisions')],
+      branch: [
+        'GET',
+        `${at('/branch')}?message=${(UNKNOWN_ROOM_CALLS.branch.payload as { message: string }).message}`,
+      ],
+      precedents: ['GET', `${at('/precedents')}?kind=approval%20rule`],
+      nodes: ['GET', at('/nodes')],
+      asks: ['GET', at('/asks')],
+      decisions: ['GET', at('/decisions')],
+      unplaced: ['GET', at('/unplaced')],
+      archive: ['POST', at(`/nodes/${node}/archive`)],
+    };
+    const said = (r: { status: number; body: Record<string, unknown> }) =>
+      `${r.status} ${code(r)} ${(r.body.error as { refusals: { path: string }[] }).refusals[0]?.path}`;
+    const forge: Record<string, string> = {};
+    const local: Record<string, string> = {};
+    for (const [door, [method, path]] of Object.entries(rest)) {
+      const input = UNKNOWN_ROOM_CALLS[door as TreeToolDoor];
+      forge[door] = said(
+        await call(w.ownerTok, method, path, method === 'POST' ? input.payload : undefined),
+      );
+      const o = await tools.call(
+        { conversation: UNKNOWN_ROOM, actor: 'agent' },
+        { door: door as TreeToolDoor, ...input },
+      );
+      local[door] = o.ok ? '200 ok' : `404 ${o.refusals.map((x) => `${x.code} ${x.path}`).join()}`;
+    }
+    forge.message = said(await call(w.ownerTok, 'GET', `${at('/message')}?externalId=nope`));
+    const one = '404 TREE_ROOM_UNKNOWN /conversation';
+    expect(local).toEqual(Object.fromEntries(Object.keys(rest).map((d) => [d, one])));
+    expect(forge).toEqual({ ...local, message: one });
   });
 });

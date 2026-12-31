@@ -20,6 +20,7 @@ import {
   entityCommentRoutes,
   registerIssueCommentRoutes,
 } from './comments/routes.js';
+import { argumentTreeReleaseRoutes } from './conversations/index.js';
 import {
   AUTHORIZATION_SERVER_PATH,
   mcpOauthMetadataRoutes,
@@ -260,6 +261,7 @@ function mountPublicDoors(app: Hono<{ Variables: RequestIdVars }>): void {
     app.use(path, CONTRACT_IS_PUBLIC);
   app.route('/api', publishedContractRoutes());
   // a client site's visitor, never a Forge user: the site key, the session token or the status link
+  app.route('/api/argument-tree', argumentTreeReleaseRoutes);
   app.route('/api/widget', widgetRoutes);
   app.route('/api/monitoring', monitoringDoorRoutes);
   app.route('/', rootRoutes);

@@ -26,6 +26,7 @@ import {
   treeMessageQuerySchema,
   treeNodesQuerySchema,
   treePrecedentsQuerySchema,
+  treeRoomUnknown,
 } from '@forge/contracts/conversation-tree';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
@@ -36,6 +37,7 @@ import { type AuthVars, assertEmailVerified, requireAuth } from '../middleware/a
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclared, requiresByRule, requiresOnResolved } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
+import { getConversation } from './store.js';
 import { markArchive, markAskSent, recordDecision, reserveAsk, settleAsk } from './tree-ledgers.js';
 import {
   nodeOfPlaced,
@@ -109,7 +111,12 @@ async function viewerOf(id: string, placed: PlacedReach | null = null) {
 
 /** Mounted at `/api/conversations`: each path declares its own gate, never `use('*')`. */
 export const conversationTreeRoutes = new Hono<{ Variables: AuthVars }>();
-conversationTreeRoutes.use('/:id/tree/*', requireAuth(), assertEmailVerified());
+conversationTreeRoutes.use('/:id/tree/*', requireAuth(), assertEmailVerified(), async (c, next) => {
+  const id = c.req.param('id');
+  if (id && z.uuid().safeParse(id).success && !(await getConversation(id)))
+    return refused(c, [treeRoomUnknown(id)], FALLBACK);
+  await next();
+});
 conversationTreeRoutes.use('/tree-shadow', requireAuth(), assertEmailVerified());
 
 const SHADOW_SHAPE = '?project=<project id>, ?days=1..90 (default 14)';

@@ -47,7 +47,9 @@ it('the Postgres sink hands core the call\'s conversation and actor, and nothing
   await createPostgresSink(stub).place({ conversation: ROOM, actor: 'user-7' }, { message: 'm', revision: 1, acts: [] } as never);
   await createPostgresSink(stub).markAskSent({ conversation: ROOM, actor: 'user-7' }, 'ask-1', {});
   expect(seen).toEqual([
+    ['channelOf', ROOM],
     ['placeMessage', 'user-7', ROOM, { message: 'm', revision: 1, acts: [] }],
+    ['channelOf', ROOM],
     ['markAskSent', ROOM, 'ask-1', {}],
   ]);
 });

@@ -114,11 +114,13 @@ export const TREE_REFUSAL_CODES = [
 	"TREE_ARCHIVE_NOT_CLOSED",
 	/** An ask still waits on a person at this point: it is never archived while one does. */
 	"TREE_ARCHIVE_ASK_WAITING",
+	"TREE_ROOM_UNKNOWN",
 ] as const;
 export type TreeRefusalCode = (typeof TREE_REFUSAL_CODES)[number];
 
 /** The rest answer 422. */
 export const TREE_REFUSAL_STATUSES = {
+	TREE_ROOM_UNKNOWN: 404,
 	TREE_MESSAGE_UNKNOWN: 404,
 	TREE_NODE_UNKNOWN: 404,
 	TREE_ASK_UNKNOWN: 404,
@@ -140,6 +142,12 @@ export interface TreeRefusal {
 	path: string;
 	detail: string;
 }
+
+export const treeRoomUnknown = (conversation: string): TreeRefusal => ({
+	code: "TREE_ROOM_UNKNOWN",
+	path: "/conversation",
+	detail: `conversation ${conversation} does not exist: name the id of a room this tree holds`,
+});
 
 const statementSchema = z
 	.string()

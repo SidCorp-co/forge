@@ -1,27 +1,27 @@
 // A thin wrapper over core's tree functions handed in, because the package never imports core.
 
-import type {
-  ArchiveRequest,
-  PlaceRequest,
-  PlaceView,
-  RecordDecisionRequest,
-  ReserveAskRequest,
-  SentAskRequest,
-  SettleAskRequest,
-  TreeAskView,
-  TreeBranchView,
-  TreeDecisionView,
-  TreeNodesView,
-  TreeNodeView,
-  TreePrecedentsView,
-  UnplacedView,
+import {
+  type ArchiveRequest,
+  type PlaceRequest,
+  type PlaceView,
+  type RecordDecisionRequest,
+  type ReserveAskRequest,
+  type SentAskRequest,
+  type SettleAskRequest,
+  type TreeAskView,
+  type TreeBranchView,
+  type TreeDecisionView,
+  type TreeNodesView,
+  type TreeNodeView,
+  type TreePrecedentsView,
+  treeRoomUnknown,
+  type UnplacedView,
 } from '@forge/contracts/conversation-tree';
 import {
   type BranchBy,
   type DecisionRecorded,
   type NodesQuery,
   type PrecedentsQuery,
-  refuse,
   type TreeCall,
   type TreeOutcome,
   type TreePort,
@@ -58,20 +58,17 @@ export function createPostgresSink(service: PostgresTreeService): TreePort {
     read: (viewer: TreeViewer) => Promise<TreeOutcome<T>>,
   ): Promise<TreeOutcome<T>> => {
     const viewer = await service.channelOf(call.conversation);
-    if (!viewer) {
-      return refuse('TREE_NODE_UNKNOWN', '/conversation', `conversation ${call.conversation} does not exist`);
-    }
-    return read(viewer);
+    return viewer ? read(viewer) : { ok: false, refusals: [treeRoomUnknown(call.conversation)] };
   };
   const listed = <T>(call: TreeCall, read: (viewer: TreeViewer) => Promise<T>) =>
     viewing(call, async (v) => ({ ok: true as const, value: await read(v) }));
   return {
-    place: (c, req) => service.placeMessage(c.actor, c.conversation, req),
-    reserveAsk: (c, req) => service.reserveAsk(c.actor, c.conversation, req),
-    markAskSent: (c, id, req) => service.markAskSent(c.conversation, id, req),
-    settleAsk: (c, id, req) => service.settleAsk(c.conversation, id, req),
-    recordDecision: (c, req) => service.recordDecision(c.actor, c.conversation, req),
-    markArchive: (c, node, req) => service.markArchive(c.conversation, node, req),
+    place: (c, req) => viewing(c, () => service.placeMessage(c.actor, c.conversation, req)),
+    reserveAsk: (c, req) => viewing(c, () => service.reserveAsk(c.actor, c.conversation, req)),
+    markAskSent: (c, id, req) => viewing(c, () => service.markAskSent(c.conversation, id, req)),
+    settleAsk: (c, id, req) => viewing(c, () => service.settleAsk(c.conversation, id, req)),
+    recordDecision: (c, req) => viewing(c, () => service.recordDecision(c.actor, c.conversation, req)),
+    markArchive: (c, node, req) => viewing(c, () => service.markArchive(c.conversation, node, req)),
     readNodes: (c, q) => listed(c, (v) => service.readNodePage(v, q)),
     readOpenAsks: (c) => listed(c, (v) => service.readOpenAsks(v)),
     readDecisions: (c) => listed(c, (v) => service.readEffectiveDecisions(v)),

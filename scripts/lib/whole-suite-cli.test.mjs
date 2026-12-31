@@ -42,6 +42,7 @@ const VERSION_FILES = [
   'package.json',
   'packages/core/package.json',
   'packages/contracts/package.json',
+  'packages/argument-tree/package.json',
   'packages/observability/package.json',
   'packages/web-v2/package.json',
 ];

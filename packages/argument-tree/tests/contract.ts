@@ -10,6 +10,8 @@ import {
   type TreeCall,
   type TreeOutcome,
   type TreePort,
+  TREE_TOOL_DOORS,
+  type TreeToolDoor,
 } from '../src/index.js';
 
 const id = (prefix: number, n: number) =>
@@ -104,13 +106,32 @@ const must = <T>(o: TreeOutcome<T>): T => {
 };
 const codes = (o: TreeOutcome<unknown>) => (o.ok ? ['ok'] : o.refusals.map((r) => `${r.code} ${r.path}`));
 
-export type Factory = (w: World) => Promise<{ port: TreePort; close: () => void }>;
+export const ROOM_UNKNOWN = 'TREE_ROOM_UNKNOWN /conversation';
+export const UNKNOWN_ROOM = UNKNOWN;
+/** One well-formed call per door, so only the room is wrong. */
+export const UNKNOWN_ROOM_CALLS: Record<TreeToolDoor, { payload?: unknown; askId?: string; node?: string }> = {
+  analyse: { payload: { message: m(1) } },
+  place: { payload: { message: m(1), acts: [{ act: 'open', kind: 'question', statement: 'Whether the refund fix ships today' }] } },
+  ask: { payload: { person: ANN, subject: 'gift card policy', statement: 'How do gift cards refund?' } },
+  sent: { payload: {}, askId: UNKNOWN },
+  settle: { payload: { state: 'withdrawn' }, askId: UNKNOWN },
+  decision: { payload: { decidedBy: ANN, subject: 'refund approval limit', statement: 'Refunds above five hundred need a second approver', evidence: [m(5)] } },
+  branch: { payload: { message: m(1) } },
+  precedents: { payload: { kind: 'approval rule' } },
+  nodes: { payload: {} },
+  asks: {},
+  decisions: {},
+  unplaced: {},
+  archive: { payload: { marked: true }, node: UNKNOWN },
+};
+
+export type Factory = (w: World) => Promise<{ port: TreePort; close: () => void; tools?: ReturnType<typeof createToolset> }>;
 
 export function runContract(name: string, factory: Factory): void {
   describe(`argument-tree contract: ${name}`, () => {
     async function open() {
       const sink = await factory(world());
-      const tools = createToolset(sink.port);
+      const tools = sink.tools ?? createToolset(sink.port);
       const call: TreeCall = { conversation: ROOM, actor: 'agent' };
       const tool = (door: Parameters<typeof tools.call>[1]['door'], payload?: unknown, extra: { askId?: string; node?: string } = {}) =>
         tools.call(call, { door, payload, ...extra });
@@ -257,8 +278,15 @@ export function runContract(name: string, factory: Factory): void {
       must(await tools.call(dm, { door: 'place', payload: { message: m(20), acts: [{ act: 'open', kind: 'fact', statement: 'Ann has a note on the export' }] } }));
       expect(((must(await tool('nodes', {})) as { nodes: unknown[] }).nodes.length)).toBe(0);
       expect(((must(await tools.call(dm, { door: 'nodes', payload: {} })) as { nodes: unknown[] }).nodes.length)).toBe(1);
-      const gone = await tools.call({ conversation: UNKNOWN, actor: 'agent' }, { door: 'nodes', payload: {} });
-      expect(codes(gone)).toEqual(['TREE_NODE_UNKNOWN /conversation']);
+      close();
+    });
+
+    it('BC-5 a room that does not exist is refused alike at every door', async () => {
+      const { tools, close } = await open();
+      const gone: TreeCall = { conversation: UNKNOWN, actor: 'agent' };
+      const answers: Record<string, string[]> = {};
+      for (const [door, input] of Object.entries(UNKNOWN_ROOM_CALLS)) answers[door] = codes(await tools.call(gone, { door, ...input } as never));
+      expect(answers).toEqual(Object.fromEntries(TREE_TOOL_DOORS.map((d) => [d, [ROOM_UNKNOWN]])));
       close();
     });
   });

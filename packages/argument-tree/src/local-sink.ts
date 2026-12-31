@@ -29,6 +29,7 @@ import {
   type TreePrecedentsView,
   type TreeRefusal,
   type TreeVisibility,
+  treeRoomUnknown,
   type UnplacedView,
 } from '@forge/contracts/conversation-tree';
 import { randomUUID } from 'node:crypto';
@@ -544,13 +545,12 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
     if (refusal) throw treeAbort([refusal]);
   }
 
-  const unknownRoom = (conversation: string, code: TreeRefusal['code']) =>
-    refuse(code, '/conversation', `conversation ${conversation} does not exist`);
+  const unknownRoom = (conversation: string): TreeOutcome<never> => ({ ok: false, refusals: [treeRoomUnknown(conversation)] });
 
   const place = (call: TreeCall, req: PlaceRequest): TreeOutcome<PlaceView> =>
     run<PlaceView>(() => {
       const viewer = viewerOf(call.conversation);
-      if (!viewer) return unknownRoom(call.conversation, 'TREE_MESSAGE_UNKNOWN');
+      if (!viewer) return unknownRoom(call.conversation);
       const message = messageOf(call.conversation, req.message);
       if (message?.role !== 'user') {
         return refuse(
@@ -628,7 +628,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
   const reserveAsk = (call: TreeCall, req: ReserveAskRequest): TreeOutcome<TreeAskView> =>
     run(() => {
       const viewer = viewerOf(call.conversation);
-      if (!viewer) return unknownRoom(call.conversation, 'TREE_ASK_UNKNOWN');
+      if (!viewer) return unknownRoom(call.conversation);
       const project = projectOf(viewer, req.project, '/project');
       if ('refusal' in project) return { ok: false, refusals: [project.refusal] };
       const who = resolvePerson(viewer, req.person, '/person');
@@ -712,6 +712,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
 
   const markAskSent = (call: TreeCall, askId: string, req: SentAskRequest): TreeOutcome<TreeAskView> =>
     run(() => {
+      if (!viewerOf(call.conversation)) return unknownRoom(call.conversation);
       const ask = askIn(call.conversation, askId);
       if (ask.state === 'sent') return ok(askView(ask));
       if (ask.state !== 'reserved') {
@@ -738,6 +739,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
 
   const settleAsk = (call: TreeCall, askId: string, req: SettleAskRequest): TreeOutcome<TreeAskView> =>
     run(() => {
+      if (!viewerOf(call.conversation)) return unknownRoom(call.conversation);
       const ask = askIn(call.conversation, askId);
       if (ask.state !== 'reserved' && ask.state !== 'sent') {
         return refuse('TREE_ASK_SETTLED', '/askId', `ask ${ask.id} was settled as ${ask.state} at ${when(ask.settledAt)}`);
@@ -761,7 +763,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
   const recordDecision = (call: TreeCall, req: RecordDecisionRequest): TreeOutcome<DecisionRecorded> =>
     run<DecisionRecorded>(() => {
       const viewer = viewerOf(call.conversation);
-      if (!viewer) return unknownRoom(call.conversation, 'TREE_NODE_UNKNOWN');
+      if (!viewer) return unknownRoom(call.conversation);
       const project = projectOf(viewer, req.project, '/project');
       if ('refusal' in project) return { ok: false, refusals: [project.refusal] };
       const who = resolvePerson(viewer, req.decidedBy, '/decidedBy');
@@ -864,7 +866,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
   const markArchive = (call: TreeCall, nodeId: string, req: ArchiveRequest): TreeOutcome<TreeNodeView> =>
     run(() => {
       const viewer = viewerOf(call.conversation);
-      if (!viewer) return unknownRoom(call.conversation, 'TREE_NODE_UNKNOWN');
+      if (!viewer) return unknownRoom(call.conversation);
       const node = nodeIn(viewer, nodeId, '/node', false);
       if (req.marked) {
         if (!isEnded(node.state)) {
@@ -891,7 +893,7 @@ export function createLocalSink(opts: LocalSinkOptions): LocalSink {
   // ---- reads ---------------------------------------------------------------------------------
   const withViewer = <T>(call: TreeCall, read: (v: TreeViewer) => TreeOutcome<T>): TreeOutcome<T> => {
     const viewer = viewerOf(call.conversation);
-    return viewer ? read(viewer) : unknownRoom(call.conversation, 'TREE_NODE_UNKNOWN');
+    return viewer ? read(viewer) : unknownRoom(call.conversation);
   };
   const inScope = (viewer: TreeViewer, projectId: string) => viewer.scope.includes(projectId);
 

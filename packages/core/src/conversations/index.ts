@@ -6,6 +6,7 @@ export {
   writableConversation,
 } from './access.js';
 export { type AnswerTurn, readAnswerTurn } from './answer-turn.js';
+export { argumentTreeReleaseRoutes } from './argument-tree-release-routes.js';
 export { askingMessageOf } from './asking-message.js';
 export {
   attachmentIdFromRef,

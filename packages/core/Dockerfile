@@ -18,13 +18,16 @@ WORKDIR /repo
 COPY .npmrc pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY packages ./packages
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
-    pnpm install --frozen-lockfile --filter @forge/core... --filter web-v2...
+    pnpm install --frozen-lockfile --filter @forge/core... --filter web-v2... --filter @forge/argument-tree...
 # What's new reads the CHANGELOG.md of the build it runs in: core's build parses it and refuses
 # a section it cannot read by file, version and line, and the runtime stage ships it beside dist/.
 COPY CHANGELOG.md ./CHANGELOG.md
 # Core and the workspace packages it declares, in the order the manifests declare: pnpm finishes
 # @forge/observability and @forge/contracts before it starts core (ISS-137).
 RUN pnpm --filter "@forge/core..." build
+# The argument tree toolset this release carries as one file named by its version, with its sha256
+# (packages/argument-tree/scripts/bundle.mjs); core serves both at /api/argument-tree.
+RUN pnpm --filter @forge/argument-tree build
 # The contract differ (ISS-20): the oasdiff release core is pinned to, its sha256
 # checked against the pin in src/ecosystem/contract/oasdiff.ts. A land on a
 # deployed branch is refused by name, never measured by something else, when the
@@ -70,6 +73,8 @@ COPY --from=build /repo/CHANGELOG.md ./CHANGELOG.md
 COPY --from=build /oasdiff/oasdiff /usr/local/bin/oasdiff
 COPY --from=build /repo/packages/web-v2/dist ./web
 ENV WEB_DIST_DIR=/app/web
+COPY --from=build /repo/packages/argument-tree/dist ./argument-tree
+ENV ARGUMENT_TREE_DIR=/app/argument-tree
 # A runtime whose Node tags every promise with an async id once an AsyncLocalStorage runs is refused
 # here by name (RUNTIME_PROMISE_HOOK), in the image's own Node, before it ships (ISS-2301).
 RUN node dist/integrations/sentry/promise-hook-probe.js
