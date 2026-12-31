@@ -20,6 +20,7 @@ import type { ConversationShape } from '../db/schema-conversations.js';
 import type { ContentBlock } from '../lib/agent-stream-parser.js';
 import { publishEphemeral } from '../lib/ephemeral.js';
 import { logger } from '../lib/logger.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { emitEvent } from '../outbox/index.js';
 import type { SpeakerResolution } from './identity/speaker-link.js';
 
@@ -139,11 +140,13 @@ export async function postServiceAnswer(args: {
 }): Promise<{ messageId: string }> {
   const { conversationId } = args;
   const author = (await handleForProject(conversationId, args.projectId)) ?? args.askerUserId;
+  const said = await maskSensitive(args.projectId, {
+    content: args.content,
+    blocks: args.blocks,
+  });
   const [message] = await appendMessages({
     conversationId,
-    messages: [
-      { role: 'assistant', authorUserId: author, content: args.content, blocks: args.blocks },
-    ],
+    messages: [{ role: 'assistant', authorUserId: author, ...said }],
   });
   if (!message) throw new Error(`conversations: the answer to ${conversationId} was not stored`);
   await publishToConversationReaders(conversationId, {
@@ -197,16 +200,12 @@ export const webConversationPorts: ConversationAdapterPorts<WebConversationFrame
       });
     }
     const messageId = randomUUID();
+    const content = await maskSensitive(venue.projectId, message.text);
     await publishToConversationReaders(conversation.id, {
       event: WEB_CONVERSATION_EVENT,
-      data: {
-        conversationId: conversation.id,
-        messageId,
-        role: 'assistant',
-        content: message.text,
-      },
+      data: { conversationId: conversation.id, messageId, role: 'assistant', content },
     });
-    return { messageId };
+    return content === message.text ? { messageId } : { messageId, deliveredText: content };
   },
 
   async canDeliver(venue: ConversationVenue): Promise<boolean> {

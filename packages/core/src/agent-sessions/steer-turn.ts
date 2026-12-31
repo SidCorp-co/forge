@@ -13,6 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '../db/client.js';
 import type { agentSessions } from '../db/schema.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { broadcastTurnAppended } from './broadcast.js';
 import { requireListeningBox } from './chat-device.js';
 import { agentSessionsPorts } from './ports.js';
@@ -61,9 +62,10 @@ export async function steerRunningTurn(args: {
     return written;
   });
   for (const t of appended) broadcastTurnAppended(session, t);
+  const words = await maskSensitive(session.projectId, message);
   const reached = agentSessionsPorts().sendToBoxNow(deviceId, {
     event: 'agent:steer',
-    data: { sessionId: session.id, message, priority },
+    data: { sessionId: session.id, message: words, priority },
   });
   if (reached === 0) {
     throw refuseSession(

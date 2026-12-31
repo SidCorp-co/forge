@@ -1,5 +1,6 @@
 import type { ProvenMessage } from '@forge/contracts/messaging';
 import { scrubLogText } from '@forge/observability';
+import { maskSensitive } from '../../lib/sensitive-mask.js';
 import type { RocketChatDdpClient } from './ddp-client.js';
 import { postRoomMessage, type RocketChatAttachment } from './rest-client.js';
 import type { RoomPostAuth } from './room-auth.js';
@@ -26,23 +27,6 @@ export type ReplyWire =
 
 export type ReplyTransport = ReplyWire & { projectId: string };
 
-type RoomPostMask = <T>(projectId: string, value: T) => Promise<T>;
-
-let roomPostMask: RoomPostMask | null = null;
-
-export function provideRoomPostMask(mask: RoomPostMask): void {
-  roomPostMask = mask;
-}
-
-function masked<T>(projectId: string, value: T): Promise<T> {
-  if (!roomPostMask) {
-    throw new Error(
-      'outbound: no room post mask was provided, so a sensitive value could not be taken out of a post; the process entry calls provideRoomPostMask before it serves',
-    );
-  }
-  return roomPostMask(projectId, value);
-}
-
 const MAX_REPLY_CHARS = 4500;
 
 function clipReply(text: string): string {
@@ -58,7 +42,7 @@ async function deliver(
   words: string,
 ): Promise<{ messageId: string | null; text: string }> {
   const token = transportAuthToken(transport);
-  const text = await masked(transport.projectId, words);
+  const text = await maskSensitive(transport.projectId, words);
   const safe =
     transport.kind === 'rest' && transport.verbatim
       ? clipReply(text).split(token).join('[redacted]')
@@ -72,7 +56,7 @@ async function deliver(
     transport.rid,
     safe,
     transport.tmid,
-    transport.attachments && (await masked(transport.projectId, transport.attachments)),
+    transport.attachments && (await maskSensitive(transport.projectId, transport.attachments)),
   );
   return { messageId, text };
 }
@@ -122,7 +106,7 @@ export async function editProvenReply(
   proof: ProvenMessage,
 ): Promise<MessageChange> {
   assertProven(text, proof);
-  const safe = scrubLogText(clipReply(await masked(projectId, text)), [auth.authToken]);
+  const safe = scrubLogText(clipReply(await maskSensitive(projectId, text)), [auth.authToken]);
   return updateRoomMessage(auth, rid, messageId, safe);
 }
 

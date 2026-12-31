@@ -5,6 +5,7 @@
 
 import { assertMasterSessionHeld } from './devices/index.js';
 import type { provideJobsPorts } from './jobs/index.js';
+import { provideSensitiveMask } from './lib/sensitive-mask.js';
 import { maskSensitiveValues, orgSecretValuesForScrub } from './project-config/index.js';
 import { revokeUnstartedJobTokens, stewardJobCredential } from './steward/index.js';
 
@@ -16,12 +17,11 @@ export const poolPreparePorts: Pick<
   | 'revokeUnstartedJobTokens'
   | 'assertMasterSessionHeld'
   | 'orgSecretValues'
-  | 'maskSensitiveValues'
 > = {
   stewardJobCredential,
   revokeUnstartedJobTokens,
   assertMasterSessionHeld,
-  // a claimed job's prompt and output are masked by these (REQ-146 BC-1)
   orgSecretValues: orgSecretValuesForScrub,
-  maskSensitiveValues,
 };
+
+export const wireSensitiveMask = () => provideSensitiveMask(maskSensitiveValues);

@@ -29,7 +29,7 @@ import {
   unansweredDocuments,
 } from './ecosystem/index.js';
 import { casesOwedPorts } from './execution-ports-cases.js';
-import { poolPreparePorts } from './execution-ports-pool.js';
+import { poolPreparePorts, wireSensitiveMask } from './execution-ports-pool.js';
 import { fileSignalFeedback, owedAgentConfirms, owedTriages } from './feedback/index.js';
 import { channelRunnerHead, cmpVersion } from './integrations/github/index.js';
 import {
@@ -39,7 +39,6 @@ import {
   isVaultConfigured,
 } from './integrations/index.js';
 import { callFastModel } from './integrations/llm/index.js';
-import { provideRoomPostMask } from './integrations/rocketchat/index.js';
 import {
   gitRemoteThroughForge,
   isHttpsGitUrl,
@@ -424,7 +423,7 @@ export function provideExecutionPorts(): void {
     fileScriptFeedback,
   });
 
-  provideRoomPostMask(poolPreparePorts.maskSensitiveValues);
+  wireSensitiveMask();
   provideMastersPorts({
     channelOwed: async (projectId) => ({
       documents: await unansweredDocuments(projectId),

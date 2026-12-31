@@ -13,6 +13,7 @@ import { db } from '../db/client.js';
 import { issues, type JobType } from '../db/schema.js';
 import { dataPolicyOf, type EgressSurface, egressText, withheldAt } from '../lib/data-egress.js';
 import { isRefusal, RefusalError, refusalCodeOf } from '../lib/refusal.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { estimateTokens } from '../lib/token-estimator.js';
 import { type GivenRequirement, jobsPorts } from './ports.js';
 
@@ -229,7 +230,7 @@ export async function buildJobSystemPrompt(input: {
     ),
   );
   return {
-    systemPrompt: await jobsPorts().maskSensitiveValues(projectId, systemPrompt),
+    systemPrompt: await maskSensitive(projectId, systemPrompt),
     blocks,
     contentLanguage: preamble.contentLanguage,
     deniedTools,

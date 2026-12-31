@@ -11,6 +11,7 @@ import {
   isEgressRefusal,
 } from '../../lib/data-egress.js';
 import { isRefusal } from '../../lib/refusal.js';
+import { maskSensitive } from '../../lib/sensitive-mask.js';
 import { defaultChatProviderId, missingGatewaySettings } from './bootstrap.js';
 import { resolveChatProvider } from './registry.js';
 import type { ChatMessage, ChatProvider, ChatStreamUsage } from './types.js';
@@ -38,7 +39,22 @@ export async function openChat(
     undefined,
     missingGatewaySettings(),
   );
-  return { provider: gated(resolved.provider, level, scope.surface, what), model: resolved.model };
+  const provider = gated(resolved.provider, level, scope.surface, what);
+  return {
+    provider: 'projectId' in scope ? masking(provider, scope.projectId) : provider,
+    model: resolved.model,
+  };
+}
+
+function masking(provider: ChatProvider, projectId: string): ChatProvider {
+  return {
+    id: provider.id,
+    defaultModel: provider.defaultModel,
+    async *stream(req) {
+      const messages = await maskSensitive(projectId, req.messages);
+      yield* provider.stream({ ...req, messages });
+    },
+  };
 }
 
 async function levelOf(scope: EgressScope, what: string): Promise<SensitiveDataLevel> {

@@ -8,6 +8,7 @@
 import type { ConversationAdapter } from '../db/schema-conversations.js';
 import type { ContentBlock } from '../lib/agent-stream-parser.js';
 import { logger } from '../lib/logger.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { handleForProject } from './participants.js';
 import type { DeliveryReceipt, ScreenedMessage } from './ports.js';
 import { appendMessage, findConversation } from './store.js';
@@ -58,12 +59,15 @@ interface DeliveredReply {
  */
 export async function recordDeliveredReply(reply: DeliveredReply): Promise<void> {
   try {
+    const said = await maskSensitive(reply.projectId, {
+      content: reply.text,
+      ...(reply.blocks && reply.blocks.length > 0 ? { blocks: reply.blocks } : {}),
+    });
     await appendMessage({
       conversationId: reply.conversationId,
       role: 'assistant',
-      content: reply.text,
+      ...said,
       ...(reply.messageId ? { id: reply.messageId } : {}),
-      ...(reply.blocks && reply.blocks.length > 0 ? { blocks: reply.blocks } : {}),
       awaitsReplyFrom: reply.awaitsReplyFrom ?? null,
       authorUserId: await handleForProject(reply.conversationId, reply.projectId),
       externalId: reply.receipt.messageId,

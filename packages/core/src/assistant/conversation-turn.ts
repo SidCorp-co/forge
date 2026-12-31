@@ -13,6 +13,7 @@ import { db } from '../db/client.js';
 import type { ConversationAdapter, ConversationMessageRole } from '../db/schema-conversations.js';
 import { conversations } from '../db/schema-conversations.js';
 import type { ChatContentPart, ChatMessage } from '../integrations/llm/index.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { noteTurnLessons } from './turn-lessons.js';
 
 /** How many stored turns a turn is allowed to read back. Storage is unbounded; the window is not. */
@@ -122,7 +123,15 @@ export async function persistMessages(turn: ConversationTurn): Promise<void> {
   if (turn.pending.length === 0) return;
   const written = await appendMessages({
     conversationId: turn.conversationId,
-    messages: turn.pending.map((m) => ({ ...m, blocks: null, deliveryProof: null })),
+    messages: await Promise.all(
+      turn.pending.map(async (m) => ({
+        ...m,
+        content:
+          m.role === 'assistant' ? await maskSensitive(turn.projectId, m.content) : m.content,
+        blocks: null,
+        deliveryProof: null,
+      })),
+    ),
   });
   turn.pending.length = 0;
   const before = turn.history.at(-1);

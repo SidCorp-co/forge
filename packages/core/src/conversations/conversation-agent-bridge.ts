@@ -414,7 +414,7 @@ async function deliverConversationAgentReplyOnce(session: SessionRow): Promise<v
     await recordDeliveredReply({
       conversationId: meta.conversationId,
       projectId: meta.venue.projectId,
-      text: message.text,
+      text: receipt.deliveredText ?? message.text,
       receipt,
       screened: message,
       deliveryKey: meta.deliveryKey,

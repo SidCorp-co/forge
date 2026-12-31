@@ -278,12 +278,13 @@ export const rocketChatConversationPorts: ConversationAdapterPorts<RocketChatFra
       );
     }
     const tmid = parts.tmid ?? opts?.anchor ?? undefined;
-    const receipt = await sendFixedReply(
+    const sent = await sendFixedReply(
       { kind: 'rest', projectId: venue.projectId, auth, rid: parts.rid, tmid },
       text,
       proof,
     );
-    return text === message.text ? receipt : { ...receipt, deliveredText: text };
+    const { messageId } = sent;
+    return sent.text === message.text ? { messageId } : { messageId, deliveredText: sent.text };
   },
 
   // a reply to a room's top level hangs under the message it answers (`deliver`), so that message

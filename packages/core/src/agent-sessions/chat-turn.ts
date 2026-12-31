@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { agentSessions, type MemberLens, type ModelTier, memberLenses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { type KernelActor, movedRow } from '../lifecycle/index.js';
 import { assertRunAcceptsWork, insertOneShotRun, openOneShotRun } from '../pipeline/index.js';
 import { listSessionAttachmentsByIds, type SessionAttachmentRef } from './attachment-service.js';
@@ -402,19 +403,19 @@ async function boxFrame(
     ...checkoutFields(plan.checkout),
   };
   if (plan.resumable) {
+    const message = await maskSensitive(args.project.id, plan.message);
     return {
       event: 'agent:send',
-      data: { ...common, message: plan.message, claudeSessionId: plan.claudeSessionId },
+      data: { ...common, message, claudeSessionId: plan.claudeSessionId },
     };
   }
+  const words = await maskSensitive(args.project.id, {
+    prompt: await coldStartPrompt(args, plan),
+    systemPrompt: await ports.toolReference(args.project.id),
+  });
   return {
     event: 'agent:start',
-    data: {
-      ...common,
-      prompt: await coldStartPrompt(args, plan),
-      preBuilt: args.preBuilt ?? false,
-      systemPrompt: await ports.toolReference(args.project.id),
-    },
+    data: { ...common, ...words, preBuilt: args.preBuilt ?? false },
   };
 }
 

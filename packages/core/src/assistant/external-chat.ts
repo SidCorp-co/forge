@@ -22,6 +22,7 @@ import { type LessonAudience, lessonsMapFor } from '../lessons/index.js';
 import { dataPolicyOf, egressAt, egressRefused, egressText } from '../lib/data-egress.js';
 import { env } from '../lib/env.js';
 import { logger } from '../lib/logger.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { gateOf, readContentLanguage } from '../project-config/index.js';
 import { detectStateConfab } from './confab.js';
 import { PROVIDER_HISTORY_WINDOW } from './context-budget.js';
@@ -126,15 +127,21 @@ export interface ExternalChatTurnResult {
 // everything a chat turn's model reads is the conversation (surface `conversation`), the
 // tool results it calls for included: each text block leaves through the one egress rule, so a
 // tool that reads the room or the project hands it nothing the level forbids
-function egressedTools(level: SensitiveDataLevel, tools: ChatToolset, what: string): ChatToolset {
-  if (level === 'off') return tools;
+function egressedTools(
+  level: SensitiveDataLevel,
+  projectId: string,
+  tools: ChatToolset,
+  what: string,
+): ChatToolset {
   return {
     ...tools,
     async execute(name, argsJson) {
       const result = await tools.execute(name, argsJson);
+      const content = await maskSensitive(projectId, result.content);
+      if (level === 'off') return { ...result, content };
       return {
         ...result,
-        content: result.content.map((block) => {
+        content: content.map((block) => {
           if (block.type !== 'text') return block;
           const out = egressText(level, 'conversation', block.text, `${what}, tool ${name}`);
           if (!out.ok) throw egressRefused(out.refusal);
@@ -251,7 +258,7 @@ export async function runExternalChatTurn(
     provider: resolved.provider,
     model: resolved.model,
     messages,
-    tools: args.tools && egressedTools(level, args.tools, what),
+    tools: args.tools && egressedTools(level, args.projectId, args.tools, what),
     preCall: memoryNoteGateFor(args.projectId),
     temperature: 0.2,
     requireInitialToolUse: args.tools !== undefined,

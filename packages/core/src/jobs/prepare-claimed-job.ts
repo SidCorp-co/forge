@@ -20,6 +20,7 @@ import { db } from '../db/client.js';
 import { devices, issues, jobs, runners } from '../db/schema.js';
 import { activeIssuePrefix } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
+import { maskSensitive } from '../lib/sensitive-mask.js';
 import { timedStep } from '../lib/step-clock.js';
 import { atLeastVersion, CLAIM_MIN_RUNNER } from '../runners/index.js';
 import { ensureAgentSessionForJob } from './agent-session-link.js';
@@ -196,7 +197,12 @@ export async function prepareClaimedJob(args: {
   );
   const { systemPrompt, deniedTools } = built;
 
-  const brief = await timedStep('job prompt', () => promptStringFor(job, resume, systemPrompt));
+  const [brief, payload] = await timedStep('job prompt', async () =>
+    maskSensitive(job.projectId, [
+      await promptStringFor(job, resume, systemPrompt),
+      (job.payload ?? {}) as Record<string, unknown>,
+    ] as const),
+  );
   // a steward job acts as the project's steward account, whose token is minted now, at the claim
   const promptString =
     job.type === 'steward' && brief
@@ -233,7 +239,7 @@ export async function prepareClaimedJob(args: {
     systemPrompt,
     promptString,
     payload: {
-      ...((job.payload ?? {}) as Record<string, unknown>),
+      ...payload,
       ...(issueKey ? { issueKey } : {}),
       ...(resume.priorClaudeSessionId ? { claudeSessionId: resume.priorClaudeSessionId } : {}),
     },
