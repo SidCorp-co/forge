@@ -5944,6 +5944,13 @@
       "when": 1867449600000,
       "tag": "0972_a_stored_value_is_secret_or_it_is_not",
       "breakpoints": true
+    },
+    {
+      "idx": 960,
+      "version": "7",
+      "when": 1867536000000,
+      "tag": "0973_the_land_guide_says_a_mark_claims_the_criteria_it_names",
+      "breakpoints": true
     }
   ]
 }

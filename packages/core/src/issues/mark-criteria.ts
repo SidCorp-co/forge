@@ -54,6 +54,6 @@ export async function markClaimsOf(
     say:
       unbuilt.length === 0
         ? null
-        : `${unbuilt.map((n) => `c${n}`).join(', ')} unjudged and claimed by no mark: a release holds this issue at \`awaiting_release\` over them unless a mark names them in \`criteria\` or a commit on its range names them (\`ISS-n c2 c3\`)`,
+        : `${unbuilt.map((n) => `c${n}`).join(', ')} unjudged and claimed by no mark: a release holds this issue at \`awaiting_release\` over them. Claim what this landing built in \`criteria\` on the same call, \`POST /api/issues/${issueId}/merge\` with the same commit and \`"criteria":[${unbuilt.join(',')}]\` (a re-mark adds the claims), or name them in a commit on its range (\`ISS-n c2 c3\`)`,
   };
 }

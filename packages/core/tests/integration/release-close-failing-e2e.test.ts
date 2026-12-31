@@ -344,6 +344,22 @@ describe('a landing claims only the criteria its mark names (ISS-2383)', () => {
     expect(await closeReasonOf(whole)).toContain('Went out unjudged: c1-2');
   });
 
+  it('sid-sso 0.39.2: a mark naming no criteria says which go unclaimed and the call that claims them, and a re-mark adds them (ISS-2403)', async () => {
+    const id = await landed(['orders list the store', 'orders sort by store']);
+    const silent = ok(await mark(id, { commit: SHA }), 200) as {
+      claims: { unclaimed: number[]; say: string };
+    };
+    expect(silent.claims.unclaimed).toEqual([1, 2]);
+    expect(silent.claims.say).toContain(`POST /api/issues/${id}/merge`);
+    expect(silent.claims.say).toContain('"criteria":[1,2]');
+
+    const again = ok(await mark(id, { commit: SHA, criteria: [1, 2] }), 200) as {
+      claims: { unclaimed: number[] };
+    };
+    expect(again.claims.unclaimed).toEqual([]);
+    expect((await recordRelease([id], '0.45.0')).closed).toEqual([id]);
+  });
+
   it('refuses a criterion the issue does not hold by name, writing nothing, and criteria on an unmark', async () => {
     const id = await landed(['orders list the store', 'orders sort by store']);
     await rows(sql`UPDATE issue_criteria SET retired_at = now() WHERE issue_id = ${id} AND n = 2`);
