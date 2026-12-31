@@ -118,20 +118,20 @@ async function admitPat(
       ? { kind: 'device', id: principal.deviceId }
       : { kind: 'token', id: principal.tokenId },
   );
-  const run = await runOfWrite(c, principal);
+  const asked = runOfWrite(c, principal);
+  const run = asked ? await asked : undefined;
   const seat = await callerSeatOf(principal, {
     job: c.req.header(JOB_ACT_HEADER),
     run: c.req.header(RUN_CONTEXT_RUN_HEADER),
     seat: c.req.header(RUN_CONTEXT_SEAT_HEADER),
   });
-  return runWithPatScope(
-    { ...scope, ...(seat ? { seat } : {}), ...(run ? { run } : {}) },
-    async () => {
-      // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
-      await admitChatWrite(c);
-      await recordingPatAct(c, principal, next);
-    },
-  );
+  const scoped =
+    seat || run ? { ...scope, ...(seat ? { seat } : {}), ...(run ? { run } : {}) } : scope;
+  return runWithPatScope(scoped, async () => {
+    // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
+    await admitChatWrite(c);
+    await recordingPatAct(c, principal, next);
+  });
 }
 
 const USER_TOKEN_VAR = 'userTokenResolution';
@@ -193,10 +193,10 @@ async function claimsOf(c: Context, token: string): Promise<UserClaims> {
 
 const NO_BOX = { deviceId: null, boundProjectId: null, projectIds: null };
 
-async function runOfWrite(
+function runOfWrite(
   c: Context,
   caller: Pick<PatPrincipal, 'deviceId' | 'boundProjectId' | 'projectIds'>,
-): Promise<NamedRun | undefined> {
+): Promise<NamedRun> | undefined {
   const asked = c.req.header(RUN_CONTEXT_RUN_HEADER)?.trim();
   if (!asked || scopeForMethod(c.req.method) === 'read') return undefined;
   return runNamedByCall(caller, asked);
@@ -223,7 +223,8 @@ export function requireAuth(): MiddlewareHandler<{ Variables: AuthVars }> {
       admitUser(c, await claimsOf(c, presented.token));
     }
 
-    await runOfWrite(c, NO_BOX);
+    const named = runOfWrite(c, NO_BOX);
+    if (named) await named;
     await next();
   });
 }
@@ -235,7 +236,8 @@ export function requireUserOrDevice(): MiddlewareHandler<{ Variables: AuthVars }
     if (presented.kind === 'cookie') {
       admitUser(c, await sessionClaimsOf(c, presented.sessions));
       c.set('sessionCookie', true);
-      await runOfWrite(c, NO_BOX);
+      const named = runOfWrite(c, NO_BOX);
+      if (named) await named;
       await next();
       return;
     }
@@ -243,7 +245,8 @@ export function requireUserOrDevice(): MiddlewareHandler<{ Variables: AuthVars }
     const { token } = presented;
     if (!isPatLike(token)) {
       admitUser(c, await claimsOf(c, token));
-      await runOfWrite(c, NO_BOX);
+      const named = runOfWrite(c, NO_BOX);
+      if (named) await named;
       await next();
       return;
     }
@@ -256,7 +259,8 @@ export function requireUserOrDevice(): MiddlewareHandler<{ Variables: AuthVars }
     c.set('principal', 'device');
     c.set('agency', 'agent');
     admitPluginVersion(c, { kind: 'device', id: device.id });
-    await runOfWrite(c, { ...NO_BOX, deviceId: device.id });
+    const named = runOfWrite(c, { ...NO_BOX, deviceId: device.id });
+    if (named) await named;
     await next();
   });
 }
