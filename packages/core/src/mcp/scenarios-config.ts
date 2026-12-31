@@ -177,6 +177,15 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     teaches: [/put the key with its value through core/i],
   },
   {
+    name: 'gwork staging’s mounted server config handed to a person with Coolify access',
+    card: 'PUT /api/projects/:projectId/integrations/coolify/mounts',
+    source: 'FB-1832, gwork staging, 2026-12: /etc/gwork/server.yaml edited by a person',
+    situation: 'A bound app’s mounted /etc/gwork/server.yaml must change',
+    bad: 'it asked a person with Coolify access to edit the file',
+    good: 'put mountPath and the new content through core, and check the answered size and sha256',
+    teaches: [/put mountPath and the whole new content/i, /asking a person with Coolify access/i],
+  },
+  {
     name: 'a person asking what each gate profile would change',
     card: 'config.gate_profiles',
     source: `${USE}: 1 read by a master`,

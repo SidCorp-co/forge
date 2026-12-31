@@ -1200,7 +1200,7 @@
     "by": "ISS-2388"
   },
   "PUT /api/projects/:projectId/integrations/coolify/mounts": {
-    "hash": "89e72506d13b0b63",
+    "hash": "bc8012c0edbd838b",
     "on": "2026-12-31",
     "by": "ISS-2388"
   },
