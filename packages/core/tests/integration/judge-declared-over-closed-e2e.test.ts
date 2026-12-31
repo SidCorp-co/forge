@@ -14,6 +14,7 @@
  * @direct-test-of packages/core/src/devices/run-session.ts
  * @direct-test-of packages/core/src/issues/issue-resting.ts
  * @direct-test-of packages/core/src/issues/criteria/verdict-role.ts
+ * @direct-test-of packages/core/src/issues/pattern-runs.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -224,6 +225,34 @@ describe('a judge declared over a closed issue', () => {
     });
     expect(verdict.status, JSON.stringify(verdict.body)).toBe(201);
     expect(await statusOf(world.closedId), 'judging moved a closed issue').toBe('closed');
+  });
+
+  // FB-1884: run 64c55d63's fails that reopened closed issues were stored under no run, so the run's
+  // writes listed only its passes; a judge naming no `run` is the one run declared over the issue on its box
+  it("records a verdict sent with no run under the run declared over the closed issue, and its writes list it", async () => {
+    const runId = randomUUID();
+    const opened = await declare(runId, ['ISS-1'], 'qa');
+    expect([opened.status, codes(opened.body)], JSON.stringify(opened.body)).toEqual([200, []]);
+    const judge = await judgeToken();
+    const verdict = await api(judge, 'POST', `/api/issues/${world.closedId}/verdicts`, {
+      criterion: 1,
+      verdict: 'fail',
+      reason: 'the reference code is gone on the served build',
+      identity: { kind: 'commit', sha: SHA },
+    });
+    expect(verdict.status, JSON.stringify(verdict.body)).toBe(201);
+    const [row] = (await db.execute(sql`
+      SELECT id::text, run_session_id::text AS session FROM criterion_verdicts
+       WHERE issue_id = ${world.closedId} AND reason = 'the reference code is gone on the served build'`)) as unknown as Array<{
+      id: string;
+      session: string | null;
+    }>;
+    const id = String(row?.id);
+    expect(row?.session, 'the fail was stored under no run').toBe(String((opened.body as Doc).sessionId));
+    const read = await api(judge, 'GET', `/api/projects/${world.projectId}/runs/standing/${runId}`);
+    expect(read.status, JSON.stringify(read.body).slice(0, 400)).toBe(200);
+    const writes = (read.body as { writes: { verdicts: Doc[] } }).writes;
+    expect(writes.verdicts.map((v) => v.id)).toEqual([id]);
   });
 
   it('opens over closed issues alone as before', async () => {

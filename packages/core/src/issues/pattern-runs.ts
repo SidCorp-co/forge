@@ -10,7 +10,7 @@ import type { PatternRefusal } from '@forge/contracts/patterns';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
-import { terminalSessionList } from './issue-lease.js';
+import { runSessionsDeclaredOverSql, terminalSessionList } from './issue-lease.js';
 import type { GateReader } from './ports.js';
 
 /** `box` is the device a box credential belongs to; `session` the run session the call is. */
@@ -306,7 +306,19 @@ async function leaseSessionOn(
        AND s.status NOT IN (${terminalSessionList})
      LIMIT 1
   `)) as unknown as Array<{ session_id: string }>;
-  return rows[0]?.session_id ?? null;
+  if (rows[0]) return rows[0].session_id;
+  // a judge declared over a closed issue holds no lease on it, so its verdict that reopens it would
+  // be stored under no run and read by no run's writes (FB-1884); one such run on the box is the run
+  const declared = (await executor.execute(sql`
+    SELECT d.session_id
+      FROM ${runSessionsDeclaredOverSql({
+        projectId: issue.project_id,
+        issueKey: canonicalIssueKey(Number(issue.iss_seq)),
+      })} d
+     WHERE d.device_id = ${args.box}
+     LIMIT 2
+  `)) as unknown as Array<{ session_id: string }>;
+  return declared.length === 1 ? (declared[0]?.session_id ?? null) : null;
 }
 
 /**
