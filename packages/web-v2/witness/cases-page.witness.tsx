@@ -35,6 +35,7 @@ const list = [
 const view: CaseView = {
   ...(list[1] as CaseSummary),
   participants: [],
+  origin: { none: "no member's room message is recorded for this case" },
   log: [
     { seq: 1, by: { role: "room_agent", projectId: PROJECT, userId: null }, move: "say", body: "A person reports the preview shows a blank page since this morning.", options: null, recommendation: null, evidence: null, at: ago(34) },
     { seq: 2, by: { role: "master", projectId: PROJECT, userId: null }, move: "say", body: "The last deploy changed the preview build; checking its log.", options: null, recommendation: null, evidence: null, at: ago(20) },
