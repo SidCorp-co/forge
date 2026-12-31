@@ -1,5 +1,7 @@
-// ISS-2321 c7, c8, c14: a sign-in takes the strictest tier of the environments signing in through it.
+// ISS-2321 c7, c8, c14: a sign-in takes the strictest tier of the environments signing in through it,
+// and of a `secret:<name>` line its tier policy declares, never below those environments.
 
+import { parseSecretRef } from '@forge/contracts/project-config';
 import {
   RESOURCE_TIERS,
   type ResourceTier,
@@ -35,12 +37,19 @@ async function profileUsers(projectId: string): Promise<Map<string, string[]>> {
   return out;
 }
 
-async function tierOver(projectId: string, names: string[]): Promise<SignInTier> {
+async function tierOver(projectId: string, names: string[], ref?: string): Promise<SignInTier> {
   const facts = await readTierFacts(projectId);
   const environments = [...new Set(names)].sort().map((name) => ({
     name,
-    ...tierOfResource({ kind: 'secret', name }, facts),
+    ...tierOfResource({ kind: 'environment', name }, facts),
   }));
+  const secret = ref === undefined ? null : parseSecretRef(ref);
+  const line = secret === null ? undefined : `secret:${secret.name}`;
+  const declared =
+    line === undefined ? undefined : facts.declared[line as keyof typeof facts.declared];
+  if (line !== undefined && declared !== undefined) {
+    environments.push({ name: line, tier: declared, via: 'declared in the tier policy' });
+  }
   const tier = environments.reduce<ResourceTier | null>(
     (worst, e) =>
       worst === null || RESOURCE_TIERS.indexOf(e.tier) > RESOURCE_TIERS.indexOf(worst)
@@ -63,7 +72,7 @@ export async function secretSignInTier(
     .map((p) => ({ id: p.profileId, refs: credentialRefs(p.document).map((r) => r.ref) }));
   if (draft) naming.push(draft);
   const names = naming.filter((p) => p.refs.includes(ref)).flatMap((p) => users.get(p.id) ?? []);
-  return tierOver(projectId, names);
+  return tierOver(projectId, names, ref);
 }
 
 export async function profileSignInTier(projectId: string, profileId: string): Promise<SignInTier> {
@@ -92,7 +101,7 @@ export function signInTierRefusal(input: {
 }): RefusalError | null {
   const { projectId, read, what, none, act, grantors } = input;
   if (read.reach === 'allow') return null;
-  const detail = `${what} takes the tier of the environments that sign in through it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} waits for a person: ${grantors} may make it. ${openingLine(projectId, read.tier)} Nothing was written.`;
+  const detail = `${what} takes the strictest tier of the environments that sign in through it and of a \`secret:<name>\` line the tier policy declares for it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} waits for a person: ${grantors} may make it. ${openingLine(projectId, read.tier)} Nothing was written.`;
   return new RefusalError(
     [{ code: 'TIER_ACT_EXCEEDS', path: '/secret', detail }],
     'TIER_ACT_EXCEEDS',

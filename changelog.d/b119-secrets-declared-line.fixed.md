@@ -1,0 +1,1 @@
+**A tier the policy declares for one secret is read again.** The `secret:<name>` line earlier refusals taught counts beside the environments signing in through that secret, never lowering their tier, and an environment is read by its own line.
