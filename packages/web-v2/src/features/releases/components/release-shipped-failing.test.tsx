@@ -3,6 +3,7 @@
 // name in the banner the Technical section carries: the issues closed because the work shipped, and
 // these are the follow-up's evidence.
 
+import { releaseCriterionCountOf } from "@forge/contracts/releases";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { releasePage } from "@/test/release-page";
@@ -41,9 +42,12 @@ describe("a release that shipped failing criteria", () => {
 });
 
 describe("a release that shipped failing criteria, read from a shared link (REQ-45 BC-14)", () => {
+  // a short counts as failing since ISS-2279, and a known issue that fails is named in place of the count
+  const passing = releasePage({ knownIssues: releasePage().knownIssues.filter((k) => releaseCriterionCountOf({ proven: false, standing: k.standing }) !== "failing") });
   const failing = releasePage({
+    ...passing,
     header: {
-      ...releasePage().header,
+      ...passing.header,
       shippedFailing: {
         count: 1,
         sentence: "Shipped with 1 failing criterion: ISS-5 c2",
@@ -61,7 +65,7 @@ describe("a release that shipped failing criteria, read from a shared link (REQ-
   });
 
   it("says nothing of it where nothing it carried failed", () => {
-    renderWithQuery(<ReleaseReport page={releasePage()} />);
+    renderWithQuery(<ReleaseReport page={passing} />);
     expect(failingItem()).toBeUndefined();
   });
 
