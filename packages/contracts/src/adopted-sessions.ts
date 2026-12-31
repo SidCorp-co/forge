@@ -27,7 +27,6 @@ const unixMs = z.number().int().min(0).max(8_640_000_000_000_000);
 export const ADOPTED_SESSION_LEVELS = ["watch", "managed"] as const;
 export type AdoptedSessionLevel = (typeof ADOPTED_SESSION_LEVELS)[number];
 
-/** What the box did to a managed session. */
 export const ADOPTED_ACTS = ["restarted", "restart_failed", "answered"] as const;
 export type AdoptedAct = (typeof ADOPTED_ACTS)[number];
 
@@ -44,7 +43,6 @@ export const adoptedSessionReportSchema = z
 		pane: masterPaneFactsSchema.nullable(),
 		lastActivityAgoMs: z.number().int().min(0).max(AGE_MS_MAX).nullable(),
 		level: z.enum(ADOPTED_SESSION_LEVELS).optional(),
-		/** The slug of the project whose seats are told of this session's stops. */
 		holder: text(100).nullable().optional(),
 		alertAfterMs: z.number().int().min(0).max(AGE_MS_MAX).nullable().optional(),
 		stop: sessionStopSchema.nullable().optional(),
@@ -109,7 +107,6 @@ export interface AdoptedSession {
 	goneAt: string | null;
 	level: AdoptedSessionLevel;
 	holder: string | null;
-	/** The newest first: each dialog or stall seen open and each act the box took. */
 	history: AdoptedSessionEvent[];
 }
 

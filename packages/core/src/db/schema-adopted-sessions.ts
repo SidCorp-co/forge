@@ -11,9 +11,7 @@ import { devices } from './schema-devices.js';
 
 const listed = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 
-// A Claude Code session a box watches and did not start (ISS-2384): an operator's ops session in a
-// tmux socket of its own. One row per box and name, written only by that box's report; a released
-// row stays, reading `released`, and is no longer listed.
+// A session a box watches and did not start (ISS-2384), one row per box and name.
 export const adoptedSessions = pgTable(
   'adopted_sessions',
   {
@@ -28,9 +26,7 @@ export const adoptedSessions = pgTable(
     target: text('target').notNull(),
     attachCommand: text('attach_command').notNull(),
     state: text('state', { enum: ADOPTED_SESSION_STATES }).notNull(),
-    /** `{ text, source, seenAt }` while stuck, else null. */
     dialog: jsonb('dialog'),
-    /** The hooks' facts in the master pane's shape, as last reported. */
     pane: jsonb('pane'),
     lastActivityAt: timestamp('last_activity_at', { withTimezone: true }),
     adoptedAt: timestamp('adopted_at', { withTimezone: true }).notNull().defaultNow(),
@@ -58,8 +54,6 @@ export const adoptedSessions = pgTable(
 
 export const SESSION_STOP_RECORDS = ['stop', ...ADOPTED_ACTS] as const;
 
-// Each dialog or stall a box saw stand, and each act it took on a managed session (ISS-2408). An
-// adopted session is named as adopted, a master `master:<session id>`.
 export const sessionStops = pgTable(
   'session_stops',
   {

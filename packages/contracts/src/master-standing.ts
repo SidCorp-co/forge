@@ -268,7 +268,6 @@ export const masterDialogRequestSchema = z.strictObject({
 			source: z.enum(["pane", "hooks"]),
 		})
 		.nullable(),
-	/** What has the pane stopped, dialog or not; resent while it stands so core can time it. */
 	stop: sessionStopSchema.nullable().optional(),
 });
 export const MASTER_DIALOG_SHAPE = `{ sessionId: uuid, dialog: { text: string (1-${MASTER_DIALOG_TEXT_MAX}), source: "pane" | "hooks" } | null, stop?: { kind, text, options } | null }`;

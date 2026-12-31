@@ -76,7 +76,6 @@ export async function recordActs(
   }
 }
 
-/** A box that only says what stands now: the episode opens with its first word and closes with its last. */
 export async function recordStanding(tx: Tx, s: SessionRef, stop: SessionStop | null, now: Date) {
   const [held] = await tx.select().from(sessionStops).where(open(s)).limit(1);
   if (held && held.kind === stop?.kind) return;
@@ -93,9 +92,7 @@ export interface AlertTarget {
   /** Why no project could be told, where `projectId` is null. */
   unnamed?: string;
   alertAfterMs: number;
-  /** A master cannot be asked about its own stop. */
   isMaster: boolean;
-  /** How the session is named and opened. */
   label: string;
   attach: string;
 }
@@ -169,7 +166,6 @@ async function settle(actor: CaseActor, row: Row) {
   await sayInCase(actor, caseId, { as: 'master', body: cleared, resolve: { outcome: cleared } });
 }
 
-/** Resolve the case of each stop that cleared, then raise each that has stood its time. */
 export async function alertStops(s: SessionRef, to: AlertTarget | null, now: Date) {
   const cleared = await db
     .select()
