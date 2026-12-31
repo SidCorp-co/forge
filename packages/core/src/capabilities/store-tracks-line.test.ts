@@ -85,7 +85,13 @@ describe('the source line a master reads (ISS-2394)', () => {
 
   it('names the repository, the covering connection and the agent first, inside the budget on a full index', () => {
     const long = 'x'.repeat(16);
-    const account = { profile: 'p', actor: long, role: 'project-member', environments: [] };
+    const account = {
+      profile: 'p',
+      actor: long,
+      role: 'project-member',
+      environments: [],
+      unaddressed: null,
+    };
     const environment = { name: long, tier: 'production', url: null, testing: null };
     const text = capabilityIndexText({
       projectId: ORVIO,

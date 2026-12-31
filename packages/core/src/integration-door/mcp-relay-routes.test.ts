@@ -23,6 +23,12 @@ vi.mock('../integrations/agent-access-store.js', () => ({
   ),
 }));
 
+vi.mock('../integrations/forge-reads.js', () => ({
+  forgeReads: () => ({
+    adminHolders: async () => [{ name: 'roto', kind: 'agent' as const, owner: false }],
+  }),
+}));
+
 const upstreamOf = vi.fn();
 vi.mock('../integrations/mcp-relay.js', async (orig) => ({
   ...(await orig<typeof import('../integrations/mcp-relay.js')>()),
@@ -127,7 +133,8 @@ describe('the project relay a master calls on its pane ticket (REQ-163)', () => 
     expect(res.status).toBe(403);
     const answer = (await res.json()) as { code: string; detail: string };
     expect(answer.code).toBe('INTEGRATION_RELAY_FORBIDDEN');
-    expect(answer.detail).toContain('project admin');
+    expect(answer.detail).toContain('PUT /api/projects/p-other/bindings/b-other');
+    expect(answer.detail).toContain('Ask roto (agent) first, which holds project.admin');
     expect(sent).toHaveLength(0);
   });
 
