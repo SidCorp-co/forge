@@ -907,7 +907,8 @@ mod tests {
     fn an_account_field_settles_two_accounts_and_none_is_picked_without_it() {
         let two = json!({ "loginRoute": "/api/auth/local", "email": "e@x.test",
                           "login": "judge-name", "password": "pw-1680" });
-        let refused = parse_secret(&two.to_string(), Some(("p-1680", "test", "growth-admin"))).unwrap_err();
+        let refused =
+            parse_secret(&two.to_string(), Some(("p-1680", "test", "growth-admin"))).unwrap_err();
         assert!(
             refused.contains("names `email` and `login` at once"),
             "{refused}"
