@@ -201,7 +201,6 @@ async function treeAsksOf(questionIds: readonly string[]) {
         (v: string | Date) => new Date(v),
       ),
       venue: conversations.externalId,
-      adapter: conversations.adapter,
       messageId: sql<string | null>`COALESCE(
         (SELECT m.external_id FROM conversation_messages m WHERE m.id = ${conversationAsks.sentMessageId}),
         (SELECT p.external_id FROM support_actions p WHERE p.tool = ${MASTER_POST} AND p.input->>'ask' = ${conversationAsks.id}::text LIMIT 1))`,
@@ -216,8 +215,8 @@ async function treeAsksOf(questionIds: readonly string[]) {
     );
   return rows.map((r) => {
     // a chat thread's venue is `<namespace> <rid> <thread>` (`support/rules.ts:supportVenueId`)
-    const parts = r.adapter === 'rocketchat' ? r.venue.split(' ') : [];
-    const [rid, thread] = parts.length >= 3 ? parts.slice(-2) : [r.venue, r.venue];
+    const parts = r.venue.split(' ');
+    const [rid, thread] = parts.length === 3 ? parts.slice(1) : [r.venue, r.venue];
     return { ...r, rid: rid as string, thread: thread as string };
   });
 }
