@@ -168,7 +168,8 @@ export async function waitingSuggestionsFor(
   const named = await targetsOf(projectId, rows);
   return rows.flatMap((r): WaitingSuggestion[] => {
     const mayAccept = r.kind === 'breakdown' ? mayBreakdown : mayReject;
-    if (!mayAccept && !mayReject) return [];
+    const rejects = mayReject || (r.kind === 'breakdown' && mayBreakdown);
+    if (!mayAccept && !rejects) return [];
     const t = targetOfRow(r);
     const target = named.get(t.id);
     if (!target) {
@@ -186,7 +187,7 @@ export async function waitingSuggestionsFor(
         producerId: r.producerId,
         createdAt: r.createdAt.toISOString(),
         mayAccept,
-        mayReject,
+        mayReject: rejects,
       },
     ];
   });

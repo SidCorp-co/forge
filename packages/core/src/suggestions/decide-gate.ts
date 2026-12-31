@@ -1,6 +1,7 @@
-// Who decides a suggestion (ISS-2095 c29): a revision_diff also the master outside strict (`masterActRefusal`).
+// Who decides a suggestion (ISS-2095 c29, c65): a revision_diff also the master outside strict; a breakdown is rejected under the switch that accepts it.
 
 import type { PermissionRefusal } from '@forge/contracts/permissions';
+import { currentPatScope } from '../credentials/pat-scope.js';
 import {
   actorFor,
   type MasterAsk,
@@ -11,7 +12,7 @@ import {
   permissionRefusalFor,
   projectResource,
 } from '../permissions/index.js';
-import { readGateProfile } from '../project-config/index.js';
+import { personGateOf, readGateProfile } from '../project-config/index.js';
 import type { SuggestionActor } from './read.js';
 
 export function suggestionDecideRefusal(
@@ -33,7 +34,13 @@ export async function suggestionDecideRefusalFor(
 ): Promise<PermissionRefusal | null> {
   if (kind !== 'revision_diff') {
     const who = actorFor(actor.userId, actor.agency);
-    return permissionRefusalFor(who, 'suggestions.approve', projectResource(projectId), act);
+    const where = projectResource(projectId);
+    const refusal = await permissionRefusalFor(who, 'suggestions.approve', where, act);
+    // the steward rejects only where its act names the approval (REQ-48 r2 decision 2)
+    const steward = currentPatScope()?.seat?.kind === 'steward';
+    if (refusal === null || kind !== 'breakdown' || steward) return refusal;
+    const gate = await personGateOf(projectId, 'breakdown', 'rejecting a breakdown');
+    return permissionRefusalFor(who, gate.permission, where, gate.act);
   }
   const facts = await permissionFactsOf(actor.userId, projectId);
   const profile = await readGateProfile(projectId);

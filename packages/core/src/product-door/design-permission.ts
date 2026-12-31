@@ -44,7 +44,7 @@ export const DESIGN_PERMISSION = {
     ),
     suggestion_reject: byRule(
       'suggestions/decide-gate.ts:suggestionDecideRefusal',
-      "suggestions.approve (for a revision_diff also the project's master outside strict), refused by name in the SUGGESTION_REFUSED envelope",
+      "suggestions.approve (for a revision_diff also the project's master outside strict), or for a breakdown whoever `approvals.breakdown` lets accept it, refused by name in the SUGGESTION_REFUSED envelope",
     ),
     suggestion_revise: byRule(
       'suggestions/propose.ts:reviseSuggestion',

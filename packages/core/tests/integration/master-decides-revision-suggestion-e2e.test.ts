@@ -4,7 +4,13 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, patToken, userToken } from '../helpers/api.js';
-import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestProject,
+  createTestUser,
+  makeAgreeReady,
+} from '../helpers/factories.js';
+import { underStrict } from '../helpers/project-controls.js';
 import { placedMasterToken } from '../helpers/support-master.js';
 
 let projectId = '';
@@ -12,6 +18,7 @@ let req = '';
 let owner = '';
 let master = '';
 let plainAgent = '';
+let ownerId = '';
 const at = (path: string) => `/api/projects/${projectId}${path}`;
 
 const KEPT = { code: 'BC-1', body: 'A saved board shows every card it had.' };
@@ -32,6 +39,7 @@ beforeAll(async () => {
   const person = await createTestUser({ verified: true });
   const agent = await createTestUser({ kind: 'agent' });
   const other = await createTestUser({ kind: 'agent' });
+  ownerId = person.id;
   projectId = (await createTestProject(person.id)).id;
   await addProjectMember(projectId, agent.id, 'member');
   await addProjectMember(projectId, other.id, 'member');
@@ -84,5 +92,51 @@ describe("a builder's revision suggestion is the master's to decide outside stri
     const res = await api(plainAgent, 'POST', at(`/suggestions/${id}/accept`), { reason: 'x' });
     expect(res.status).toBe(403);
     expect(JSON.stringify(res.body)).toContain('suggestions.approve');
+  });
+});
+
+describe('a breakdown is rejected under the switch that accepts it (ISS-2402, ISS-2095 c65)', () => {
+  async function breakdown(): Promise<string> {
+    const made = await api(owner, 'POST', at('/requirements'), {
+      title: 'The board shows its owner',
+      reason: 'the rule it states',
+      criteria: [{ body: KEPT.body }],
+    });
+    const key = made.body.key as string;
+    await makeAgreeReady(projectId, Number(key.slice(4)), ownerId);
+    await api(owner, 'POST', at(`/requirements/${key}/revisions/1/propose`), {});
+    await api(owner, 'POST', at(`/requirements/${key}/revisions/1/accept`), { reason: 'BA' });
+    await api(owner, 'POST', at(`/requirements/${key}/agree`), { revision: 1, reason: 'r1' });
+    const res = await api(owner, 'POST', at('/suggestions'), {
+      kind: 'breakdown',
+      requirement: key,
+      baseRevision: 1,
+      payload: {
+        issues: [
+          {
+            title: 'Save every card',
+            criteria: [{ body: 'a reload shows every card', tracesTo: 'BC-1' }],
+            complexity: 's',
+            builds: null,
+          },
+        ],
+      },
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return (res.body.suggestion as { id: string }).id;
+  }
+  const reject = (id: string) =>
+    api(master, 'POST', at(`/suggestions/${id}/reject`), { reason: 'one slice is missing' });
+
+  it('by the placed master where the switch is off', async () => {
+    const res = await reject(await breakdown());
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  });
+
+  it('by nobody short of suggestions.approve on a strict project, refused by name', async () => {
+    const id = await breakdown();
+    const res = await underStrict(projectId, ownerId, () => reject(id));
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(res.body)).toContain('rejecting a breakdown');
   });
 });

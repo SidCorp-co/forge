@@ -2180,7 +2180,7 @@ export const SAID = {
 	"requirements.rule.overdue": { en: ", and it is overdue" },
 	"requirements.who.ba": { en: "BA" },
 	"requirements.rule.breakdownWaits": {
-		en: "a breakdown suggestion waits on a person",
+		en: "a proposed breakdown waits to be accepted or rejected",
 	},
 	"requirements.rule.replan": {
 		en: "planned against an earlier revision than r{r}",

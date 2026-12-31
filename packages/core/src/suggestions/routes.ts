@@ -129,7 +129,7 @@ const ACCEPT = requiresByRule(
 );
 const REJECT = requiresByRule(
   'suggestions/decide-gate.ts:suggestionDecideRefusal',
-  "suggestions.approve (for a revision_diff also the project's master outside strict), refused by name in the SUGGESTION_REFUSED envelope",
+  "suggestions.approve (for a revision_diff also the project's master outside strict), or for a breakdown whoever `approvals.breakdown` lets accept it, refused by name in the SUGGESTION_REFUSED envelope",
 );
 const REVISE = requiresByRule(
   'suggestions/propose.ts:reviseSuggestion',
