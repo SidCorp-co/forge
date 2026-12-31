@@ -276,7 +276,7 @@ function WorkspaceShell({ children }: { children: React.ReactNode }) {
   if (signInStopped) return <SignInStopped />;
   return (
     <ShellContext project={railProject} projectRef={railRef} tourRelease={tourRelease} dock={dock} openPalette={openPalette} searchPalette={searchPalette}>
-    <div className="flex h-dvh overflow-hidden bg-shell" data-print="frame" data-shell>
+    <div className="relative flex h-dvh overflow-hidden bg-shell" data-print="frame" data-shell>
       <div className="hidden h-full md:block" data-testid="desktop-sidebar" data-print="chrome">
         <WorkspaceSidebar
           collapsed={sidebar.collapsed}

@@ -172,6 +172,11 @@ describe("the shell", () => {
     expect(navRail).toMatch(/data-layer="shell"\s+className=\{cn\(\s+"flex h-full flex-none flex-col border-r border-line-region bg-shell"/);
   });
 
+  it("keeps a page's absolute descendants inside its scroller, so the document never scrolls the shell away (ISS-2393)", () => {
+    expect(workspaceFrame).toMatch(/export const WORKSPACE_MAIN = "[^"]*\brelative\b/);
+    expect(shellRoute).toMatch(/className="[^"]*\brelative\b[^"]*" data-print="frame" data-shell/);
+  });
+
   it("stands the phone's nav drawer on the same base layer as the sidebar", () => {
     expect(drawer).toMatch(/data-layer="shell" className="[^"]*\bbg-shell\b[^"]*\btext-fg\b/);
   });
