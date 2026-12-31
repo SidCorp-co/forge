@@ -151,10 +151,14 @@ export function criterionReadingsAt(
       b.at.localeCompare(a.at),
     );
     const later = (v: CarriedVerdict) => laterBuildReading(v, issue.id, build, served);
+    const atHead = (v: CarriedVerdict) =>
+      judgedOn === null &&
+      v.identityKind === 'commit' &&
+      heads.has(v.commitSha?.trim().toLowerCase() ?? '');
     const inLineage = (v: CarriedVerdict) => {
       const sha = v.identityKind === 'commit' ? v.commitSha?.trim().toLowerCase() : null;
-      if (!sha || build === null) return false;
-      if (heads.has(sha)) return true;
+      if (!sha || build === null || judgedOn !== null) return false;
+      if (atHead(v)) return true;
       const over = served?.get(issue.id)?.get(carriageKey(build, sha));
       return !!over && 'earlier' in over && over.earlier.kind === 'descends';
     };
@@ -165,7 +169,7 @@ export function criterionReadingsAt(
       (v) =>
         (countedForClass(v, cls, build, judgedOn, versions, reopenedAt) ||
           later(v)?.carried === true ||
-          (v.verdict === 'pass' && heads.has(v.commitSha?.toLowerCase() ?? ''))) &&
+          (v.verdict === 'pass' && atHead(v))) &&
         !(fixedAt && (v.verdict === 'fail' || v.verdict === 'short') && v.at < fixedAt),
     );
     const read = verifiedOf(counted, judge);
