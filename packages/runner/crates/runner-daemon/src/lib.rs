@@ -46,6 +46,7 @@ pub mod session_beat;
 pub mod session_ledger;
 pub mod session_tokens;
 pub mod skill_pull;
+mod stop;
 pub mod wake_source;
 
 use runner_agent::chat;

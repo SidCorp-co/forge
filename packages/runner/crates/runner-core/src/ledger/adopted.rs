@@ -232,6 +232,19 @@ impl Ledger {
             }));
         }
         let at = now();
+        for table in [
+            "adopted_launch",
+            "adopted_managed",
+            "adopted_stops",
+            "adopted_acts",
+            "adopted_restarts",
+        ] {
+            tx.execute(
+                &format!("DELETE FROM {table} WHERE name = ?1"),
+                params![new.name],
+            )
+            .map_err(sql_err)?;
+        }
         tx.execute(
             "INSERT OR REPLACE INTO adopted_sessions
                (name, socket, target, socket_path, pane_id, pane_pid, session, folder, role, adopted_at, released_at)
@@ -329,6 +342,9 @@ impl Ledger {
                 params![name, released_at],
             )
             .map_err(sql_err)?;
+        if n > 0 {
+            self.drop_managed_state(name)?;
+        }
         Ok(n > 0)
     }
 }

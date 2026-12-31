@@ -259,11 +259,15 @@ pub async fn report_dialog(
     client: &CoreClient,
     session_id: &str,
     dialog: Option<(&str, &str)>,
+    stop: Option<Option<&crate::adopted::Stop>>,
 ) -> Result<()> {
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "sessionId": session_id,
         "dialog": dialog.map(|(text, source)| serde_json::json!({ "text": text, "source": source })),
     });
+    if let Some(stop) = stop {
+        body["stop"] = serde_json::json!(stop);
+    }
     let req = client
         .post("/api/devices/me/master-session/dialog")
         .json(&body);

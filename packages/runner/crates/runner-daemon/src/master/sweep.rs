@@ -1,5 +1,6 @@
 use super::*;
-use runner_workspace::bg_session::BgSession;
+use runner_transport::adopted::Stop;
+use runner_workspace::bg_session::{launch, BgSession};
 use runner_workspace::composer;
 
 #[derive(Debug, Clone)]
@@ -407,27 +408,36 @@ pub(crate) async fn report_pane_dialog(
         return;
     };
     let reported = activity.get(&session_id);
-    let on_pane = match resident::presence(&name).await {
+    let (on_pane, stop) = match resident::presence(&name).await {
         resident::Presence::Alive(s) => {
-            stopped_on(&name, Some(&s)).map_or(PaneSaid::Clear, PaneSaid::Dialog)
+            let dialog = stopped_on(&name, Some(&s));
+            let printed = match s.id.as_deref() {
+                Some(id) => launch::logs(id).await.ok(),
+                None => None,
+            };
+            let stop = master_stop(dialog.as_deref(), printed.as_deref());
+            (dialog.map_or(PaneSaid::Clear, PaneSaid::Dialog), Some(stop))
         }
-        _ => PaneSaid::Unread,
+        _ => (PaneSaid::Unread, None),
     };
     let dialog = dialog_of(on_pane, reported.as_ref());
     let text = dialog.as_ref().map(|(t, _)| t.as_str());
-    if !masters.claim_dialog_report(project_id, &session_id, text) {
+    let standing = stop.as_ref().and_then(Option::as_ref);
+    let said = claimed(text, standing, agent_activity::now_ms());
+    if !masters.claim_dialog_report(project_id, &session_id, said.as_deref()) {
         return;
     }
     let sent = master_api::report_dialog(
         client,
         &session_id,
         dialog.as_ref().map(|(t, src)| (t.as_str(), *src)),
+        stop.as_ref().map(Option::as_ref),
     )
     .await;
-    match (sent, text) {
-        (Ok(()), Some(text)) => tracing::warn!(
-            "[master] {project_id}: {name} is stopped on a dialog only a person answers ({text}); core now reads it waiting on a person"
-        ),
+    match (sent, text.or(standing.map(|s| s.text.as_str()))) {
+        (Ok(()), Some(text)) => {
+            tracing::warn!("[master] {project_id}: {name} is stopped ({text}); core was told")
+        }
         (Ok(()), None) => {}
         (Err(e), _) => {
             masters.forget_dialog_report(project_id);
@@ -435,6 +445,28 @@ pub(crate) async fn report_pane_dialog(
                 "[master] {project_id}: could not tell core what {name}'s pane is stopped on: {e} — the next sweep sends it again"
             );
         }
+    }
+}
+
+pub(crate) fn master_stop(dialog: Option<&str>, printed: Option<&str>) -> Option<Stop> {
+    printed.and_then(crate::stop::on_screen).or_else(|| {
+        dialog.map(|text| Stop {
+            kind: "dialog".to_string(),
+            text: composer::excerpt(text, 400),
+            options: Vec::new(),
+        })
+    })
+}
+
+pub(crate) fn claimed(dialog: Option<&str>, stop: Option<&Stop>, now_ms: i64) -> Option<String> {
+    match stop {
+        Some(s) => Some(format!(
+            "{}|{}|{}",
+            dialog.unwrap_or_default(),
+            s.kind,
+            now_ms / 60_000
+        )),
+        None => dialog.map(str::to_string),
     }
 }
 
@@ -446,6 +478,17 @@ mod tests {
 
     fn session(json: &str) -> BgSession {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn a_master_stopped_on_a_login_change_is_read_off_its_output_and_said_again_each_minute() {
+        let printed = "\u{25cf} Done.\n  \u{23bf}  Automatic continue stopped \u{b7} your login changed or ended\n";
+        let stop = master_stop(None, Some(printed)).expect("the stopped master read as idle");
+        assert_eq!(stop.kind, "auto_continue_stopped");
+        assert_eq!(master_stop(None, Some("\u{25cf} Done.\n")), None);
+        let said = claimed(None, Some(&stop), 0);
+        assert_eq!(claimed(None, Some(&stop), 59_000), said);
+        assert_ne!(claimed(None, Some(&stop), 60_000), said);
     }
 
     /// ISS-1081's question asked of the roster: a master stopped on a prompt

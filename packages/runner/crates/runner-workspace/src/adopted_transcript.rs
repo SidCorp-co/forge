@@ -29,6 +29,11 @@ impl Seat {
             .max()
     }
 
+    pub fn session_of(&self, pane_pid: u32) -> Option<(u32, String)> {
+        self.first_own_session_breadth_first(pane_pid)
+            .map(|(_, r)| (r.pid, r.session_id))
+    }
+
     fn first_own_session_breadth_first(&self, pane_pid: u32) -> Option<(PathBuf, Record)> {
         let mut queue = VecDeque::from([(pane_pid, 0usize)]);
         let mut seen = std::collections::BTreeSet::new();
@@ -55,6 +60,7 @@ impl Seat {
         let raw = std::fs::read(config.join("sessions").join(format!("{pid}.json"))).ok()?;
         let raw: serde_json::Value = serde_json::from_slice(&raw).ok()?;
         let record = Record {
+            pid,
             session_id: raw.get("sessionId")?.as_str()?.to_string(),
             cwd: raw.get("cwd").and_then(|c| c.as_str()).map(PathBuf::from),
         };
@@ -105,6 +111,7 @@ impl Seat {
 
 #[derive(Debug, Clone)]
 struct Record {
+    pid: u32,
     session_id: String,
     cwd: Option<PathBuf>,
 }

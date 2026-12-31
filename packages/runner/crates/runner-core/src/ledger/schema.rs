@@ -109,6 +109,27 @@ CREATE TABLE IF NOT EXISTS adopted_sessions (
   adopted_at       INTEGER NOT NULL,
   released_at      INTEGER
 );
+CREATE TABLE IF NOT EXISTS adopted_launch (name TEXT PRIMARY KEY, spec TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS adopted_managed (
+  name            TEXT PRIMARY KEY,
+  holder          TEXT NOT NULL,
+  alert_after_ms  INTEGER NOT NULL,
+  answers         TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS adopted_stops (
+  name            TEXT NOT NULL,
+  first_seen_at   INTEGER NOT NULL,
+  kind            TEXT NOT NULL,
+  text            TEXT NOT NULL,
+  options         TEXT NOT NULL,
+  cleared_at      INTEGER,
+  answered        INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (name, first_seen_at)
+);
+CREATE TABLE IF NOT EXISTS adopted_acts (
+  name TEXT NOT NULL, act TEXT NOT NULL, at INTEGER NOT NULL, detail TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS adopted_restarts (name TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS master_authority (
   project_id      TEXT PRIMARY KEY,
   slug            TEXT NOT NULL,

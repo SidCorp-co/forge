@@ -62,6 +62,19 @@ pub fn read(capture: &str) -> Composer {
     }
 }
 
+pub fn plain_lines(capture: &str) -> Vec<String> {
+    rendered(capture).into_iter().map(|l| l.all).collect()
+}
+
+pub fn choice_list(capture: &str) -> Option<(Vec<String>, usize)> {
+    if standing(capture) == Standing::Nothing {
+        return None;
+    }
+    let lines = rendered(capture);
+    let (at, _) = choice(&lines)?;
+    numbered(&lines, at).map(|n| (n.options, n.highlighted))
+}
+
 /// What Claude Code draws on its spinner row for as long as a turn runs
 /// (2.1.319: `✻ Pondering… (12s · ↑ 1.2k tokens · esc to interrupt)`).
 const TURN_RUNNING: &str = "esc to interrupt";

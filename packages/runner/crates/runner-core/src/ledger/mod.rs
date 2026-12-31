@@ -17,6 +17,8 @@
 mod adopted;
 pub use adopted::{AdoptRefusal, Adopted, NewAdoption};
 mod agents;
+mod managed;
+pub use managed::{ActRow, Managed, StopRow};
 mod masters;
 mod release;
 pub use release::{Rearmed, RETIRED_HOLDER_REFUSAL};

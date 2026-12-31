@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 use std::path::PathBuf;
 
-use runner_workspace::adopted_pane::{Answer, SystemTmux, READ_VERBS};
+use runner_core::ledger::Managed;
+use runner_workspace::adopted_pane::{Answer, Hands, SystemTmux, READ_VERBS};
+use runner_workspace::launch_spec::LaunchSpec;
 
 use super::*;
 
@@ -512,7 +514,7 @@ async fn a_dialog_that_closes_clears_stuck_on_the_next_look_though_the_hooks_las
         .pass(&mut led, &tmux, &activity, &seat(), &core, NOW_MS)
         .await;
     match &seen[0].health {
-        Some(Health::Stuck { dialog, source }) => {
+        Some(Health::Stuck { dialog, source, .. }) => {
             assert_eq!(*source, "pane");
             assert!(
                 dialog.contains("Bash command") && dialog.contains("proceed"),
@@ -726,3 +728,5 @@ async fn a_session_working_without_drawing_reads_its_transcript_s_time_not_the_p
         .await;
     assert_eq!(core.reports.borrow()[0][0].last_activity_ago_ms, None);
 }
+
+mod managed_level;

@@ -2,6 +2,8 @@
 
 use runner_core::ledger::AdoptRefusal;
 
+use crate::launch_spec::LaunchSpec;
+
 pub const READ_VERBS: [&str; 2] = ["display-message", "capture-pane"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +53,54 @@ impl Tmux for SystemTmux {
             stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
         })
+    }
+}
+
+/// The two writes a managed session takes (ISS-2408), kept apart from [`Tmux`] so that reading a
+/// watch-only pane can never reach them.
+#[expect(
+    async_fn_in_trait,
+    reason = "a test seam implemented only inside this workspace; no caller needs its future to be Send"
+)]
+pub trait Hands {
+    async fn start(&self, spec: &LaunchSpec) -> Result<(), String>;
+    async fn keys(&self, socket: &str, pane_id: &str, keys: &[&str]) -> Result<(), String>;
+}
+
+async fn written(socket: &str, args: &[String]) -> Result<(), String> {
+    let out = tokio::process::Command::new("tmux")
+        .arg(socket_flag(socket))
+        .arg(socket)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await
+        .map_err(|e| format!("tmux could not be run: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
+}
+
+impl Hands for SystemTmux {
+    async fn start(&self, spec: &LaunchSpec) -> Result<(), String> {
+        let mut args: Vec<String> = ["new-session", "-d", "-x", "200", "-y", "50", "-s"]
+            .map(String::from)
+            .to_vec();
+        args.extend([spec.session.clone(), "-c".into(), spec.cwd.clone()]);
+        for (name, value) in &spec.env {
+            args.extend(["-e".into(), format!("{name}={value}")]);
+        }
+        args.push("--".into());
+        args.extend(spec.resume_argv());
+        written(&spec.socket, &args).await
+    }
+
+    async fn keys(&self, socket: &str, pane_id: &str, keys: &[&str]) -> Result<(), String> {
+        let mut args = vec!["send-keys".to_string(), "-t".into(), pane_id.into()];
+        args.extend(keys.iter().map(|k| (*k).to_string()));
+        written(socket, &args).await
     }
 }
 

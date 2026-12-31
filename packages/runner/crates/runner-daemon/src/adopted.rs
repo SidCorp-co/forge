@@ -1,22 +1,26 @@
-//! Watches a Claude Code session this box did not start. Watch only: its pane is never created,
-//! restarted, ended or typed into, and a pane that exits reads gone and stays gone.
+//! Watches a Claude Code session this box did not start. A watched pane is never created,
+//! restarted, ended or typed into, and one that exits reads gone and stays gone; only a session
+//! opted in as managed takes the acts in [`managed`].
 
 use std::collections::BTreeSet;
 use std::time::Duration;
 
 use runner_core::agent_activity::{self, Activities, Activity, Doing, Event, Report};
-use runner_core::ledger::{AdoptRefusal, Adopted, Ledger, NewAdoption};
+use runner_core::ledger::{ActRow, AdoptRefusal, Adopted, Ledger, NewAdoption};
 use runner_platform::error::Result;
-use runner_transport::adopted::{self as adopted_api, AdoptedReport, Dialog};
+use runner_transport::adopted::{self as adopted_api, Act, AdoptedReport, Dialog, Episode, Stop};
 use runner_transport::CoreClient;
 use runner_workspace::adopted_pane::{self, PaneRead, Tmux};
 use runner_workspace::adopted_transcript::Seat;
 use runner_workspace::bg_session::prompt;
 use runner_workspace::composer::{self, Composer, Standing};
+use runner_workspace::launch_spec::{self, LaunchSpec};
 use runner_workspace::terminal::{CHAT_PREFIX, JOB_PREFIX, MASTER_PREFIX};
 
 use crate::control::{AdoptedPane, HookNames};
 use crate::master::{dialog_of, PaneSaid};
+
+pub mod managed;
 
 pub const EVERY: Duration = Duration::from_secs(15);
 
@@ -71,6 +75,20 @@ fn placed_by_this_box(session: &str) -> bool {
     [MASTER_PREFIX, JOB_PREFIX, CHAT_PREFIX]
         .iter()
         .any(|p| session == *p || session.starts_with(&format!("{p}-")))
+}
+
+pub fn capture_launch(
+    led: &Ledger,
+    seat: &Seat,
+    row: &Adopted,
+) -> std::result::Result<LaunchSpec, String> {
+    let pid = row
+        .pane_pid
+        .ok_or_else(|| "tmux gave no process for its pane".to_string())?;
+    let spec = launch_spec::capture(seat, pid, &row.socket, &row.session)?;
+    let raw = serde_json::to_string(&spec).map_err(|e| e.to_string())?;
+    led.set_launch(&row.name, &raw).map_err(|e| e.to_string())?;
+    Ok(spec)
 }
 
 pub async fn adopt(
@@ -150,7 +168,9 @@ pub enum Health {
     Stuck {
         dialog: String,
         source: &'static str,
+        stop: Option<Stop>,
     },
+    Stalled(Stop),
     Gone(String),
 }
 
@@ -160,6 +180,7 @@ impl Health {
             Health::Alive => "alive",
             Health::WaitingPrompt => "waiting_prompt",
             Health::Stuck { .. } => "stuck",
+            Health::Stalled(_) => "stalled",
             Health::Gone(_) => "gone",
         }
     }
@@ -205,12 +226,20 @@ pub fn health(read: &PaneRead, hooks: Option<&Activity>) -> Health {
         PaneRead::Seen { screen, .. } => Some(screen.as_str()),
         PaneRead::Unread(_) => None,
     };
+    let stop = screen.and_then(crate::stop::on_screen);
+    if let Some(stop) = stop.as_ref().filter(|s| crate::stop::stalls(&s.kind)) {
+        return Health::Stalled(stop.clone());
+    }
     let said = match screen {
         Some(s) => dialog_on_screen(s).map_or(PaneSaid::Clear, PaneSaid::Dialog),
         None => PaneSaid::Unread,
     };
     if let Some((dialog, source)) = dialog_of(said, hooks) {
-        return Health::Stuck { dialog, source };
+        return Health::Stuck {
+            dialog,
+            source,
+            stop,
+        };
     }
     if let Some(s) = screen {
         if composer::turn_running(s) {
@@ -236,7 +265,7 @@ pub fn report_of(
 ) -> AdoptedReport {
     let (state, dialog) = match read.map(|(_, h)| h) {
         None => ("released", None),
-        Some(Health::Stuck { dialog, source }) => (
+        Some(Health::Stuck { dialog, source, .. }) => (
             "stuck",
             Some(Dialog {
                 text: dialog.clone(),
@@ -262,6 +291,107 @@ pub fn report_of(
         dialog,
         pane,
         last_activity_ago_ms,
+        level: "watch",
+        holder: None,
+        alert_after_ms: None,
+        stop: read.and_then(|(_, h)| h.stop()),
+        episodes: Vec::new(),
+        acts: Vec::new(),
+    }
+}
+
+impl Health {
+    pub fn stop(&self) -> Option<Stop> {
+        match self {
+            Health::Stalled(stop) => Some(stop.clone()),
+            Health::Stuck { dialog, stop, .. } => Some(stop.clone().unwrap_or_else(|| Stop {
+                kind: "permission".to_string(),
+                text: dialog.clone(),
+                options: Vec::new(),
+            })),
+            _ => None,
+        }
+    }
+}
+
+fn carry(led: &Ledger, report: &mut AdoptedReport, seen: Option<&Health>, now_ms: i64) {
+    let name = report.name.clone();
+    // a screen that could not be read closes nothing
+    if let Some(health) = seen {
+        let stop = health.stop();
+        let noted = led.note_stop(
+            &name,
+            stop.as_ref()
+                .map(|s| (s.kind.as_str(), s.text.as_str(), s.options.as_slice())),
+            now_ms,
+        );
+        match noted {
+            Ok(true) => match &stop {
+                Some(s) => tracing::warn!("[adopted] {name}: stopped on {}: {}", s.kind, s.text),
+                None => tracing::info!("[adopted] {name}: no longer stopped"),
+            },
+            Ok(false) => {}
+            Err(e) => tracing::warn!("[adopted] {name}: the stop was not recorded: {e}"),
+        }
+    }
+    let owed = (|| -> Result<()> {
+        if let Some(m) = led.managed(&name)? {
+            report.level = "managed";
+            report.holder = Some(m.holder);
+            report.alert_after_ms = Some(m.alert_after_ms);
+        }
+        report.episodes = led
+            .stops(&name)?
+            .into_iter()
+            .map(|s| Episode {
+                stop: Stop {
+                    kind: s.kind,
+                    text: s.text,
+                    options: s.options,
+                },
+                first_seen_at: s.first_seen_at,
+                cleared_at: s.cleared_at,
+            })
+            .collect();
+        report.acts = led
+            .acts(&name)?
+            .into_iter()
+            .map(|a| Act {
+                act: a.act,
+                at: a.at,
+                detail: a.detail,
+            })
+            .collect();
+        Ok(())
+    })();
+    if let Err(e) = owed {
+        tracing::warn!("[adopted] {name}: the ledger's record of it could not be read: {e}");
+    }
+}
+
+fn heard(led: &Ledger, reports: &[AdoptedReport]) {
+    for r in reports {
+        let closed: Vec<i64> = r
+            .episodes
+            .iter()
+            .filter(|e| e.cleared_at.is_some())
+            .map(|e| e.first_seen_at)
+            .collect();
+        let acts: Vec<ActRow> = r
+            .acts
+            .iter()
+            .map(|a| ActRow {
+                act: a.act.clone(),
+                at: a.at,
+                detail: a.detail.clone(),
+            })
+            .collect();
+        if let Err(e) = led.told(&r.name, &closed, &acts) {
+            tracing::warn!(
+                "[adopted] {}: what Forge heard was not cleared: {e}",
+                r.name
+            );
+        }
     }
 }
 
@@ -299,7 +429,10 @@ fn fingerprint(reports: &[AdoptedReport]) -> String {
         .iter()
         .map(|r| {
             format!(
-                "{}|{}|{}|{}",
+                "{}|{}|{}|{}|{}|{}|{}",
+                r.level,
+                r.episodes.len(),
+                r.acts.len(),
                 r.name,
                 r.state,
                 r.dialog.as_ref().map_or("", |d| d.text.as_str()),
@@ -349,13 +482,10 @@ impl Watch {
                 PaneRead::Seen { pid: Some(pid), .. } => seat.last_written_ms(*pid),
                 _ => None,
             };
-            reports.push(report_of(
-                a,
-                Some((&read, &h)),
-                hooks.as_ref(),
-                written,
-                now_ms,
-            ));
+            let mut report = report_of(a, Some((&read, &h)), hooks.as_ref(), written, now_ms);
+            let looked = (!matches!(read, PaneRead::Unread(_))).then_some(&h);
+            carry(led, &mut report, looked, now_ms);
+            reports.push(report);
             seen.push(Seen {
                 name: a.name.clone(),
                 health: Some(h),
@@ -373,6 +503,7 @@ impl Watch {
             Ok(()) => {
                 self.sent = Some((print, now_ms));
                 self.unheard = None;
+                heard(led, &reports);
                 for a in rows.iter().filter(|a| a.released_at.is_some()) {
                     if let Some(at) = a.released_at {
                         if let Err(e) = led.forget_released(&a.name, at) {
@@ -415,16 +546,12 @@ pub async fn run(
                     ledger = Ledger::default_path().and_then(|p| Ledger::open(&p)).ok();
                 }
                 let Some(led) = ledger.as_mut() else { continue };
-                watch
-                    .pass(
-                        led,
-                        &adopted_pane::SystemTmux,
-                        &activity,
-                        &seat,
-                        &client,
-                        agent_activity::now_ms(),
-                    )
+                let tmux = adopted_pane::SystemTmux;
+                let now = agent_activity::now_ms();
+                let seen = watch
+                    .pass(led, &tmux, &activity, &seat, &client, now)
                     .await;
+                managed::act(led, &tmux, &tmux, &seat, &seen, now).await;
             }
             _ = cancel.changed() => { if *cancel.borrow() { break; } }
         }

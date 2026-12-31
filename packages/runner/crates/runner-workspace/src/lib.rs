@@ -11,6 +11,7 @@ pub mod git_exclude;
 pub mod headroom;
 pub mod held_report;
 pub mod hook_install;
+pub mod launch_spec;
 pub mod master_skill;
 pub mod mcp;
 pub mod orientation;
