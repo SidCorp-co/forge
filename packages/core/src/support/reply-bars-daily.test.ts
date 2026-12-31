@@ -14,6 +14,7 @@ import {
   type DailyBarsDeps,
   runDailyBars,
 } from './reply-bars-daily.js';
+import { caseFiguresOf } from './reply-case-figures.js';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 
 const NO_DEBT = {
@@ -124,6 +125,7 @@ const ROOM = (over: Partial<RoomReplyMetrics> = {}): RoomReplyMetrics => ({
   editedTells: 0,
   lateEdits: 0,
   reuseHits: 0,
+  ...caseFiguresOf([], undefined, 0),
   ...over,
 });
 

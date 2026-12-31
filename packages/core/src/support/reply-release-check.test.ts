@@ -77,6 +77,7 @@ describe('which release needs the check', () => {
       unreachable_place: 1535,
       coordination_post: 1535,
       no_investigation: 1535,
+      internal_progress_post: 1535,
       tell_unposted: 1585,
       tell_edited: 1585,
       late_edit: 1588,

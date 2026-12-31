@@ -35,11 +35,11 @@ import { maxInWindow, median, percentile } from './reply-burst.js';
 import {
   type CaseFigures,
   type CaseRule,
-  caseBreaches,
   caseColumns,
   caseFieldsOf,
   caseFiguresOf,
   caseLine,
+  internalEventBreaches,
   readTurnCounts,
   type TurnCounts,
 } from './reply-case-figures.js';
@@ -417,7 +417,7 @@ export function barBreaches(rooms: readonly RoomReplyMetrics[]): BarBreach[] {
         detail: `${m.uninvestigatedOutcomes} of ${m.replies} outcome posts stood with no look, read, ask or answer behind them in their turn, the bar is none`,
       });
     }
-    out.push(...messageBreaches(m), ...tellBreaches(m), ...caseBreaches(m));
+    out.push(...messageBreaches(m), ...tellBreaches(m), ...internalEventBreaches(m));
   }
   return out;
 }

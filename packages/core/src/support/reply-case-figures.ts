@@ -71,7 +71,7 @@ export function caseFiguresOf(
   };
 }
 
-export function caseBreaches(
+export function internalEventBreaches(
   m: CaseFigures & { room: string },
 ): { room: string; rule: CaseRule; detail: string }[] {
   return m.internalProgressPosts > 0
