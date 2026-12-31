@@ -149,7 +149,7 @@ describe('a release act names the attempt making it', () => {
     const [job] = await rows<{ id: string }>(sql`
       SELECT id FROM jobs WHERE pipeline_run_id = ${runId} AND type = 'release_batch'`);
 
-    for (const status of ['queued', 'dispatched']) {
+    for (const status of ['queued', 'dispatched'] as const) {
       await setStatus(String(job?.id), status);
       const early = await api(token, 'POST', at, { note: 'shipped' });
       expect(codeOf(early.body), JSON.stringify(early.body)).toBe('RELEASE_NOT_DEPLOYED');
