@@ -1,0 +1,1 @@
+**Closing a reopened issue with `unmet` is refused by name, not a server error.** With nothing landed since the reopen, the close names `UNMET_NOT_APPLICABLE` and how to close, and the count sent reads `unmetSent`.

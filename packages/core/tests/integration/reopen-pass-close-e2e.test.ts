@@ -69,6 +69,21 @@ describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its 
     }
   });
 
+  // ISS-2389 (Sentry FORGE-DEV-CORE-4P): the count of `unmet` sent rode `details.unmet`, which this
+  // refusal maps as `{criterion, why}[]`, so the close answered 500 `unmet.map is not a function`
+  it('refuses `unmet` on the close of a reopen with nothing landed since, by name, never a 500', async () => {
+    const id = await reopened();
+    await verdict(id, 1);
+    await verdict(id, 2);
+    const r = await close(id, { unmet: [{ criterion: 2, to: 'requirement' }] });
+    expect(r.status, JSON.stringify(r.json)).toBe(422);
+    const [first] = refusalsOf(r) as Array<{ code: string; detail: string; details?: unknown }>;
+    expect(first?.code).toBe('REOPEN_NOT_BY_REQUIREMENT_FAIL');
+    expect(first?.detail).toContain('Send the close without `unmet`');
+    expect(first?.details).toMatchObject({ passes: 'UNMET_NOT_APPLICABLE', unmet: [] });
+    expect(await statusOf(id)).toBe('reopen');
+  });
+
   it('does not count a pass recorded before the reopen', async () => {
     const { id } = await landed(CRITERIA, 'reopen', { live: true });
     await verdict(id, 1);
