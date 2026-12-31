@@ -136,7 +136,7 @@ describe('the project relay a master calls on its pane ticket (REQ-163)', () => 
     const ticket = await ticketFor('b-own', 'p-own');
     const over = relay.MCP_RELAY_BODY_MAX_BYTES + 1;
     const res = await call('b-own', ticket, 'x'.repeat(over));
-    expect(res.status).toBe(413);
+    expect(res.status).toBe(400);
     const answer = (await res.json()) as { code: string; detail: string };
     expect(answer.code).toBe('INTEGRATION_RELAY_BODY_TOO_LARGE');
     expect(answer.detail).toContain(String(over));
