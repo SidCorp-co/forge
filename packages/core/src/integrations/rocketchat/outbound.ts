@@ -24,7 +24,6 @@ export type ReplyWire =
       verbatim?: true | undefined;
     };
 
-/** `projectId` is whose sensitive values are masked out of what is posted (REQ-146 BC-1). */
 export type ReplyTransport = ReplyWire & { projectId: string };
 
 type RoomPostMask = <T>(projectId: string, value: T) => Promise<T>;
@@ -59,7 +58,6 @@ async function deliver(
   words: string,
 ): Promise<{ messageId: string | null; text: string }> {
   const token = transportAuthToken(transport);
-  // masked before the clip, which would otherwise cut a value in two and leave its first half
   const text = await masked(transport.projectId, words);
   const safe =
     transport.kind === 'rest' && transport.verbatim

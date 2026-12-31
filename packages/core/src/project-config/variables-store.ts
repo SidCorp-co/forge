@@ -45,7 +45,6 @@ export async function listAllValues(projectId: string, tx: Tx = db): Promise<Var
     .orderBy(projectVariables.key, projectVariables.environment);
 }
 
-/** The stored bytes of each secret- or file-typed value, named secrets among them. */
 export async function sensitiveStored(projectId: string): Promise<{ name: string; enc: Buffer }[]> {
   return db
     .select({ name: projectVariables.key, enc: projectSecrets.valueEnc })

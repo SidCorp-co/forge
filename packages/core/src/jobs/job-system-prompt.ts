@@ -229,7 +229,6 @@ export async function buildJobSystemPrompt(input: {
     ),
   );
   return {
-    // anything a person wrote into a rule, an issue or a requirement is carried in here (REQ-146 BC-1)
     systemPrompt: await jobsPorts().maskSensitiveValues(projectId, systemPrompt),
     blocks,
     contentLanguage: preamble.contentLanguage,
