@@ -1,6 +1,7 @@
 /**
  * ISS-2283 c47-c52: a watch on a SidCorp Auto workflow's run log, the platform stubbed at its reader
  * (`integrations/autoflow/runs.ts`); binding, store lookup, door, settle and scrubber are the real ones.
+ * ISS-2390: a preview and a production binding naming one store are told apart by binding id.
  *
  * @direct-test-of packages/core/src/issues/watches/watch-runs.ts
  * @direct-test-of packages/core/src/integrations/workflow-run-log.ts
@@ -18,6 +19,7 @@ import {
   createTestUser,
   rows,
 } from '../helpers/factories.js';
+import { seedProjectDocument } from '../helpers/release-world.js';
 
 type Read<T> = { ok: true; value: T } | { ok: false; reason: string };
 interface StubRun {
@@ -48,6 +50,8 @@ let token = '';
 let userId = '';
 let connected = '';
 let bare = '';
+let twin = '';
+const twinBinding = { preview: '', production: '' };
 let seq = 0;
 let settle: typeof import('../../src/issues/watches/watch-settle.js');
 
@@ -61,13 +65,35 @@ beforeAll(async () => {
   token = await userToken(user.id);
   connected = (await createTestProject(user.id)).id;
   bare = (await createTestProject(user.id)).id;
-  for (const p of [connected, bare]) await addProjectMember(p, user.id, 'admin');
+  twin = (await createTestProject(user.id)).id;
+  for (const p of [connected, bare, twin]) await addProjectMember(p, user.id, 'admin');
   const connectionId = randomUUID();
   await rows(sql`INSERT INTO integration_connections (id, owner_type, owner_id, provider, config)
     VALUES (${connectionId}, 'user', ${userId}, 'autoflow', '{}'::jsonb)`);
   await rows(sql`
     INSERT INTO integration_bindings (project_id, connection_id, provider, role, config, label)
     VALUES (${connected}, ${connectionId}, 'autoflow', 'service', '{"shop":"mowment"}'::jsonb, 'store')`);
+  for (const env of ['preview', 'production'] as const) {
+    twinBinding[env] = randomUUID();
+    await rows(sql`
+      INSERT INTO integration_bindings (id, project_id, connection_id, provider, role, config, label)
+      VALUES (${twinBinding[env]}, ${twin}, ${connectionId}, 'autoflow', 'service',
+              ${JSON.stringify({ shop: 'getcontent', env })}::jsonb, ${`${env}-store`})`);
+  }
+  await seedProjectDocument(twin, userId, {
+    environments: {
+      preview: {
+        tier: 'staging',
+        deploysFrom: 'main',
+        deployment: { binding: twinBinding.preview, trigger: 'on-request' },
+      },
+      production: {
+        tier: 'production',
+        deploysFrom: 'main',
+        deployment: { binding: twinBinding.production, trigger: 'on-request' },
+      },
+    },
+  });
 }, 120_000);
 
 afterAll(async () => {
@@ -278,5 +304,89 @@ describe('each outcome over the run log, by a planted run', () => {
     for (const leaked of [secret, 'khach.hang@example.com', '0912 345 678']) {
       expect(kept).not.toContain(leaked);
     }
+  });
+});
+
+describe('ISS-2390: two bindings naming one store are told apart by binding id', () => {
+  it('c1: a watch naming the production binding is stored with it and reads that binding alone', async () => {
+    const issue = await closedIssue(twin);
+    const scope = { workflow: 'order_sync', binding: twinBinding.production };
+    const res = await watch(issue.id, { scope });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const row = await stored((res.body as Doc).id);
+    expect(row.scope).toEqual({ ...scope, shop: 'getcontent' });
+    await settle.settleWatches();
+    const read = stub.asked.filter((a) => a.since.getTime() === new Date(row.since).getTime());
+    expect(read.map((a) => a.config.env)).toEqual(['production']);
+  });
+
+  it('c2: the store name alone is refused listing each binding with its id and environment', async () => {
+    const issue = await closedIssue(twin);
+    const res = await watch(issue.id, { scope: { workflow: 'order_sync', shop: 'getcontent' } });
+    expect(codesOf(res)).toEqual(['WATCH_WORKFLOW_AMBIGUOUS']);
+    const said = JSON.stringify(res.body);
+    for (const env of ['preview', 'production'] as const) {
+      expect(said).toContain(`\`${twinBinding[env]}\` (store getcontent, environment ${env})`);
+    }
+    expect(said).toContain('scope.binding');
+  });
+
+  it('c2: a value naming no binding is refused listing the bindings it could name', async () => {
+    const issue = await closedIssue(twin);
+    const res = await watch(issue.id, { scope: { workflow: 'order_sync', binding: 'getcontent' } });
+    expect(codesOf(res)).toEqual(['WATCH_WORKFLOW_UNKNOWN']);
+    expect(JSON.stringify(res.body)).toContain(twinBinding.preview);
+    expect(await rows(sql`SELECT 1 FROM issue_watches WHERE issue_id = ${issue.id}`)).toHaveLength(
+      0,
+    );
+  });
+
+  it('c2: the binding a refusal lists is accepted on the next call', async () => {
+    const issue = await closedIssue(twin);
+    const said = JSON.stringify(
+      (await watch(issue.id, { scope: { workflow: 'order_sync' } })).body,
+    );
+    const listed = said.match(/`([0-9a-f-]{36})` \(store getcontent, environment preview\)/)?.[1];
+    expect(listed).toBe(twinBinding.preview);
+    const res = await watch(issue.id, { scope: { workflow: 'order_sync', binding: listed } });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+  });
+
+  it('c2: a watch stored naming a store alone, before its twin was bound, reads nothing silently', async () => {
+    const issue = await closedIssue(twin);
+    const id = randomUUID();
+    await rows(sql`
+      INSERT INTO issue_watches (id, issue_id, source, scope, expected_pattern, bad_pattern, deadline, created_by)
+      VALUES (${id}, ${issue.id}, 'workflow_runs', '{"workflow":"order_sync","shop":"getcontent"}'::jsonb,
+              'synced', 'failed', ${inAnHour()}, ${userId})`);
+    await settle.settleWatches();
+    expect(String((await stored(id)).unread_reason)).toContain(twinBinding.production);
+  });
+});
+
+describe('ISS-2390 c3: a project with one binding per store is unchanged', () => {
+  it('stores and reads a watch naming the store alone', async () => {
+    const issue = await closedIssue();
+    const res = await watch(issue.id, { scope: { workflow: 'order_sync', shop: 'mowment' } });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((await stored((res.body as Doc).id)).scope).toMatchObject({
+      workflow: 'order_sync',
+      shop: 'mowment',
+    });
+  });
+
+  it('reads a watch stored naming its store alone, before a watch named a binding', async () => {
+    const issue = await closedIssue();
+    const id = randomUUID();
+    await rows(sql`
+      INSERT INTO issue_watches (id, issue_id, source, scope, expected_pattern, bad_pattern, deadline, created_by)
+      VALUES (${id}, ${issue.id}, 'workflow_runs', '{"workflow":"order_sync","shop":"mowment"}'::jsonb,
+              'synced \\d+ orders', 'status code 5\\d\\d', ${inAnHour()}, ${userId})`);
+    stub.runs = {
+      ok: true,
+      value: [run('42', [{ seq: 1, node: 'sync', status: 'succeeded', text: 'synced 2 orders' }])],
+    };
+    await settle.settleWatches();
+    expect(await stored(id)).toMatchObject({ status: 'passed', unread_reason: null });
   });
 });

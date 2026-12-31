@@ -6,7 +6,12 @@ import { sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import type { WatchScope } from '../../db/schema-issue-watches.js';
 import { refuser } from '../../lib/refusal.js';
-import { findRunLogWorkflow, readRunLogSince } from './run-log-ports.js';
+import {
+  bindingEnvironments,
+  findRunLogWorkflow,
+  type RunLogStore,
+  readRunLogSince,
+} from './run-log-ports.js';
 import type { WatchRow } from './watch-sources.js';
 
 const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
@@ -14,19 +19,30 @@ const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
 const RUNS_READ = 20;
 const EXCERPT = 300;
 
+/** Each store as the binding naming it: its id, its store and the environment deploying through it. */
+async function storesNamed(projectId: string, stores: readonly RunLogStore[]): Promise<string> {
+  const environments = await bindingEnvironments(projectId);
+  return stores
+    .map((s) => {
+      const env = environments.get(s.binding);
+      return `\`${s.binding}\` (store ${s.shop}${env ? `, environment ${env}` : ''})`;
+    })
+    .join('; ');
+}
+
 export async function runLogScope(projectId: string, scope: WatchScope): Promise<WatchScope> {
-  const workflow = scope.workflow;
+  const { workflow, shop, binding } = scope;
   if (!workflow || scope.kind !== undefined) {
     throw refuseWatch(
       'WATCH_SCOPE_INVALID',
-      'a `workflow_runs` watch names the workflow whose run log it reads, by its code, and nothing else: `"scope": {"workflow": "<workflow code>"}`, with `"shop"` only where the project connects more than one store.',
+      'a `workflow_runs` watch names the workflow whose run log it reads, by its code, and nothing else: `"scope": {"workflow": "<workflow code>"}`, with `"shop"` only where the project connects more than one store, and `"binding"` (a binding id) where two bindings connect the same store.',
       'scope',
     );
   }
-  const found = await findRunLogWorkflow(projectId, workflow, scope.shop);
+  const found = await findRunLogWorkflow(projectId, workflow, { shop, binding });
   switch (found.kind) {
     case 'found':
-      return { workflow, shop: found.shop };
+      return { workflow, shop: found.store.shop, binding: found.store.binding };
     case 'not_connected':
       throw refuseWatch(
         'WATCH_RUN_LOG_NOT_CONNECTED',
@@ -42,18 +58,20 @@ export async function runLogScope(projectId: string, scope: WatchScope): Promise
     case 'ambiguous':
       throw refuseWatch(
         'WATCH_WORKFLOW_AMBIGUOUS',
-        `workflow \`${workflow}\` is in more than one connected store (${found.shops.join(', ')}): name the one to watch in \`scope.shop\`.`,
-        'scope.shop',
+        `workflow \`${workflow}\` is in more than one connected store, each named by its binding: ${await storesNamed(projectId, found.stores)}. Name the one to watch in \`scope.binding\`.`,
+        'scope.binding',
       );
-    case 'shop_unknown':
+    case 'store_unknown': {
+      const sent = binding !== undefined ? `binding \`${binding}\`` : `store \`${shop}\``;
       throw refuseWatch(
         'WATCH_WORKFLOW_UNKNOWN',
-        `no connected store is \`${scope.shop}\`; the project connects ${found.shops.join(', ')}.`,
-        'scope.shop',
+        `no connected ${sent}${binding !== undefined && shop !== undefined ? ` of store \`${shop}\`` : ''}; the project connects ${await storesNamed(projectId, found.stores)}. Name one by its binding in \`scope.binding\`.`,
+        binding !== undefined ? 'scope.binding' : 'scope.shop',
       );
+    }
     case 'absent': {
-      const held = Object.entries(found.held)
-        .map(([shop, codes]) => `${shop}: ${codes.length > 0 ? codes.join(', ') : 'none'}`)
+      const held = found.held
+        .map(({ store, codes }) => `${store.shop}: ${codes.length > 0 ? codes.join(', ') : 'none'}`)
         .join('; ');
       throw refuseWatch(
         'WATCH_WORKFLOW_UNKNOWN',
@@ -104,12 +122,13 @@ export async function readRunLog(args: {
   expectedPattern: string;
   limit: number;
 }): Promise<RunLogMatch> {
-  const { workflow, shop } = args.scope;
+  const { workflow, shop, binding } = args.scope;
   if (!workflow || !shop) {
     return { ok: false, reason: 'the watch names no workflow and store to read' };
   }
   const read = await readRunLogSince(args.projectId, {
     shop,
+    binding,
     workflow,
     since: args.since,
     limit: RUNS_READ,

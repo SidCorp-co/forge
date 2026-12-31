@@ -28,6 +28,16 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/source `workflow_runs`/i, /scope\.workflow/i],
   },
   {
+    name: 'a preview and a production binding to one store, watched by binding: ISS-2390',
+    card: 'POST /api/issues/:id/watches',
+    source:
+      'FB-1844, ISS-2390: getcontent binds preview and production to store getcontent, and no scope value told them apart',
+    situation: 'A workflow_runs watch on a project whose two bindings name the same store',
+    bad: 'scope.shop was refused as ambiguous and a binding id as unknown, so no watch could be stored',
+    good: 'name the binding to watch by its id in scope.binding, as the refusal lists it',
+    teaches: [/scope\.binding/i, /two bindings connect the same store/i],
+  },
+  {
     name: 'a watch tripped on prose naming a tool: ISS-1536',
     card: 'DELETE /api/issues/:id/watches/:watchId',
     source: 'ISS-1638 follow-up: ISS-1536 reopened itself on 2026-12-06 14:05Z and stayed tripped',

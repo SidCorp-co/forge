@@ -24,7 +24,7 @@ import { editWatch, type WatchWriter, withdrawWatch } from './watch-edit.js';
 import { addWatch, watchesOf } from './watch-store.js';
 
 const WATCH_SHAPE =
-  '{ "source": "support_actions"|"room_turns"|"agent_session_events"|"workflow_runs", "expectedPattern": "<regex>", "badPattern": "<regex>", "deadline": "<ISO time>", "criterion"?: <n>, "scope"?: {"kind": "<support action kind>"} | {"workflow": "<workflow code>", "shop"?: "<store>"}, "since"?: "<ISO time>" }';
+  '{ "source": "support_actions"|"room_turns"|"agent_session_events"|"workflow_runs", "expectedPattern": "<regex>", "badPattern": "<regex>", "deadline": "<ISO time>", "criterion"?: <n>, "scope"?: {"kind": "<support action kind>"} | {"workflow": "<workflow code>", "shop"?: "<store>", "binding"?: "<binding id>"}, "since"?: "<ISO time>" }';
 
 const watchSchema = z.strictObject({
   source: z.string().min(1).max(64),
@@ -34,6 +34,7 @@ const watchSchema = z.strictObject({
       kind: z.string().max(200).optional(),
       workflow: z.string().min(1).max(200).optional(),
       shop: z.string().min(1).max(200).optional(),
+      binding: z.string().min(1).max(200).optional(),
     })
     .optional(),
   expectedPattern: z.string().min(1).max(1000),

@@ -3,9 +3,17 @@
 
 import { findRunLogWorkflow, readRunLogSince } from './integrations/index.js';
 import { provideParkPartyPort, provideWatchRunLogPorts } from './issues/index.js';
+import { readDeployMap } from './project-config/index.js';
 import { openParkWaitsOn, readdressParkQuestions } from './questions/index.js';
 
 export function provideWatchPorts(): void {
-  provideWatchRunLogPorts({ findRunLogWorkflow, readRunLogSince });
+  provideWatchRunLogPorts({
+    findRunLogWorkflow,
+    readRunLogSince,
+    bindingEnvironments: async (projectId) =>
+      new Map(
+        [...(await readDeployMap(projectId)).environments].map(([id, e]) => [id, e.name] as const),
+      ),
+  });
   provideParkPartyPort({ openParkParties: openParkWaitsOn, readdressParkQuestions });
 }

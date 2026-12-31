@@ -19,6 +19,11 @@ export const WATCH_CARDS = {
           'a project with no SidCorp Auto connection, or a workflow its store does not hold, is refused by name and nothing is stored',
       },
       {
+        when: 'two bindings connect the same store, such as a preview and a production binding of one SidCorp Auto store',
+        do: 'name the one to watch by `scope.binding`, its binding id; the refusal of a store name alone lists each binding with its environment',
+        watch: 'the watch reads the run log of the binding it names, never its twin',
+      },
+      {
         when: 'a support_actions pattern names a tool or an act',
         do: 'scope it by `scope.kind`: `operation` rows are tool calls, while `message_in` and `reply` rows carry prose that merely mentions a tool',
         watch: 'an unscoped bad pattern trips on a person merely naming the tool',
@@ -43,6 +48,7 @@ export const WATCH_CARDS = {
     scenarios: [
       'issues held for a live week instead of watched: ISS-1638',
       'a SidCorp Auto workflow’s runs watched with no log pasted: ISS-2283',
+      'a preview and a production binding to one store, watched by binding: ISS-2390',
     ],
   },
   'DELETE /api/issues/:id/watches/:watchId': {

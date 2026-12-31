@@ -24294,6 +24294,11 @@
                   "scope": {
                     "additionalProperties": false,
                     "properties": {
+                      "binding": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
                       "kind": {
                         "maxLength": 200,
                         "type": "string"

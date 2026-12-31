@@ -1,0 +1,1 @@
+**A workflow run log watch can name one of two bindings to the same store.** `scope.binding` takes the binding id, and a store name fitting more than one binding is refused listing each with its environment.

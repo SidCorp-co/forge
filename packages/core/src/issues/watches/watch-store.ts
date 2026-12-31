@@ -60,10 +60,10 @@ const sqlOf = (pattern: string) => sql`SELECT '' ~ ${pattern}`;
 
 async function scopeOf(source: string, scope: WatchScope, projectId: string): Promise<WatchScope> {
   if (source === 'workflow_runs') return runLogScope(projectId, scope);
-  if (scope.workflow !== undefined || scope.shop !== undefined) {
+  if (scope.workflow !== undefined || scope.shop !== undefined || scope.binding !== undefined) {
     throw refuseWatch(
       'WATCH_SCOPE_INVALID',
-      `\`scope.workflow\` and \`scope.shop\` narrow a \`workflow_runs\` watch; a \`${source}\` watch takes \`scope.kind\` alone.`,
+      `\`scope.workflow\`, \`scope.shop\` and \`scope.binding\` narrow a \`workflow_runs\` watch; a \`${source}\` watch takes \`scope.kind\` alone.`,
       'scope',
     );
   }

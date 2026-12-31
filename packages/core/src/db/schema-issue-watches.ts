@@ -18,6 +18,8 @@ export interface WatchScope {
   kind?: string | undefined;
   workflow?: string | undefined;
   shop?: string | undefined;
+  /** The binding a `workflow_runs` watch reads, where two bindings name its store (ISS-2390). */
+  binding?: string | undefined;
 }
 
 export interface WatchEvidence {
