@@ -5,7 +5,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { releasedClaimRefusal } from '../../src/support/released-claim.js';
+import { postClaimRefusal, releasedClaimRefusal } from '../../src/support/released-claim.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { createTestProject, createTestUser, truncateAll } from '../helpers/factories.js';
 import { registerAllIntegrations, releaseWorld } from '../helpers/release-world.js';
@@ -104,5 +104,21 @@ describe('a report saying released (ISS-2088)', () => {
   it('is refused where nothing answers what production serves and no shipped release holds the work', async () => {
     await fx.declareProduction({}, 'none');
     expect((await said(`${key} is released.`))?.detail).toContain('could not be read');
+  });
+});
+
+describe('an approval question to the release approver (ISS-2287 c54, FB-1859)', () => {
+  // biome-ignore format: the planted posts stay on the one line the language directive covers
+  const asked = ['Anh duyệt [bản 0.39.1](https://forge-dev.sidcorp.co/projects/sid-sso/releases/0.39.1) lên production không?', 'Do you approve 0.39.1 being deployed to production?'] as const; // i18n-allow: FB-1859 plants
+  const posted = async (text: string) => {
+    const out = await postClaimRefusal(projectId, { text });
+    return out && !out.ok ? out.refusals[0]?.code : null;
+  };
+
+  it('is no released claim while production does not serve the landing, at the door both master-posts and master-draft-checks run', async () => {
+    fx.serve(H.before);
+    for (const text of asked) expect(await posted(text)).toBeNull();
+    expect(await posted('Bản mới đã phát hành rồi nhé.')).toBe('SUPPORT_RELEASED_NOT_SERVED'); // i18n-allow: the c20 claim that stays refused
+    expect(await posted('The new version is released.')).toBe('SUPPORT_RELEASED_NOT_SERVED');
   });
 });

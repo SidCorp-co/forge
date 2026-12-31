@@ -13,7 +13,7 @@ import {
 import { median } from './reply-burst.js';
 import { outcomeNotFirst, teases } from './reply-lead.js';
 import { decisionsIn } from './reply-patterns.js';
-import { choiceIn, flowIn, screenIn } from './reply-pictured.js';
+import { choiceIn, flowIn, screenIn, withoutYesOrNo } from './reply-pictured.js';
 
 export { REPLY_MAX_LINES, ROOM_REPLY_SHAPE };
 
@@ -52,7 +52,7 @@ const askSentencesIn = (text: string): string[] =>
   (text.match(SENTENCE) ?? []).filter(asksInSentence);
 
 const LINK = /\bhttps?:\/\/[^\s)\]>]+?(?=[.,;!?]*(?:[\s)\]>]|$))/giu;
-const wordsOnly = (text: string): string => text.replace(LINK, 'link');
+export const wordsOnly = (text: string): string => text.replace(LINK, 'link');
 
 export const choiceInProse = (text: string): boolean =>
   optionLinesIn(text).length < 2 &&
@@ -199,12 +199,12 @@ const AGENT_HOW = {
 
 function pictureFindingsIn(
   text: string,
-  asks: { any: boolean; block: boolean },
+  asks: { any: boolean; block: boolean; options: readonly string[] },
   pictures: readonly ReplayVisual[],
   voice: PictureVoice,
   post?: PicturePost,
 ): ShapeFinding[] {
-  const said = wordsOnly(text);
+  const said = wordsOnly(withoutYesOrNo(text, asks.options));
   const how = voice === 'master' ? masterHow(post) : AGENT_HOW;
   const found: ShapeFinding[] = [];
   if (!asks.block && screenIn(said) && !pictures.includes('marked_screenshot')) {
@@ -341,7 +341,7 @@ export function shapeFindingsIn(
     });
   }
   if (pictures) {
-    const reading = { any: asks, block: options.length >= 2 };
+    const reading = { any: asks, block: options.length >= 2, options };
     found.push(...pictureFindingsIn(text, reading, pictures, voice, post));
   }
   return found;

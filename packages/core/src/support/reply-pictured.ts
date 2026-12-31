@@ -300,3 +300,27 @@ export function choiceIn(text: string): boolean {
     );
   });
 }
+
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const VI_ANSWER = { yes: 'duyệt|đồng\\s+ý|có|chốt|ok', no: '(?:chưa|không)(?:\\s+(?:duyệt|đồng\\s+ý))?|từ\\s+chối|hoãn|để\\s+sau' }; // i18n-allow: the Vietnamese answers of a yes/no block
+const YES = new RegExp(`^(?:approve|yes|ok(?:ay)?|go(?:\\s+ahead)?|${VI_ANSWER.yes})$`, 'iu');
+const NO = new RegExp(
+  `^(?:not\\s+yet|no|decline|reject|wait|hold(?:\\s+off)?|${VI_ANSWER.no})$`,
+  'iu',
+);
+const OPTION_MARK = /^\s*(?:[-*•]|\(?(?:[1-9]|[a-d])[.)])\s+/iu;
+const ANSWER_END = /\s[-:]\s|[—–:→(,.!]|->|=>/u;
+
+const answerOf = (option: string): string =>
+  (option.replace(OPTION_MARK, '').split(ANSWER_END)[0] ?? '').replace(/[*_]/gu, '').trim();
+
+/** An approve-or-decline block (FB-1859) chooses no flow: its two option lines are dropped before a picture is owed. */
+export function withoutYesOrNo(text: string, options: readonly string[]): string {
+  const answers = options.map(answerOf);
+  if (options.length !== 2 || !answers.some((a) => YES.test(a)) || !answers.some((a) => NO.test(a)))
+    return text;
+  return text
+    .split('\n')
+    .filter((l) => !options.includes(l))
+    .join('\n');
+}

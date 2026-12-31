@@ -222,6 +222,22 @@ describe('the picture flag says how the one who asked makes the picture (ISS-231
     expect(followed(flags).success).toBe(true);
   });
 
+  // biome-ignore format: the planted drafts stay on the one line the language directive covers
+  const [approval, approvalStepped] = ['Anh duyệt bản 0.39.1 lên production không?\n1. Duyệt: em triển khai rồi kiểm trên production\n2. Chưa duyệt: giữ nguyên bản cũ\nĐề xuất 1 vì đã kiểm xong trên staging.\nTrả lời 1 hoặc 2', 'Anh duyệt bản 0.39.1 lên production không?\n1. Duyệt → em phát hành\n2. Chưa duyệt → giữ bản cũ\nĐề xuất 1 vì đã kiểm.\nTrả lời 1 hoặc 2'] as const; // i18n-allow: FB-1859 plants
+  it.each([
+    approval,
+    approvalStepped,
+    'Do you approve 0.39.1 for production?\n1. Approve - I ship it, then check it on production\n2. Not yet - the old build stays\nI recommend 1: it passed staging.\nReply 1 or 2',
+  ])('an approve or decline block owes no flow picture (ISS-2287 c55): %s', async (draft) => {
+    expect(await flagsOf(draft)).not.toContain('ROOM_REPLY_FLOW_NO_PICTURE');
+  });
+
+  it('a choice between flows still owes its picture (ISS-2287 c55)', async () => {
+    const flows =
+      'Which flow should orders take?\n1. Paid, then packed, then shipped\n2. Packed first, then paid, then shipped\nI recommend 1: fewer returns.\nReply 1 or 2';
+    expect(await flagsOf(flows)).toContain('(ROOM_REPLY_FLOW_NO_PICTURE)');
+  });
+
   it('a draft that already carries its picture is owed none', async () => {
     const r = await masterDraftCheck(actor, {
       draft: screen,
