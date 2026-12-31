@@ -1,7 +1,4 @@
-// Who a lease may be taken under (ISS-2410): galewshot's master wrote a refused declare's message as
-// a lease's holder and moved the issue into in_progress under it. A holder is an open run or session
-// of the project, the run the call names, or a seat name its writer gives itself, which core binds to
-// the writer's box or token (`run-holder.ts:leaseOriginFor`).
+// A holder is the call's run, an open run or session of the project, or its writer's seat (ISS-2410).
 
 import type { IssueUpdateRefusalCode } from '@forge/contracts/issues';
 import { sql } from 'drizzle-orm';
@@ -17,7 +14,6 @@ const refuse = refuser<IssueUpdateRefusalCode>('ISSUE_UPDATE_REFUSED');
 const namesRun = (holder: string, run: NamedRun | null) =>
   run !== null && [run.asked, run.sessionId, run.runId, run.boxRunId].includes(holder);
 
-/** The status of the project's session `holder` names by session, run or box run id, if any. */
 async function sessionNamed(
   executor: Pick<Tx, 'execute'>,
   projectId: string,
@@ -28,7 +24,6 @@ async function sessionNamed(
       FROM agent_sessions s
       LEFT JOIN pipeline_runs r ON r.id = s.pipeline_run_id
      WHERE s.project_id = ${projectId}
-       -- compared as text: a holder that is no uuid names no session, never a failed query
        AND (s.id::text = ${holder} OR r.id::text = ${holder} OR r.metadata->>'boxRunId' = ${holder})
      ORDER BY s.created_at DESC
      LIMIT 1
@@ -36,7 +31,6 @@ async function sessionNamed(
   return row ?? null;
 }
 
-/** Refuses a lease write naming a new holder that names nothing core knows; a renewal is not asked. */
 export async function refuseNewLeaseHolder(
   executor: Pick<Tx, 'execute'>,
   issue: { id: string; projectId: string },
@@ -54,7 +48,6 @@ export async function refuseNewLeaseHolder(
   });
 }
 
-/** Refuses a lease taken under `holder` where it names nothing core knows, naming who may hold. */
 async function refuseUnknownLeaseHolder(
   executor: Pick<Tx, 'execute'>,
   args: { projectId: string; issueId: string; holder: string; run: NamedRun | null },
