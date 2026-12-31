@@ -102,6 +102,6 @@ export async function refuseSensitiveWriter(caller: Caller, act: string): Promis
     names.length > 0
       ? `${ENV_MANAGE} is held here by ${names.join(', ')}`
       : `nobody on this project holds ${ENV_MANAGE} yet; an org owner or admin grants it`;
-  const detail = `${denied.detail} ${who}. A holder, person or agent, makes this same write directly, with no approval: POST /api/projects/${projectId}/variables { key, value, environment, type: "secret", protected } adds it, PUT or DELETE /api/projects/${projectId}/variables/<variable> changes it. Nothing was written.`;
+  const detail = `${denied.detail} ${who}. A holder, person or agent, makes this same write directly, with no approval: POST /api/projects/${projectId}/variables { key, value, environment, secret: true, protected } adds it, PUT or DELETE /api/projects/${projectId}/variables/<variable> changes it. Nothing was written.`;
   throw new RefusalError([{ ...denied, detail }], denied.code);
 }

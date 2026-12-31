@@ -197,6 +197,7 @@ describe('BC-2: an agent without the write right is refused naming who holds it 
     expect(said).toContain('held here by Ada Owner');
     expect(said).toContain(`POST ${base()}`);
     expect(said).toContain('no approval');
+    expect(said).toContain('{ key, value, environment, secret: true, protected }');
   });
 });
 
