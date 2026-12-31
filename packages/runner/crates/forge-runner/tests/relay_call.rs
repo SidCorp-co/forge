@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Command, Output};
-use std::sync::mpsc;
+use std::sync::{mpsc, OnceLock};
 
 use base64::Engine;
 use serde_json::{json, Value};
@@ -25,11 +25,14 @@ fn ticket(pid: &str) -> String {
     let enc = |v: Value| {
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(serde_json::to_vec(&v).unwrap())
     };
-    let exp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs()
-        + 3600;
+    static EXP: OnceLock<u64> = OnceLock::new();
+    let exp = *EXP.get_or_init(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+            + 3600
+    });
     format!(
         "Bearer {}.{}.sig",
         enc(json!({"alg": "HS256"})),
