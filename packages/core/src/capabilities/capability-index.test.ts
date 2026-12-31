@@ -227,8 +227,17 @@ describe('the capability index (ISS-1693)', () => {
     expect(master).toContain(
       'PATCH /api/projects/p-2095/variables/secrets/test/sim-hr {"set":{"loginRoute"',
     );
-    expect(master).toContain("The project's master or a project admin adds it");
+    expect(master).toContain(
+      "Who makes it: the project's master or a project admin (project.admin)",
+    );
     expect(holdingsLines(held, 'room').join('\n')).toContain('support.ask_master to add it');
+    const locked = { ...at, adminOnly: true as const };
+    const strict = holdingsLines(
+      { ...HELD, accounts: HELD.accounts.map((a) => ({ ...a, unaddressed: locked })) },
+      'master',
+    ).join('\n');
+    expect(strict).toContain('Who makes it: a project admin (project.admin) alone');
+    expect(strict).not.toContain("project's master or");
     expect(holdingsLines(HELD, 'master').join('\n')).not.toContain('cannot sign in');
   });
 

@@ -1,5 +1,5 @@
 export { actingDeclarations, actingSecretRefsOfSession, readersHow } from './acting-secret-door.js';
-export { loginRouteDoor, type SecretAt } from './actor-sign-in.js';
+export { loginRouteDoor, loginRouteWho, type SecretAt } from './actor-sign-in.js';
 export { personGateOf, readApprovals } from './approvals.js';
 export { amendBindingConfig } from './binding-amend.js';
 export { encryptPlaintextBindingSecrets, setBindingInboundSecret } from './binding-store.js';
@@ -95,6 +95,7 @@ export {
   uuid,
 } from './schema.js';
 export { lastFills, listVariables, type SlotFill, type VariableRow } from './secret-fills.js';
+export { masterSetsSignIn } from './secret-merger.js';
 export { type ProjectSecretRead, readProjectSecrets } from './secret-read.js';
 export { rewriteSecretAsCore, signInStandings, writeSecret } from './secret-write.js';
 export { requireSecretWriter } from './secret-writer.js';

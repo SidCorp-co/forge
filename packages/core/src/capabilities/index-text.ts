@@ -10,6 +10,7 @@
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import type { SourceAccess } from '../integrations/source-host/index.js';
+import { loginRouteWho } from '../project-config/index.js';
 import type { Holdings } from './holdings.js';
 
 /**
@@ -82,10 +83,10 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
   );
   for (const a of holdings.accounts.filter((h) => h.unaddressed).slice(0, NAMED_MAX)) {
     if (!a.unaddressed) continue;
-    const { projectId, scope, name } = a.unaddressed;
+    const { projectId, scope, name, adminOnly } = a.unaddressed;
     lines.push(
       audience === 'master'
-        ? `- ${a.actor} cannot sign in yet: its secret names no sign-in address. The project's master or a project admin adds it, never reading the password: \`PATCH /api/projects/${projectId}/variables/secrets/${scope}/${name} {"set":{"loginRoute":"<https URL or /path>"}}\`.`
+        ? `- ${a.actor} cannot sign in yet: its secret names no sign-in address. ${loginRouteWho(scope, adminOnly)} It is added without reading the password: \`PATCH /api/projects/${projectId}/variables/secrets/${scope}/${name} {"set":{"loginRoute":"<https URL or /path>"}}\`.`
         : `- ${a.actor} cannot sign in yet: its secret names no sign-in address; support.ask_master to add it.`,
     );
   }

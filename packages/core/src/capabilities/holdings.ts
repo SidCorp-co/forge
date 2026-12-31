@@ -15,6 +15,7 @@ import {
   listSecretNames,
   listTestingProfiles,
   listVariables,
+  masterSetsSignIn,
   readProjectDocument,
   readProjectSecrets,
   type SecretAt,
@@ -233,7 +234,9 @@ async function unaddressedOf(projectId: string, refs: string[]): Promise<Map<str
     if (!read.ok) continue;
     for (const [ref, value] of read.values) {
       const place = parseSecretRef(ref);
-      if (place && namesNoSignInAddress(value)) out.set(ref, { projectId, ...place });
+      if (!place || !namesNoSignInAddress(value)) continue;
+      const master = await masterSetsSignIn(projectId, place.scope, place.name);
+      out.set(ref, { projectId, ...place, ...(master ? {} : { adminOnly: true as const }) });
     }
   }
   return out;

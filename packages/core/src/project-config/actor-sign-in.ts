@@ -287,6 +287,8 @@ export interface SecretAt {
   projectId: string;
   scope: string;
   name: string;
+  /** The project or the secret's use keeps the master from setting its sign-in fields. */
+  adminOnly?: true;
 }
 
 /**
@@ -296,11 +298,14 @@ export interface SecretAt {
 export function loginRouteDoor(at?: SecretAt): string {
   const [id, scope, name] = at ? [at.projectId, at.scope, at.name] : ['<id>', '<scope>', '<name>'];
   const door = `PATCH /api/projects/${id}/variables/secrets/${scope}/${name}`;
-  return `${door} {"set":{"loginRoute":"<https URL or /path>"}}; a sign-in that is no \`{<account field>, password}\` POST also sets \`loginBody\` and \`tokenPath\`, a GraphQL one as ${door} ${GRAPHQL_SET}. ${loginRouteWho(at?.scope)}`;
+  return `${door} {"set":{"loginRoute":"<https URL or /path>"}}; a sign-in that is no \`{<account field>, password}\` POST also sets \`loginBody\` and \`tokenPath\`, a GraphQL one as ${door} ${GRAPHQL_SET}. ${loginRouteWho(at?.scope, at?.adminOnly)}`;
 }
 
-export function loginRouteWho(scope?: string): string {
+export function loginRouteWho(scope?: string, adminOnly?: true): string {
   const admin = 'a project admin (project.admin)';
+  if (adminOnly && scope === TEST_SECRET_SCOPE) {
+    return `Who makes it: ${admin} alone, since this project is strict or the secret is used beyond testing; a master or run asks them, never retypes the value.`;
+  }
   if (scope === undefined) {
     return `Who makes it: ${admin}, or the project's master where the secret's scope is \`${TEST_SECRET_SCOPE}\`; a run asks its master.`;
   }
