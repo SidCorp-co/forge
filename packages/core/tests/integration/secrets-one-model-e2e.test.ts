@@ -201,6 +201,15 @@ describe('BC-2: an agent without the write right is refused naming who holds it 
   });
 });
 
+describe('a proposal body the door refuses is answered with the shape it takes', () => {
+  it('teaches secret, never the retired type', async () => {
+    const res = await api(w.owner, 'POST', `${base()}/proposals`, { type: 'secret' });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    const said = JSON.stringify(res.body);
+    expect(said).toContain('act: set | delete, key, environment, secret?, protected?');
+  });
+});
+
 describe('BC-4: the testing and acting doors read the same stored value', () => {
   it('reads by ref what the reveal door answers', async () => {
     await stored();

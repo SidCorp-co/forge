@@ -129,7 +129,7 @@ variableRoutes.post(
   WRITE,
   strictBody(
     proposeVariableRequestSchema,
-    "{ issue?, asked?: { kind: message | case, id }, act: set | delete, key, environment, type?, protected?, value?, reason } proposes a plain change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both. A secret or file value is never proposed: a holder of env.manage writes it at POST /api/projects/:id/variables",
+    "{ issue?, asked?: { kind: message | case, id }, act: set | delete, key, environment, secret?, protected?, value?, reason } proposes a plain change an issue or a person's ask needs (REQ-80 BC-6); it names the issue, the ask, or both. A secret or file value is never proposed: a holder of env.manage writes it at POST /api/projects/:id/variables",
   ),
   async (c) =>
     c.json(
