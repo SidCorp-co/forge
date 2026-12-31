@@ -141,7 +141,8 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
       'The fence refusal names this act',
       'send that project a change request through the channel',
       // another project's defect goes to its intake, recorded on both items (ISS-1286)
-      '`…/channel/handoffs -X POST` files it there as feedback naming your item',
+      '`forge-runner api projects/<projectId>/channel/handoffs -X POST`',
+      'files it there as feedback naming your item',
       // a coordinator's decision on the issue, inside the owner-approved scope, is followed with no other channel (ISS-1779, REQ-127 BC-2)
       "**A coordinator's decision on the issue is followed, not confirmed through another channel.**",
       "is the owner's word for that scope: do it, and record on the issue that you did",

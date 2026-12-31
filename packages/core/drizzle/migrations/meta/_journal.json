@@ -5986,6 +5986,13 @@
       "when": 1868400000000,
       "tag": "0983_an_ask_names_the_question_it_puts",
       "breakpoints": true
+    },
+    {
+      "idx": 971,
+      "version": "7",
+      "when": 1868486400000,
+      "tag": "0984_every_guide_handing_a_finding_on_names_a_served_path_and_the_suggestions_guide_says_what_a_diagnosis_is",
+      "breakpoints": true
     }
   ]
 }

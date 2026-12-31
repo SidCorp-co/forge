@@ -10,6 +10,14 @@ import { MONITORING_PROVIDER } from '../monitoring/index.js';
 
 const ISSUE = '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10';
 
+// ISS-2404 c6 (FB-1881): no card of an app-changing call said how to name the app it changes
+const NAMES_THE_APP = {
+  when: 'the project has several Coolify bindings, or the binding deploys several applications',
+  do: 'name the app the call changes in the body: `integrationId` is the deploy binding’s id, never the connection’s, and `resourceUuid` is one application that binding deploys, both read at GET /api/projects/:projectId/integrations/coolify (`integrations[].id`, `integrations[].targets[].resourceUuid`); send `integrationId` where the project holds several bindings and `resourceUuid` where the binding deploys several applications',
+  watch:
+    'leaving out a needed one is refused COOLIFY_INTEGRATION_UNRESOLVED or COOLIFY_TARGET_UNRESOLVED, naming what to send, with nothing written',
+};
+
 export const INTEGRATION_DOOR_REST_CARDS = {
   'POST /api/projects/:projectId/integrations/source/change-requests': {
     purpose:
@@ -111,6 +119,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     purpose:
       'Sets one environment variable of a project’s Coolify app through core, optionally redeploying.',
     situations: [
+      NAMES_THE_APP,
       {
         when: 'an app needs a variable changed or added and its binding is connected',
         do: 'put the key with its value through core, with redeploy where it must take effect now',
@@ -143,6 +152,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     purpose:
       'Replaces the content of one existing file mount of a project’s Coolify app through core, answered with size and digest.',
     situations: [
+      NAMES_THE_APP,
       {
         when: 'a mounted configuration file of the app must change (`/etc/gwork/server.yaml`)',
         do: 'put mountPath and the whole new content, with redeploy where the app must read it now; check the answer’s size and sha256 against what you sent',
@@ -166,6 +176,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
   'DELETE /api/projects/:projectId/integrations/coolify/env/:key': {
     purpose: 'Deletes one environment variable of a project’s Coolify app through core.',
     situations: [
+      NAMES_THE_APP,
       {
         when: 'an app variable must go and you hold deploys.run on the project',
         do: 'delete the key through core, with redeploy where the app must drop it now',
