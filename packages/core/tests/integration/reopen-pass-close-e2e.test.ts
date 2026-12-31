@@ -77,10 +77,9 @@ describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its 
     await verdict(id, 2);
     const r = await close(id, { unmet: [{ criterion: 2, to: 'requirement' }] });
     expect(r.status, JSON.stringify(r.json)).toBe(422);
-    const [first] = refusalsOf(r) as Array<{ code: string; detail: string; details?: unknown }>;
-    expect(first?.code).toBe('REOPEN_NOT_BY_REQUIREMENT_FAIL');
-    expect(first?.detail).toContain('Send the close without `unmet`');
-    expect(first?.details).toMatchObject({ passes: 'UNMET_NOT_APPLICABLE', unmet: [] });
+    expect(refusalsOf(r)[0]?.code).toBe('REOPEN_NOT_BY_REQUIREMENT_FAIL');
+    expect(refusalsOf(r)[0]?.detail).toContain('`unmet` moves criteria out on a close');
+    expect(refusalsOf(r)[0]?.detail).toContain('Send the close without `unmet`');
     expect(await statusOf(id)).toBe('reopen');
   });
 

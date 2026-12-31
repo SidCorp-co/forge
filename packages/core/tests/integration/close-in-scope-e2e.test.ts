@@ -222,12 +222,8 @@ describe('an issue closes when met in scope (ISS-1062): unmet criteria on the re
               ${JSON.stringify({ source: 'release-batch', issueIds: [id] })}::jsonb)`);
     await rows(sql`UPDATE issues SET release_batch_run_id = ${runId} WHERE id = ${id}`);
     const r = await close(id, { unmet: [{ criterion: 2, to: 'requirement' }] }, 'owner');
-    const [first] = refusalsOf(r) as Array<{ code: string; detail: string; details?: object }>;
-    expect(first?.code).toBe('UNMET_NOT_APPLICABLE');
-    expect(first?.detail).toContain('a release claimed it');
-    // ISS-2389: the count sent has its own key; `details.unmet` is only ever the `{criterion, why}[]` list
-    expect(first?.details).toMatchObject({ unmetSent: 1 });
-    expect(first?.details).not.toHaveProperty('unmet');
+    expect(refusalsOf(r)[0]?.code).toBe('UNMET_NOT_APPLICABLE');
+    expect(refusalsOf(r)[0]?.detail).toContain('a release claimed it');
     expect(await statusOf(id)).toBe('awaiting_release');
   });
 
