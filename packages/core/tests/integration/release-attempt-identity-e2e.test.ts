@@ -25,7 +25,7 @@ import { declareProductionDocument, releaseWorld } from '../helpers/release-worl
 const METHOD = { skill: 'release-flow', loaded: true };
 
 /** A job status the box's and core's own paths write, set here as they would leave it. */
-const setStatus = (jobId: string, status: 'dispatched' | 'failed') =>
+const setStatus = (jobId: string, status: 'queued' | 'dispatched' | 'failed') =>
   withKernelMarker(db, (tx) =>
     tx.execute(sql`
       UPDATE jobs SET status = ${status},
