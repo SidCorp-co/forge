@@ -27,6 +27,7 @@ const POINTS_TITLE = 'Points of this thread, oldest touched first';
 const DECISIONS_TITLE = 'Decisions that stand';
 const HISTORY_TITLE = 'Earlier turns of the thread';
 const CHANGES_LINE = 'This turn carries only what changed since your last turn';
+const LANGUAGE = '## Content language';
 const TURNS = 30;
 const POINTS = 60;
 const DECISIONS = 20;
@@ -120,6 +121,7 @@ const repeated = (text: string): string[] =>
     'seeded point 59:',
     'seeded decision 19:',
     GUIDE,
+    LANGUAGE,
   ].filter((marker) => text.includes(marker));
 
 describe('a receiver turn after the first carries only what changed', () => {
@@ -129,9 +131,19 @@ describe('a receiver turn after the first carries only what changed', () => {
     const turns = w.box.receiverTurns.slice(before).map((t) => t.text);
     expect(turns.length).toBeGreaterThanOrEqual(TURNS);
     const first = turns[0] ?? '';
-    for (const marker of [POINTS_TITLE, DECISIONS_TITLE, HISTORY_TITLE, GUIDE]) {
-      expect(first, 'the first turn carries the snapshot and the guide').toContain(marker);
+    for (const marker of [POINTS_TITLE, DECISIONS_TITLE, HISTORY_TITLE, GUIDE, LANGUAGE]) {
+      expect(first, 'the first turn carries the snapshot, the guide and the language').toContain(
+        marker,
+      );
     }
+    const session = w.box.receiverTurns[before]?.sessionId ?? '';
+    const [told] = await rows<{ told: { contentLanguage?: string; context?: string } | null }>(
+      sql`SELECT metadata->'contentLanguage' AS told FROM agent_sessions WHERE id = ${session}::uuid`,
+    );
+    expect(told?.told, 'the receiver session records the language it was told').toMatchObject({
+      contentLanguage: 'en',
+      context: 'artifact',
+    });
     expect(first).not.toContain(CHANGES_LINE);
     const snapshotTurns = new Set([0, SNAPSHOT_EVERY_TURNS]);
     // turn 2 hands back what the receiver wrote in turn 1 (the whole seeded tree): changed since, so listed once

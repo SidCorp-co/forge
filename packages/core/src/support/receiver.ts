@@ -9,6 +9,7 @@ import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
+import { readContentLanguage } from '../project-config/index.js';
 import { deliverWaiting, SUPPORT_SESSION_GRANT } from './dispatch.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
 import { candidatesOfChatRoom } from './master-voice-reach.js';
@@ -218,12 +219,14 @@ export async function receiveChannel(roomId: string, now: Date = new Date()): Pr
       project: { id: project.id, slug: project.slug },
       principalUserId: room.principalUserId,
       receiver: { roomId: room.id, actions: owed.map((r) => r.id) },
-      message: (plan) =>
+      language: await readContentLanguage(project.id),
+      message: (plan, language) =>
         receiverTurnText(
           room,
           owed,
           candidates.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
           plan,
+          language,
         ),
       credential: (sessionId, deviceId) =>
         fencedSessionCredential({

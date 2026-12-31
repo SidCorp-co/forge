@@ -358,6 +358,21 @@ export async function incidentsOf(projectId: string, limit = 100): Promise<Incid
     .limit(limit);
 }
 
+/** The incidents other projects of `projectId`'s organization recorded: those its own threads may hold. */
+export async function siblingIncidentsOf(projectId: string, limit = 100): Promise<IncidentRow[]> {
+  return db
+    .select()
+    .from(supportRoomIncidents)
+    .where(
+      and(
+        ne(supportRoomIncidents.projectId, projectId),
+        sql`${supportRoomIncidents.projectId} IN (SELECT p.id FROM projects p JOIN projects mine ON mine.org_id = p.org_id WHERE mine.id = ${projectId})`,
+      ),
+    )
+    .orderBy(desc(supportRoomIncidents.createdAt))
+    .limit(limit);
+}
+
 /** The word ends the standing incidents of the incident's own thread and no other thread of the room (ISS-2138). */
 export async function resumeThread(
   room: Pick<IncidentRow, 'projectId' | 'rid' | 'thread'>,

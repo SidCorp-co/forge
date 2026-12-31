@@ -7,6 +7,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { projectDevRoomsOf } from '../../src/integrations/rocketchat/index.js';
+import { readRoomIncidents, roomIncidentsLine } from '../../src/masters/owed-room-incidents.js';
 import { handOwnerNotice } from '../../src/support/owner-notice.js';
 import { ownerRoundPort } from '../../src/support/owner-round.js';
 import { workingRoomOf } from '../../src/support/project-thread.js';
@@ -28,6 +29,9 @@ import { supportMaster } from '../helpers/support-master.js';
 // @direct-test-of packages/core/src/support/room-incident-tell.ts
 // @direct-test-of packages/core/src/support/room-incident-word.ts
 // @direct-test-of packages/core/src/support/room-incident-stop.ts
+// @direct-test-of packages/core/src/support/room-incident-store.ts
+// @direct-test-of packages/core/src/support/room-incident-routes.ts
+// @direct-test-of packages/core/src/support/room-incident-note.ts
 // @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/binding.ts
 // ISS-2288 (owner 2026-12-28): a project's own dev room, read from its binding, before the shared room.
@@ -228,6 +232,92 @@ describe("a notice about another project's thread of the shared room", () => {
       sql`SELECT state FROM support_room_incidents WHERE id = ${id}::uuid`,
     );
     expect(state?.state).toBe('resumed');
+  });
+
+  it("planted (ISS-2181 c4): the thread's project lists the incident with its quotes, and records the stop and the word at the doors its pass brief names", async () => {
+    if (!room) throw new Error('the shared room was not declared for its home project');
+    const quote = {
+      messageId: 'Q-c4-complaint',
+      thread: OWN_THREAD,
+      author: 'bob',
+      text: 'Trả lời kiểu này chán quá',
+      at: new Date().toISOString(),
+    };
+    const [incident] = await rows<{ id: string }>(sql`
+      INSERT INTO support_room_incidents (project_id, room_id, binding_id, rid, thread, signal, subject_key, quotes, thread_link)
+      VALUES (${sibling}::uuid, ${room.id}::uuid, ${sharedBinding}::uuid, ${shared}, ${OWN_THREAD}, 'complaint',
+              'iss2181-c4', ${JSON.stringify([quote])}::jsonb, 'https://chat.example/thread')
+      RETURNING id`);
+    const id = String(incident?.id);
+    const [binding] = await rows<{ config: unknown }>(
+      sql`SELECT config FROM integration_bindings WHERE id = ${sharedBinding}::uuid`,
+    );
+    await db.execute(sql`UPDATE integration_bindings
+      SET config = config || ${JSON.stringify({ masterVoice: { projects: [slug] } })}::jsonb
+      WHERE id = ${sharedBinding}::uuid`);
+    try {
+      const listed = await api(
+        toldMaster,
+        'GET',
+        `/api/projects/${w.projectId}/support/room-incidents`,
+      );
+      expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+      const mine = (listed.body.incidents as { id: string; quotes: unknown[] }[]).find(
+        (i) => i.id === id,
+      );
+      // red before: the list answered only the room's home project
+      expect(mine?.quotes).toEqual([quote]);
+
+      const [owner] = await incidentOwnersOf(sibling);
+      const [conversation] = await rows<{ id: string }>(
+        sql`INSERT INTO conversations (adapter, external_id, shape) VALUES ('rocketchat', 'iss2181-c4', 'group') RETURNING id`,
+      );
+      const said = async (seq: number, external: string, text: string) => {
+        await db.execute(sql`INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id, author_user_id)
+          VALUES (${conversation?.id}::uuid, ${seq}, 'user', ${text}, ${external}, ${owner}::uuid)`);
+        await insertAction({
+          roomId: room?.id ?? '',
+          projectId: sibling,
+          conversationId: null,
+          thread: OWN_THREAD,
+          kind: 'message_in',
+          actorKind: 'member',
+          actorKey: 'U-owner',
+          actorLabel: 'owner',
+          externalId: external,
+        });
+      };
+      const brief = async () => roomIncidentsLine(await readRoomIncidents(w.projectId));
+      const door = (text: string, kind: 'stop' | 'word') =>
+        new RegExp(`/?(?:api/)?projects/[^/\\s]+/support/room-incidents/${id}/${kind}`).exec(
+          text,
+        )?.[0];
+
+      await said(1, 'S-c4-stop', 'dừng');
+      const stopDoor = door(await brief(), 'stop');
+      expect(stopDoor).toBe(`/api/projects/${w.projectId}/support/room-incidents/${id}/stop`);
+      const stopped = await api(toldMaster, 'POST', String(stopDoor), {
+        message: 'S-c4-stop',
+        word: 'dừng',
+      });
+      expect(stopped.status, JSON.stringify(stopped.body)).toBe(201);
+
+      await said(2, 'W-c4-word', 'cho chạy tiếp');
+      const wordDoor = door(await brief(), 'word');
+      expect(wordDoor).toBe(`projects/${w.projectId}/support/room-incidents/${id}/word`);
+      const word = await api(toldMaster, 'POST', `/api/${wordDoor}`, {
+        word: 'cho chạy tiếp',
+        message: 'W-c4-word',
+      });
+      expect(word.status, JSON.stringify(word.body)).toBe(200);
+      const [state] = await rows<{ state: string; stopped_by: string | null }>(
+        sql`SELECT state, stopped_by FROM support_room_incidents WHERE id = ${id}::uuid`,
+      );
+      expect(state).toEqual({ state: 'resumed', stopped_by: owner });
+    } finally {
+      await db.execute(sql`UPDATE integration_bindings SET config = ${JSON.stringify(binding?.config)}::jsonb
+        WHERE id = ${sharedBinding}::uuid`);
+    }
   });
 });
 

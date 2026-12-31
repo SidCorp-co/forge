@@ -74,4 +74,10 @@ describe('support.thread names the read a master uses (c117)', () => {
     expect(card).toContain('a project’s master reads a thread');
     expect(card).toContain(`GET /api/projects/:id${THREAD_READ}:thread?rid=<room>`);
   });
+  it('names the same read for a bound room’s recent top-level messages and threads (FB-1857)', () => {
+    const card = flat(JSON.stringify(ROOM_ACT_CARDS.thread));
+    expect(card).toContain(
+      'recent top-level messages and threads with the room’s rid as `:thread`',
+    );
+  });
 });

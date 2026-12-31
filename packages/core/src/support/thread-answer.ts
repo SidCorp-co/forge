@@ -176,6 +176,8 @@ type OwedMessage = {
 };
 
 export function postAcknowledges(post: PostRead, message: OwedMessage): boolean {
+  if (settlesNamedOnly(post.tool) && post.answers.includes(message.id))
+    return post.at.getTime() > message.createdAt.getTime();
   if (!answersMessage(post.at, message)) return false;
   return !settlesNamedOnly(post.tool) || post.answers.includes(message.id);
 }

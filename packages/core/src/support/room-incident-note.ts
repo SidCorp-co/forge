@@ -17,8 +17,8 @@ import { answersThread } from './thread-answer.js';
 import { SUPPORT_MEMBER_SOURCE } from './thread-context.js';
 
 const QUOTE_MAX = 400;
-const wordDoor = (i: IncidentRow) =>
-  `/api/projects/${i.projectId}/support/room-incidents/${i.id}/word`;
+const wordDoor = (i: IncidentRow, projectId = i.projectId) =>
+  `/api/projects/${projectId}/support/room-incidents/${i.id}/word`;
 const stopDoor = (i: IncidentRow) =>
   `/api/projects/${i.projectId}/support/room-incidents/${i.id}/stop`;
 const recordDoor = (room: Pick<RoomRow, 'projectId'>) =>
@@ -157,7 +157,7 @@ async function owedOf(
     signal: i.signal,
     quote: quoteLine(i),
     at: (i.resumedAt ?? i.createdAt).toISOString(),
-    wordDoor: wordDoor(i),
+    wordDoor: wordDoor(i, projectId),
     word: i.state === 'resumed' ? i.word : null,
     stopped: i.state === 'standing' && i.stoppedAt !== null,
     ...(careful ? { postedInThread: await masterPostedIn(i, projectId) } : {}),

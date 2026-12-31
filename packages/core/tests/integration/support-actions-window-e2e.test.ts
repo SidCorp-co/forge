@@ -10,6 +10,7 @@ import { widenConversationScope } from '../../src/conversations/channel-scope.js
 import { openConversation } from '../../src/conversations/store.js';
 import { recordDeliveredReply } from '../../src/conversations/transcript.js';
 import { db } from '../../src/db/client.js';
+import { settleFailedHandled } from '../../src/support/receiver-retry.js';
 import { api } from '../helpers/api.js';
 import { createTestProject } from '../helpers/factories.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -17,6 +18,8 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/actions-route.ts
 // @direct-test-of packages/core/src/support/read.ts
 // @direct-test-of packages/core/src/support/store.ts
+// @direct-test-of packages/core/src/support/action-answers.ts
+// @direct-test-of packages/core/src/support/receiver-retry.ts
 // @direct-test-of packages/core/src/support/room-kind-read.ts
 // @direct-test-of packages/core/src/conversations/transcript.ts
 
@@ -65,6 +68,64 @@ describe("ISS-1215: a room's actions read reaches the newest actions and a windo
     const backwards = await api(w.owner, 'GET', `${path}?since=${at(260)}&until=${at(250)}`);
     expect(backwards.status).toBe(400);
     expect(JSON.stringify(backwards.body)).toContain('`until` must come after `since`');
+  });
+});
+
+describe("ISS-2400 c6 (FB-1597): a room's action list says whether each message was answered, apart from its filing", () => {
+  const DAY = 24 * 60 * 60_000;
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const message = async (thread: string, failed: boolean) => {
+    const output = {
+      voiced: { projects: [w.projectId], basis: 'thread' },
+      receiver: failed
+        ? { state: 'failed', attempt: 2, at: ago(60_000), cause: 'the receiver turn ended failed' }
+        : { state: 'placed', attempt: 1, at: ago(4 * DAY) },
+    };
+    const [row] = (await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input, output, external_id, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'message_in', 'member', 'u-lan', 'lan',
+              ${JSON.stringify({ text: `asked in ${thread}` })}::jsonb, ${JSON.stringify(output)}::jsonb, ${`ext-${thread}`}, ${ago(4 * DAY)}::timestamptz)
+      RETURNING id`)) as unknown as { id: string }[];
+    return String(row?.id);
+  };
+  const post = (thread: string, answers?: string[]) =>
+    db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, external_id, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'routed', 'session', 'master_post',
+              ${JSON.stringify({ text: 'done', voice: 'master', ...(answers ? { answers } : {}) })}::jsonb, ${`post-${thread}`}, ${ago(3 * DAY)}::timestamptz)`);
+
+  it('shows a four-day-old answered message answered with no failed mark left, and its unanswered neighbour owed', async () => {
+    const answered = await message('c6-a', true);
+    await post('c6-a', [answered]);
+    const owed = await message('c6-b', true);
+    const unclear = await message('c6-c', false);
+    await post('c6-c');
+    await settleFailedHandled(new Date(), 2 * 60 * 60_000);
+    const read = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/rooms/${roomId}/actions?since=${encodeURIComponent(ago(5 * DAY))}&until=${encodeURIComponent(ago(-60_000))}`,
+    );
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const of = (id: string) =>
+      (read.body as { actions: { id: string; answer: unknown; filing: unknown }[] }).actions.find(
+        (a) => a.id === id,
+      );
+    expect(of(answered)?.answer).toMatchObject({
+      state: 'answered',
+      post: { messageId: 'post-c6-a' },
+    });
+    expect(of(answered)?.filing).toMatchObject({ state: 'not_needed' });
+    expect(of(owed)?.answer).toMatchObject({ state: 'owed', pastOwedList: true });
+    expect((of(owed)?.answer as { to?: string[] } | undefined)?.to).toHaveLength(1);
+    expect(of(owed)?.filing).toMatchObject({ state: 'failed' });
+    expect(String((of(owed)?.filing as { note?: string } | undefined)?.note)).toContain(
+      'could not file this message to a project',
+    );
+    expect(of(unclear)?.answer).toMatchObject({
+      state: 'unclear',
+      post: { messageId: 'post-c6-c' },
+    });
   });
 });
 

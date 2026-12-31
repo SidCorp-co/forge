@@ -16,8 +16,8 @@ import { requiresOnParam } from '../permissions/index.js';
 import { recordIncident } from './room-incident-record.js';
 import { replayRoom } from './room-incident-replay.js';
 import { recordStop } from './room-incident-stop.js';
-import { incidentsOf, incidentView } from './room-incident-store.js';
-import { recordWord } from './room-incident-word.js';
+import { incidentView } from './room-incident-store.js';
+import { incidentsReadBy, recordWord } from './room-incident-word.js';
 
 const projectParam = zValidator(
   'param',
@@ -37,7 +37,7 @@ export function mountRoomIncidentRoutes(app: Hono<{ Variables: AuthVars }>): voi
     requiresOnParam('project.read', 'id'),
     noQuery,
     async (c) =>
-      c.json({ incidents: (await incidentsOf(c.req.valid('param').id)).map(incidentView) }),
+      c.json({ incidents: (await incidentsReadBy(c.req.valid('param').id)).map(incidentView) }),
   );
 
   app.post(

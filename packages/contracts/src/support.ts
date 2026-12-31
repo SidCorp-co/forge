@@ -1829,12 +1829,37 @@ export interface SupportActionView {
 	feedbackKey: string | null;
 	/** The slug of the project the item was filed in, which for a followed project's record is not the room's (ISS-1243). */
 	feedbackProject: string | null;
-	/**
-	 * The session and turn that took it, where a turn did (ISS-1029): its record is read at
-	 * `GET /api/projects/:id/support/rooms/:roomId/turns/:id`.
-	 */
+	/** The session and turn that took it, where a turn did (ISS-1029), read at `GET /api/projects/:id/support/rooms/:roomId/turns/:id`. */
 	turn: { sessionId: string; id: string } | null;
 	at: string;
+	/** For a message a person or bot wrote: whether it was answered, by the master's owed list's rule (ISS-2400 c6); null on any other row. */
+	answer: SupportActionAnswer | null;
+	/** For a message: whether Forge filed it to a project, apart from whether it was answered; null where it was never handed to filing. */
+	filing: SupportActionFiling | null;
+}
+
+export interface SupportActionPostRef {
+	id: string;
+	messageId: string | null;
+	at: string;
+}
+
+export type SupportActionAnswer =
+	| { state: "answered"; post: SupportActionPostRef }
+	| {
+			state: "owed";
+			to: string[];
+			/** Older than the master's owed list reads (3 days): owed, but no pass lists it any more. */
+			pastOwedList: boolean;
+	  }
+	/** A later post in the thread names no message, so the record cannot tell whether it answers this one. */
+	| { state: "unclear"; post: SupportActionPostRef }
+	| { state: "none" };
+
+export interface SupportActionFiling {
+	state: "filed" | "waiting" | "failed" | "not_needed";
+	/** What the mark says, worded as filing, never as an answer. */
+	note: string;
 }
 
 /** How a member's message reached the session: a cold turn's first message (`start`), a turn resuming the resident session (`send`), or written into a running turn (`inject`). */

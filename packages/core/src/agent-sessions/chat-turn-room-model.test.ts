@@ -212,3 +212,24 @@ describe('dispatchChatTurn: a support room agent runs on the pinned model', () =
     expect(metaWritten()).not.toHaveProperty('answeringModel');
   });
 });
+
+describe('dispatchChatTurn: a pre-built turn records the language its text told (ISS-2166 c2)', () => {
+  it('records the told language in its own context, on a resumed turn too, never reading another', async () => {
+    const language = {
+      contentLanguage: 'en',
+      keepTermsInEnglish: ['PR'],
+      source: 'document' as const,
+      revision: 3,
+    };
+    await dispatchChatTurn({
+      session: sessionOf({}),
+      project,
+      client: { deviceId: 'd-1' },
+      message: 'BUILT',
+      preBuilt: true,
+      told: { language, context: 'artifact' },
+    });
+    expect(metaWritten().contentLanguage).toEqual({ ...language, context: 'artifact' });
+    expect(frame()?.data).toMatchObject({ message: 'BUILT' });
+  });
+});

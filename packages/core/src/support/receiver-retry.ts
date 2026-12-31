@@ -1,6 +1,6 @@
 // A receiver turn that timed out while its session was reaped (ISS-2161, ISS-2190) is tried again while
 
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { logger } from '../lib/logger.js';
@@ -34,6 +34,14 @@ export const notStartedBoundMs = (waitMs: number, tries: number): number => wait
 
 const FAILED = sql`(${supportActions.kind} = 'message_in' AND ${supportActions.output}->'receiver'->>'state' = 'failed')`;
 const settled = sql`jsonb_set(${supportActions.output}, '{receiver,state}', '"placed"'::jsonb)`;
+const settledAnswered = sql`jsonb_set(${settled}, '{receiver,answered}', 'true'::jsonb)`;
+
+// a mark set inside the window, however old its message: a retry of a days-old message fails afresh (ISS-2400 c6)
+const failedSince = (since: Date) =>
+  or(
+    gt(supportActions.createdAt, since),
+    sql`(${supportActions.output}->'receiver'->>'at')::timestamptz > ${since.toISOString()}::timestamptz`,
+  );
 
 async function settledFailedOf(now: Date, windowMs: number): Promise<Set<string>> {
   const since = new Date(now.getTime() - windowMs);
@@ -46,7 +54,7 @@ async function settledFailedOf(now: Date, windowMs: number): Promise<Set<string>
       projects: sql<unknown>`${supportActions.output}->'voiced'->'projects'`,
     })
     .from(supportActions)
-    .where(and(FAILED, gt(supportActions.createdAt, since)));
+    .where(and(FAILED, failedSince(since)));
   const done = new Set<string>();
   if (failed.length === 0) return done;
   const rooms = [...new Set(failed.map((m) => m.roomId))];
@@ -117,12 +125,12 @@ const notIn = (ids: ReadonlySet<string>) =>
       )})`;
 
 export async function settleFailedHandled(now: Date, windowMs: number): Promise<number> {
-  const since = gt(supportActions.createdAt, new Date(now.getTime() - windowMs));
+  const since = failedSince(new Date(now.getTime() - windowMs));
   const answeredIds = await settledFailedOf(now, windowMs);
   const answered = answeredIds.size
     ? await db
         .update(supportActions)
-        .set({ output: settled })
+        .set({ output: settledAnswered })
         .where(and(FAILED, since, inArray(supportActions.id, [...answeredIds])))
         .returning({ id: supportActions.id })
     : [];

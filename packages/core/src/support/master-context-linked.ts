@@ -11,7 +11,12 @@ import { projects } from '../db/schema-projects.js';
 import { supportFeedbackLinks } from '../db/schema-support.js';
 import { issueKeysAndTitles } from '../issues/index.js';
 import type { LinkedItem } from './master-context-thread.js';
-import { candidatesOfChatRoom, projectOfKey, threadProjectOf } from './master-voice-reach.js';
+import {
+  candidatesOfChatRoom,
+  type KeyCandidate,
+  projectOfKey,
+  threadProjectOf,
+} from './master-voice-reach.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 
 const ATTACHMENTS_MAX = 20;
@@ -86,6 +91,87 @@ async function linesOfThreads(
   return out;
 }
 
+const FB_KEY = /\bFB-(\d{1,6})\b/g;
+const SLUG_WORD = /[a-z0-9][a-z0-9_-]*[a-z0-9]/gi;
+
+// FB keys go by the issue keys' rule (ISS-2400 c7): a key is the project's its message names, else, in a room of
+// several projects, the reader's where it alone holds it, or where several do and the thread is the reader's.
+async function feedbackKeysOwned(
+  projectId: string,
+  candidates: readonly KeyCandidate[],
+  rooms: readonly RoomRow[],
+  threads: readonly string[],
+  linesOf: ReadonlyMap<string, readonly string[]>,
+): Promise<Map<string, number[]>> {
+  const keyed = threads.flatMap((t) =>
+    (linesOf.get(t) ?? []).flatMap((line) => {
+      const fb = [...line.matchAll(FB_KEY)].map((m) => Number(m[1]));
+      return fb.length > 0 ? [{ thread: t, line, fb }] : [];
+    }),
+  );
+  const out = new Map<string, number[]>(threads.map((t) => [t, []]));
+  if (keyed.length === 0) return out;
+  const words = [...new Set(keyed.flatMap((k) => k.line.toLowerCase().match(SLUG_WORD) ?? []))];
+  const allSeqs = [...new Set(keyed.flatMap((k) => k.fb))];
+  const [namedProjects, held] = await Promise.all([
+    words.length
+      ? db
+          .select({ id: projects.id, slug: projects.slug })
+          .from(projects)
+          .where(
+            and(
+              inArray(sql`lower(${projects.slug})`, words),
+              sql`${projects.orgId} = (SELECT org_id FROM projects WHERE id = ${projectId}::uuid)`,
+            ),
+          )
+      : [],
+    candidates.length > 1
+      ? db
+          .select({ projectId: feedback.projectId, seq: feedback.fbSeq })
+          .from(feedback)
+          .where(
+            and(
+              inArray(
+                feedback.projectId,
+                candidates.map((c) => c.id),
+              ),
+              inArray(feedback.fbSeq, allSeqs),
+            ),
+          )
+      : [],
+  ]);
+  const threadProject = new Map<string, string | null>();
+  for (const k of keyed) {
+    const lower: string[] = [...(k.line.toLowerCase().match(SLUG_WORD) ?? [])];
+    const given = namedProjects.filter((p) => lower.includes(p.slug.toLowerCase()));
+    const mine = out.get(k.thread) as number[];
+    for (const n of k.fb) {
+      if (given.length > 0) {
+        if (given.some((p) => p.id === projectId)) mine.push(n);
+        continue;
+      }
+      if (candidates.length <= 1) {
+        mine.push(n);
+        continue;
+      }
+      const holders = new Set(held.filter((h) => h.seq === n).map((h) => h.projectId));
+      if (!holders.has(projectId)) continue;
+      if (holders.size === 1) {
+        mine.push(n);
+        continue;
+      }
+      if (!threadProject.has(k.thread) && rooms[0])
+        threadProject.set(
+          k.thread,
+          await threadProjectOf(await roomsOnRid(rooms[0].rid), k.thread),
+        );
+      if (threadProject.get(k.thread) === projectId) mine.push(n);
+    }
+  }
+  for (const [t, ns] of out) out.set(t, [...new Set(ns)]);
+  return out;
+}
+
 async function namedInEach(
   projectId: string,
   rooms: readonly RoomRow[],
@@ -132,6 +218,7 @@ async function namedInEach(
   const paired = await devItemsOfBetaKeys(project?.slug ?? '', [
     ...new Set([...mineOf.values()].flat().map((n) => `${prefix}-${n}`)),
   ]);
+  const fbOf = await feedbackKeysOwned(projectId, candidates, rooms, threads, linesOf);
   const out = new Map<string, Named>();
   for (const thread of threads) {
     const named = mineOf.get(thread) ?? [];
@@ -139,7 +226,7 @@ async function namedInEach(
     const own = paired.filter((p) => keys.has(p.betaKey));
     const pairedSeqs = new Set(own.map((p) => Number(p.betaKey.replace(/\D+/g, ''))));
     out.set(thread, {
-      fb: seqs(linesOf.get(thread) ?? [], /\bFB-(\d{1,6})\b/g),
+      fb: fbOf.get(thread) ?? [],
       iss: named.filter((n) => !pairedSeqs.has(n)),
       betaFeedback: own.flatMap((p) => (p.feedbackId ? [p.feedbackId] : [])),
       betaIssues: own.flatMap((p) => (p.issueId ? [p.issueId] : [])),

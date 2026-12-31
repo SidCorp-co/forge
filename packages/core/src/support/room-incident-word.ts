@@ -16,8 +16,10 @@ import {
   type IncidentRow,
   incidentById,
   incidentOwnersOf,
+  incidentsOf,
   incidentView,
   resumeThread,
+  siblingIncidentsOf,
 } from './room-incident-store.js';
 import { type RoomRow, roomById } from './store.js';
 import { roomAuth } from './thread.js';
@@ -96,6 +98,24 @@ export async function incidentFor(
   return room && (await threadOwnersOf(room, incident.thread)).includes(projectId)
     ? incident
     : null;
+}
+
+export async function incidentsReadBy(projectId: string, limit = 100): Promise<IncidentRow[]> {
+  const [own, siblings] = await Promise.all([
+    incidentsOf(projectId, limit),
+    siblingIncidentsOf(projectId, limit),
+  ]);
+  const rooms = new Map<string, Promise<RoomRow | null>>();
+  const ofThread = await Promise.all(
+    siblings.map(async (i) => {
+      if (!rooms.has(i.roomId)) rooms.set(i.roomId, roomById(i.roomId));
+      const room = await rooms.get(i.roomId);
+      return room && (await threadOwnersOf(room, i.thread)).includes(projectId) ? [i] : [];
+    }),
+  );
+  return [...own, ...ofThread.flat()]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, limit);
 }
 
 export const unknownIncident = <T>(projectId: string, incidentId: string): IncidentOutcome<T> =>

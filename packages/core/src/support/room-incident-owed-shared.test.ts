@@ -57,6 +57,12 @@ describe('recorded words in a shared operations room', () => {
     expect((await incidentsOwedTo('p2')).map((i) => i.thread)).toEqual(['B']);
   });
 
+  it("names the thread's project's own door, which its access reaches (ISS-2181 c4)", async () => {
+    expect((await incidentsOwedTo('p2')).map((i) => i.wordDoor)).toEqual([
+      '/api/projects/p2/support/room-incidents/i-b/word',
+    ]);
+  });
+
   it('gives the home project its own thread and the unrecorded ones, never another project’s', async () => {
     expect((await incidentsOwedTo('p1')).map((i) => i.thread)).toEqual(['A', 'C', 'A']);
   });

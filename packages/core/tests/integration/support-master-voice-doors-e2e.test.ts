@@ -22,6 +22,8 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/access.ts
 // @direct-test-of packages/core/src/support/master-post-images.ts
 // @direct-test-of packages/core/src/support/master-thread-read.ts
+// @direct-test-of packages/core/src/support/master-room-read.ts
+// @direct-test-of packages/core/src/support/master-thread-route.ts
 // @direct-test-of packages/core/src/support/reply-shape-days.ts
 // @direct-test-of packages/contracts/src/support-channel.ts
 //
@@ -361,5 +363,51 @@ describe('ISS-2318 c4: a master follows the picture flag and its post carries th
     expect(note).toContain('ROOM_REPLY_SCREEN_NO_PICTURE');
     expect(note).toContain('"attachments":[{"target":"checkout","path":"shot.png"}]');
     expect(note).toContain(`"thread":"${thread}"`);
+  });
+});
+
+describe('FB-1857: a master lists and reads its own bound room by its rid', () => {
+  it('planted: the rid as the thread answers the room’s recent top-level messages and threads, each with its read', async () => {
+    const channels = await api(w.owner, 'GET', `/api/projects/${w.projectId}/support/channels`);
+    expect(JSON.stringify(channels.body), 'the room is one the channels read lists').toContain(
+      chat.rid,
+    );
+    const first = await said(chat.bob, 'FB1857 top one: bản 1.2.0 đã nộp store chưa?');
+    const reply = await chat.say(chat.alice, 'FB1857 reply: chưa, mai nộp', first);
+    await expect.poll(async () => (await recorded(reply)).length, { timeout: 15_000 }).toBe(1);
+    const second = await said(chat.alice, 'FB1857 top two: socialMedia trả lời rồi');
+    const room = `/api/projects/${w.projectId}/support/master-posts/threads/${chat.rid}`;
+    type Read = {
+      posts: { text: string; message: string | null }[];
+      threads: { thread: string; posts: number; last?: { text: string }; read: string }[];
+    };
+    for (const path of [`${room}?rid=${chat.rid}`, room]) {
+      const read = await api(w.owner, 'GET', path);
+      // red before: SUPPORT_THREAD_UNKNOWN, no message of the room has the room's id
+      expect(read.status, JSON.stringify(read.body)).toBe(200);
+      const body = read.body as Read;
+      const texts = body.posts.map((p) => p.text);
+      expect(texts.indexOf('FB1857 top one: bản 1.2.0 đã nộp store chưa?')).toBeLessThan(
+        texts.indexOf('FB1857 top two: socialMedia trả lời rồi'),
+      );
+      expect(texts).not.toContain('FB1857 reply: chưa, mai nộp');
+      expect(body.threads.slice(0, 2).map((t) => t.thread)).toEqual([second, first]);
+      const opened = body.threads.find((t) => t.thread === first);
+      expect(opened).toMatchObject({ posts: 2, last: { text: 'FB1857 reply: chưa, mai nộp' } });
+      expect(opened?.read).toBe(
+        `GET /api/projects/${w.projectId}/support/master-posts/threads/${first}?rid=${chat.rid}`,
+      );
+    }
+    const whole = await api(
+      w.owner,
+      'GET',
+      `/api/projects/${w.projectId}/support/master-posts/threads/${first}?rid=${chat.rid}`,
+    );
+    expect((whole.body as Read).posts.map((p) => p.text)).toContain('FB1857 reply: chưa, mai nộp');
+    const one = await api(w.owner, 'GET', `${room}?rid=${chat.rid}&n=1`);
+    expect((one.body as Read).threads.map((t) => t.thread)).toEqual([second]);
+    expect(String((one.body as { earlier?: string }).earlier)).toContain(
+      'older threads were left out',
+    );
   });
 });

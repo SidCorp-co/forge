@@ -35,7 +35,7 @@ export const carriedInError: SQL = sql`(${supportActions.output}->'voiced'->'ret
   AND NOT (${supportActions.output}->'voiced'->'retracted' ? 'answeredBy'))`;
 
 /** A message older than this is no one's wait any more. */
-const STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
+export const OWED_STALE_AFTER_MS = 3 * 24 * 60 * 60_000;
 
 /**
  * A fact core recorded for a thread (a promised piece of work reached production, a followed item's
@@ -297,7 +297,7 @@ async function owedRead(
         or(
           and(
             eq(supportActions.actorKind, 'member'),
-            gt(supportActions.createdAt, new Date(now.getTime() - STALE_AFTER_MS)),
+            gt(supportActions.createdAt, new Date(now.getTime() - OWED_STALE_AFTER_MS)),
           ),
           and(
             eq(supportActions.actorKind, 'core'),

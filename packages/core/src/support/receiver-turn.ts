@@ -1,3 +1,4 @@
+import { type ContentLanguageView, contentLanguageBlock } from '@forge/contracts/content-language';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
   type ReceiverPlan,
@@ -278,6 +279,7 @@ export async function receiverTurnText(
   owed: readonly ActionRow[],
   projects: readonly ChannelProject[],
   plan: ReceiverPlan = { guide: true, since: null, threads: [] },
+  language: ContentLanguageView | null = null,
 ): Promise<{ text: string; threads: string[] }> {
   const opening = plan.guide;
   const guide = opening ? await getGuide(RECEIVER_GUIDE, room.projectId) : null;
@@ -296,6 +298,7 @@ export async function receiverTurnText(
     plan.since !== null && plan.threads.includes(conversation) ? plan.since : null;
   const parts: string[] = [
     guide ? `${DECISION_HOLDS_LINE}\n\n${guide.body}` : GUIDE_KEPT_LINE,
+    ...(language ? [contentLanguageBlock(language, 'artifact')] : []),
     ...(plan.since === null ? [] : [CHANGES_ONLY_LINE(plan.since)]),
     receiverLineOf(
       room,

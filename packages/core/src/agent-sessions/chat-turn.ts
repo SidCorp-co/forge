@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   CONTENT_LANGUAGE_KEY,
+  type ContentLanguageContext,
   type ContentLanguageView,
   contentLanguageBlock,
   contentLanguageRecord,
@@ -134,6 +135,8 @@ export interface DispatchChatTurnArgs {
   claudeSessionId?: string | null;
   attachmentIds?: string[] | undefined;
   preBuilt?: boolean;
+  /** The language a pre-built prompt told the session, recorded as a cold start records its own. */
+  told?: { language: ContentLanguageView; context: ContentLanguageContext } | undefined;
   forceLenses?: readonly MemberLens[] | null;
   broadcastEvent?: 'agent-session.created' | 'agent-session.updated';
   skillName?: string | null;
@@ -204,6 +207,7 @@ interface TurnPlan {
   model: ReturnType<typeof readSessionModel> | string;
   fellBack: boolean;
   language: ContentLanguageView | null;
+  languageContext: ContentLanguageContext;
   confined: boolean;
   ungated: boolean;
   keepResident: boolean;
@@ -263,8 +267,9 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
   }
 
   // a cold start is where core writes the prompt, so it is where the session is told its content language; a resumed or pre-built turn keeps what it was told
-  const language =
-    !resumable && !args.preBuilt
+  const language = args.told
+    ? args.told.language
+    : !resumable && !args.preBuilt
       ? await agentSessionsPorts().readContentLanguage(args.project.id)
       : null;
 
@@ -284,6 +289,7 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
     model,
     fellBack: roomModel?.fellBack ?? false,
     language,
+    languageContext: args.told?.context ?? 'chat',
     confined,
     ungated,
     keepResident,
@@ -313,7 +319,11 @@ function sessionPatch(
   if (plan.keepResident) metadata.answeringModel = plan.model;
   if (plan.keepResident) metadata.answeringModelFellBack = plan.fellBack;
   if (language) {
-    metadata[CONTENT_LANGUAGE_KEY] = contentLanguageRecord(language, 'chat', language.revision);
+    metadata[CONTENT_LANGUAGE_KEY] = contentLanguageRecord(
+      language,
+      plan.languageContext,
+      language.revision,
+    );
   }
   if (!plan.resumable && args.skillName) {
     metadata.pendingSkillName = args.skillName;

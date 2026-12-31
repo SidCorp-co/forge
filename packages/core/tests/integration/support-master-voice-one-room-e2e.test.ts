@@ -8,7 +8,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { SYNTHETIC_THREADS } from '../../src/support/master-context.js';
-import { linkedTo } from '../../src/support/master-context-linked.js';
+import { linkedTo, linkedToEach } from '../../src/support/master-context-linked.js';
 import { carryRoomBacklogToMasters } from '../../src/support/master-voice-backlog.js';
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { voicedBlockOf } from '../../src/support/master-voice-reach.js';
@@ -17,6 +17,7 @@ import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
+  createTestFeedback,
   createTestIssue,
   createTestProject,
   rows,
@@ -29,6 +30,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-backlog.ts
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/master-context-thread.ts
+// @direct-test-of packages/core/src/support/master-context-linked.ts
 //
 // ISS-1885 (REQ-128, round 3 finding A): a chat room bound by two projects has two room records, and the
 // message is owed to ONE master, chosen once for the room: the last master post of the thread on ANY
@@ -304,5 +306,47 @@ describe('a chat room bound by two projects has one choice for a message', () =>
 
   it("leaves the owed- notice threads core opens out of the door's other-thread lists", () => {
     expect(SYNTHETIC_THREADS.prefix).toContain('owed-');
+  });
+});
+
+describe('feedback keys in a room several projects share', () => {
+  it('links an FB key only where it is the reader’s, by the issue keys’ rule (ISS-2400 c7, FB-1708)', async () => {
+    const [home] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${A}::uuid`,
+    );
+    const C = (await createTestProject(w.ownerId, { orgId: String(home?.org_id), name: 'CEO' })).id;
+    await db.execute(sql`UPDATE projects SET slug = 'ceo-dashboard' WHERE id = ${C}::uuid`);
+    const issue = await createTestIssue(A, w.ownerId, 165, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    await createTestFeedback(A, w.ownerId, 2, [issue.id]);
+    await createTestFeedback(C, w.ownerId, 2);
+    await createTestFeedback(A, w.ownerId, 5);
+    await createTestFeedback(B, w.ownerId, 5);
+    await createTestFeedback(B, w.ownerId, 6);
+    await createTestFeedback(A, w.ownerId, 7);
+    await createTestFeedback(A, w.ownerId, 8);
+    await db.execute(sql`
+      INSERT INTO support_feedback_links (feedback_id, room_id, project_id, thread, last_phase)
+      SELECT id, ${recA}::uuid, ${A}::uuid, 'T8', 'new' FROM feedback WHERE project_id = ${A}::uuid AND fb_seq = 8`);
+    await message(
+      recA,
+      'T8',
+      'Anh làm giúp FB-2 và REQ-1 của ceo-dashboard trên forge-dev nhé',
+      ago(9 * MIN),
+    );
+    await message(recA, 'T8', 'Còn FB-5, FB-6 và FB-7 thì sao?', ago(8 * MIN));
+    const keys = async (thread: string) =>
+      (await linkedToEach(A, [(await roomById(recA)) as never], [thread]))
+        .get(thread)
+        ?.map((i) => i.key)
+        .sort();
+    expect(await keys('T8')).toEqual(['FB-7', 'FB-8']);
+    expect(
+      (await linkedTo(A, [(await roomById(recA)) as never], 'T8')).map((i) => i.key).sort(),
+    ).toEqual(['FB-7', 'FB-8']);
+    await post(recA, 'T8', ago(MIN));
+    expect(await keys('T8')).toEqual(['FB-5', 'FB-7', 'FB-8']);
   });
 });

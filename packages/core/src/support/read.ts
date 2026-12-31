@@ -5,6 +5,7 @@ import {
   SUPPORT_DELIVERY_PATHS,
   SUPPORT_LATENCY_WINDOW,
   SUPPORT_ROOM_THREADS_LISTED,
+  type SupportActionAnswer,
   type SupportActionView,
   type SupportApiView,
   type SupportLatencyView,
@@ -14,6 +15,7 @@ import { sessionStatusesByIds } from '../agent-sessions/index.js';
 import { feedbackKeysOf } from '../feedback/index.js';
 import { readSupportApis } from '../integrations/support-api/index.js';
 import { requireDeclaredOn } from '../permissions/index.js';
+import { answersOfMessages, filingOf } from './action-answers.js';
 import { latencySamples } from './delivery.js';
 import { answersOfConfig, grantsOf, readersOfConfig, supportConfigOf } from './grants.js';
 import { roomHealth } from './health.js';
@@ -129,6 +131,7 @@ export function latencyOf(samples: { ms: number; path: string | null }[]): Suppo
 function viewOf(
   row: ActionRow,
   keys: Map<string, { key: string; project: string }>,
+  answers: ReadonlyMap<string, SupportActionAnswer>,
 ): SupportActionView {
   const item = row.feedbackId ? keys.get(row.feedbackId) : undefined;
   return {
@@ -144,6 +147,8 @@ function viewOf(
     feedbackProject: item?.project ?? null,
     turn: row.sessionId && row.turnId ? { sessionId: row.sessionId, id: row.turnId } : null,
     at: row.createdAt.toISOString(),
+    answer: answers.get(row.id) ?? null,
+    filing: filingOf(row),
   };
 }
 
@@ -165,5 +170,6 @@ export async function supportActionsOf(
   // an item a followed project holds is read where it was filed, never within the room's project
   // alone (ISS-1243)
   const keys = await feedbackKeysOf(ids);
-  return { actions: rows.map((r) => viewOf(r, keys)), truncated: cut };
+  const answers = await answersOfMessages(room.rid, rows);
+  return { actions: rows.map((r) => viewOf(r, keys, answers)), truncated: cut };
 }

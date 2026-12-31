@@ -1,3 +1,4 @@
+import { CONTENT_LANGUAGE_KEY, type ContentLanguageView } from '@forge/contracts/content-language';
 import { and, eq, sql } from 'drizzle-orm';
 import {
   claimSessionMarker,
@@ -57,6 +58,15 @@ export function receiverPlanOf(
   if (!sent || sent.turns >= SNAPSHOT_EVERY_TURNS)
     return { guide: false, since: null, threads: [] };
   return { guide: false, since: sent.at, threads: sent.threads };
+}
+
+export function receiverLanguageToTell(
+  plan: ReceiverPlan,
+  kept: Pick<SessionRow, 'metadata'> | null,
+  language: ContentLanguageView,
+): ContentLanguageView | null {
+  const held = (kept?.metadata as Record<string, unknown> | null)?.[CONTENT_LANGUAGE_KEY];
+  return plan.guide || !held ? language : null;
 }
 
 export type RoomReceiverStart =
@@ -142,7 +152,11 @@ export async function startRoomReceiverTurn(args: {
   project: { id: string; slug: string };
   principalUserId: string;
   receiver: RoomReceiverTurn;
-  message: (plan: ReceiverPlan) => Promise<{ text: string; threads: string[] }>;
+  language: ContentLanguageView;
+  message: (
+    plan: ReceiverPlan,
+    language: ContentLanguageView | null,
+  ) => Promise<{ text: string; threads: string[] }>;
   credential: (sessionId: string, deviceId: string) => Promise<string>;
 }): Promise<RoomReceiverStart> {
   const { conversationId, project } = args;
@@ -174,7 +188,8 @@ export async function startRoomReceiverTurn(args: {
   const prior = kept ? (readConversationAgentMeta(kept.metadata)?.receiver ?? null) : null;
   const builtAt = new Date().toISOString();
   const plan = receiverPlanOf(prior, resumed, kept === null);
-  const { text, threads } = await args.message(plan);
+  const told = receiverLanguageToTell(plan, kept, args.language);
+  const { text, threads } = await args.message(plan, told);
   const marker = markerOf(
     { ...venue, projectId: project.id },
     conversationId,
@@ -206,6 +221,7 @@ export async function startRoomReceiverTurn(args: {
       client: { deviceId, migrated: kept !== null && !resumed },
       message: text,
       preBuilt: true,
+      ...(told ? { told: { language: told, context: 'artifact' as const } } : {}),
       credential: () => args.credential(session.id, deviceId),
       actor: { type: 'system' },
       checkout: { mode: 'none' },
