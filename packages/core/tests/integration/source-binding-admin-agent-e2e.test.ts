@@ -95,8 +95,8 @@ describe('a project with no source binding while a connection covers its reposit
   });
 
   it('the master prompt carries the connection and the agent before the owner', async () => {
-    const served = await servedCheckoutOrientation(project.id);
-    const text = typeof served === 'string' ? served : JSON.stringify(served);
+    const served = await servedCheckoutOrientation(project.id, project.slug);
+    const text = served;
     names(text);
     expect(text.indexOf('roto (agent)')).toBeLessThan(text.indexOf('chuongld'));
   });
