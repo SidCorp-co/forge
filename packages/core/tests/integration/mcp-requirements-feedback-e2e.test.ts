@@ -186,10 +186,11 @@ describe('forge_requirements over /mcp', () => {
         criteria: [{ body: 'A late order is listed above every other order' }],
       }),
     );
-    expect(created.created).toBe(true);
+    // a write answers its act, the head and what changed, never the whole requirement (ISS-2286 c42)
+    expect(created).toMatchObject({ act: 'create', created: true });
     const made = created.requirement as Body;
-    expect(made).toMatchObject({ state: 'draft', openRevision: { revision: 1, state: 'draft' } });
-    expect(etaOf(made)).toMatchObject({ estimate: false });
+    expect(made).toMatchObject({ state: 'draft', latestRevision: { revision: 1, state: 'draft' } });
+    expect(created.changed).toMatchObject({ revision: 1, state: 'draft' });
 
     const revised = ok(
       await call(token, 'forge_requirements', {
@@ -203,8 +204,9 @@ describe('forge_requirements over /mcp', () => {
           { body: 'A late order shows how late it is' },
         ],
       }),
-    ).requirement as Body;
-    expect((revised.revision as Body).criteria).toHaveLength(2);
+    ).changed as Body;
+    expect(revised).toMatchObject({ revision: 1, state: 'draft' });
+    expect((revised.criteria as Body).added).toHaveLength(2);
 
     const proposed = ok(
       await call(token, 'forge_requirements', {
@@ -213,8 +215,8 @@ describe('forge_requirements over /mcp', () => {
         requirement: made.key,
         revision: 1,
       }),
-    ).requirement as Body;
-    expect(proposed.openRevision).toEqual({ revision: 1, state: 'proposed' });
+    ).changed as Body;
+    expect(proposed).toMatchObject({ revision: 1, state: 'proposed' });
   });
 
   it('refuses a revise that names no base, by the field', async () => {
