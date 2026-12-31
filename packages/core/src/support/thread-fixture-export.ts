@@ -75,7 +75,6 @@ const repliesIn = (rows: readonly ThreadRow[]): number =>
 
 const DAY_MS = 86_400_000;
 
-/** A thread's rows inside its configured days; every row where it names none. */
 export function rowsInDays(rows: readonly ThreadRow[], days: ReplayThread['days']): ThreadRow[] {
   if (!days) return [...rows];
   const from = Date.parse(`${days.from}T00:00:00Z`);

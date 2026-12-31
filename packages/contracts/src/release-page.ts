@@ -905,7 +905,6 @@ export interface ReleaseReplayPictures {
 	flowsAndChoicesPictured: number;
 	unrecorded: number;
 }
-/** One replayed thread's own figures, before then after (ISS-2398 c4). */
 export interface ReleaseReplayThreadShape {
 	thread: string;
 	before: ReleaseReplayShape;

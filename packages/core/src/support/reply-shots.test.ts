@@ -86,8 +86,6 @@ describe('a reply names a picture by an upload of the project', () => {
   });
 });
 
-// REQ-135 BC-7 (ISS-2398 c2, c6): a look's picture of a signed-in production screen with nothing
-// blurred is refused before anything posts, unless the reply names it free of a person's data.
 describe("a shot of a signed-in production screen with a person's data unmasked", () => {
   const look = (over: Record<string, unknown>) => ({
     picture: A,

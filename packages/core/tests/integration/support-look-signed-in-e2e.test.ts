@@ -328,7 +328,6 @@ describe('a look signs in as a testing-profile actor, and its reply carries the 
     expect(String(look.snapshot)).not.toContain('Sign in');
     expect(look.picture).toMatch(/^[0-9a-f-]{36}$/);
     expect(replied, JSON.stringify(replied)).toMatchObject({ messageId: expect.any(String) });
-    // a reply that carried its shot is not told it carries none (ISS-2398)
     expect(JSON.stringify(replied)).not.toContain('no marked screenshot');
     // the shot follows the text, in the asker's thread
     const lines = await w.untilLines((ls) => ls.some((l) => l.tmid === thread && l.file));
@@ -423,7 +422,6 @@ describe('a look signs in as a testing-profile actor, and its reply carries the 
     expect(chat.linesIn(chat.rid).filter((l) => l.tmid === said.thread)).toEqual([]);
   });
 
-  // REQ-135 BC-7 (ISS-2398 c2, c6): a signed-in production shot with nothing blurred is refused first
   it("refuses a signed-in production shot that blurred nothing, and posts it once named free of a person's data", async () => {
     const said = await inTurn('Show me the live orders page', async (act, thread) => {
       const look = await act({ action: 'look', thread, environment: 'live', path: '/orders' });

@@ -438,7 +438,6 @@ describe('the replay counts the shape of the replies, before and after', () => {
     expect(report.findings.map((f) => f.rule)).toEqual(['look_before_screen_claim']);
   });
 
-  // ISS-2398 c4: the figures of both threads together hid the SidCRM thread's own
   it("writes each thread's own figures, before and after, on the record and in the reason", async () => {
     const real = { ...synthetic, synthetic: false };
     const report = await releaseReplayCheck({

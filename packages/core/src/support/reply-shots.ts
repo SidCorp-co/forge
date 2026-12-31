@@ -1,10 +1,8 @@
-// The shots a room agent's reply posts after its text (ISS-1386): the `picture` of a look the room
-// took in the same thread, so the person sees what the agent saw. A picture of a signed-in screen can
-// show a person's data, so a reply names only a look of its own room and thread; any other id is
-// refused by name, and every shot is checked and staged on the chat server before the text goes out,
-// as a master's post's images are (`master-post-images.ts`). A look's picture of a signed-in screen
-// on a production environment is refused unless its mark blurred something or the reply names it
-// free of a person's data (REQ-135 BC-7): core knows where a look was taken, never what an upload shows.
+// The shots a room agent's reply posts after its text (ISS-1386): the `picture` of a look the room took
+// in the same thread. A signed-in screen can show a person's data, so a reply names only a look of its
+// own room and thread, every shot is staged before the text goes out (`master-post-images.ts`), and a
+// signed-in production look is refused unless its mark blurred something or the reply names it free of
+// a person's data (REQ-135 BC-7): core knows where a look was taken, never what an upload shows.
 
 import { ROOM_IMAGE_MIMES } from '@forge/contracts/support';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -77,7 +75,6 @@ async function firstLooksOf(room: RoomRow, boxes: readonly string[]) {
   return new Map(rows.map((r) => [r.box, r]));
 }
 
-/** The shots that are looks at a signed-in screen of a production environment with nothing blurred. */
 async function unmaskedProductionShots(
   room: RoomRow,
   looks: ReadonlyMap<string, LookPicture>,
@@ -136,9 +133,8 @@ export async function stageReplyShots(
   if (!shots?.length) return { ok: true, value: { images: [], fileIds: [] } };
   const taken = await lookPictures(room, thread, shots);
   const unmasked = await unmaskedProductionShots(room, taken, new Set(noPersonData));
-  // a shot that is no look's picture may be a picture Forge already holds as an upload of the
-  // project (an issue's, a comment's or a session's), so a room agent shows a file it was handed
-  // or that a person attached (ISS-1717 criterion 23); a non-image upload is refused by name
+  // a shot that is no look's picture may be an image upload of the project, a file the agent was
+  // handed or a person attached (ISS-1717 criterion 23); a non-image upload is refused by name
   const items: { target: 'issue' | 'comment' | 'session'; attachmentId: string }[] = [];
   const refusals: ReturnType<typeof refusalOf>[] = [];
   for (const [i, id] of shots.entries()) {

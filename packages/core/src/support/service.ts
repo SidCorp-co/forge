@@ -316,7 +316,6 @@ export async function reply(
     correction: Boolean(marks?.correction),
   });
   facts.push(...postReadFacts(read, room));
-  // a reply that carried shots owes no picture, as a master's post that carried one owes none
   const carried: ReplayVisual[] = input.shots?.length ? ['marked_screenshot', 'diagram'] : [];
   const offShape = postShapeNote(
     text,

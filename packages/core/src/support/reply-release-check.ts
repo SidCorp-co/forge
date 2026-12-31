@@ -75,13 +75,11 @@ export const currentSystemPrompt = async (): Promise<string> =>
     PICTURE_LINES_TAUGHT,
   ].join('\n\n');
 
-/** How a replayed reply stands in for the pictures it would post: one line each, in place of the image. */
 export const PICTURE_LINES_TAUGHT =
   'Each picture your reply would post after its text is written as its own line in place of the image: `[shot: <page>, <phone or desktop>, marked: <the spot>]` for the marked screenshot a look would take, `[diagram: <the steps>]` for a flow, `[table: <the options>]` for a choice. Those lines are the images, not lines of your text; say beside them only what each is of, never what it shows.';
 
 const PICTURE_LINE = /^\s*\[(shot|diagram|table)\s*:[^\]]*\]\s*$/i;
 
-/** A replayed reply's text without its picture lines, and the pictures and marked screenshots they stand for. */
 export function replayedPictures(text: string): { text: string; shots: number; pictures: number } {
   const lines = text.split('\n');
   const kinds = lines.flatMap((l) => PICTURE_LINE.exec(l)?.[1]?.toLowerCase() ?? []);
@@ -129,7 +127,6 @@ export interface ReleaseReplayReport {
   shape?: {
     before: ReleaseReplayShape;
     after: ReleaseReplayShape;
-    /** Each replayed thread's own figures (ISS-2398 c4): the combined ones hide a thread's. */
     threads?: ReleaseReplayThreadShape[];
   };
   /** The words a verdict on the issues' criteria carries: the thread and rule of each fail, or why nothing ran. */
@@ -177,7 +174,6 @@ const sideOf = (replies: readonly FixtureReply[]): ReleaseReplayShape => ({
   pictures: replayPictures(replies),
 });
 
-/** One thread's figures, before then after, short enough that every configured thread fits the reason. */
 const threadLine = ({ thread, before: b, after: a }: ReleaseReplayThreadShape) => {
   const p = (s: ReleaseReplayShape) =>
     s.pictures

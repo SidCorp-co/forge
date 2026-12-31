@@ -1837,11 +1837,7 @@ export interface SupportActionView {
 	at: string;
 }
 
-/**
- * How a member's message reached the session: as the first message of a cold turn (`start`), of a
- * turn that resumed the resident session (`send`), or written into a turn already running
- * (`inject`).
- */
+/** How a member's message reached the session: a cold turn's first message (`start`), a turn resuming the resident session (`send`), or written into a running turn (`inject`). */
 export const SUPPORT_DELIVERY_PATHS = ["start", "send", "inject"] as const;
 export type SupportDeliveryPath = (typeof SUPPORT_DELIVERY_PATHS)[number];
 
