@@ -356,6 +356,8 @@ async fn heartbeat(
             chat_rooms: runner_agent::claude_code::room::chat_room_facts(),
             boxes: boxes.health(),
             master_placements: placements_report(&masters, may_hold_stopped),
+            connectors: runner_workspace::connectors::ClaudeHome::from_env()
+                .map(|home| runner_workspace::connectors::known(&home)),
             ..heartbeat_conditions(
                 runner_platform::config::config_dir().as_deref(),
                 agent_activity::now_ms(),
@@ -764,6 +766,7 @@ fn heartbeat_conditions(
         chat_rooms: None,
         boxes: None,
         master_placements: None,
+        connectors: None,
     }
 }
 

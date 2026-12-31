@@ -8,7 +8,7 @@ import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { getAdapter, providerCanDeploy } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
 import type { ConfigChangeRecord } from './config-change.js';
-import { connectorNameWarnings } from './connector-policy.js';
+import { connectorChecker } from './connector-policy.js';
 import {
   type ApiRefusal,
   isRecord,
@@ -253,6 +253,7 @@ export async function writeProjectDocument(input: {
   }
   const claimedId = isRecord(raw) && isRecord(raw.project) ? raw.project.id : undefined;
   const current = await drizzleConfigStore.readProject(projectId);
+  const connectorsChecked = connectorChecker(projectId);
   const written = await writeDocument({
     current,
     baseRevision,
@@ -299,11 +300,12 @@ export async function writeProjectDocument(input: {
         const held = reread(projectDocumentSchema, current, `project document of ${projectId}`);
         refusals.push(...(await agentDocumentRefusals(projectId, held.document, document)));
       }
+      refusals.push(...(await connectorsChecked(document)).refusals);
       return [...refusals, ...(await projectConfigPorts().serviceReadFaults(projectId, document))];
     },
     warn: async (document) => [
       ...productionWarningsOf(document, await drizzleConfigStore.listActiveBindings(projectId)),
-      ...connectorNameWarnings(document.execution.connectors),
+      ...(await connectorsChecked(document)).warnings,
     ],
     cas: (document) =>
       drizzleConfigStore.casProject({

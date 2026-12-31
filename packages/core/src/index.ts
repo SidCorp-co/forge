@@ -33,7 +33,7 @@ import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
 import { closeDb, db } from './db/client.js';
 import { openReembedWindowAtBoot } from './db/reembed-job.js';
 import { needsYouViewerOf, readNeedsYouDecisions } from './development/index.js';
-import { recordDevicePluginVersion } from './devices/index.js';
+import { connectorReportsOf, recordDevicePluginVersion } from './devices/index.js';
 import { provideMasterFailureWiring } from './devices-master-ports.js';
 import {
   contractHolding,
@@ -266,6 +266,7 @@ provideProjectConfigPorts({
   projectDocumentNames,
   unaddressableSlug: unaddressableProjectSlug,
   jobOfCredential: resolvePipelineContext,
+  connectorReportsOf,
   recordSecretResolve,
   rememberHandedOut,
   noteOnIssue: async (tx, { issueId, authorId, body }) => {

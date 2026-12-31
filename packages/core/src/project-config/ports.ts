@@ -12,6 +12,7 @@ import type { VariableAskKind } from '@forge/contracts/variables';
 import type { Tx } from '../db/client.js';
 import { portSlot } from '../lib/port-slot.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
+import type { BoxConnectors } from './connector-policy.js';
 import type { ApiRefusal } from './documents.js';
 import type { DecisionNamingProduction } from './variables-rules.js';
 
@@ -84,6 +85,8 @@ interface ProjectConfigPorts {
     document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },
   ): Promise<ApiRefusal[]>;
   serversHeld(projectId: string): Promise<{ name: string; environment: string }[]>;
+  /** The connector names each box bound to the project last reported (devices, ISS-2114). */
+  connectorReportsOf(projectId: string): Promise<BoxConnectors[]>;
   askOf(
     projectId: string,
     ask: { kind: VariableAskKind; id: string },

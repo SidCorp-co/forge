@@ -1,13 +1,14 @@
 import { z } from 'zod';
+import { projectConfigPorts } from './ports.js';
 
 /**
  * Which MCP connectors a session on a runner box carries, as the project declares it
  * (`execution.connectors`, REQ-142). The project's policy replaces the runner's whole; the runner
  * holds its own default and reads this at every pane placement, so a change here reaches the next
- * placed pane with no core release. Core can check the SHAPE only: which connector names exist is
- * a fact of each box (the claude.ai connectors its account exposes, the plugins installed on it),
- * and the runner refuses a name its box does not know, by name, before it writes anything. The
- * shape rules below are the same ones `runner-platform/src/connector_policy.rs:check_shape` holds.
+ * placed pane with no core release. Which connector names exist is a fact of each box (the
+ * claude.ai connectors its account exposes, the plugins installed on it), which each bound box
+ * reports (`connectorNameCheck`). The shape rules below are the same ones
+ * `runner-platform/src/connector_policy.rs:check_shape` holds.
  */
 const NAME_MAX = 200;
 const ENTRIES_MAX = 200;
@@ -72,42 +73,19 @@ export const connectorPolicySchema = z
 
 export type ConnectorPolicy = z.infer<typeof connectorPolicySchema>;
 
-export const OWNER_NAMED_CONNECTORS: readonly string[] = [
-  'claude.ai SidHub Task',
-  'claude.ai Gmail',
-  'claude.ai Google Drive',
-  'claude.ai Google Docs',
-  'claude.ai Google Sheets',
-  'claude.ai Figma',
-  'claude.ai Shopify',
-  'claude.ai WordPress.com',
-  'claude.ai HyperFrames by HeyGen',
-  'claude.ai ElevenLabs',
-  'claude.ai Higgsfield AI',
-  'claude.ai Asana',
-  'claude.ai Atlassian',
-  'claude.ai Box',
-  'claude.ai Canva',
-  'claude.ai DodgePrint',
-  'claude.ai HubSpot',
-  'claude.ai Intercom',
-  'claude.ai Linear',
-  'claude.ai Notion',
-  'claude.ai Slack',
-  'claude.ai Supabase',
-  'claude.ai monday.com',
-  'claude.ai Claude Data',
-  'claude.ai Claude Docs',
-  'claude.ai Claude Dashboards',
-  'claude.ai Meetings',
-];
-
 export const CONNECTOR_NAME_UNKNOWN = 'CONNECTOR_NAME_UNKNOWN';
+export const CONNECTOR_REPORT_MISSING = 'CONNECTOR_REPORT_MISSING';
 
-export interface ConnectorNameWarning {
-  code: typeof CONNECTOR_NAME_UNKNOWN;
+interface ConnectorFinding<C extends string> {
+  code: C;
   path: string;
   detail: string;
+}
+
+/** What each bound box last reported (`devices/connector-reports.ts:connectorReportsOf`). */
+export interface BoxConnectors {
+  box: string;
+  names: readonly string[] | null;
 }
 
 function editDistance(a: string, b: string): number {
@@ -126,31 +104,77 @@ function editDistance(a: string, b: string): number {
   return prev[b.length] as number;
 }
 
-export function connectorNameWarnings(policy: ConnectorPolicy | undefined): ConnectorNameWarning[] {
-  if (!policy) return [];
-  const out: ConnectorNameWarning[] = [];
+function nearestOf(name: string, known: readonly string[]): string {
+  const lower = name.toLowerCase();
+  const ranked = known
+    .map((k) => ({ k, d: k.toLowerCase() === lower ? 0 : editDistance(lower, k.toLowerCase()) }))
+    .sort((x, y) => x.d - y.d)[0];
+  if (!ranked || ranked.d > Math.max(2, Math.floor(name.length / 6))) return '';
+  return ranked.d === 0
+    ? ` It differs from \`${ranked.k}\` only by case, and names are matched exactly.`
+    : ` Did you mean \`${ranked.k}\`?`;
+}
+
+const KNOWN_SHOWN = 60;
+
+function knownSaid(known: readonly string[]): string {
+  if (!known.length) return 'the bound boxes reported no connector';
+  const shown = known.slice(0, KNOWN_SHOWN).map((k) => `\`${k}\``);
+  const more = known.length > KNOWN_SHOWN ? ` and ${known.length - KNOWN_SHOWN} more` : '';
+  return `known: ${shown.join(', ')}${more}`;
+}
+
+/**
+ * Each bound box reports the exact connector names it knows on its heartbeat (ISS-2114). A name or
+ * pattern any box reported a match for is known. Once every bound box has reported, one none matches
+ * refuses the whole write, as the runner's own `check_known` does; while a box has not, the name
+ * cannot be judged, so the write keeps it and says which report is missing.
+ */
+export function connectorNameCheck(
+  policy: ConnectorPolicy | undefined,
+  boxes: readonly BoxConnectors[],
+): {
+  refusals: ConnectorFinding<typeof CONNECTOR_NAME_UNKNOWN>[];
+  warnings: ConnectorFinding<typeof CONNECTOR_REPORT_MISSING>[];
+} {
+  const out = {
+    refusals: [] as ConnectorFinding<typeof CONNECTOR_NAME_UNKNOWN>[],
+    warnings: [] as ConnectorFinding<typeof CONNECTOR_REPORT_MISSING>[],
+  };
+  if (!policy) return out;
+  const known = [...new Set(boxes.flatMap((b) => b.names ?? []))].sort();
+  const silent = boxes.filter((b) => b.names === null).map((b) => `\`${b.box}\``);
   for (const list of ['allow', 'deny'] as const) {
     (policy[list] ?? []).forEach((name, i) => {
-      if (name.startsWith('plugin:')) return;
-      if (OWNER_NAMED_CONNECTORS.some((k) => globMatches(name, k))) return;
-      if (name.includes('*')) return;
-      const lower = name.toLowerCase();
-      const ranked = OWNER_NAMED_CONNECTORS.map((k) => ({
-        k,
-        d: k.toLowerCase() === lower ? 0 : editDistance(lower, k.toLowerCase()),
-      })).sort((x, y) => x.d - y.d)[0];
-      const near =
-        ranked && ranked.d <= Math.max(2, Math.floor(name.length / 6))
-          ? ranked.d === 0
-            ? ` It differs from \`${ranked.k}\` only by case, and names are matched exactly.`
-            : ` Did you mean \`${ranked.k}\`?`
-          : '';
-      out.push({
-        code: CONNECTOR_NAME_UNKNOWN,
-        path: `/execution/connectors/${list}/${i}`,
-        detail: `${JSON.stringify(name)} matches no connector Forge knows (a claude.ai connector is \`claude.ai <Name>\`, a plugin's is \`plugin:<plugin>:<server>\`).${near} The write is held as sent; a runner box refuses a name it does not know, by name, before it writes, and until then the connector stays on.`,
+      if (known.some((k) => globMatches(name, k))) return;
+      const path = `/execution/connectors/${list}/${i}`;
+      const near = nearestOf(name, known);
+      if (boxes.length && !silent.length) {
+        out.refusals.push({
+          code: CONNECTOR_NAME_UNKNOWN,
+          path,
+          detail: `${JSON.stringify(name)} matches no connector any box bound to this project reported (${knownSaid(known)}).${near} Nothing was saved; send the policy again with the name as a box reports it (\`forge-runner connectors\` on the box lists them).`,
+        });
+        return;
+      }
+      const why = boxes.length
+        ? `${silent.join(', ')} ${silent.length === 1 ? 'has' : 'have'} not reported ${silent.length === 1 ? 'its' : 'their'} connector names yet (a runner reports them on its heartbeat once it runs a build that does), and no box that did reported a match`
+        : 'no box is bound to this project, so no box has reported the connector names it knows';
+      out.warnings.push({
+        code: CONNECTOR_REPORT_MISSING,
+        path,
+        detail: `${JSON.stringify(name)} could not be checked: ${why}.${near} The write is held as sent; a box refuses a name it does not know before it writes, and until then the connector stays on.`,
       });
     });
   }
   return out;
+}
+
+/** The check of one write, reading the boxes' reports once for both its refusals and its warnings. */
+export function connectorChecker(projectId: string) {
+  let reported: Promise<readonly BoxConnectors[]> | undefined;
+  return async (document: { execution: { connectors?: ConnectorPolicy | undefined } }) => {
+    reported ??= projectConfigPorts().connectorReportsOf(projectId);
+    return connectorNameCheck(document.execution.connectors, await reported);
+  };
 }

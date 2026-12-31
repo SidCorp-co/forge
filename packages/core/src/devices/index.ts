@@ -12,6 +12,7 @@ export {
   runNamedByCall,
   runWorkInProject,
 } from './declared-run-of-call.js';
+export { type BoxConnectorReport, connectorReportsOf } from './connector-reports.js';
 export { assertDeviceBoundToProject } from './device-project.js';
 export { readDialogsAnswered, readRunGate } from './gate-report.js';
 export { OCCUPYING } from './load.js';

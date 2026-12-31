@@ -1,13 +1,8 @@
 // @direct-test-of packages/core/src/project-config/execution-schema.ts
 // @direct-test-of packages/runner/crates/runner-platform/src/connector_policy.rs
 
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  connectorNameWarnings,
-  connectorPolicySchema,
-  OWNER_NAMED_CONNECTORS,
-} from './connector-policy.js';
+import { connectorNameCheck, connectorPolicySchema } from './connector-policy.js';
 
 const faults = (v: unknown) => {
   const r = connectorPolicySchema.safeParse(v);
@@ -45,41 +40,55 @@ describe('the connector policy shape, the one runner-platform connector_policy.r
   });
 });
 
-describe('a connector name no one knows is named at the write, not refused', () => {
-  const says = (p: { allow?: string[]; deny?: string[] }) =>
-    connectorNameWarnings(p).map((w) => `${w.path}: ${w.detail}`);
+describe('a connector name is judged against what the bound boxes reported (ISS-2114)', () => {
+  const a = {
+    box: 'sid-xeon-1',
+    names: ['claude.ai Asana', 'claude.ai Notion', 'plugin:x:notion'],
+  };
+  const b = { box: 'mac-mini', names: ['claude.ai Gmail'] };
+  const silent = { box: 'old-box', names: null };
+  const check = (p: { allow?: string[]; deny?: string[] }, boxes: (typeof a | typeof silent)[]) => {
+    const r = connectorNameCheck(p, boxes);
+    return {
+      refused: r.refusals.map((w) => `${w.code} ${w.path}: ${w.detail}`),
+      warned: r.warnings.map((w) => `${w.code} ${w.path}: ${w.detail}`),
+    };
+  };
 
-  it('names a misspelt connector with the nearest known one', () => {
-    const w = says({ deny: ['claude.ai Asanna', 'claude.ai Notion'] });
-    expect(w).toHaveLength(1);
-    expect(w[0]).toContain('/execution/connectors/deny/0');
-    expect(w[0]).toContain('Did you mean `claude.ai Asana`?');
-  });
-
-  it('names a name differing only by case, since names match exactly', () => {
-    expect(says({ allow: ['claude.ai gmail'] })[0]).toContain('only by case');
-  });
-
-  it('names a name of no known shape, with no suggestion', () => {
-    const w = says({ deny: ['Nonesuch'] });
-    expect(w).toHaveLength(1);
-    expect(w[0]).not.toContain('Did you mean');
-  });
-
-  it('stays quiet for correct names, patterns, plugin names, and an empty or absent list', () => {
+  it('accepts a name or pattern any one bound box reported, with nothing said', () => {
     expect(
-      says({ deny: ['claude.ai Slack', 'claude.ai Keyword*', 'plugin:x:y', 'claude.ai *'] }),
-    ).toEqual([]);
-    expect(says({ deny: [] })).toEqual([]);
-    expect(connectorNameWarnings(undefined)).toEqual([]);
+      check({ deny: ['claude.ai Gmail', 'claude.ai Asana', 'plugin:*:notion', 'claude.ai *'] }, [
+        a,
+        b,
+      ]),
+    ).toEqual({ refused: [], warned: [] });
   });
 
-  it('holds the owner-named list the runner holds', () => {
-    const rs = readFileSync(
-      new URL('../../../runner/crates/runner-platform/src/connector_policy.rs', import.meta.url),
-      'utf8',
-    );
-    const exact = [...rs.matchAll(/^\s*"(claude\.ai [^"*]+)",$/gm)].map((m) => m[1]);
-    expect([...OWNER_NAMED_CONNECTORS].sort()).toEqual([...new Set(exact)].sort());
+  it('refuses a name no box knows once all have reported, naming it, its place and the known names', () => {
+    const r = check({ deny: ['claude.ai Notion', 'claude.ai Asanna'] }, [a, b]);
+    expect(r.warned).toEqual([]);
+    expect(r.refused).toHaveLength(1);
+    expect(r.refused[0]).toContain('CONNECTOR_NAME_UNKNOWN /execution/connectors/deny/1');
+    expect(r.refused[0]).toContain('"claude.ai Asanna"');
+    expect(r.refused[0]).toContain('Did you mean `claude.ai Asana`?');
+    expect(r.refused[0]).toContain('`claude.ai Gmail`');
+    expect(r.refused[0]).toContain('Nothing was saved');
+    expect(check({ allow: ['claude.ai gmail'] }, [a, b]).refused[0]).toContain('only by case');
+  });
+
+  it('warns, naming the missing report, where a box that has not reported could know the name', () => {
+    const r = check({ deny: ['claude.ai Asanna'] }, [a, silent]);
+    expect(r.refused).toEqual([]);
+    expect(r.warned).toHaveLength(1);
+    expect(r.warned[0]).toContain('CONNECTOR_REPORT_MISSING /execution/connectors/deny/0');
+    expect(r.warned[0]).toContain('`old-box` has not reported');
+    expect(r.warned[0]).not.toContain('matches no connector');
+    expect(check({ deny: ['claude.ai Asana'] }, [a, silent])).toEqual({ refused: [], warned: [] });
+  });
+
+  it('warns that no box is bound where none is, and says nothing for an absent or empty policy', () => {
+    expect(check({ deny: ['claude.ai X'] }, []).warned[0]).toContain('no box is bound');
+    expect(check({ deny: [] }, [a])).toEqual({ refused: [], warned: [] });
+    expect(connectorNameCheck(undefined, [a])).toEqual({ refusals: [], warnings: [] });
   });
 });

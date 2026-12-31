@@ -6,7 +6,7 @@
 // declared for the project. One predicate, read by both.
 
 import { type Said, say, sayEn } from '@forge/contracts/said';
-import type { CONNECTOR_NAME_UNKNOWN } from './connector-policy.js';
+import type { CONNECTOR_REPORT_MISSING } from './connector-policy.js';
 import { productionOf } from './promotion-path.js';
 import type { ProjectDocument } from './schema.js';
 
@@ -14,7 +14,7 @@ import type { ProjectDocument } from './schema.js';
 export interface ConfigWarning {
   code:
     | typeof PRODUCTION_ENVIRONMENT_NOT_DECLARED
-    | typeof CONNECTOR_NAME_UNKNOWN
+    | typeof CONNECTOR_REPORT_MISSING
     | typeof TESTING_SECRET_OWED;
   path: string;
   detail: string;

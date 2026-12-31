@@ -106,20 +106,31 @@ describe('a project connector policy', () => {
     },
   );
 
-  it("names a misspelt connector in the write's reply, holds it as sent, and stays quiet for correct names", async () => {
-    const typo = await declare({ deny: ['claude.ai Asanna', 'claude.ai Notion'] });
+  const reports = (names: string[]) =>
+    api(box, 'POST', '/api/devices/heartbeat', { capabilities: { connectors: names } });
+
+  it('warns that a name could not be checked while the bound box has not reported, and holds it as sent', async () => {
+    const typo = await declare({ deny: ['claude.ai Asanna'] });
     expect(typo.status, JSON.stringify(typo.body)).toBe(200);
     const warnings = (typo.body as { warnings?: Array<{ code: string; detail: string }> }).warnings;
-    expect(warnings?.map((w) => w.code)).toEqual(['CONNECTOR_NAME_UNKNOWN']);
-    expect(warnings?.[0]?.detail).toContain('claude.ai Asana');
-    expect(await servedToBox()).toEqual({ deny: ['claude.ai Asanna', 'claude.ai Notion'] });
+    expect(warnings?.map((w) => w.code)).toEqual(['CONNECTOR_REPORT_MISSING']);
+    expect(warnings?.[0]?.detail).toContain('has not reported');
+    expect(await servedToBox()).toEqual({ deny: ['claude.ai Asanna'] });
+  });
 
-    for (const ok of [{ deny: ['claude.ai Asana'] }, { deny: [] }]) {
-      const r = await declare(ok);
-      expect(r.status).toBe(200);
-      expect((r.body as { warnings?: unknown }).warnings).toBeUndefined();
-    }
-    const cased = await declare({ deny: ['claude.ai asana'] });
-    expect(JSON.stringify(cased.body)).toContain('only by case');
+  it('takes a name the box reported, and refuses the whole write over one it did not, keeping the settings before', async () => {
+    expect((await reports(['claude.ai Asana', 'claude.ai Notion'])).status).toBe(200);
+    const ok = await declare({ deny: ['claude.ai Asana'] });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((ok.body as { warnings?: unknown }).warnings).toBeUndefined();
+
+    const typo = await declare({ deny: ['claude.ai Notion', 'claude.ai Asanna'] });
+    expect(typo.status, JSON.stringify(typo.body)).toBe(422);
+    const said = JSON.stringify(typo.body);
+    expect(said).toContain('CONNECTOR_NAME_UNKNOWN');
+    expect(said).toContain('/execution/connectors/deny/1');
+    expect(said).toContain('claude.ai Asanna');
+    expect(said).toContain('`claude.ai Notion`');
+    expect(await servedToBox()).toEqual({ deny: ['claude.ai Asana'] });
   });
 });
