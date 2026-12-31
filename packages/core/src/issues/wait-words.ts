@@ -2,6 +2,15 @@
 
 import { roomNameIn } from './room-name.js';
 
+export const STATUSES_THAT_HOLD_A_WAIT = [
+  'open',
+  'reopen',
+  'approved',
+  'in_progress',
+  'needs_info',
+  'on_hold',
+] as const;
+
 const ROLE = 'owner|orchestrator|operator|BA|vendor|customer|person';
 const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 const ACTS =

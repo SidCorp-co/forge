@@ -3,17 +3,14 @@
 // pass read one rule. The decision is kept; the answer only says how it will be read.
 
 import { projectCallNamesOf } from '../call-names.js';
-import { DATE_ONLY_WORDS, holdSaysWhatItWaitsOn } from '../wait-words.js';
+import {
+  DATE_ONLY_WORDS,
+  holdSaysWhatItWaitsOn,
+  STATUSES_THAT_HOLD_A_WAIT,
+} from '../wait-words.js';
 import { readDecisionUntil } from './decision-until.js';
 
-const HOLDING_STATUSES = new Set([
-  'open',
-  'reopen',
-  'approved',
-  'in_progress',
-  'needs_info',
-  'on_hold',
-]);
+const HOLDING_STATUSES: ReadonlySet<string> = new Set(STATUSES_THAT_HOLD_A_WAIT);
 
 interface Field {
   readonly key: string;

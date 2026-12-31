@@ -12,20 +12,12 @@ import { projectPeopleOf } from './project-people.js';
 import { type ReasonedDecision, reasonedDecisionsOn } from './record-events/decision-read.js';
 import { roomNameIn } from './room-name.js';
 import { namesWhatItWaitsOn } from './stale.js';
+import { STATUSES_THAT_HOLD_A_WAIT } from './wait-words.js';
 
 export const UNASKED_MASTER_HOURS = 2;
 /** Hours after which the owner is told. */
 export const UNASKED_OWNER_HOURS = 12;
 export const UNASKED_RULE = 'person-wait-unasked';
-
-const LIVE_STATUSES = [
-  'open',
-  'reopen',
-  'in_progress',
-  'approved',
-  'needs_info',
-  'on_hold',
-] as const;
 
 export interface UnaskedWait {
   projectId: string;
@@ -99,7 +91,7 @@ export async function unaskedPersonWaitsOf(
   now: Date = new Date(),
 ): Promise<UnaskedWait[]> {
   const statuses = sql.join(
-    LIVE_STATUSES.map((s) => sql`${s}`),
+    STATUSES_THAT_HOLD_A_WAIT.map((s) => sql`${s}`),
     sql`, `,
   );
   const rows = (await db.execute(sql`
