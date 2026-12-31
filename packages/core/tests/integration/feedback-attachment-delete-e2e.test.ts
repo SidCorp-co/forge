@@ -173,7 +173,7 @@ describe('one attachment of a feedback item deleted by its id (ISS-1327)', () =>
 });
 
 describe('a reporter-data deletion takes every text the item holds about them', () => {
-  it('leaves no message body and no repeat report’s words', async () => {
+  it('leaves no message body, no repeat report’s words, no attachment or its bytes, and no embedding', async () => {
     const reporter = await createTestUser({ kind: 'agent' });
     const fb = await createTestFeedback(w.projectId, reporter.id, 41);
     const noted = await api(w.token, 'POST', `${base()}/${fb}/messages`, {
@@ -185,8 +185,23 @@ describe('a reporter-data deletion takes every text the item holds about them', 
     await db.execute(sql`
       INSERT INTO feedback_occurrences (feedback_id, reported_by, reporter_agency, said)
       VALUES ((${item}), ${reporter.id}, 'agent', 'Lan saw it again.')`);
+    // ISS-2397 c9 (ISS-59 c6): the attachments with their bytes, and the embedding, go too
+    const picture = await attach(w.token, fb, 'reporter.png');
+    const [stored] = await rows<{ path: string }>(
+      sql`SELECT storage_path AS path FROM feedback_attachments WHERE id = ${picture}::uuid`,
+    );
+    await db.execute(sql`
+      INSERT INTO item_embeddings (project_id, feedback_id, version, content_hash, status)
+      VALUES (${w.projectId}::uuid, (${item}), 1, 'h41', 'provider_not_configured')`);
+    const removed = vi.spyOn(getStorage(), 'delete');
     const gone = await api(w.token, 'DELETE', `${base()}/${fb}/reporter-data`);
     expect(gone.status, JSON.stringify(gone.body)).toBe(200);
+    expect(removed.mock.calls.map((c) => c[0])).toContain(stored?.path);
+    removed.mockRestore();
+    const left = await rows<{ n: number }>(sql`
+      SELECT (SELECT count(*) FROM feedback_attachments WHERE feedback_id = (${item}))::int
+        + (SELECT count(*) FROM item_embeddings WHERE feedback_id = (${item}))::int AS n`);
+    expect(left[0]?.n).toBe(0);
     const held = await rows<{ said: string }>(sql`
       SELECT body AS said FROM feedback_messages WHERE feedback_id = (${item})
       UNION ALL SELECT said FROM feedback_occurrences WHERE feedback_id = (${item})`);
