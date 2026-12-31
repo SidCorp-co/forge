@@ -114,14 +114,38 @@ describe('a new compose service on a machine its grant covers (BC-8)', () => {
     expect(row?.t).not.toContain(PLANTED);
   });
 
-  it('on prod it waits for a person at waiting_approval, and nothing is claimed or written', async () => {
-    const ordered = await add(prod, ORDER);
+  it('on prod it is refused by name, naming the server and environment, and nothing is written', async () => {
+    const before = await count();
+    const res = await add(prod, ORDER);
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(JSON.stringify(res.body)).toContain('SERVER_SERVICE_PROD_ACT_REFUSED');
+    expect(JSON.stringify(res.body)).toContain(`server ${prod} (production)`);
+    expect(await count()).toBe(before);
+  });
+
+  it('takes env, networks and a basic-auth host, their secrets handed at claim alone (ISS-2402 c8)', async () => {
+    const ordered = await add(dev, {
+      name: 'mailpit',
+      image: 'axllent/mailpit:v1.20.0',
+      env: { MP_MAX_MESSAGES: '500', MP_SMTP_AUTH: REF },
+      networks: ['coolify'],
+      basicAuth: { host: 'mail.stg.example.test', user: 'qa', password: REF },
+    });
     expect(ordered.status, JSON.stringify(ordered.body)).toBe(201);
     const command = ordered.body.command as Body & { id: string };
-    expect(command).toMatchObject({ state: 'waiting_approval' });
+    expect(command.state).toBe('approved');
     const claim = await api(member, 'POST', `${base()}/${command.id}/claim`, {});
-    expect(claim.status).toBe(409);
-    expect(claim.body.values).toBeUndefined();
+    expect(claim.body.values).toEqual({ [REF]: PLANTED });
+    expect(JSON.stringify(claim.body.command)).not.toContain(PLANTED);
+    for (const bad of [
+      { env: { API_KEY: 'sk_live_planted_for_servers_test_5cabe1' } },
+      { basicAuth: { host: 'mail.stg.example.test', user: 'qa', password: 'typed-in' } },
+      { networks: ['a b'] },
+    ]) {
+      const res = await add(dev, { name: 'mail2', image: 'axllent/mailpit:v1.20.0', ...bad });
+      expect(res.status, JSON.stringify(res.body)).toBe(422);
+      expect(JSON.stringify(res.body)).not.toContain('sk_live_planted');
+    }
   });
 
   it('an unknown secret is refused by name and nothing is written', async () => {

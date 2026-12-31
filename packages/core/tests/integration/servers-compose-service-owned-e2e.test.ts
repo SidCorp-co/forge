@@ -1,5 +1,5 @@
 // REQ-152 BC-8 (ISS-2280 c99): an added service is the project's own, later orders resolve it, remove_service
-// takes it away; a failed add records nothing, and on prod each waits for a person.
+// takes it away; a failed add records nothing, and on prod each is refused by name.
 // @direct-test-of packages/core/src/servers/compose-service.ts
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/order-shapes.ts
@@ -125,20 +125,14 @@ describe('the service an add_service creates is owned by the project (BC-8)', ()
     expect(await record(dev, 'sticky-agent')).toHaveLength(1);
   });
 
-  it('on prod the add and the remove each wait for a person, and nothing is claimed before', async () => {
-    const addId = await ordered(await add(prod, 'host-agent'), 'waiting_approval');
-    expect((await api(owner, 'POST', `${base()}/${addId}/approve`, {})).status).toBe(200);
-    await run(addId, true);
-    expect(await record(prod, 'host-agent')).toHaveLength(1);
-    const removeId = await ordered(
+  it('on prod the add and the remove are each refused by name, and nothing is ordered', async () => {
+    for (const res of [
+      await add(prod, 'host-agent'),
       await order(prod, 'remove_service', { name: 'host-agent' }),
-      'waiting_approval',
-    );
-    const early = await api(member, 'POST', `${base()}/${removeId}/claim`, {});
-    expect(early.status).toBe(409);
-    expect(await record(prod, 'host-agent')).toHaveLength(1);
-    expect((await api(owner, 'POST', `${base()}/${removeId}/approve`, {})).status).toBe(200);
-    await run(removeId, true);
+    ]) {
+      expect(res.status, JSON.stringify(res.body)).toBe(403);
+      expect(JSON.stringify(res.body)).toContain('SERVER_SERVICE_PROD_ACT_REFUSED');
+    }
     expect(await record(prod, 'host-agent')).toEqual([]);
   });
 });

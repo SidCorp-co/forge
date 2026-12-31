@@ -64,16 +64,26 @@ function viewOf(
     grantId: row.grantId,
     before: row.before === null ? null : shownBefore(row.before, at('before')),
     after: row.after === null ? null : withheldObject(row.after, at('after')),
-    result:
-      row.result === null
-        ? null
-        : (row.state === 'failed' ? withheldFailure : withheldText)(row.result, at('result')),
+    result: row.result === null ? null : shownResult(row, row.result, at('result')),
     exitCode: row.exitCode,
     read: row.readName,
     createdAt: row.createdAt.toISOString(),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     finishedAt: row.finishedAt?.toISOString() ?? null,
   };
+}
+
+/** A stdout-to-secret result is core's own sentence, which names a length and a sha8 and no value. */
+const STDOUT_RESULT =
+  /^(\d+ bytes, sha8 [0-9a-f]{8}|no stdout reported); (not stored: [^\n]*|stored to secret:\/\/[a-z0-9-]+\/[a-z0-9-]+)$/;
+
+export function shownResult(
+  row: { state: string; params: Record<string, unknown> },
+  result: string,
+  ctx: ReportContext,
+): string {
+  if (row.params.stdoutTo !== undefined && STDOUT_RESULT.test(result)) return result;
+  return (row.state === 'failed' ? withheldFailure : withheldText)(result, ctx);
 }
 
 export async function viewsOf(rows: Row[]): Promise<ServerCommandView[]> {

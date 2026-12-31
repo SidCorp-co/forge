@@ -15,6 +15,9 @@ export const COMPOSE_SERVICE_LIMITS = {
   volumes: 10,
   files: 10,
   fileChars: 6000,
+  env: 30,
+  envChars: 500,
+  networks: 5,
 } as const;
 
 export const PROJECT_SECRET_IN_TEXT = /secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}/g;
@@ -24,9 +27,14 @@ const PORT = /^(?:(?:\d{1,3}\.){3}\d{1,3}:)?\d{1,5}:\d{1,5}(?:\/(?:tcp|udp))?$/;
 const ABS = /^\/(?:[A-Za-z0-9_.@-]+\/?)*$/;
 const VOLUME_NAME = /^[a-z0-9][a-z0-9_.-]{0,62}$/;
 const REL = /^[A-Za-z0-9][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9][A-Za-z0-9_.-]*)*$/;
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+const NETWORK = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/;
+const HOSTNAME = /^(?=.{1,253}$)[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+$/;
+const USERNAME = /^[A-Za-z0-9_.@-]{1,64}$/;
+const WHOLE_SECRET = /^secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}$/;
 const noDots = (p: string) => !p.split('/').some((s) => s === '..' || s === '.');
 
-export const COMPOSE_SERVICE_LEGAL = `docker add_service takes { name: the new compose service (lower-case letters, digits, - and _), image: an image reference with a version tag or a sha256 digest, ports?: up to ${COMPOSE_SERVICE_LIMITS.ports} of "[ip:]host:container[/tcp|udp]", volumes?: up to ${COMPOSE_SERVICE_LIMITS.volumes} of "<absolute host path or volume name>:<absolute container path>[:ro|:rw]", files?: up to ${COMPOSE_SERVICE_LIMITS.files} of { path: a relative path, mount: the absolute path in the container, content: up to ${COMPOSE_SERVICE_LIMITS.fileChars} characters, each secret named secret://<scope>/<name> } }; it takes no other field`;
+export const COMPOSE_SERVICE_LEGAL = `docker add_service takes { name: the new compose service (lower-case letters, digits, - and _), image: an image reference with a version tag or a sha256 digest, ports?: up to ${COMPOSE_SERVICE_LIMITS.ports} of "[ip:]host:container[/tcp|udp]", volumes?: up to ${COMPOSE_SERVICE_LIMITS.volumes} of "<absolute host path or volume name>:<absolute container path>[:ro|:rw]", files?: up to ${COMPOSE_SERVICE_LIMITS.files} of { path: a relative path, mount: the absolute path in the container, content: up to ${COMPOSE_SERVICE_LIMITS.fileChars} characters, each secret named secret://<scope>/<name> }, env?: up to ${COMPOSE_SERVICE_LIMITS.env} of NAME: a plain value or secret://<scope>/<name>, networks?: up to ${COMPOSE_SERVICE_LIMITS.networks} names of networks the machine's compose project holds, basicAuth?: { host: the public host name it is served at behind a password, user, password: secret://<scope>/<name> }; it takes no other field`;
 
 const isVolume = (v: unknown) => {
   if (typeof v !== 'string') return false;
@@ -78,13 +86,81 @@ function fileFault(file: unknown, where: string): Refusal | null {
   return null;
 }
 
+function envFault(env: unknown, where: string): Refusal | null {
+  const at = 'docker add_service';
+  const entries =
+    env !== null && typeof env === 'object' && !Array.isArray(env) ? Object.entries(env) : null;
+  if (!entries || entries.length > COMPOSE_SERVICE_LIMITS.env) {
+    return refuse(where, `${at}: env is not a legal value. ${COMPOSE_SERVICE_LEGAL}`);
+  }
+  for (const [name, value] of entries) {
+    const legal =
+      ENV_NAME.test(name) &&
+      typeof value === 'string' &&
+      value.length <= COMPOSE_SERVICE_LIMITS.envChars &&
+      !value.includes('\n');
+    if (!legal) {
+      return refuse(`${where}/${name}`, `${at}: env is not a legal value. ${COMPOSE_SERVICE_LEGAL}`);
+    }
+    if (!WHOLE_SECRET.test(value) && logValueHoldsSecret(`${name}=${value}`)) {
+      return {
+        code: 'SERVER_COMMAND_PARAM_SECRET',
+        path: `${where}/${name}`,
+        detail: `${at}: env ${name} holds a credential, so the order is refused before it is saved. Name it secret://<scope>/<name>, a secret this project holds; the value is not repeated here`,
+      };
+    }
+  }
+  return null;
+}
+
+function basicAuthFault(auth: unknown, where: string): Refusal | null {
+  const a = (auth ?? {}) as Record<string, unknown>;
+  const legal =
+    typeof auth === 'object' &&
+    !Array.isArray(auth) &&
+    Object.keys(a).every((k) => ['host', 'user', 'password'].includes(k)) &&
+    typeof a.host === 'string' &&
+    HOSTNAME.test(a.host) &&
+    typeof a.user === 'string' &&
+    USERNAME.test(a.user) &&
+    typeof a.password === 'string' &&
+    WHOLE_SECRET.test(a.password);
+  if (legal) return null;
+  return refuse(
+    where,
+    `docker add_service: basicAuth is { host, user, password: secret://<scope>/<name> }, the password never typed in the order. ${COMPOSE_SERVICE_LEGAL}`,
+  );
+}
+
+function attachFault(params: Record<string, unknown>, label: string): Refusal | null {
+  const env = params.env === undefined ? null : envFault(params.env, `/${label}/env`);
+  if (env) return env;
+  if (
+    params.networks !== undefined &&
+    !list(
+      params.networks,
+      COMPOSE_SERVICE_LIMITS.networks,
+      (n) => typeof n === 'string' && NETWORK.test(n),
+    )
+  ) {
+    return refuse(
+      `/${label}/networks`,
+      `docker add_service: networks is not a legal value. ${COMPOSE_SERVICE_LEGAL}`,
+    );
+  }
+  return params.basicAuth === undefined
+    ? null
+    : basicAuthFault(params.basicAuth, `/${label}/basicAuth`);
+}
+
 export function composeServiceFault(
   params: Record<string, unknown>,
   label = 'params',
 ): Refusal | null {
   const at = 'docker add_service';
   const extra = Object.keys(params).find(
-    (k) => !['name', 'image', 'ports', 'volumes', 'files'].includes(k),
+    (k) =>
+      !['name', 'image', 'ports', 'volumes', 'files', 'env', 'networks', 'basicAuth'].includes(k),
   );
   if (extra !== undefined) {
     return refuse(
@@ -113,6 +189,8 @@ export function composeServiceFault(
       `${at}: volumes is not a legal value. ${COMPOSE_SERVICE_LEGAL}`,
     );
   }
+  const attached = attachFault(params, label);
+  if (attached) return attached;
   if (params.files === undefined) return null;
   if (!Array.isArray(params.files) || params.files.length > COMPOSE_SERVICE_LIMITS.files) {
     return refuse(`/${label}/files`, `${at}: files is not a legal value. ${COMPOSE_SERVICE_LEGAL}`);
@@ -130,11 +208,31 @@ export function composeServiceFault(
 
 export function composeServiceRefs(params: Record<string, unknown>): string[] {
   const files = Array.isArray(params.files) ? params.files : [];
-  return files.flatMap((f) =>
+  const inFiles = files.flatMap((f) =>
     f && typeof (f as { content?: unknown }).content === 'string'
       ? ((f as { content: string }).content.match(PROJECT_SECRET_IN_TEXT) ?? [])
       : [],
   );
+  const given = [
+    ...Object.values((params.env ?? {}) as Record<string, unknown>),
+    (params.basicAuth as { password?: unknown } | undefined)?.password,
+  ];
+  return [
+    ...inFiles,
+    ...given.filter((v): v is string => typeof v === 'string' && WHOLE_SECRET.test(v)),
+  ];
+}
+
+/** A service is added to or removed from a production machine by nobody's order (ISS-2402 c8). */
+export function prodServiceActRefusal(
+  action: string,
+  server: { name: string; environment: string },
+): Refusal {
+  return {
+    code: 'SERVER_SERVICE_PROD_ACT_REFUSED',
+    path: '/action',
+    detail: `${action} is refused on server ${server.name} (${server.environment === 'prod' ? 'production' : 'declared production'}): an auxiliary service is added or removed only off production; a person changes production on the machine itself`,
+  };
 }
 
 export function removeServiceFault(

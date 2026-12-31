@@ -36,7 +36,7 @@ const unknownRefusal = (
 ): Refusal => ({
   code: 'SERVER_COMMAND_SECRET_UNKNOWN',
   path: action === 'add_service' ? '/params/files' : '/params/env',
-  detail: `${refs.join(', ')}: ${why}. ${action === 'add_service' ? 'A config file' : 'A set_env value'} names secret://<scope>/<name>, a secret this project holds, which a project admin writes, person or agent, at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> (an order never carries the value itself)${action === 'add_service' ? '' : '; a secret the machine already holds is named secret://<name>'}. Nothing was ordered.`,
+  detail: `${refs.join(', ')}: ${why}. ${action === 'add_service' ? 'A config file, env value or basic-auth password' : 'A set_env value'} names secret://<scope>/<name>, a secret this project holds, which a project admin writes, person or agent, at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> (an order never carries the value itself)${action === 'add_service' ? '' : '; a secret the machine already holds is named secret://<name>'}. Nothing was ordered.`,
 });
 
 export async function orderSecretFault(

@@ -15,7 +15,7 @@ import {
   serverSessionLines,
   servers,
 } from '../db/schema-servers.js';
-import { shownBefore } from './command-views.js';
+import { shownBefore, shownResult } from './command-views.js';
 import { maskedByOrderRules, maskedObject } from './masking.js';
 import { withheldObject, withheldText } from './report-shapes.js';
 
@@ -81,7 +81,7 @@ export async function runWithholdStoredReportsOnce(
         params: maskedObject(r.params, at('params')),
         before: r.before === null ? null : shownBefore(r.before, at('before')),
         after: r.after === null ? null : withheldObject(r.after, at('after')),
-        result: r.result === null ? null : withheldText(r.result, at('result')),
+        result: r.result === null ? null : shownResult(r, r.result, at('result')),
         decisionNote:
           r.decisionNote === null ? null : maskedByOrderRules(r.decisionNote, at('note')),
       };

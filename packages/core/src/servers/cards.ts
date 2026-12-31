@@ -38,15 +38,15 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'a command has to run in a service (a migration, a script, a look at a file)',
-        do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) runs at once, any other waits for a person who sees it; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves',
+        do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) runs at once, any other waits for a person who sees it; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves. A value it prints that must become a secret is never read back: order it with stdoutSecret { scope, name }, and whoever runs it reports the output as `stdout`, never in `result`',
       },
       {
         when: 'the project needs a new service on a docker machine (a monitoring agent)',
-        do: 'order add_service with params { name, image, ports?, volumes?, files?: [{ path, mount, content }] }, each secret in a file named secret://scope/name; a prod machine waits for a person. Once it succeeds the service is the project’s: later orders name it as service, with the target its result names',
+        do: 'order add_service with params { name, image, ports?, volumes?, files?: [{ path, mount, content }], env?, networks?, basicAuth?: { host, user, password } }, each secret named secret://scope/name; a production machine is refused SERVER_SERVICE_PROD_ACT_REFUSED. Once it succeeds the service is the project’s: later orders name it as service, with the target its result names',
       },
       {
         when: 'a service an add_service created has to go',
-        do: 'order remove_service with params { name }: its container, files and record go; a service no add created is refused SERVER_SERVICE_NOT_ADDED, and a prod machine waits for a person',
+        do: 'order remove_service with params { name }: its container, files and record go; a service no add created is refused SERVER_SERVICE_NOT_ADDED, and a production machine is refused by name',
       },
     ],
     practice: [

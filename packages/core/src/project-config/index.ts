@@ -97,6 +97,7 @@ export {
 export { lastFills, listVariables, type SlotFill, type VariableRow } from './secret-fills.js';
 export { type ProjectSecretRead, readProjectSecrets } from './secret-read.js';
 export { rewriteSecretAsCore, signInStandings, writeSecret } from './secret-write.js';
+export { requireSecretWriter } from './secret-writer.js';
 /** The policy layer of the effective config, on its own: dispatch reads it before any project document. */
 export {
   type ConfigChangeRecord,

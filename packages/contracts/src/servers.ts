@@ -153,8 +153,11 @@ export function serverActionsOf(
 			writes: false,
 			needsApproval: allows.read === "approval",
 		})),
-		...SERVER_WRITE_ACTIONS.filter((a) =>
-			WRITE_ACTION_KINDS[a].includes(kind),
+		...SERVER_WRITE_ACTIONS.filter(
+			(a) =>
+				WRITE_ACTION_KINDS[a].includes(kind) &&
+				// a service is added or removed only off production
+				!(environment === "prod" && (a === "add_service" || a === "remove_service")),
 		).map((action) => ({
 			action,
 			writes: true,
@@ -243,6 +246,8 @@ export const SERVER_REFUSAL_CODES = [
 	"SERVER_SERVICE_NAME_TAKEN",
 	"SERVER_SERVICE_PROJECT_UNKNOWN",
 	"SERVER_SERVICE_PROD_HELD",
+	"SERVER_SERVICE_PROD_ACT_REFUSED",
+	"SERVER_STDOUT_SECRET_REFUSED",
 	"SERVER_SERVICE_LIFT_REFUSED",
 	"SERVER_SERVICE_NOT_ADDED",
 	"AGENT_BROKER_GRANT_UNKNOWN",
@@ -307,6 +312,8 @@ export const SERVER_REFUSAL_STATUSES = {
 	SERVER_SERVICE_NAME_TAKEN: 409,
 	SERVER_SERVICE_PROJECT_UNKNOWN: 404,
 	SERVER_SERVICE_PROD_HELD: 403,
+	SERVER_SERVICE_PROD_ACT_REFUSED: 403,
+	SERVER_STDOUT_SECRET_REFUSED: 403,
 	SERVER_SERVICE_LIFT_REFUSED: 403,
 	SERVER_SERVICE_NOT_ADDED: 409,
 	AGENT_BROKER_GRANT_UNKNOWN: 404,
@@ -516,6 +523,16 @@ export const SERVER_AUTO_LIMITS = { maxDays: 90 } as const;
 const jsonObject = z.record(z.string().min(1).max(120), z.unknown());
 
 /** `POST /api/projects/:id/servers/commands`: order a named command on one of the project's machines. */
+const secretSegment = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
+
+/** The project secret an exec order's stdout is stored to; `project` defaults to the ordering one. */
+export const serverStdoutSecretSchema = z.strictObject({
+	project: z.uuid().optional(),
+	scope: secretSegment,
+	name: secretSegment,
+});
+export type ServerStdoutSecret = z.infer<typeof serverStdoutSecretSchema>;
+
 export const serverCommandRequestSchema = z.strictObject({
 	server: z.string().trim().min(1).max(SERVER_LIMITS.name),
 	service: nameField.optional(),
@@ -525,9 +542,10 @@ export const serverCommandRequestSchema = z.strictObject({
 		...SERVER_APPROVAL_ACTIONS,
 	]),
 	params: jsonObject.optional(),
+	stdoutSecret: serverStdoutSecretSchema.optional(),
 });
 export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
-export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant, except an exec whose argv only reads, which runs at once; a set_command whose argv can write waits the same way), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command and exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text }`;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant, except an exec whose argv only reads, which runs at once; a set_command whose argv can write waits the same way), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command and exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text, stdoutSecret?: { project?, scope, name } (an exec only: its stdout is stored to that project secret, which you must be able to write, and the history keeps exit code, byte length and sha8 alone) }`;
 
 /** `POST .../commands/:command/approve` and `/reject`. */
 export const serverCommandDecisionSchema = z.strictObject({
@@ -545,10 +563,12 @@ export const serverCommandReportSchema = z.strictObject({
 	after: jsonObject.nullable().optional(),
 	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
 	exitCode: z.number().int().min(-1).max(255).optional(),
+	/** Only for an order carrying `stdoutSecret`: what the process printed, stored and never kept in the history. */
+	stdout: z.string().max(16_384).optional(),
 });
 export type ServerCommandReport = z.infer<typeof serverCommandReportSchema>;
 export const SERVER_COMMAND_REPORT_SHAPE =
-	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters, exitCode?: the exit code of the process it started, -1 to 255 }";
+	"{ signature: the 64 hex characters the claim returned, ok: boolean, before?: object, after?: object, result: what happened, up to 4000 characters, exitCode?: the exit code of the process it started, -1 to 255, stdout?: what it printed, only for an order whose params carry stdoutSecret, up to 16384 characters }";
 
 export type ServerCommandView = {
 	id: string;

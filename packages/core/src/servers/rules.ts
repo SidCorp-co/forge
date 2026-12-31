@@ -205,6 +205,14 @@ export function liftRefusal(service: string, machine: string, environment: strin
   };
 }
 
+export function stdoutSecretRefusal(why: string): Refusal {
+  return {
+    code: 'SERVER_STDOUT_SECRET_REFUSED',
+    path: '/stdoutSecret',
+    detail: `${why}. Nothing was ordered.`,
+  };
+}
+
 export function emptyUpdateRefusal(): Refusal {
   return {
     code: 'SERVER_UPDATE_EMPTY',

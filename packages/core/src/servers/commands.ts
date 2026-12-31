@@ -13,13 +13,14 @@ import {
   type ServerCommandView,
   serverActionsOf,
 } from '@forge/contracts/servers';
-import { type TierReach, tierOfResource } from '@forge/contracts/tiers';
+import { type TierFacts, type TierReach, tierOfResource } from '@forge/contracts/tiers';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
 import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
+import type { Refusal } from '../lib/refusal.js';
 import { lastClaimOn, recordAgentHold } from './agent-heartbeat.js';
 import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
@@ -28,9 +29,12 @@ import { cursorFor, cursorOf } from './command-cursor.js';
 import { beforeUnread, kindsOf, viewsOf } from './command-views.js';
 import {
   composeServiceOwnerFault,
+  prodServiceActRefusal,
   serviceOrderedFor,
   settleServiceRecord,
 } from './compose-service.js';
+import { serversOfProject } from './read.js';
+import { keepStdout, stdoutSecretFault, stdoutTargetOf } from './stdout-secret.js';
 import { dataReadFault } from './data-read-shape.js';
 import { execPathOf } from './exec-argv.js';
 import { storedArgvDenial } from './exec-denylist.js';
@@ -56,6 +60,7 @@ import {
   routeOf,
   selfApprovalRefusal,
   signatureMismatchRefusal,
+  stdoutSecretRefusal,
   textSecretFault,
   UNCLAIMED_COMMAND_RESULT,
   unclaimedCutoff,
@@ -195,6 +200,24 @@ function argvRouted(
   return reads ? { ...entry, writes: false, needsApproval: read === 'approval' } : entry;
 }
 
+/** An add or remove of a service on a production docker machine of the project, refused before it is looked up. */
+async function prodServiceActFault(
+  projectId: string,
+  request: ServerCommandRequest,
+  facts: TierFacts,
+): Promise<Refusal | null> {
+  if (request.action !== 'add_service' && request.action !== 'remove_service') return null;
+  const machine = (await serversOfProject(projectId)).find((s) => s.name === request.server);
+  if (machine?.kind !== 'docker') return null;
+  const { tier } = tierOfResource(
+    { kind: 'server', name: machine.name, serverEnvironment: machine.environment },
+    facts,
+  );
+  return machine.environment === 'prod' || tier === 'production'
+    ? prodServiceActRefusal(request.action, machine)
+    : null;
+}
+
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
 export async function orderCommand(
   projectId: string,
@@ -203,10 +226,12 @@ export async function orderCommand(
   now: Date = new Date(),
   declared: { readName?: string; approvedIn?: { id: string; approverId: string | null } } = {},
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
+  const facts = await readTierFacts(projectId);
+  const off = await prodServiceActFault(projectId, request, facts);
+  if (off) return { ok: false, refusals: [off] };
   const found = await resolveServer(projectId, request.server, serviceOrderedFor(request));
   if (!found.ok) return found;
   const { server, service } = found;
-  const facts = await readTierFacts(projectId);
   const tier = tierOfResource(
     { kind: 'server', name: server.name, serverEnvironment: server.environment },
     facts,
@@ -248,6 +273,14 @@ export async function orderCommand(
     (SERVER_APPROVAL_ACTIONS as readonly string[]).includes(request.action) ||
     (ARGV_ACTIONS.includes(request.action) && !argvReads(request));
   const params = request.params ?? {};
+  const target = request.stdoutSecret && {
+    ...request.stdoutSecret,
+    project: request.stdoutSecret.project ?? projectId,
+  };
+  if (params.stdoutTo !== undefined) {
+    const why = 'name the secret as `stdoutSecret` beside `params`, not inside it';
+    return { ok: false, refusals: [stdoutSecretRefusal(why)] };
+  }
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
   const fault =
@@ -258,7 +291,8 @@ export async function orderCommand(
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params) ??
     (await composeServiceOwnerFault(projectId, server, service.name, request.action, params)) ??
-    (await orderSecretFault(projectId, request.action, params));
+    (await orderSecretFault(projectId, request.action, params)) ??
+    (target ? await stdoutSecretFault(request.action, target, actor) : null);
   if (fault) return { ok: false, refusals: [fault] };
   // an approval act, or an argv that can write, is never Auto: no grant is looked for
   const grant =
@@ -287,7 +321,7 @@ export async function orderCommand(
       environment: server.environment,
       serviceEnvironment: service.environment,
       action: request.action,
-      params,
+      params: target ? { ...params, stdoutTo: target } : params,
       state: route.state,
       mode: route.mode ?? 'approved',
       actorId: actor.id,
@@ -485,6 +519,18 @@ export async function reportCommand(
     if (!again) throw new Error('a reported command has no view');
     return { ok: true, command: again };
   }
+  const toSecret = stdoutTargetOf(row.params);
+  if (toSecret) {
+    const orderer = { id: row.actorId as string, agency: row.actorAgency ?? 'agent' };
+    const kept = await keepStdout(toSecret, orderer, report);
+    // only what the store says is kept: the machine's own words may repeat the output
+    report = {
+      signature: report.signature,
+      ok: kept.ok,
+      result: kept.result,
+      ...(report.exitCode !== undefined ? { exitCode: report.exitCode } : {}),
+    };
+  }
   report = await cutHandedValues(row.projectId, row.action, row.params, report);
   // the machine already ran the action: what it reported is kept typed and within bound, never refused
   const kind = (await kindsOf([row.serverName])).get(row.serverName);
@@ -498,7 +544,10 @@ export async function reportCommand(
         state: report.ok ? 'succeeded' : 'failed',
         before: kept(report.before, 'before') ?? beforeUnread(row.action),
         after: kept(report.after, 'after'),
-        result: (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
+        // a stdout-to-secret result is core's own words, never the machine's
+        result: toSecret
+          ? report.result
+          : (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
         exitCode: exitCodeOf(report),
         finishedAt: now,
       })
