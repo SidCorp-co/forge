@@ -156,11 +156,6 @@ async function directOf(
   return { ok: true, value: { kind: 'dm', rid: direct.rid, user } };
 }
 
-/**
- * The project's channel for `room`, or the refusal naming the key that fixes it at `path`. A post
- * asking a person for a decision (`decision`) goes to the project's decision thread, where it names
- * one, in place of a direct message (ISS-2112 c5).
- */
 export async function destinationOf(
   room: RoomRow,
   path: string,

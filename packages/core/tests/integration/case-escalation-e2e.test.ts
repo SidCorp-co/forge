@@ -140,7 +140,6 @@ describe('a clarify round is internal; an escalation is the owner’s decision i
     expect(await caseDecision(owner, id)).toBeUndefined();
   });
 
-  // ISS-2174 (ISS-2395 c1): his Decline asks why, and his why is his say in the case
   it('a Decline takes none of the options, its reason his say, and is refused by name without one', async () => {
     const id = await openCase('Columns on old exports', 'master');
     await escalate(id);

@@ -30,7 +30,6 @@ const issueDeliversAgreed = sql`EXISTS (SELECT 1 FROM ${issues} JOIN ${requireme
       sql`, `,
     )}))`;
 
-// Feedback carried only by issues marked not user-visible leaves the count as those issues do (FB-1885).
 const carriedUnseen = sql`(EXISTS (SELECT 1 FROM ${issues} WHERE ${issues.id} IN ${feedbackIssueIds}
     AND ${issues.status} <> 'dropped' AND ${issues.userVisible} = false)
   AND NOT EXISTS (SELECT 1 FROM ${issues} WHERE ${issues.id} IN ${feedbackIssueIds}

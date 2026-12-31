@@ -273,7 +273,6 @@ describe('each decision shows its question, a recommended answer and a button (R
     expect(d?.answers.map((a) => [a.id, a.recommended, a.path])).toEqual([
       ['move', true, `/api/questions/${ids.choice}/answer`],
       ['keep', false, `/api/questions/${ids.choice}/answer`],
-      // every person's question offers a no that asks why (ISS-2395 c1)
       ['decline', false, `/api/questions/${ids.choice}/answer`],
     ]);
   });

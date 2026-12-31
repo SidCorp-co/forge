@@ -95,7 +95,6 @@ export interface OpenPersonQuestion {
   addressedTo: string | null;
   /** The round being asked, as written; null only on a row with no steps, which the read refuses. */
   current: QuestionStep;
-  /** Where it came from where that decides how it says no: a channel gate or a relayed permission prompt. */
   originKind: 'channel_gate' | 'permission_prompt' | null;
   /** The assistant's record for a round, or null; the round it was drafted for decides whether it stands. */
   suggestion: QuestionSuggestion | null;

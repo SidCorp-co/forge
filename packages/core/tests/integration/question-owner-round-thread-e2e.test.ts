@@ -86,7 +86,6 @@ describe('ISS-1627: where a round goes by who is asked', () => {
     expect(got, JSON.stringify(got)).toMatchObject({ kind: 'room', rid: 'D-bob', direct: true });
   });
 
-  // ISS-2112 c5 (ISS-2395 c5): a project asking its decisions in a thread opens no direct room
   it('refuses a private round by name, opening no direct room, where the project names a decision thread', async () => {
     const venue = { kind: 'thread', rid: chat.rid, tmid: 'T-decide' };
     await rows(sql`
