@@ -9,7 +9,7 @@ import type { SupportAction } from './act-cards.js';
 export const LOOK_ACT_CARDS = {
   look: {
     purpose:
-      "Opens a Forge Box on your project's environment and answers what its screen shows: the snapshot, a screenshot and where a person watches it.",
+      "Opens a Forge Box on your project's environment and answers what its screen shows: snapshot, screenshot and where to watch it.",
     situations: [
       {
         when: 'you would tell someone a button, menu item, field or page exists, appears or behaves a certain way',
