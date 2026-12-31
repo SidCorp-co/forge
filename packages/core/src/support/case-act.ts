@@ -5,13 +5,13 @@
 // the card's teaching (`case-cards.ts`). Only kernel input is refused, by the case's own codes.
 // Nothing here posts to the chat: the room hears the case's outcome from the agent's own reply.
 
-import type { CaseRefusal } from '@forge/contracts/cases';
+import type { CaseRefusal, CaseRoomMessage, OpenCaseRequest } from '@forge/contracts/cases';
 import type {
   SupportCaseReadRequest,
   SupportCaseSayRequest,
   SupportCaseWaitRequest,
 } from '@forge/contracts/support-case';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import {
   type CaseActor,
   listCases,
@@ -200,24 +200,45 @@ async function say(
       'a case that is only being opened has no outcome yet: open it, and resolve it in a later message',
     );
   }
-  return answer(
-    await openCase(actor, projectId, {
-      title: input.title,
-      as: 'room_agent',
-      message: input.body,
-      seats: [...OPENING_SEATS],
-      // an ask that names no wait and no follow-up waits on the master: left open it is owed to no seat, so
-      // core counts nothing for the master and withholds it (ISS-1817)
-      ...(input.waitOn
-        ? { waitOn: input.waitOn }
-        : input.followUpAt
-          ? {}
-          : { waitOn: { role: 'master' as const } }),
-      ...(input.options ? { options: input.options } : {}),
-      ...(input.recommendation ? { recommendation: input.recommendation } : {}),
-      ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),
-    }),
-  );
+  const origin = await originIn(room, input.thread);
+  const req: OpenCaseRequest = {
+    title: input.title,
+    as: 'room_agent',
+    message: input.body,
+    seats: [...OPENING_SEATS],
+    // an ask that names no wait and no follow-up waits on the master: left open it is owed to no seat, so
+    // core counts nothing for the master and withholds it (ISS-1817)
+    ...(input.waitOn
+      ? { waitOn: input.waitOn }
+      : input.followUpAt
+        ? {}
+        : { waitOn: { role: 'master' as const } }),
+    ...(input.options ? { options: input.options } : {}),
+    ...(input.recommendation ? { recommendation: input.recommendation } : {}),
+    ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),
+  };
+  return answer(await openCase(actor, projectId, req, origin));
+}
+
+/** The newest message a member wrote to the agent in `thread`: what a case opened there came from. */
+async function originIn(room: RoomRow, thread: string): Promise<CaseRoomMessage | undefined> {
+  const [said] = await db
+    .select({ message: supportActions.externalId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        sql`${supportActions.input} ->> 'bot' IS NULL`,
+        sql`${supportActions.input} ->> 'context' IS NULL`,
+        sql`${supportActions.input} ->> 'editOf' IS NULL`,
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(1);
+  return said?.message ? { rid: room.rid, thread, message: said.message } : undefined;
 }
 
 /**

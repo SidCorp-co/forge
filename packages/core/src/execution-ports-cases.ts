@@ -19,6 +19,7 @@ import { readGateProfile } from './project-config/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
 import { releasesNamed } from './release-batch/index.js';
 import {
+  casesUntold,
   masterProductDebtOwed,
   ownerWaitsPastADay,
   projectRequestSlips,
@@ -67,6 +68,7 @@ async function roomPromisesDue(projectId: string, now = new Date()): Promise<Roo
 export const casesOwedPorts: Pick<
   MastersPorts,
   | 'casesOwed'
+  | 'casesUntoldOwed'
   | 'roomAsksOwed'
   | 'requestSlipsOwed'
   | 'productDebtOwed'
@@ -81,6 +83,7 @@ export const casesOwedPorts: Pick<
 > = {
   eventsNamed: eventsOf,
   casesOwed: (projectId) => casesOwedMaster(projectId),
+  casesUntoldOwed: (projectId) => casesUntold(projectId),
   roomAsksOwed: async (projectId, signal) => {
     const [promised, heard] = await Promise.all([
       // a promise the master made in a room thread, due and not yet kept by a delivered post (ISS-1885)

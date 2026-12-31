@@ -1,5 +1,5 @@
 import { agrees } from '../lib/plural.js';
-import type { CaseOwed } from './ports.js';
+import type { CaseOwed, CaseUntold } from './ports.js';
 
 /**
  * The cases waiting on this master, or past a follow-up time it holds (ISS-1536 phase 3): a person is
@@ -14,4 +14,13 @@ export function casesLine(cases: readonly CaseOwed[] | undefined): string {
       `${c.id} "${c.title}", ${c.why === 'waiting' ? `waiting on you ${minutes(c.sinceMs)} min` : 'its follow-up time has come'}${c.due && c.why === 'waiting' ? ', follow-up time past' : ''}`,
   );
   return ` Before other work in this pass, ${cases.length} case${agrees(cases.length, '', 's')} ${agrees(cases.length, 'waits', 'wait')} on you (${named.join('; ')}). Read each (\`forge-runner api cases/<caseId>\`), then say in it (\`forge-runner api cases/<caseId>/messages -X POST\`, \`as\` master): answer, ask the room agent, or resolve it with its outcome. Say with \`followUpAt\` when you need time. Where a person waits in a room thread behind it, you tell them there yourself (\`master-posts\`), once, after you have said it in the case.`;
+}
+
+/** Each resolved case nobody has told its asker about, with the thread to tell them in (ISS-2391). */
+export function casesUntoldLine(untold: readonly CaseUntold[] | undefined): string {
+  if (!untold || untold.length === 0) return '';
+  const named = untold.map(
+    (c) => `${c.id} "${c.title}": thread ${c.thread} of room ${c.rid}, their message ${c.message}`,
+  );
+  return ` ${untold.length} case${agrees(untold.length, ' is', 's are')} resolved and ${agrees(untold.length, 'its asker was', 'their askers were')} not told (${named.join('; ')}): read each (\`forge-runner api cases/<caseId>\`), then tell them in that thread what it came to, once, in your own words (\`forge-runner api projects/<projectId>/support/master-posts -X POST -d '{"thread":"<thread>","rid":"<room>","text":"…"}'\`); your post there takes the case off this line.`;
 }

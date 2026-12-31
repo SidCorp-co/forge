@@ -53,6 +53,10 @@ export const cases = pgTable(
     openedByRole: text('opened_by_role', { enum: CASE_ROLES }).notNull().$type<CaseRole>(),
     lastSeq: integer('last_seq').notNull().default(0),
     orderId: uuid('server_command_id'),
+    /** The member's room message the case was opened from (ISS-2391): all three, or none. */
+    originRid: text('origin_rid'),
+    originThread: text('origin_thread'),
+    originMessageId: text('origin_message_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -64,6 +68,10 @@ export const cases = pgTable(
     followUpIdx: index('cases_follow_up_idx')
       .on(t.followUpAt)
       .where(sql`follow_up_at IS NOT NULL AND state <> 'resolved'`),
+    originChk: check(
+      'cases_origin_chk',
+      sql`num_nonnulls(${t.originRid}, ${t.originThread}, ${t.originMessageId}) IN (0, 3)`,
+    ),
     stateChk: check('cases_state_chk', sql`${t.state} IN (${inList(CASE_STATES)})`),
     waitingChk: check(
       'cases_waiting_chk',

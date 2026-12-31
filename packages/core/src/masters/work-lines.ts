@@ -45,6 +45,7 @@ const OWED_KEYS: OwedKeys = {
   unhandledRoomMessages: (u) =>
     `room-unhandled:${u.roomId}|${u.code}${u.check ? `|${u.check.answered}` : ''}`,
   cases: (c) => `case:${c.id}|${c.why}|${c.messages}`,
+  casesUntold: (c) => `case-untold:${c.id}`,
   roomAsks: (a) => (a.heard?.answeredBy ? [] : `room-ask:${a.id}`),
   ownerWaitsToRaise: (o) => `owner-wait-raise:${o.wait}`,
   ownerWaitsHeld: (o) => `owner-wait-held:${o.wait}`,

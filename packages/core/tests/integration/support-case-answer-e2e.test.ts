@@ -7,6 +7,7 @@
  *
  * @direct-test-of packages/core/src/support/case-answer.ts
  * @direct-test-of packages/core/src/cases/service.ts
+ * @direct-test-of packages/core/src/support/case-untold.ts
  */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,8 @@ vi.hoisted(() => {
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
+import { owedLine } from '../../src/masters/owed.js';
+import { composeOwed } from '../../src/masters/owed-compose.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -306,5 +309,84 @@ describe('ISS-1717 c5 (ruling 2): a linked thread chains into its case, with no 
       sql`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_name LIKE 'case%' AND (table_name LIKE '%thread%' OR table_name LIKE '%link%' OR table_name LIKE '%graph%')`,
     );
     expect(stores).toEqual([]);
+  });
+});
+
+/** What the master's pass says for this project now. */
+const passLine = async () => owedLine((await composeOwed(w.box.deviceId, w.projectId)).owedNow);
+
+const originOf = async (caseId: string) =>
+  (await api(w.owner, 'GET', `/api/cases/${caseId}`)).body.origin;
+
+const NO_ORIGIN = { none: "no member's room message is recorded for this case" };
+
+const anHourOn = (caseId: string) =>
+  rows(sql`
+    WITH m AS (UPDATE case_messages SET created_at = created_at - interval '1 hour'
+               WHERE case_id = ${caseId} RETURNING 1)
+    UPDATE cases SET resolved_at = resolved_at - interval '1 hour' WHERE id = ${caseId}`);
+
+describe('ISS-2391: a case keeps the room message it came from', () => {
+  it('records the member’s room, thread and message, and answers them on the read', async () => {
+    await w.settleWarm();
+    let caseId = '';
+    let thread = '';
+    w.box.model = async (turn, act) => {
+      for (const m of turn.messages) {
+        if (typeof m.from === 'string' || caseId || !m.text.includes('Tem bị mờ')) continue;
+        thread = m.thread;
+        const out = (await act({
+          action: 'case_say',
+          thread,
+          title: 'Labels print faint',
+          body: 'The person says labels print faint.',
+        })) as Out;
+        caseId = String(((out.structuredContent ?? out) as Out).id);
+      }
+    };
+    const message = await chat.say(chat.alice, 'Tem bị mờ quá');
+    await expect.poll(() => caseId, { timeout: 20_000 }).toMatch(/^[0-9a-f-]{36}$/);
+    await w.settleWarm();
+
+    expect(await originOf(caseId)).toEqual({ rid: chat.rid, thread, message });
+  });
+
+  it('records none for a case no member’s message opened, and says so', async () => {
+    const opened = await api(w.owner, 'POST', `/api/projects/${w.projectId}/cases`, {
+      title: 'Printer stock',
+      as: 'master',
+      message: 'Count the spare printers.',
+    });
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    expect(opened.body.origin).toEqual(NO_ORIGIN);
+    expect(await originOf(String(opened.body.id))).toEqual(NO_ORIGIN);
+  });
+
+  it('names the thread on the master’s pass while a resolved case’s asker is not told', async () => {
+    const asked = await askedCase('Khi nào có máy in mới?', 'New printer date?');
+    let reply = false;
+    w.box.model = async (turn, act) => {
+      const thread = turn.messages[0]?.thread;
+      if (reply && thread === asked.thread) {
+        await act({ action: 'reply', thread, text: 'Máy in mới về thứ Hai.' });
+      }
+    };
+    const resolved = await api(w.owner, 'POST', `/api/cases/${asked.id}/messages`, {
+      as: 'master',
+      body: 'It arrives on Monday.',
+      resolve: { outcome: 'The printer arrives on Monday.' },
+    });
+    expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
+    await w.settleWarm();
+    expect(await passLine(), 'the agent’s own turn is given time first').not.toContain(asked.id);
+    await anHourOn(asked.id);
+
+    const line = await passLine();
+    expect(line).toContain(`${asked.id} "New printer date?": thread ${asked.thread} of room`);
+    expect(line).toContain('not told');
+
+    reply = true;
+    await chat.say(chat.alice, 'Có tin gì chưa?', asked.thread);
+    await expect.poll(passLine, { timeout: 20_000 }).not.toContain(asked.id);
   });
 });

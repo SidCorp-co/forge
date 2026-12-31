@@ -13,7 +13,7 @@ import { agrees } from '../lib/plural.js';
 import { admissibleLine, type RunSlotsNow, slotsFull } from './admissible-line.js';
 import { contentLanguageLine } from './content-language-line.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
-import { casesLine } from './owed-cases.js';
+import { casesLine, casesUntoldLine } from './owed-cases.js';
 import { confirmsLine } from './owed-confirms.js';
 import { approvalsLine, returnedLine } from './owed-designs.js';
 import {
@@ -45,6 +45,7 @@ import { DIRECT_NUDGE, DIRECT_ORDER, NUDGE } from './pass-order.js';
 import type {
   AgentConfirmOwed,
   CaseOwed,
+  CaseUntold,
   DesignApprovalOwed,
   FilingOwed,
   FilingRecordOwed,
@@ -151,6 +152,8 @@ export interface Owed {
   /** Member messages a room could not take in the last day, per room and cause (ISS-1046). */
   unhandledRoomMessages?: UnhandledRoomMessages[];
   cases?: CaseOwed[];
+  /** Resolved cases whose asker was not told since the answer (ISS-2391). */
+  casesUntold?: CaseUntold[];
   roomAsks?: RoomAskOwed[];
   /** Voiced requests that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9): said, never counted. */
   requestSlips?: RequestSlipOwed[];
@@ -214,6 +217,7 @@ export function owedLine(owed: Owed): string {
   let line =
     idleLine(owed.idle) +
     casesLine(owed.cases) +
+    casesUntoldLine(owed.casesUntold) +
     roomIncidentsLine(owed.roomIncidents) +
     unprovenRoomsLine(owed.unprovenRooms) +
     roomAsksLine(owed.roomAsks) +

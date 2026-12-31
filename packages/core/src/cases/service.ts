@@ -8,6 +8,7 @@
 import {
   CASE_ROLE_PERMISSION,
   type CaseRefusal,
+  type CaseRoomMessage,
   type CaseView,
   type JoinCaseRequest,
   type OpenCaseRequest,
@@ -83,6 +84,8 @@ export async function openCase(
   actor: CaseActor,
   projectId: string,
   req: OpenCaseRequest,
+  /** The member's message the case came from: core's own fact, never part of a request. */
+  origin?: CaseRoomMessage,
 ): Promise<CaseOutcome> {
   const cannot = cannotSayRefusal(req.as);
   if (cannot) return no(cannot);
@@ -140,6 +143,9 @@ export async function openCase(
         waitingOnProjectId: move.waitingOn?.projectId ?? null,
         followUpAt: req.followUpAt ? new Date(req.followUpAt) : null,
         orderId: order,
+        originRid: origin?.rid ?? null,
+        originThread: origin?.thread ?? null,
+        originMessageId: origin?.message ?? null,
         lastSeq: 1,
       })
       .returning({ id: cases.id });

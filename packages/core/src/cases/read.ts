@@ -1,12 +1,13 @@
 // The reads of the case record (ISS-1536): one case with its seats and ordered log, and a project's
 // list. Each answers the contract's views; none writes.
 
-import type {
-  CaseMessageView,
-  CaseRole,
-  CaseState,
-  CaseSummary,
-  CaseView,
+import {
+  CASE_NO_ORIGIN,
+  type CaseMessageView,
+  type CaseRole,
+  type CaseState,
+  type CaseSummary,
+  type CaseView,
 } from '@forge/contracts/cases';
 import { and, asc, desc, eq, exists, gt, inArray, isNotNull, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -81,6 +82,11 @@ const messageViewOf = (m: CaseMessageRow): CaseMessageView => ({
   at: m.createdAt.toISOString(),
 });
 
+function originOf(row: CaseRow): CaseView['origin'] {
+  const { originRid: rid, originThread: thread, originMessageId: message } = row;
+  return rid && thread && message ? { rid, thread, message } : { none: CASE_NO_ORIGIN };
+}
+
 /** One case as every face reads it; `after` keeps only the log past that sequence number. */
 export async function caseView(row: CaseRow, after = 0): Promise<CaseView> {
   const [seats, log] = await Promise.all([
@@ -93,6 +99,7 @@ export async function caseView(row: CaseRow, after = 0): Promise<CaseView> {
   ]);
   return {
     ...summaryOf(row),
+    origin: originOf(row),
     participants: seats.map((p) => ({
       role: p.role,
       projectId: p.projectId,

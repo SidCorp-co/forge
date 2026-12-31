@@ -302,7 +302,19 @@ export interface CaseSummary {
 	updatedAt: string;
 }
 
+/** The member's room message a case was opened from. */
+export interface CaseRoomMessage {
+	rid: string;
+	thread: string;
+	message: string;
+}
+
+export const CASE_NO_ORIGIN =
+	"no member's room message is recorded for this case";
+
 export interface CaseView extends CaseSummary {
+	/** Where its asker is told the result; `none` says there is no such message. */
+	origin: CaseRoomMessage | { none: string };
 	participants: CaseParticipantView[];
 	log: CaseMessageView[];
 }

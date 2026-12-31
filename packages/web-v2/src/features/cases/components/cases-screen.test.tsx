@@ -29,6 +29,7 @@ const list = [summary(OPEN, "Preview shows a blank page", "open", null), waiting
 const view: CaseView = {
   ...waiting,
   participants: [],
+  origin: { none: "no member's room message is recorded for this case" },
   log: [
     { seq: 1, by: { role: "room_agent", projectId: PROJECT, userId: null }, move: "say", body: "The person reports a blank preview.", options: null, recommendation: null, evidence: null, at },
     { seq: 2, by: { role: "master", projectId: PROJECT, userId: null }, move: "wait", body: "Which of the two?", options: [{ label: "Restart" }, { label: "Roll back" }], recommendation: "Restart", evidence: null, at },

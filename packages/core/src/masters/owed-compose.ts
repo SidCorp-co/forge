@@ -94,6 +94,7 @@ async function roomsSaid(projectId: string) {
 /** The parts that read room rows (`support_actions`): after a room write only these are read again over a kept composition (ISS-2304 r21); `roomsSaid` is what the rooms say on every pass and never count, incidents and rooms bound unproven (ISS-2373). */
 export const ROOM_PARTS: ReadonlySet<string> = new Set([
   'unhandledRoomMessages',
+  'casesUntold',
   'roomAsks',
   'requestSlips',
   'ownerWaits',
@@ -194,6 +195,11 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
     }),
     mode: take('mode', 'mode', () => ports.masterMode(projectId)),
     cases: take('cases', 'cases', async () => (await ports.casesOwed?.(projectId)) ?? []),
+    casesUntold: take(
+      'casesUntold',
+      'cases-untold',
+      async () => (await ports.casesUntoldOwed?.(projectId)) ?? [],
+    ),
     roomAsks: take(
       'roomAsks',
       'room-asks',
@@ -323,6 +329,7 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
     intakeFailures,
     unhandledRoomMessages: p.unhandledRoomMessages,
     cases: p.cases,
+    casesUntold: p.casesUntold,
     roomAsks: p.roomAsks,
     requestSlips: slipsStillOwed(p.requestSlips, p.roomAsks),
     ownerWaitsToRaise: p.ownerWaits.filter((o) => !o.raisedAt),

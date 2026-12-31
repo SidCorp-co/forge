@@ -81,6 +81,15 @@ export interface CaseOwed {
   sinceMs: number;
 }
 
+/** A resolved case whose asker was not told: the room thread to tell them in. */
+export interface CaseUntold {
+  id: string;
+  title: string;
+  rid: string;
+  thread: string;
+  message: string;
+}
+
 interface PushedTreePoint {
   node: string;
   kind: string;
@@ -441,6 +450,7 @@ export interface MastersPorts {
   intakeFailuresOwed(projectId: string): Promise<{ key: string; code: string }[]>;
   unhandledRoomMessagesOwed?(projectId: string): Promise<UnhandledRoomMessages[]>;
   casesOwed?(projectId: string): Promise<CaseOwed[]>;
+  casesUntoldOwed?(projectId: string): Promise<CaseUntold[]>;
   roomAsksOwed?(projectId: string, signal?: AbortSignal): Promise<RoomAskOwed[]>;
   requestSlipsOwed?(projectId: string): Promise<RequestSlipOwed[]>;
   productDebtOwed?(projectId: string): Promise<ProductDebtOwed[]>;
