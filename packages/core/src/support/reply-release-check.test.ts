@@ -14,9 +14,9 @@ import type { BarBreach } from './reply-metrics.js';
 import { barOwnerSeq } from './reply-release-bars.js';
 import {
   currentSystemPrompt,
+  PICTURE_LINES_TAUGHT,
   type ReplayModel,
   readFixtures,
-  PICTURE_LINES_TAUGHT,
   releaseReplayCheck,
   replayedPictures,
   replayUserMessage,
@@ -274,6 +274,11 @@ describe('the replay counts posts that give the person nothing', () => {
   });
 });
 
+const inTurn = (texts: string[]): ReplayModel => {
+  let i = 0;
+  return async () => ({ ok: true, text: texts[i++] ?? 'SILENT' });
+};
+
 describe('the replay counts the shape of the replies, before and after', () => {
   const report7 = [
     'Your account was locked after five tries.',
@@ -309,10 +314,6 @@ describe('the replay counts the shape of the replies, before and after', () => {
     'I recommend 1: it is the quickest.',
     'Reply 1 or 2',
   ].join('\n');
-  const inTurn = (texts: string[]): ReplayModel => {
-    let i = 0;
-    return async () => ({ ok: true, text: texts[i++] ?? 'SILENT' });
-  };
   const run = (model: ReplayModel) =>
     releaseReplayCheck({
       changedFiles: touching,
@@ -392,6 +393,21 @@ describe('the replay counts the shape of the replies, before and after', () => {
     );
   });
 
+  it('carries no shape where nothing was regenerated', async () => {
+    const notRequired = await releaseReplayCheck({
+      changedFiles: ['packages/web-v2/src/app.tsx'],
+      fixtures: [{ name: 'shaped', fixture: recorded }],
+      allowSynthetic: true,
+      model: says('x'),
+    });
+    expect(notRequired.shape).toBeUndefined();
+    const notRun = await run(async () => ({ ok: false, why: 'unconfigured' }));
+    expect(notRun.verdict).toBe('not_run');
+    expect(notRun.shape).toBeUndefined();
+  });
+});
+
+describe("the replay counts a reply's pictures and each thread's own figures", () => {
   // ISS-2398 c3: a replay ran no tool, so it counted 0 of 38 screens pictured whatever the prompt taught
   it('counts the pictures a replayed reply names in its picture lines, and keeps them out of its lines', async () => {
     const screen = 'The Refund button is missing for you; here is the order page.';
@@ -433,7 +449,9 @@ describe('the replay counts the shape of the replies, before and after', () => {
       changedFiles: touching,
       fixtures,
       allowSynthetic: true,
-      model: says('The sign-in button is visible again.\n[shot: sign-in page, phone, marked: the button]'),
+      model: says(
+        'The sign-in button is visible again.\n[shot: sign-in page, phone, marked: the button]',
+      ),
     });
     expect(report.findings.map((f) => f.rule)).toEqual(['look_before_screen_claim']);
   });
@@ -453,21 +471,10 @@ describe('the replay counts the shape of the replies, before and after', () => {
       'sidcrm-group',
     ]);
     expect(report.shape?.threads?.[1]?.after).toMatchObject({ replies: 1, medianLines: 1 });
-    expect(report.reason).toContain('Reply shape by thread: adminhub-double-reply: questions in shape');
+    expect(report.reason).toContain(
+      'Reply shape by thread: adminhub-double-reply: questions in shape',
+    );
     expect(report.reason).toContain('. sidcrm-group: questions in shape');
     expect(report.reason.length).toBeLessThanOrEqual(900);
-  });
-
-  it('carries no shape where nothing was regenerated', async () => {
-    const notRequired = await releaseReplayCheck({
-      changedFiles: ['packages/web-v2/src/app.tsx'],
-      fixtures: [{ name: 'shaped', fixture: recorded }],
-      allowSynthetic: true,
-      model: says('x'),
-    });
-    expect(notRequired.shape).toBeUndefined();
-    const notRun = await run(async () => ({ ok: false, why: 'unconfigured' }));
-    expect(notRun.verdict).toBe('not_run');
-    expect(notRun.shape).toBeUndefined();
   });
 });

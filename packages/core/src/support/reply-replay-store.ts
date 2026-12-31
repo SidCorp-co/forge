@@ -316,7 +316,9 @@ function shapeOf(v: unknown): NonNullable<ReleaseReplayView['shape']> | null {
     const one = (t ?? {}) as { thread?: unknown; before?: unknown; after?: unknown };
     const b = sideOf(one.before);
     const a = sideOf(one.after);
-    return typeof one.thread === 'string' && b && a ? [{ thread: one.thread, before: b, after: a }] : [];
+    return typeof one.thread === 'string' && b && a
+      ? [{ thread: one.thread, before: b, after: a }]
+      : [];
   });
   return { before, after, ...(threads.length > 0 ? { threads } : {}) };
 }
