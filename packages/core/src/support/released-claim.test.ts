@@ -12,6 +12,11 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     'ISS-1 went out in the release today.',
     'Pushed to main; a push releases it automatically.',
     'It was auto-deployed this morning.',
+    'Pushing to main releases it.',
+    'Every push to main goes straight to production.',
+    'I pushed to main; it deploys on push.',
+    'Đã push lên main, tự deploy.', // i18n-allow: the Vietnamese claim being read
+    'Da push len main, tu dong release.', // i18n-allow: the Vietnamese claim without its marks
   ])('reads %s as a claim', (text) => {
     expect(releasedClaimsIn(text)).toHaveLength(1);
   });
@@ -30,6 +35,9 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     'ISS-1 is expected to go out in the release today.',
     'A push will release it once Roto approves.',
     'Order 1042 has shipped to the customer.',
+    'A push to main does not go straight to production.',
+    'Pushing to main will not release it.',
+    'Đã push lên main, không tự deploy.', // i18n-allow: the Vietnamese denial being read
     'The order shipped yesterday.',
     'The email went out this morning.',
     'Pushed to main; it waits for approval before it is released.',

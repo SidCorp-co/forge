@@ -26,9 +26,26 @@ const SHIPPED_RE =
   /(?<!\b(?:orders?|tickets?|parcels?|packages?|items?|goods|đơn(?:\s+hàng)?)\s+(?:\S+\s+)?(?:has\s+|have\s+|was\s+|were\s+|been\s+)?)\bshipped\b(?!\s+to\s+(?:the\s+)?(?:customers?|clients?|buyers?|you)\b)/iu; // i18n-allow: the Vietnamese "order" whose shipping is no release
 const WENT_OUT_RE =
   /\b(?:went|gone|goes)\s+out\b(?=[^.;!?\n]*\b(?:releases?|deploy(?:ment)?|production|prod|build|version|v?\d+\.\d+\.\d+)\b)/i;
-const RELEASES_ITSELF_RE =
-  /\b(?:push(?:es)?|merges?|landings?|commits?)(?:\s+to\s+\S+)?\s+(?:auto(?:matically)?\s+)?(?:releases|deploys|ships)\b|\b(?:releases|deploys|ships|released|deployed)\s+(?:it\s+|them\s+)?automatically\b|\bauto(?:matically)?[-\s]?(?:released|deployed|shipped)\b/i;
-const RELEASED_FORMS = [LIVE_CLAIM_RE, RELEASED_RE, SHIPPED_RE, WENT_OUT_RE, RELEASES_ITSELF_RE];
+const PUSH = '(?:push(?:es|ed|ing)?|merg(?:e|es|ed|ing)|landings?|commits?)(?:\\s+to\\s+\\S+)?';
+const RELEASES_ITSELF_RE = new RegExp(
+  [
+    `\\b${PUSH}\\s+(?:auto(?:matically)?\\s+)?(?:releases|deploys|ships)\\b`,
+    `\\b${PUSH}\\s+(?:goes|go|went)\\s+(?:straight\\s+|directly\\s+|right\\s+)?(?:in)?to\\s+prod(?:uction)?\\b`,
+    '\\b(?:releases|deploys|ships|released|deployed)\\s+(?:it\\s+|them\\s+)?(?:automatically|on\\s+(?:every\\s+)?(?:push|merge))\\b',
+    '\\bauto(?:matically)?[-\\s]?(?:released|deployed|shipped)\\b',
+  ].join('|'),
+  'i',
+);
+// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
+const SELF_VI = /(?<![\p{L}])(?:tự(?:\s+động)?|tu\s+dong)\s+(?:release|deploy|phát\s+hành|triển\s+khai)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a push that releases itself
+const RELEASED_FORMS = [
+  LIVE_CLAIM_RE,
+  RELEASED_RE,
+  SHIPPED_RE,
+  WENT_OUT_RE,
+  RELEASES_ITSELF_RE,
+  SELF_VI,
+];
 const NOT_SO =
   /\b(?:not|never|will|would|should|must|until|once|if|whether|when|before|nothing|none|to\s+be)\b|n['’]t\b|\bgo(?:ing)?\s+live\b|(?<![\p{L}])(?:chưa|không|sẽ|nếu|khi|chờ)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state that is not so yet
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
