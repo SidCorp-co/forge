@@ -62,6 +62,37 @@ export function placementFault(cookies: BrowserCookie[], page: URL): string | nu
   return null;
 }
 
+/**
+ * How each cookie was placed against the page that asked for it, by its domain, path and Secure
+ * parts: what a refusal names when the box was given the session and the build still asked it to
+ * sign in (ISS-2402 c3). Names and attributes only, never a value.
+ */
+export function placedParts(cookies: BrowserCookie[], page: URL): string {
+  if (cookies.length === 0) return 'the sign-in set no cookie, so no cookie domain, path or Secure flag was placed';
+  return cookies
+    .map((c) => {
+      const from = urlOf(c.url)?.hostname ?? null;
+      const covers =
+        c.domain !== null && (page.hostname === c.domain || page.hostname.endsWith(`.${c.domain}`));
+      const domain =
+        c.domain !== null && !covers
+          ? `domain ${c.domain} does not cover ${page.hostname}, so it was set for ${page.hostname} alone and no call to ${c.domain} carries it`
+          : c.domain === null && from !== null && from !== page.hostname
+            ? `domain: ${from} set it host-only and it was placed for ${page.hostname}, so no call to ${from} carries it`
+            : `domain ${c.domain ?? page.hostname}`;
+      const under =
+        c.path === '/' ||
+        page.pathname === c.path ||
+        page.pathname.startsWith(c.path.endsWith('/') ? c.path : `${c.path}/`);
+      const path = under
+        ? `path ${c.path}`
+        : `path ${c.path}, which ${page.pathname} is not under, so only requests below ${c.path} carry it`;
+      const secure = c.secure ? 'Secure' : 'not Secure';
+      return `cookie ${c.name} (${domain}; ${path}; ${secure})`;
+    })
+    .join('; ');
+}
+
 /** The acts that put `session` in the box's browser, then open `url` signed in. */
 export function sessionSteps(session: BrowserSession, url: string): SessionStep[] {
   const page = urlOf(url);
@@ -350,17 +381,22 @@ export async function signInBoxAs(
   if (why !== null) {
     throw refuse('BOX_SIGN_IN_FAILED', `actor ${signIn.actor} signed in, but ${why}`, '/box');
   }
+  const parts = `Placed as: ${placedParts(signIn.session.cookies, target)}`;
   const settled = await settledPage(actor, boxId, target, runId);
   if (!settled.signedIn) {
     throw refuse(
       'BOX_SIGN_IN_FAILED',
-      `actor ${signIn.actor} signed in and the session was placed, but ${settled.why}`,
+      `actor ${signIn.actor} signed in and the session was placed, but ${settled.why}. ${parts}`,
       '/box',
     );
   }
   const lost = await lostOnReopen(actor, boxId, target, runId);
   if (lost !== null) {
-    throw refuse('BOX_SIGN_IN_FAILED', `actor ${signIn.actor} signed in once, but ${lost}`, '/box');
+    throw refuse(
+      'BOX_SIGN_IN_FAILED',
+      `actor ${signIn.actor} signed in once, but ${lost}. ${parts}`,
+      '/box',
+    );
   }
   const landed = settled.landed;
   const kept = await attachShot(row, before);

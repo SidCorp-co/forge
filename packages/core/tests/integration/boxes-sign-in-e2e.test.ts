@@ -48,6 +48,7 @@ let w: BoxWorld;
 let app: Server;
 let appOrigin = '';
 let refuseSignIn = false;
+let scopedCookie = false;
 let boxes: Map<string, { url: string; cookies: Map<string, string> }>;
 const acts: { run: string[]; shown: string[] }[] = [];
 
@@ -66,7 +67,9 @@ async function startApp(): Promise<void> {
       }
       res.writeHead(200, {
         'content-type': 'application/json',
-        'set-cookie': `sid=${SESSION}; Path=/; HttpOnly; SameSite=Lax`,
+        'set-cookie': scopedCookie
+          ? `rt=${SESSION}; Path=/api/auth; Domain=api.elsewhere.test; HttpOnly`
+          : `sid=${SESSION}; Path=/; HttpOnly; SameSite=Lax`,
       });
       res.end(JSON.stringify({ ok: true }));
     });
@@ -295,6 +298,23 @@ describe('a box is signed in with no secret in an act (ISS-2024)', () => {
       expect(JSON.stringify(done.json)).not.toContain(PASSWORD);
     } finally {
       refuseSignIn = false;
+    }
+  });
+
+  it('names the cookie part it could not place when the build still asks to sign in (ISS-2402 c3)', async () => {
+    const id = await runningBox();
+    scopedCookie = true;
+    try {
+      const done = await signIn(id, { environment: 'dev', path: '/contacts/7' });
+      expect(done.status).toBe(409);
+      const said = JSON.stringify(done.json);
+      expect(said).toContain('BOX_SIGN_IN_FAILED');
+      expect(said).toContain('cookie rt (domain api.elsewhere.test does not cover');
+      expect(said).toContain('path /api/auth, which /contacts/7 is not under');
+      expect(said).toContain('not Secure');
+      expect(said).not.toContain(SESSION);
+    } finally {
+      scopedCookie = false;
     }
   });
 
