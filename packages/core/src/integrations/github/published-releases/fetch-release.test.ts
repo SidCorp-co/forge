@@ -60,7 +60,6 @@ let releasesStatus = 200;
 let missingAssets: string[] = [];
 let treeTruncated = false;
 
-/** Two commits differ in exactly `comparedFiles`: each such blob carries its commit's own sha. */
 function tree(url: URL): Response {
   const [kind, commit] = (url.pathname.split('/').pop() ?? '').split('-');
   const dirEntry = (path: string, sha: string) => ({ path, type: 'tree', sha });

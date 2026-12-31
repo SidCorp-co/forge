@@ -27,7 +27,6 @@ export const SOAK_GATED_PATHS = [
   'packages/runner/crates/runner-workspace/src/bg_session/room',
 ] as const;
 
-/** The one tree every gated prefix sits under, so the diff reads no more of the repository. */
 const GATED_ROOT = 'packages/runner';
 
 /** The paths of `changed` the soak gate covers. */

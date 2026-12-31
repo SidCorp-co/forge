@@ -75,7 +75,6 @@ async function readTree(repo: string, ref: string, recursive = false): Promise<T
   return body.tree;
 }
 
-/** Every file under `dir` at `commit`, path to blob id; empty where the commit has no `dir`. */
 async function filesUnder(repo: string, commit: string, dir: string): Promise<Map<string, string>> {
   let ref = commit;
   for (const name of dir.split('/')) {
@@ -87,10 +86,7 @@ async function filesUnder(repo: string, commit: string, dir: string): Promise<Ma
   return new Map(entries.filter((e) => e.type !== 'tree').map((e) => [`${dir}/${e.path}`, e.sha]));
 }
 
-/**
- * Every file under `dir` that differs between two commits of `repo`, read from the trees because
- * the compare API stops listing at 300 files. Throws naming what it could not read.
- */
+/** Files under `dir` that differ, read from the trees: the compare API stops at 300 files. */
 export async function changedPathsBetween(
   repo: string,
   base: string,
