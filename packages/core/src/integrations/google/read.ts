@@ -56,7 +56,10 @@ async function resolveGoogleBinding(projectId: string): Promise<BindingWithConne
     );
   }
   if (!grantHolds(getIntegration('google'), usable.binding)) {
-    throw refuseGoogle('GOOGLE_NOT_GRANTED', notGrantedMessage('google', usable.binding.id));
+    throw refuseGoogle(
+      'GOOGLE_NOT_GRANTED',
+      await notGrantedMessage(projectId, 'google', usable.binding.id),
+    );
   }
   return usable;
 }

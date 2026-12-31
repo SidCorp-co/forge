@@ -1,3 +1,14 @@
+export {
+  bindBody,
+  bindDoor,
+  type CoveringConnection,
+  coveringConnections,
+  readSourceAccess,
+  type SourceAccess,
+  type SourceBound,
+  sourceDoorFor,
+  sourceDoorSaid,
+} from './access.js';
 export { sourceHostMismatch } from './bind.js';
 export {
   type ChangeRequestLinks,

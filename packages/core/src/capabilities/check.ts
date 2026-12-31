@@ -9,12 +9,14 @@ import type {
   CapabilityKind,
   CapabilityMissingGrant,
 } from '@forge/contracts/capability-check';
+import { sourceDoorSaid } from '../integrations/source-host/index.js';
 import { logger } from '../lib/logger.js';
 import { loginRouteDoor } from '../project-config/index.js';
 import { countHeldAsk } from './held-asks.js';
 import { type Holdings, readHoldings } from './holdings.js';
 import { capabilityPorts, type DeployRoute } from './ports.js';
 import { secretDoor, secretWhat } from './secret-route-words.js';
+import { repositoryHeld } from './repository-held.js';
 
 /** What each kind's words look like; a plain reading of the agent's own sentence, reported back as read. */
 const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {
@@ -23,6 +25,8 @@ const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {
   account:
     /\b(accounts?|log ?ins?|log in|sign[- ]?in|credentials?|password|username|tester|test user|test account|demo user|live test|session)\b/i,
   key: /\b(keys?|tokens?|api[- ]?keys?|secrets?|variables?|env var|passphrase)\b/i,
+  repository:
+    /\b(repo|repos|repository|repositories|source[- ](host|binding)|github|gitlab|(pull|merge) requests?)\b/i,
   environment:
     /\b(environments?|staging|preview|production|live site|test (site|server|env)|dev server|url|host|endpoint|deployment)\b/i,
 };
@@ -135,8 +139,8 @@ export function missingGrantsOf(
 /** The kinds a sentence names, in the order of `CAPABILITY_KINDS`; empty where it names none. */
 export function kindsOfWords(want: string): Exclude<CapabilityKind, 'other'>[] {
   const words = want.replace(/_/g, ' ');
-  return (['account', 'browser', 'key', 'environment'] as const).filter((k) =>
-    WORDS[k].test(words),
+  return (['account', 'browser', 'key', 'environment', 'repository'] as const).filter((k) =>
+    WORDS[k].test(k === 'environment' ? words.replace(/source[- ]host/gi, '') : words),
   );
 }
 
@@ -239,6 +243,7 @@ export function heldOf(
         : 'support.look { thread, environment, path } opens one on your project',
     });
   }
+  if (holdings.source) held.push(...repositoryHeld(holdings.source, projectId, master));
   return held;
 }
 
@@ -412,10 +417,15 @@ export function answerOf(
           ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
   const said2 = `${said}${originWanted(holdings, kinds)}`;
-  const say =
+  const valued =
     kinds.includes('key') && VALUE_READ.test(want)
       ? `${said2}${valueReaderLine(projectId)}`
       : said2;
+  const unbound = holdings.source && !holdings.source.bound.some((b) => b.active);
+  const say =
+    kinds.includes('repository') && holdings.source && unbound
+      ? `${sourceDoorSaid(holdings.source)} ${kinds.length > 1 ? valued : ''}`.trim()
+      : valued;
   const missingGrants = missingGrantsOf(want, holdings, projectId);
   const missing = missingGrants[0];
   const notHeld = unnamed.length > 0 && variablesHeld.length === 0;

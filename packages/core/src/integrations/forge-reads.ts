@@ -1,5 +1,6 @@
 import type { ChangeRequestLinkKind, ChangeRequestReading } from '../db/schema-repo-projection.js';
 import { portSlot } from '../lib/port-slot.js';
+import type { AdminHolder } from './types.js';
 
 // What an adapter must know about Forge's own rows, handed in by the process entry at boot, so no
 // adapter imports the module that owns them (ADR 0008: an adapter imports no domain or kernel).
@@ -7,6 +8,7 @@ import { portSlot } from '../lib/port-slot.js';
 interface ForgeReads {
   /** The repository the project document declares (`source.git.repository`), or null. */
   declaredRepository(projectId: string): Promise<string | null>;
+  adminHolders(projectId: string): Promise<AdminHolder[]>;
   /** Every issue a change request delivers: the keys its branch, its title and its description name (REQ-63 BC-4). */
   issuesForChangeRequest(args: {
     projectId: string;

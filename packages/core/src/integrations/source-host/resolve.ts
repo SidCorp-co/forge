@@ -7,10 +7,12 @@ import {
   forgeReads,
   getIntegration,
   grantHolds,
+  holdersToAsk,
   listBindingsForProject,
   listIntegrations,
   notGrantedMessage,
 } from '../index.js';
+import { sourceDoorFor } from './access.js';
 import { SourceHostUnavailable } from './errors.js';
 import type { SourceHost, SourceHostFactory } from './types.js';
 
@@ -94,7 +96,7 @@ export async function resolveSourceHost(
   if (considered.length === 0) {
     throw new SourceHostUnavailable(
       'no_binding',
-      `this project has no active source host binding (${hostProviders().join(' or ')}). A project admin or owner binds its repository under Settings → Integrations, POST /api/projects/:id/bindings; ask them with POST /api/questions.`,
+      `this project has no active source host binding (${hostProviders().join(' or ')}). ${await sourceDoorFor(projectId)}`,
     );
   }
 
@@ -113,7 +115,7 @@ export async function resolveSourceHost(
       .join(', ');
     throw new SourceHostUnavailable(
       'host_mismatch',
-      `the project document declares a repository on ${declaredHost}, and its source host binding reaches ${bound} — bind the repository's own host, or change \`source.git.repository\``,
+      `the project document declares a repository on ${declaredHost}, and its source host binding reaches ${bound} — bind the repository's own host, or change \`source.git.repository\`. ${await sourceDoorFor(projectId)}`,
       considered[0]?.binding.id ?? null,
     );
   }
@@ -129,14 +131,14 @@ export async function resolveSourceHost(
       : 'the binding is switched off for this project';
     throw new SourceHostUnavailable(
       'binding_disabled',
-      `this project's ${dead.binding.provider} binding exists but ${which} — re-enable it under Settings → Integrations. Nothing was sent to ${dead.binding.provider}.`,
+      `this project's ${dead.binding.provider} binding exists but ${which} — re-enable it: PUT /api/projects/${projectId}/bindings/${dead.binding.id} for the binding, PATCH /api/integration-connections/${dead.connection.id} for the credential. ${await holdersToAsk(projectId)} Nothing was sent to ${dead.binding.provider}.`,
       dead.binding.id,
     );
   }
   if (!grantHolds(getIntegration(first.binding.provider), first.binding)) {
     throw new SourceHostUnavailable(
       'not_granted',
-      notGrantedMessage(first.binding.provider, first.binding.id),
+      await notGrantedMessage(projectId, first.binding.provider, first.binding.id),
       first.binding.id,
     );
   }

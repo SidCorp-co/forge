@@ -1,3 +1,4 @@
+export { holdersSaid, holdersToAsk } from './admin-holders.js';
 export {
   AGENT_ACCESS_CLOSED,
   type AgentAccess,
@@ -88,6 +89,7 @@ export {
   type OpenBreaker,
   openDeployBreakers,
 } from './open-breakers.js';
+export { listConnectionsOfOrg } from './org-connections.js';
 export { raceWithTimeout } from './probe.js';
 export {
   applySecretsPatch,
@@ -167,6 +169,7 @@ export {
 export { readStorefrontDrafts, readStorefrontPublished } from './storefront-draft-read.js';
 export type {
   AdapterContext,
+  AdminHolder,
   AgentPath,
   AgentPathKind,
   AlongsideBinding,

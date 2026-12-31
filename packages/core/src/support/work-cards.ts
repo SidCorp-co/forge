@@ -222,6 +222,10 @@ export const WORK_ACT_CARDS = {
         when: 'the owner asks to change the project document',
         do: 'change it with support.owner_forge_act { act: config.set, item: the project’s slug, set: [{ path, value }] } citing his message: core reads the document and changes only those settings; never send him to an admin or a page',
       },
+      {
+        when: 'a project seems to have no repository bound, or you are about to ask a person to connect one',
+        do: 'read support.project { project } first: `source` names its binding, the organization’s connections covering its repository and who holds project.admin, agents first; hand the binding to the master in a case (support.case_say), and ask no person to connect what a connection already covers',
+      },
     ],
     practice: [
       'Never read a box file, a key or a host for what the document holds.',

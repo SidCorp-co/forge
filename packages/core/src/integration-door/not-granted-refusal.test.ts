@@ -16,9 +16,18 @@ const binding = (over: Record<string, unknown>) => ({
 });
 const state: { pairs: ReturnType<typeof binding>[] } = { pairs: [] };
 
+const reads = vi.hoisted(() => ({
+  declaredRepository: async () => null,
+  adminHolders: async () => [
+    { name: 'roto', kind: 'agent' as const, owner: false },
+    { name: 'owner', kind: 'human' as const, owner: true },
+  ],
+}));
+
+vi.mock('../integrations/forge-reads.js', () => ({ forgeReads: () => reads }));
 vi.mock('../integrations/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../integrations/index.js')>()),
-  forgeReads: () => ({ declaredRepository: async () => null }),
+  forgeReads: () => reads,
   listBindingsForProject: async () => state.pairs,
   effectiveConfig: () => ({}),
   decryptConnectionSecrets: () => ({}),
@@ -51,25 +60,25 @@ describe('a binding agents are not granted', () => {
     const out = await refusal();
     expect(out.code).toBe('SOURCE_HOST_UNAVAILABLE');
     expect(out.message).toContain('agentAccess');
-    expect(out.message).toContain('project admin or owner');
-    expect(out.message).toContain('POST /api/questions');
+    expect(out.message).toContain('roto (agent)');
+    expect(out.message).toContain('PUT /api/projects/p1/bindings/b1');
     expect(out.message).toContain('not_granted');
   });
 
-  it('says the same in the message text itself', () => {
-    const text = notGrantedMessage('github', 'b1');
+  it('says the same in the message text itself', async () => {
+    const text = await notGrantedMessage('p1', 'github', 'b1');
     expect(text).toContain('agentAccess');
-    expect(text).toContain('POST /api/questions');
+    expect(text.indexOf('roto (agent)')).toBeLessThan(text.indexOf('owner last'));
   });
 
-  it('keeps a missing binding refused by name, naming who binds it and the door that asks', async () => {
+  it('keeps a missing binding refused by name, naming a served door and whom to ask', async () => {
     state.pairs = [];
     const out = await refusal();
     expect(out.code).toBe('SOURCE_HOST_UNAVAILABLE');
     expect(out.message).toContain('no_binding');
-    expect(out.message).toContain('project admin or owner');
-    expect(out.message).toContain('POST /api/projects/:id/bindings');
-    expect(out.message).toContain('POST /api/questions');
+    expect(out.message).toContain('POST /api/integration-connections/:id/bindings');
+    expect(out.message).not.toContain('/api/projects/:id/bindings');
+    expect(out.message).toContain('roto (agent)');
   });
 
   it('keeps a switched-off binding refused by name, with its why', async () => {

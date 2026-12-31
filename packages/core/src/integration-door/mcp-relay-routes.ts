@@ -10,6 +10,7 @@ import { Hono } from 'hono';
 import {
   actingHeaders,
   MCP_RELAY_BODY_MAX_BYTES,
+  holdersToAsk,
   readRelayTicket,
   relayedBinding,
   relayToUpstream,
@@ -55,7 +56,7 @@ mcpRelayRoutes.on(
     if (!pair) {
       throw refuse(
         'INTEGRATION_RELAY_FORBIDDEN',
-        `binding ${grant.bindingId} is no longer this project's, active and granted to agents, so nothing is relayed; a project admin turns agent access on beside the integration under Settings → Integrations`,
+        `binding ${grant.bindingId} is no longer this project's, active and granted to agents, so nothing is relayed. Agent access is set with PUT /api/projects/${grant.projectId}/bindings/${grant.bindingId}. ${await holdersToAsk(grant.projectId)}`,
       );
     }
     const upstream = await relayUpstreamOf(pair);

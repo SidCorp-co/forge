@@ -27,6 +27,7 @@ import { readCompareCommits } from './compare-commits.js';
 import { type CompareFile, readCompareFiles } from './compare-pages.js';
 import { MERGE_METHODS, mergeGitHubPullRequest } from './merge.js';
 import { githubMergeGrantGap } from './merge-grant.js';
+import { githubReach } from './reach.js';
 import { tagGitHubCommit } from './tags.js';
 import { GITHUB_API_BASE, type GitHubConfig, type GitHubSecrets } from './types.js';
 import { readLastWorkflowRun } from './workflow-runs.js';
@@ -246,6 +247,7 @@ export const githubSourceHost: SourceHostFactory = {
   label: 'GitHub',
   sigil: PR_SIGIL,
   hostOf: githubHostOf,
+  reach: githubReach,
   listBindings: async (projectId) =>
     (await githubAgentBindings(projectId)).map((r) => ({ provider: 'github', ...r })),
   build({ bindingId, config, secrets }) {

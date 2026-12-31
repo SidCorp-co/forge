@@ -68,3 +68,49 @@ describe('the store tracks a master and a room agent read (ISS-2341)', () => {
     );
   });
 });
+
+describe('the source line a master reads (ISS-2394)', () => {
+  const source = {
+    projectId: ORVIO,
+    repository: 'github.com/SidCorp-co/galewshot',
+    bound: [],
+    covering: [
+      { connectionId: ORVIO, provider: 'github', name: 'App', evidence: 'installation 1' },
+    ],
+    admins: [
+      { name: 'roto', kind: 'agent' as const, owner: false },
+      { name: 'chuongld', kind: 'human' as const, owner: true },
+    ],
+  };
+
+  it('names the repository, the covering connection and the agent first, inside the budget on a full index', () => {
+    const long = 'x'.repeat(16);
+    const account = { profile: 'p', actor: long, role: 'project-member', environments: [] };
+    const environment = { name: long, tier: 'production', url: null, testing: null };
+    const text = capabilityIndexText({
+      projectId: ORVIO,
+      audience: 'master',
+      guides: agentGuides(),
+      holdings: {
+        ...NO_HOLDINGS,
+        accounts: [account, account, account],
+        environments: [environment, environment, environment],
+        secrets: [long, long, long],
+        strayTestSecrets: [long, long, long],
+        boxes: (['browser', 'android', 'desktop'] as const).map((mode) => ({
+          mode,
+          devices: 2,
+          online: 1,
+        })),
+        storeTracks: ORVIO_TRACKS,
+        source,
+      },
+      read: (slug) => `\`forge-runner api guides/${slug}.md\``,
+      depth: 2,
+    });
+    expect(text).toContain(
+      `- Source: no binding for ${source.repository}; connection ${ORVIO} covers it`,
+    );
+    expect(text).toContain('ask project.admin in order: roto (agent), chuongld.');
+  });
+});

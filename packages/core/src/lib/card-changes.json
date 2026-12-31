@@ -975,9 +975,9 @@
     "by": "ISS-1575"
   },
   "POST /api/projects/:projectId/integrations/source/change-requests": {
-    "hash": "be35c545f438f2d9",
-    "on": "2026-12-17",
-    "by": "ISS-1869"
+    "hash": "a39bbbe09f23024b",
+    "on": "2026-12-31",
+    "by": "ISS-2394"
   },
   "POST /api/projects/:projectId/release-batches": {
     "hash": "8c9d617db7f2cbf6",
@@ -2130,9 +2130,9 @@
     "by": "ISS-1251"
   },
   "support.project": {
-    "hash": "6a09238d90bc9633",
-    "on": "2026-12-20",
-    "by": "ISS-1981"
+    "hash": "f6d9c56cb9789b33",
+    "on": "2026-12-31",
+    "by": "ISS-2394"
   },
   "support.projects": {
     "hash": "0c0eede3c4fcd4e7",

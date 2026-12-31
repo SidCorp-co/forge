@@ -264,6 +264,13 @@ export const gitlabSourceHost: SourceHostFactory = {
   label: 'GitLab',
   sigil: MR_SIGIL,
   hostOf: gitlabHostOf,
+  reach: async ({ namespace, bound }) => {
+    const group = `${namespace.toLowerCase()}/`;
+    const used = bound.some(
+      (c) => typeof c.projectPath === 'string' && c.projectPath.toLowerCase().startsWith(group),
+    );
+    return used ? `another binding of it already reaches ${namespace}` : null;
+  },
   build: ({ bindingId, config, secrets, background }) =>
     gitlabSourceHostOf(
       buildGitLabClient({

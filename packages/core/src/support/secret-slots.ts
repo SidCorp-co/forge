@@ -8,6 +8,7 @@ import type { SupportSecretLinkRequest } from '@forge/contracts/support';
 import {
   connectionSlotKey,
   credentialFieldOf,
+  holdersToAsk,
   listBindingsForProject,
 } from '../integrations/index.js';
 import {
@@ -180,7 +181,7 @@ async function integrationSlot(
     return no(
       'SUPPORT_SECRET_INTEGRATION_UNKNOWN',
       '/provider',
-      `${project.slug} binds no ${provider} connection; it binds ${providers.join(', ') || 'none'}. A connection is added by a project admin; hand it on with support.case_say. No link was made.`,
+      `${project.slug} binds no ${provider} connection; it binds ${providers.join(', ') || 'none'}. A connection is added with project.admin: ${await holdersToAsk(project.id)} Hand it on with support.case_say. No link was made.`,
     );
   }
   if (connections.length > 1) {

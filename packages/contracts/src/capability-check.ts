@@ -13,6 +13,7 @@ export const CAPABILITY_KINDS = [
 	"browser",
 	"key",
 	"environment",
+	"repository",
 	"other",
 ] as const;
 export type CapabilityKind = (typeof CAPABILITY_KINDS)[number];
@@ -31,16 +32,18 @@ export const capabilityCheckRequestSchema = z.strictObject({
 		.min(1)
 		.max(CAPABILITY_WANT_MAX)
 		.describe(
-			"the resource you are about to say is missing or ask a person for, in your own words: a browser, a login to test with, a key, an environment",
+			"the resource you are about to say is missing or ask a person for, in your own words: a browser, a login to test with, a key, an environment, a repository binding",
 		),
 	kind: z
 		.enum(CAPABILITY_KINDS)
 		.optional()
 		.describe(
-			"account, browser, key or environment where you know which; omitted, Forge reads it from the words and says what it read",
+			"account, browser, key, environment or repository (a source binding) where you know which; omitted, Forge reads it from the words and says what it read",
 		),
 });
-export type CapabilityCheckRequest = z.infer<typeof capabilityCheckRequestSchema>;
+export type CapabilityCheckRequest = z.infer<
+	typeof capabilityCheckRequestSchema
+>;
 
 export const CAPABILITY_CHECK_SHAPE = "{ want, kind? }";
 

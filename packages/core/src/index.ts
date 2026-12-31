@@ -118,7 +118,7 @@ import {
 } from './outbox/index.js';
 import { registerOutboxConsumers } from './outbox-consumers.js';
 import { providePermissionPorts } from './permission-ports.js';
-import { callerSeatOf, readsTechnical } from './permissions/index.js';
+import { adminsToAsk, callerSeatOf, readsTechnical } from './permissions/index.js';
 import { pipelineRunProjectId } from './pipeline/index.js';
 import { providePreferencesPorts } from './preferences/index.js';
 import {
@@ -332,6 +332,7 @@ provideMessageReads({
 });
 provideForgeReads({
   declaredRepository: async (projectId) => (await readDeclaredSource(projectId)).repository,
+  adminHolders: adminsToAsk,
   issuesForChangeRequest: (args) => resolveIssuesForChangeRequest(args),
   noIssueForChangeRequest: (args) => explainNoIssue(args),
   changeRequestLinkReadings: (args) => changeRequestLinkReadings(args),

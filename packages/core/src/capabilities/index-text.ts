@@ -9,15 +9,16 @@
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
+import type { SourceAccess } from '../integrations/source-host/index.js';
 import type { Holdings } from './holdings.js';
 
 /**
  * Most characters the index takes in any prompt (ISS-1693 c1): whole guide lines take about 3.8k, the
  * head, tail and bounded holdings the rest. Priced: 4800 not 4500 for the room-reply and channel-tree
  * guides (ISS-2032, ~75 tokens a prompt, ends when two guides fold); 5100 for the store tracks line
- * (ISS-2341, at most ~65 tokens; ISS-2092 c17 adds ~30 where none is recorded; ends with a section of its own).
+ * (ISS-2341, ~65 tokens; ISS-2092 c17 ~30 where none is recorded); 5450 for a master's source line (ISS-2394, ~80). Ends with a section of its own.
  */
-export const CAPABILITY_INDEX_MAX_CHARS = 5100;
+export const CAPABILITY_INDEX_MAX_CHARS = 5450;
 
 /** How many of one kind of holding a line names before it counts the rest and points at the check door. */
 const NAMED_MAX = 2;
@@ -107,7 +108,22 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
       : '- Forge Box: no bound device reports a mode it serves.',
   );
   lines.push(storeTracksLine(holdings.storeTracks ?? [], audience));
+  if (audience === 'master' && holdings.source) lines.push(sourceLine(holdings.source));
   return lines;
+}
+
+export function sourceLine(source: SourceAccess): string {
+  const bound = source.bound.filter((b) => b.active);
+  const free = source.covering.filter((c) => !bound.some((b) => b.connectionId === c.connectionId));
+  const has =
+    bound.length > 0
+      ? `bound (${counted(bound.map((b) => `${b.provider}, agentAccess ${b.agentAccess}`))})`
+      : `no binding for ${source.repository ?? 'an undeclared repository'}`;
+  const covers = free[0]
+    ? `; connection ${free[0].connectionId} covers it${free.length > 1 ? ` (+${free.length - 1})` : ''}${bound.length > 0 ? '' : ' → integration-connections/:id/bindings'}`
+    : '';
+  const admins = source.admins.map((a) => (a.kind === 'agent' ? `${a.name} (agent)` : a.name));
+  return `- Source: ${has}${covers}; ask project.admin in order: ${admins.length > 0 ? counted(admins) : 'nobody'}.`;
 }
 
 export const STORE_TRACKS_DOOR = {

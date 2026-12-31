@@ -424,3 +424,9 @@ export function declareIntegration<
     },
   };
 }
+
+export interface AdminHolder {
+  name: string;
+  kind: 'human' | 'agent';
+  owner: boolean;
+}

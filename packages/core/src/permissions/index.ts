@@ -1,5 +1,6 @@
 export type { ProjectPermission } from '@forge/contracts/permissions';
 export { actorFor } from './actor.js';
+export { adminsToAsk } from './admins-to-ask.js';
 export {
   type AgentCredentialFence,
   agentCredentialFence,

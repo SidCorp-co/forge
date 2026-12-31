@@ -8,6 +8,7 @@ import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
 import { parseSecretRef, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
+import { readSourceAccess, type SourceAccess } from '../integrations/source-host/index.js';
 import {
   actingDeclarations,
   environmentsOf,
@@ -75,6 +76,8 @@ export interface Holdings {
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];
   storeTracks: StoreTrackState[];
+  /** The source binding, the connections that cover the repository, and whom to ask (ISS-2394). */
+  source?: SourceAccess | null;
 }
 
 export const NO_HOLDINGS: Holdings = {
@@ -99,7 +102,7 @@ function wantsOrigin(
 }
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks, acting] =
+  const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks, acting, source] =
     await Promise.all([
       readProjectDocument(projectId),
       listTestingProfiles(projectId),
@@ -109,6 +112,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
       listVariables(projectId),
       capabilityPorts().storeTracksOf(projectId),
       actingDeclarations(projectId),
+      readSourceAccess(projectId),
     ]);
   const environments = document ? environmentsOf(document.document) : [];
   const standings = await signInStandings(projectId, profiles);
@@ -184,6 +188,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
       return { mode, devices: serving.length, online: serving.filter((d) => d.online).length };
     }).filter((b) => b.devices > 0),
     storeTracks,
+    source,
   };
 }
 

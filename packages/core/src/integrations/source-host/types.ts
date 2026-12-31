@@ -227,6 +227,13 @@ export interface SourceHostFactory {
   label: string;
   sigil: string;
   hostOf(config: Record<string, unknown>): string;
+  reach(args: {
+    connectionId: string;
+    orgId: string;
+    namespace: string;
+    repository: string;
+    bound: readonly Record<string, unknown>[];
+  }): Promise<string | null>;
   build(args: {
     bindingId: string;
     config: Record<string, unknown>;

@@ -2,11 +2,24 @@
 // talked through; the project document was the retired channel agent's (ISS-2027), and a customer
 // support group's session is never given it: environments and bindings are the team's facts.
 
+import { readSourceAccess, sourceDoorSaid } from '../integrations/source-host/index.js';
 import { namedProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 import type { RoomRow } from './store.js';
 import { projectThreadOfRoom } from './thread.js';
+
+/** The source binding, the covering connections and the project.admin holders, agents first (ISS-2394). */
+async function sourceFacts(projectId: string) {
+  const access = await readSourceAccess(projectId);
+  return {
+    repository: access.repository,
+    binding: access.bound,
+    connectionsCovering: access.covering,
+    projectAdmins: access.admins,
+    ...(access.bound.some((b) => b.active) ? {} : { toBind: sourceDoorSaid(access) }),
+  };
+}
 
 /** The project document of the home project, or of a project the agent follows that `project` names (ISS-874). */
 export async function readProjectFacts(
@@ -24,6 +37,7 @@ export async function readProjectFacts(
       value: {
         project: own.value.slug,
         thread: await projectThreadOfRoom(room, own.value.id),
+        source: await sourceFacts(own.value.id),
       },
     };
   }

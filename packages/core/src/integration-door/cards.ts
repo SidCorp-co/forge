@@ -22,9 +22,13 @@ export const INTEGRATION_DOOR_REST_CARDS = {
       },
       {
         when: 'the refusal says not_granted: the binding’s `agentAccess` is `none`',
-        do: 'ask a project admin or owner to set `agentAccess` to `all` on that binding (PUT /api/projects/:id/bindings/:bindingId); put it to them with POST /api/questions, then park the issue on the answer',
+        do: 'ask the holder the refusal names, the admin-holding agent first and the owner last, to set `agentAccess` to `all` (PUT /api/projects/:id/bindings/:bindingId), then park the issue on the answer',
         watch:
-          'the grant is a project admin’s or owner’s to give: do not write it yourself, and do not open the request with a host token of your own',
+          'the grant takes project.admin: holding it, set it; holding it not, never open the request with a host token of your own',
+      },
+      {
+        when: 'the refusal says no_binding: the project has no source binding',
+        do: 'bind the connection the refusal names as covering the repository (POST /api/integration-connections/:id/bindings), or ask the holder it names to',
       },
     ],
     practice: [

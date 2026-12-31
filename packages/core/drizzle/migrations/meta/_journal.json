@@ -5902,6 +5902,13 @@
       "when": 1866758400000,
       "tag": "0966_the_guides_name_the_fields_read_judge_exec_series_below_and_the_accepted_missed_close",
       "breakpoints": true
+    },
+    {
+      "idx": 954,
+      "version": "7",
+      "when": 1866844800000,
+      "tag": "0967_the_master_guides_read_what_is_held_and_ask_the_admin_agent_first",
+      "breakpoints": true
     }
   ]
 }

@@ -126,7 +126,10 @@ async function resolveGrantedSentryBinding(projectId: string): Promise<BindingWi
     );
   }
   if (!grantHolds(getIntegration('sentry'), usable.binding)) {
-    throw refuseSentry('SENTRY_NOT_GRANTED', notGrantedMessage('sentry', usable.binding.id));
+    throw refuseSentry(
+      'SENTRY_NOT_GRANTED',
+      await notGrantedMessage(projectId, 'sentry', usable.binding.id),
+    );
   }
   return usable;
 }

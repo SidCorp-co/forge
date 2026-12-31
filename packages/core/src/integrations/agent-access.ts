@@ -1,3 +1,4 @@
+import { holdersToAsk } from './admin-holders.js';
 import type { AgentPathKind, IntegrationDeclaration } from './types.js';
 
 export const AGENT_ACCESS_VALUES = ['none', 'all'] as const;
@@ -36,9 +37,13 @@ export function agentAccessRefusedMessage(
 }
 
 /**
- * The sentence an agent-facing tool gives for a binding nobody has granted: the setting, who may
- * change it and the door that asks them. The why lives in the integration-door card and the master guide.
+ * The sentence an agent-facing tool gives for a binding nobody has granted: the setting, its door
+ * and whom to ask. The why lives in the integration-door card and the master guide.
  */
-export function notGrantedMessage(provider: string, bindingId: string): string {
-  return `binding ${bindingId} (${provider}) has agentAccess none. A project admin or owner sets it, PUT /api/projects/:id/bindings/${bindingId}; ask them with POST /api/questions.`;
+export async function notGrantedMessage(
+  projectId: string,
+  provider: string,
+  bindingId: string,
+): Promise<string> {
+  return `binding ${bindingId} (${provider}) has agentAccess none. It is set to \`all\` with PUT /api/projects/${projectId}/bindings/${bindingId} (project.admin). ${await holdersToAsk(projectId)}`;
 }
