@@ -1,10 +1,5 @@
-/**
- * One shape per details key (ISS-2389): `details.unmet` is the `{criterion, why}[]` list wherever it
- * is set, so the reopen refusal can name each criterion; the count of `unmet` sent rides `unmetSent`.
- *
- * @direct-test-of packages/core/src/issues/reopen-close.ts
- * @direct-test-of packages/core/src/issues/close-in-scope.ts
- */
+// @direct-test-of packages/core/src/issues/reopen-close.ts
+// @direct-test-of packages/core/src/issues/close-in-scope.ts
 
 import { describe, expect, it } from 'vitest';
 import { unmetUnread } from './close-in-scope.js';
@@ -28,7 +23,7 @@ const ctxSending = (n: number) =>
     },
   }) as never;
 
-describe('UNMET_NOT_APPLICABLE inside the reopen refusal', () => {
+describe('UNMET_NOT_APPLICABLE inside the reopen refusal: `details.unmet` is only ever the `{criterion, why}[]` list (ISS-2389)', () => {
   it('carries the count sent as unmetSent, never under unmet', () => {
     const fault = unmetUnread(ctxSending(2), 'it closes on its verdicts');
     expect(fault?.code).toBe('UNMET_NOT_APPLICABLE');

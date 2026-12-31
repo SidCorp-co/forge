@@ -69,8 +69,6 @@ describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its 
     }
   });
 
-  // ISS-2389 (Sentry FORGE-DEV-CORE-4P): the count of `unmet` sent rode `details.unmet`, which this
-  // refusal maps as `{criterion, why}[]`, so the close answered 500 `unmet.map is not a function`
   it('refuses `unmet` on the close of a reopen with nothing landed since, by name, never a 500', async () => {
     const id = await reopened();
     await verdict(id, 1);

@@ -508,8 +508,6 @@ export async function criteriaTextUnread(ctx: GuardContext): Promise<GuardFault 
 /**
  * A close that needs no scope read moves no criterion out, so an `unmet` sent with it would leave
  * every criterion live behind a 200; it is refused by name instead, and the close goes on without it.
- * The count sent rides `unmetSent`: `details.unmet` is the `{criterion, why}[]` list wherever it is
- * set, and reopen-close.ts:withPassRoute maps it as one (ISS-2389).
  */
 export function unmetUnread(ctx: GuardContext, because: string): GuardFault | null {
   const sent = ctx.facts.closeScope?.unmet.length ?? 0;
