@@ -11,6 +11,9 @@ export const quote = (s: string) => `\`${s}\``;
 export const claimDoor = (issueId: string, then = 'make the move') =>
   `claim it first: write its lease (PATCH /api/issues/${issueId} with the \`sessionContext\` you read, its \`lease\` set to { holder, renewedAt, minutes }), ${then}, then hand it back by writing that lease again with minutes 1`;
 
+export const handBackRoute = (issueId: string) =>
+  `its holder hands the lease back by writing it again with minutes 1 (PATCH /api/issues/${issueId} with the \`sessionContext\` you read), and once nothing holds it the move is sent again with \`recovery: true\` and the reason`;
+
 const list = (statuses: readonly string[]) => statuses.map(quote).join(', ');
 
 /** The moves out of `from` a person may name: a park's return (to the status it left, or any

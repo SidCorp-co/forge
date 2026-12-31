@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { db } from '../../src/db/client.js';
 import { api } from '../helpers/api.js';
-import { addProjectMember, createTestUser } from '../helpers/factories.js';
+import { addProjectMember, createTestDevice, createTestUser } from '../helpers/factories.js';
 import {
   F4,
   judgedAll,
@@ -27,7 +27,7 @@ import {
   world,
 } from '../helpers/landed-world.js';
 import { declareControls } from '../helpers/project-controls.js';
-import { placedMasterToken } from '../helpers/support-master.js';
+import { openRunUnderMaster, placedMasterToken } from '../helpers/support-master.js';
 
 vi.mock('../../src/release-batch/ancestry-source.js', async (importOriginal) => {
   const { reader } = await import('../helpers/landed-history.js');
@@ -42,13 +42,15 @@ const ACCOUNT = 'Landed on release/stg by the master; nothing deploys from there
 let agentToken = '';
 let memberToken = '';
 let agentId = '';
+let masterBox = '';
 
 beforeEach(async () => {
   await seedLandedWorld();
   // the project's own agent: an agent account holding the member role, as a handle is minted
   agentId = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(world.projectId, agentId, 'member');
-  agentToken = await placedMasterToken(agentId, world.projectId);
+  masterBox = await createTestDevice(agentId);
+  agentToken = await placedMasterToken(agentId, world.projectId, masterBox);
   // a person holding the same role: no master, whatever the profile
   const memberId = (await createTestUser({ verified: true })).id;
   await addProjectMember(world.projectId, memberId, 'member');
@@ -106,7 +108,7 @@ describe('BC-17: outside strict the master records the release that closes a lan
       'POST',
       `/api/projects/${world.projectId}/release-records`,
       { issueIds: [issue], commit: F4, account: ACCOUNT },
-      { 'x-forge-run': '53077902-cb16-408f-904c-e0e4b762a1c9' },
+      { 'x-forge-run': await openRunUnderMaster(world.projectId, masterBox) },
     );
     const unplaced = await recordAs(
       (

@@ -253,7 +253,13 @@ transitionRoutes.post(
         },
       );
     } catch (err) {
-      if (isRefusal(err)) throw withRecoveryHint(err, fromStatus, toStatus, recovery);
+      if (isRefusal(err)) {
+        throw withRecoveryHint(
+          err,
+          { issueId: issue.id, from: fromStatus, to: toStatus },
+          recovery,
+        );
+      }
       throw err;
     }
 

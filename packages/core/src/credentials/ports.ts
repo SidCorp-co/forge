@@ -5,7 +5,7 @@
 
 import { portSlot } from '../lib/port-slot.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
-import type { CallerSeat } from './pat-scope.js';
+import type { CallerSeat, NamedRun } from './pat-scope.js';
 
 interface CredentialsPorts {
   /** Writes the `credential.tokenChanged` outbox event the WebSocket door pushes from. */
@@ -31,6 +31,11 @@ interface CredentialsPorts {
     caller: PatPrincipal,
     said: { job: string | undefined; run: string | undefined; seat?: string | undefined },
   ): Promise<CallerSeat | undefined>;
+  /** The open run a write's `x-forge-run` names, refused by name where none (`permissions/call-run.ts`). */
+  runNamedByCall(
+    caller: Pick<PatPrincipal, 'deviceId' | 'boundProjectId' | 'projectIds'>,
+    asked: string,
+  ): Promise<NamedRun>;
 }
 
 const slot = portSlot<CredentialsPorts>('credentials', 'provideCredentialsPorts');
@@ -38,3 +43,4 @@ export const provideCredentialsPorts = slot.provide;
 export const tokenChanged = slot.port('tokenChanged');
 export const actSessionOf = slot.port('actSessionOf');
 export const callerSeatOf = slot.port('callerSeatOf');
+export const runNamedByCall = slot.port('runNamedByCall');

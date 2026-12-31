@@ -4,6 +4,7 @@ import type { IssueStatus } from '../db/schema.js';
 import type { RefusalError } from '../lib/refusal.js';
 import { transitionRefused } from './apply-transition.js';
 import { guideRef } from './ports.js';
+import { handBackRoute } from './transition-faults.js';
 
 const RECOVERY_EXITS = exitsOf(ISSUE_MACHINE, 'in_progress', true);
 const RECOVERY_TARGETS = RECOVERY_EXITS.map((t) => `\`${t}\``).join(', ');
@@ -23,15 +24,15 @@ export function refuseOffRecoveryEdge(from: IssueStatus, to: IssueStatus): void 
 
 export function withRecoveryHint(
   err: RefusalError,
-  from: IssueStatus,
-  to: IssueStatus,
+  move: { issueId: string; from: IssueStatus; to: IssueStatus },
   recovery: boolean | undefined,
 ): RefusalError {
+  const { from, to } = move;
   const [refusal] = err.refusals;
   if (recovery || refusal?.code !== 'ILLEGAL_TRANSITION' || !isRecoveryEdge(from, to)) return err;
   return transitionRefused(
     refusal.code,
-    `${refusal.detail} An \`in_progress\` issue nothing holds any more is handed back to ${RECOVERY_TARGETS} by the recovery move: once its holder has let it go, send \`recovery: true\` with the reason (a judge's failed criteria go back to \`reopen\`).`,
+    `${refusal.detail} An \`in_progress\` issue nothing holds any more is handed back to ${RECOVERY_TARGETS} by the recovery move: ${handBackRoute(move.issueId)} (a judge's failed criteria go back to \`reopen\`).`,
     refusal,
   );
 }

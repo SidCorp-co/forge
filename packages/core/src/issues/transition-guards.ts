@@ -60,7 +60,7 @@ import { byReleaseFault, releaseNoteFault } from './release-move-guard.js';
 import { readClearedLanding, reopenPassFault, withPassRoute } from './reopen-close.js';
 import { runHoldersOf } from './run-holder.js';
 import { isBlankPlan } from './transition-evidence.js';
-import { edgeFault, quote } from './transition-faults.js';
+import { edgeFault, handBackRoute, quote } from './transition-faults.js';
 import { type UndoAct, undoFault, undoNote } from './undo-guard.js';
 import { issueHolder } from './work-state.js';
 
@@ -399,7 +399,7 @@ export function issueGuards(base: IssueGuardContext): Record<IssueGuard, Guard<'
       if (!holder) return null;
       return refusalOf({
         code: 'ILLEGAL_TRANSITION',
-        detail: `a recovery move hands back an \`in_progress\` issue nothing holds, and ${holder} holds this one — it stays with its holder`,
+        detail: `a recovery move hands back an \`in_progress\` issue nothing holds, and ${holder} holds this one — it stays with its holder. To take it back, ${handBackRoute(base.issue.id)}`,
         details: { from: input.row.status, to: input.to, holder },
       });
     },

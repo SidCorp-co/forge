@@ -10,7 +10,7 @@ import type { Context } from 'hono';
 import { logger } from '../lib/logger.js';
 import type { McpContext } from '../lib/tool.js';
 import type { PrincipalVars } from '../middleware/require-pat.js';
-import { callerSeatOf } from '../permissions/index.js';
+import { callerSeatOf, runNamedByCall } from '../permissions/index.js';
 import { createMcpServer } from './server.js';
 
 function mcpContextOf(c: Context<{ Variables: PrincipalVars }>): McpContext {
@@ -172,6 +172,8 @@ export async function mcpHandler(c: Context<{ Variables: PrincipalVars }>): Prom
   });
   if (seat) ctx.seat = seat;
   const asked = messagesIn(await c.req.raw.clone().text());
+  const run = c.req.header(RUN_CONTEXT_RUN_HEADER)?.trim();
+  if (run && asked.some((m) => m.method === 'tools/call')) await runNamedByCall(ctx.principal, run);
   const res = await serve(c, ctx);
   logExchange(c, ctx, asked, res);
   return res;

@@ -8,16 +8,17 @@ import { clearSessionCookies } from '../credentials/cookie.js';
 import { verifyDeviceCredential } from '../credentials/device-credential.js';
 import { verifyUserToken } from '../credentials/jwt.js';
 import { isPatLike } from '../credentials/pat-format.js';
-import { runWithPatScope } from '../credentials/pat-scope.js';
-import { callerSeatOf } from '../credentials/ports.js';
+import { type NamedRun, runWithPatScope } from '../credentials/pat-scope.js';
+import { callerSeatOf, runNamedByCall } from '../credentials/ports.js';
 import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { readPresentedCredential } from './bearer.js';
 import { admitChatWrite } from './chat-write-hold.js';
 import { declareGate } from './declared-gate.js';
 import { recordingPatAct } from './pat-act-record.js';
-import { beginPatRequest } from './pat-rest-surface.js';
+import { beginPatRequest, scopeForMethod } from './pat-rest-surface.js';
 import { admitPluginVersion } from './plugin-version.js';
+import type { PatPrincipal } from './require-pat.js';
 
 export type AuthVars = {
   userId: string;
@@ -117,16 +118,20 @@ async function admitPat(
       ? { kind: 'device', id: principal.deviceId }
       : { kind: 'token', id: principal.tokenId },
   );
+  const run = await runOfWrite(c, principal);
   const seat = await callerSeatOf(principal, {
     job: c.req.header(JOB_ACT_HEADER),
     run: c.req.header(RUN_CONTEXT_RUN_HEADER),
     seat: c.req.header(RUN_CONTEXT_SEAT_HEADER),
   });
-  return runWithPatScope(seat ? { ...scope, seat } : scope, async () => {
-    // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
-    await admitChatWrite(c);
-    await recordingPatAct(c, principal, next);
-  });
+  return runWithPatScope(
+    { ...scope, ...(seat ? { seat } : {}), ...(run ? { run } : {}) },
+    async () => {
+      // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
+      await admitChatWrite(c);
+      await recordingPatAct(c, principal, next);
+    },
+  );
 }
 
 const USER_TOKEN_VAR = 'userTokenResolution';
@@ -186,6 +191,17 @@ async function claimsOf(c: Context, token: string): Promise<UserClaims> {
   }
 }
 
+const NO_BOX = { deviceId: null, boundProjectId: null, projectIds: null };
+
+async function runOfWrite(
+  c: Context,
+  caller: Pick<PatPrincipal, 'deviceId' | 'boundProjectId' | 'projectIds'>,
+): Promise<NamedRun | undefined> {
+  const asked = c.req.header(RUN_CONTEXT_RUN_HEADER)?.trim();
+  if (!asked || scopeForMethod(c.req.method) === 'read') return undefined;
+  return runNamedByCall(caller, asked);
+}
+
 function admitUser(c: Context<{ Variables: AuthVars }>, claims: UserClaims): void {
   c.set('userId', claims.sub);
   c.set('principal', 'user');
@@ -207,6 +223,7 @@ export function requireAuth(): MiddlewareHandler<{ Variables: AuthVars }> {
       admitUser(c, await claimsOf(c, presented.token));
     }
 
+    await runOfWrite(c, NO_BOX);
     await next();
   });
 }
@@ -218,6 +235,7 @@ export function requireUserOrDevice(): MiddlewareHandler<{ Variables: AuthVars }
     if (presented.kind === 'cookie') {
       admitUser(c, await sessionClaimsOf(c, presented.sessions));
       c.set('sessionCookie', true);
+      await runOfWrite(c, NO_BOX);
       await next();
       return;
     }
@@ -225,6 +243,7 @@ export function requireUserOrDevice(): MiddlewareHandler<{ Variables: AuthVars }
     const { token } = presented;
     if (!isPatLike(token)) {
       admitUser(c, await claimsOf(c, token));
+      await runOfWrite(c, NO_BOX);
       await next();
       return;
     }
@@ -237,6 +256,7 @@ export function requireUserOrDevice(): MiddlewareHandler<{ Variables: AuthVars }
     c.set('principal', 'device');
     c.set('agency', 'agent');
     admitPluginVersion(c, { kind: 'device', id: device.id });
+    await runOfWrite(c, { ...NO_BOX, deviceId: device.id });
     await next();
   });
 }

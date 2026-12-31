@@ -155,7 +155,9 @@ describe('a master asks for a credential in a room it voices', () => {
         },
         headers,
       );
-    const run = { 'x-forge-run': '53077902-cb16-408f-904c-e0e4b762a1c9' };
+    // a run the box declared: one naming no run is refused before any door (ISS-2410)
+    const runId = await openRunUnderMaster(hubId, masterBox);
+    const run = { 'x-forge-run': runId };
     const job = { 'x-forge-job': '53077902-cb16-408f-904c-e0e4b762a1c9' };
     const { resolveProjectHandle } = await import('../../src/conversations/index.js');
     const { db } = await import('../../src/db/client.js');
@@ -175,6 +177,7 @@ describe('a master asks for a credential in a room it voices', () => {
       ]);
       expect(JSON.stringify(res.body)).toContain('Return the act to the master');
     }
+    await endRunUnderMaster(runId);
     expect(await asks()).toEqual([]);
   });
 

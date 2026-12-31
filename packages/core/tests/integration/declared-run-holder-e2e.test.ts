@@ -21,6 +21,7 @@ import {
   createTestDevice,
   createTestIssue,
   createTestProject,
+  createTestRunSession,
   createTestUser,
   seedIssueStatus,
   truncateAll,
@@ -252,5 +253,225 @@ describe('an issue nobody holds names the claim door on its refusal', () => {
     const said = detailOf(refused.body);
     expect(said).toContain('Make the move from the holding run');
     expect(said).not.toContain('Nobody holds it');
+  });
+});
+
+const GALEWSHOT = 'run declare refused: the builder limit is reached (3 of 3), nothing declared';
+const lease = (holder: string, minutes = 60) => ({
+  sessionContext: { lease: { holder, renewedAt: new Date().toISOString(), minutes } },
+});
+const textOf = (body: unknown) => JSON.stringify(body);
+
+async function openRun(device: string, keys: string[], boxRunId: string): Promise<string> {
+  const runId = await createTestRunSession(world.projectId, device, new Date(), null);
+  await db.execute(sql`
+    UPDATE pipeline_runs SET metadata = ${JSON.stringify({ boxRunId, runIssues: keys, runGroup: keys })}::jsonb
+     WHERE id = ${runId}`);
+  return runId;
+}
+
+async function endRun(runId: string): Promise<void> {
+  const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+  await withKernelMarker(db, (tx) =>
+    tx.execute(
+      sql`UPDATE agent_sessions SET status = 'completed' WHERE pipeline_run_id = ${runId}`,
+    ),
+  );
+}
+
+async function plantLease(issueId: string, holder: string): Promise<void> {
+  const planted = { holder, renewedAt: new Date().toISOString(), minutes: 600 };
+  await db.execute(sql`
+    INSERT INTO issue_work_state (issue_id, lease, lease_device_id)
+    VALUES (${issueId}, ${JSON.stringify(planted)}::jsonb, ${world.box})
+    ON CONFLICT (issue_id) DO UPDATE SET lease = EXCLUDED.lease, lease_device_id = EXCLUDED.lease_device_id`);
+}
+
+describe('a lease names a holder core knows, and a call names a run that is open', () => {
+  beforeEach(seedWorld);
+
+  it('c1: refuses a refusal message as holder by name, naming the holders that are valid', async () => {
+    const id = await iss8();
+    const res = await call(world.boxPat, 'PATCH', `/api/issues/${id}`, lease(GALEWSHOT));
+    expect([res.status, codeOf(res.body)], textOf(res.body)).toEqual([422, 'LEASE_HOLDER_UNKNOWN']);
+    const said = textOf(res.body);
+    expect(said).toContain('declared run');
+    expect(said).toContain('seat');
+    expect((await move(id, world.boxPat, 'in_progress')).status).toBe(409);
+    expect(await statusOf(id)).toBe('reopen');
+  });
+
+  it('c1: refuses a holder naming a run that has ended', async () => {
+    const id = await iss8();
+    const ended = await openRun(world.box, ['ISS-8'], 'ended-run-1');
+    await endRun(ended);
+    const res = await call(world.boxPat, 'PATCH', `/api/issues/${id}`, lease(ended));
+    expect([res.status, codeOf(res.body)], textOf(res.body)).toEqual([422, 'LEASE_HOLDER_UNKNOWN']);
+    expect(textOf(res.body)).toContain('ended');
+  });
+
+  it('c2: refuses a move into in_progress whose x-forge-run names no declared open run', async () => {
+    const id = await iss8();
+    await declare(id, world.boxPat);
+    const res = await api(
+      world.boxPat,
+      'POST',
+      `/api/issues/${id}/transition`,
+      { toStatus: 'in_progress', reason: 'take it' },
+      { ...LIFECYCLE, 'x-forge-run': GALEWSHOT },
+    );
+    expect([res.status, codeOf(res.body)], textOf(res.body)).toEqual([422, 'RUN_HEADER_UNKNOWN']);
+    expect(textOf(res.body)).toContain('builder limit');
+    expect(await statusOf(id)).toBe('reopen');
+    const ended = await openRun(world.box, ['ISS-8'], 'ended-run-2');
+    await endRun(ended);
+    const write = await api(world.boxPat, 'PATCH', `/api/issues/${id}`, lease(HOLDER), {
+      ...LIFECYCLE,
+      'x-forge-run': 'ended-run-2',
+    });
+    expect([write.status, codeOf(write.body)]).toEqual([422, 'RUN_HEADER_UNKNOWN']);
+    expect(textOf(write.body)).toContain('ended');
+    const person = await api(world.owner, 'PATCH', `/api/issues/${id}`, lease(HOLDER), {
+      ...LIFECYCLE,
+      'x-forge-run': GALEWSHOT,
+    });
+    expect([person.status, codeOf(person.body)]).toEqual([422, 'RUN_HEADER_UNKNOWN']);
+    expect(textOf(person.body)).toContain('bound to no box');
+    const tool = await api(
+      world.boxPat,
+      'POST',
+      '/mcp',
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'forge_find', arguments: {} },
+      },
+      { accept: 'application/json, text/event-stream', 'x-forge-run': GALEWSHOT },
+    );
+    expect([tool.status, codeOf(tool.body)], textOf(tool.body)).toEqual([
+      422,
+      'RUN_HEADER_UNKNOWN',
+    ]);
+  });
+});
+
+describe('a move into in_progress is the holding run, session or seat’s, and has a way back', () => {
+  beforeEach(seedWorld);
+
+  it('c3: a stored lease naming no holder holds nothing, so the move is refused NO_HOLDER', async () => {
+    const id = await iss8();
+    await plantLease(id, GALEWSHOT);
+    const res = await move(id, world.boxPat, 'in_progress');
+    expect([res.status, codeOf(res.body)], textOf(res.body)).toEqual([409, 'NO_HOLDER']);
+    expect(await statusOf(id)).toBe('reopen');
+  });
+
+  it('c3: a run naming itself holds no lease another run of its box holds', async () => {
+    const id = await iss8();
+    const holding = await openRun(world.box, ['ISS-9'], 'holding-run');
+    await openRun(world.box, ['ISS-10'], 'calling-run');
+    const took = await call(world.boxPat, 'PATCH', `/api/issues/${id}`, lease(holding));
+    expect(took.status, textOf(took.body)).toBe(200);
+    const res = await api(
+      world.boxPat,
+      'POST',
+      `/api/issues/${id}/transition`,
+      { toStatus: 'in_progress', reason: 'take it' },
+      { ...LIFECYCLE, 'x-forge-run': 'calling-run' },
+    );
+    expect([res.status, codeOf(res.body)], textOf(res.body)).toEqual([403, 'NOT_THE_HOLDER']);
+    const other = await move(id, world.otherPat, 'in_progress');
+    expect([other.status, codeOf(other.body)]).toEqual([403, 'NOT_THE_HOLDER']);
+    expect(await statusOf(id)).toBe('reopen');
+  });
+
+  it("c4: a declared run's lease is taken and moved by that run", async () => {
+    const id = await iss8();
+    await openRun(world.box, ['ISS-8'], 'declared-run-1');
+    const asRun = { ...LIFECYCLE, 'x-forge-run': 'declared-run-1' };
+    const took = await api(
+      world.boxPat,
+      'PATCH',
+      `/api/issues/${id}`,
+      lease('declared-run-1'),
+      asRun,
+    );
+    expect(took.status, textOf(took.body)).toBe(200);
+    const moved = await api(
+      world.boxPat,
+      'POST',
+      `/api/issues/${id}/transition`,
+      { toStatus: 'in_progress', reason: 'take it' },
+      asRun,
+    );
+    expect(moved.status, textOf(moved.body)).toBe(200);
+  });
+
+  it("c4: a master's own seat lease is taken and moved from its box", async () => {
+    const id = await iss8();
+    const took = await call(
+      world.boxPat,
+      'PATCH',
+      `/api/issues/${id}`,
+      lease('forge-master-sid-xeon-1'),
+    );
+    expect(took.status, textOf(took.body)).toBe(200);
+    const moved = await move(id, world.boxPat, 'in_progress');
+    expect(moved.status, textOf(moved.body)).toBe(200);
+  });
+
+  it("c4: a person's session lease is taken and moved with that person's token", async () => {
+    const { mintPat } = await import('../../src/credentials/pat.js');
+    const person = (await createTestUser({ verified: true })).id;
+    await addProjectMember(world.projectId, person, 'member');
+    const token = (
+      await mintPat({
+        userId: person,
+        name: 'cli',
+        projectIds: [world.projectId],
+        permissions: ['*'],
+      })
+    ).plaintext;
+    const id = await iss8();
+    const took = await call(token, 'PATCH', `/api/issues/${id}`, lease(randomUUID()));
+    expect(took.status, textOf(took.body)).toBe(200);
+    const moved = await move(id, token, 'in_progress');
+    expect(moved.status, textOf(moved.body)).toBe(200);
+  });
+
+  it('c5: in_progress → open names the hand-back, the hand-back is accepted and the recovery moves it', async () => {
+    const id = await iss8();
+    await seedIssueStatus(id, 'in_progress');
+    await plantLease(id, GALEWSHOT);
+    const back = (recovery?: boolean) =>
+      call(world.boxPat, 'POST', `/api/issues/${id}/transition`, {
+        toStatus: 'open',
+        reason: 'taken under a lease that named no run',
+        ...(recovery ? { recovery } : {}),
+      });
+    const refused = await back();
+    expect(codeOf(refused.body)).toBe('ILLEGAL_TRANSITION');
+    const said = textOf(refused.body);
+    expect(said).toContain('minutes 1');
+    expect(said).toContain('recovery: true');
+    const handed = await call(world.boxPat, 'PATCH', `/api/issues/${id}`, lease(GALEWSHOT, 1));
+    expect(handed.status, textOf(handed.body)).toBe(200);
+    const moved = await back(true);
+    expect(moved.status, textOf(moved.body)).toBe(200);
+    expect(await statusOf(id)).toBe('open');
+  });
+
+  it('c5: a recovery refused while a live lease holds names the hand-back', async () => {
+    const id = await iss8();
+    await declare(id, world.boxPat);
+    expect((await move(id, world.boxPat, 'in_progress')).status).toBe(200);
+    const refused = await call(world.boxPat, 'POST', `/api/issues/${id}/transition`, {
+      toStatus: 'open',
+      reason: 'wrongly taken',
+      recovery: true,
+    });
+    expect(codeOf(refused.body)).toBe('ILLEGAL_TRANSITION');
+    expect(textOf(refused.body)).toContain('minutes 1');
   });
 });

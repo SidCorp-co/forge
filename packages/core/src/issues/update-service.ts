@@ -16,6 +16,7 @@ import { assertDesignPasses } from './design-record.js';
 import { issueGateOf } from './gates.js';
 import { refuseScopeHeldForBuild } from './issue-scope.js';
 import type { ResolvedLabelAttach } from './label-service.js';
+import { refuseNewLeaseHolder } from './lease-holder.js';
 import { scrubIssueText } from './patch-fields.js';
 import {
   assertNoUnansweredReturn,
@@ -142,6 +143,7 @@ async function writeIssueFields(input: IssueUpdateInput): Promise<IssueFieldsWri
       if (!expect) refuseUnreadSessionContextDrop(current.sessionContext, updates.sessionContext);
       const read = splitSessionContext(updates.sessionContext);
       const prior = leaseIn(current.sessionContext);
+      if (scope) await refuseNewLeaseHolder(tx, scope, read.lease, prior);
       tookLease = read.lease.present && leaseWriteTakes(prior, read.lease.value, new Date());
       if (tookLease) await refuseHeldTake(tx, issueId, 'a write that takes the lease');
       const held = await readWorkState(tx, issueId);

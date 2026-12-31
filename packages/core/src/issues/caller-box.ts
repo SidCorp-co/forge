@@ -3,6 +3,7 @@
 // the same box.
 
 import { sql } from 'drizzle-orm';
+import { currentPatScope, type NamedRun } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { actorFor } from '../permissions/index.js';
 
@@ -11,6 +12,8 @@ export interface CallerBox {
   deviceId: string | null;
   /** The token the call came with, or null for a session or a device credential. */
   tokenId: string | null;
+  /** The open run the call names by `x-forge-run`, which then holds only its own (ISS-2410). */
+  run?: NamedRun | null;
 }
 
 export async function callerBoxOf(
@@ -18,10 +21,11 @@ export async function callerBoxOf(
   deviceId: string | null,
 ): Promise<CallerBox> {
   const tokenId = actorUserId ? actorFor(actorUserId).tokenId : null;
-  if (deviceId) return { deviceId, tokenId };
+  const run = tokenId ? (currentPatScope()?.run ?? null) : null;
+  if (deviceId) return { deviceId, tokenId, run };
   if (!tokenId) return { deviceId: null, tokenId: null };
   const rows = (await db.execute(
     sql`SELECT device_id FROM personal_access_tokens WHERE id = ${tokenId}`,
   )) as unknown as Array<{ device_id: string | null }>;
-  return { deviceId: rows[0]?.device_id ?? null, tokenId };
+  return { deviceId: rows[0]?.device_id ?? null, tokenId, run };
 }

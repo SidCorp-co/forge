@@ -5,7 +5,7 @@
 // projects a box is bound to (runners), which its credential's fence reaches (`permissions/agent-fence.ts`).
 
 import { agentAccountsAmong } from './auth/index.js';
-import { masterPaneOf } from './devices/index.js';
+import { masterPaneOf, runNamedByCall } from './devices/index.js';
 import { readJob } from './jobs/index.js';
 import { providePermissionsPorts } from './permissions/index.js';
 import { readGateProfile } from './project-config/index.js';
@@ -18,6 +18,7 @@ export function providePermissionPorts(): void {
     agentAccountsAmong,
     gateProfileOf: readGateProfile,
     masterPaneOf,
+    runNamedByCall,
     jobOf: readJob,
     deviceProjectIds,
   });

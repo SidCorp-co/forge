@@ -6,6 +6,13 @@ export interface CallerSeat {
   readonly what: string;
 }
 
+export interface NamedRun {
+  readonly asked: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly boxRunId: string | null;
+}
+
 export type PatScope = {
   readonly projectIds: readonly string[] | null;
   readonly tokenId: string;
@@ -18,6 +25,7 @@ export type PatScope = {
   readonly grant?: readonly string[] | null;
   readonly scopes?: readonly string[];
   readonly seat?: CallerSeat;
+  readonly run?: NamedRun;
 };
 
 const storage = new AsyncLocalStorage<PatScope>();

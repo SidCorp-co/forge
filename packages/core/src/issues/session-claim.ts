@@ -44,6 +44,12 @@ export function leaseHolderOf(lease: unknown): string | null {
   return typeof holder === 'string' && holder.length > 0 ? holder : null;
 }
 
+const SEAT_NAME = /^[\w.:@+-]{1,100}$/u;
+
+export function holderIsSeatName(holder: string): boolean {
+  return SEAT_NAME.test(holder);
+}
+
 /** The session a lease names beside its holder, where it names a readable one. */
 export function leaseSessionOf(lease: unknown): string | null {
   if (typeof lease !== 'object' || lease === null || Array.isArray(lease)) return null;

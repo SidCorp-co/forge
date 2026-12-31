@@ -12,7 +12,7 @@ import { liveIssueLeasesSql } from '../db/schema-issue-leases.js';
 import { issueWorkState } from '../db/schema-issue-work-state.js';
 import type { CallerBox } from './caller-box.js';
 import { runSessionsDeclaredOverSql } from './issue-lease.js';
-import { classifyLease, leaseHolderOf } from './session-claim.js';
+import { classifyLease, holderIsSeatName, leaseHolderOf } from './session-claim.js';
 
 export type RunHolder =
   | { kind: 'run-session'; deviceId: string; sessionId: string; runId: string }
@@ -106,6 +106,7 @@ export async function declaredRunOf(
   const lease = row?.lease ?? null;
   const reading = classifyLease({ lease, now, fanout: 1 });
   if ((reading.verdict !== 'live' && reading.verdict !== 'shared') || !reading.holder) return null;
+  if (!holderIsSeatName(reading.holder)) return null;
   return {
     kind: 'declared-run',
     holder: reading.holder,
@@ -130,17 +131,21 @@ export function holderShown(h: RunHolder): Record<string, unknown> {
 }
 
 /**
- * Whether `caller` holds the issue among `holders`: it is the box of one, or, for a lease written
- * from no box, the very token that wrote it.
+ * Whether `caller` holds the issue among `holders`: its box or token wrote one, and where the call
+ * names its run, that run's own session or a lease under its id, never its box's other runs' (ISS-2410).
  */
 export function callerHolds(holders: readonly RunHolder[], caller: CallerBox | null): boolean {
   if (!caller) return false;
-  return holders.some(
-    (h) =>
+  const run = caller.run ?? null;
+  return holders.some((h) => {
+    const wrote =
       (caller.deviceId !== null && h.deviceId === caller.deviceId) ||
       (h.kind === 'declared-run' &&
         h.deviceId === null &&
         h.tokenId !== null &&
-        h.tokenId === caller.tokenId),
-  );
+        h.tokenId === caller.tokenId);
+    if (!run) return wrote;
+    if (h.kind === 'run-session') return h.sessionId === run.sessionId;
+    return wrote && [run.asked, run.sessionId, run.runId, run.boxRunId].includes(h.holder);
+  });
 }

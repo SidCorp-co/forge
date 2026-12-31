@@ -50,6 +50,9 @@ export interface RunContextSource {
  */
 export const RUN_CONTEXT_RUN_HEADER = "x-forge-run";
 
+export const RUN_HEADER_REFUSAL_CODES = ["RUN_HEADER_UNKNOWN"] as const;
+export type RunHeaderRefusalCode = (typeof RUN_HEADER_REFUSAL_CODES)[number];
+
 export const RUN_CONTEXT_SEAT_HEADER = "x-forge-seat";
 export const PANE_SEATS = ["lead", "subagent"] as const;
 export type PaneSeat = (typeof PANE_SEATS)[number];

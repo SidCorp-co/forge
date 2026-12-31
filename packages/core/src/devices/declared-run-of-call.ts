@@ -245,3 +245,36 @@ export async function declaredRunElsewhere(
     : [];
   return { box: row.box, keys };
 }
+
+export type CallRunRead =
+  | { ok: true; run: { sessionId: string; runId: string; boxRunId: string | null } }
+  | { ok: false; why: string };
+
+const NOT_OPEN: Readonly<Record<'ended' | 'queued' | 'foreign', string>> = {
+  ended: 'that run has ended',
+  queued: 'that run is declared and queued, so core has not admitted it',
+  foreign: 'that run works a project this credential does not reach',
+};
+
+export async function runNamedByCall(
+  caller: {
+    deviceId: string | null;
+    boundProjectId: string | null;
+    projectIds: readonly string[] | null;
+  },
+  asked: string,
+): Promise<CallRunRead> {
+  if (!caller.deviceId) {
+    return {
+      ok: false,
+      why: 'this credential is bound to no box, so it names no run declared on one',
+    };
+  }
+  const read = await declaredRunOfCall(caller, asked);
+  if (read.kind === 'none') return { ok: false, why: 'no run declared on this box answers to it' };
+  if (read.kind === 'refused') return { ok: false, why: NOT_OPEN[read.reason] };
+  return {
+    ok: true,
+    run: { sessionId: read.sessionId, runId: read.runId, boxRunId: read.boxRunId },
+  };
+}

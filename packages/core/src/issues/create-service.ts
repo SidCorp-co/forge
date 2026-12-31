@@ -42,6 +42,7 @@ import {
   type ResolvedLabelAttach,
   resolveLabelIdsForWrite,
 } from './label-service.js';
+import { refuseNewLeaseHolder } from './lease-holder.js';
 import { scrubIssueText } from './patch-fields.js';
 import { chatDoorOfToken, readProjectDocument } from './ports.js';
 import {
@@ -351,6 +352,7 @@ async function writeBirth(tx: Tx, birth: Birth) {
   // (`work-state.ts:splitSessionContext`), until forge-plugin moves to the 10-status model.
   if (split && (split.lease.present || split.branch !== null || split.headSha !== null)) {
     // the box a lease write comes from is stored beside the lease it takes (`run-holder.ts`)
+    await refuseNewLeaseHolder(tx, { id: inserted.id, projectId: input.projectId }, split.lease);
     const origin = split.lease.present
       ? await callerBoxOf(writer.createdById, writer.createdByDeviceId)
       : null;

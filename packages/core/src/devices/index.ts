@@ -9,6 +9,7 @@ export {
   type DeclaredRunRead,
   declaredRunElsewhere,
   declaredRunOfCall,
+  runNamedByCall,
   runWorkInProject,
 } from './declared-run-of-call.js';
 export { assertDeviceBoundToProject } from './device-project.js';

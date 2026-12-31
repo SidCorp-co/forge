@@ -27,9 +27,9 @@ import { askingCaseOf } from './cases/index.js';
 import { CHAT_PROVIDED_TOOLS } from './chat-tools.js';
 import { insertComment } from './comments/index.js';
 import { askingMessageOf } from './conversations/index.js';
+import { provideCredentialPorts } from './credential-ports.js';
 import { logUnprovenPatPeppers } from './credentials/pat.js';
 import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
-import { provideCredentialsPorts } from './credentials/ports.js';
 import { closeDb, db } from './db/client.js';
 import { openReembedWindowAtBoot } from './db/reembed-job.js';
 import { needsYouViewerOf, readNeedsYouDecisions } from './development/index.js';
@@ -110,15 +110,10 @@ import {
 import { serverTiming } from './middleware/server-timing.js';
 import { mockupsForFeedback } from './mockups/index.js';
 import { emitNotification, invitationNoticeKey } from './notifications/index.js';
-import {
-  declareOutboxQueues,
-  emitEvent,
-  startOutboxWorker,
-  stopOutboxWorker,
-} from './outbox/index.js';
+import { declareOutboxQueues, startOutboxWorker, stopOutboxWorker } from './outbox/index.js';
 import { registerOutboxConsumers } from './outbox-consumers.js';
 import { providePermissionPorts } from './permission-ports.js';
-import { adminsToAsk, callerSeatOf, readsTechnical } from './permissions/index.js';
+import { adminsToAsk, readsTechnical } from './permissions/index.js';
 import { pipelineRunProjectId } from './pipeline/index.js';
 import { providePreferencesPorts } from './preferences/index.js';
 import {
@@ -171,7 +166,7 @@ import {
   roomSettleWriter,
 } from './requirements/index.js';
 import { mountRoutes } from './route-registry.js';
-import { provideRunContextDomainPorts, sessionOfAct } from './run-context-ports.js';
+import { provideRunContextDomainPorts } from './run-context-ports.js';
 import { bootstrapRunnerAdapters, deviceProjectIds } from './runners/index.js';
 import { provideSandboxPorts } from './sandbox/index.js';
 import { startTimers, stopTimers } from './schedules/index.js';
@@ -214,11 +209,7 @@ provideRouteRefSources({
 provideFenceWay(fenceChannelWay);
 provideVisibleProjects(findVisibleProjectIds);
 provideEphemeralPublisher(publishEphemeralFrame);
-provideCredentialsPorts({
-  tokenChanged: (change) => emitEvent(db, 'credential.tokenChanged', change),
-  actSessionOf: sessionOfAct,
-  callerSeatOf,
-});
+provideCredentialPorts();
 providePermissionPorts();
 provideWorkPorts();
 provideExecutionPorts();

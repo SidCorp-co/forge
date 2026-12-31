@@ -26,6 +26,18 @@ interface PermissionsPorts {
   } | null>;
   /** Every project a box is bound to as a runner, read on the executor given (`runners`). */
   deviceProjectIds(deviceId: string, executor?: Tx): Promise<string[]>;
+  /** The open run a call's `x-forge-run` names on its box, or why none (`devices`, ISS-2410). */
+  runNamedByCall(
+    caller: {
+      deviceId: string | null;
+      boundProjectId: string | null;
+      projectIds: readonly string[] | null;
+    },
+    asked: string,
+  ): Promise<
+    | { ok: true; run: { sessionId: string; runId: string; boxRunId: string | null } }
+    | { ok: false; why: string }
+  >;
   /** The job a call names, or null where none has that id (`jobs`). */
   jobOf(jobId: string): Promise<{ type: string; projectId: string; status: string } | null>;
 }

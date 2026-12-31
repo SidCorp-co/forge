@@ -56,11 +56,13 @@ export function notTheHolder(ctx: GuardContext, holders: readonly RunHolder[]): 
     holders.length > 0
       ? `${holders.map(holderSentence).join(' and ')} holds it`
       : 'no run holds it';
-  const asking = caller?.deviceId
-    ? `the caller is device ${caller.deviceId}`
-    : caller?.tokenId
-      ? 'the caller is a token bound to no box that wrote no lease held here'
-      : 'the caller is not a paired box or its token';
+  const asking = caller?.run
+    ? `the caller is run ${caller.run.asked} on device ${caller.deviceId}`
+    : caller?.deviceId
+      ? `the caller is device ${caller.deviceId}`
+      : caller?.tokenId
+        ? 'the caller is a token bound to no box that wrote no lease held here'
+        : 'the caller is not a paired box or its token';
   const session = holders.find((h) => h.kind === 'run-session');
   const from =
     holders.length > 0

@@ -12,6 +12,7 @@ export {
   withAgentFenceLock,
 } from './agent-fence.js';
 export { runBoxFenceBackfillOnce } from './box-fence-backfill.js';
+export { runNamedByCall } from './call-run.js';
 export { callerSeatOf, type SeatCaller } from './caller-seat.js';
 export {
   can,
