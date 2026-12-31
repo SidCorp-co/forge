@@ -306,7 +306,7 @@ export const CARDS = {
       },
     ],
     practice: [
-      'Who decides: a holder of suggestions.approve; a revision_diff, outside strict, the project’s master too, from its own session; a breakdown, both accept and reject, follows approvals.breakdown: off, whoever holds suggestions.write; on or under strict, a holder of suggestions.approve. A refusal names who holds the act.',
+      'Who decides: suggestions.approve; a revision_diff outside strict, the project’s master too, from its own session; a breakdown, accept or reject, follows approvals.breakdown (off: suggestions.write; on or strict: suggestions.approve). A refusal names who holds the act.',
       'A target that moved since the suggestion was written is refused stale: read the head and propose against it.',
       'A breakdown with a gap in its checklist is refused naming it; the effect names each filed issue’s admission.',
     ],
@@ -331,7 +331,7 @@ export const CARDS = {
       },
     ],
     practice: [
-      'Who decides: a holder of suggestions.approve; a revision_diff, outside strict, the project’s master too, from its own session; a breakdown, both accept and reject, follows approvals.breakdown: off, whoever holds suggestions.write; on or under strict, a holder of suggestions.approve. A refusal names who holds the act.',
+      'Who decides: suggestions.approve; a revision_diff outside strict, the project’s master too, from its own session; a breakdown, accept or reject, follows approvals.breakdown (off: suggestions.write; on or strict: suggestions.approve). A refusal names who holds the act.',
       'Where only one part is wrong, such as a breakdown slice, revise instead.',
     ],
     example: {
