@@ -2474,6 +2474,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FORGE_ACT_NO_OWNER",
 	/** An owner's Forge act carrying a field another act takes, or missing the document it writes (ISS-1243). */
 	"SUPPORT_FORGE_ACT_SHAPE",
+	/** A secret field sent to connection.set from a room, refused without being kept (ISS-1456). */
+	"SUPPORT_CONNECTION_SECRET",
+	/** connection.set naming no Sentry connection of the project's organization (ISS-1456). */
+	"SUPPORT_CONNECTION_UNKNOWN",
 	/** An act the owner asks for that Forge makes as him from chat through no door (ISS-1243). */
 	"SUPPORT_FORGE_ACT_NO_CONSENT_PATH",
 	/** An act the owner's Needs you can owe that no door from chat makes yet, naming the page that makes it (ISS-1299). */
@@ -2845,6 +2849,8 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_FORGE_ACT_NOT_THE_OWNER: 403,
 	SUPPORT_FORGE_ACT_NO_OWNER: 403,
 	SUPPORT_FORGE_ACT_SHAPE: 400,
+	SUPPORT_CONNECTION_SECRET: 400,
+	SUPPORT_CONNECTION_UNKNOWN: 404,
 	SUPPORT_FORGE_ACT_NO_CONSENT_PATH: 409,
 	SUPPORT_FORGE_ACT_NO_DOOR: 409,
 	SUPPORT_RULING_NOT_PRODUCTION: 400,

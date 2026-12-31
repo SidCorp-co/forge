@@ -92,6 +92,7 @@ export {
   openDeployBreakers,
 } from './open-breakers.js';
 export { listConnectionsOfOrg } from './org-connections.js';
+export { type ConnectionConfigPatch, patchedConnectionConfig } from './connection-config-patch.js';
 export { raceWithTimeout } from './probe.js';
 export {
   applySecretsPatch,

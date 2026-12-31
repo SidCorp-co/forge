@@ -69,7 +69,7 @@ describe('the rule write the owner rules in chat (ISS-1357)', () => {
       'refused PERMISSION_FORBIDDEN',
     );
     expect(WORK_ACT_CARDS.owner_forge_act.practice.join(' ')).toContain(
-      'without project.write is refused PERMISSION_FORBIDDEN',
+      'rule.write without project.write: PERMISSION_FORBIDDEN',
     );
   });
 });
@@ -89,10 +89,12 @@ describe('the project archive the owner rules in chat (ISS-1449)', () => {
 
 // ISS-1455 (FB-854): the card teaches what binding.write's item is and how a first binding is made.
 describe('the binding write the owner gives in chat (ISS-1455)', () => {
-  it('names item, "new" for a first binding, and sends a Sentry connection’s targets to its page', () => {
+  it('names item, "new" for a first binding, and sets a Sentry connection’s targets as connection.set, its token never (ISS-1456)', () => {
     const card = JSON.stringify(WORK_ACT_CARDS.owner_forge_act);
     expect(card).toContain('binding.write’s item is a binding this project holds');
     expect(card).toContain('item \\"new\\", baseRevision null');
-    expect(card).toContain('Sentry connection’s targets are one: the Integrations page');
+    expect(SUPPORT_FORGE_ACTS).toContain('connection.set');
+    expect(card).toContain('connection.set { item: its label, connection: { targets, label } }');
+    expect(card).toContain('never its token: he sets that on the Integrations page');
   });
 });

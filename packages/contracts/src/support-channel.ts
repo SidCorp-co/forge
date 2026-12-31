@@ -432,6 +432,8 @@ export const SUPPORT_FORGE_ACTS = [
 	"mockup.return",
 	"schedule.create",
 	"schedule.change",
+	// a Sentry connection's organization, project targets and label, set as he said through the connection's own check; a secret never (ISS-1456)
+	"connection.set",
 ] as const;
 export type SupportForgeAct = (typeof SUPPORT_FORGE_ACTS)[number];
 
@@ -559,6 +561,12 @@ export const supportForgeActRequestSchema = z.strictObject({
 		.optional()
 		.describe(
 			"schedule.create and schedule.change only: the schedule as he asked for it. schedule.create, item its name: { kind (prompt by default, or daily_review and every other kind the schedule door takes), cron, timeZone?, prompt (a prompt schedule's task) }; schedule.change, item its id or name: only what he changed ({ cron?, timeZone?, prompt?, enabled: true to turn it on, false to turn it off }) or { remove: true }. Made through the schedule doors as him, so it runs under his account; his own account needs project.admin, else PERMISSION_FORBIDDEN and nothing written. The answer names the schedule, its kind, its times and whose account it runs under: tell him that",
+		),
+	connection: z
+		.record(z.string(), z.unknown())
+		.optional()
+		.describe(
+			"connection.set, item the Sentry connection's label or id: only what he changed of its non-secret fields, { label?: the connection's name, targets?: the whole list as it is to stand, [{ label, organizationSlug, projectSlug, environment? }] }; checked by the connection's own door, as him, and he must admin the organization. A secret (its auth token) is refused SUPPORT_CONNECTION_SECRET and never kept: the owner sets it on the Integrations page himself",
 		),
 	ruling: z
 		.strictObject({

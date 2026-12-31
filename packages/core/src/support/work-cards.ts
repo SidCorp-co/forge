@@ -340,7 +340,7 @@ export const WORK_ACT_CARDS = {
   },
   owner_forge_act: {
     purpose:
-      'Makes the Forge act the owner asks for in chat (accept, approve, cut, confirm a deploy, mark merged, a setting, a rule or ruling) as him, citing his message.',
+      'Makes the Forge act the owner asks for in chat (accept, approve, cut, confirm a deploy, mark merged, setting, rule, ruling) as him.',
     situations: [
       {
         when: 'the owner asks you, in any words, for a Forge act, a ruling that lets a run do a production act among them, or settles one you put to him',
@@ -380,7 +380,7 @@ export const WORK_ACT_CARDS = {
     practice: [
       'config.write and binding.write take the whole document with the revision you read as baseRevision. binding.write’s item is a binding this project holds, else SUPPORT_FORGE_ACT_SHAPE; its first binding is item "new", baseRevision null, a binding-v1 document with no id (role, connection, target).',
       'rule.write takes item the rule’s slug and rule { title, body, scope, recheckWhen }, an amend keeping each field left out; an organization rule’s slug amends that rule whole, never a project twin, and needs his org admin grant. Ecosystem link: membership.invite then membership.accept.',
-      'An act no door makes is refused naming where it is made: tell him in one line, never that it is being done, and do the rest. A Sentry connection’s targets are one: the Integrations page sets them. A rule.write by an account without project.write is refused PERMISSION_FORBIDDEN.',
+      'An act no door makes is refused naming where: tell him in one line, never that it is being done. Sentry targets, label: connection.set { item: its label, connection: { targets, label } }; never its token: he sets that on the Integrations page. rule.write without project.write: PERMISSION_FORBIDDEN.',
     ],
     example: {
       thread: THREAD,

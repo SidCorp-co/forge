@@ -41,6 +41,7 @@ import { archiveProjectAsOwner } from './owner-archive-act.js';
 import { bindingWriteOf } from './owner-binding-act.js';
 import { setProjectConfigAsOwner } from './owner-config-act.js';
 import { confirmDeployAsOwner } from './owner-confirm-deploy-act.js';
+import { keptConnectionInput, setConnectionAsOwner } from './owner-connection-act.js';
 import { decisionForgeAct, isDecisionForgeAct } from './owner-decision-acts.js';
 import { isMembershipAct, membershipAct } from './owner-membership-act.js';
 import { promoteAsOwner } from './owner-promote-act.js';
@@ -157,7 +158,15 @@ const ITEM_ACT = new Set<string>(ITEM_ACT_NAMES);
 
 /** Which act each field belongs to: a field on any other act is the request's shape, refused. */
 const FIELD_OF: Record<
-  'carry' | 'commit' | 'document' | 'baseRevision' | 'set' | 'rule' | 'ruling' | 'schedule',
+  | 'carry'
+  | 'commit'
+  | 'document'
+  | 'baseRevision'
+  | 'set'
+  | 'rule'
+  | 'ruling'
+  | 'schedule'
+  | 'connection',
   readonly string[]
 > = {
   carry: ['release.approve'],
@@ -168,6 +177,7 @@ const FIELD_OF: Record<
   rule: ['rule.write'],
   ruling: ['issue.rule_production', 'issue.rule'],
   schedule: ['schedule.create', 'schedule.change'],
+  connection: ['connection.set'],
 };
 
 const FORGE_ACT = new Set<string>(SUPPORT_FORGE_ACTS);
@@ -429,7 +439,9 @@ async function act(
                           ? setProjectConfigAsOwner(input, at, reason)
                           : input.act === 'schedule.create' || input.act === 'schedule.change'
                             ? scheduleAsOwner(input, { ...at, account: asker.label ?? asker.key })
-                            : writeDocument(input, at),
+                            : input.act === 'connection.set'
+                              ? setConnectionAsOwner(input, at)
+                              : writeDocument(input, at),
   );
   if (!made.ok) return made;
   return {
@@ -474,8 +486,8 @@ export async function ownerForgeAct(
     ...(master ? { actorLabel: 'master' } : {}),
     tool: 'owner_forge_act',
     input: master
-      ? { ...input, citedBy: 'master', by: master.userId, voice: 'master' }
-      : { ...input, citedBy: 'session' },
+      ? { ...keptConnectionInput(input), citedBy: 'master', by: master.userId, voice: 'master' }
+      : { ...keptConnectionInput(input), citedBy: 'session' },
     output: out.ok ? out.value : { refusals: out.refusals },
   });
   return out;

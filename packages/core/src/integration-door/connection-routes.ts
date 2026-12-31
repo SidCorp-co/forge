@@ -11,7 +11,6 @@ import {
   assertVaultConfigured,
   bindingItemsSchema,
   buildContextFromBinding,
-  connectionConfigSchemaForProvider,
   connectionCreateSchema,
   connectionUpdateSchema,
   createConnection,
@@ -27,6 +26,7 @@ import {
   listConnectionsForPrincipalUser,
   notFound,
   notifyConnectionChanged,
+  patchedConnectionConfig,
   pendingConnectionRow,
   projectNameLookup,
   raceWithTimeout,
@@ -36,7 +36,6 @@ import {
   summarizeConnectionWithUsage,
   TEST_PROBE_TIMEOUT_MS,
   updateConnection,
-  withdrawNulls,
 } from '../integrations/index.js';
 import { SourceHostCallError } from '../integrations/source-host/index.js';
 import { loadOrgRole, loadVisibleProjectIds } from '../lib/authz.js';
@@ -367,16 +366,6 @@ integrationConnectionsRoutes.patch(
     const connPatch: Parameters<typeof updateConnection>[1] = {};
     if (patch.displayName !== undefined) connPatch.displayName = patch.displayName;
     if (patch.active !== undefined) connPatch.active = patch.active;
-    if (patch.config) {
-      const parsed = connectionConfigSchemaForProvider(existing.provider).safeParse(patch.config);
-      if (!parsed.success) throw badRequest(parsed.error);
-      // `withdrawNulls` as the binding PATCH does: a key sent as null is REMOVED. Storing one
-      // left a withdrawn `releaseRunnerLabel` on the row as a null forever (ISS-1127, ISS-1275).
-      connPatch.config = withdrawNulls({
-        ...((existing.config ?? {}) as object),
-        ...(parsed.data as Record<string, unknown>),
-      });
-    }
     if (patch.secrets) {
       const merged = await applySecretsPatch({
         provider: existing.provider,
@@ -388,12 +377,11 @@ integrationConnectionsRoutes.patch(
       if (merged !== undefined) connPatch.secrets = merged;
     }
 
-    const verifyConnection = getAdapter(existing.provider)?.verifyConnection;
-    const unfit = verifyConnection?.({
-      config: (connPatch.config ?? existing.config ?? {}) as Record<string, unknown>,
-      secrets: connPatch.secrets ?? decryptConnectionSecrets(existing),
-    });
-    if (unfit?.length) return refused(c, unfit, 'CONFIG_REFUSED');
+    // the owner's act from a room writes through the same check (`patchedConnectionConfig`)
+    const checked = patchedConnectionConfig(existing, patch.config ?? {}, connPatch.secrets);
+    if (!checked.ok && 'invalid' in checked) throw badRequest(checked.invalid);
+    if (!checked.ok) return refused(c, checked.unfit, 'CONFIG_REFUSED');
+    if (patch.config) connPatch.config = checked.config;
     const updated = await updateConnection(id, connPatch);
     if (!updated) throw notFound('connection');
     notifyConnectionChanged(existing.provider, id);
