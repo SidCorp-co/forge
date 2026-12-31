@@ -43,9 +43,10 @@ export async function heldFactsOf(
     ? await headHeldBy(projectId, 'records')
     : null;
   const draftIds = parts.filter((p) => p.state === 'draft').flatMap((p) => p.issueIds);
-  const [residueHeldBy, headHeldLate] = held
-    ? await Promise.all([residueHeldByOf(projectId, parts), landedAfter(draftIds, held.cutAt)])
-    : [null, false];
+  const [residueHeldBy, headHeldLate] = await Promise.all([
+    residueHeldByOf(projectId, parts),
+    held ? landedAfter(draftIds, held.cutAt) : false,
+  ]);
   if (!withHeld) {
     return { headHeldBy: held?.version ?? null, residueHeldBy, headHeldLate, promotedBy };
   }

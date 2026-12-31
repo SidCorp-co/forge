@@ -74,10 +74,9 @@ describe('heldFactsOf', () => {
     expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBe('0.33.0');
     expect((await heldFactsOf('p', [draft(['a', 'c'])], false)).residueHeldBy).toBeNull();
     expect((await heldFactsOf('p', [draft([])], false)).residueHeldBy).toBeNull();
+    // a release its record wrote holds no head to read, as on a promotion project (ISS-2093)
     headHeldBy.mockResolvedValue(null);
-    residueReleasesOf.mockClear();
-    expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBeNull();
-    expect(residueReleasesOf, 'a draft whose head is free asks no residue').not.toHaveBeenCalled();
+    expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBe('0.33.0');
   });
 
   it('reads promotions only on the release page', async () => {
