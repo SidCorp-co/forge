@@ -104,6 +104,7 @@ interface QuestionPorts {
   conversationTurnOf: (metadata: unknown) => { meta: ConversationTurnMeta | null } | null;
   /** The requirement `ref` (REQ-n or uuid) names in the project, or null when it names none. */
   requirementIdIn: (tx: Tx, projectId: string, ref: string) => Promise<string | null>;
+  requirementDatedHoldOf: (id: string, now: Date) => Promise<{ why: string; until: Date } | null>;
   /** Why `contract` is not one the project publishes or consumes; null when it is. */
   contractAboutRefusal: (projectId: string, contract: string) => Promise<string | null>;
   /**
@@ -148,6 +149,7 @@ export const doorOfRequest = port('doorOfRequest');
 export const doorOfToken = port('doorOfToken');
 export const conversationTurnOf = port('conversationTurnOf');
 export const requirementIdIn = port('requirementIdIn');
+export const requirementDatedHoldOf = port('requirementDatedHoldOf');
 export const contractAboutRefusal = port('contractAboutRefusal');
 export const citedDecision = port('citedDecision');
 export const recordModelCallUsage = port('recordModelCallUsage');

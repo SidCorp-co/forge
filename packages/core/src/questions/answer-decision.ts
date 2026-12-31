@@ -2,10 +2,15 @@
 // or named as about one, is answered in the answer's transaction and the answer is recorded there as
 // a decision, so a point settled on a build issue is not only in that issue's thread.
 
-import { recordFeedbackDecisionIn, recordRequirementDecisionIn } from '../comments/index.js';
+import {
+  reasonedDecisionsOnItems,
+  recordFeedbackDecisionIn,
+  recordRequirementDecisionIn,
+} from '../comments/index.js';
 import type { Tx } from '../db/client.js';
 import type { agentQuestions, QuestionStep } from '../db/schema-questions.js';
 import { issueDisplayIds } from '../issues/index.js';
+import { requirementDatedHoldOf } from './ports.js';
 import { answeredBody } from './write.js';
 
 type QuestionRow = typeof agentQuestions.$inferSelect;
@@ -36,10 +41,21 @@ function whoDecided(row: QuestionRow, answered: QuestionStep, agency: 'human' | 
   return `Decided by an agent, not by the person asked: ${answered.note ?? 'no reason given'}. `;
 }
 
+async function datedHoldOn(
+  requirementId: string | null,
+  feedbackId: string | null,
+  now: Date,
+): Promise<{ why: string; until: Date } | null> {
+  if (requirementId) return requirementDatedHoldOf(requirementId, now);
+  if (!feedbackId) return null;
+  const [newest] = await reasonedDecisionsOnItems('feedback', [feedbackId]);
+  return newest?.until && newest.until > now ? { why: newest.why, until: newest.until } : null;
+}
+
 /**
- * An answer to a question on a requirement, or about a feedback item, reaches it as a decision, in the answer's transaction,
- * so a business point settled on a build issue is on the requirement's record and not only in the
- * issue's thread (JU-6).
+ * An answer to a question on a requirement, or about a feedback item, reaches it as a decision in the answer's transaction
+ * (JU-6). Only the newest decision is read as the item's hold, so the answer carries the date of a
+ * dated hold in force on it rather than ending that hold (ISS-2406 c7); an item with none gets none.
  */
 export async function recordOnRequirement(
   tx: Tx,
@@ -55,14 +71,17 @@ export async function recordOnRequirement(
     ? ` on ${(await issueDisplayIds([row.issueId], tx)).get(row.issueId) ?? row.issueId}`
     : '';
   const decidedBy = whoDecided(row, answered, args.agency);
+  const hold = await datedHoldOn(requirementId, feedbackId, new Date());
+  const until = hold?.until.toISOString();
   const recorded = {
     projectId: row.projectId,
     authorId: args.by,
     agency: args.agency,
     decision: {
       decision: said,
-      reason: `${decidedBy}The answer to the question asked${where}: ${answered.prompt}`,
+      reason: `${decidedBy}The answer to the question asked${where}: ${answered.prompt}${hold ? ` The hold in force stands until ${until}: ${hold.why}` : ''}`,
       ...(answered.source ? { authority: answered.source.by } : {}),
+      ...(until ? { reversedWhen: until } : {}),
     },
   };
   if (requirementId) await recordRequirementDecisionIn(tx, { ...recorded, requirementId });

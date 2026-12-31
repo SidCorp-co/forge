@@ -270,6 +270,32 @@ describe('the list of what product debt counts (ISS-2336)', () => {
     expect((await listed()).keys).toContain('FB-7204');
   });
 
+  it('planted (ISS-2406 c6): feedback carried by two issues counts until both are marked not user-visible', async () => {
+    await createTestFeedback(gitProject, reporter, 7205);
+    const first = await plantIssue(gitProject, 'in_progress');
+    const second = await plantIssue(gitProject, 'in_progress');
+    const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
+    await withKernelMarker(db, async (tx) => {
+      const [fb] = (await tx.execute(
+        sql`UPDATE feedback SET status = 'triaged', route = 'issue', issue_id = ${first.id}::uuid
+            WHERE fb_seq = 7205 AND project_id = ${gitProject}::uuid RETURNING id`,
+      )) as unknown as Array<{ id: string }>;
+      await tx.execute(sql`INSERT INTO feedback_route_issues (feedback_id, issue_id)
+        VALUES (${fb?.id}::uuid, ${first.id}::uuid), (${fb?.id}::uuid, ${second.id}::uuid)`);
+    });
+    const keys = async () =>
+      ((await debt(gitProject, '?group=feedback&limit=200')).groups.feedback.items as Doc[]).map(
+        (i) => i.key,
+      );
+    const hide = (id: string) =>
+      db.execute(sql`UPDATE issues SET user_visible = false WHERE id = ${id}::uuid`);
+    expect(await keys()).toContain('FB-7205');
+    await hide(first.id);
+    expect(await keys(), 'one carrier still unmarked keeps the item counted').toContain('FB-7205');
+    await hide(second.id);
+    expect(await keys()).not.toContain('FB-7205');
+  });
+
   it('each group counts what the status figures say, at the same moment', async () => {
     const list = await debt(gitProject);
     const status = ok(await say('owner', 'GET', at(gitProject, '/status?days=7'))).productDebt;

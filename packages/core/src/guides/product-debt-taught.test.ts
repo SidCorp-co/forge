@@ -4,8 +4,10 @@
 // @direct-test-of packages/core/drizzle/migrations/0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
 // @direct-test-of packages/core/drizzle/migrations/0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets.sql
 // @direct-test-of packages/core/drizzle/migrations/0958_the_master_marks_a_draft_user_visible_from_its_own_session.sql
+// @direct-test-of packages/core/drizzle/migrations/0987_the_product_debt_guide_clears_feedback_by_its_issues_mark.sql
 // @direct-test-of packages/core/src/devices/run-requirement.ts
-// ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
+// ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372, ISS-2406: what the product debt section and the design guides teach.
+import { PRODUCT_DEBT_ISSUE_LINK } from '@forge/contracts/product-debt';
 import { describe, expect, it } from 'vitest';
 import { requirementSubject } from '../devices/run-requirement.js';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
@@ -130,6 +132,21 @@ describe('the product debt section says who links feedback and how it is handed 
       'an item about an issue, or carried by one, that delivers an agreed requirement is not counted',
     );
     expect(p).toContain('`POST /api/projects/:id/requirements/:req/issues` `{ issue }`');
+  });
+  it('feedback whose issue no user sees is cleared by that mark, in the guide and in clear (ISS-2406 c6)', () => {
+    const byMark =
+      "feedback whose issue no user sees is cleared by that issue's mark, never by linking the issue to a requirement or drafting one only to clear the count";
+    expect(p).toContain(byMark);
+    expect(p).toContain(
+      'once every issue carrying it that is not dropped is so marked: one a user can see, or one not marked, keeps it counted',
+    );
+    expect(PRODUCT_DEBT_ISSUE_LINK).toContain(byMark);
+    expect(PRODUCT_DEBT_ISSUE_LINK).toContain(
+      'PUT /api/issues/:id/user-visible { userVisible: false }',
+    );
+    expect(PRODUCT_DEBT_ISSUE_LINK).toContain(
+      'once every issue carrying it that is not dropped is so marked',
+    );
   });
   it('a retarget names its holder in clear.heldBy, and a subagent returns it to the master', () => {
     expect(p).toContain(

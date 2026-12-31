@@ -165,6 +165,16 @@ export async function requirementHoldsOf(
   );
 }
 
+export async function requirementDatedHoldOf(
+  id: string,
+  now: Date,
+): Promise<{ why: string; until: Date } | null> {
+  const { since, held } = await statusFactsRead([id]);
+  const d = held.get(id);
+  const at = since.get(id);
+  return d?.until && at && heldByDecision(d, at, now) ? { why: d.why, until: d.until } : null;
+}
+
 /**
  * Read off each requirement's latest kernel transition in one statement: when its status last moved,
  * else when it was filed (the start of its time in the state it stands in, REQ-29 BC-5's age; a

@@ -8,7 +8,6 @@ import {
   chatDoorOfToken,
   deriveSessionFinal,
   EMPTY_USAGE_TOTALS,
-  recordModelCallUsage,
   resolveSessionSend,
   stampFinalizeAttempt,
   transitionSessions,
@@ -26,21 +25,17 @@ import {
   appendMessagesIn,
   existingProjectHandle,
   handleForProject,
-  markedConversationTurn,
   openOrExtendWindow,
   resolveProjectHandle,
 } from './conversations/index.js';
 import { provideDevelopmentPorts } from './development/index.js';
 import { ADMITTED_RUNNER, projectHasLiveMaster, readRunGate } from './devices/index.js';
 import {
-  decideChannelGate,
-  doorOf,
   landingDriftRefusal,
   landingLagRefusal,
   landingWorld,
   readAdoptionRecord,
   settlingContractVersion,
-  tokenIdOf,
 } from './ecosystem/index.js';
 import { fastLaneMergeRefusal } from './fast-lane/index.js';
 import {
@@ -114,7 +109,6 @@ import {
   type LiveReachIssue,
   liveReachOfIssues,
   providePipelinePorts,
-  resumeAnswered,
   shippedReleasesOf,
   triggerPipelineStepManual,
 } from './pipeline/index.js';
@@ -132,6 +126,7 @@ import {
   projectCreatorOf,
   subjectOf,
 } from './projects/index.js';
+import { provideQuestionSidePorts } from './question-ports.js';
 import { provideQuestionnairePorts } from './questionnaires/index.js';
 import {
   answerDesignQuestions,
@@ -147,7 +142,6 @@ import {
   parkAnswerPorts,
   pendingDesignOfPark,
   personOwesAnAnswer,
-  provideQuestionPorts,
   reaskSupersededDesignQuestions,
   settleOpenQuestions,
   voidCancelledRunQuestions,
@@ -182,7 +176,6 @@ import {
   contractAboutRefusal,
   plannedRevisionFor,
   requirementFailReturn,
-  requirementIdIn,
   requirementOfIssue,
   rowIn as requirementRowIn,
   requirementStatesOf,
@@ -194,8 +187,7 @@ import {
 import { runnerEventsRetention } from './runners/index.js';
 import { latestRunsOfIssues, listRunStanding, runWaitingOf } from './runs/index.js';
 import { lastFires, readScheduleStreaks, streakFails } from './schedules/index.js';
-import { carryStewardDecision } from './steward/index.js';
-import { citedRoomDecision, deliverToDecider } from './support/index.js';
+import { deliverToDecider } from './support/index.js';
 import { provideUploadSidePorts } from './upload-ports.js';
 import { provideWatchPorts } from './watch-ports.js';
 import { provideWorkEtaPort } from './work-eta-port.js';
@@ -482,19 +474,7 @@ export function provideWorkPorts(): void {
     afterSubmit: afterOnboardingSubmit,
   });
 
-  provideQuestionPorts({
-    deliverToDecider,
-    carryStewardDecision,
-    decideChannelGate,
-    resumeAnswered,
-    doorOfRequest: (c) => doorOf(tokenIdOf(c)),
-    doorOfToken: doorOf,
-    conversationTurnOf: markedConversationTurn,
-    requirementIdIn,
-    contractAboutRefusal,
-    citedDecision: citedRoomDecision,
-    recordModelCallUsage,
-  });
+  provideQuestionSidePorts();
 
   provideUploadSidePorts();
 }

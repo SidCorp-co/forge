@@ -39,7 +39,7 @@ export interface ProductDebtItem {
 }
 
 export const PRODUCT_DEBT_ISSUE_LINK =
-	"POST /api/projects/:id/requirements/:req/issues { issue }: link the item's issue to the requirement it delivers, which takes the item off the count with it";
+	"POST /api/projects/:id/requirements/:req/issues { issue }: link the item's issue to the requirement it delivers, which takes the item off the count with it; feedback whose issue no user sees is cleared by that issue's mark, never by linking the issue to a requirement or drafting one only to clear the count (PUT /api/issues/:id/user-visible { userVisible: false }), and leaves the count once every issue carrying it that is not dropped is so marked";
 
 export const PRODUCT_DEBT_RETARGET =
 	"POST /api/projects/:id/feedback/:fb/retarget { requirement, reason }: move the item onto its requirement; it takes feedback.approve, held as heldBy says";
