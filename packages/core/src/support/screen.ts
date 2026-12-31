@@ -100,6 +100,7 @@ export async function screenForThread(
   sharedThread: string | null = null,
   earlier: readonly Refusal[] = [],
   by: Poster = 'session',
+  noticeLines?: readonly string[],
 ): Promise<Outcome<{ text: string; proof: ProvenMessage }>> {
   // Records are written lowest priority first (the reply screen, the guards, the internal codes), so
   // the last refused record of a draft is its first refusal (`tell-outcome.ts` reads the last one).
@@ -109,6 +110,7 @@ export async function screenForThread(
     segments: [text],
     toolCalls: [],
     progress: null,
+    ...(noticeLines ? { noticeLines } : {}),
     // a filing support.agree made in this thread grounds a reply naming its key (ISS-1235)
     agreedRecords: filed.map((ref) => ({ kind: 'feedback', ref })),
   });

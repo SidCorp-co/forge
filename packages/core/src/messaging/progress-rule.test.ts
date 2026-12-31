@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { facts, type ProgressFacts } from './facts.js';
-import { countsRead, PROGRESS_FIGURES_MATCH } from './progress-rule.js';
+import { countsRead, figuresIn, PROGRESS_FIGURES_MATCH } from './progress-rule.js';
 
 const snapshot = (
   shipped: number,
@@ -172,5 +172,30 @@ describe('a figure the person typed, said back', () => {
   it('passes said back as theirs', () => {
     const theirs = 'The 87% done you mentioned is not what the snapshot shows.';
     expect(PROGRESS_FIGURES_MATCH.check(theirs, facts({ progress: shown, asked }))).toEqual([]);
+  });
+});
+
+describe('with no snapshot, an owner evening result (ISS-2287 c57, FB-1864)', () => {
+  const notice = figuresIn([
+    'Scheduled agent runs, last 24h: 1 of 1 took an action (100%); 8 scheduled reads found no change and woke no agent',
+  ]);
+  const quoted = 'Scheduled runs completed: 100% (1 of 1); 8 scheduled reads found no change.';
+  const unavailable =
+    'Progress figures are unavailable tonight. What is done:\n1. The login fix is live.\n2. The export page is back.';
+  const held = (text: string, noticeFigures: ReadonlySet<number> = new Set()) =>
+    PROGRESS_FIGURES_MATCH.check(text, facts({ progress: null, noticeFigures }));
+
+  it('may say the figures its notice handed it', () => {
+    expect(held(quoted)).toHaveLength(1);
+    expect(held(quoted, notice)).toEqual([]);
+  });
+
+  it('passes saying the figures are unavailable, its list numbers stating no count', () => {
+    expect(held(unavailable)).toEqual([]);
+  });
+
+  it('still refuses a completion figure of its own', () => {
+    expect(held("We're 87% done.", notice)).toHaveLength(1);
+    expect(held('12 issues done today.', notice)).toHaveLength(1);
   });
 });

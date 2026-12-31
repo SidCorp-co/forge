@@ -74,6 +74,7 @@ export interface MessageFacts {
    * read, not made up, though no project-wide snapshot holds it (a release's 26 landed issues).
    */
   readonly readCounts: ReadonlySet<number>;
+  readonly noticeFigures: ReadonlySet<number>;
   /**
    * The dates (`YYYY-MM-DD`) the memories this turn's reads returned speak as of: a decision the
    * reply takes from memory is cited with one of them (MJ-5, `status-claims-rule.ts`).
@@ -113,6 +114,7 @@ export const NO_FACTS: MessageFacts = {
   offeredTools: [],
   progress: null,
   readCounts: new Set(),
+  noticeFigures: new Set(),
   memoryDates: new Set(),
   issueLookupFailed: false,
   asked: new Set(),

@@ -30,7 +30,7 @@ async function firingInput(
   thread: string,
 ): Promise<{
   reminder?: ReminderFiring;
-  ownerNotice?: { projectId?: string; kind?: string };
+  ownerNotice?: { projectId?: string; kind?: string; lines?: string[] };
 } | null> {
   const [row] = await db
     .select({ id: supportActions.id, input: supportActions.input })
@@ -47,7 +47,7 @@ async function firingInput(
   return row
     ? ((row.input ?? {}) as {
         reminder?: ReminderFiring;
-        ownerNotice?: { projectId?: string; kind?: string };
+        ownerNotice?: { projectId?: string; kind?: string; lines?: string[] };
       })
     : null;
 }
@@ -167,6 +167,7 @@ export async function checkResult(
           null,
           [],
           input.master ? 'master' : 'session',
+          firing.ownerNotice?.lines,
         );
   if (admitted && !admitted.ok) return admitted;
   // where the finding lands, read before the firing's one result is claimed: a room with no thread

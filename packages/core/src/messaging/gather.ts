@@ -33,6 +33,7 @@ interface GatherInput {
   readonly offeredTools?: readonly string[];
   /** The counts the writer's own reads returned (`facts.ts:MessageFacts`). */
   readonly readCounts?: ReadonlySet<number>;
+  readonly noticeFigures?: ReadonlySet<number>;
   /** The dates the memories the writer read speak as of (`facts.ts:MessageFacts`). */
   readonly memoryDates?: ReadonlySet<string>;
   /** The snapshot the writer's own turn was shown. */
@@ -150,6 +151,7 @@ export async function gatherFacts(input: GatherInput): Promise<MessageFacts> {
     toolCalls: input.toolCalls ?? [],
     offeredTools: input.offeredTools ?? [],
     readCounts: input.readCounts ?? new Set(),
+    noticeFigures: input.noticeFigures ?? new Set(),
     memoryDates: input.memoryDates ?? new Set(),
     asked: input.question === undefined ? new Set() : askedValues(input.question),
     question: input.question ?? null,

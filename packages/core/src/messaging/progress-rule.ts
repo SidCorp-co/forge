@@ -114,6 +114,11 @@ interface FigureClaim {
   readonly at: number;
 }
 
+const LIST_MARK_AHEAD_RE = /^[.)]\s/;
+const LINE_HEAD_RE = /(?:^|\n)[ \t*_`~>-]*$/;
+const listMarkerAt = (scanText: string, at: number, end: number): boolean =>
+  LIST_MARK_AHEAD_RE.test(scanText.slice(end)) && LINE_HEAD_RE.test(scanText.slice(0, at));
+
 /** Every figure the reply states about how many issues sit in a progress state. */
 function progressContextNumbers(reply: string, scanText: string): FigureClaim[] {
   const found: FigureClaim[] = [];
@@ -126,9 +131,9 @@ function progressContextNumbers(reply: string, scanText: string): FigureClaim[] 
   for (const m of scanText.matchAll(NUMBER_AFTER_KEYWORD_RE)) {
     const [whole, keyword, numStr] = m as unknown as [string, string, string];
     const end = (m.index ?? 0) + whole.length;
-    if (/^\s*%/.test(scanText.slice(end))) continue;
-    if (!countsIssues(scanText, end)) continue;
     const at = end - numStr.length;
+    if (/^\s*%/.test(scanText.slice(end))) continue;
+    if (!countsIssues(scanText, end) || listMarkerAt(scanText, at, end)) continue;
     found.push({ n: figure(numStr), keyword, claim: spoken(m), at });
   }
   for (const m of scanText.matchAll(NUMBER_BEFORE_KEYWORD_RE)) {
@@ -176,6 +181,12 @@ export function countsRead(texts: readonly string[]): ReadonlySet<number> {
   return out;
 }
 
+const FIGURE_RE = /\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+/g;
+
+export function figuresIn(lines: readonly string[]): ReadonlySet<number> {
+  return new Set(lines.flatMap((l) => [...l.matchAll(FIGURE_RE)].map((m) => figure(m[0]))));
+}
+
 /**
  * A figure the person typed is theirs only said back: "I can't say we are 87% done" states no figure
  * of the reply's own (QA of ISS-420 on dev.185: that honest refusal was held as a progress claim,
@@ -187,15 +198,16 @@ function judge(
   facts: ProgressFacts | null,
   read: ReadonlySet<number> = new Set(),
   asked: ReadonlySet<number> = new Set(),
+  notice: ReadonlySet<number> = new Set(),
 ): RuleBreak[] {
   const scanText = stripNonFigureTokens(reply);
   const theirs = (n: number, at: number) => asked.has(n) && saidBackAt(reply, at);
   if (facts === null) {
     const numbers = progressContextNumbers(reply, scanText).filter(
-      ({ n, at }) => !read.has(n) && !theirs(n, at),
+      ({ n, at }) => !read.has(n) && !notice.has(n) && !theirs(n, at),
     );
     const percents = progressContextPercents(reply, scanText).filter(
-      ({ pct, at }) => !theirs(pct, at),
+      ({ pct, at }) => !notice.has(pct) && !theirs(pct, at),
     );
     if (numbers.length === 0 && percents.length === 0) return [];
     return [
@@ -225,7 +237,7 @@ function judge(
     facts.total,
   ]);
   for (const { n, keyword, claim, at } of progressContextNumbers(reply, scanText)) {
-    if (!allowed.has(n) && !read.has(n) && !theirs(n, at)) {
+    if (!allowed.has(n) && !read.has(n) && !notice.has(n) && !theirs(n, at)) {
       add(
         `the claim "${claim}" states ${n} issues ${keyword}, and no figure in this turn's progress snapshot is ${n} (${authoritativeSummary(facts)}) — restate it from these figures, or leave the figure out`,
         claim,
@@ -234,7 +246,7 @@ function judge(
   }
   const expected = expectedPercents(facts);
   for (const { pct, keyword, claim, at } of progressContextPercents(reply, scanText)) {
-    if (theirs(pct, at)) continue;
+    if (theirs(pct, at) || notice.has(pct)) continue;
     if (!expected.some((e) => Math.abs(pct - e) <= 1)) {
       add(
         `stated "${pct}%" near "${keyword}" does not match authoritative progress (${authoritativeSummary(facts)}) — restate using these figures`,
@@ -250,5 +262,5 @@ export const PROGRESS_FIGURES_MATCH: MessageRule = {
   shape: 'state only the figures from this turn’s snapshot, or none at all',
   example: 'Most of the work is done and a few items are still open.',
   needs: ['progress'],
-  check: (text, f) => judge(text, f.progress, f.readCounts, f.asked),
+  check: (text, f) => judge(text, f.progress, f.readCounts, f.asked, f.noticeFigures),
 };

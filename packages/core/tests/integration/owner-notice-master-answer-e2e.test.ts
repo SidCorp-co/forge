@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/stale-owner-sweep.ts
 // @direct-test-of packages/core/src/support/owner-notice-window.ts
 // @direct-test-of packages/core/src/support/notice-standing.ts
+// @direct-test-of packages/core/src/support/checks.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -161,5 +162,42 @@ describe('a stale-issue notice in a room its master voices (ISS-1855 REQ-130 BC-
     });
     expect(day2.status, JSON.stringify(day2.body)).toBe(200);
     expect(day2.body.posted, JSON.stringify(day2.body)).not.toBeNull();
+  });
+});
+
+describe('an owner evening notice answered with no progress snapshot (ISS-2287 c57, FB-1864)', () => {
+  const runs =
+    'Scheduled agent runs, last 24h: 1 of 1 took an action (100%); 8 scheduled reads found no change and woke no agent';
+  const quoted = 'Scheduled runs completed: 100% (1 of 1); 8 scheduled reads found no change.';
+  const unavailable =
+    'Progress figures are unavailable tonight. What is done:\n1. The login fix is live.\n2. The export page is back.';
+  const evening = async (suffix: string) => {
+    const [first] = await rows<{ room_id: string; project_id: string; about: string }>(sql`
+      SELECT room_id, project_id, input -> 'ownerNotice' ->> 'projectId' AS about FROM support_actions
+       WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' LIMIT 1`);
+    const thread = `check:owner-evening-${rw.state.slug}:${suffix}`;
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${first?.room_id}::uuid, ${first?.project_id}::uuid, ${thread}, 'message_in', 'core',
+              ${JSON.stringify({ ownerNotice: { kind: 'owner-evening', lines: [runs], projectId: first?.about } })}::jsonb, ${thread})`);
+    return thread;
+  };
+  const url = () => `/api/projects/${w.projectId}/support/session/check-results`;
+
+  it('posts the figures its notice handed the master, and refuses a completion figure of its own', async () => {
+    const check = await evening('c57000000001');
+    const own = await api(master.token, 'POST', url(), { check, finding: "We're 87% done today." });
+    expect(own.status, JSON.stringify(own.body)).toBe(422);
+    expect(JSON.stringify(own.body)).toContain('progress-figures-match');
+    const said = await api(master.token, 'POST', url(), { check, finding: quoted });
+    expect(said.status, JSON.stringify(said.body)).toBe(200);
+    expect(said.body.posted).not.toBeNull();
+  });
+
+  it('posts a draft saying the figures are unavailable, its list numbers stating no count', async () => {
+    const check = await evening('c57000000002');
+    const res = await api(master.token, 'POST', url(), { check, finding: unavailable });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.posted).not.toBeNull();
   });
 });

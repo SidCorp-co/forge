@@ -5,7 +5,7 @@ import type { ProgressFacts, ToolResultEntry } from './facts.js';
 import { groundingReads } from './figure-sources.js';
 import { gatherFacts } from './gather.js';
 import { withGrounding } from './grounding-rule.js';
-import { countsRead } from './progress-rule.js';
+import { countsRead, figuresIn } from './progress-rule.js';
 import type { AgreedRecord } from './reads.js';
 import { screenMessage } from './screen.js';
 import { memoryDatesRead } from './status-claims-rule.js';
@@ -25,6 +25,7 @@ interface ReplyScreenInput {
    * The snapshot the writer's own turn was shown.
    */
   readonly progress: ProgressFacts | null;
+  readonly noticeLines?: readonly string[];
   /** A caller inside a transaction MUST pass its own handle. */
   readonly executor?: Tx;
   /** Records agreed outside a conversation that ground a claim: a support thread's agreed filings (ISS-1235). */
@@ -98,6 +99,7 @@ export async function screenReplyAtDoor(
         }
       : {}),
     progress: input.progress,
+    ...(input.noticeLines ? { noticeFigures: figuresIn(input.noticeLines) } : {}),
     ...(input.question !== undefined ? { question: input.question } : {}),
     ...(figures ? { figures } : {}),
     ...(held ? { heldBlocks: held } : {}),
