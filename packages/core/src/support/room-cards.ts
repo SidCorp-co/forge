@@ -175,7 +175,7 @@ export const ROOM_ACT_CARDS = {
     practice: [
       'Cite an earlier message by its id rather than asking the person to say it again.',
       'It reads for the room’s own session only: a project’s master reads a thread, one where nothing is owed included, with `GET /api/projects/:id/support/master-posts/threads/:thread?rid=<room>`, and its bound room’s recent top-level messages and threads with the room’s rid as `:thread`.',
-      'Whether a message was answered, is still owed and to whom, or owes nothing, apart from whether Forge filed it, a master reads in `GET /api/projects/:id/support/rooms/:roomId/actions`: each message’s `answer` and `filing`.',
+      'Whether a message was answered, is still owed and to whom, or owes nothing, apart from whether Forge filed it, is read in `GET /api/projects/:id/support/rooms/:roomId/actions`: each message’s `answer` and `filing`.',
     ],
     example: { thread: THREAD },
     redFlag: 'Asking a person to say again what the thread already holds.',

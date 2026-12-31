@@ -41,6 +41,7 @@ describe('personQuestionsLine lists a question a post already put as asked (ISS-
     rid: 'R1',
     thread: 'H5YtqRJbscQFayKxD',
     messageId: 'Mx1',
+    to: null,
   };
 
   it('says asked at, where and no answer yet, and does not tell the master to put it again', () => {
