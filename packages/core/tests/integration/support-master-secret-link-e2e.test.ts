@@ -224,7 +224,7 @@ describe('a master asks for a credential in a room it voices', () => {
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const body = made.body as { project: string; link: string; write: { url: string } };
     expect(body.project).toBe(hubSlug);
-    expect(body.link).toContain(`/projects/${hubSlug}/settings?tab=secrets&ask=`);
+    expect(body.link).toContain(`/projects/${hubSlug}/settings?tab=variables&ask=`);
     expect(await asks()).toEqual([{ project_id: hubId, asked_by_project_id: hubId }]);
 
     const path = new URL(body.write.url).pathname;

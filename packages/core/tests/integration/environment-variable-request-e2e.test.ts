@@ -85,7 +85,9 @@ describe('a credential an agent holds no value for is given by a direct write (B
     const request = await api(world.agent, 'POST', `${base()}/proposals`, asked);
     expect(request.status, JSON.stringify(request.body)).toBe(403);
     expect(codeOf(request.body)).toBe('VARIABLE_PROPOSAL_SENSITIVE');
-    expect(JSON.stringify(request.body)).toContain('a person gives it through the Secrets page');
+    expect(JSON.stringify(request.body)).toContain(
+      'a person gives it under Variables & Secrets in project settings',
+    );
     const listed = await ok<{ proposals: unknown[] }>(
       api(world.owner, 'GET', `${base()}/proposals`),
     );

@@ -1,4 +1,4 @@
-// The Secrets section a room agent's link opens (ISS-1348), used at desktop and phone width, light and
+// The Variables & Secrets section a room agent's link opens (ISS-1348), used at desktop and phone width, light and
 // dark: a link to an unfilled request lands on it (in view, focused, highlighted); a person fills a
 // mailbox in labelled boxes and saves; the request then reads that it has a value; a link to a slot
 // already filled opens on that state with nothing to do; and a box the asker marked optional says so
@@ -10,7 +10,7 @@ import type { SecretRequestView, SecretSlotView, SecretSlotsRead } from "@forge/
 import { MAILBOX_FIELDS } from "@forge/contracts/secret-slots";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
-import { SecretsSettings } from "@/features/project-settings/components/secrets/secrets-page";
+import { ConfigSettings } from "@/features/project-settings/components/config-section";
 import "./entry";
 import { InRouter } from "./router";
 
@@ -122,14 +122,14 @@ const root = createRoot(document.getElementById("root") as HTMLElement);
 let client: QueryClient;
 /** The page as a link opens it: a fresh load at `?ask=`. */
 function open(askId: string) {
-  window.history.replaceState(null, "", `${window.location.pathname}?tab=secrets&ask=${askId}`);
+  window.history.replaceState(null, "", `${window.location.pathname}?tab=variables&ask=${askId}`);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
   client.setQueryData(["project", P, "secret-slots"], read());
   root.render(
     <InRouter at="/projects/epod/settings" pattern="/projects/$slug/settings">
       <QueryClientProvider client={client} key={`${askId}-${Math.random()}`}>
         <div style={{ padding: 16, minHeight: 2400 }}>
-          <SecretsSettings projectId={P} canWrite canEdit={false} />
+          <ConfigSettings projectId={P} canWrite />
         </div>
       </QueryClientProvider>
     </InRouter>,

@@ -30,7 +30,7 @@ const projectParam = zValidator(
 const askParam = zValidator(
   'param',
   z.object({ id: z.uuid(), ask: z.uuid() }),
-  invalid('invalid path: a project uuid and a request uuid, as the Secrets page lists it'),
+  invalid('invalid path: a project uuid and a request uuid, as Variables & Secrets lists it'),
 );
 
 const WRITES = {
@@ -52,20 +52,20 @@ export function mountSecretPageRoutes(app: Hono<{ Variables: AuthVars }>): void 
     if (actorFor(userId).agency === 'agent') {
       return no(
         'SUPPORT_SECRET_ASK_PERSON_ONLY',
-        'a write URL from the Secrets page is a person’s: an agent asks for one with support.secret_link { presign: true }. Nothing was minted.',
+        'a write URL from Variables & Secrets is a person’s: an agent asks for one with support.secret_link { presign: true }. Nothing was minted.',
       );
     }
     const ask = await askOf(id, askId);
     if (!ask) {
       return no(
         'SUPPORT_SECRET_ASK_UNKNOWN',
-        'this project has no request by that id in the last week; its Secrets page lists the ones it has. Nothing was minted.',
+        'this project has no request by that id in the last week; Variables & Secrets lists the ones it has. Nothing was minted.',
       );
     }
     if (ask.filledAt) {
       return no(
         'SUPPORT_SECRET_ASK_FILLED',
-        `this request was filled at ${ask.filledAt.toISOString()}; replace its value on the Secrets page. Nothing was minted.`,
+        `this request was filled at ${ask.filledAt.toISOString()}; replace its value under Variables & Secrets. Nothing was minted.`,
       );
     }
     await requireDeclaredOn(id, userId, WRITES[ask.kind], 'minting a write URL for this request');

@@ -1,4 +1,4 @@
-// REQ-80 BC-1, BC-2, BC-6: the Variables section. A holder of env.manage reads a plain value inline,
+// REQ-80 BC-1, BC-2, BC-6: the Values list of Variables & Secrets. A holder of env.manage reads a plain value inline,
 // sees a secret masked until it reveals that one row, writes at the version it read, and decides an
 // agent's proposal with a reason. Anyone else reads key, scope and type, and is offered no value.
 // @direct-test-of packages/web-v2/src/lib/i18n/copy/project-settings.json
@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Call, fakeCore } from "@/test/render";
-import { VariablesSettings } from "./variables-section";
+import { VariablesList } from "./variables-section";
 
 vi.mock("@/lib/navigation/router", async () => (await import("@/test/navigation")).navigationDouble());
 
@@ -79,14 +79,14 @@ function mount() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 	return render(
 		<QueryClientProvider client={client}>
-			<VariablesSettings projectId={P} />
+			<VariablesList projectId={P} linkedRow={null} />
 		</QueryClientProvider>,
 	);
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("the Variables section", () => {
+describe("the Values list", () => {
 	it("shows a manager the plain value inline and a secret masked until that row is revealed", async () => {
 		const calls = core(true);
 		mount();

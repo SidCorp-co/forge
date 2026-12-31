@@ -30,7 +30,7 @@ export async function secretLinkAsMaster(
     return no(
       'SUPPORT_SECRET_NOT_A_MASTER',
       '',
-      `this door is a project master's (an agent's credential). A person enters or replaces a secret on the project's Secrets page (Settings, Secrets). ${NOTHING}`,
+      `this door is a project master's (an agent's credential). A person enters or replaces a secret under Variables & Secrets in the project's settings. ${NOTHING}`,
     );
   }
   const { rid, project: named, ...ask } = input;

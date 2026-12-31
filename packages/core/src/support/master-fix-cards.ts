@@ -57,7 +57,7 @@ export const MASTER_FIX_REST_CARDS = {
   },
   'POST /api/projects/:id/support/master-secret-links': {
     purpose:
-      'Asks for a credential in a room you voice: a link to its Secrets page request, or a one-time write address. No value is read back.',
+      'Asks for a credential in a room you voice: a link to its request under Variables & Secrets, or a one-time write address. No value is read back.',
     situations: [
       {
         when: 'work in a room you voice needs a login, key or token that no granted door hands you',

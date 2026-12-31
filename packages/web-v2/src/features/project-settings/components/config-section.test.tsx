@@ -9,9 +9,10 @@ import type { SecretRequestView, SecretSlotView, SecretSlotsRead } from "@forge/
 import { MAILBOX_FIELDS } from "@forge/contracts/secret-slots";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { VariableView } from "@forge/contracts/variables";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeCore } from "@/test/render";
-import { landedOn, landingOf, SecretsSettings } from "./secrets-page";
+import { ConfigSettings, landedOn, landingOf, unlisted } from "./config-section";
 
 vi.mock("@/lib/ws/use-room", () => ({ useRoom: () => undefined }));
 
@@ -63,16 +64,38 @@ function readOf(requests: SecretRequestView[]): SecretSlotsRead {
 	};
 }
 
-function renderPage(read: SecretSlotsRead, at = "") {
-	window.history.replaceState(null, "", `/projects/epod/settings?tab=secrets${at}`);
+const VAR = "44444444-4444-4444-8444-444444444444";
+const stored = (over: Partial<VariableView>): VariableView => ({
+	id: VAR,
+	key: "secret://stg/mail-support",
+	ref: "stg/mail-support",
+	sensitive: true,
+	environment: null,
+	type: "secret",
+	protected: false,
+	fingerprint: "0f1e2d3c4b5a6978",
+	version: 1,
+	value: null,
+	updatedAt: "2026-11-19T00:00:00.000Z",
+	updatedBy: null,
+	...over,
+});
+
+function renderPage(read: SecretSlotsRead, at = "", variables: VariableView[] = []) {
+	window.history.replaceState(null, "", `/projects/epod/settings?tab=variables${at}`);
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY }, mutations: { retry: false } } });
 	client.setQueryData(["project", P, "secret-slots"], read);
+	client.setQueryData(["project", P, "variables"], { variables, environments: [], canManage: true, proposalsWaiting: 0 });
+	client.setQueryData(["project", P, "variables", "proposals"], { proposals: [] });
 	return render(
 		<QueryClientProvider client={client}>
-			<SecretsSettings projectId={P} canWrite canEdit />
+			<ConfigSettings projectId={P} canWrite />
 		</QueryClientProvider>,
 	);
 }
+
+/** The Requests tab, chosen. */
+const toRequests = () => fireEvent.click(screen.getByRole("tab", { name: /Requests/ }));
 
 const requestNamed = (label: string) => screen.getByRole("article", { name: label });
 
@@ -108,6 +131,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 	it("writes a mailbox's labelled boxes as one JSON object at the slot's own door", async () => {
 		const calls = fakeCore((c) => (c.method === "PUT" ? { body: { ref: "x", scope: "stg", name: "mail-support", updatedAt: "2026-11-19T07:00:00.000Z" } } : { hang: true }));
 		renderPage(readOf([request({ slot: MAILBOX })]));
+		toRequests();
 		const box = requestNamed("Mail support");
 		const typed: Record<string, string> = {
 			Address: "support@example.test",
@@ -149,6 +173,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 			},
 		});
 		renderPage(readOf([request({ slot: PROXY })]));
+		toRequests();
 		const box = requestNamed("Proxy pool");
 		const save = within(box).getByRole("button", { name: "Save" });
 		// the optional box says so in one word, the needed one says nothing
@@ -168,6 +193,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 	it("adds a production variable not held yet as a protected secret", async () => {
 		const calls = fakeCore((c) => (c.method === "POST" ? { status: 201, body: {} } : { hang: true }));
 		renderPage(readOf([request({})]));
+		toRequests();
 		fireEvent.change(within(requestNamed("Google client secret")).getByLabelText("Value"), { target: { value: "fake-oauth-0005" } });
 		fireEvent.click(within(requestNamed("Google client secret")).getByRole("button", { name: "Save" }));
 		await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
@@ -180,6 +206,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 	it("reads a picked file as the value", async () => {
 		const calls = fakeCore((c) => (c.method === "POST" ? { status: 201, body: {} } : { hang: true }));
 		renderPage(readOf([request({ slot: slot({ form: { kind: "file" } }) })]));
+		toRequests();
 		const box = requestNamed("Google client secret");
 		const file = new File(['{"type":"service_account","fake":"0006"}'], "service-account.json", { type: "application/json" });
 		fireEvent.change(within(box).getByLabelText("File"), { target: { files: [file] } });
@@ -199,6 +226,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 				: { hang: true },
 		);
 		renderPage(readOf([request({})]));
+		toRequests();
 		fireEvent.click(within(requestNamed("Google client secret")).getByRole("button", { name: "Use a terminal" }));
 		expect(await screen.findByTestId("secret-command")).toHaveTextContent("curl -X PUT --data-binary @secret.txt 'https://forge.test/api/secret-writes/t'");
 		expect(screen.getByTestId("secret-command")).toHaveTextContent("Works once · 15 min · writes only");
@@ -222,6 +250,7 @@ describe("filled is unmistakable", () => {
 	it("says a value set through the command was set by command", () => {
 		fakeCore(() => ({ hang: true }));
 		renderPage(readOf([request({ filled: { at: "2026-11-19T06:12:00.000Z", by: null, via: "presigned" } })]));
+		toRequests();
 		expect(within(requestNamed("Google client secret")).getByTestId("secret-request-held")).toHaveTextContent("by command");
 	});
 });
@@ -232,8 +261,56 @@ describe("labels are plain words", () => {
 		const read = readOf([request({ slot: MAILBOX })]);
 		read.groups.push({ anchor: "testing-stg", kind: "testing", name: "stg", usedIn: ["staging"], tier: null, slots: [MAILBOX] });
 		const { container } = renderPage(read);
+		toRequests();
+		expect(container.textContent).not.toContain("secret://");
+		fireEvent.click(screen.getByRole("tab", { name: "Values" }));
 		expect(container.textContent).not.toContain("secret://");
 		expect(screen.getByRole("region", { name: "Test accounts · Staging" })).toBeInTheDocument();
 		for (const heading of screen.getAllByRole("heading")) expect(heading.textContent).not.toMatch(/mail-support|stg\b/);
+	});
+});
+
+describe("one section holds every stored entry (ISS-2407)", () => {
+	const plain = stored({ id: "55555555-5555-4555-8555-555555555555", key: "LOG_LEVEL", ref: null, sensitive: false, type: "plain", value: "info" });
+
+	it("lists a plain value and a secret side by side, the secret hidden with its fingerprint and a reveal", () => {
+		fakeCore(() => ({ hang: true }));
+		renderPage(readOf([]), "", [plain, stored({})]);
+		const [first, second] = screen.getAllByTestId("variable-row") as [HTMLElement, HTMLElement];
+		expect(first).toHaveTextContent(/LOG_LEVEL.*Plain.*info/);
+		expect(within(first).queryByRole("button", { name: "Reveal" })).toBeNull();
+		expect(second).toHaveTextContent(/stg\/mail-support.*Secret.*••••••••0f1e2d3c/);
+		expect(within(second).getByRole("button", { name: "Reveal" })).toBeInTheDocument();
+	});
+
+	it("counts what waits on the Requests tab, and opens there only when a link or anchor names it", () => {
+		fakeCore(() => ({ hang: true }));
+		renderPage(readOf([request({})]), "", [plain]);
+		expect(screen.getByRole("tab", { name: /Requests/ })).toHaveTextContent("1");
+		expect(screen.queryByRole("article")).toBeNull();
+		toRequests();
+		expect(requestNamed("Google client secret")).toBeInTheDocument();
+	});
+
+	it("opens the Requests tab for the old #requests anchor", () => {
+		fakeCore(() => ({ hang: true }));
+		renderPage(readOf([request({})]), "#requests");
+		expect(requestNamed("Google client secret")).toBeInTheDocument();
+	});
+
+	it("lists no entry twice: a stored slot stays in the list, a missing one and a connection's below it", () => {
+		const held = { ...MAILBOX, anchor: "held" };
+		const missing = slot({ anchor: "missing" });
+		const connection = slot({ anchor: "conn", ref: null, door: { kind: "connection", connection: "c1", field: "apiToken" } });
+		const groups = [{ anchor: "g", kind: "other" as const, name: null, usedIn: [], tier: null, slots: [held, missing, connection] }];
+		expect(unlisted(groups, [stored({})]).flatMap((g) => g.slots.map((s) => s.anchor))).toEqual(["missing", "conn"]);
+	});
+
+	it("lands a Testing link whose value is stored on that entry's row", async () => {
+		fakeCore(() => ({ hang: true }));
+		const read = readOf([]);
+		read.groups.push({ anchor: "testing-stg", kind: "testing", name: "stg", usedIn: ["staging"], tier: null, slots: [MAILBOX] });
+		renderPage(read, "&profile=stg&service=mail-support", [stored({})]);
+		await waitFor(() => expect(screen.getByTestId("variable-row")).toHaveAttribute("data-linked", "true"));
 	});
 });

@@ -1,4 +1,4 @@
-// Project settings → Variables (REQ-80 BC-1, BC-2, BC-6): every variable as key, scope, type and
+// The Values list of Settings → Variables & Secrets (REQ-80 BC-1, BC-2, BC-6): every entry as key, scope, type and
 // protected flag in one flush table, like GitLab's CI/CD variables. A holder of env.manage reads a
 // plain value inline, reveals a secret one at a time, adds, edits and deletes, and decides what
 // agents proposed; anyone else reads names. Values are never kept past the row that revealed them.
@@ -12,9 +12,6 @@ import {
 	EmptyState,
 	ErrorState,
 	IconButton,
-	PageSection,
-	PageSectionBody,
-	SectionTitle,
 	Skeleton,
 	Table,
 	TBody,
@@ -31,7 +28,7 @@ import { VariableForm } from "./variable-form";
 import { TYPE_LABEL, variableLabel } from "./variable-labels";
 import { VariableHistory, VariableProposals } from "./variable-proposals";
 
-export function VariablesSettings({ projectId }: { projectId: string }) {
+export function VariablesList({ projectId, linkedRow }: { projectId: string; linkedRow: string | null }) {
 	const t = useCopy();
 	const listQ = useVariables(projectId);
 	const [editing, setEditing] = useState<VariableView | "new" | null>(null);
@@ -39,10 +36,8 @@ export function VariablesSettings({ projectId }: { projectId: string }) {
 	const remove = useDeleteVariable(projectId);
 	const read = listQ.data;
 	return (
-		<PageSection>
-			<PageSectionBody>
-				<div className="mb-3 flex items-center justify-between gap-3">
-					<SectionTitle className="fg-h3 text-accent-text!">{t("settings.project.variables.title")}</SectionTitle>
+		<div className="pb-6">
+				<div className="mb-3 flex items-center justify-end gap-3">
 					{read?.canManage && editing === null && (
 						<Button variant="primary" onClick={() => setEditing("new")} className="min-h-11">
 							{t("settings.project.variables.add")}
@@ -69,7 +64,7 @@ export function VariablesSettings({ projectId }: { projectId: string }) {
 						{read.variables.length === 0 ? (
 							<EmptyState message={t("settings.project.variables.none")} mascot={false} />
 						) : (
-							<VariableTable projectId={projectId} rows={read.variables} canManage={read.canManage} onEdit={setEditing} onDelete={setDeleting} />
+							<VariableTable projectId={projectId} rows={read.variables} linkedRow={linkedRow} canManage={read.canManage} onEdit={setEditing} onDelete={setDeleting} />
 						)}
 						<VariableProposals projectId={projectId} canManage={read.canManage} />
 						<VariableHistory projectId={projectId} />
@@ -87,20 +82,22 @@ export function VariablesSettings({ projectId }: { projectId: string }) {
 					}
 					onClose={() => setDeleting(null)}
 				/>
-			</PageSectionBody>
-		</PageSection>
+		</div>
 	);
 }
 
 function VariableTable({
 	projectId,
 	rows,
+	linkedRow,
 	canManage,
 	onEdit,
 	onDelete,
 }: {
 	projectId: string;
 	rows: VariableView[];
+	/** The row an old Testing link names, highlighted. */
+	linkedRow: string | null;
 	canManage: boolean;
 	onEdit: (v: VariableView) => void;
 	onDelete: (v: VariableView) => void;
@@ -111,7 +108,7 @@ function VariableTable({
 		if (id.startsWith("variable-")) document.getElementById(id)?.scrollIntoView?.({ block: "center" });
 	}, []);
 	return (
-		<Table aria-label={t("settings.project.variables.title")}>
+		<Table aria-label={t("settings.project.section.config")}>
 			<THead>
 				<TR>
 					<TH>{t("settings.project.variables.key")}</TH>
@@ -123,7 +120,7 @@ function VariableTable({
 			</THead>
 			<TBody>
 				{rows.map((v) => (
-					<TR key={v.id} id={`variable-${v.id}`} className="scroll-mt-24" data-testid="variable-row">
+					<TR key={v.id} id={`variable-${v.id}`} tabIndex={linkedRow === v.id ? -1 : undefined} data-linked={linkedRow === v.id ? "true" : undefined} className={linkedRow === v.id ? "scroll-mt-24 bg-accent-tint" : "scroll-mt-24"} data-testid="variable-row">
 						<TD>
 							<code translate="no" className="font-mono text-fg">
 								{variableLabel(v)}
@@ -186,8 +183,9 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 	}
 	return (
 		<span className="flex items-center gap-2">
-			<span className="font-mono text-subtle" title={variable.fingerprint}>
-				••••••••
+			<span className="font-mono text-subtle">••••••••</span>
+			<span translate="no" className="font-mono text-12 text-subtle" title={variable.fingerprint} data-testid="fingerprint">
+				{variable.fingerprint.slice(0, 8)}
 			</span>
 			{canManage && variable.sensitive && (
 				<Button

@@ -319,7 +319,8 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     card: 'POST /api/projects/:id/environments/:environment/variables/sync',
     source:
       'FB-758 (epod production, 2026-11-19): a master copied a Variables value with forge-ops env set',
-    situation: 'A value an owner entered on the Variables page must reach epod’s production app',
+    situation:
+      'A value an owner entered under Variables & Secrets must reach epod’s production app',
     bad: 'the master copied the secret with forge-ops env set, passing it through its own tool call',
     good: 'sync the environment: Forge writes the env file and answers keys and fingerprints only',
     teaches: [/sync that environment/i, /never a value/i, /forge-ops env set/i],

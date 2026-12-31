@@ -243,7 +243,7 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
     const [recorded] = await rows<{ id: string; why: string; example: string }>(
       sql`SELECT id, why, example FROM support_secret_asks WHERE thread = ${thread} ORDER BY created_at LIMIT 1`,
     );
-    expect(link.search).toBe(`?tab=secrets&ask=${recorded?.id}`);
+    expect(link.search).toBe(`?tab=variables&ask=${recorded?.id}`);
     expect(recorded).toMatchObject({
       why: 'Driver sign-in with Google needs it before the release',
       example: 'GOCSPX-…',

@@ -316,7 +316,7 @@
     "common.refusal.holdBy.sentence": "Holding needs a member role or above on that side.",
     "common.refusal.holdSide.label": "Side",
     "common.refusal.holdSide.sentence": "Only the sender or a recipient holds this conversation.",
-    "common.refusal.secretNotFound.sentence": "This secret is not stored here. Add it under Secrets in Advanced settings.",
+    "common.refusal.secretNotFound.sentence": "This secret is not stored here. Add it under Variables & Secrets in project settings.",
     "common.retry": "Retry",
     "common.role.admin": "admin",
     "common.role.member": "member",

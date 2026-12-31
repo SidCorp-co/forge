@@ -65,7 +65,7 @@ function proposalView(p: ProposalRow): VariableProposalView {
 }
 
 const sensitiveSays = (projectId: string, key: string) =>
-  `${key} is sensitive, and a sensitive value is never proposed or approved (ISS-2359): a credential holding env.manage, or the project's own master outside strict, writes it directly with POST /api/projects/${projectId}/variables (PUT /api/projects/${projectId}/variables/<variable> to change it), logged with who, which credential and when. Without that right, hand the act to the project's master; where nobody holds the value, a person gives it through the Secrets page. Nothing was proposed.`;
+  `${key} is sensitive, and a sensitive value is never proposed or approved (ISS-2359): a credential holding env.manage, or the project's own master outside strict, writes it directly with POST /api/projects/${projectId}/variables (PUT /api/projects/${projectId}/variables/<variable> to change it), logged with who, which credential and when. Without that right, hand the act to the project's master; where nobody holds the value, a person gives it under Variables & Secrets in project settings. Nothing was proposed.`;
 
 /** A request names a credential, a secret or file set carries one, and a held sensitive variable stays one. */
 function refuseSensitive(

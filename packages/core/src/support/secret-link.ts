@@ -21,9 +21,9 @@ import { recordAsk, SECRET_WRITE_TTL_MINUTES } from './secret-asks.js';
 import { resolveSlot } from './secret-slots.js';
 import type { RoomRow } from './store.js';
 
-/** The project's Secrets page, landed on one request (ISS-1348). */
+/** The project's Variables & Secrets section, landed on one request (ISS-1348, ISS-2407). */
 export function secretLinkOf(web: string, slug: string, ask: string): string {
-  return `${web}/projects/${slug}/settings?tab=secrets&ask=${ask}`;
+  return `${web}/projects/${slug}/settings?tab=variables&ask=${ask}`;
 }
 
 /** The one-time write URL of an ask, and the command a person runs where the value lives. */

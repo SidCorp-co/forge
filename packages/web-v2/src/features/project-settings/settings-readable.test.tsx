@@ -1,5 +1,5 @@
 // Settings read before they edit. The test accounts a run signs in with sit first on their own
-// Testing tab, one row each, whose value is given on the Secrets section (ISS-1348) and never read
+// Testing tab, one row each, whose value is given on Variables & Secrets (ISS-1348) and never read
 // back; the raw documents every tab draws from are folded under Advanced; and each tab's rail lists
 // that tab's own groups.
 
@@ -139,14 +139,14 @@ describe("a secret's value is never rendered", () => {
 });
 
 // ISS-1348: a person gives a secret in one place; a Testing row opens that account there
-describe("a test account's value is given on the Secrets section", () => {
-  it("links each stored-secret account to its place on Secrets, and writes nothing here", () => {
+describe("a test account's value is given on Variables & Secrets", () => {
+  it("links each stored-secret account to its place there, and writes nothing here", () => {
     const calls = fakeCore(() => ({ hang: true }));
     testing();
-    const open = within(rowOf("admin")).getByRole("link", { name: "Open in Secrets" });
-    expect(open.getAttribute("href")).toBe("/projects/hop/settings?tab=secrets&profile=dev-accounts&actor=admin");
-    expect(within(rowOf("catalog-api")).getByRole("link", { name: "Open in Secrets" }).getAttribute("href")).toBe(
-      "/projects/hop/settings?tab=secrets&profile=dev-accounts&service=catalog-api",
+    const open = within(rowOf("admin")).getByRole("link", { name: "Open value" });
+    expect(open.getAttribute("href")).toBe("/projects/hop/settings?tab=variables&profile=dev-accounts&actor=admin");
+    expect(within(rowOf("catalog-api")).getByRole("link", { name: "Open value" }).getAttribute("href")).toBe(
+      "/projects/hop/settings?tab=variables&profile=dev-accounts&service=catalog-api",
     );
     expect(screen.queryByRole("button", { name: /Replace value|Set value/ }), "a second place to type a secret").toBeNull();
     expect(screen.queryByLabelText("New value")).toBeNull();
@@ -182,8 +182,15 @@ describe("each tab's rail lists its own groups", () => {
     return () => within(rail).getAllByRole("link").map((a) => a.textContent);
   };
 
-  // ISS-1348: every secret on one section, its requests first, then grouped by what uses each
-  it("lists Secrets' groups on Secrets", async () => {
+  // ISS-2407: an old link to either section lands on the merged one
+  it.each(["secrets&ask=22222222-2222-4222-8222-222222222222", "secrets", "testing&profile=dev-accounts&actor=admin"])("moves ?tab=%s to Variables & Secrets", async (old) => {
+    window.history.replaceState(null, "", `/projects/hop/settings?tab=${old}`);
+    fakeCore(() => ({ hang: true }));
+    renderSeeded(<ProjectSettingsScreen slug="hop" />);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("tab")).toBe("variables"));
+  });
+
+  it("lists what is not set, by group, on Variables & Secrets", async () => {
     const slot = (anchor: string, label: string) => ({
       anchor,
       ref: null,
@@ -203,8 +210,8 @@ describe("each tab's rail lists its own groups", () => {
       ],
       says: "",
     };
-    const links = await railOn("secrets", [[["project", P, "secret-slots"], read]]);
-    await waitFor(() => expect(links()).toEqual(["Requests", "App · Production", "Test accounts · Dev, Stg"]));
+    const links = await railOn("variables", [[["project", P, "secret-slots"], read], [["project", P, "variables"], { variables: [], environments: [], canManage: true, proposalsWaiting: 0 }], [["project", P, "variables", "proposals"], { proposals: [] }]]);
+    await waitFor(() => expect(links()).toEqual(["App · Production", "Test accounts · Dev, Stg"]));
   });
 
   it("lists Advanced's groups on Advanced, and none of Testing's", async () => {

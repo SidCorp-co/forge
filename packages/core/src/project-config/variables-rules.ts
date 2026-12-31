@@ -220,7 +220,7 @@ export function askRefusals(
           )
         : refusal(
             'VARIABLE_KEY_UNKNOWN',
-            `${key} is no variable of this project effective on environment \`${environment.name}\`; nothing was delivered. If the work needs it, hand the act to the project's master, which writes it at POST projects/<id>/variables (a secret on any environment it declares); where nobody holds the value, a person gives it through the Secrets page, and a run reads it here after. A sensitive value is never proposed.`,
+            `${key} is no variable of this project effective on environment \`${environment.name}\`; nothing was delivered. If the work needs it, hand the act to the project's master, which writes it at POST projects/<id>/variables (a secret on any environment it declares); where nobody holds the value, a person gives it under Variables & Secrets in project settings, and a run reads it here after. A sensitive value is never proposed.`,
             `/key/${key}`,
           ),
     );

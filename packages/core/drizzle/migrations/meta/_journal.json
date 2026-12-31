@@ -5930,6 +5930,13 @@
       "when": 1867276800000,
       "tag": "0970_the_direct_dispatch_page_names_a_local_batch_branch_by_its_full_ref",
       "breakpoints": true
+    },
+    {
+      "idx": 958,
+      "version": "7",
+      "when": 1867363200000,
+      "tag": "0971_a_secret_link_opens_on_variables_and_secrets",
+      "breakpoints": true
     }
   ]
 }

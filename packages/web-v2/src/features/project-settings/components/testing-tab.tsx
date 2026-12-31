@@ -1,6 +1,6 @@
 // Settings → Testing: the accounts a run signs in with, read per testing profile and the environment
 // that uses it. Each account is one row: its role, where it is used, and whether its secret holds a
-// value (never the value); its value is given on the Secrets section, the one place for every secret
+// value (never the value); its value is given on Variables & Secrets, the one place for every stored value
 // (ISS-1348), which the row opens at that account. The profile's limits are short rows, and its raw
 // document sits behind a fold for whoever edits it.
 import { useState } from "react";
@@ -64,7 +64,7 @@ function CredentialLine({
       : held
         ? t("settings.project.testing.valueSet", { at: time.date(held.updatedAt) })
         : t("settings.project.testing.valueMissing");
-  const at = new URLSearchParams({ tab: "secrets", profile: profileId, [kind]: name });
+  const at = new URLSearchParams({ tab: "variables", profile: profileId, [kind]: name });
   return (
     <RowItem
       lead={<span translate="no">{name}</span>}
@@ -80,7 +80,7 @@ function CredentialLine({
           </span>
           {SECRET_REF.test(credential) ? (
             <Link href={`/projects/${encodeURIComponent(slug)}/settings?${at.toString()}`} className="text-13 font-medium text-link hover:underline">
-              {t("settings.project.testing.openSecrets")}
+              {t("settings.project.testing.openValue")}
             </Link>
           ) : null}
         </span>

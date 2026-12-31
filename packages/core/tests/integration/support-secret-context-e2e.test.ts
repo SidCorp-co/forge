@@ -91,7 +91,7 @@ describe('ISS-1328: support.secret_link answers the link of one declared slot', 
     const [service, actor, ...refused] = answers;
     expect(service).toMatchObject({
       link: expect.stringMatching(
-        new RegExp(`/projects/${slug}/settings\\?tab=secrets&ask=[0-9a-f-]{36}$`),
+        new RegExp(`/projects/${slug}/settings\\?tab=variables&ask=[0-9a-f-]{36}$`),
       ),
       kind: 'testing',
       slot: { profile: 'stg', service: 'pgprints' },

@@ -187,7 +187,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       'Writes an environment’s variables into its forge-ops compose target’s env file, server-side.',
     situations: [
       {
-        when: 'a variable set on the Variables page must reach an app a forge-ops compose target runs',
+        when: 'a variable set under Variables & Secrets must reach an app a forge-ops compose target runs',
         do: 'sync that environment; the answer names each key written by fingerprint, never a value',
       },
     ],
