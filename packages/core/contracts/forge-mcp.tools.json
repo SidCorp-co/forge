@@ -5186,7 +5186,7 @@
             "type": "object"
           },
           "want": {
-            "description": "the resource you are about to say is missing or ask a person for, in your own words: a browser, a login to test with, a key, an environment",
+            "description": "the resource you are about to say is missing or ask a person for, in your own words: a browser, a login to test with, a key, an environment, a repository binding",
             "maxLength": 300,
             "minLength": 1,
             "type": "string"
@@ -5786,5 +5786,5 @@
       }
     }
   ],
-  "version": "17.16.0"
+  "version": "17.16.1"
 }
