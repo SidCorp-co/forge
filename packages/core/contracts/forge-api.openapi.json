@@ -9866,6 +9866,51 @@
                     "items": {
                       "additionalProperties": false,
                       "properties": {
+                        "acts": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "act": {
+                                "enum": [
+                                  "restarted",
+                                  "restart_failed",
+                                  "answered"
+                                ],
+                                "type": "string"
+                              },
+                              "at": {
+                                "maximum": 8640000000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "detail": {
+                                "maxLength": 600,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "act",
+                              "at",
+                              "detail"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "alertAfterMs": {
+                          "anyOf": [
+                            {
+                              "maximum": 3153600000000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "attachCommand": {
                           "maxLength": 600,
                           "minLength": 1,
@@ -9900,10 +9945,82 @@
                             }
                           ]
                         },
+                        "episodes": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "clearedAt": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 8640000000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "firstSeenAt": {
+                                "maximum": 8640000000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "dialog",
+                                  "permission",
+                                  "development_channels",
+                                  "account_switch",
+                                  "login_required",
+                                  "auto_continue_stopped",
+                                  "usage_limit"
+                                ],
+                                "type": "string"
+                              },
+                              "options": {
+                                "items": {
+                                  "maxLength": 200,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array"
+                              },
+                              "text": {
+                                "maxLength": 400,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "text",
+                              "options",
+                              "firstSeenAt",
+                              "clearedAt"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
                         "folder": {
                           "maxLength": 1000,
                           "minLength": 1,
                           "type": "string"
+                        },
+                        "holder": {
+                          "anyOf": [
+                            {
+                              "maxLength": 100,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "lastActivityAgoMs": {
                           "anyOf": [
@@ -9916,6 +10033,13 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "level": {
+                          "enum": [
+                            "watch",
+                            "managed"
+                          ],
+                          "type": "string"
                         },
                         "name": {
                           "maxLength": 64,
@@ -9994,10 +10118,55 @@
                             "alive",
                             "waiting_prompt",
                             "stuck",
+                            "stalled",
                             "gone",
                             "released"
                           ],
                           "type": "string"
+                        },
+                        "stop": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "enum": [
+                                    "dialog",
+                                    "permission",
+                                    "development_channels",
+                                    "account_switch",
+                                    "login_required",
+                                    "auto_continue_stopped",
+                                    "usage_limit"
+                                  ],
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "items": {
+                                    "maxLength": 200,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "maxItems": 8,
+                                  "type": "array"
+                                },
+                                "text": {
+                                  "maxLength": 400,
+                                  "minLength": 1,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "text",
+                                "options"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "target": {
                           "maxLength": 200,
@@ -10019,7 +10188,9 @@
                       ],
                       "type": "object",
                       "x-forge-refinements": [
-                        "a dialog is named exactly where the state is stuck"
+                        "a dialog is named exactly where the state is stuck",
+                        "a stalled session names what stopped it",
+                        "a managed session names its holder"
                       ]
                     },
                     "maxItems": 32,
@@ -10908,6 +11079,50 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "type": "string"
+                  },
+                  "stop": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "dialog",
+                              "permission",
+                              "development_channels",
+                              "account_switch",
+                              "login_required",
+                              "auto_continue_stopped",
+                              "usage_limit"
+                            ],
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "maxItems": 8,
+                            "type": "array"
+                          },
+                          "text": {
+                            "maxLength": 400,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "text",
+                          "options"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [

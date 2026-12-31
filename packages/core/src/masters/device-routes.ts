@@ -113,6 +113,7 @@ deviceMasterRoutes.post(
       deviceId: c.get('device').id,
       sessionId: body.sessionId,
       dialog: body.dialog,
+      stop: body.stop,
     });
     return c.json({ sessionId: body.sessionId, dialog: body.dialog });
   },

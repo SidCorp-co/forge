@@ -7,6 +7,15 @@ import { scrubSecretsDeep } from '@forge/observability';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { adoptedSessions, devices } from '../db/schema.js';
+import { holderProject } from './session-holder.js';
+import {
+  alertStops,
+  closeOpen,
+  DEFAULT_ALERT_AFTER_MS,
+  historyOf,
+  recordActs,
+  recordEpisodes,
+} from './session-stops.js';
 
 const iso = (d: Date | null) => (d === null ? null : d.toISOString());
 
@@ -40,6 +49,8 @@ export async function recordAdoptedSessions(args: {
         reportedAt: now,
         goneAt: s.state === 'gone' ? now : null,
         releasedAt: releasing ? now : null,
+        level: s.level ?? ('watch' as const),
+        holder: s.holder ?? null,
       };
       const t = adoptedSessions;
       await tx
@@ -75,10 +86,29 @@ export async function recordAdoptedSessions(args: {
                 // a released name adopted again is a new watch
                 adoptedAt: sql`CASE WHEN ${t.releasedAt} IS NULL THEN ${t.adoptedAt} ELSE ${now.toISOString()}::timestamptz END`,
                 releasedAt: null,
+                level: row.level,
+                holder: row.holder,
               },
         });
+      const ref = { deviceId: args.deviceId, name: s.name };
+      await recordEpisodes(tx, ref, s.episodes ?? []);
+      await recordActs(tx, ref, s.acts ?? []);
+      if (releasing) await closeOpen(tx, ref, now);
     }
   });
+  for (const s of args.sessions) {
+    const to =
+      s.level === 'managed' && s.state !== 'released'
+        ? {
+            ...(await holderProject(s.holder ?? '')),
+            alertAfterMs: s.alertAfterMs ?? DEFAULT_ALERT_AFTER_MS,
+            isMaster: false,
+            label: `Adopted session ${s.name}`,
+            attach: s.attachCommand,
+          }
+        : null;
+    await alertStops({ deviceId: args.deviceId, name: s.name }, to, now);
+  }
   return { recorded: args.sessions.length, released };
 }
 
@@ -101,7 +131,11 @@ export async function listAdoptedSessions(where: {
     .innerJoin(devices, eq(devices.id, adoptedSessions.deviceId))
     .where(and(scope, isNull(adoptedSessions.releasedAt)))
     .orderBy(asc(devices.name), asc(adoptedSessions.name));
-  return rows.map(({ s, boxName }) => ({
+  const histories = await Promise.all(rows.map(({ s }) => historyOf(s.deviceId, s.name)));
+  return rows.map(({ s, boxName }, i) => ({
+    level: s.level,
+    holder: s.holder,
+    history: histories[i] ?? [],
     name: s.name,
     box: { id: s.deviceId, name: boxName },
     folder: s.folder,

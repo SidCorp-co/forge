@@ -5958,6 +5958,13 @@
       "when": 1867622400000,
       "tag": "0974_an_admin_act_is_asked_of_the_admin_agent_on_its_own_seat",
       "breakpoints": true
+    },
+    {
+      "idx": 962,
+      "version": "7",
+      "when": 1867708800000,
+      "tag": "0975_a_managed_session_and_each_stop_it_stood_on",
+      "breakpoints": true
     }
   ]
 }

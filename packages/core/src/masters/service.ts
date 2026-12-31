@@ -18,6 +18,7 @@ import type {
 } from '@forge/contracts/master-verdict';
 import { ORG_ACTIVITY_LANE_MINUTES } from '@forge/contracts/org-activity';
 import { sayEn } from '@forge/contracts/said';
+import type { SessionStop } from '@forge/contracts/session-stops';
 import { scrubSecretsDeep } from '@forge/observability';
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -56,6 +57,12 @@ import {
   sessionEndedRefusal,
   slotsUndeclaredRefusal,
 } from './rules.js';
+import {
+  alertStops,
+  DEFAULT_ALERT_AFTER_MS,
+  recordStanding,
+  type SessionRef,
+} from './session-stops.js';
 import { recordStandDown } from './stand-down.js';
 import { paneFromFacts, storedPane } from './state.js';
 import { recordPassCost } from './token-meter.js';
@@ -300,10 +307,13 @@ export async function recordMasterDialog(args: {
   deviceId: string;
   sessionId: string;
   dialog: { text: string; source: 'pane' | 'hooks' } | null;
+  stop?: SessionStop | null;
+  now?: Date;
 }): Promise<void> {
+  const now = args.now ?? new Date();
+  const ref = { deviceId: args.deviceId, name: `master:${args.sessionId}` };
   await db.transaction(async (tx) => {
     await ownedMaster(tx, args.deviceId, args.sessionId);
-    const now = new Date();
     const paneDialog = args.dialog
       ? { ...scrubSecretsDeep(args.dialog), seenAt: now.toISOString() }
       : null;
@@ -314,7 +324,26 @@ export async function recordMasterDialog(args: {
       .for('update');
     const paneDialogs = dialogSpans(held?.spans, args.dialog !== null, now);
     await mergeSessionMetadata(args.sessionId, { paneDialog, paneDialogs }, tx);
+    if (args.stop !== undefined) await recordStanding(tx, ref, args.stop, now);
   });
+  if (args.stop !== undefined) await alertMasterStop(ref, args.sessionId, now);
+}
+
+async function alertMasterStop(ref: SessionRef, sessionId: string, now: Date) {
+  const [master] = await db
+    .select({ projectId: agentSessions.projectId, slug: projects.slug })
+    .from(agentSessions)
+    .innerJoin(projects, eq(projects.id, agentSessions.projectId))
+    .where(eq(agentSessions.id, sessionId))
+    .limit(1);
+  const to = master && {
+    projectId: master.projectId,
+    alertAfterMs: DEFAULT_ALERT_AFTER_MS,
+    isMaster: true,
+    label: `The master of ${master.slug}`,
+    attach: 'claude agents',
+  };
+  await alertStops(ref, to ?? null, now);
 }
 
 /**

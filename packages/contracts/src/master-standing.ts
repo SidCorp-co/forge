@@ -3,6 +3,7 @@
 // core stores them, and `GET /api/projects/:id/masters/standing` serves them so no screen guesses.
 
 import { z } from "zod";
+import { sessionStopSchema } from "./session-stops.js";
 import {
 	MASTER_PASS_MODELS,
 	type MasterPassModel,
@@ -267,8 +268,10 @@ export const masterDialogRequestSchema = z.strictObject({
 			source: z.enum(["pane", "hooks"]),
 		})
 		.nullable(),
+	/** What has the pane stopped, dialog or not; resent while it stands so core can time it. */
+	stop: sessionStopSchema.nullable().optional(),
 });
-export const MASTER_DIALOG_SHAPE = `{ sessionId: uuid, dialog: { text: string (1-${MASTER_DIALOG_TEXT_MAX}), source: "pane" | "hooks" } | null }`;
+export const MASTER_DIALOG_SHAPE = `{ sessionId: uuid, dialog: { text: string (1-${MASTER_DIALOG_TEXT_MAX}), source: "pane" | "hooks" } | null, stop?: { kind, text, options } | null }`;
 
 /** What the runner last reported its master's pane stopped on. */
 export interface MasterPaneDialog {

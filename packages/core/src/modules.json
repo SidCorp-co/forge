@@ -835,6 +835,7 @@
       "context": "execution",
       "owns": [
         "adoptedSessions",
+        "sessionStops",
         "masterPassCosts",
         "masterPasses",
         "masterStandDowns",
