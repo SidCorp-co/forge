@@ -9,6 +9,22 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1195] - 2026-12-31
+
+One settings section for variables and secrets, safer replies, faster pages, fresher run trees
+
+### Changed
+
+- **Variables and secrets are one settings section.** A stored value is plain or secret, replacing `type`; one list read carries requests and declared entries, and old links land there.
+
+### Fixed
+
+- **A master's approval questions, question-first asks and evening results now pass its checks.** Asking approval for production is no released claim, a recommended option block owes no background or flow finding, and an evening notice's own figures may be said.
+- **A box's master verdict answers in under a second.** After a restart or a new decision it says it is still composing, instead of holding the box up to 3 s, and answers in full on the next sweep (ISS-2304).
+- **Sensitive values stay out of prompts and replies.** A stored secret is masked from model prompts, room and web replies and their records, and a refused agent secret write names who may make it.
+- **A login or sandbox change no longer slips past the soak.** Core reads every runner file a build changes, not only the 300 GitHub's compare lists.
+- **A run's tree is cut from origin's branch, fetched first.** `run declare --cut` no longer starts from a stale local branch and names the commit it cut from; a pane on a box without git identity can commit and rebase.
+
 ## [0.4.0-dev.1194] - 2026-12-31
 
 Agents reach relays, Coolify mounts and askers' threads; long pages stay in the window
