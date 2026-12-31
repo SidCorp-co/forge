@@ -5,13 +5,13 @@
 // the card's teaching (`case-cards.ts`). Only kernel input is refused, by the case's own codes.
 // Nothing here posts to the chat: the room hears the case's outcome from the agent's own reply.
 
-import type { CaseRefusal, CaseRoomMessage, OpenCaseRequest } from '@forge/contracts/cases';
+import type { CaseRefusal, OpenCaseRequest } from '@forge/contracts/cases';
 import type {
   SupportCaseReadRequest,
   SupportCaseSayRequest,
   SupportCaseWaitRequest,
 } from '@forge/contracts/support-case';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   type CaseActor,
   listCases,
@@ -24,7 +24,7 @@ import {
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { findProjectSlugs } from '../projects/index.js';
-import { linkedThreadsOf } from './case-threads.js';
+import { linkedThreadsOf, originIn } from './case-threads.js';
 import { namedProject, peerProjectsOf, peerReadRoomRefusal, readableProject } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { refusalsOf } from './ops-writes.js';
@@ -218,27 +218,6 @@ async function say(
     ...(input.followUpAt ? { followUpAt: input.followUpAt } : {}),
   };
   return answer(await openCase(actor, projectId, req, origin));
-}
-
-/** The newest message a member wrote to the agent in `thread`: what a case opened there came from. */
-async function originIn(room: RoomRow, thread: string): Promise<CaseRoomMessage | undefined> {
-  const [said] = await db
-    .select({ message: supportActions.externalId })
-    .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.roomId, room.id),
-        eq(supportActions.thread, thread),
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-        sql`${supportActions.input} ->> 'bot' IS NULL`,
-        sql`${supportActions.input} ->> 'context' IS NULL`,
-        sql`${supportActions.input} ->> 'editOf' IS NULL`,
-      ),
-    )
-    .orderBy(desc(supportActions.createdAt))
-    .limit(1);
-  return said?.message ? { rid: room.rid, thread, message: said.message } : undefined;
 }
 
 /**

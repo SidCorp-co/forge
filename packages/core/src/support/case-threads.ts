@@ -4,7 +4,8 @@
 // in a linked thread afterwards is read back with the case, as part of its timeline, from the thread's
 // own recorded messages. Nothing is copied: the thread stays the one record of what was written.
 
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import type { CaseRoomMessage } from '@forge/contracts/cases';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { markUntrusted } from '../lib/untrusted-text.js';
@@ -82,4 +83,27 @@ export async function linkedThreadsOf(caseId: string): Promise<LinkedThread[]> {
     });
   }
   return out;
+}
+
+export async function originIn(
+  room: { id: string; rid: string },
+  thread: string,
+): Promise<CaseRoomMessage | undefined> {
+  const [said] = await db
+    .select({ message: supportActions.externalId })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.thread, thread),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        sql`${supportActions.input} ->> 'bot' IS NULL`,
+        sql`${supportActions.input} ->> 'context' IS NULL`,
+        sql`${supportActions.input} ->> 'editOf' IS NULL`,
+      ),
+    )
+    .orderBy(desc(supportActions.createdAt))
+    .limit(1);
+  return said?.message ? { rid: room.rid, thread, message: said.message } : undefined;
 }

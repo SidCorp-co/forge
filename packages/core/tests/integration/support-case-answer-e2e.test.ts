@@ -312,7 +312,6 @@ describe('ISS-1717 c5 (ruling 2): a linked thread chains into its case, with no 
   });
 });
 
-/** What the master's pass says for this project now. */
 const passLine = async () => owedLine((await composeOwed(w.box.deviceId, w.projectId)).owedNow);
 
 const originOf = async (caseId: string) =>

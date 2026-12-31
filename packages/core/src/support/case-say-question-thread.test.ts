@@ -36,7 +36,10 @@ vi.mock('./ops-scope.js', () => ({
   peerProjectsOf: async () => [],
   peerReadRoomRefusal: () => null,
 }));
-vi.mock('./case-threads.js', () => ({ linkedThreadsOf: async () => [] }));
+vi.mock('./case-threads.js', () => ({
+  linkedThreadsOf: async () => [],
+  originIn: async () => undefined,
+}));
 vi.mock('./reference-acts.js', () => ({
   asRoomAgent: async (_r: unknown, _p: unknown, run: () => unknown) => run(),
 }));

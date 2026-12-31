@@ -44,7 +44,10 @@ vi.mock('../integrations/source-host/index.js', () => ({
   readSourceAccess: async () => ({ repository: null, bound: [], covering: [], admins: [] }),
   sourceDoorSaid: () => 'the door',
 }));
-vi.mock('./case-threads.js', () => ({ linkedThreadsOf: async () => [] }));
+vi.mock('./case-threads.js', () => ({
+  linkedThreadsOf: async () => [],
+  originIn: async () => undefined,
+}));
 vi.mock('./reference-acts.js', () => ({
   asRoomAgent: async (_r: unknown, _p: unknown, run: () => unknown) => run(),
 }));

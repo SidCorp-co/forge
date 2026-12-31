@@ -81,7 +81,6 @@ export interface CaseOwed {
   sinceMs: number;
 }
 
-/** A resolved case whose asker was not told: the room thread to tell them in. */
 export interface CaseUntold {
   id: string;
   title: string;

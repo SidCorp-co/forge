@@ -132,7 +132,6 @@ export interface Owed {
     mergedAt: string;
     status: 'in_progress' | 'open';
   }[];
-  /** Landed work whose release record a standing decision gives to another (ISS-2392): said, never counted. */
   landedWorkHeld?: { issueId: string; key: string; recordBy: string }[];
   /** `in_progress` issues the wedge pass found nothing holding and left where they stand, each owed a decision (ISS-1104). */
   wedgedWork: { issueId: string; key: string; since: string }[];
@@ -154,7 +153,6 @@ export interface Owed {
   /** Member messages a room could not take in the last day, per room and cause (ISS-1046). */
   unhandledRoomMessages?: UnhandledRoomMessages[];
   cases?: CaseOwed[];
-  /** Resolved cases whose asker was not told since the answer (ISS-2391). */
   casesUntold?: CaseUntold[];
   roomAsks?: RoomAskOwed[];
   /** Voiced requests that broke "a reaction within 10 minutes, then one result" (ISS-2288 c9): said, never counted. */

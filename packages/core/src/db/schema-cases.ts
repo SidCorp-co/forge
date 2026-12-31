@@ -53,7 +53,6 @@ export const cases = pgTable(
     openedByRole: text('opened_by_role', { enum: CASE_ROLES }).notNull().$type<CaseRole>(),
     lastSeq: integer('last_seq').notNull().default(0),
     orderId: uuid('server_command_id'),
-    /** The member's room message the case was opened from (ISS-2391): all three, or none. */
     originRid: text('origin_rid'),
     originThread: text('origin_thread'),
     originMessageId: text('origin_message_id'),

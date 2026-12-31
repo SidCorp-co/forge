@@ -84,7 +84,6 @@ export async function openCase(
   actor: CaseActor,
   projectId: string,
   req: OpenCaseRequest,
-  /** The member's message the case came from: core's own fact, never part of a request. */
   origin?: CaseRoomMessage,
 ): Promise<CaseOutcome> {
   const cannot = cannotSayRefusal(req.as);
