@@ -14,9 +14,7 @@ import { AgentWorld } from '../helpers/support-agent-world.js';
 // @direct-test-of packages/core/src/development/needs-you-cases.ts
 // @direct-test-of packages/core/src/cases/owner-wait.ts
 // @direct-test-of packages/core/src/cases/access.ts
-//
-// ISS-2394 c6 (REQ-129): an ask for an act that takes project.admin waits on the admin_agent seat. It
-// stands in the Needs you of the project's admin member or agent, never of an organization's person.
+
 
 const w = new AgentWorld();
 let owner = '';

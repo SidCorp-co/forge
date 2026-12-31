@@ -1,5 +1,3 @@
-// ISS-2394 c7 (roto, on 0.4.0-dev.1194): a missing Google or Sentry binding and a missing source host
-// name the door that binds and the project.admin holder, never "an owner".
 import { refusalWayOf } from '@forge/contracts/refusal-ways';
 import { describe, expect, it, vi } from 'vitest';
 
