@@ -7,6 +7,7 @@ import {
   type CoolifyConfig,
   fetchCoolifyDeploymentLogs,
   fetchCoolifyRuntimeLogs,
+  type RuntimeLogServiceFault,
 } from '../integrations/deploy/index.js';
 import { findLastOutbound } from '../integrations/index.js';
 import {
@@ -41,7 +42,13 @@ export async function coolifyDeploymentLogs(projectId: string, input: LogsInput)
   };
 }
 
-export const RUNTIME_LOG_KEYS = ['integrationId', 'environment', 'resourceUuid', 'lines'] as const;
+export const RUNTIME_LOG_KEYS = [
+  'integrationId',
+  'environment',
+  'resourceUuid',
+  'service',
+  'lines',
+] as const;
 
 const ADD_BINDING =
   'add one: connect Coolify and bind it to the project as a deploy binding (Integrations, or POST /api/projects/:projectId/integrations)';
@@ -65,11 +72,11 @@ async function logBindings(projectId: string, environment: string | undefined) {
 
 /**
  * The live container log of one application the project's binding deploys, and of no other.
- * For a docker-compose application Coolify returns one container's log, whichever target is named.
+ * A docker-compose application runs several services: `service` names whose log is read.
  */
 export async function coolifyRuntimeLogs(
   projectId: string,
-  input: LogsInput & { environment?: string | undefined },
+  input: LogsInput & { environment?: string | undefined; service?: string | undefined },
 ) {
   const rows = await logBindings(projectId, input.environment);
   const row = resolveIntegrationRow(rows, input) as (typeof rows)[number];
@@ -95,8 +102,31 @@ export async function coolifyRuntimeLogs(
       'this integration has several targets — pass resourceUuid, as GET /integrations/coolify lists them',
     );
   }
-  return {
-    integrationId: row.id,
-    ...(await fetchCoolifyRuntimeLogs(row.pair, resourceUuid, input.lines)),
-  };
+  const read = await fetchCoolifyRuntimeLogs(row.pair, resourceUuid, input.lines, input.service);
+  if ('fault' in read) refuseService(read);
+  return { integrationId: row.id, ...read };
+}
+
+function refuseService(fault: RuntimeLogServiceFault): never {
+  const several = fault.services.join(', ');
+  if (fault.fault === 'required') {
+    throw refuseCoolify(
+      'COOLIFY_LOG_SERVICE_REQUIRED',
+      `this application runs several services (${several}); name one with service=<name> to read its log`,
+      '/service',
+    );
+  }
+  const why =
+    fault.fault === 'unknown'
+      ? `this application runs no service \`${fault.asked}\`; ${fault.services.length > 1 ? `it runs ${several}` : 'it runs one service, so read its log with no service named'}`
+      : fault.fault === 'not-running'
+        ? `no container of service \`${fault.asked}\` is held, so there is no log of it to read`
+        : `this Coolify cannot pick one service's log (it answers any name with the same container), so \`${fault.asked}\` cannot be read through it; upgrade Coolify, or read with no service named`;
+  const code =
+    fault.fault === 'unknown'
+      ? 'COOLIFY_LOG_SERVICE_UNKNOWN'
+      : fault.fault === 'not-running'
+        ? 'COOLIFY_LOG_SERVICE_NOT_RUNNING'
+        : 'COOLIFY_LOG_SERVICE_UNSELECTABLE';
+  throw refuseCoolify(code, why, '/service');
 }

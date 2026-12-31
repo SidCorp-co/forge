@@ -6,12 +6,13 @@
  */
 
 import { scrubLogText } from '@forge/observability';
+import { parse } from 'yaml';
 import {
   type BindingWithConnection,
   buildContextFromBinding,
   isPreviousCredentialValid,
 } from '../../index.js';
-import { CoolifyClient } from './client.js';
+import { CoolifyApiError, CoolifyClient } from './client.js';
 import { flattenLogs, logDigest, redactCoolifyEnvDump, tailLog } from './logs.js';
 import type { CoolifyConfig, CoolifySecrets } from './types.js';
 
@@ -82,7 +83,43 @@ function envSecrets(envs: readonly { key: string; value: string }[]): string[] {
     .map((v) => v.replace(/^'(.*)'$/, '$1').trim());
 }
 
+/** The compose services an application runs; none where it is one container. */
+function composeServices(app: { build_pack?: string; docker_compose_raw?: string | null }) {
+  if (app.build_pack !== 'dockercompose') return [];
+  let doc: unknown;
+  try {
+    doc = parse(app.docker_compose_raw ?? '');
+  } catch {
+    return [];
+  }
+  const services = (doc as { services?: unknown } | null)?.services;
+  return services && typeof services === 'object' ? Object.keys(services) : [];
+}
+
+/** A name no compose file can hold: a Coolify that reads `service_name` answers it 404. */
+const NO_SUCH_SERVICE = 'forge-probe--no-such-service';
+
+async function picksByService(client: CoolifyClient, resourceUuid: string): Promise<boolean> {
+  try {
+    await client.getApplicationLogs(resourceUuid, { lines: 1, serviceName: NO_SUCH_SERVICE });
+    return false;
+  } catch (err) {
+    if (err instanceof CoolifyApiError && err.status === 404) return true;
+    throw err;
+  }
+}
+
+/** Why a service's log was not read: each is a refusal the door words. */
+export type RuntimeLogServiceFault =
+  | { fault: 'unknown'; asked: string; services: string[] }
+  | { fault: 'required'; services: string[] }
+  | { fault: 'unselectable'; asked: string; services: string[] }
+  | { fault: 'not-running'; asked: string; services: string[] };
+
 interface CoolifyRuntimeLogsResult {
+  service?: string;
+  services?: string[];
+  note?: string;
   resourceUuid: string;
   logs: string;
   truncated: boolean;
@@ -94,13 +131,32 @@ export async function fetchCoolifyRuntimeLogs(
   pair: BindingWithConnection,
   resourceUuid: string,
   lines?: number,
-): Promise<CoolifyRuntimeLogsResult> {
+  service?: string,
+): Promise<CoolifyRuntimeLogsResult | RuntimeLogServiceFault> {
   const ctx = buildContextFromBinding<CoolifyConfig, CoolifySecrets>(pair);
   const client = buildClient(ctx);
-  const res = await client.getApplicationLogs(
-    resourceUuid,
-    lines !== undefined ? { lines } : undefined,
-  );
+  const services = composeServices(await client.getApplication(resourceUuid));
+  if (service !== undefined && !services.includes(service)) {
+    return { fault: 'unknown', asked: service, services };
+  }
+  const several = services.length > 1;
+  const picks = several && (await picksByService(client, resourceUuid));
+  if (several && service !== undefined && !picks) {
+    return { fault: 'unselectable', asked: service, services };
+  }
+  if (service === undefined && picks) return { fault: 'required', services };
+  let res: { logs?: string };
+  try {
+    res = await client.getApplicationLogs(resourceUuid, {
+      ...(lines !== undefined ? { lines } : {}),
+      ...(several && service !== undefined ? { serviceName: service } : {}),
+    });
+  } catch (err) {
+    if (service !== undefined && err instanceof CoolifyApiError && err.status === 404) {
+      return { fault: 'not-running', asked: service, services };
+    }
+    throw err;
+  }
   const raw = typeof res.logs === 'string' ? res.logs : '';
   const extraSecrets = [
     ctx.secrets.apiToken,
@@ -111,6 +167,13 @@ export async function fetchCoolifyRuntimeLogs(
   const { text, truncated } = tailLog(scrubbed, lines);
   return {
     resourceUuid,
+    ...(service !== undefined ? { service } : {}),
+    ...(several && service === undefined
+      ? {
+          services,
+          note: `this application runs ${services.length} services (${services.join(', ')}) and this Coolify cannot pick one: the log is one container's, never the whole application's`,
+        }
+      : {}),
     logs: text,
     truncated,
     fetchedAt: new Date().toISOString(),

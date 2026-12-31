@@ -18,6 +18,7 @@ export {
   buildClient,
   fetchCoolifyDeploymentLogs,
   fetchCoolifyRuntimeLogs,
+  type RuntimeLogServiceFault,
 } from './coolify/log-fetch.js';
 export { runtimeLogHint } from './coolify/runtime-log-hint.js';
 export {

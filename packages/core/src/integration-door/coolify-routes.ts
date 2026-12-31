@@ -102,6 +102,7 @@ const runtimeLogsQuerySchema = z
     integrationId: z.uuid().optional(),
     environment: z.string().min(1).max(100).optional(),
     resourceUuid: z.string().min(1).max(200).optional(),
+    service: z.string().min(1).max(100).optional(),
     lines: linesSchema,
   })
   .strict();

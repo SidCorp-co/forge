@@ -57,6 +57,9 @@ export interface CoolifyApplicationResponse {
   git_branch?: string;
   git_commit_sha?: string;
   status?: string;
+  build_pack?: string;
+  /** The compose file of a `dockercompose` application, as the repository holds it. */
+  docker_compose_raw?: string | null;
 }
 
 export interface CoolifyApplicationLogsResponse {

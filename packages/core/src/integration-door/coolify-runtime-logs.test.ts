@@ -97,6 +97,7 @@ describe('the running container log door (ISS-2319)', () => {
     expect(logs).not.toContain('sunflowerfield');
     expect(logs).not.toContain('q7Zr-91xk-LmPd');
     expect(sent.sort()).toEqual([
+      'GET /api/v1/applications/app-own',
       'GET /api/v1/applications/app-own/envs',
       'GET /api/v1/applications/app-own/logs',
     ]);
@@ -145,5 +146,60 @@ describe('the running container log door (ISS-2319)', () => {
     const said = await refused(`${door}${tail}`, { method });
     expect(said.code).toBe('COOLIFY_LOG_READ_ONLY');
     expect(sent).toEqual([]);
+  });
+
+  describe('an application of several services (ISS-2402 c5, FB-1264)', () => {
+    const compose = 'services:\n  frontend:\n    image: a\n  backend:\n    image: b\n';
+    /** A Coolify that reads `service_name` (`picks`), or one that ignores it. */
+    const coolify = (picks: boolean) =>
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        const at = new URL(url);
+        sent.push(`${init.method} ${at.pathname}${at.search}`);
+        if (at.pathname.endsWith('/envs')) return new Response('[]');
+        if (!at.pathname.endsWith('/logs')) {
+          return new Response(
+            JSON.stringify({ build_pack: 'dockercompose', docker_compose_raw: compose }),
+          );
+        }
+        const name = at.searchParams.get('service_name');
+        if (picks && name && name !== 'backend' && name !== 'frontend') {
+          return new Response(JSON.stringify({ message: 'No container found' }), { status: 404 });
+        }
+        return new Response(JSON.stringify({ logs: `log of ${picks ? name : 'frontend'}` }));
+      });
+
+    it.each(['backend', 'frontend'])('reads the %s log by its service name', async (service) => {
+      state.coolifyRows = bound();
+      coolify(true);
+      const res = await app().request(`${door}?service=${service}`);
+      expect(await res.json()).toMatchObject({ service, logs: `log of ${service}` });
+    });
+
+    it('refuses a service the application does not run, reading no log', async () => {
+      state.coolifyRows = bound();
+      coolify(true);
+      const said = await refused(`${door}?service=worker`);
+      expect(said.code).toBe('COOLIFY_LOG_SERVICE_UNKNOWN');
+      expect(said.message).toContain('frontend, backend');
+      expect(sent.filter((s) => s.includes('/logs'))).toEqual([]);
+    });
+
+    it('asks for a service where none is named', async () => {
+      state.coolifyRows = bound();
+      coolify(true);
+      const said = await refused(door);
+      expect(said.code).toBe('COOLIFY_LOG_SERVICE_REQUIRED');
+      expect(said.message).toContain('frontend, backend');
+    });
+
+    it('never hands one container’s log for a service a Coolify cannot pick', async () => {
+      state.coolifyRows = bound();
+      coolify(false);
+      const said = await refused(`${door}?service=backend`);
+      expect(said.code).toBe('COOLIFY_LOG_SERVICE_UNSELECTABLE');
+      const body = (await (await app().request(door)).json()) as { note: string };
+      expect(body.note).toContain('frontend, backend');
+      expect(body.note).toContain('never the whole');
+    });
   });
 });
