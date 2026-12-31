@@ -12,7 +12,7 @@ import { db, type Tx } from '../db/client.js';
 import { rowsOf } from '../db/raw-sql.js';
 import { idOfParts, memoizedPerId, partsOf } from '../db/read-memo.js';
 import { pipelineRuns } from '../db/schema.js';
-import { accountActor, residueUnchangedSql } from '../issues/index.js';
+import { accountActor, holdingReleaseRunsSql, residueUnchangedSql } from '../issues/index.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { unclosedOf } from './close-failure.js';
 import { shippedIntoCloseReason } from './close-reason.js';
@@ -44,6 +44,32 @@ export async function markResidue(
     { merge: { rosterUnclosed: [...unclosed] }, touch: false },
     executor,
   );
+}
+
+/**
+ * A residue its holder closed by hand is written onto `rosterClosed` of each shipped release that
+ * holds it (`issues/release-evidence.ts:holdingReleaseRunsSql`, which decides whether it counts), so
+ * the release's page and every roster reader name it, as its issue page already does (FB-1630).
+ */
+export async function nameClosedResidue(issueId: string): Promise<void> {
+  const rows = rowsOf<{ id: string }>(
+    await db.execute(sql`
+      SELECT h.id FROM issues i
+        CROSS JOIN LATERAL (${holdingReleaseRunsSql(sql`i.id::text`, sql`i.project_id`)}) AS h
+        JOIN pipeline_runs r ON r.id = h.id
+       WHERE i.id = ${issueId}::uuid AND i.status = 'closed'
+         AND (r.release_roster -> 'rosterUnclosed') @> to_jsonb(i.id::text)
+         AND NOT (r.release_roster -> 'rosterClosed') @> to_jsonb(i.id::text)`),
+  );
+  for (const run of rows) {
+    await writeRunMetadata(run.id, {
+      value: sql`jsonb_set(coalesce(metadata, '{}'::jsonb), '{rosterClosed}', (
+        SELECT jsonb_agg(DISTINCT id) FROM jsonb_array_elements_text(
+          coalesce(metadata -> 'rosterClosed', '[]'::jsonb) || ${JSON.stringify([issueId])}::jsonb
+        ) AS t(id)))`,
+      touch: true,
+    });
+  }
 }
 
 /**

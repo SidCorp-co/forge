@@ -2,11 +2,18 @@ import { TERMINAL_PIPELINE_RUN_STATUSES } from '@forge/contracts/run-machine';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { recoverStrandedReleasing } from './releasing-recovery.js';
+import { nameClosedResidue } from './residue.js';
 
 const TERMINAL_STATUSES = new Set<string>(TERMINAL_PIPELINE_RUN_STATUSES);
 
 /** A run that ended without finishing or aborting its release batch releases the batch's claims. */
 export function registerReleaseBatchClaimSubscriber(): void {
+  consume('issue.transitioned', {
+    name: 'release-residue-closed',
+    handle: async (p) => {
+      if (p.from === 'awaiting_release' && p.to === 'closed') await nameClosedResidue(p.id);
+    },
+  });
   consume('run.transitioned', {
     name: 'release-batch-claims',
     handle: async (p) => {

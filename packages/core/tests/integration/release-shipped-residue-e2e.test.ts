@@ -332,6 +332,13 @@ const postRefused = async (text: string) => {
   const out = await postClaimRefusal(world.projectId, { text });
   return out && !out.ok ? (out.refusals[0] ?? null) : null;
 };
+const residueOnRun = async (id: string) =>
+  (
+    await rows<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM pipeline_runs
+       WHERE project_id = ${world.projectId}
+         AND (release_roster -> 'rosterClosed') @> to_jsonb(${id}::text)`)
+  )[0]?.n !== 0;
 const closeByHand = (id: string) =>
   api(world.token, 'POST', `/api/issues/${id}/transition`, { toStatus: 'closed' });
 
@@ -354,6 +361,10 @@ describe('FB-1630: a residue its holder closes by hand counts as shipped in the 
     expect(closed.status, JSON.stringify(closed.body)).toBeLessThan(300);
     expect(await statusOf(held)).toBe('closed');
     expect(await shippedIn(held)).toBe(version);
+    await settleOutbox();
+    const page = await call('GET', `/releases/${version}`);
+    const release = page.body.release as { issues: { id?: string; issueId?: string }[] };
+    expect(release.issues.map((i) => i.id ?? i.issueId)).toContain(held);
     expect(await draftRoster()).not.toContain(held);
     expect(await postRefused(`ISS-13 is released to production in ${version}.`)).toBeNull();
     const [records] = await rows<{ n: number }>(sql`
@@ -366,6 +377,8 @@ describe('FB-1630: a residue its holder closes by hand counts as shipped in the 
     await db.execute(sql`UPDATE pipeline_runs SET release_released_at = NULL WHERE id = ${runId}`);
     expect((await closeByHand(held)).status).toBeLessThan(300);
     expect(await shippedIn(held)).toBeNull();
+    await settleOutbox();
+    expect(await residueOnRun(held)).toBe(false);
     expect(await draftRoster()).toContain(held);
   });
 
@@ -374,6 +387,8 @@ describe('FB-1630: a residue its holder closes by hand counts as shipped in the 
     await db.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${held}`);
     expect((await closeByHand(held)).status).toBeLessThan(300);
     expect(await shippedIn(held)).toBeNull();
+    await settleOutbox();
+    expect(await residueOnRun(held)).toBe(false);
     expect(await draftRoster()).toContain(held);
   });
 

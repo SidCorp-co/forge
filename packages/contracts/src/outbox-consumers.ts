@@ -35,6 +35,7 @@ export const OUTBOX_CONSUMERS = {
 		"steward",
 		"support-results",
 		"support-wait-settle",
+		"release-residue-closed",
 	],
 	"issue.dependency.changed": ["ws-broadcast", "dependency-health"],
 	"issue.landedWorkLeft": ["master-wake"],
