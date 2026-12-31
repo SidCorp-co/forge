@@ -3,18 +3,7 @@ use super::*;
 /// Each answer `judge-login` cannot sign in with, and what its refusal says: `api` signs the
 /// right password in, `redirecting` answers it with a redirect.
 pub(super) fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value, &'static str)> {
-    let with = |extra: Value| {
-        let mut o =
-            json!({ "loginRoute": "/api/auth/local", "email": EMAIL, "password": PASSWORD });
-        for (k, v) in extra.as_object().unwrap() {
-            if v.is_null() {
-                o.as_object_mut().unwrap().remove(k);
-            } else {
-                o[k] = v.clone();
-            }
-        }
-        o.to_string()
-    };
+    let with = forge_secret_with;
     let unrouted = {
         let mut a = answer(api, &forge_secret());
         a["deployment"]["routes"] = Value::Null;
@@ -106,4 +95,16 @@ pub(super) fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value
             "core answered no deployment",
         ),
     ]
+}
+
+fn forge_secret_with(extra: Value) -> String {
+    let mut o = json!({ "loginRoute": "/api/auth/local", "email": EMAIL, "password": PASSWORD });
+    for (k, v) in extra.as_object().unwrap() {
+        if v.is_null() {
+            o.as_object_mut().unwrap().remove(k);
+        } else {
+            o[k] = v.clone();
+        }
+    }
+    o.to_string()
 }
