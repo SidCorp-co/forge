@@ -307,7 +307,7 @@ export async function recordMasterDialog(args: {
   deviceId: string;
   sessionId: string;
   dialog: { text: string; source: 'pane' | 'hooks' } | null;
-  stop?: SessionStop | null;
+  stop?: SessionStop | null | undefined;
   now?: Date;
 }): Promise<void> {
   const now = args.now ?? new Date();

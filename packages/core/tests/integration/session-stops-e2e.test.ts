@@ -31,7 +31,10 @@ let slug = '';
 beforeAll(async () => {
   const user = await createTestUser({ verified: true });
   projectId = (await createTestProject(user.id)).id;
-  [{ slug }] = await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${projectId}`);
+  const [project] = await rows<{ slug: string }>(
+    sql`SELECT slug FROM projects WHERE id = ${projectId}`,
+  );
+  slug = project?.slug ?? '';
   deviceId = await createTestDevice(user.id, { name: 'box' });
   await bindTestRunner(projectId, deviceId);
   box = (
