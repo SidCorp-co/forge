@@ -74,6 +74,7 @@ export {
 } from './inbound-secret.js';
 export {
   actingHeaders,
+  actingMasterOf,
   httpUpstreamOf,
   MCP_RELAY_BODY_MAX_BYTES,
   readRelayTicket,

@@ -9,6 +9,7 @@ import type { IntegrationRefusalCode } from '@forge/contracts/integrations';
 import { Hono } from 'hono';
 import {
   actingHeaders,
+  actingMasterOf,
   holdersToAsk,
   MCP_RELAY_BODY_MAX_BYTES,
   readRelayTicket,
@@ -88,7 +89,7 @@ mcpRelayRoutes.on(
       ),
       ...(body ? { body } : {}),
       signal: c.req.raw.signal,
-      acting: actingHeaders(grant, run),
+      acting: actingHeaders(grant, run, await actingMasterOf(grant)),
     });
   },
 );

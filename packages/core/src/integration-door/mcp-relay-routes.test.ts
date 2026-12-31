@@ -30,9 +30,13 @@ vi.mock('../integrations/forge-reads.js', () => ({
 }));
 
 const upstreamOf = vi.fn();
+const masterOf = vi.fn(
+  async (_grant: unknown): Promise<string | null> => 'forge-master-getcontent',
+);
 vi.mock('../integrations/mcp-relay.js', async (orig) => ({
   ...(await orig<typeof import('../integrations/mcp-relay.js')>()),
   relayUpstreamOf: (...args: unknown[]) => upstreamOf(...args),
+  actingMasterOf: (grant: unknown) => masterOf(grant),
 }));
 
 const RUN = '11ea4de0-c653-4539-a86b-45b468003c03';
@@ -116,11 +120,22 @@ describe('the project relay a master calls on its pane ticket (REQ-163)', () => 
     expect(up?.headers.get('x-forge-acting-project')).toBe('p-own');
     expect(up?.headers.get('x-forge-acting-device')).toBe('device-sid-xeon-1');
     expect(up?.headers.get('x-forge-acting-run')).toBe(RUN);
+    expect(up?.headers.get('x-forge-acting-master')).toBe('forge-master-getcontent');
     const text = await res.text();
     expect(text).toContain('"ok"');
     expect(text).not.toContain('provider-credential');
     expect(res.headers.get('authorization')).toBeNull();
     expect([...res.headers.values()].join(' ')).not.toContain(ticket);
+  });
+
+  it("names the resident master on a master's own call, which names no run (ISS-2387 c6)", async () => {
+    const ticket = await ticketFor('b-own', 'p-own');
+    expect((await call('b-own', ticket, '{}')).status).toBe(200);
+    expect(sent[0]?.headers.get('x-forge-acting-master')).toBe('forge-master-getcontent');
+    expect(sent[0]?.headers.get('x-forge-acting-run')).toBeNull();
+    masterOf.mockResolvedValueOnce(null);
+    await call('b-own', ticket, '{}');
+    expect(sent[1]?.headers.get('x-forge-acting-master')).toBeNull();
   });
 
   it('refuses a call naming no declared open run of its box by name, and sends nothing (ISS-2410)', async () => {

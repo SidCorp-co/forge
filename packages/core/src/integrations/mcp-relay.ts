@@ -4,7 +4,11 @@
 // else. Core resolves the provider's endpoint and credential on every call, refreshing an expiring
 // one, and the agent's environment never holds it.
 
+import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
+import { and, eq, notInArray } from 'drizzle-orm';
 import { jwtVerify, SignJWT } from 'jose';
+import { db } from '../db/client.js';
+import { agentSessions, terminalAgentSessionStatuses } from '../db/schema.js';
 import { env } from '../lib/env.js';
 import { guardedFetch } from '../lib/public-egress.js';
 import { listAgentGrantedBindings } from './agent-access-store.js';
@@ -142,13 +146,34 @@ const FORWARDED = [
 
 const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export async function actingMasterOf(grant: RelayGrant): Promise<string | null> {
+  if (!grant.deviceId) return null;
+  const [row] = await db
+    .select({ id: agentSessions.id, metadata: agentSessions.metadata })
+    .from(agentSessions)
+    .where(
+      and(
+        eq(agentSessions.deviceId, grant.deviceId),
+        eq(agentSessions.projectId, grant.projectId),
+        eq(agentSessions.kind, MASTER_SESSION_KIND),
+        notInArray(agentSessions.status, [...terminalAgentSessionStatuses]),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const name = (row.metadata as Record<string, unknown> | null)?.terminalName;
+  return typeof name === 'string' && name.length > 0 ? name : row.id;
+}
+
 export function actingHeaders(
   grant: RelayGrant,
   namedRun: string | undefined,
+  master: string | null = null,
 ): Record<string, string> {
   return {
     'x-forge-acting-project': grant.projectId,
     ...(grant.deviceId ? { 'x-forge-acting-device': grant.deviceId } : {}),
+    ...(master ? { 'x-forge-acting-master': master } : {}),
     ...(namedRun && RUN_ID.test(namedRun) ? { 'x-forge-acting-run': namedRun.toLowerCase() } : {}),
   };
 }
