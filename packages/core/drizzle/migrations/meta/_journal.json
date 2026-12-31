@@ -5895,6 +5895,13 @@
       "when": 1866672000000,
       "tag": "0965_a_criterion_whose_only_gap_is_a_past_timing_closes_accepted_missed",
       "breakpoints": true
+    },
+    {
+      "idx": 953,
+      "version": "7",
+      "when": 1866758400000,
+      "tag": "0966_the_guides_name_the_fields_read_judge_exec_series_below_and_the_accepted_missed_close",
+      "breakpoints": true
     }
   ]
 }
