@@ -1,0 +1,1 @@
+**A master calls its project's relayed MCP tools with `forge-runner relay`.** It uses the pane's own relay ticket, reads a large argument such as an app bundle from a file, and names the acting master to the provider.
