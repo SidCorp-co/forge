@@ -14,8 +14,14 @@ export interface ResolvedJobMcpServers {
 }
 
 /** The MCP servers a job or session of this project carries: its granted integration bindings. */
-async function resolveJobMcpServers(args: { projectId: string }): Promise<ResolvedJobMcpServers> {
-  const granted = await jobsPorts().mcpServers.applyGrantedMcpServers(args.projectId);
+async function resolveJobMcpServers(args: {
+  projectId: string;
+  deviceId?: string | undefined;
+}): Promise<ResolvedJobMcpServers> {
+  const granted = await jobsPorts().mcpServers.applyGrantedMcpServers(
+    args.projectId,
+    args.deviceId,
+  );
   return {
     mcpServers: granted.map,
     resolvedNames: Object.keys(granted.map ?? {}),
@@ -23,6 +29,10 @@ async function resolveJobMcpServers(args: { projectId: string }): Promise<Resolv
   };
 }
 
-export async function resolveSessionMcpServers(projectId: string): Promise<ResolvedJobMcpServers> {
-  return resolveJobMcpServers({ projectId });
+/** `deviceId`: the box the servers are handed to, named in each relay ticket as the caller (REQ-163). */
+export async function resolveSessionMcpServers(
+  projectId: string,
+  deviceId?: string,
+): Promise<ResolvedJobMcpServers> {
+  return resolveJobMcpServers({ projectId, deviceId });
 }

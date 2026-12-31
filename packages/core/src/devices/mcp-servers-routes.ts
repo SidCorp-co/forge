@@ -24,7 +24,7 @@ deviceMcpServerRoutes.get(
     const { projectId } = c.req.valid('query');
     await assertDeviceBoundToProject(device.id, projectId);
 
-    const { mcpServers, resolvedNames } = await resolveSessionMcpServers(projectId);
+    const { mcpServers, resolvedNames } = await resolveSessionMcpServers(projectId, device.id);
     return c.json({ mcpServers: mcpServers ?? {}, resolvedNames });
   },
 );

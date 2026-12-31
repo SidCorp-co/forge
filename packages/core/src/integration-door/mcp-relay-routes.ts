@@ -8,6 +8,8 @@
 import type { IntegrationRefusalCode } from '@forge/contracts/integrations';
 import { Hono } from 'hono';
 import {
+  actingHeaders,
+  MCP_RELAY_BODY_MAX_BYTES,
   readRelayTicket,
   relayedBinding,
   relayToUpstream,
@@ -45,7 +47,7 @@ mcpRelayRoutes.on(
     if (!grant || grant.bindingId !== c.req.param('bindingId')) {
       throw refuse(
         'INTEGRATION_RELAY_FORBIDDEN',
-        "this relay is opened only by the relay ticket Forge put in the run's MCP config for this binding; it is missing, expired or for another binding, so start a new run to be handed a fresh one",
+        "this relay is opened only by the relay ticket Forge put in the run's MCP config for this binding; it is missing, expired or for another binding, so nothing was relayed. A new pane or run of the project is handed a fresh one, and only for a binding a project admin has granted to agents (Settings → Integrations, beside the integration)",
         '/headers/authorization',
       );
     }
@@ -64,14 +66,23 @@ mcpRelayRoutes.on(
       );
     }
     const method = c.req.method;
+    const body = method === 'POST' ? await c.req.arrayBuffer() : undefined;
+    if (body && body.byteLength > MCP_RELAY_BODY_MAX_BYTES) {
+      throw refuse(
+        'INTEGRATION_RELAY_BODY_TOO_LARGE',
+        `the message is ${body.byteLength} bytes and the relay carries at most ${MCP_RELAY_BODY_MAX_BYTES} bytes in one call, so nothing was sent to ${pair.binding.provider}; send the payload in parts the provider's tool takes, or a smaller one`,
+        '/body',
+      );
+    }
     return relayToUpstream(upstream, {
       method,
       header: (name) => c.req.header(name),
       paramHeaders: Array.from(c.req.raw.headers.entries()).filter(([name]) =>
         name.startsWith('mcp-param-'),
       ),
-      ...(method === 'POST' ? { body: await c.req.arrayBuffer() } : {}),
+      ...(body ? { body } : {}),
       signal: c.req.raw.signal,
+      acting: actingHeaders(grant, c.req.header('x-forge-run')),
     });
   },
 );

@@ -71,7 +71,9 @@ export {
   rotateHeldInboundSecret,
 } from './inbound-secret.js';
 export {
+  actingHeaders,
   httpUpstreamOf,
+  MCP_RELAY_BODY_MAX_BYTES,
   readRelayTicket,
   relayedBinding,
   relayToUpstream,

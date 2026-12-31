@@ -133,6 +133,7 @@ interface JobsPorts {
   mcpServers: {
     applyGrantedMcpServers(
       projectId: string,
+      deviceId?: string,
     ): Promise<{ map: Record<string, unknown> | null; produced: ProducedMcpServer[] }>;
   };
   /**

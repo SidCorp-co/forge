@@ -13,6 +13,7 @@ interface ProducedMcpServer {
 async function resolveGrantedMcpEntries(
   projectId: string,
   produced?: ProducedMcpServer[],
+  deviceId?: string,
 ): Promise<Record<string, Record<string, unknown>>> {
   const entries: Record<string, Record<string, unknown>> = {};
   for (const decl of directMcpIntegrations()) {
@@ -65,7 +66,7 @@ async function resolveGrantedMcpEntries(
         // REQ-21 BC-2: an HTTP server is reached through Forge's relay with a ticket for this one
         // binding, so the provider credential never enters the run's config or environment
         const handed = httpUpstreamOf(built)
-          ? await relayEntryFor({ projectId, bindingId: pair.binding.id })
+          ? await relayEntryFor({ projectId, bindingId: pair.binding.id, deviceId })
           : built;
         // REQ-12 BC-22: the hand-off passes the egress rule over the surface its provider declares
         const passed = handed ? await egressDeep(projectId, path.egressSurface, handed) : null;
@@ -115,9 +116,13 @@ interface GrantedMcpApplication {
 }
 
 /** This project's granted integration entries, keyed by server name; `null` where none is granted. */
-export async function applyGrantedMcpServers(projectId: string): Promise<GrantedMcpApplication> {
+export async function applyGrantedMcpServers(
+  projectId: string,
+  /** The box the entries are handed to, signed into each relay ticket as its caller (REQ-163). */
+  deviceId?: string,
+): Promise<GrantedMcpApplication> {
   const produced: ProducedMcpServer[] = [];
-  const entries = await resolveGrantedMcpEntries(projectId, produced);
+  const entries = await resolveGrantedMcpEntries(projectId, produced, deviceId);
   if (produced.length === 0) return { map: null, produced };
   return { map: entries, produced };
 }
