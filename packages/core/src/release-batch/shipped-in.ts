@@ -1,12 +1,12 @@
 // A version closes the issue into the release holding its landing; `none` says no shipped release holds it, so the next release takes it.
 // Only what Forge's rows contradict is refused: a release that never shipped, or one cut before the issue landed.
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { postIssueNotice } from '../comments/index.js';
 import { db } from '../db/client.js';
 import { rowsOf, uuidArray } from '../db/raw-sql.js';
-import { memoizedPerId, rowsPerProject } from '../db/read-memo.js';
-import { type IssueStatus, issues, pipelineRuns } from '../db/schema.js';
+import { rowsPerProject } from '../db/read-memo.js';
+import { type IssueStatus, issues } from '../db/schema.js';
 import { resolveSourceHost } from '../integrations/source-host/index.js';
 import {
   accountActor,
@@ -37,9 +37,7 @@ import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
 import { arrivedOnlyAfter, type OwedRelease, owedReleases } from './shipped-in-arrived.js';
 import { refuseNotHeld } from './shipped-in-held.js';
-import { shippedReleaseRuns } from './shipped-releases.js';
 import { type ShippedVersion, shippedVersions } from './shipped-versions.js';
-import { issueIdsOf } from './versions.js';
 
 export type ShippedInOwed = ReadonlyMap<
   string,
@@ -299,7 +297,6 @@ export async function shipInto(args: {
   actor: TransitionActor;
   authorId: string;
   notice: string;
-  /** The close's own short reason naming the release; the notice carries the record. */
   reason: string;
 }): Promise<void> {
   const { row, release } = args;
