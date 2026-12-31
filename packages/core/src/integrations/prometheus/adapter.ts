@@ -23,7 +23,7 @@ import {
   monitoringConnectionPatchSecretsSchema,
   monitoringConnectionSecretsSchema,
 } from '@forge/contracts/monitoring';
-import { say } from '@forge/contracts/said';
+import { say, verbatim } from '@forge/contracts/said';
 import { stableStringify } from '../../lib/canonical-json.js';
 import { logger } from '../../lib/logger.js';
 import {
@@ -32,8 +32,10 @@ import {
   decryptConnectionSecrets,
   findConnectionById,
   forgeReads,
+  healthOf,
   type IntegrationAdapterMethods,
   type IntegrationConnectionRow,
+  recordHealth,
   type VerifyBindingTargetArgs,
 } from '../index.js';
 import {
@@ -168,15 +170,16 @@ const methods: IntegrationAdapterMethods<Config, Secrets> = {
   },
   verifyBindingTarget: verifyMonitoringTarget,
 
+  // the sweep and the Test act drop the answer: a reading not recorded here leaves "Not verified" (ISS-2393)
   async healthcheck(ctx) {
     const conn = monitoringConnectionOf({ config: ctx.config, secretsEnc: null });
-    if (!conn) {
-      return { status: 'error', message: "this connection's config is no monitoring connection's" };
-    }
-    const refused = await connectionHealth({ config: conn.config, secrets: ctx.secrets });
-    return refused === null
-      ? { status: 'ok', diagnostics: { ruler: conn.config.ruler } }
-      : { status: 'error', message: refused };
+    const refused = conn
+      ? await connectionHealth({ config: conn.config, secrets: ctx.secrets })
+      : "this connection's config is no monitoring connection's";
+    const status = refused === null ? 'ok' : 'error';
+    const says = refused === null ? null : verbatim(refused);
+    await recordHealth(ctx, { connection: { status, detail: says } });
+    return healthOf(status, says ?? undefined, conn ? { ruler: conn.config.ruler } : undefined);
   },
 
   handleInbound: () => {

@@ -190,6 +190,32 @@ describe('a monitoring binding is refused by name, nothing saved (c2)', () => {
   });
 });
 
+describe("a connection's health is recorded by its check (ISS-2393)", () => {
+  const read = async (id: string) => {
+    const list = await api(w.ownerJwt, 'GET', '/api/integration-connections');
+    return (list.body.items as Body[]).find((c) => c.id === id);
+  };
+
+  it('reads connected once bound, and error with why once the server refuses it', async () => {
+    const made = await connect(w.ownerJwt, w.backend, 'file', [
+      { projectId: w.projects.C.id, target: {} },
+    ]);
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = (made.body.connection as Body).id as string;
+    expect((await read(id))?.directoryStatus).toBe('connected');
+
+    const wasOpen = w.backend.shape.open;
+    w.backend.shape.open = false;
+    w.backend.revoked = true;
+    await api(w.ownerJwt, 'POST', `/api/integration-connections/${id}/test`, {});
+    w.backend.revoked = false;
+    w.backend.shape.open = wasOpen;
+    const refused = await read(id);
+    expect(refused?.directoryStatus).toBe('error');
+    expect(refused?.lastHealthDetail).toContain('401');
+  });
+});
+
 describe('what core renders for the connection (c2)', () => {
   it('each rule kind is pushed scoped to its project, carrying its `for` and project label', async () => {
     const res = await rebind(w.ownerJwt, w.projects.A.id, w.bindings.A, WATCHED);
