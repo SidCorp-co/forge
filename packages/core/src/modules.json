@@ -1460,7 +1460,8 @@
         "supportChannelCommonIssues",
         "supportChannelSwitches",
         "supportOwnerAsks",
-        "supportRoomIncidents"
+        "supportRoomIncidents",
+        "supportReadProposals"
       ],
       "serves": ["REQ-75", "REQ-77"]
     },
