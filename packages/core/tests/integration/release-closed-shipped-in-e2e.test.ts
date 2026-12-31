@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { waitingForReleaseSql } from '../../src/issues/index.js';
+import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -44,7 +45,7 @@ let projectId: string;
 let ownerId: string;
 let token: string;
 const fx = releaseWorld(() => ({ projectId, ownerId }));
-markTrailWorld();
+const { claim } = markTrailWorld();
 
 beforeAll(async () => {
   testEnv();
@@ -177,5 +178,27 @@ describe('a shipped-in record over an issue whose live criterion is short (RELEA
       sql`SELECT metadata -> 'rosterClosed' AS closed FROM pipeline_runs WHERE id = ${run}`,
     );
     expect(meta?.closed ?? [], 'nothing recorded').toEqual([]);
+  });
+});
+
+describe('an issue marked before a release was cut that reached the gate only after it (ISS-2378)', () => {
+  it('is owed that release, so neither a cut nor the sweep carries it again (ISS-2093)', async () => {
+    const id = await fx.judgedRow(A, minutesAgo(120));
+    await claim(id, A);
+    await shipped('0.4.0', C1, -1);
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, machine_version,
+                                      actor_type, actor_agency, actor_id, source, created_at)
+      VALUES ('issue', ${id}, 'in_progress', 'awaiting_release', ${ISSUE_MACHINE.shapes.length},
+              'user', 'agent', ${ownerId}, 'test', now() + interval '2 minutes')`);
+
+    const cut = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, {
+      issueIds: [id],
+    });
+    await sweepAutomaticReleases();
+
+    expect(JSON.stringify(cut.body)).toContain('RELEASE_SHIPPED_IN_OWED');
+    expect((await fx.holdOf(id))?.reason).toContain('0.4.0');
+    expect(await waits(id)).toBe(true);
   });
 });

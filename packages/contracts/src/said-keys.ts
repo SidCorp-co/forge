@@ -555,7 +555,7 @@ export const SAID = {
 		en: "It is queued for a later automatic release",
 	},
 	"issues.releaseHold.cause.releaseShippedInOwed": {
-		en: "Marked merged after a release that may hold it was cut",
+		en: "A release cut before this reached the gate may hold it",
 	},
 	"issues.releaseHold.act.releaseShippedInOwed": {
 		en: "record which release holds its landing, read with git",

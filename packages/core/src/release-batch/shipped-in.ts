@@ -35,56 +35,27 @@ import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './
 import { settleNoRelease } from './person-wait.js';
 import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
+import { arrivedOnlyAfter, type OwedRelease, owedReleases } from './shipped-in-arrived.js';
 import { refuseNotHeld } from './shipped-in-held.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 import { type ShippedVersion, shippedVersions } from './shipped-versions.js';
 import { issueIdsOf } from './versions.js';
-
-export interface OwedRelease {
-  runId: string;
-  version: string;
-  commit: string | null;
-  cutAt: Date;
-  issueIds: readonly string[];
-}
 
 export type ShippedInOwed = ReadonlyMap<
   string,
   { releases: readonly OwedRelease[]; commit: MarkedCommit | null }
 >;
 
-async function owedReleases(projectId: string): Promise<OwedRelease[]> {
-  const [batch, shipped] = await Promise.all([
-    shippedReleaseRuns(projectId),
-    shippedVersions(projectId),
-  ]);
-  const cut = new Set(batch.map((r) => r.runId));
-  const recorded = shipped.filter((v) => !cut.has(v.runId));
-  if (recorded.length === 0) return batch;
-  const rosterOf = await memoizedPerId(
-    'owedReleaseRosters',
-    recorded.map((r) => r.runId),
-    async (ids) => {
-      const rows = await db
-        .select({ id: pipelineRuns.id, roster: pipelineRuns.releaseRoster })
-        .from(pipelineRuns)
-        .where(inArray(pipelineRuns.id, [...ids]));
-      return new Map(
-        rows.map((r) => [r.id, issueIdsOf((r.roster ?? {}) as Record<string, unknown>)]),
-      );
-    },
-  );
-  return [...batch, ...recorded.map((v) => ({ ...v, issueIds: rosterOf.get(v.runId) ?? [] }))].sort(
-    (a, b) => a.cutAt.getTime() - b.cutAt.getTime(),
-  );
-}
-
 export async function shippedInOwed(
   projectId: string,
   issueIds: readonly string[],
 ): Promise<ShippedInOwed> {
   if (issueIds.length === 0) return new Map();
-  return heldBy(projectId, issueIds, await owedReleases(projectId), { markedAfterCut: true });
+  const releases = await owedReleases(projectId);
+  const owed = await heldBy(projectId, issueIds, releases, { markedAfterCut: true });
+  const rest = issueIds.filter((id) => !owed.has(id.toLowerCase()));
+  const early = await heldBy(projectId, rest, releases, { markedAfterCut: false });
+  return new Map([...owed, ...(await arrivedOnlyAfter(early))]);
 }
 
 interface CutRelease {
@@ -225,8 +196,8 @@ export function shippedInHold(owed: {
   return {
     code: RELEASE_SHIPPED_IN_OWED,
     reason:
-      `This issue landed before release ${versions} was cut and was marked merged only after, so ` +
-      `that release never claimed it and no later release finds its work new.${refused} Check with ` +
+      `This issue landed before release ${versions} was cut and was marked merged, or reached the gate, ` +
+      `only after, so that release never claimed it, no later one finds its work new.${refused} Check with ` +
       `git ${checkClause(owed.releases, owed.commit)}, and ${RECORD_IT}`,
     owes: 'agent',
     waitingFor: `the issue's agent to record which release shipped it (${versions})`,
