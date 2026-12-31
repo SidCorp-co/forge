@@ -282,9 +282,9 @@ describe("a decision's until ends it only on a date it names (c2)", () => {
     return steward.sweepStandings(new Date(clock));
   };
 
-  const reasoned = (until: string) => [
+  const reasoned = (until: string, why = 'the release waits on production being declared') => [
     { key: 'decision', value: 'waits' },
-    { key: 'why', value: 'the release waits on production being declared' },
+    { key: 'why', value: why },
     { key: 'until', value: until },
   ];
 
@@ -329,11 +329,7 @@ describe("a decision's until ends it only on a date it names (c2)", () => {
       status: 'open',
       createdAt: new Date(),
     });
-    // naming whom it waits on, the hold earns no DECISION_HOLD_NAMES_NO_WAITER beside this warning
-    const fields = reasoned('2999-01-01T09:00:00Z').map((f) =>
-      f.key === 'why' ? { ...f, value: 'waits on the owner to declare production' } : f,
-    );
-    const wrote = await decide(issue.id, fields);
+    const wrote = await decide(issue.id, reasoned('2999-01-01T09:00:00Z', 'waits on the owner'));
     ok(wrote, 201);
     const { warnings } = wrote.json as { warnings?: string[] };
     expect(warnings).toEqual([expect.stringContaining('DECISION_UNTIL_HOLDS_ISSUE')]);
