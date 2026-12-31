@@ -1,6 +1,8 @@
 // No client list admits an argv (ISS-2338): read-only runs at once, else a person approves; the
 // read-only table only routes, so a gap in it costs an approval, never a leak.
 
+import type { ServerActionEntry, ServerCommandRequest } from '@forge/contracts/servers';
+import type { TierReach } from '@forge/contracts/tiers';
 import type { Refusal } from '../lib/refusal.js';
 import { deniedOperation, deniedRefusal } from './exec-denylist.js';
 import { argvCredential } from './report-shapes.js';
@@ -114,4 +116,26 @@ export function execArgvFault(at: string, where: string, value: unknown): Refusa
   }
   const denied = deniedOperation(value);
   return denied ? deniedRefusal(at, where, denied) : null;
+}
+
+export const ARGV_ACTIONS: readonly string[] = ['exec', 'set_command'];
+
+export function argvReads(request: ServerCommandRequest): boolean {
+  const command = request.params?.command;
+  return (
+    Array.isArray(command) &&
+    command.every((w) => typeof w === 'string') &&
+    execPathOf(command as string[]) === 'read'
+  );
+}
+
+export function argvRouted(
+  entry: ServerActionEntry | undefined,
+  request: ServerCommandRequest,
+  read: TierReach,
+): ServerActionEntry | undefined {
+  if (!entry || !ARGV_ACTIONS.includes(entry.action)) return entry;
+  const reads = argvReads(request);
+  if (entry.action === 'set_command') return reads ? entry : { ...entry, needsApproval: true };
+  return reads ? { ...entry, writes: false, needsApproval: read === 'approval' } : entry;
 }

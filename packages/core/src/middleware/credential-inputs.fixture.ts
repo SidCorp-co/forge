@@ -132,6 +132,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:param:promise field:param:settle`,
   'the record that a case wait on the owner was overtaken, its evidence text, the owner taking it up again, and a seat withdrawing the wait it raised with its reason and evidence, never a credential (ISS-1603, ISS-2282)': words`
     field:json:overtaken field:json:withdraw`,
+  'the project secret an exec order’s stdout is stored to: a project id, scope and name, never a value (ISS-2402)': words`
+    field:json:stdoutSecret`,
   'the waiting server order a case seats the approver of: a command id, never a credential (ISS-2347)': words`
     field:json:order`,
   'the room message or case a person asked for a credential in, named on a variable proposal; an id, never a credential (ISS-2321)': words`

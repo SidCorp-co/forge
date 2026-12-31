@@ -1,12 +1,15 @@
 // REQ-152 BC-8: a file's secrets are named secret://<scope>/<name>, handed at claim (`order-secrets.ts`), a file
 // carrying a value is refused; a succeeded add records the service as its project's, and only such a one is removed.
 
+import type { ServerCommandRequest } from '@forge/contracts/servers';
+import { type TierFacts, tierOfResource } from '@forge/contracts/tiers';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type serverCommands, serverServices } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import { listProjectHeads } from '../projects/index.js';
 import { isImageRef, refuse } from './order-values.js';
+import { serversOfProject } from './read.js';
 import { logValueHoldsSecret } from './report-shapes.js';
 import { serviceNameTakenRefusal, serviceOtherProjectRefusal } from './rules.js';
 
@@ -100,7 +103,10 @@ function envFault(env: unknown, where: string): Refusal | null {
       value.length <= COMPOSE_SERVICE_LIMITS.envChars &&
       !value.includes('\n');
     if (!legal) {
-      return refuse(`${where}/${name}`, `${at}: env is not a legal value. ${COMPOSE_SERVICE_LEGAL}`);
+      return refuse(
+        `${where}/${name}`,
+        `${at}: env is not a legal value. ${COMPOSE_SERVICE_LEGAL}`,
+      );
     }
     if (!WHOLE_SECRET.test(value) && logValueHoldsSecret(`${name}=${value}`)) {
       return {
@@ -347,4 +353,21 @@ export async function settleServiceRecord(
         ),
       );
   }
+}
+
+export async function prodServiceActFault(
+  projectId: string,
+  request: ServerCommandRequest,
+  facts: TierFacts,
+): Promise<Refusal | null> {
+  if (request.action !== 'add_service' && request.action !== 'remove_service') return null;
+  const machine = (await serversOfProject(projectId)).find((s) => s.name === request.server);
+  if (machine?.kind !== 'docker') return null;
+  const { tier } = tierOfResource(
+    { kind: 'server', name: machine.name, serverEnvironment: machine.environment },
+    facts,
+  );
+  return machine.environment === 'prod' || tier === 'production'
+    ? prodServiceActRefusal(request.action, machine)
+    : null;
 }

@@ -92,7 +92,9 @@ const environments = (binding: string) =>
 
 async function writeDocument(binding: string) {
   const held = await seedProjectDocument(projectId, ownerId, {
-    environments: { production: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } } } as never,
+    environments: {
+      production: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
+    } as never,
   });
   return api(token, 'PUT', `/api/projects/${projectId}/config`, {
     baseRevision: 1,
@@ -104,7 +106,11 @@ describe('a git project binds the store it deploys', () => {
   it('takes an Autoflow binding scoped to a folder, and reads what the store serves', async () => {
     const written = await writeDocument(await bindStore('platform/'));
     expect(written.status, JSON.stringify(written.body)).toBeLessThan(300);
-    const state = await api(token, 'GET', `/api/projects/${projectId}/environments/production/state`);
+    const state = await api(
+      token,
+      'GET',
+      `/api/projects/${projectId}/environments/production/state`,
+    );
     expect(state.body).toMatchObject({
       state: 'published',
       evidence: 'store-read',
@@ -124,7 +130,11 @@ describe('a git project binds the store it deploys', () => {
     const binding = await bindStore('platform/');
     await seedProjectDocument(projectId, ownerId, { environments: environments(binding) });
     answers = false;
-    const state = await api(token, 'GET', `/api/projects/${projectId}/environments/production/state`);
+    const state = await api(
+      token,
+      'GET',
+      `/api/projects/${projectId}/environments/production/state`,
+    );
     expect(state.body).toMatchObject({ state: 'unknown' });
     expect(JSON.stringify(state.body)).toContain('bind it again');
     expect(JSON.stringify(state.body)).toContain(binding);

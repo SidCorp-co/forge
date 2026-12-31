@@ -186,8 +186,7 @@ function csrfHeaders(
   let echoed = value;
   try {
     echoed = decodeURIComponent(value);
-  } catch {
-  }
+  } catch {}
   return { cookie: jar.join('; '), [csrf.header]: echoed };
 }
 

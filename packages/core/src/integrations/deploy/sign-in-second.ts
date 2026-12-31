@@ -66,7 +66,8 @@ export function parseSecondFactor(
     }
   } else {
     const seed = typeof o.totpSeed === 'string' ? base32(o.totpSeed) : null;
-    if (!seed) return { why: "`totpSeed` is the authenticator's base32 seed, 16 characters or more" };
+    if (!seed)
+      return { why: "`totpSeed` is the authenticator's base32 seed, 16 characters or more" };
     const field = nameOf(o.totpField);
     if (o.totpField !== undefined && !field) {
       return { why: '`totpField` is the body field the one-time code is sent in' };

@@ -40,6 +40,7 @@ import {
   opsChat,
   type RoomName,
 } from '../helpers/ops-chat-server.js';
+import { settleWarm } from '../helpers/ops-room-settle.js';
 import { BABO, opsModel, SY } from '../helpers/ops-session-model.js';
 import { issueWithOpenQuestion } from '../helpers/park-with-question.js';
 import { boxToken, type Served, serveCore } from '../helpers/preview-world.js';
@@ -149,7 +150,7 @@ beforeAll(async () => {
   await settleOutbox();
   const { startRocketChatManager } = await import('../../src/integrations/rocketchat/index.js');
   await startRocketChatManager();
-  await settleWarm();
+  await settleWarm(box, rooms);
 });
 
 afterAll(async () => {
@@ -175,33 +176,13 @@ async function rooms(): Promise<Record<string, unknown>[]> {
   return [...byId.values()];
 }
 
-/** Every room's session warmed and resting resident, with no turn running on the box. */
-async function settleWarm(ms = 30_000): Promise<void> {
-  const { warmColdRooms } = await import('../../src/support/index.js');
-  const until = Date.now() + ms;
-  let quiet = 0;
-  while (quiet < 3) {
-    if (Date.now() > until) throw new Error(`the rooms were still warming after ${ms}ms`);
-    await box.beat();
-    await settleOutbox();
-    await warmColdRooms();
-    const all = await rooms();
-    const settled =
-      all.length === 3 &&
-      all.every((r) => r.resident === true && r.sessionStatus === 'completed') &&
-      box.idle();
-    quiet = settled ? quiet + 1 : 0;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
-
 /** `who` asks in `room` for one act; what the tool answered the session. */
 async function ask(
   who: MemberName,
   room: RoomName,
   command: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  await settleWarm();
+  await settleWarm(box, rooms);
   const thread = await chat.say(who, room, `do ${JSON.stringify(command)}`);
   await expect.poll(() => answered.has(thread), { timeout: 30_000, interval: 50 }).toBe(true);
   await expect
@@ -285,7 +266,7 @@ describe('REQ-75 r4: operations rooms answer under their bot’s role (BC-20..BC
   });
 
   it('refuses an act naming a message this turn was not handed, from another thread (BC-21)', async () => {
-    await settleWarm();
+    await settleWarm(box, rooms);
     const alices = await chat.say('alice', 'ops', `do ${JSON.stringify({ action: 'projects' })}`);
     await expect.poll(() => answered.has(alices), { timeout: 30_000, interval: 50 }).toBe(true);
     const out = await ask('bob', 'ops', { ...move(2), name: { thread: alices, message: alices } });
@@ -434,6 +415,11 @@ describe('REQ-75 r4: operations rooms answer under their bot’s role (BC-20..BC
     const inside = await ask('alice', 'social', { action: 'research', url: 'https://127.0.0.1/' });
     expect(refusal(inside)?.code, JSON.stringify(inside)).toBe('OPS_RESEARCH_REFUSED');
     expect(refusal(inside)?.detail).toContain('not a public address');
+  });
+});
+
+describe('ISS-2402 c1: the ops room orders nothing', () => {
+  it('refuses a deploy asked there, by name', async () => {
     const deploy = await ask('alice', 'ops', {
       action: 'deploy',
       target: '00000000-0000-4000-8000-000000000000',

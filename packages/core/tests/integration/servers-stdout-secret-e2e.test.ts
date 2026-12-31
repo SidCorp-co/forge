@@ -32,8 +32,11 @@ const order = (token: string, stdoutSecret: Record<string, unknown>) =>
     stdoutSecret,
   });
 const count = async () =>
-  (await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM server_commands WHERE action = 'exec'`))[0]
-    ?.n;
+  (
+    await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM server_commands WHERE action = 'exec'`,
+    )
+  )[0]?.n;
 
 beforeAll(async () => {
   const ownerUser = await createTestUser({ verified: true });

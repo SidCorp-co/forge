@@ -63,7 +63,8 @@ export function placementFault(cookies: BrowserCookie[], page: URL): string | nu
 }
 
 export function placedParts(cookies: BrowserCookie[], page: URL): string {
-  if (cookies.length === 0) return 'the sign-in set no cookie, so no cookie domain, path or Secure flag was placed';
+  if (cookies.length === 0)
+    return 'the sign-in set no cookie, so no cookie domain, path or Secure flag was placed';
   return cookies
     .map((c) => {
       const from = urlOf(c.url)?.hostname ?? null;

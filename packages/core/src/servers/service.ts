@@ -19,12 +19,7 @@ import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts, serverLooseningRefusals } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { serviceActions } from './approval.js';
-import {
-  liftFault,
-  liftsApproval,
-  recordSetChange,
-  recordStandingChange,
-} from './approvers.js';
+import { liftFault, liftsApproval, recordSetChange, recordStandingChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   approverRefusal,
