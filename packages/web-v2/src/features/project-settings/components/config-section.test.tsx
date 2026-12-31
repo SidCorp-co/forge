@@ -60,7 +60,6 @@ function readOf(requests: SecretRequestView[]): SecretSlotsRead {
 	return {
 		requests,
 		groups: [{ anchor: "app-production", kind: "app", name: "production", usedIn: [], tier: "production", slots: [slot({})] }],
-		says: "",
 	};
 }
 

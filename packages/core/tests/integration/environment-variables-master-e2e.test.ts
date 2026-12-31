@@ -502,7 +502,7 @@ describe('a direct write names its issue, and an undeclared environment is unkno
     const master = await masterOf(world.projectId);
     const listed = await ok<{ says: string }>(api(master.token, 'GET', base()));
     expect(listed.says).toContain(
-      "the project's own master writes a secret or file value on any environment it declares, and a plain one where its tier policy lets an agent configure it",
+      "the project's own master writes a secret value on any environment it declares, and a plain one where its tier policy lets an agent configure it",
     );
     expect(listed.says).toContain('issue');
   });

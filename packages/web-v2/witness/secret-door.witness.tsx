@@ -100,7 +100,6 @@ function read(): SecretSlotsRead {
       { anchor: "testing-stg", kind: "testing", name: "stg", usedIn: ["staging"], tier: null, slots: [support, customer] },
       { anchor: "connections", kind: "connections", name: null, usedIn: [], tier: null, slots: [slot({ anchor: "slot-k", ref: { kind: "integration", provider: "coolify" }, label: "Coolify", detail: "coolify", environment: null, tier: null, door: { kind: "connection", connection: id(9), field: "apiKey" }, held: { at: ago(20000), by: null, via: null } })] },
     ],
-    says: "",
   };
 }
 

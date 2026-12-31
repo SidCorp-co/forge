@@ -28,6 +28,7 @@ const VALUE = 'kept-from-a-room-Zq8vN3pL5tR2wX7yK4mB';
 const MIGRATIONS = [
   '0780_a_kept_secret_is_an_ordinary_project_secret_an_agent_can_use',
   '0791_a_project_secret_is_a_sensitive_value_in_the_one_variables_store',
+  '0972_a_stored_value_is_secret_or_it_is_not',
 ].map((tag) => new URL(`../../drizzle/migrations/${tag}.sql`, import.meta.url));
 
 const door = (token: string, scope: string, run?: string) =>
@@ -37,7 +38,19 @@ const door = (token: string, scope: string, run?: string) =>
     `/api/projects/${world.projectId}/acting-secrets/${scope}/${NAME}${run ? `?run=${run}` : ''}`,
   );
 
+/** The two tables as they stood before 0972, so the older migrations replay in the order they ran. */
+const BEFORE_0972 = [
+  'ALTER TABLE project_variables ADD COLUMN type text',
+  "UPDATE project_variables SET type = CASE WHEN secret THEN 'secret' ELSE 'plain' END",
+  'ALTER TABLE project_variables DROP CONSTRAINT project_variables_secret_scope_chk',
+  'ALTER TABLE project_variables DROP COLUMN secret',
+  "ALTER TABLE project_variables ADD CONSTRAINT project_variables_type_chk CHECK (type IN ('plain', 'secret', 'file'))",
+  'ALTER TABLE project_variable_proposals ADD COLUMN type text',
+  'ALTER TABLE project_variable_proposals DROP COLUMN secret',
+];
+
 async function runMigration(): Promise<void> {
+  for (const statement of BEFORE_0972) await db.execute(sql.raw(statement));
   for (const file of MIGRATIONS) {
     for (const statement of readFileSync(file, 'utf8').split('--> statement-breakpoint')) {
       await db.execute(sql.raw(statement));

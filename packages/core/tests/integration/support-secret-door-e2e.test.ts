@@ -212,7 +212,7 @@ describe('ISS-1346: the secret link names a project of the room’s reach', () =
     const named = linkOf(await ask(sibling.slug));
     expect(named.project).toBe(sibling.slug);
     expect(new URL(named.link).pathname).toBe(`/projects/${sibling.slug}/settings`);
-    expect(new URL(named.link).searchParams.get('tab')).toBe('secrets');
+    expect(new URL(named.link).searchParams.get('tab')).toBe('variables');
     // the sibling's master stored the mailbox before anyone asked: the request opens on that
     expect(named.held).toBe(true);
     expect(codeOf(await ask())).toBe('SUPPORT_SECRET_PROFILE_UNKNOWN');
@@ -265,13 +265,13 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
         key: 'SENTRY_DSN',
       }),
     );
-    expect(new URL(every.link).searchParams.get('tab')).toBe('secrets');
+    expect(new URL(every.link).searchParams.get('tab')).toBe('variables');
     expect(every.write).toBeUndefined();
     expect(every.readBy).toBeUndefined();
     const connection = linkOf(
       await secretLink(room, { thread, why, kind: 'integration', provider: 'rocketchat' }),
     );
-    expect(new URL(connection.link).searchParams.get('tab')).toBe('secrets');
+    expect(new URL(connection.link).searchParams.get('tab')).toBe('variables');
     expect(connection.slot.connection).toBe(w.rcConnectionId);
 
     const refused = await Promise.all(
