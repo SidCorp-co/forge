@@ -1,3 +1,4 @@
+import { caseHref } from "@/features/cases";
 import { issueHref } from "@/lib/routes/issues";
 import { scheduleHref } from "@/lib/routes/automation";
 import { contractHref } from "@/lib/routes/contracts";
@@ -31,7 +32,7 @@ export function needsYouHref(slug: string, n: Pick<NeedsYouItem, "entity" | "key
 }
 
 /** The page a decision opens on, or null where no record holds it. */
-export function decisionHref(slug: string, opens: DecisionOpens | { kind: "issue"; key: string } | null): string | null {
+export function decisionHref(slug: string, opens: DecisionOpens | { kind: "issue" | "case"; key: string } | null): string | null {
   if (!opens) return null;
   switch (opens.kind) {
     case "requirement":
@@ -46,6 +47,8 @@ export function decisionHref(slug: string, opens: DecisionOpens | { kind: "issue
       return contractHref(slug, opens.key);
     case "issue":
       return issueHref(slug, opens.key);
+    case "case":
+      return caseHref(slug, opens.key);
   }
 }
 

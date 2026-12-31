@@ -46,14 +46,25 @@ function askedFact(asked: NonNullable<PersonQuestionOwed['facts']['asked']>): st
     asked.messageId ? `by message ${asked.messageId}` : null,
     asked.ask ? `held by ask ${asked.ask}` : null,
   ].filter(Boolean);
-  const where = `asked ${asked.to ? `of ${asked.to} ` : ''}${asked.at} in thread ${asked.thread} of room ${asked.rid}${by.length > 0 ? ` ${by.join(', ')}` : ''}`;
+  const kept = asked.keptAgainst ?? [];
+  const where = `asked ${asked.to ? `of ${asked.to} ` : ''}${asked.at} in thread ${asked.thread} of room ${asked.rid}${by.length > 0 ? ` ${by.join(', ')}` : ''}${kept.length > 0 ? `, kept open against message${agrees(kept.length, '', 's')} ${kept.join(', ')}, read and found no answer to it` : ''}`;
   if (asked.reply) {
     return `${where}, answered there by ${asked.reply.by ?? 'the person asked'} in message ${asked.reply.message}: read it with \`forge-runner api 'projects/<projectId>/support/master-posts/threads/${asked.thread}?rid=${asked.rid}&message=${asked.reply.message}'\``;
   }
   return asked.replied
-    ? `${where}, a reply in that thread since: read it`
+    ? `${where}, no reply tied to it yet: the later messages in that thread answer other posts`
     : `${where}, no answer yet`;
 }
+
+type Member = PersonQuestionOwed['facts'];
+
+const ON_RECORD = {
+  question: (r: NonNullable<Member['answeredOnRecord']>) =>
+    `answered on the record as question ${r.ref} at ${r.at}`,
+  decision: (r: NonNullable<Member['answeredOnRecord']>) =>
+    `answered on the record by decision ${r.ref} on its issue at ${r.at}`,
+  issue: (r: NonNullable<Member['answeredOnRecord']>) => `its issue ${r.ref} ended at ${r.at}`,
+};
 
 export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | undefined): string {
   if (!questions || questions.length === 0) return '';
@@ -65,8 +76,23 @@ export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | u
       linked.set(first, [...(linked.get(first) ?? []), q]);
     else firsts.push(q);
   }
+  // one decision is one row: its repeats' asks, posts and record count for the original
+  const members = (q: PersonQuestionOwed) => [q, ...(linked.get(q.id) ?? [])].map((m) => m.facts);
+  const askedOf = (q: PersonQuestionOwed) =>
+    members(q)
+      .flatMap((m) => (m.asked ? [m.asked] : []))
+      .sort((a, b) => a.at.localeCompare(b.at))[0] ?? null;
+  const postsOf = (q: PersonQuestionOwed) =>
+    [
+      ...new Map(members(q).flatMap((m) => m.posts.map((p) => [p.messageId, p] as const))).values(),
+    ].sort((a, b) => a.at.localeCompare(b.at));
+  const recordOf = (q: PersonQuestionOwed) =>
+    members(q).find((m) => m.answeredOnRecord)?.answeredOnRecord ?? null;
   const factsOf = (q: PersonQuestionOwed) => {
     const also = linked.get(q.id) ?? [];
+    const asked = askedOf(q);
+    const posts = postsOf(q);
+    const record = recordOf(q);
     const facts = [
       `${q.facts.ageHours} h open`,
       q.on ? `on ${q.on}` : null,
@@ -75,12 +101,17 @@ export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | u
         ? `${q.facts.heardSince} message${agrees(q.facts.heardSince, '', 's')} in its thread since`
         : null,
       also.length > 0 ? `the same matter as ${also.map((x) => x.id).join(', ')}, one ask` : null,
-      q.facts.asked ? askedFact(q.facts.asked) : null,
+      posts.length > 1
+        ? `put in chat by ${posts.length} posts (${posts.map((p) => p.messageId).join(', ')}), one ask`
+        : null,
+      asked ? askedFact(asked) : null,
+      record ? ON_RECORD[record.by](record) : null,
     ].filter(Boolean);
     return `${q.id} (${facts.join(', ')})`;
   };
-  const toAsk = firsts.filter((q) => !q.facts.asked);
-  const asked = firsts.filter((q) => q.facts.asked);
+  const stale = firsts.filter((q) => recordOf(q));
+  const toAsk = firsts.filter((q) => !recordOf(q) && !askedOf(q));
+  const asked = firsts.filter((q) => !recordOf(q) && askedOf(q));
   const named = toAsk.slice(0, PERSON_QUESTIONS_LISTED_MAX).map(factsOf);
   const more = toAsk.length - named.length;
   const askLine =
@@ -92,5 +123,10 @@ export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | u
     asked.length === 0
       ? ''
       : ` ${asked.length} open question${agrees(asked.length, ' was', 's were')} already put to ${agrees(asked.length, 'its', 'their')} person (${shownAsked.join('; ')}${asked.length > shownAsked.length ? `; and ${asked.length - shownAsked.length} more` : ''}): do not put ${agrees(asked.length, 'it', 'them')} again; where a reply came, read it and settle the question with it.`;
-  return askLine + askedLine;
+  const shownStale = stale.slice(0, PERSON_QUESTIONS_LISTED_MAX).map(factsOf);
+  const staleLine =
+    stale.length === 0
+      ? ''
+      : ` ${stale.length} open question${agrees(stale.length, ' is', 's are')} stale, the record already answering ${agrees(stale.length, 'it', 'them')} (${shownStale.join('; ')}${stale.length > shownStale.length ? `; and ${stale.length - shownStale.length} more` : ''}): put none of them to anyone; settle each by that record, answering it with what the record says, or void it with the reason (\`forge-runner api questions/<id>/void -X POST\`).`;
+  return askLine + askedLine + staleLine;
 }

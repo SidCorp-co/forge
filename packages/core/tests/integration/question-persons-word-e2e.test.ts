@@ -1,4 +1,6 @@
 // @direct-test-of packages/core/src/questions/answer.ts
+// @direct-test-of packages/core/src/questions/answer-input.ts
+// @direct-test-of packages/core/src/questions/needs-you-read.ts
 // @direct-test-of packages/core/src/questions/answer-door.ts
 // @direct-test-of packages/core/src/questions/answer-decision.ts
 // @direct-test-of packages/core/src/questions/owed.ts
@@ -226,6 +228,60 @@ describe('a choice round takes the decider’s own words, outside its options (I
     const other = await answer(tok.agent, q, { text: 'sms', source: { decision } });
     expect(other.body.code).toBe('QUESTION_ANSWER_WRONG_SHAPE');
     expect(JSON.stringify(other.body)).toContain('\\"email\\"');
+    expect(await statusOf(q)).toBe('open');
+  });
+});
+
+// ISS-2174 (ISS-2395 c1): the Approvals page's Decline on a choice round, through the door it posts to
+describe('a person declines a choice round, saying why', () => {
+  type Answer = { id: string; path: string; body: Json; declines: boolean; needsReason: boolean };
+  const declineOf = async (q: string): Promise<Answer | undefined> => {
+    const read = await api(tok.owner, 'GET', `/api/projects/${projectId}/needs-you/decisions`);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const d = (read.body.decisions as { id: string; answers: Answer[] }[]).find(
+      (x) => x.id === `question:${q}`,
+    );
+    return d?.answers.find((a) => a.declines);
+  };
+
+  it('records the decline the read offers, with the reason as typed, and answers none of its options', async () => {
+    const issue = await createTestIssue(projectId, ownerId, ++seq, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const q = await ask({ issueId: issue.id }, tok.owner);
+    const decline = await declineOf(q);
+    expect(decline).toMatchObject({ id: 'decline', needsReason: true });
+    const why = 'Neither: the mail service is moving to the parent company.';
+    const res = await api(tok.owner, 'POST', decline?.path ?? '', { ...decline?.body, text: why });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const [row] = await rows<{ status: string; step: Json }>(
+      sql`SELECT status, steps -> -1 AS step FROM agent_questions WHERE id = ${q}`,
+    );
+    expect(row).toMatchObject({ status: 'answered', step: { declined: true, answerText: why } });
+    expect(row?.step).not.toHaveProperty('chosenOptionId');
+    const { answerOf } = await import('../../src/questions/read.js');
+    expect(await answerOf(q)).toMatchObject({
+      optionId: null,
+      declined: true,
+      text: `Declined: ${why}`,
+    });
+  });
+
+  it('refuses a decline with no reason, or naming an option, by name, and leaves the question open', async () => {
+    const issue = await createTestIssue(projectId, ownerId, ++seq, {
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const q = await ask({ issueId: issue.id }, tok.owner);
+    const bare = await answer(tok.owner, q, { decline: true });
+    expect(bare.status, JSON.stringify(bare.body)).toBe(422);
+    expect(bare.body.code).toBe('QUESTION_DECLINE_NEEDS_REASON');
+    const blank = await answer(tok.owner, q, { decline: true, text: '   ' });
+    expect(blank.body.code).toBe('QUESTION_DECLINE_NEEDS_REASON');
+    const both = await answer(tok.owner, q, { decline: true, optionId: 'one', text: 'no' });
+    expect(both.status).toBe(400);
+    expect(JSON.stringify(both.body)).toContain('a decline answers none of the options');
     expect(await statusOf(q)).toBe('open');
   });
 });

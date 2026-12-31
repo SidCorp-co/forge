@@ -66,3 +66,54 @@ describe('a pause that names a person is that person’s wait, the owner by name
     }
   });
 });
+
+describe('a person named only in the words, who is no member, is theirs and said back (ISS-2395 c6, c11)', () => {
+  const owner = { userId: 'u-owner', name: 'Chuong Le', handle: 'chuongld' };
+  const members = [{ userId: 'u-tuyen', name: 'Tuyen' }];
+  const facts = { ...base, owner, members, people: ['Tuyen'] };
+
+  it('the judge’s words: a scan by thanhnh and the OK of thanhnh name thanhnh, a resource or a decision', () => {
+    for (const [waitingKind, needs] of [
+      ['needs_resource', 'thanhnh scans one camera code at the device'],
+      ['needs_decision', 'the OK of thanhnh on the node change'],
+      ['needs_decision', 'Node change ready. thanhnh must confirm the new node first'],
+      ['needs_resource', 'one camera code, once thanhnh scans it at the device'],
+    ] as const) {
+      const owed = parkOwedBy({ ...facts, waitingKind, needs });
+      expect(owed, needs).toMatchObject({ blockerKind: 'master_or_peer', waitsOnName: 'thanhnh' });
+      expect(owed.because, needs).toContain('thanhnh, no project member');
+    }
+  });
+
+  it('an account of the organisation named in the words, by name or handle, is said back the same way', () => {
+    const outsiders = [{ name: 'Thanh Nguyen', handle: 'thanhnh' }];
+    for (const needs of ['Thanh Nguyen to sign the DPA', 'a signed DPA from Thanhnh']) {
+      const owed = parkOwedBy({ ...facts, waitingKind: 'needs_resource', needs, outsiders });
+      expect(owed, needs).toMatchObject({ blockerKind: 'master_or_peer' });
+      expect(owed.waitsOnName, needs).toMatch(/^(Thanh Nguyen|thanhnh)$/);
+    }
+  });
+
+  it('the boundary: the owner or a member named beside them still owes it, and common words name nobody', () => {
+    expect(
+      parkOwedBy({
+        ...facts,
+        waitingKind: 'needs_decision',
+        needs: 'the OK of thanhnh or chuongld',
+      }),
+    ).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-owner' });
+    expect(
+      parkOwedBy({ ...facts, waitingKind: 'needs_resource', needs: 'thanhnh or Tuyen scans it' }),
+    ).toMatchObject({ blockerKind: 'human', askedOfUserId: 'u-tuyen' });
+    for (const needs of [
+      'the OK of the node change',
+      'staging must be up again',
+      'A GitLab token. The build scans the image',
+      'approval from Apple review',
+      'waits on staging to deploy',
+    ]) {
+      const owed = parkOwedBy({ ...facts, waitingKind: 'needs_resource', needs });
+      expect(owed.waitsOnName, needs).toBeUndefined();
+    }
+  });
+});

@@ -9,8 +9,20 @@ import { wait } from './standing-wait.js';
 import { namesWhatItWaitsOn } from './wait-words.js';
 
 export function unaskedParkTurn(input: IssueStandingInput): Turn | null {
-  if (input.status !== 'needs_info' || input.owesAnswer) return null;
-  if (input.waitingKind === 'needs_resource' || input.answered) return null;
+  if (input.status !== 'needs_info' || input.owesAnswer || input.answered) return null;
+  if (input.parkWaitsOn) {
+    const who = input.parkWaitsOn;
+    return {
+      group: 'queued',
+      waitingOn: wait(
+        'person',
+        say('standing.who.named', { name: who }),
+        say('standing.act.none'),
+        say('issues.rule.parkOnOutsider', { who }),
+      ),
+    };
+  }
+  if (input.waitingKind === 'needs_resource') return null;
   const d = input.decision ?? null;
   const held = heldByDecision(d, input.statusSince, input.now);
   if (

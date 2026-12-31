@@ -1,5 +1,6 @@
 // ISS-2282 c4, c36, c54: a pause naming a person is that person's wait, the owner by name included.
 // @direct-test-of packages/core/src/issues/park-repoint.ts
+// @direct-test-of packages/core/src/issues/park-outsider.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -112,6 +113,7 @@ describe('a pause names the owner by name, the orvio ISS-328 shape (c54 a)', () 
       reason: 'The camera scan needs a person at the device.',
       waitingKind: 'needs_resource',
       needs: `${ownerHandle} scans the camera once at the device`,
+      serious: true,
     });
     expect(q).toMatchObject({ blocker_kind: 'human', asked_of_user_id: ownerId });
     expect(await ownersNeedsYou()).toContain(q.id);
@@ -144,6 +146,7 @@ describe('a pause already standing is told whom it waits on (c54 b)', () => {
         reason: 'Only the owner can stand at the device.',
         waitsOn: 'person',
         who: ownerHandle,
+        serious: true,
       }),
     );
     expect(answer.parkQuestion).toMatchObject({ id: before.id, owedBy: 'human' });
@@ -204,6 +207,7 @@ describe('a named person who is no member waits on them, never the master’s to
       reason: 'The node change waits on an OK.',
       waitingKind: 'needs_decision',
       needs: `the OK of thanhnh or ${ownerHandle}`,
+      serious: true,
     });
     expect(both).toMatchObject({ blocker_kind: 'human', asked_of_user_id: ownerId });
   });
@@ -217,5 +221,66 @@ describe('a named person who is no member waits on them, never the master’s to
     expect(q).toMatchObject({ blocker_kind: 'master_or_peer', waits_on_name: 'the admin' });
     expect(await ownersNeedsYou()).not.toContain(q.id);
     expect((await owedToAgents()).find((o) => o.id === q.id)?.waitsOn).toBe('the admin');
+  });
+});
+
+describe('a non-member named only in the words is theirs, said back, and the issue waits on them (ISS-2395 c6, c11)', () => {
+  const standingOf = async (key: string) => {
+    const all = ok(await say('owner', 'GET', `/api/projects/${projectId}/standings`)).standings;
+    return all.find((s: Doc) => s.subject.key === key)?.waitingOn;
+  };
+
+  it('a resource scan and a decision OK by thanhnh, and a stated thanhnh, never read as the master’s', async () => {
+    for (const body of [
+      { waitingKind: 'needs_resource', needs: 'thanhnh scans one camera code at the device' },
+      { waitingKind: 'needs_decision', needs: 'the OK of thanhnh on the node change' },
+      {
+        waitingKind: 'needs_decision',
+        needs: 'an OK on the node',
+        waitsOn: 'person',
+        who: 'thanhnh',
+      },
+    ]) {
+      const issue = await plantIssue();
+      const { q, answer } = await park(issue.id, { reason: 'It waits on thanhnh.', ...body });
+      expect(q, body.needs).toMatchObject({
+        blocker_kind: 'master_or_peer',
+        waits_on_name: 'thanhnh',
+      });
+      expect(answer.parkQuestion, body.needs).toMatchObject({ waitsOn: 'thanhnh' });
+      expect(answer.parkQuestion.because, body.needs).toContain('thanhnh, no project member');
+      expect(await ownersNeedsYou()).not.toContain(q.id);
+      expect((await owedToAgents()).find((o) => o.id === q.id)?.waitsOn).toBe('thanhnh');
+      const wait = await standingOf(issue.key);
+      expect(wait, body.needs).toMatchObject({ kind: 'person', who: 'thanhnh' });
+      expect(wait.rule).toContain('no member of this project');
+    }
+  });
+
+  it('an account of the organisation outside the project, named in the words, is said back by name', async () => {
+    const outsider = await createTestUser();
+    await rows(sql`UPDATE users SET display_name = 'Thanh Nguyen' WHERE id = ${outsider.id}`);
+    await rows(sql`
+      INSERT INTO organization_members (org_id, user_id, role)
+      SELECT org_id, ${outsider.id}, 'member' FROM projects WHERE id = ${projectId}`);
+    const issue = await plantIssue();
+    const { q, answer } = await park(issue.id, {
+      reason: 'The DPA needs a signature.',
+      waitingKind: 'needs_resource',
+      needs: 'a DPA signed by Thanh Nguyen',
+    });
+    expect(q).toMatchObject({ blocker_kind: 'master_or_peer', waits_on_name: 'Thanh Nguyen' });
+    expect(answer.parkQuestion.because).toContain('an account of the organisation');
+    expect(await standingOf(issue.key)).toMatchObject({ kind: 'person', who: 'Thanh Nguyen' });
+  });
+
+  it('the boundary: a resource naming nobody stays the master’s supply, its standing unchanged', async () => {
+    const issue = await plantIssue();
+    await park(issue.id, {
+      reason: 'The bucket is not provisioned yet.',
+      waitingKind: 'needs_resource',
+      needs: 'staging must be up again',
+    });
+    expect(await standingOf(issue.key)).toMatchObject({ kind: 'answer', who: 'A resource' });
   });
 });

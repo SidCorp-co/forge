@@ -6,8 +6,10 @@
 
 import type { DecisionVenue } from '@forge/contracts/support-technical';
 import { readProjectDocument } from '../project-config/index.js';
+import { no, type Outcome } from './outcome.js';
 import { heldRoomsOfProject } from './rooms.js';
 import type { RoomRow } from './store.js';
+import type { Destination } from './technical-channel.js';
 
 /** Whether the ask went where the project named, or where it goes when the project names nothing. */
 export type VenueSaid = 'named' | 'default';
@@ -27,4 +29,20 @@ export async function roomOfVenue(
     ok: false,
     cause: `the project's \`decisionVenue\` names room ${venue.rid}, which is no room bound to this project, so nothing was asked there and nothing fell back to a direct message: bind that room to the project or name another venue`,
   };
+}
+
+/**
+ * The thread a door that would direct-message a person for a decision posts in instead (ISS-2112
+ * c5): the one the project names, or the refusal naming why it cannot be reached; null where the
+ * project names no thread, so the door keeps its own route.
+ */
+export async function venueThreadOf(
+  projectId: string,
+  path: string,
+): Promise<Outcome<Destination> | null> {
+  const venue = await decisionVenueOf(projectId);
+  if (venue?.kind !== 'thread') return null;
+  const named = await roomOfVenue(projectId, venue);
+  if (!named.ok) return no('SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE', path, named.cause);
+  return { ok: true, value: { kind: 'thread', room: named.room, thread: venue.tmid, venue: true } };
 }

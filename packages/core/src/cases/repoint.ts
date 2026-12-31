@@ -2,12 +2,13 @@
 // cases it held move to the master of each case's project instead of being resolved. A wait on the room
 // agent becomes a wait on the master, so it lands in the master's owed cases; an open case gets its
 // follow-up time now (the master's owed cases carry an open case once that time has come); a wait on the
-// owner, the asker or any other seat is left as it is. Each moved case gets one log line saying so.
-// Idempotent: a case that already carries the line or no longer waits on the room agent is skipped.
+// owner, the asker or any other seat is left as it is, and so is the master's own wait on a room agent
+// that still answers (`seat-absence.ts`). One log line per moved case; a case already noted is skipped.
 
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { caseMessages, caseParticipants, cases } from '../db/schema-cases.js';
+import { seatAbsence } from './seat-absence.js';
 import { emitSeatWoken } from './service.js';
 
 export const REPOINTED_NOTE =
@@ -15,7 +16,7 @@ export const REPOINTED_NOTE =
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** True where the latest wait on the case was put by the master: a master's ask of a room agent is never carried back. */
+/** True where the latest wait on the case was put by the master: its ask of a room agent that still answers is not carried back. */
 async function masterSetTheWait(tx: Tx, caseId: string): Promise<boolean> {
   const [last] = await tx
     .select({ role: caseMessages.authorRole })
@@ -26,12 +27,25 @@ async function masterSetTheWait(tx: Tx, caseId: string): Promise<boolean> {
   return last?.role === 'master';
 }
 
+async function projectsWithNoRoomAgent(caseIds: readonly string[]): Promise<Set<string>> {
+  const waiting = await db
+    .selectDistinct({ projectId: cases.waitingOnProjectId })
+    .from(cases)
+    .where(and(inArray(cases.id, [...caseIds]), eq(cases.waitingOnRole, 'room_agent')));
+  const none = new Set<string>();
+  for (const { projectId } of waiting) {
+    if (projectId && (await seatAbsence(projectId, 'room_agent'))) none.add(projectId);
+  }
+  return none;
+}
+
 /** Moves the unresolved cases among `caseIds` that the room's agent held to the master; returns the ids moved. */
 export async function repointCasesToMaster(
   caseIds: readonly string[],
   authorUserId: string,
 ): Promise<string[]> {
   if (caseIds.length === 0) return [];
+  const agentless = await projectsWithNoRoomAgent(caseIds);
   return db.transaction(async (tx) => {
     const unresolved = await tx
       .select()
@@ -44,7 +58,8 @@ export async function repointCasesToMaster(
       const onAgent = c.state === 'waiting' && c.waitingOnRole === 'room_agent';
       const open = c.state === 'open';
       if (!onAgent && !open) continue; // owner, asker, master and peer waits stay as they are
-      if (onAgent && (await masterSetTheWait(tx, c.id))) continue; // the master asked the room agent: its wait stays
+      const nobody = agentless.has(c.waitingOnProjectId ?? c.projectId);
+      if (onAgent && !nobody && (await masterSetTheWait(tx, c.id))) continue;
       const [noted] = await tx
         .select({ id: caseMessages.id })
         .from(caseMessages)
@@ -87,4 +102,17 @@ export async function repointCasesToMaster(
     }
     return moved;
   });
+}
+
+/** Every case waiting on the room agent, by the project whose room agent it waits on. */
+export async function roomAgentWaitsByProject(): Promise<Map<string, string[]>> {
+  const waiting = await db
+    .select({ id: cases.id, projectId: cases.waitingOnProjectId })
+    .from(cases)
+    .where(and(eq(cases.state, 'waiting'), eq(cases.waitingOnRole, 'room_agent')));
+  const byProject = new Map<string, string[]>();
+  for (const { id, projectId } of waiting) {
+    if (projectId) byProject.set(projectId, [...(byProject.get(projectId) ?? []), id]);
+  }
+  return byProject;
 }

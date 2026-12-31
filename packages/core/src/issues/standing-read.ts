@@ -202,6 +202,7 @@ function standingInputOf(r: IssueRowRaw, f: Facts): IssueStandingInput {
     owesAnswer: r.owes_answer,
     projectOwner: f.projectOwner,
     askedOf: r.asked_of ? (f.people.get(r.asked_of)?.name ?? null) : null,
+    parkWaitsOn: r.park_waits_on,
     answered: r.answered_park
       ? { hold: r.answered_park.hold ?? null, resume: r.answered_park.resume ?? null }
       : null,

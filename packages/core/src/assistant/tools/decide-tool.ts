@@ -260,7 +260,11 @@ async function decideOne(
   try {
     await answerAs({
       questionId: question,
-      answer: optionId ? { kind: 'option', optionId } : { kind: 'text', text: text ?? '' },
+      answer: optionId
+        ? { kind: 'option', optionId }
+        : body.decline === true
+          ? { kind: 'decline', reason: text ?? '' }
+          : { kind: 'text', text: text ?? '' },
       round,
       userId: scope.userId,
       agency: 'human',

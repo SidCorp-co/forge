@@ -14,6 +14,7 @@ import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 
 // @direct-test-of packages/core/src/assistant/chat-room/question-destination.ts
+// @direct-test-of packages/core/src/support/decision-venue.ts
 //
 // ISS-1627 (owner ruling 2026-12-06: the technical channel is Forge-Communicate): a round the
 // project's owner is asked goes to the project's thread of the shared operations room and never to
@@ -83,6 +84,27 @@ describe('ISS-1627: where a round goes by who is asked', () => {
   it("keeps a private round of anyone else in that person's direct room", async () => {
     const got = await destination('u-bob', true);
     expect(got, JSON.stringify(got)).toMatchObject({ kind: 'room', rid: 'D-bob', direct: true });
+  });
+
+  // ISS-2112 c5 (ISS-2395 c5): a project asking its decisions in a thread opens no direct room
+  it('refuses a private round by name, opening no direct room, where the project names a decision thread', async () => {
+    const venue = { kind: 'thread', rid: chat.rid, tmid: 'T-decide' };
+    await rows(sql`
+      UPDATE project_config_documents
+         SET document = document || jsonb_build_object('decisionVenue', ${JSON.stringify(venue)}::jsonb),
+             revision = revision + 1
+       WHERE project_id = ${w.projectId}::uuid`);
+    try {
+      const got = await destination('u-bob', true);
+      expect(got.kind, JSON.stringify(got)).toBe('unresolvable');
+      expect(got.kind === 'unresolvable' && got.reason).toContain('decisionVenue');
+      expect(got.kind === 'unresolvable' && got.reason).toContain('secrets page');
+      expect(await destination('u-bob', false)).toMatchObject({ kind: 'room', direct: false });
+    } finally {
+      await rows(sql`
+        UPDATE project_config_documents SET document = document - 'decisionVenue', revision = revision + 1
+         WHERE project_id = ${w.projectId}::uuid`);
+    }
   });
 
   it("refuses an owner's round by name where the organization binds no operations room", async () => {

@@ -26,6 +26,7 @@ import {
   resolveRoomPostAuth,
   roomForProject,
 } from '../../integrations/rocketchat/index.js';
+import { readProjectDocument } from '../../project-config/index.js';
 import { parseRocketChatVenueId } from './port.js';
 
 /**
@@ -283,6 +284,13 @@ async function directDestination(
   namespace: string,
   connectionId: string,
 ): Promise<QuestionDestination> {
+  // the project asks for decisions in a thread others read (ISS-2112 c5): no direct message, no disclosure
+  const venue = (await readProjectDocument(input.projectId))?.document.decisionVenue;
+  if (venue?.kind === 'thread') {
+    return unresolvable(
+      `round ${input.step.round} is private to whoever asked, and the project's \`decisionVenue\` names thread ${venue.tmid} of room ${venue.rid}, which others read, for every decision it asks, so no direct message is opened and it is not posted there either. A secret is entered by a person on the project's secrets page in Forge.`,
+    );
+  }
   const auth = await resolveRoomPostAuth(connectionId, {
     source: 'rocketchat.question-destination',
     questionId: input.questionId,

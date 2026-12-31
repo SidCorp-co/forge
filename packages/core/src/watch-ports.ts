@@ -4,7 +4,7 @@
 import { findRunLogWorkflow, readRunLogSince } from './integrations/index.js';
 import { provideParkPartyPort, provideWatchRunLogPorts } from './issues/index.js';
 import { readDeployMap } from './project-config/index.js';
-import { openParkWaitsOn, readdressParkQuestions } from './questions/index.js';
+import { openParkWaitsOn, outsiderAwaitedOf, readdressParkQuestions } from './questions/index.js';
 
 export function provideWatchPorts(): void {
   provideWatchRunLogPorts({
@@ -15,5 +15,9 @@ export function provideWatchPorts(): void {
         [...(await readDeployMap(projectId)).environments].map(([id, e]) => [id, e.name] as const),
       ),
   });
-  provideParkPartyPort({ openParkParties: openParkWaitsOn, readdressParkQuestions });
+  provideParkPartyPort({
+    openParkParties: openParkWaitsOn,
+    readdressParkQuestions,
+    outsiderAwaitedOf,
+  });
 }

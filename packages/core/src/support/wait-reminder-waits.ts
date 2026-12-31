@@ -10,14 +10,14 @@ import {
   WAIT_REMINDER_MIN_AGE_HOURS,
   type WaitReminder,
 } from '@forge/contracts/support-technical';
-import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import { readNeedsYouDecisions } from '../assistant/index.js';
 import { casesWaitingOnOwner } from '../cases/index.js';
 import { db } from '../db/client.js';
 import { inReadMemo, withReadMemo } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { agentQuestions } from '../db/schema-questions.js';
-import { assistantSpeakerLinks } from '../db/schema-speaker-links.js';
+import { assistantSpeakerLinks, speakerLinkNamings } from '../db/schema-speaker-links.js';
 import { supportActions } from '../db/schema-support.js';
 import { effectiveProjectRoles } from '../lib/authz.js';
 import { webBaseUrl } from '../lib/web-base-url.js';
@@ -31,6 +31,7 @@ export interface Ower {
   userId: string;
   name: string;
   mention: string | null;
+  chatIds?: string[];
   /** Whether they read the thread the reminder is posted in; unset where that is not known (ISS-1498). */
   inThread?: boolean;
 }
@@ -137,30 +138,53 @@ async function questionIssues(keys: readonly string[]): Promise<Map<string, stri
   return new Map(rows.map((r) => [r.id, r.issue]));
 }
 
-/**
- * The chat name a Forge user is mentioned by on a chat server (`namespace`): the label of their
- * confirmed link, else the name they last wrote under there; null where they hold no link.
- */
-async function mentionsOf(
+interface ChatName {
+  ids: string[];
+  mention: string | null;
+}
+
+/** Each user's chat accounts on `namespace`, from their confirmed links and admins' standing namings
+ * in `projectId`, mentioned by its label, else the name it last wrote under; absent where none. */
+async function chatNamesOf(
   userIds: readonly string[],
   namespace: string | null,
-): Promise<Map<string, string>> {
+  projectId: string,
+): Promise<Map<string, ChatName>> {
   if (!namespace || userIds.length === 0) return new Map();
-  const links = await db
-    .select({
-      userId: assistantSpeakerLinks.userId,
-      key: assistantSpeakerLinks.externalId,
-      label: assistantSpeakerLinks.externalLabel,
-    })
-    .from(assistantSpeakerLinks)
-    .where(
-      and(
-        eq(assistantSpeakerLinks.source, 'rocketchat'),
-        eq(assistantSpeakerLinks.externalNamespace, namespace),
-        inArray(assistantSpeakerLinks.userId, [...userIds]),
+  const [links, namings] = await Promise.all([
+    db
+      .select({
+        userId: assistantSpeakerLinks.userId,
+        key: assistantSpeakerLinks.externalId,
+        label: assistantSpeakerLinks.externalLabel,
+      })
+      .from(assistantSpeakerLinks)
+      .where(
+        and(
+          eq(assistantSpeakerLinks.source, 'rocketchat'),
+          eq(assistantSpeakerLinks.externalNamespace, namespace),
+          inArray(assistantSpeakerLinks.userId, [...userIds]),
+        ),
       ),
-    );
-  const unlabelled = [...new Set(links.filter((l) => !l.label).map((l) => l.key))];
+    db
+      .select({
+        userId: speakerLinkNamings.userId,
+        key: speakerLinkNamings.externalId,
+        label: speakerLinkNamings.externalLabel,
+      })
+      .from(speakerLinkNamings)
+      .where(
+        and(
+          eq(speakerLinkNamings.source, 'rocketchat'),
+          eq(speakerLinkNamings.externalNamespace, namespace),
+          inArray(speakerLinkNamings.userId, [...userIds]),
+          isNull(speakerLinkNamings.undoneAt),
+          or(isNull(speakerLinkNamings.projectId), eq(speakerLinkNamings.projectId, projectId)),
+        ),
+      ),
+  ]);
+  const known = [...links, ...namings];
+  const unlabelled = [...new Set(known.filter((l) => !l.label).map((l) => l.key))];
   const seen = unlabelled.length
     ? await db
         .selectDistinctOn([supportActions.actorKey], {
@@ -174,10 +198,12 @@ async function mentionsOf(
         .orderBy(asc(supportActions.actorKey), desc(supportActions.createdAt))
     : [];
   const lastName = new Map(seen.map((r) => [r.key, r.label]));
-  const out = new Map<string, string>();
-  for (const link of links) {
-    const label = link.label ?? lastName.get(link.key);
-    if (label) out.set(link.userId, label);
+  const out = new Map<string, ChatName>();
+  for (const link of known) {
+    const held = out.get(link.userId) ?? { ids: [], mention: null };
+    if (!held.ids.includes(link.key)) held.ids.push(link.key);
+    held.mention ??= link.label ?? lastName.get(link.key) ?? null;
+    out.set(link.userId, held);
   }
   return out;
 }
@@ -209,7 +235,7 @@ async function waitsOf(
     (['project.write', 'releases.approve'] as const).map((p) => namedHolders(p, projectId)),
   );
   for (const h of holders.flat()) if (h.kind === 'human') people.set(h.id, h.name);
-  const mentionsRead = mentionsOf([...people.keys()], namespace);
+  const mentionsRead = chatNamesOf([...people.keys()], namespace, projectId);
   mentionsRead.catch(() => undefined);
   await effectiveProjectRoles([...people.keys()], projectId);
   const reads = await Promise.all(
@@ -246,7 +272,8 @@ async function waitsOf(
       owes: owes.map((userId) => ({
         userId,
         name: people.get(userId) ?? userId,
-        mention: mentions.get(userId) ?? null,
+        mention: mentions.get(userId)?.mention ?? null,
+        chatIds: mentions.get(userId)?.ids ?? [],
       })),
       link: linkOf(slug, d, issueOf),
       escalated: waitedToPropose(d.touchedAt, now),

@@ -35,6 +35,12 @@ export function namedAnswererOf(issueId: SQLWrapper): SQL {
     having count(*) = count(q.asked_of_user_id) and count(distinct q.asked_of_user_id) = 1)`;
 }
 
+export function outsiderAwaitedOf(issueId: SQLWrapper): SQL {
+  return sql`(select min(q.waits_on_name) from agent_questions q
+    where q.issue_id = ${issueId} and q.status = 'open' and q.blocker_kind = 'master_or_peer'
+    having count(*) = count(q.waits_on_name) and count(distinct q.waits_on_name) = 1)`;
+}
+
 /** Whether a person owes the issue an answer. A transition calls it after locking the row, so an ask in flight commits first. */
 export async function personOwesAnAnswer(executor: Executor, issueId: string): Promise<boolean> {
   const rows = await executor.execute(

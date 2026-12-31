@@ -95,6 +95,8 @@ export interface OpenPersonQuestion {
   addressedTo: string | null;
   /** The round being asked, as written; null only on a row with no steps, which the read refuses. */
   current: QuestionStep;
+  /** Where it came from where that decides how it says no: a channel gate or a relayed permission prompt. */
+  originKind: 'channel_gate' | 'permission_prompt' | null;
   /** The assistant's record for a round, or null; the round it was drafted for decides whether it stands. */
   suggestion: QuestionSuggestion | null;
   /** When the current round was asked, else when the question was written. */
@@ -125,6 +127,7 @@ function openPersonRowsOf(projectIds: readonly string[]) {
         WHERE ${agentQuestions.about} ->> 'kind' = 'feedback'
           AND f.id = (${agentQuestions.about} ->> 'feedbackId')::uuid)`,
       about: agentQuestions.about,
+      originKind: sql<string | null>`${agentQuestions.origin} ->> 'kind'`,
       askedBy: agentQuestions.askedBy,
       askedOf: agentQuestions.askedOfUserId,
       addressedTo: agentQuestions.addressedToUserId,
@@ -196,6 +199,10 @@ export async function readOpenPersonQuestions(projectId: string): Promise<OpenPe
           ? { kind: 'feedback', key: r.issueFeedback }
           : null,
       current: r.current,
+      originKind:
+        r.originKind === 'channel_gate' || r.originKind === 'permission_prompt'
+          ? r.originKind
+          : null,
       suggestion: r.suggestion,
       at,
       escalated:

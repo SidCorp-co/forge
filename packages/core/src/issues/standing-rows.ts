@@ -22,6 +22,7 @@ import { landedSql, mergeSinceLastReopenSql } from './host-landing.js';
 import { issueRunLiveSql, issueWorkMovingSql } from './issue-lease.js';
 import { leaseByMasterSql } from './master-lease.js';
 import { owedMarkSql } from './owed-merges.js';
+import { outsiderAwaitedOf } from './park-party-port.js';
 import { parkSinceSql } from './park-since.js';
 import { patternReviewPendingSql } from './patterns.js';
 import {
@@ -79,6 +80,7 @@ export interface IssueRowRaw {
   lease_by_master: boolean;
   owes_answer: boolean;
   asked_of: string | null;
+  park_waits_on: string | null;
   holds_dependents: boolean;
   reopen_reason: string | null;
   park_entry: { reason: string | null; agency: string; actorType: string } | null;
@@ -155,6 +157,7 @@ async function rowsWhere<R = IssueRowRaw>(
                       i.created_at) AS status_since,
              ${holdsOpenHumanQuestion(sql`i.id`)} AS owes_answer,
              ${namedAnswererOf(sql`i.id`)} AS asked_of,
+             CASE WHEN i.status = 'needs_info' THEN ${outsiderAwaitedOf(sql`i.id`)} END AS park_waits_on,
              ${blockerUnsettledSql(sql`i`)} AS holds_dependents,
              CASE WHEN i.status = 'on_hold' THEN (
                SELECT jsonb_build_object('reason', kt.reason, 'agency', kt.actor_agency, 'actorType', kt.actor_type)

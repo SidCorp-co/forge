@@ -14,6 +14,8 @@ const q = (id: string, over: Partial<PersonQuestionOwed['facts']> = {}): PersonQ
     namedDecider: false,
     onIssue: false,
     heardSince: null,
+    posts: [],
+    answeredOnRecord: null,
     asked: null,
     ...over,
   },
@@ -53,10 +55,20 @@ describe('personQuestionsLine lists a question a post already put as asked (ISS-
     expect(line).not.toContain('core posts none of them');
   });
 
-  it('says there is a reply to read once the person wrote in that thread', () => {
+  it('says no reply is tied to it where the person wrote in that thread only after other posts (ISS-2395 c14)', () => {
     const line = personQuestionsLine([q('35893dd0', { asked: { ...asked, replied: true } })]);
-    expect(line).toContain('a reply in that thread since: read it');
-    expect(line).not.toContain('no answer yet');
+    expect(line).toContain(
+      'no reply tied to it yet: the later messages in that thread answer other posts',
+    );
+    expect(line).not.toContain('answered there');
+  });
+
+  it('names the messages a kept step read and found no answer (ISS-2395 c13)', () => {
+    const kept = { ...asked, replied: false, keptAgainst: ['6x4yTyaklNXK9NlGU'] };
+    const line = personQuestionsLine([q('f8003212', { asked: kept })]);
+    expect(line).toContain(
+      'by message Mx1, kept open against message 6x4yTyaklNXK9NlGU, read and found no answer to it, no answer yet',
+    );
   });
 
   it('still lists a question nobody put as one to ask, naming `asks` as the way to record it', () => {
@@ -126,5 +138,51 @@ describe('unaskedWaitLine teaches recording an ask made in chat (ISS-2282 c34)',
     const decision = JSON.parse(body.slice(0, body.indexOf("'")));
     expect(decision).toMatchObject({ kind: 'decision', contract: 1 });
     expect(JSON.stringify(decision.fields)).toContain('<its message id>');
+  });
+});
+
+describe('personQuestionsLine: the gwork iPhone agreement case is one pending decision (ISS-2395 c3, c4)', () => {
+  const post = (messageId: string, at: string) => ({ at, rid: 'R1', thread: messageId, messageId });
+  const p1 = post('7f13b617', '2026-12-24T06:05:00Z');
+  const p2 = post('abedeb45', '2026-12-24T21:10:00Z');
+
+  it('lists the original once, naming its repeat question and both chat posts, as put already', () => {
+    const line = personQuestionsLine([
+      q('437091ec', { posts: [p1], asked: { ...p1, replied: false } }),
+      q('d086a8b5', { duplicateOf: '437091ec', posts: [p2], asked: { ...p2, replied: false } }),
+      q('price000'),
+    ]);
+    expect(line).toContain('1 open question was already put to its person (437091ec (');
+    expect(line).toContain('the same matter as d086a8b5, one ask');
+    expect(line).toContain('put in chat by 2 posts (7f13b617, abedeb45), one ask');
+    expect(line).not.toMatch(/d086a8b5 \(/);
+    // the separate decision about the same app stays its own row
+    expect(line).toContain(
+      '1 open question waits on a person and no post has put it to them (price000 (645 h open))',
+    );
+  });
+});
+
+describe('personQuestionsLine lists a question the record already answers as stale, put to nobody (ISS-2395 c2)', () => {
+  it('names where the record answers it and keeps it off the list to ask', () => {
+    const line = personQuestionsLine([
+      q('urgent01', {
+        on: 'ISS-4',
+        answeredOnRecord: { by: 'decision', ref: 'd-1', at: '2026-12-24T17:54:00Z' },
+      }),
+      q('cf000001', {
+        answeredOnRecord: { by: 'question', ref: 'cf000000', at: '2026-12-24T12:00:00Z' },
+      }),
+      q('cf000002', { duplicateOf: 'cf000001' }),
+    ]);
+    expect(line).toContain('2 open questions are stale, the record already answering them (');
+    expect(line).toContain(
+      'answered on the record by decision d-1 on its issue at 2026-12-24T17:54:00Z',
+    );
+    expect(line).toContain(
+      'cf000001 (645 h open, the same matter as cf000002, one ask, answered on the record as question cf000000',
+    );
+    expect(line).toContain('put none of them to anyone');
+    expect(line).not.toContain('waits on a person and no post has put');
   });
 });

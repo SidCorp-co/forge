@@ -466,6 +466,10 @@ export const SAID = {
 		en: "parked at needs_info: waits on {who} {until}, by its decision: {why}",
 		vars: { who: "name", until: "text", why: "text" },
 	},
+	"issues.rule.parkOnOutsider": {
+		en: "parked at needs_info: waits on {who}, no member of this project, whose answer the master relays",
+		vars: { who: "name" },
+	},
 	"issues.rule.parkUnasked": {
 		en: "parked at needs_info: nobody has been asked yet",
 	},

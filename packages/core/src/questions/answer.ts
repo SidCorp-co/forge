@@ -34,6 +34,7 @@ import { answeredBody, optionPermission, refuseQuestion, view } from './write.js
 export type GivenAnswer =
   | { kind: 'option'; optionId: string; text?: string }
   | { kind: 'text'; text: string }
+  | { kind: 'decline'; reason: string }
   | { kind: 'keep' };
 
 /** What the answerer says the issue still waits on; `blockedBy` is an issue uuid of the question's project. */
@@ -117,6 +118,10 @@ function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): Questio
     );
   }
   refuseStaleRound(current, args.round);
+  if (args.answer.kind === 'decline') {
+    refuseDecline(row, current, args.answer.reason);
+    return current;
+  }
   const choice = isChoiceStep(current);
   if (choice && args.answer.kind === 'text' && !decision && takesDecidersWords(row)) {
     refuseWordsWithoutDecision(row, current, args.answer.text, args.source);
@@ -129,6 +134,27 @@ function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): Questio
     );
   }
   return current;
+}
+
+/** What the answer said, a decline read as one (ISS-2174). */
+export const saidOf = (s: QuestionStep): string =>
+  s.declined ? `Declined: ${s.answerText}` : answeredBody(s);
+
+/** A decline answers none of what the round offers and says why (ISS-2174); a gate or a prompt declines by its own option. */
+function refuseDecline(row: QuestionRow, current: QuestionStep, reason: string): void {
+  const own = row.origin?.kind === 'channel_gate' ? 'return' : 'deny';
+  if (row.origin?.kind === 'channel_gate' || row.origin?.kind === 'permission_prompt') {
+    throw refuseQuestion(
+      'QUESTION_DECLINE_NOT_TAKEN',
+      `this question is a ${row.origin.kind.replace('_', ' ')}, which says no by its own option: answer with optionId "${own}" and a note saying why`,
+    );
+  }
+  if (!reason.trim()) {
+    throw refuseQuestion(
+      'QUESTION_DECLINE_NEEDS_REASON',
+      `a decline of round ${current.round} says why: send { round, decline: true, text } with text giving the reason`,
+    );
+  }
 }
 
 const takesDecidersWords = (row: QuestionRow) =>
@@ -319,6 +345,18 @@ async function answerRound(
       ...(args.source ? { source: args.source } : {}),
     };
   }
+  if (args.answer.kind === 'decline') {
+    if (!args.askedReporter) requireDeclaredOr(args.facts, 'project.write', 'declining a round');
+    return {
+      ...current,
+      answeredAt: now.toISOString(),
+      answerText: args.answer.reason.trim(),
+      declined: true,
+      answeredBy: args.by,
+      ...(args.answeredWith ? { answeredWith: args.answeredWith } : {}),
+      ...(note ? { note } : {}),
+    };
+  }
   if (args.answer.kind === 'text') {
     const text = args.answer.text.trim();
     if (!text) {
@@ -431,7 +469,7 @@ export async function answerQuestionIn(tx: Tx, args: AnswerInput) {
       issueId: row.issueId ?? null,
       questionId: args.questionId,
       round: answered.round,
-      answer: answeredBody(answered),
+      answer: saidOf(answered),
       by: args.by,
       agency: args.agency,
       hold,
@@ -443,7 +481,7 @@ export async function answerQuestionIn(tx: Tx, args: AnswerInput) {
       projectId: row.projectId,
       issueId: row.issueId ?? null,
       answeredBy: args.by,
-      body: answeredBody(answered),
+      body: saidOf(answered),
     });
     return { ...row, steps, status: 'answered' as const };
   }

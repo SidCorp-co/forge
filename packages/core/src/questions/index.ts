@@ -37,6 +37,7 @@ export {
   namedAnswererOf,
   openAskedQuestionIdsOn,
   openParkWaitsOn,
+  outsiderAwaitedOf,
   type ParkWait,
   personOwesAnAnswer,
   readdressParkQuestions,

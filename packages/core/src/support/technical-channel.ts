@@ -20,6 +20,7 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { findProjectSlugs, orgSiblingProjects, projectName } from '../projects/index.js';
+import { venueThreadOf } from './decision-venue.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { no, type Outcome, threadUnknown } from './outcome.js';
 import { ownerUsername } from './owner-consent.js';
@@ -40,6 +41,7 @@ import {
   roomAuth,
   scrubbedForRoom,
 } from './thread.js';
+import { registerVenueAsks, venueItemsOf } from './venue-ask-record.js';
 
 /** The tool a raised need is recorded under on the asker's thread. */
 export const TECHNICAL = 'technical';
@@ -103,7 +105,7 @@ export type Raised = Outcome<{
 
 /** Where the project's channel is, resolved before a word is written: a thread, or a direct message. */
 export type Destination =
-  | { kind: 'thread'; room: RoomRow; thread: string }
+  | { kind: 'thread'; room: RoomRow; thread: string; venue?: true }
   | { kind: 'dm'; rid: string; user: string };
 
 export async function sharedThreadOf(
@@ -154,17 +156,23 @@ async function directOf(
   return { ok: true, value: { kind: 'dm', rid: direct.rid, user } };
 }
 
-/** The project's channel for `room`, or the refusal naming the key that fixes it at `path`. */
+/**
+ * The project's channel for `room`, or the refusal naming the key that fixes it at `path`. A post
+ * asking a person for a decision (`decision`) goes to the project's decision thread, where it names
+ * one, in place of a direct message (ISS-2112 c5).
+ */
 export async function destinationOf(
   room: RoomRow,
   path: string,
   projectId: string = room.projectId,
+  decision = false,
 ): Promise<Outcome<Destination>> {
   const channel = await technicalChannelOf(projectId, path);
   if (!channel.ok) return channel;
-  return channel.value.kind === 'thread'
-    ? sharedThreadOf(projectId, path)
-    : directOf(room, channel.value, path);
+  if (channel.value.kind === 'thread') return sharedThreadOf(projectId, path);
+  return (
+    (decision && (await venueThreadOf(projectId, path))) || directOf(room, channel.value, path)
+  );
 }
 
 /**
@@ -309,14 +317,20 @@ async function turnAt(room: RoomRow, to: Destination): Promise<TechnicalTurn> {
  */
 export async function raiseTechnical(
   room: RoomRow,
-  input: { thread: string; need: TechnicalNeed; text: string; answers?: string | undefined },
+  input: {
+    thread: string;
+    need: TechnicalNeed;
+    text: string;
+    answers?: string | undefined;
+    about?: { question: string } | { case: string } | undefined;
+  },
 ): Promise<Raised> {
   // a notice thread Forge handed a task in raises from the same door (ISS-1347)
   const conversationId = await actingThread(room, input.thread);
   if (!conversationId) return threadUnknown(input.thread);
   // an agent's raise citing a project's own thread of the shared room is about that project (ISS-1469)
   const projectId = await projectOfThread(room, input.thread);
-  const to = await destinationOf(room, '/need', projectId);
+  const to = await destinationOf(room, '/need', projectId, input.need !== 'finding');
   if (!to.ok) return to;
   const at = { conversationId, thread: input.thread, tool: TECHNICAL };
   const turn = await turnAt(room, to.value);
@@ -336,6 +350,16 @@ export async function raiseTechnical(
   const proof = line.value.proof;
   const out = await postTo(room, to.value, text, proof, projectId);
   if (!out.ok) return out;
+  if (to.value.kind === 'thread' && to.value.venue && input.about) {
+    const item =
+      'question' in input.about ? `question:${input.about.question}` : `case:${input.about.case}`;
+    await registerVenueAsks(
+      to.value.room,
+      to.value.thread,
+      out.value.messageId,
+      venueItemsOf([item]),
+    );
+  }
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,

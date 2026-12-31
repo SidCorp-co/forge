@@ -2124,6 +2124,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_REMINDER_SETTLED",
 	/** A morning reminder's direct message names someone the reminder does not mark as outside its thread (ISS-1499). */
 	"SUPPORT_REMINDER_DIRECT_NOT_OWED",
+	"SUPPORT_REMINDER_DIRECT_NO_CHAT_NAME",
 	/** An act the project keeps from its room agents (`agentDeny`): refused, and raised in the technical channel (ISS-1243). */
 	"SUPPORT_ACT_DENIED",
 	/** A post telling a work thread the agent lacks a permission or someone must act first (ISS-1243). */
@@ -2649,6 +2650,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE: 503,
 	SUPPORT_REMINDER_SETTLED: 409,
 	SUPPORT_REMINDER_DIRECT_NOT_OWED: 409,
+	SUPPORT_REMINDER_DIRECT_NO_CHAT_NAME: 409,
 	SUPPORT_ACT_DENIED: 403,
 	SUPPORT_PERMISSION_TALK: 400,
 	SUPPORT_INTERIM_POST: 400,

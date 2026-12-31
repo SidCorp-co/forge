@@ -93,6 +93,7 @@ export interface IssueStandingInput {
   owesAnswer: boolean;
   /** The one member every open person question on it names as who owes it (a product decider, ISS-1978), by name. */
   askedOf?: string | null;
+  parkWaitsOn?: string | null;
   projectOwner?: string | null;
   /** At `needs_info`: the question answered since the park, with what it said and did (ISS-258). */
   answered?: Pick<ParkAnsweredView, 'hold' | 'resume'> | null;

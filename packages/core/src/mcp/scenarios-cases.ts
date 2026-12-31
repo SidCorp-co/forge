@@ -77,6 +77,17 @@ export const CASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/say as your seat/i, /Only the seat the case waits on moves it/i],
   },
   {
+    name: 'a master took a wait on the owner recorded overtaken for a closed case (say)',
+    card: 'cases.say',
+    source:
+      'FB-1654, 2026-12-27: adminhub-fe case b0110793, recorded overtaken twice, still waited on the owner and stood in his Needs you',
+    situation:
+      'Later events overtook a case wait on the owner, and the master wants the case closed',
+    bad: 'recorded overtaken twice, read the card as saying that closes the wait, and left the case open',
+    good: 'record overtaken { evidence } to stop his reminders, and close the case with resolve and answeredIn citing his answer',
+    teaches: [/overtaken \{ evidence \} closes nothing/i, /Only resolve with answeredIn/i],
+  },
+  {
     name: 'an owner attached to a master pane to answer a case (join)',
     card: 'cases.join',
     source: `${ISSUE}: a case crosses into another project, whose master read none of it`,

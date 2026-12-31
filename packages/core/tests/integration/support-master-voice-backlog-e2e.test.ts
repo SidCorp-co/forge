@@ -19,6 +19,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-backlog.ts
 // @direct-test-of packages/core/src/support/master-voice-owed.ts
 // @direct-test-of packages/core/src/support/rooms.ts
+// @direct-test-of packages/core/src/cases/repoint.ts
 //
 // ISS-1885 (REQ-128 BC-14): a member message the room's old bot never answered before its binding
 // converted is owed to the master as a new one is; an answered one is not; a second run adds nothing.
@@ -27,6 +28,7 @@ vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
+let masterAsked = '';
 const owedTexts = async () => (await roomMessagesOwed(w.projectId)).map((m) => m.text).sort();
 // what was carried is read from the rows themselves: the owed read filters the answered and the old on its own
 const carriedTexts = async () =>
@@ -80,6 +82,19 @@ describe('a binding converting with messages its old bot left', () => {
            WHERE room_id = ${room?.id}::uuid AND thread = ${stale} AND kind = 'message_in'`,
     );
     expect(unanswered).not.toBe(answered);
+    const [c] = await rows<{ id: string }>(sql`
+      INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id, last_seq)
+      VALUES (${w.projectId}::uuid, 'asked before the room converted', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid, 2)
+      RETURNING id`);
+    masterAsked = String(c?.id);
+    await rows(sql`
+      INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body) VALUES
+        (${masterAsked}::uuid, 1, 'room_agent', ${w.projectId}::uuid, 'say', 'which order is it?'),
+        (${masterAsked}::uuid, 2, 'master', ${w.projectId}::uuid, 'wait', 'order 7; ask the member when it left')`);
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', ${unanswered},
+              ${JSON.stringify({ case: masterAsked })}::jsonb, 'session')`);
   });
 
   it('converts, and only the unanswered message inside the look-back is owed', async () => {
@@ -91,6 +106,15 @@ describe('a binding converting with messages its old bot left', () => {
     await settleOutbox();
     await expect.poll(owedTexts, { timeout: 20_000 }).toEqual([OLD]);
     expect(await carriedTexts()).toEqual([OLD]);
+  });
+
+  it('carries the case the master had put in wait on the room agent to the master as the room converts (ISS-2395 c12, adminhub-api shape: the agent asks at 1, the master waits on it at 2)', async () => {
+    const { casesOwedMaster } = await import('../../src/cases/owed.js');
+    const [c] = await rows<{ waiting_on_role: string }>(
+      sql`SELECT waiting_on_role FROM cases WHERE id = ${masterAsked}::uuid`,
+    );
+    expect(c?.waiting_on_role).toBe('master');
+    expect((await casesOwedMaster(w.projectId)).map((o) => o.id)).toContain(masterAsked);
   });
 
   it('a second run carries nothing more, and the owed list is unchanged', async () => {

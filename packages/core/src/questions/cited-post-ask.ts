@@ -4,8 +4,8 @@ import { agentQuestions } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
-import { askedReplyOf } from './asked-reply.js';
-import type { QuestionAsked } from './open-facts.js';
+import { askedReplyOf, keptAgainstOf } from './asked-reply.js';
+import { askedOf, type QuestionAsked } from './open-facts.js';
 
 // support's tool name, read as written (ISS-2282 c53): support imports this module
 const MASTER_POST = 'master_post';
@@ -47,16 +47,9 @@ export async function citedPostAsksOf(
     const p = posts.find((x) => x.messageId && ids.has(x.messageId));
     if (!p?.messageId) continue;
     const thread = p.thread ?? p.messageId;
-    const reply = await askedReplyOf({ rid: p.rid, thread, at: p.at, messageId: p.messageId });
-    out.set(id, {
-      at: p.at.toISOString(),
-      rid: p.rid,
-      thread,
-      messageId: p.messageId,
-      to: null,
-      replied: Boolean(reply),
-      ...(reply ? { reply } : {}),
-    });
+    const ask = { rid: p.rid, thread, at: p.at, messageId: p.messageId };
+    const steps = qs.find((q) => q.id === id)?.steps ?? null;
+    out.set(id, askedOf({ ...ask, to: null }, await askedReplyOf(ask, keptAgainstOf(steps))));
   }
   return out;
 }

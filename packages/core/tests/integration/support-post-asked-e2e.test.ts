@@ -16,6 +16,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-post-asks.ts
 // @direct-test-of packages/core/src/support/master-voice-asked.ts
+// @direct-test-of packages/core/src/questions/asked-reply.ts
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -40,27 +41,28 @@ beforeAll(async () => {
 
 afterAll(() => w.stop());
 
+const openQuestion = async (projectId: string, prompt: string, id?: string) => {
+  const steps = [
+    {
+      round: 1,
+      prompt,
+      askedAt: new Date().toISOString(),
+      answerShape: 'free_text',
+      needed: 'x',
+    },
+  ];
+  const [q] = await rows<{ id: string }>(
+    sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps, about)
+        VALUES (COALESCE(${id ?? null}::uuid, gen_random_uuid()), ${projectId}::uuid, 'open', 'human', ${JSON.stringify(steps)}::jsonb, NULL)
+        RETURNING id`,
+  );
+  return String(q?.id);
+};
+const line = async () => personQuestionsLine(await questionsOwedToPerson(w.projectId));
+const askedBy = (messageId: string, body: unknown) =>
+  api(w.owner, 'POST', project(`master-posts/${messageId}/asks`), body);
+
 describe('ISS-2282 c49: an earlier post that put an open question without naming it is recorded as its ask', () => {
-  const openQuestion = async (projectId: string, prompt: string) => {
-    const steps = [
-      {
-        round: 1,
-        prompt,
-        askedAt: new Date().toISOString(),
-        answerShape: 'free_text',
-        needed: 'x',
-      },
-    ];
-    const [q] = await rows<{ id: string }>(
-      sql`INSERT INTO agent_questions (id, project_id, status, blocker_kind, steps, about)
-          VALUES (gen_random_uuid(), ${projectId}::uuid, 'open', 'human', ${JSON.stringify(steps)}::jsonb, '{}'::jsonb)
-          RETURNING id`,
-    );
-    return String(q?.id);
-  };
-  const line = async () => personQuestionsLine(await questionsOwedToPerson(w.projectId));
-  const askedBy = (messageId: string, body: unknown) =>
-    api(w.owner, 'POST', project(`master-posts/${messageId}/asks`), body);
   const questionMarks = (of: string) =>
     rows<{ id: string }>(
       sql`SELECT id FROM support_actions WHERE tool = 'question_asked' AND input->>'of' = ${of}`,
@@ -173,5 +175,156 @@ describe('ISS-2282 c49: an earlier post that put an open question without naming
     expect(JSON.stringify(otherPost.body)).toContain('SUPPORT_POST_NOT_YOURS');
     expect(await questionMarks(q)).toHaveLength(0);
     expect(await questionMarks(theirs)).toHaveLength(0);
+  });
+});
+
+describe('ISS-2395 c13, c14: a reply is offered as the answer only where it answers that question', () => {
+  const asked = async (text: string, prompt: string, id: string) => {
+    const posted = await post({ rid: chat.rid, text });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(201);
+    const { messageId, thread } = posted.body as { messageId: string; thread: string };
+    const q = await openQuestion(w.projectId, prompt, id);
+    expect((await askedBy(messageId, { asks: q })).status).toBe(201);
+    const [{ room = '', conversation = '' } = {}] = await rows<{
+      room: string;
+      conversation: string;
+    }>(
+      sql`SELECT room_id AS room, conversation_id AS conversation FROM support_actions WHERE tool = 'master_post' AND external_id = ${messageId}`,
+    );
+    return { q, messageId, thread, room, conversation };
+  };
+  const said = async (
+    at: { room: string; thread: string },
+    who: { key: string; label: string } | 'master',
+    ext: string,
+    text: string,
+    seconds: number,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const member = who !== 'master';
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, tool, input, external_id, created_at)
+      VALUES (${at.room}::uuid, ${w.projectId}::uuid, ${at.thread}, ${member ? 'message_in' : 'announced'},
+              ${member ? 'member' : 'session'}, ${member ? who.key : null}, ${member ? who.label : null},
+              ${member ? null : 'master_post'}, ${JSON.stringify({ text, ...extra })}::jsonb, ${ext},
+              now() + ${`${seconds} seconds`}::interval)`);
+  };
+  const facts = async (q: string) => {
+    const listed = await api(w.owner, 'GET', `/api/questions?projectId=${w.projectId}&status=open`);
+    expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+    const one = (listed.body.questions as { id: string; facts: unknown }[]).find((x) => x.id === q);
+    return one?.facts as { asked: { replied: boolean; reply?: { message: string } } | null };
+  };
+  const roto = { key: 'u-roto', label: 'roto' };
+  const chuongld = { key: 'u-chuongld', label: 'chuongld' };
+
+  // sid-sso ISS-35 (FB-1870): f8003212 kept open against chuongld's "Ok", which answered another ask; the brief re-offered it
+  it('c13: a reply the question was kept open against is no longer offered as its answer, and the brief says so', async () => {
+    const a = await asked(
+      '@chuongld anh chốt giúp em: client FlexCore có chuyển sang đăng nhập SSO không ạ?',
+      'Does the FlexCore client move to SSO sign-in?',
+      'f8003212-0000-4000-8000-000000000035',
+    );
+    await said(a, chuongld, '6x4yTyaklNXK9NlGU', 'Ok', 5);
+    expect(await line()).toContain('answered there by chuongld in message 6x4yTyaklNXK9NlGU');
+
+    const kept = {
+      reason:
+        'chuongld\'s message 6x4yTyaklNXK9NlGU ("Ok") answered the 0.30.0 release ask posted just before it, not the FlexCore client ask',
+      at: new Date().toISOString(),
+      by: w.ownerId,
+    };
+    await db.execute(
+      sql`UPDATE agent_questions SET steps = jsonb_set(steps, '{0,kept}', ${JSON.stringify(kept)}::jsonb) WHERE id = ${a.q}::uuid`,
+    );
+    const after = await line();
+    expect(after, 'red: the reply kept against it is offered as its answer again').not.toContain(
+      'answered there by chuongld in message 6x4yTyaklNXK9NlGU',
+    );
+    expect(after).toContain(
+      `by message ${a.messageId}, kept open against message 6x4yTyaklNXK9NlGU, read and found no answer to it`,
+    );
+    expect((await facts(a.q)).asked?.reply).toBeUndefined();
+
+    await said(a, chuongld, 'flexCoreSsoYes035', 'FlexCore chuyển sang SSO nhé', 9, {
+      replyTo: a.messageId,
+    });
+    expect(await line()).toContain('answered there by chuongld in message flexCoreSsoYes035');
+  });
+
+  // sidpeak ISS-226 (FB-1873): roto's message in ba9b76ac's thread answered the Mailpit post (ISS-223), offered as its answer
+  it('c14: a later message answering another post in the same thread is no answer; one quoting the ask is', async () => {
+    const a = await asked(
+      '@roto anh chốt giúp em: mỗi tài khoản có mật khẩu tạm riêng không ạ? (ISS-226)',
+      'Does each account get its own temporary password?',
+      'ba9b76ac-0000-4000-8000-000000000226',
+    );
+    await said(
+      a,
+      'master',
+      'mailpitStaging223',
+      '@roto Mailpit trên staging đã nhận mail chưa anh? (ISS-223)',
+      3,
+    );
+    await said(a, roto, 'yNj2Z3zw65T5LZebm', 'Mailpit staging nhận mail rồi nhé', 6);
+    const before = await line();
+    expect(before, 'red: a message about Mailpit is offered as the password answer').not.toContain(
+      'answered there by roto in message yNj2Z3zw65T5LZebm',
+    );
+    expect(before).toContain(
+      `by message ${a.messageId}, no reply tied to it yet: the later messages in that thread answer other posts`,
+    );
+    const listed = await facts(a.q);
+    expect(listed.asked?.reply).toBeUndefined();
+    expect(listed.asked?.replied).toBe(true);
+
+    await said(a, roto, 'pwdQuotedReply226', 'Có, mỗi tài khoản một mật khẩu tạm', 9, {
+      replyTo: a.messageId,
+    });
+    expect(await line()).toContain('answered there by roto in message pwdQuotedReply226');
+    expect((await facts(a.q)).asked?.reply?.message).toBe('pwdQuotedReply226');
+  });
+
+  it('c14: a later message placed on the ask’s point is its answer, whatever was posted between', async () => {
+    const a = await asked(
+      '@roto anh cho em biết mật khẩu tạm hết hạn sau bao lâu ạ?',
+      'How long does a temporary password last?',
+      'ba9b76ac-0000-4000-8000-000000000227',
+    );
+    await said(
+      a,
+      'master',
+      'mailpitStaging224',
+      '@roto Mailpit có giữ mail quá 7 ngày không anh?',
+      3,
+    );
+    await said(a, roto, 'pwdPlacedReply227', '24 giờ thôi em', 6);
+    expect(await line()).not.toContain('answered there by roto in message pwdPlacedReply227');
+
+    const transcript = async (ext: string) => {
+      const [had] = await rows<{ id: string }>(
+        sql`SELECT id FROM conversation_messages WHERE external_id = ${ext} LIMIT 1`,
+      );
+      if (had) return had.id;
+      const [made] = await rows<{ id: string }>(sql`
+        INSERT INTO conversation_messages (conversation_id, seq, role, content, external_id)
+        VALUES (${a.conversation}::uuid, (SELECT COALESCE(max(seq), 0) + 1 FROM conversation_messages WHERE conversation_id = ${a.conversation}::uuid),
+                'user', 'x', ${ext}) RETURNING id`);
+      return String(made?.id);
+    };
+    const askMessage = await transcript(a.messageId);
+    const replyMessage = await transcript('pwdPlacedReply227');
+    const [node] = await rows<{ id: string }>(sql`
+      INSERT INTO conversation_nodes (conversation_id, project_id, kind, statement, visibility, born_message_id)
+      VALUES (${a.conversation}::uuid, ${w.projectId}::uuid, 'question', 'how long a temporary password lasts', 'group', ${askMessage}::uuid)
+      RETURNING id`);
+    await db.execute(sql`
+      INSERT INTO conversation_asks (conversation_id, project_id, person_key, person_label, subject, subject_key, statement, node_id, state, visibility, sent_at, sent_message_id)
+      VALUES (${a.conversation}::uuid, ${w.projectId}::uuid, 'ext:rocketchat:u-roto', 'roto', 'temporary password life', 'temporary-password-life',
+              'how long a temporary password lasts', ${node?.id}::uuid, 'sent', 'group', now(), ${askMessage}::uuid)`);
+    await db.execute(sql`
+      INSERT INTO conversation_placements (conversation_id, message_id, ord, act, node_id, fingerprint)
+      VALUES (${a.conversation}::uuid, ${replyMessage}::uuid, 1, 'attach', ${node?.id}::uuid, 'planted')`);
+    expect(await line()).toContain('answered there by roto in message pwdPlacedReply227');
   });
 });

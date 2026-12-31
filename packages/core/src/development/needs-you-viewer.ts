@@ -1,6 +1,9 @@
 // Who reads needs-you and across which projects: the viewer each list's route builds, and the visible-project sweep.
 
-import type { NeedsYouProjectDecisions } from '@forge/contracts/needs-you-decisions';
+import type {
+  NeedsYouNotDecisionReason,
+  NeedsYouProjectDecisions,
+} from '@forge/contracts/needs-you-decisions';
 import type { ActorAgency } from '@forge/contracts/permissions';
 import { NEEDS_YOU_PERSON_CAP } from '@forge/contracts/steward';
 import { and, inArray, isNull } from 'drizzle-orm';
@@ -13,6 +16,8 @@ import { holds } from '../permissions/index.js';
 import type { NeedsYouViewer } from './needs-you.js';
 import { readNeedsYouDecisionsBare } from './needs-you-decisions-read.js';
 import { type EvidenceGroup, withEvidence } from './needs-you-evidence.js';
+
+const NOT_OWED: ReadonlySet<NeedsYouNotDecisionReason> = new Set(['agent_takes', 'overtaken']);
 
 /** The viewer each list's route builds for this caller, so the counts read as the lists do. */
 export const needsYouViewerOf = (
@@ -64,7 +69,7 @@ export async function readNeedsYouAcross(
         access,
         now,
       );
-      const owed = read.notDecisions.filter((n) => n.reason !== 'agent_takes');
+      const owed = read.notDecisions.filter((n) => !NOT_OWED.has(n.reason));
       if (read.total === 0 && owed.length === 0) return [];
       return [
         {

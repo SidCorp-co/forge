@@ -7,6 +7,7 @@ export { type CaseOrderEnd, type CaseOrderPort, provideCaseOrderPort } from './o
 export { settleOrderCases } from './order-settle.js';
 export { type CaseOwedRow, casesOwedMaster } from './owed.js';
 export {
+  type CaseInNeedsYou,
   type CaseWaitingOnOwner,
   casesWaitingInNeedsYou,
   casesWaitingOnOwner,
@@ -17,7 +18,7 @@ export {
   readCaseQuestionFacts,
 } from './question-counts.js';
 export { askingCaseOf, listCases, projectsOfCaseId } from './read.js';
-export { REPOINTED_NOTE, repointCasesToMaster } from './repoint.js';
+export { REPOINTED_NOTE, repointCasesToMaster, roomAgentWaitsByProject } from './repoint.js';
 export { caseRoutes } from './routes.js';
 export { provideCaseSeatAbsence, type SeatAbsence } from './seat-absence.js';
 export { joinCase, openCase, readCase, sayInCase } from './service.js';

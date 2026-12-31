@@ -18,6 +18,7 @@ import type { ProjectAccess } from '../lib/authz.js';
 import { waitedToPropose } from '../questions/index.js';
 import { type NeedsYouViewer, readNeedsYouAttention } from './needs-you.js';
 import { agentTakesItem, agentTakesOf } from './needs-you-agent-takes.js';
+import { overtakenCasesOf } from './needs-you-cases.js';
 import { type Attention, decisionsOf } from './needs-you-decisions.js';
 import { declineProposed } from './needs-you-escalation.js';
 import { type EvidenceGroup, withEvidence } from './needs-you-evidence.js';
@@ -47,11 +48,13 @@ export async function needsYouListOf(
   attention: Attention,
   now: Date = new Date(),
 ) {
-  const [{ owed, left, listed, owedRows }, folded] = await Promise.all([
+  const [{ owed, left, listed, owedRows }, folded, overtaken] = await Promise.all([
     withQueryLeg('ny-decisions', () => decisionsOf(projectId, attention)),
     withQueryLeg('ny-folded', () => foldedDecisions(projectId, viewer, access, attention)),
+    overtakenCasesOf(projectId, access, viewer),
   ]);
   if (folded.unreadable.length > 0) left.set('unreadable', folded.unreadable.map(unreadableItem));
+  if (overtaken.length > 0) left.set('overtaken', overtaken);
   const all = uniqueIds([...owed.map((o) => o.decision), ...folded.decisions])
     .map((d) => agedProposal(d, now))
     .sort(byDecisionOrder);

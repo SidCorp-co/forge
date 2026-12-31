@@ -54,7 +54,7 @@ export const SIGNATURES = [
   'owner_act { thread, message, tool, args?, agreement? }',
   'owner_sign_in { thread, product? }',
   'release_decision { thread, message, project, version, decision: approve | return, reason? }',
-  'technical { thread, need: permission | approval | finding | ask, text, answers? }',
+  'technical { thread, need: permission | approval | finding | ask, text, answers?, about? }',
   'asker { thread, message }',
   'guide {}',
   'audit { thread, message, failed: [{ line, why }], missed?: [{ door, why }] }',

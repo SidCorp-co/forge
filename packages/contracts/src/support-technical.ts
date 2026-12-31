@@ -144,6 +144,15 @@ export const supportTechnicalRequestSchema = z.strictObject({
 			"your words to the person who reads the channel, in its language, to them in the second person",
 		),
 	answers: technicalAnswersSchema.optional(),
+	about: z
+		.union([
+			z.strictObject({ question: z.uuid() }),
+			z.strictObject({ case: z.uuid() }),
+		])
+		.optional()
+		.describe(
+			"the Forge question or the case wait this need asks the person to decide, where it is one: where the project names a decision thread, their reply there is recorded on it",
+		),
 });
 export type SupportTechnicalRequest = z.infer<
 	typeof supportTechnicalRequestSchema
@@ -156,7 +165,7 @@ export type SupportTechnicalRequest = z.infer<
  * and carries his reply back). No thread: a master raises from no work thread.
  */
 export const supportMasterTechnicalRequestSchema =
-	supportTechnicalRequestSchema.omit({ thread: true });
+	supportTechnicalRequestSchema.omit({ thread: true, about: true });
 export type SupportMasterTechnicalRequest = z.infer<
 	typeof supportMasterTechnicalRequestSchema
 >;

@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
-import { rows } from '../helpers/factories.js';
+import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -98,5 +98,69 @@ describe('ISS-2078: a master post with no content', () => {
     );
     expect(emptied.status, JSON.stringify(emptied.body)).toBe(400);
     expect(refusalCodes(emptied.body)).toContain('SUPPORT_POST_NO_CONTENT');
+  });
+});
+
+describe('FB-1531 c2: a project with no room of its own sharing a master-voiced operations room', () => {
+  it('refuses its room_agent wait naming the shared room, and keeps it once that room has an agent again', async () => {
+    const stand = w.chat as StandInRocketChat;
+    const binding = await w.bindSharedRoom({ settle: false });
+    const [org] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${w.projectId}::uuid`,
+    );
+    const sso = await createTestProject(w.ownerId, { orgId: String(org?.org_id) });
+    await addProjectMember(sso.id, w.ownerId, 'owner');
+    await expect
+      .poll(
+        async () => (await rows(sql`SELECT 1 FROM support_rooms WHERE rid = ${stand.rid3}`)).length,
+        {
+          timeout: 20_000,
+        },
+      )
+      .toBe(1);
+    await rows(sql`
+      UPDATE integration_bindings
+         SET config = config || jsonb_build_object('masterVoice', jsonb_build_object('projects', jsonb_build_array(${sso.slug}::text)))
+       WHERE id = ${binding}::uuid`);
+    const open = (waitOn?: { role: string }) =>
+      api(w.owner, 'POST', `/api/projects/${sso.id}/cases`, {
+        title: 'SSO access for the new hire',
+        as: 'master',
+        message: 'Who grants the SSO access?',
+        seats: [{ role: 'room_agent' }],
+        ...(waitOn ? { waitOn } : {}),
+      });
+    const refused = await open({ role: 'room_agent' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    expect((refused.body as { code: string }).code).toBe('CASE_WAIT_TARGET_INVALID');
+    expect(JSON.stringify(refused.body)).toContain(stand.rid3);
+    expect(JSON.stringify(refused.body)).toContain('Wait on the master');
+    const opened = await open();
+    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
+    const id = String((opened.body as { id: string }).id);
+    const later = await api(w.owner, 'POST', `/api/cases/${id}/messages`, {
+      as: 'master',
+      body: 'The room agent should ask.',
+      waitOn: { role: 'room_agent' },
+    });
+    expect((later.body as { code: string }).code, JSON.stringify(later.body)).toBe(
+      'CASE_WAIT_TARGET_INVALID',
+    );
+    expect(JSON.stringify(later.body)).toContain(stand.rid3);
+    await rows(
+      sql`UPDATE integration_bindings SET config = config - 'masterVoice' WHERE id = ${binding}::uuid`,
+    );
+    const kept = await open({ role: 'room_agent' });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(201);
+    // and the home project's own voiced room no longer leaves it without an agent: the shared room answers
+    const home = await api(w.owner, 'POST', `/api/projects/${w.projectId}/cases`, {
+      title: 'Asked of the shared room',
+      as: 'master',
+      message: 'Who grants it?',
+      seats: [{ role: 'room_agent' }],
+      waitOn: { role: 'room_agent' },
+    });
+    expect(home.status, JSON.stringify(home.body)).toBe(201);
+    await w.sharedRoomIs(false);
   });
 });

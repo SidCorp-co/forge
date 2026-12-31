@@ -6,7 +6,14 @@ import { conversationAsks } from '../db/schema-conversation-tree.js';
 import { conversations } from '../db/schema-conversations.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { type AskedReply, askedReplyOf } from './asked-reply.js';
+import { type AnsweredOnRecord, answeredOnRecordOf } from './answered-on-record.js';
+import {
+  type AskedReply,
+  type AskedReplyRead,
+  askedReplyOf,
+  keptAgainstOf,
+} from './asked-reply.js';
+import { duplicatesOf, foldedWords } from './same-decision.js';
 
 export const QUESTION_ASKED_TOOL = 'question_asked';
 
@@ -19,11 +26,26 @@ export interface QuestionAsked {
   ask?: string;
   replied: boolean;
   reply?: AskedReply;
+  keptAgainst?: string[];
+}
+
+/** A chat post recorded as putting a question. */
+export interface AskPost {
+  at: string;
+  rid: string;
+  thread: string;
+  messageId: string;
 }
 
 export interface QuestionFacts {
   ageHours: number;
   duplicateOf: string | null;
+  /** The open questions that ask this same decision again (`duplicateOf` names this one). */
+  repeatedBy: string[];
+  /** Every chat post recorded as putting it, oldest first. */
+  posts: AskPost[];
+  /** Where the record already answers it since it was asked: such a question is put to nobody. */
+  answeredOnRecord: AnsweredOnRecord | null;
   owedBy: 'person' | 'master_or_peer' | 'machine';
   namedDecider: boolean;
   onIssue: boolean;
@@ -32,37 +54,6 @@ export interface QuestionFacts {
 }
 
 const OWED = { human: 'person', master_or_peer: 'master_or_peer', machine: 'machine' } as const;
-
-export const foldedWords = (step: Pick<QuestionStep, 'prompt' | 'plain'> | undefined): string =>
-  (step?.plain?.trim() || step?.prompt || '').toLowerCase().replace(/\s+/g, ' ').trim();
-
-interface Candidate {
-  id: string;
-  createdAt: Date;
-  words: string;
-  /** The chat thread the question was put to the person in (`rid` and `tmid`), where it was: one matter asked twice there is one ask. */
-  thread?: string | null;
-}
-
-export function duplicatesOf(candidates: readonly Candidate[]): Map<string, string> {
-  const firstByWords = new Map<string, Candidate>();
-  const firstByThread = new Map<string, Candidate>();
-  const dup = new Map<string, string>();
-  const ordered = [...candidates].sort(
-    (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
-  );
-  for (const c of ordered) {
-    const first =
-      (c.words ? firstByWords.get(c.words) : undefined) ??
-      (c.thread ? firstByThread.get(c.thread) : undefined);
-    if (first) dup.set(c.id, first.id);
-    else {
-      if (c.words) firstByWords.set(c.words, c);
-      if (c.thread) firstByThread.set(c.thread, c);
-    }
-  }
-  return dup;
-}
 
 /** Each open question of `ids` with its facts; a question no longer open carries none. */
 export async function questionFactsOf(
@@ -80,21 +71,24 @@ export async function questionFactsOf(
       askedOf: agentQuestions.askedOfUserId,
       issueId: agentQuestions.issueId,
       tmid: agentQuestions.deciderThreadTmid,
-      rid: agentQuestions.deciderThreadRid,
       step: sql<QuestionStep | null>`${agentQuestions.steps} -> -1`,
+      issueKey: sql<
+        string | null
+      >`(select coalesce(p.issue_prefix, 'ISS') || '-' || i.iss_seq from issues i join projects p on p.id = i.project_id where i.id = ${agentQuestions.issueId})`,
+      issueStatus: sql<
+        string | null
+      >`(select i.status from issues i where i.id = ${agentQuestions.issueId})`,
+      issueUpdatedAt: sql<
+        string | null
+      >`(select to_char(i.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from issues i where i.id = ${agentQuestions.issueId})`,
     })
     .from(agentQuestions)
     .where(and(eq(agentQuestions.projectId, projectId), eq(agentQuestions.status, 'open')));
-  const duplicates = duplicatesOf(
-    open.map((q) => ({
-      id: q.id,
-      createdAt: q.createdAt,
-      words: foldedWords(q.step ?? undefined),
-      thread: q.tmid ? `${q.rid ?? ''}\u0000${q.tmid}` : null,
-    })),
-  );
+  const candidates = open.map((q) => ({ ...q, words: foldedWords(q.step ?? undefined) }));
+  const duplicates = duplicatesOf(candidates);
+  const onRecord = await answeredOnRecordOf(projectId, candidates, duplicates);
   const wanted = new Set(ids);
-  const asked = await questionAsksOf(ids.filter((id) => open.some((q) => q.id === id)));
+  const { asked, posts } = await asksAndPostsOf(ids.filter((id) => open.some((q) => q.id === id)));
   for (const q of open) {
     if (!wanted.has(q.id)) continue;
     const heard = q.tmid
@@ -116,6 +110,9 @@ export async function questionFactsOf(
     out.set(q.id, {
       ageHours: Math.max(0, Math.floor((now.getTime() - q.createdAt.getTime()) / 3_600_000)),
       duplicateOf: duplicates.get(q.id) ?? null,
+      repeatedBy: open.filter((o) => duplicates.get(o.id) === q.id).map((o) => o.id),
+      posts: posts.get(q.id) ?? [],
+      answeredOnRecord: onRecord.get(q.id) ?? null,
       owedBy: OWED[q.blockerKind],
       namedDecider: q.askedOf !== null,
       onIssue: q.issueId !== null,
@@ -250,8 +247,13 @@ async function postedToOf(messageIds: readonly string[]): Promise<Map<string, st
 export async function questionAsksOf(
   questionIds: readonly string[],
 ): Promise<Map<string, QuestionAsked>> {
+  return (await asksAndPostsOf(questionIds)).asked;
+}
+
+async function asksAndPostsOf(questionIds: readonly string[]) {
   const out = new Map<string, QuestionAsked>();
-  if (questionIds.length === 0) return out;
+  const posts = new Map<string, AskPost[]>();
+  if (questionIds.length === 0) return { asked: out, posts };
   const named = await db
     .select({
       of: sql<string>`${supportActions.input}->>'of'`,
@@ -281,24 +283,61 @@ export async function questionAsksOf(
     ...raised.map((r) => ({ ...r, to: null })),
     ...tree.map((t) => ({ ...t, ask: t.ask })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
+  for (const m of marks) {
+    if (!m.messageId) continue;
+    const held = posts.get(m.of) ?? [];
+    if (!held.some((p) => p.messageId === m.messageId))
+      posts.set(m.of, [
+        ...held,
+        { at: m.at.toISOString(), rid: m.rid, thread: m.thread, messageId: m.messageId },
+      ]);
+  }
   // an outstanding tree ask is the question's ask while it stands; else the first post that put it
   const outstanding = (m: (typeof marks)[number]) =>
     'state' in m && (m.state === 'reserved' || m.state === 'sent');
   for (const m of [...marks.filter(outstanding), ...marks.filter((x) => !outstanding(x))]) {
     if (out.has(m.of) || (!m.messageId && !('ask' in m))) continue;
-    const reply = m.messageId ? await askedReplyOf({ ...m, messageId: m.messageId }) : null;
-    out.set(m.of, {
-      at: m.at.toISOString(),
-      rid: m.rid,
-      thread: m.thread,
-      messageId: m.messageId,
-      to: m.to ?? (m.messageId ? (postedTo.get(m.messageId) ?? null) : null),
-      ...('ask' in m && m.ask ? { ask: m.ask } : {}),
-      replied: Boolean(reply),
-      ...(reply ? { reply } : {}),
-    });
+    const to = m.to ?? (m.messageId ? (postedTo.get(m.messageId) ?? null) : null);
+    const ask = 'ask' in m && m.ask ? m.ask : undefined;
+    const read = m.messageId
+      ? await askedReplyOf({ ...m, messageId: m.messageId }, await keptAgainst(m.of))
+      : null;
+    out.set(m.of, askedOf({ ...m, to, ask }, read));
   }
-  return out;
+  return { asked: out, posts };
+}
+
+async function keptAgainst(questionId: string): Promise<string[]> {
+  const [q] = await db
+    .select({ steps: agentQuestions.steps })
+    .from(agentQuestions)
+    .where(eq(agentQuestions.id, questionId))
+    .limit(1);
+  return keptAgainstOf(q?.steps ?? null);
+}
+
+export function askedOf(
+  m: {
+    at: Date;
+    rid: string;
+    thread: string;
+    messageId: string | null;
+    to: string | null;
+    ask?: string;
+  },
+  read: AskedReplyRead | null,
+): QuestionAsked {
+  return {
+    at: m.at.toISOString(),
+    rid: m.rid,
+    thread: m.thread,
+    messageId: m.messageId,
+    to: m.to,
+    ...(m.ask ? { ask: m.ask } : {}),
+    replied: read?.replied ?? false,
+    ...(read?.reply ? { reply: read.reply } : {}),
+    ...(read && read.keptAgainst.length > 0 ? { keptAgainst: read.keptAgainst } : {}),
+  };
 }
 
 export async function withFacts<T extends { id: string; projectId: string; status: string }>(

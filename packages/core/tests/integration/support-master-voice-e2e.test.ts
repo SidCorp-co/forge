@@ -315,13 +315,13 @@ describe('a converted room reads as its binding says', () => {
     expect(await repointVoicedRoomCases()).toBe(0);
     expect((await state(onAgent))[0]?.messages).toBe(before);
   });
-  it('leaves a case the master put in wait on the room agent where it is, across two sweeps (ISS-1885 round 3)', async () => {
+  const masterAsksRoomAgent = async (title: string, thread: string) => {
     const [room] = await rows<{ id: string }>(
       sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid}`,
     );
     const [c] = await rows<{ id: string }>(sql`
       INSERT INTO cases (project_id, title, state, opened_by_role, waiting_on_role, waiting_on_project_id, last_seq)
-      VALUES (${w.projectId}::uuid, 'master asks the ops agent', 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid, 2)
+      VALUES (${w.projectId}::uuid, ${title}, 'waiting', 'room_agent', 'room_agent', ${w.projectId}::uuid, 2)
       RETURNING id`);
     await rows(sql`
       INSERT INTO case_messages (case_id, seq, author_role, author_project_id, move, body) VALUES
@@ -329,15 +329,57 @@ describe('a converted room reads as its binding says', () => {
         (${c?.id}::uuid, 2, 'master', ${w.projectId}::uuid, 'wait', 'the master waits on the room agent')`);
     await rows(sql`
       INSERT INTO support_actions (room_id, project_id, kind, tool, thread, output, actor_kind)
-      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', 't2',
+      VALUES (${room?.id}::uuid, ${w.projectId}::uuid, 'operation', 'case_say', ${thread},
               ${JSON.stringify({ case: c?.id })}::jsonb, 'session')`);
+    return String(c?.id);
+  };
+  const caseNow = async (id: string) =>
+    (
+      await rows<{ waiting_on_role: string; last_seq: number }>(
+        sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${id}::uuid`,
+      )
+    )[0];
+  const wokenMaster = async (id: string) =>
+    (
+      await rows(
+        sql`SELECT 1 FROM pipeline_outbox WHERE type = 'case.seatWoken' AND payload->>'caseId' = ${id} AND payload->'seat'->>'role' = 'master'`,
+      )
+    ).length;
+
+  it('carries a case the master put in wait on the room agent once no room agent is left, waking it once (ISS-2395 c12)', async () => {
+    const id = await masterAsksRoomAgent('master asked before the room converted', 't2a');
     const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
+    const { casesOwedMaster } = await import('../../src/cases/owed.js');
     await repointVoicedRoomCases();
+    expect(await caseNow(id)).toMatchObject({ waiting_on_role: 'master', last_seq: 3 });
+    expect((await casesOwedMaster(w.projectId)).map((c) => c.id)).toContain(id);
+    expect(await wokenMaster(id)).toBe(1);
     await repointVoicedRoomCases();
-    const [after] = await rows<{ waiting_on_role: string; last_seq: number }>(
-      sql`SELECT waiting_on_role, last_seq FROM cases WHERE id = ${c?.id}::uuid`,
-    );
-    expect(after).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
+    expect(await caseNow(id)).toMatchObject({ waiting_on_role: 'master', last_seq: 3 });
+    expect(await wokenMaster(id)).toBe(1);
+  });
+  it("leaves a case the master put in wait on the room agent where it is while a room agent still answers (the organization's unvoiced shared room), across two sweeps (ISS-1885 round 3)", async () => {
+    await w.bindSharedRoom({ settle: false });
+    await expect
+      .poll(
+        async () =>
+          (
+            await rows(
+              sql`SELECT 1 FROM support_rooms WHERE rid = ${(w.chat as StandInRocketChat).rid3}`,
+            )
+          ).length,
+        { timeout: 20_000 },
+      )
+      .toBe(1);
+    try {
+      const id = await masterAsksRoomAgent('master asks the ops agent', 't2');
+      const { repointVoicedRoomCases } = await import('../../src/support/case-repoint.js');
+      await repointVoicedRoomCases();
+      await repointVoicedRoomCases();
+      expect(await caseNow(id)).toMatchObject({ waiting_on_role: 'room_agent', last_seq: 2 });
+    } finally {
+      await w.sharedRoomIs(false);
+    }
   });
   it('drains the cases of a room switched after boot at the next sweep, not at its next message (ISS-1885 BC-14)', async () => {
     const [room] = await rows<{ id: string }>(

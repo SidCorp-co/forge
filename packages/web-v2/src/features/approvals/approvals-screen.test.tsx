@@ -295,6 +295,7 @@ describe("what each row's ✓ and ✕ send", () => {
 });
 
 // REQ-68 BC-2: a reason is asked only where a rule needs one, prefilled from the recommendation
+const CASE = "b0110793-0000-4000-8000-000000000000";
 describe("what the master takes (REQ-68 BC-3)", () => {
   // REQ-68 BC-3, judged red on dev.325 (K98): the master's decisions were headed "Also yours"
   it("heads what the master takes as not the viewer's, apart from what is theirs", async () => {
@@ -306,6 +307,7 @@ describe("what the master takes (REQ-68 BC-3)", () => {
             notDecisions: [
               ...READ.notDecisions,
               { reason: "agent_takes", count: 7, items: [{ key: "FB-277", title: "FB-277", next: "the master takes it", opens: { kind: "feedback", key: "FB-277" } }] },
+              { reason: "overtaken", count: 1, items: [{ key: CASE, title: "Export column", next: "take it up", opens: { kind: "case", key: CASE } }] },
             ],
           },
         };
@@ -318,6 +320,8 @@ describe("what the master takes (REQ-68 BC-3)", () => {
     const taken = screen.getByRole("region", { name: "7 the agent takes itself" });
     expect(taken).toHaveTextContent("Not yours, the master decides them: 7 the agent takes itself");
     expect(taken).not.toHaveTextContent("Also yours");
+    const overtaken = screen.getByRole("region", { name: "1 overtaken, open to take up" });
+    expect(within(overtaken).getByRole("link", { name: "Export column" })).toHaveAttribute("href", `/projects/hop/cases/${CASE}`);
   });
 });
 

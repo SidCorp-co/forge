@@ -14,15 +14,20 @@ export const needsYouApi = {
 };
 
 /**
- * The body a button posts: its own, and what the person typed under the field its route reads: for a
- * question, the answer's `text`, or the `note` an option carries (a steward decision's reason); the
- * `reason` for every other act that takes one.
+ * The field a button's typed words go under, the one its route reads: for a question, the answer's
+ * `text` (a decline's reason too), or the `note` an option carries (a steward decision's reason); for
+ * a case, the person's say itself; the `reason` for every other act that takes one.
  */
+function wordsField(answer: DecisionAnswer, body: Record<string, unknown>): string {
+  if (answer.act === "case.answer") return "body";
+  if (answer.act !== "question.answer") return "reason";
+  return "optionId" in body ? "note" : "text";
+}
+
 export function pressBody(answer: DecisionAnswer, typed: string | null): Record<string, unknown> {
   const body = { ...(answer.body ?? {}) };
   if (!answer.needsReason) return body;
-  const field = answer.act !== "question.answer" ? "reason" : "optionId" in body ? "note" : "text";
-  body[field] = typed ?? "";
+  body[wordsField(answer, body)] = typed ?? "";
   return body;
 }
 
@@ -32,7 +37,8 @@ export function pressBody(answer: DecisionAnswer, typed: string | null): Record<
  */
 export function prefillOf(answer: DecisionAnswer): string {
   const body = answer.body ?? {};
-  const words = answer.act !== "question.answer" ? body.reason : "optionId" in body ? body.note : undefined;
+  const field = wordsField(answer, body);
+  const words = field === "text" ? undefined : body[field];
   return typeof words === "string" ? words : "";
 }
 

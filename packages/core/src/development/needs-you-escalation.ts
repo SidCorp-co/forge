@@ -23,6 +23,7 @@ import {
   questionDecision,
 } from './needs-you-decision-builders.js';
 import { NameOf, nameOf } from './needs-you-named.js';
+import { withDecline } from './needs-you-question-decline.js';
 
 const ANSWERS_MAX = 8;
 
@@ -144,5 +145,8 @@ export const asked = (
   projectId: string,
 ): Built => {
   const built = withEscalation(questionDecision(row, area, q, opens), q.escalated, projectId);
-  return { ...built, decision: { ...built.decision, id: questionDecisionId(q.id) } };
+  return {
+    ...built,
+    decision: { ...withDecline(built.decision, q), id: questionDecisionId(q.id) },
+  };
 };

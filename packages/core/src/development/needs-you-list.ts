@@ -82,7 +82,7 @@ function foldedRow(r: {
  * The rows of one list, area by area, newest first: each owed row the decisions read makes a decision
  * of or leaves out by why, each folded proposal, mockup and preview (on its owed row where the row is
  * one, else a row of its own), and the ops rows. `/needs-you` lists exactly these, so its asks are
- * the decisions read's `total` plus its `notDecisions` but what the agent takes (REQ-48 BC-11).
+ * the decisions read's `total` plus its `notDecisions` owed to the viewer (REQ-48 BC-11).
  */
 function rowsOfList(
   listed: readonly { area: NeedsYouAreaKey; row: AttentionRow }[],

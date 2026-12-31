@@ -105,3 +105,21 @@ describe('a park for a decision nobody was asked: the standing and the brief agr
     expect(staleWorkLine([row('ISS-40', false)])).toContain('so each is yours to move now');
   });
 });
+
+describe('a park whose question waits on a named non-member reads as waiting on them (ISS-2395 c6, c11)', () => {
+  it('a decision park and a resource park read as waiting on thanhnh, never the master or "A resource"', () => {
+    for (const waitingKind of ['needs_decision', 'needs_resource']) {
+      const s = standing(park({ waitingKind, parkWaitsOn: 'thanhnh' }));
+      expect(s.waitingOn, waitingKind).toMatchObject({ kind: 'person', who: 'thanhnh' });
+      expect(s.waitingOn.rule).toContain('waits on thanhnh, no member of this project');
+      expect(s.waitingOn.rule).not.toContain('asked in Needs you');
+    }
+  });
+
+  it('the boundary: an answered park and a question a member owes keep their own reading', () => {
+    expect(standing(park({ parkWaitsOn: 'thanhnh', owesAnswer: true })).waitingOn.rule).toContain(
+      'asked in Needs you',
+    );
+    expect(standing(park({ parkWaitsOn: null })).waitingOn.kind).toBe('master');
+  });
+});

@@ -154,6 +154,8 @@ export interface PersonQuestionOwed {
     namedDecider: boolean;
     onIssue: boolean;
     heardSince: number | null;
+    posts: { at: string; rid: string; thread: string; messageId: string }[];
+    answeredOnRecord: { by: 'question' | 'decision' | 'issue'; ref: string; at: string } | null;
     asked: {
       at: string;
       rid: string;
@@ -163,6 +165,7 @@ export interface PersonQuestionOwed {
       ask?: string;
       replied: boolean;
       reply?: { message: string; by: string | null };
+      keptAgainst?: string[];
     } | null;
   };
 }

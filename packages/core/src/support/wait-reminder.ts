@@ -33,11 +33,20 @@ import { checkThreadOf } from './rules.js';
 import { insertAction, type RoomRow, roomsOfProject } from './store.js';
 import { technicalChannelOf } from './technical-channel.js';
 import { roomAuth } from './thread.js';
-import { roomReaders, tellOutsiders, withReach } from './wait-reminder-reach.js';
+import {
+  chatNameKnown,
+  handleOf,
+  roomReaders,
+  tellOutsiders,
+  unnamedWayOf,
+  unreachedOf,
+  withReach,
+} from './wait-reminder-reach.js';
 import {
   ageOf,
   dueWaits,
   morningDue,
+  type Ower,
   projectWaits,
   reminderOf,
   type Wait,
@@ -113,17 +122,19 @@ export async function reminderRouteOf(projectId: string): Promise<Outcome<Remind
   return { ok: true, value: { kind: 'dm', room: own } };
 }
 
+function owerWords(o: Ower): string {
+  if (!chatNameKnown(o)) {
+    return `${o.name} (no chat name known to Forge: neither an @-mention nor a direct message reaches them)`;
+  }
+  if (o.inThread === false) {
+    return `${handleOf(o)} (not in this thread: they cannot read it, so an @-mention here reaches nobody)`;
+  }
+  return o.mention ? `@${o.mention}` : o.name;
+}
+
 /** One wait as the agent is handed it: the record's facts, by name, never its words for him. */
 export function waitLine(w: Wait, n: number, now: Date): string {
-  const owes = w.owes
-    .map((o) =>
-      o.inThread === false
-        ? `${o.mention ?? o.name} (not in this thread: they cannot read it, so an @-mention here reaches nobody)`
-        : o.mention
-          ? `@${o.mention}`
-          : o.name,
-    )
-    .join(', ');
+  const owes = w.owes.map(owerWords).join(', ');
   const parts = [
     `${n}. waited ${ageOf(w.since, now)}`,
     `owed by: ${owes || 'nobody named'}`,
@@ -137,30 +148,34 @@ export function waitLine(w: Wait, n: number, now: Date): string {
   return `${parts.join(' · ')}\n${markUntrusted(words, { source: 'the wait as its writer put it' })}`;
 }
 
-/**
- * What teaches the agent to reach an owner the thread does not reach (ISS-1499): who is outside, what
- * to do for them, and, where the chat server's member list could not be read, that nobody can be told
- * apart as inside. Their own Forge bell already holds the wait as a backstop; the chat is where they read.
- */
+/** What teaches the agent to reach an owner the thread does not reach (ISS-1499, FB-1544), read
+ * through `unreachedOf` as `direct` is: who is outside, who has no chat name known, or that none is. */
 function reachLines(
   route: ReminderRoute['kind'],
+  slug: string,
   waits: readonly Wait[],
   membersRead: boolean,
 ): string[] {
-  if (route !== 'thread') return [];
+  const { outside, unnamed } = unreachedOf(waits);
+  const lines: string[] = [];
+  if (unnamed.size > 0) {
+    const names = [...unnamed.values()].map((u) => u.ower.name).join(', ');
+    lines.push(
+      `Forge knows no chat name for ${names}, so no @-mention or direct message can be addressed to them, and whether they read this thread is unknown: name them plainly and leave them out of direct. They are reached by ${unnamedWayOf(slug)}.`,
+    );
+  }
+  if (route !== 'thread') return lines;
   if (!membersRead) {
     return [
+      ...lines,
       "This room's member list could not be read, so you cannot tell who reads this thread: an @-mention may reach nobody. Name each owner plainly in your post as well as @-mentioning them, and say so if you think someone is not reading it.",
     ];
   }
-  const outside = [
-    ...new Set(
-      waits.flatMap((w) => w.owes.filter((o) => o.inThread === false).map((o) => o.mention)),
-    ),
-  ].filter((m): m is string => m !== null);
-  if (outside.length === 0) return [];
+  const handles = [...outside.values()].map((u) => u.handle);
+  if (handles.length === 0) return lines;
   return [
-    `An owner marked "not in this thread" never sees this thread, so a post here, an @-mention included, does not reach them: do not @-mention them in the thread. Reach each where they read with the same answer, support.check_result { check, finding, direct: [{ to: <their chat name>, text }] }: one direct message to each (${outside.join(', ')}), in their language and your own words, with the wait, how long it waited, the recommended option and its link; core opens the room and posts it as it does your post. Leave them out of the thread post, or name them plainly there, and finding null when the thread has nothing left for anyone who reads it. Their Forge bell holds the wait too, as a backstop; the chat is where they read.`,
+    ...lines,
+    `An owner marked "not in this thread" never sees this thread, so a post here, an @-mention included, does not reach them: do not @-mention them in the thread. Reach each where they read with the same answer, support.check_result { check, finding, direct: [{ to: <their chat name>, text }] }: one direct message to each (to: ${handles.join(', ')}), in their language and your own words, with the wait, how long it waited, the recommended option and its link; core opens the room and posts it as it does your post. Leave them out of the thread post, or name them plainly there, and finding null when the thread has nothing left for anyone who reads it. Their Forge bell holds the wait too, as a backstop; the chat is where they read.`,
   ];
 }
 
@@ -182,7 +197,7 @@ export function reminderNote(
     `Answer it with support.check_result { check: "${thread}", finding }: one post, in ${where}, once this morning; finding null when nothing is left to remind, and nothing is posted.`,
     `First re-read each with support.issues, support.requirements and support.releases { project: "${project.slug}" }, and leave out what the record already settles; settle it with the act that fits where you can. In the reader's language and your own words, each wait oldest first: how long it waited, its ask in one line, the recommended option, @-mention whoever owes it who reads this thread, and its link behind your own words, [what it is](link), never the bare address or an id.`,
     READ_BEFORE_ASKING,
-    ...reachLines(route, waits, membersRead),
+    ...reachLines(route, project.slug, waits, membersRead),
     'A reply to it in the thread is the answer of whoever wrote it: take it as them, citing their message, with the act that fits.',
     'Waits:',
     ...waits.map((w, i) => waitLine(w, i + 1, now)),
@@ -270,7 +285,7 @@ async function fireProject(
     return false;
   }
   const { room, kind } = route.value;
-  if (reaches) await tellOutsiders(project, day, waits);
+  await tellOutsiders(project, day, waits);
   const firing: ReminderFiring = {
     projectId: project.id,
     slug: project.slug,

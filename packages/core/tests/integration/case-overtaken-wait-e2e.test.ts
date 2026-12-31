@@ -145,6 +145,31 @@ describe('ISS-1603 c7: a case wait the master records as overtaken leaves the pa
     expect(JSON.stringify(mine.body)).toContain('Recorded as overtaken');
   });
 
+  it('is no decision of his once overtaken, twice as on adminhub-fe case b0110793: listed only as overtaken, opening the case he takes it up on (ISS-2395 c10)', async () => {
+    const mine = await api(w.owner, 'GET', `/api/projects/${w.projectId}/needs-you/decisions`);
+    expect(mine.status, JSON.stringify(mine.body)).toBe(200);
+    const read = mine.body as {
+      decisions: { id: string }[];
+      total: number;
+      notDecisions: { reason: string; count: number; items: { key: string; opens: unknown }[] }[];
+    };
+    expect(read.decisions.map((d) => d.id)).not.toContain(`case:${caseId}`);
+    expect(read.total).toBe(read.decisions.length);
+    const overtakenRows = read.notDecisions.find((n) => n.reason === 'overtaken');
+    expect(overtakenRows?.items).toEqual([
+      expect.objectContaining({ key: caseId, opens: { kind: 'case', key: caseId } }),
+    ]);
+    const across = await api(w.owner, 'GET', '/api/me/attention');
+    expect(across.status, JSON.stringify(across.body)).toBe(200);
+    const section = (
+      across.body as {
+        needsYou: { decisions: { id: string }[]; waiting: number; owed: { reason: string }[] }[];
+      }
+    ).needsYou.flatMap((p) => p.decisions.map((d) => d.id));
+    expect(section).not.toContain(`case:${caseId}`);
+    expect(JSON.stringify(across.body)).not.toContain('"reason":"overtaken"');
+  });
+
   it('is listed again once the owner takes it up', async () => {
     const forHim = await api(master, 'POST', `/api/cases/${caseId}/messages`, {
       as: 'owner',
@@ -157,6 +182,14 @@ describe('ISS-1603 c7: a case wait the master records as overtaken leaves the pa
     expect(r.body).toMatchObject({ state: 'waiting', waitingOn: { role: 'owner' } });
     expect(await owed()).toHaveLength(1);
     expect(await listed()).toContain(`case:${caseId}`);
+    const mine = await api(w.owner, 'GET', `/api/projects/${w.projectId}/needs-you/decisions`);
+    expect((mine.body as { decisions: { id: string }[] }).decisions.map((d) => d.id)).toContain(
+      `case:${caseId}`,
+    );
+    const across = await api(w.owner, 'GET', '/api/me/attention');
+    expect(JSON.stringify(across.body), 'his Waiting-on-you lists it again').toContain(
+      `case:${caseId}`,
+    );
     const again = await say({ as: 'owner', body: 'again', takeUp: true });
     expect(again.body.code).toBe('CASE_NOTHING_TO_TAKE_UP');
   });

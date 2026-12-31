@@ -7,6 +7,7 @@ import { repointCasesToMaster } from '../cases/index.js';
 import { db } from '../db/client.js';
 import { integrationBindings } from '../db/schema-project-config.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { repointAgentlessWaits } from './room-agent-seat.js';
 import type { RoomRow } from './store.js';
 
 /** Moves the unresolved cases this room's agent asked to the master (`cases/repoint.ts`); returns the ids it moved. */
@@ -33,7 +34,7 @@ export async function repointRoomCases(
   return repointCasesToMaster(asked.map((r) => r.id).filter(Boolean), room.principalUserId);
 }
 
-/** The rooms whose active binding names `masterVoice`, each re-pointed; the sweep for rooms converted before the conversion path did it. */
+/** The rooms whose active binding names `masterVoice`, each re-pointed, then every wait on a room agent no room still has; the sweep for rooms converted before the conversion path did it. */
 export async function repointVoicedRoomCases(): Promise<number> {
   const voiced = await db
     .select({ id: supportRooms.id, principalUserId: supportRooms.principalUserId })
@@ -44,5 +45,5 @@ export async function repointVoicedRoomCases(): Promise<number> {
     );
   let n = 0;
   for (const room of voiced) n += (await repointRoomCases(room)).length;
-  return n;
+  return n + (await repointAgentlessWaits());
 }

@@ -114,8 +114,12 @@ describe('a clarify round is internal; an escalation is the owner’s decision i
     await escalate(id);
     const d = await caseDecision(owner, id);
     expect(d, 'the escalated case is in his Needs you read').toBeDefined();
-    expect(d?.answers.map((a) => a.label)).toEqual(['Only the new ones', 'Re-export all']);
-    expect(d?.answers.map((a) => a.recommended)).toEqual([true, false]);
+    expect(d?.answers.map((a) => a.label)).toEqual([
+      'Only the new ones',
+      'Re-export all',
+      'Decline',
+    ]);
+    expect(d?.answers.map((a) => a.recommended)).toEqual([true, false, false]);
     expect(d?.recommended?.answerId).toBe(d?.answers[0]?.id);
     // the nav's count and the area row are the same read
     const list = await api(owner, 'GET', `/api/projects/${w.projectId}/needs-you`);
@@ -133,6 +137,30 @@ describe('a clarify round is internal; an escalation is the owner’s decision i
     const after = await view(id);
     expect(after).toMatchObject({ state: 'open', waitingOn: null });
     expect(after.log.at(-1)).toMatchObject({ by: { role: 'owner' }, body: 'Only the new ones' });
+    expect(await caseDecision(owner, id)).toBeUndefined();
+  });
+
+  // ISS-2174 (ISS-2395 c1): his Decline asks why, and his why is his say in the case
+  it('a Decline takes none of the options, its reason his say, and is refused by name without one', async () => {
+    const id = await openCase('Columns on old exports', 'master');
+    await escalate(id);
+    const decline = (await caseDecision(owner, id))?.answers.find((a) => a.id === 'decline');
+    expect(decline).toMatchObject({
+      act: 'case.answer',
+      body: { as: 'owner' },
+      declines: true,
+      needsReason: true,
+    });
+    const bare = await api(owner, 'POST', decline?.path ?? '', decline?.body);
+    expect(bare.status).toBe(400);
+    expect(JSON.stringify(bare.body)).toContain('/body');
+    expect((await view(id)).waitingOn).toMatchObject({ role: 'owner' });
+    const why = 'Neither: the old files were never sent to anyone.';
+    const sent = await api(owner, 'POST', decline?.path ?? '', { ...decline?.body, body: why });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    const after = await view(id);
+    expect(after).toMatchObject({ state: 'open', waitingOn: null });
+    expect(after.log.at(-1)).toMatchObject({ by: { role: 'owner' }, body: why });
     expect(await caseDecision(owner, id)).toBeUndefined();
   });
 });

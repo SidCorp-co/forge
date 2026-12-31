@@ -32,7 +32,6 @@ import { registerSupportCaseAnswer } from './case-answer.js';
 import { sweepStrandedAnswers } from './case-answer-sweep.js';
 import { repointVoicedRoomCases } from './case-repoint.js';
 import { resumeCollected } from './collect.js';
-import { takeDeciderReply } from './decider-reply.js';
 import { deciderRoomLanguage } from './decider-room-language.js';
 import { sendDirectTurn } from './direct-turn.js';
 import { deliverWaiting, drainSupportRooms } from './dispatch.js';
@@ -62,6 +61,7 @@ import { tellLinked } from './speaker-link.js';
 import { wakeOnStalls } from './stall-wake.js';
 import { agentSwitchGate } from './switches.js';
 import { onSupportTurnEnded } from './turn-end.js';
+import { takeThreadReply } from './venue-asks.js';
 import { fireWaitReminders } from './wait-reminder.js';
 import { warmColdRooms, warmProjectRooms, warmRoomsOfDevice } from './warm.js';
 
@@ -150,9 +150,9 @@ let backlogCarriedAtBoot = false;
 /**
  * The cases a room's agent held, carried to the master of every voiced room on each sweep, so a room
  * switched after boot is drained at the next tick and not at the next message (ISS-1885, REQ-128 BC-14).
- * The move is idempotent: it takes only a wait on the room agent in a case this voiced room's agent
- * spoke in last (`case-repoint.ts`), never one a master set (`cases/repoint.ts`). The members' messages
- * the old bot never answered are carried once per process.
+ * Idempotent: it takes a wait on a room agent this voiced room's spoke last in, or one its project no
+ * longer has, never a master's own while an agent answers (`case-repoint.ts`, `cases/repoint.ts`). The
+ * members' messages the old bot never answered are carried once per process.
  */
 async function repointVoicedRoomCasesEachSweep(): Promise<void> {
   await repointVoicedRoomCases();
@@ -208,7 +208,7 @@ export function registerSupportRooms(): void {
       logger.error({ err, connectionId }, 'support: hearing the rooms after a redial failed'),
     );
   });
-  provideDeciderReply(takeDeciderReply);
+  provideDeciderReply(takeThreadReply);
   provideRoomProbe(takeRoomProbe);
   provideDeciderRoomLanguage(deciderRoomLanguage);
   // a group an outside bot answers joins the channel agent only through its switch (REQ-77 BC-16)

@@ -10,15 +10,17 @@ import { eq } from 'drizzle-orm';
 import { outsideTokenScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
-import { openDirectRoom } from '../integrations/rocketchat/index.js';
 import { findProjectSlugs, projectName } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { projectThreadFor } from './project-thread.js';
+import { reminderDirectTo } from './reminder-direct-venue.js';
 import { screenForThread } from './screen.js';
 import { insertAction, type RoomRow } from './store.js';
 import { type Destination, destinationOf, postTo, technicalLine } from './technical-channel.js';
 import { postInThread, roomAuth, scrubbedForRoom } from './thread.js';
+import { registerVenuePost } from './venue-ask-record.js';
 import type { ReminderFiring } from './wait-reminder.js';
+import { addresseeOf, unnamedWayOf, unreachedOf } from './wait-reminder-reach.js';
 import { projectWaits, type Wait } from './wait-reminder-waits.js';
 
 const TOOL = 'check_result';
@@ -100,12 +102,13 @@ async function post(
       return { ok: true, value: { ...posted, thread: thread.thread } };
     };
   } else {
-    const to = await destinationOf(room, '/check');
+    const to = await destinationOf(room, '/check', room.projectId, true);
     if (!to.ok) return to;
     send = async () => {
       const posted = await postTo(room, to.value, screened.text, screened.proof);
       if (!posted.ok) return posted;
       const { messageId } = posted.value;
+      await registerVenuePost(to.value, messageId, screened.text, firing.waits);
       return { ok: true, value: { messageId, conversationId: null, thread: null } };
     };
   }
@@ -200,9 +203,9 @@ interface Opened {
 
 /**
  * The agent's direct messages to owners the reminder marked as outside its thread, resolved before
- * anything is posted: each addressee must be one the reminder marked (refused by name otherwise, so a
- * reminder never writes to a person it does not owe), their room opened, and the line screened as every
- * direct line is (named by the project first). Nothing is claimed or posted here.
+ * anything is posted by the same reading its note was written from (`unreachedOf`): an owner it
+ * marked is taken, one with no chat name known is refused naming where they are reached, anyone else
+ * is refused by name; each room opened and line screened (named by the project first).
  */
 async function openDirects(
   room: RoomRow,
@@ -211,46 +214,49 @@ async function openDirects(
   name: string,
   direct: readonly ReminderDirect[],
 ): Promise<Outcome<Opened[]>> {
-  const outside = new Set<string>();
-  for (const w of firing.waits) {
-    for (const o of w.owes) {
-      if (o.inThread === false && o.mention) {
-        outside.add(o.mention.toLowerCase());
-      }
-    }
-  }
+  const { outside, unnamed } = unreachedOf(firing.waits);
   const opened: Opened[] = [];
   for (const d of direct) {
-    if (!outside.has(d.to.toLowerCase())) {
-      const marked = [...outside].join(', ') || 'nobody';
+    const to = addresseeOf(firing.waits, d.to);
+    if (to?.kind === 'unnamed') {
+      return no(
+        'SUPPORT_REMINDER_DIRECT_NO_CHAT_NAME',
+        '/direct',
+        `Forge knows no chat name for ${to.at.ower.name} (no confirmed link of theirs and no admin's naming of their chat account), so no direct message can reach them and nothing was posted; they are reached by ${unnamedWayOf(firing.slug)}. Leave them out of direct and name them plainly in the thread post`,
+      );
+    }
+    if (!to) {
+      const marked = [...outside.values()].map((u) => u.handle).join(', ') || 'no owner';
+      const names = [...unnamed.values()].map((u) => u.ower.name).join(', ');
+      const unknown = names
+        ? `; Forge knows no chat name for ${names}, reached by ${unnamedWayOf(firing.slug)}`
+        : '';
       return no(
         'SUPPORT_REMINDER_DIRECT_NOT_OWED',
         '/direct',
-        `@${d.to} is not marked in this reminder as an owner outside its thread (marked: ${marked}), so a direct message to them is not taken and nothing was posted; an owner who reads the thread is @-mentioned in it`,
+        `@${d.to} is not marked in this reminder as an owner outside its thread (marked outside: ${marked}), so a direct message to them is not taken and nothing was posted; an owner who reads the thread is @-mentioned in it${unknown}`,
       );
     }
-    const { auth } = await roomAuth(room);
-    const at = await openDirectRoom(auth, d.to);
-    if (!at.ok) {
-      return no(
-        'SUPPORT_TECHNICAL_CHANNEL_UNREACHABLE',
-        '/direct',
-        `${at.reason}, so nothing was posted to @${d.to}; leave them out and answer again`,
-      );
-    }
+    const at = await reminderDirectTo(
+      room,
+      firing.projectId,
+      { ...to.at.ower, handle: to.at.handle },
+      d.to,
+    );
+    if (!at.ok) return at;
     const words = await scrubbedForRoom(room, d.text);
     const screened = await screenForThread(
       room,
       null,
       check,
-      technicalLine(name, words),
+      technicalLine(name, words, at.value.mention),
       'operations-reply',
       TOOL,
     );
     if (!screened.ok) return screened;
     opened.push({
       to: d.to,
-      dest: { kind: 'dm', rid: at.rid, user: d.to },
+      dest: at.value.dest,
       text: screened.value.text,
       proof: screened.value.proof,
     });
@@ -290,6 +296,7 @@ export async function reminderResult(
       const sent = await postTo(room, o.dest, o.text, o.proof);
       (sent.ok ? told : untold).push(o.to);
       if (sent.ok) {
+        await registerVenuePost(o.dest, sent.value.messageId, o.text, firing.waits);
         await insertAction({
           roomId: room.id,
           projectId: room.projectId,

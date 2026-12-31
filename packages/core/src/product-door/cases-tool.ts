@@ -165,10 +165,16 @@ const CARDS = {
         watch:
           'only the seat that raised the current wait withdraws it, and it is not the owner’s answer; say the next move (waitOn or resolve) in a later message',
       },
+      {
+        when: 'later events overtook a wait of yours on the owner',
+        do: 'say as master with overtaken { evidence }: it stops his reminders and takes the wait off his Needs you, listed there as overtaken for him to take up',
+        watch:
+          'overtaken { evidence } closes nothing: the case stays open and waiting on him until resolve with answeredIn closes it',
+      },
     ],
     practice: [
       'Only the seat the case waits on moves it; any other say is added to the log.',
-      'The master closes a wait on the owner with answeredIn (the log entry holding his answer) or, where events overtook it, overtaken { evidence }.',
+      'Only resolve with answeredIn (the log entry holding his answer) closes a wait on the owner, and with it the case.',
       'The room hears the outcome from its agent, in its own words: write it as a sentence the agent can give.',
     ],
     example: {
@@ -181,7 +187,10 @@ const CARDS = {
       'Resolving a case with no outcome, or leaving a wait you raised on a false premise to nag its seat.',
     family: 'product.ask',
     audience: ['master', 'person'],
-    scenarios: ['an owner attached to a master pane to answer a case (say)'],
+    scenarios: [
+      'an owner attached to a master pane to answer a case (say)',
+      'a master took a wait on the owner recorded overtaken for a closed case (say)',
+    ],
   },
   join: {
     purpose: 'Seats another participant on a case, such as another project’s master.',

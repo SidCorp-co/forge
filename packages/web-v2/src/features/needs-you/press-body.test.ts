@@ -34,6 +34,17 @@ describe("the body a decision's button posts", () => {
     expect(pressBody(button({ act: "requirement.defer", body: {} }), "later")).toEqual({ reason: "later" });
   });
 
+  // ISS-2174: a Decline asks why, and the why reaches the door that answers it
+  it("carries a question's decline reason as its text, beside decline: true", () => {
+    const decline = button({ id: "decline", declines: true, body: { round: 1, decline: true } });
+    expect(pressBody(decline, "Not this quarter")).toEqual({ round: 1, decline: true, text: "Not this quarter" });
+  });
+
+  it("carries a case's decline reason as the owner's say, the body the case door reads", () => {
+    const decline = button({ act: "case.answer", path: "/api/cases/c/messages", declines: true, body: { as: "owner" } });
+    expect(pressBody(decline, "Neither: keep the old domain")).toEqual({ as: "owner", body: "Neither: keep the old domain" });
+  });
+
   it("adds nothing to a button that takes no words", () => {
     const open = button({ needsReason: false, body: { round: 1, optionId: "steward.open" } });
     expect(pressBody(open, null)).toEqual({ round: 1, optionId: "steward.open" });

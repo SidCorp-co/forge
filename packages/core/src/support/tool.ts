@@ -311,6 +311,7 @@ const inputSchema = z.strictObject({
   // what a need raised in the technical channel is (ISS-1243)
   need: supportTechnicalRequestSchema.shape.need.optional(),
   answers: supportTechnicalRequestSchema.shape.answers,
+  about: supportTechnicalRequestSchema.shape.about,
   // a project's reference sources (ISS-1252): the fields their acts take beside the ones above
   ...supportReferencesRequestSchema.partial().shape,
   ...supportReferenceCiteRequestSchema.omit({ why: true, project: true }).partial().shape,

@@ -1,6 +1,7 @@
 // Whom a park's own questions are put to (ISS-2282 c36, c54): the questions context owns the rows and
 // the issue kernel imports no domain, so the composition root fills this at boot (`work-ports.ts`).
 
+import type { SQL, SQLWrapper } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { portSlot } from '../lib/port-slot.js';
 
@@ -21,7 +22,9 @@ const slot = portSlot<{
     executor: Tx,
     args: ParkParty & { issueId: string; questionIds: readonly string[] },
   ) => Promise<string[]>;
+  outsiderAwaitedOf: (issueId: SQLWrapper) => SQL;
 }>('issues park-party', 'provideParkPartyPort');
 export const provideParkPartyPort = slot.provide;
 export const openParkParties = slot.port('openParkParties');
 export const readdressParkQuestions = slot.port('readdressParkQuestions');
+export const outsiderAwaitedOf = slot.port('outsiderAwaitedOf');

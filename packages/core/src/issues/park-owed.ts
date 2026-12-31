@@ -11,6 +11,7 @@
 
 import type { WaitsOnParty } from '@forge/contracts/questions';
 import type { WaitingKind } from '../db/schema.js';
+import { handleGivenAnAct } from './park-outsider.js';
 
 export type ParkBlockerKind = 'human' | 'machine' | 'master_or_peer';
 
@@ -36,6 +37,7 @@ export interface ParkWaitFacts {
   members?: readonly { userId: string; name: string }[] | undefined;
   owner?: { userId: string; name: string; handle?: string | undefined } | undefined;
   decider?: { userId: string; name: string } | undefined;
+  outsiders?: readonly { name: string; handle?: string | undefined }[] | undefined;
 }
 
 /** Who owes a park's question, and why: the transition's answer says both (ISS-1292). */
@@ -216,6 +218,18 @@ const unmatchedParty = (name: string): ParkOwed => ({
   waitsOnName: name,
 });
 
+const outsiderNamed = (f: ParkWaitFacts): ParkOwed | null => {
+  const words = withoutNegatedOwner(f.needs ?? '');
+  if (NAMES_THE_OWNER.test(words)) return null;
+  const names = (f.outsiders ?? []).flatMap((o) => [o.name, o.handle ?? '']);
+  const account = personNamedBy(words, names);
+  const name = account ?? handleGivenAnAct(words);
+  if (!name) return null;
+  const read = account ? 'an account of the organisation' : `"${name}" given an act`;
+  const owed = unmatchedParty(name);
+  return { ...owed, because: `guessed from ${read} in needs: ${owed.because}` };
+};
+
 const askedOfMember = (f: ParkWaitFacts, asked: { userId: string; name: string }): ParkOwed => {
   // the park names its answerer: that is a person's question whatever its words say, and Needs you,
   // the waits list and the owner-wait hand-over ask only them (ISS-1863)
@@ -285,6 +299,8 @@ export function parkOwedBy(f: ParkWaitFacts): ParkOwed {
       waitsOnName: label,
     };
   }
+  const outsider = outsiderNamed(f);
+  if (outsider) return outsider;
   if (
     f.owner &&
     f.waitingKind === 'needs_resource' &&

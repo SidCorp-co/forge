@@ -49,13 +49,12 @@ export const NEEDS_YOU_DECISION_GROUP_LABELS: Record<
 };
 
 /**
- * Why a row the Needs you read lists for the viewer is not one of their decisions, so the reply can
- * say what it left out and why rather than drop it in silence. `own_work`: the viewer's own draft or
- * revision to finish. `work`: a task to carry out (criteria to check), not a choice.
- * `unreadable`: a record waiting on the viewer that no decision could be made of, named so it is
- * opened on its own page rather than dropped (the log says what broke). `agent_takes`: a decision the
- * project's agent may take itself, so it is not a person's (REQ-68 BC-3). `triage`: a feedback item
- * whose triage the viewer holds, a person's choice with no one-click answer, taken on its page (ISS-924).
+ * Why a row the Needs you read lists for the viewer is not one of their decisions, so the reply says
+ * what it left out and why. `own_work`: their own draft or revision to finish. `work`: a task to carry
+ * out, not a choice. `unreadable`: a record waiting on them that no decision could be made of, opened on
+ * its own page (the log says what broke). `agent_takes`: one the project's agent may take itself (REQ-68
+ * BC-3). `triage`: a feedback item theirs to triage on its page (ISS-924). `overtaken`: a case wait on
+ * them its master recorded overtaken, waiting on nobody until taken up on the case's page (ISS-2395).
  */
 export const NEEDS_YOU_NOT_DECISION_REASONS = [
 	"own_work",
@@ -63,6 +62,7 @@ export const NEEDS_YOU_NOT_DECISION_REASONS = [
 	"work",
 	"unreadable",
 	"agent_takes",
+	"overtaken",
 ] as const;
 export type NeedsYouNotDecisionReason =
 	(typeof NEEDS_YOU_NOT_DECISION_REASONS)[number];
@@ -266,6 +266,11 @@ export type DecisionOpens = z.infer<typeof decisionOpensSchema>;
 export const issueOpensSchema = z.strictObject({
 	kind: z.literal("issue"),
 	key: z.string().min(1).max(200),
+});
+
+export const caseOpensSchema = z.strictObject({
+	kind: z.literal("case"),
+	key: z.uuid(),
 });
 
 const BC_CODE = /^BC-\d+$/;
@@ -481,7 +486,9 @@ export const notDecisionItemSchema = z.strictObject({
 	/** The step it waits on, as its standing says it ("check its criteria"); null where none is said. */
 	next: z.string().min(1).max(300).nullable(),
 	/** A row owed beside the decisions may open its issue, which no decision does (ISS-1778). */
-	opens: z.union([decisionOpensSchema, issueOpensSchema]).nullable(),
+	opens: z
+		.union([decisionOpensSchema, issueOpensSchema, caseOpensSchema])
+		.nullable(),
 	/** What the row needs and who supplies it, where `next` alone does not say (ISS-1778); absent otherwise. */
 	need: z.string().min(1).max(500).nullable().optional(),
 });
@@ -538,7 +545,8 @@ export interface NeedsYouProjectDecisions {
 	decisions: NeedsYouDecision[];
 	/**
 	 * The project's `notDecisions` but what the agent takes (`agent_takes` is the master's, REQ-68
-	 * BC-3): each reason's `count` is all of them, its `items` the first of them by name.
+	 * BC-3) and a case wait recorded overtaken (`overtaken`, waiting on nobody until taken up): each
+	 * reason's `count` is all of them, its `items` the first of them by name.
 	 */
 	owed: NeedsYouDecisions["notDecisions"];
 }
