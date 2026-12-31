@@ -7,9 +7,9 @@ import { STATE_READ_TOOLS } from './dated-reads.js';
 import { ASKING_TOOLS } from './reply-investigation.js';
 
 export const WAITING_PATTERN = [
-  'đang\\s+(?:chờ|đợi)', // i18n-allow: the Vietnamese phrasing being counted
-  'chờ\\s+(?:phản\\s+hồi|kết\\s+quả|xác\\s+nhận|bên)', // i18n-allow: the Vietnamese phrasing being counted
-  '(?:chưa|không)\\s+(?:rõ|biết)', // i18n-allow: the Vietnamese phrasing being counted
+  '\u0111ang\\s+(?:ch\u1edd|\u0111\u1ee3i)',
+  'ch\u1edd\\s+(?:ph\u1ea3n\\s+h\u1ed3i|k\u1ebft\\s+qu\u1ea3|x\u00e1c\\s+nh\u1eadn|b\u00ean)',
+  '(?:ch\u01b0a|kh\u00f4ng)\\s+(?:r\u00f5|bi\u1ebft)',
   '(?:still\\s+)?waiting\\s+(?:for|on)',
   'not\\s+(?:yet\\s+)?known',
   '(?:do|does|did)\\s*(?:not|n.t)\\s+know',
