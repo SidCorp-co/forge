@@ -3,6 +3,8 @@
 // @direct-test-of packages/core/src/masters/owed-read.ts
 // @direct-test-of packages/core/src/masters/owed-written.ts
 // @direct-test-of packages/core/src/db/table-writes.ts
+// @direct-test-of packages/core/src/masters/device-routes.ts
+// @direct-test-of packages/core/src/masters/service.ts
 
 import { appendFileSync } from 'node:fs';
 import { recordAction } from '@forge/contracts/record-events';
@@ -10,9 +12,10 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { readMasterWorkForVerdict, resetOwedCache } from '../../src/masters/owed-cache.js';
-import { closeWorld, testEnv } from '../helpers/ecosystem-world.js';
+import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { bindTestRunner, createTestDevice, createTestUser } from '../helpers/factories.js';
 import { seedAtScale } from '../helpers/scale-world.js';
+import { statementDepths } from '../helpers/statement-depth.js';
 
 vi.unmock('../../src/masters/owed-cache.js');
 
@@ -25,6 +28,56 @@ const KEPT_STATEMENTS = 20;
 // the boxes other masters read this project from, each kept and composed again behind a write
 const OTHER_BOXES = 10;
 const boxes: string[] = [];
+let box: { token: string; runnerId: string };
+
+// register sends 6 statements and a kept verdict 16 in 15 steps on this seed
+const REGISTER_STATEMENTS = 8;
+const VERDICT_STATEMENTS = 20;
+const VERDICT_STEPS = 18;
+const VERDICT_ROWS = 100;
+
+const paneFacts = {
+  restarting: null,
+  terminal: true,
+  standing: 'proceed',
+  pane: 'alive',
+  capability: null,
+  serversReadable: true,
+  work: { poolWaits: false, jobPanes: 0 },
+  conversation: { id: 'conv-1', transcript: 'present', elsewhere: 'none' },
+  placement: null,
+  holding: { kind: 'nothing' },
+  turn: { kind: 'ended' },
+  idle: {
+    noWorkForSeconds: 0,
+    pane: null,
+    children: { total: 0, unfinished: [], lastClosedAgoSeconds: null },
+  },
+  limit: { refusal: null, hooks: 'unheard', turnStartedAgoMs: null },
+  nudge: { last: null, since: 'unreported' },
+};
+
+async function fromBox(route: '' | '/verdict', body: unknown) {
+  const started = performance.now();
+  const res = await app.request(`/api/devices/me/master-session${route}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${box.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const answer = (await res.json()) as { work?: { digest: string } };
+  const timing = res.headers.get('Server-Timing') ?? '';
+  const read = /desc="(\d+) quer\w+(?:, (\d+) rows?)?/.exec(timing);
+  const statements = Number(read?.[1] ?? Number.NaN);
+  const rows = Number(read?.[2] ?? 0);
+  const ms = Math.round(performance.now() - started);
+  if (process.env.OWED_SCALE_OUT)
+    appendFileSync(
+      process.env.OWED_SCALE_OUT,
+      `master-session${route}: ${statements} statements, ${rows} rows, ${ms} ms\n`,
+    );
+  expect(res.status, JSON.stringify(answer).slice(0, 400)).toBe(200);
+  return { answer, statements, rows, timing };
+}
 
 async function owed() {
   const started = performance.now();
@@ -78,7 +131,17 @@ beforeAll(async () => {
     live: true,
     states: true,
   });
-  await bindTestRunner(projectId, await createTestDevice(ownerId));
+  const deviceId = await createTestDevice(ownerId);
+  const runnerId = await bindTestRunner(projectId, deviceId);
+  const { mintPat } = await import('../../src/credentials/pat.js');
+  const pat = await mintPat({
+    permissions: ['*'],
+    userId: ownerId,
+    name: 'box',
+    deviceId,
+    projectIds: [projectId],
+  });
+  box = { token: pat.plaintext, runnerId };
   for (let i = 0; i < OTHER_BOXES; i++) boxes.push(await createTestDevice(ownerId));
 }, 600_000);
 
@@ -139,6 +202,29 @@ describe('the owed read from the kept composition', () => {
       expect(read.statements).toBeLessThanOrEqual(KEPT_STATEMENTS);
       if (wait > 3_000) expect(Date.parse(read.body.composedAt)).toBeGreaterThan(decidedAt);
     }
+  }, 300_000);
+});
+
+describe('the master-session routes a box waits 15 s on (ISS-2304 c3)', () => {
+  it('registers a live master, and answers its verdict from the kept composition, in bounded statements, rows and steps', async () => {
+    const register = { projectId, name: 'master', maxJobPanes: 3, maxSubagents: 3 };
+    await startQueue();
+    await fromBox('', register);
+    const again = await fromBox('', register);
+    expect(again.statements, again.timing).toBeLessThanOrEqual(REGISTER_STATEMENTS);
+
+    resetOwedCache();
+    const verdict = () =>
+      fromBox('/verdict', { projectId, runnerId: box.runnerId, facts: paneFacts });
+    for (let tries = 0; (await verdict()).answer.work?.digest === 'pending'; tries++) {
+      expect(tries, 'the first composition never landed').toBeLessThan(120);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    const kept = await verdict();
+    expect(kept.statements, kept.timing).toBeLessThanOrEqual(VERDICT_STATEMENTS);
+    expect(kept.rows, kept.timing).toBeLessThanOrEqual(VERDICT_ROWS);
+    const depth = await statementDepths(verdict, 40);
+    expect(depth.request).toBeLessThanOrEqual(VERDICT_STEPS);
   }, 300_000);
 });
 
