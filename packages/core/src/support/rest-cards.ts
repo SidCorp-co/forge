@@ -11,6 +11,7 @@ import { recordLinkOn } from '../messaging/internal-codes.js';
 import { MASTER_FIX_REST_CARDS } from './master-fix-cards.js';
 import { MASTER_LEDGER_REST_CARDS } from './master-ledger-cards.js';
 import { MASTER_VOICED_RECORD_REST_CARDS } from './master-voiced-record-cards.js';
+import { OPS_READ_REST_CARDS } from './ops-read-cards.js';
 import { OWNER_ASK_REST_CARDS } from './owner-ask-cards.js';
 import { READ_PROPOSAL_REST_CARDS } from './read-proposal-cards.js';
 import { ROOM_INCIDENT_REST_CARDS } from './room-incident-cards.js';
@@ -22,7 +23,8 @@ export const SUPPORT_REST_CARDS = {
     situations: [
       {
         when: 'you name no thread',
-        do: 'it lands in your project’s own thread of an operations room, or the report thread of any other room the team reads; a users’ room refuses it. The answer’s `thread` and `landedIn` say where it went',
+        // ISS-2397 c16 (FB-1860): GetContent’s master posted Galewshot’s blog post in its own room
+        do: 'it lands in your project’s own thread of an operations room, or the report thread of any other room the team reads; a users’ room refuses it. The answer’s `thread` and `landedIn` say where it went. What another project’s room is to carry (a blog post for its thread) goes to its master through `POST /api/projects/:id/channel/handoffs` (`to` from `GET /api/projects/:id/ecosystems`, `memberships[].peers[].project.id`), and you post nothing in your own room',
         watch:
           'no master post goes at a room’s top level, where reports bury the room’s own talk (ISS-1224); a post that landed in the wrong thread is taken back with `DELETE /api/projects/:id/support/master-posts/:messageId` within its edit window, then posted where it belongs',
       },
@@ -471,26 +473,7 @@ export const SUPPORT_REST_CARDS = {
     audience: ['person'],
     scenarios: ['the steward recording an outside bot stopped, forbidden'],
   },
-  'POST /api/projects/:id/ops-reads/:name': {
-    purpose:
-      'Runs a production read the project declares, for the run you are, and keeps it on your issue.',
-    situations: [
-      {
-        when: 'the issue you work needs production logs or data to find or prove its cause',
-        do: 'run a read the project declares by its name, with your run’s id as run and its parameters as args',
-      },
-    ],
-    practice: [
-      'What it printed comes back scrubbed, and the read is kept on your issue as ops.read.',
-      'A run that is not live in this project, or a read it does not declare, is refused by name.',
-    ],
-    example: { run: '3f2b9c1e-7a4d-4e8b-9c2f-1a6d5e4b3c2a', args: { code: 'RIV-68493' } },
-    redFlag:
-      'Reading production through a credential on your box instead of a read the project declares.',
-    family: 'issue-work',
-    audience: ['run'],
-    scenarios: ['a run reading production through its box’s credential: ISS-707'],
-  },
+  ...OPS_READ_REST_CARDS,
   ...MASTER_FIX_REST_CARDS,
   ...MASTER_LEDGER_REST_CARDS,
   ...MASTER_VOICED_RECORD_REST_CARDS,

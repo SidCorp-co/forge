@@ -67,6 +67,8 @@ export interface FromApplication {
 }
 
 export const COOLIFY_TIER_GRANTORS = 'a project admin who is a person';
+/** How a tier refusal names a binding with no environment, which is no `every environment` (ISS-2397 c17). */
+export const COOLIFY_UNNAMED = 'this Coolify binding, which names no environment,';
 
 async function scoped(input: EnvScope) {
   const row = await requireIntegration(input);
@@ -201,7 +203,7 @@ async function copiedValue(
   await requireAgentTier(
     input.projectId,
     input.agency ?? 'unknown',
-    { kind: 'environment', name: holder.environment },
+    { kind: 'environment', name: holder.environment, unnamed: COOLIFY_UNNAMED },
     'read',
     COOLIFY_TIER_GRANTORS,
   );
@@ -240,7 +242,7 @@ export async function setCoolifyEnv(input: EnvSetInput) {
     await requireAgentTier(
       input.projectId,
       input.agency ?? 'unknown',
-      { kind: 'environment', name: row.environment },
+      { kind: 'environment', name: row.environment, unnamed: COOLIFY_UNNAMED },
       'configure',
       COOLIFY_TIER_GRANTORS,
     );

@@ -19,6 +19,13 @@ describe('the master-posts card', () => {
       card.replace('never a path, a file:// or a localhost link on this box', ''),
     ).not.toContain('a localhost link on this box');
   });
+  // ISS-2397 c16 (FB-1860): GetContent's master posted Galewshot's blog post in its own room
+  it("hands another project's post to its master through the handoff door, posting nothing here", () => {
+    expect(card).toContain(
+      'What another project’s room is to carry (a blog post for its thread) goes to its master through `POST /api/projects/:id/channel/handoffs`',
+    );
+    expect(card).toContain('you post nothing in your own room');
+  });
   it('names the operations-room thread as refused once a member wrote in, and master-tells as the way', () => {
     expect(card).toContain('your project’s own thread of an operations room included');
     expect(card).toContain(

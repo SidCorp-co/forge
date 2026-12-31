@@ -13,7 +13,7 @@ import { buildContextFromBinding, recordDelivery, updateDelivery } from '../inte
 import { requireAgentTier } from '../project-config/index.js';
 import { type CoolifyIntegrationRow, refuseCoolify, runCoolifyDeploy } from './coolify-commands.js';
 import { requireIntegration, requireTarget } from './coolify-controls.js';
-import { COOLIFY_TIER_GRANTORS } from './coolify-env.js';
+import { COOLIFY_TIER_GRANTORS, COOLIFY_UNNAMED } from './coolify-env.js';
 
 interface MountScope {
   projectId: string;
@@ -67,7 +67,7 @@ export async function writeCoolifyMount(input: MountWriteInput) {
   await requireAgentTier(
     input.projectId,
     input.agency ?? 'unknown',
-    { kind: 'environment', name: row.environment },
+    { kind: 'environment', name: row.environment, unnamed: COOLIFY_UNNAMED },
     'configure',
     COOLIFY_TIER_GRANTORS,
   );

@@ -248,6 +248,25 @@ describe('a handoff no channel carries is refused by name, with nothing written'
     expect(slug.json.detail).toContain('`peers[].project.id`');
     expect(await pluginFeedbackCount()).toBe(before);
   });
+
+  // ISS-2397 c14 (FB-1856): galewshot, in no ecosystem, named getcontent by slug and read only that
+  // a uuid comes from a list that was empty
+  it('names who links the two where the sender stands in no ecosystem', async () => {
+    const r = await say(
+      'platform',
+      'POST',
+      `/api/projects/${w.project.internal}/channel/handoffs`,
+      {
+        to: 'forge-plugin',
+        item: 'ISS-1',
+        ...finding,
+      },
+    );
+    expect(r.status, JSON.stringify(r.json)).toBe(400);
+    expect(r.json.detail).toContain(
+      'That list is empty: forge-internal is in no ecosystem: an org admin creates one (`POST /api/ecosystems`) and invites both projects, each accepting as its own admin',
+    );
+  });
 });
 
 // ISS-1409 (FB-818): adminhub-api's agent found a defect in another project's part that no contract

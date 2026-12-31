@@ -5993,6 +5993,13 @@
       "when": 1868486400000,
       "tag": "0984_every_guide_handing_a_finding_on_names_a_served_path_and_the_suggestions_guide_says_what_a_diagnosis_is",
       "breakpoints": true
+    },
+    {
+      "idx": 972,
+      "version": "7",
+      "when": 1868572800000,
+      "tag": "0985_a_result_for_another_projects_room_is_handed_to_its_master",
+      "breakpoints": true
     }
   ]
 }

@@ -79,3 +79,31 @@ describe('POST /api/forge/feedback refuses `target` naming whereSeen (ISS-2184 c
     expect(ok.status).toBe(200);
   });
 });
+
+// ISS-2397 c15 (FB-1856): the reporter read the first 200 characters, which held only the shape
+describe('POST /api/forge/feedback answers a refused body with its faults first', () => {
+  const app = new Hono<{ Variables: RequestIdVars }>();
+  app.onError(errorHandler);
+  app.post('/', forgeSubmitBody, (c) => c.json({ ok: true }));
+
+  it('names kind and from in its opening sentence, and neither severity nor signalKey', async () => {
+    const res = await app.request('/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'missing',
+        title: 'no door between two projects',
+        whereSeen: 'route POST /api/projects/:id/channel/handoffs',
+        severity: 'high',
+        signalKey: 'handoff-no-ecosystem',
+        from: 'galewshot',
+      }),
+    });
+    expect(res.status).toBe(400);
+    const got = (await res.json()) as { detail: string };
+    const opening = got.detail.split(/(?<=\.) /)[0] ?? '';
+    expect(opening).toMatch(/^The body has 2 faults: at \/kind, .*bug.*; at \/from, .*object/);
+    expect(opening).not.toMatch(/severity|signalKey/);
+    expect(got.detail).toContain('{ kind: bug |');
+  });
+});

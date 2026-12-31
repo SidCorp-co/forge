@@ -77,6 +77,7 @@ export function tierActRefusal(
   decision: TierDecision,
   grantors: string,
   instead?: string,
+  subject?: string,
 ): Refusal {
   const { resource, tier, via, act, reach } = decision;
   const detail = tierActRefusalDetail({
@@ -88,6 +89,7 @@ export function tierActRefusal(
     grantors,
     via,
     instead,
+    subject: resource.name ? undefined : subject,
   });
   return { code: 'TIER_ACT_EXCEEDS', path: `/${resource.kind}`, detail };
 }
@@ -96,11 +98,19 @@ export function tierActExceeds(
   decision: TierDecision,
   grantors: string,
   instead?: string,
+  subject?: string,
 ): RefusalError {
-  return new RefusalError([tierActRefusal(decision, grantors, instead)], 'TIER_ACT_EXCEEDS');
+  return new RefusalError(
+    [tierActRefusal(decision, grantors, instead, subject)],
+    'TIER_ACT_EXCEEDS',
+  );
 }
 
-export type HeldResource = TierResource & { kind: Exclude<TierResourceKind, 'box'> };
+export type HeldResource = TierResource & {
+  kind: Exclude<TierResourceKind, 'box'>;
+  /** What the refusal calls a resource that names no environment, where `every environment` is wrong. */
+  unnamed?: string;
+};
 
 export async function requireAgentTier(
   projectId: string,
@@ -117,6 +127,7 @@ export async function requireAgentTier(
     decision,
     grantors,
     typeof instead === 'function' ? instead(decision.tier) : instead,
+    resource.unnamed,
   );
 }
 

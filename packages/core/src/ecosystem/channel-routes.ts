@@ -12,7 +12,7 @@ import { forbidden, refusedBy } from './access.js';
 import type { ChannelOutcome } from './channel-act.js';
 import { type ChannelNeed, channelRoleRefusal, writerOf } from './channel-author.js';
 import { supersede, withdraw } from './channel-ends.js';
-import { handOff } from './channel-handoff.js';
+import { handOff, handoffLinkSaid } from './channel-handoff.js';
 import { holdOrRelease } from './channel-holds.js';
 import { readChannelMembers } from './channel-members.js';
 import { inbox, outbox, readAs, standingOf, threadAs, unanswered } from './channel-read.js';
@@ -160,14 +160,17 @@ channelProjectRoutes.post('/:id/channel/drafts', projectParam, WRITES, draftBody
 const handoffBody = zValidator(
   'json',
   channelHandoffRequestSchema,
-  (r: { success: boolean; error?: z.core.$ZodError; data?: unknown }, c: Context) => {
+  async (r: { success: boolean; error?: z.core.$ZodError; data?: unknown }, c: Context) => {
     if (r.success || !r.error) return;
+    const id = c.req.param('id') ?? '';
+    const toFails = r.error.issues.some((i) => i.path[0] === 'to');
+    const link = toFails ? ` ${await handoffLinkSaid(id)}` : '';
     refuseFieldShape(
       r.error.issues,
       r.data,
       'to',
       'BAD_REQUEST',
-      `It takes the receiving project's uuid, never its slug or name: GET /api/projects/${c.req.param('id')}/ecosystems lists each project a handoff may go to, as \`peers[].project.id\`.`,
+      `It takes the receiving project's uuid, never its slug or name: GET /api/projects/${id}/ecosystems lists each project a handoff may go to, as \`peers[].project.id\`.${link}`,
     );
   },
 );

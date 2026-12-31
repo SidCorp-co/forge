@@ -28,11 +28,35 @@ describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
       refusals: [
         {
           detail: expect.stringMatching(
-            /secret `probe` is production tier .*not declared.*`configure`.*a person may grant it/s,
+            /secret `probe` is production tier .*not declared.*`configure`.*nothing was written or queued for one: a person may make the change\. .*GET \/api\/projects\/:id\/tiers/s,
           ),
         },
       ],
     });
+  });
+
+  // ISS-2397 c17 (FB-1880): a mount edit on a binding with no environment read `every environment`,
+  // waited for nobody, and linked a policy text the project never wrote
+  it('names a binding with no environment as such, says nothing waits, and links a read every project answers', async () => {
+    policy.tiers = undefined;
+    const refused = await requireAgentTier(
+      'p',
+      'agent',
+      {
+        kind: 'environment',
+        name: null,
+        unnamed: 'this Coolify binding, which names no environment,',
+      },
+      'configure',
+      'a project admin who is a person',
+    ).catch((e: { refusals: { detail: string }[] }) => e.refusals[0]?.detail ?? '');
+    expect(refused).toMatch(
+      /^this Coolify binding, which names no environment, is production tier/,
+    );
+    expect(refused).not.toContain('every environment');
+    expect(refused).not.toMatch(/waits for a person|may grant it/);
+    expect(refused).toContain('GET /api/projects/:id/tiers');
+    expect(refused).not.toContain('/teaching/tier-policy)');
   });
 
   it('lets an agent configure a secret declared sandbox, and refuses it in every tier the policy closes', async () => {

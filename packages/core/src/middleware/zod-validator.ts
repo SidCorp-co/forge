@@ -137,8 +137,8 @@ function inputRefusal(error: unknown, { hint, code }: Shape, bodySchema?: unknow
  * The answer a route's `zValidator('json', schema)` gives a body `schema` refused, for a door that
  * reads the same body past routing (a tool calling the route's service): one act, one refusal.
  */
-export function bodyRefusal(schema: unknown, error: unknown): HTTPException {
-  return inputRefusal(error, { code: 'BAD_REQUEST' }, schema);
+export function bodyRefusal(schema: unknown, error: unknown, hint?: string): HTTPException {
+  return inputRefusal(error, { hint, code: 'BAD_REQUEST' }, schema);
 }
 
 /**

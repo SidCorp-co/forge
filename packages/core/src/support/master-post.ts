@@ -139,6 +139,10 @@ export interface Placed {
  * The room of the named ones a thread is in, by the project's record and then by the chat server.
  * `nothing` ends each refusal: what the caller did not do (a post, or a route's save).
  */
+// ISS-2397 c16 (FB-1860): the refused master read no way on, and posted in its own room instead
+const ANOTHER_ROOMS_WAY =
+  "Where the result is another project's to post, hand it to that project's master (POST /api/projects/<your project>/channel/handoffs, `to` its uuid from GET /api/projects/<your project>/ecosystems) and post it nowhere yourself.";
+
 export async function roomOfThread(
   rooms: readonly Postable[],
   rid: string | undefined,
@@ -172,7 +176,7 @@ export async function roomOfThread(
     return no(
       'SUPPORT_THREAD_OF_ANOTHER_ROOM',
       '/thread',
-      `thread ${thread} is in room ${root.rid}, not in ${where}${rid ? '' : ', the rooms this project binds'}. ${nothing}`,
+      `thread ${thread} is in room ${root.rid}, not in ${where}${rid ? '' : ', the rooms this project binds'}. ${nothing} ${ANOTHER_ROOMS_WAY}`,
     );
   }
   for (const other of rooms) {
@@ -181,7 +185,7 @@ export async function roomOfThread(
       return no(
         'SUPPORT_THREAD_OF_ANOTHER_ROOM',
         '/thread',
-        `thread ${thread} is in room ${other.room.rid}, not in ${where}. ${nothing}`,
+        `thread ${thread} is in room ${other.room.rid}, not in ${where}. ${nothing} ${ANOTHER_ROOMS_WAY}`,
       );
     }
   }

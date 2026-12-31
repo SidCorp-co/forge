@@ -15,7 +15,13 @@ import { z } from 'zod';
 import { carryAgentReports } from '../feedback/index.js';
 import { jsonPointer, RefusalError, refused } from '../lib/refusal.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
-import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
+import {
+  bodyRefusal,
+  invalid,
+  noQuery,
+  strictBody,
+  zValidator,
+} from '../middleware/zod-validator.js';
 import {
   requiresByRule,
   requiresInstanceAdmin,
@@ -58,12 +64,12 @@ function answer<T>(c: Ctx, out: Answer<T>, status: 200 | 201 = 200) {
   return c.json(out.value as object, status);
 }
 
-const invalidSubmit = invalid(`invalid body: ${FORGE_FEEDBACK_SHAPE}`);
-
-const submitBodyAnswer: typeof invalidSubmit = (r, c) => {
-  const issues = r.success ? [] : (r.error?.issues ?? []);
+const submitBodyAnswer: ReturnType<typeof invalid> = (r) => {
+  if (r.success) return;
+  const issues = r.error?.issues ?? [];
   if (!issues.some((i) => i.code === 'unrecognized_keys' && i.keys.includes('target'))) {
-    return invalidSubmit(r, c);
+    // ISS-2397 c15 (FB-1856): each fault opens the answer, the shape after it
+    throw bodyRefusal(forgeFeedbackRequestSchema, r.error, `The body: ${FORGE_FEEDBACK_SHAPE}`);
   }
   throw new RefusalError(
     [

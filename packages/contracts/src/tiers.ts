@@ -208,13 +208,16 @@ export function tierActRefusalDetail(input: {
 	via: string;
 	/** What the agent does instead, where the act has a way that stays inside its tier. */
 	instead?: string | undefined;
+	/** The resource as the caller holds it, where its name is not one (a binding naming no environment). */
+	subject?: string | undefined;
 }): string {
-	const { kind, name, tier, act, reach, grantors, via, instead } = input;
+	const { kind, name, tier, act, reach, grantors, via, instead, subject } = input;
+	// ISS-2397 c17 (FB-1880): nothing is queued for a person by this refusal, so none is said to wait
 	const left =
 		reach === "approval"
-			? `${act} on it waits for a person: ${grantors} may grant it`
+			? `${act} there needs a person, and nothing was written or queued for one: ${grantors} may make the change`
 			: `${act} on it is not open to an agent: ${grantors} may change that`;
-	return `${kind} \`${name}\` is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows (\`allows\`) and which resource is which tier (\`declared\`) is the project's \`${TIER_POLICY_SLUG}\` text (/api/projects/:id/teaching/${TIER_POLICY_SLUG}).${instead ? ` ${instead}` : ""}`;
+	return `${subject ?? `${kind} \`${name}\``} is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows and which resource is which tier, under the policy in force: GET /api/projects/:id/tiers (the project's \`${TIER_POLICY_SLUG}\` text, where it has written one).${instead ? ` ${instead}` : ""}`;
 }
 
 /** A tier policy refused where it is written or activated, among the teaching refusals. */
