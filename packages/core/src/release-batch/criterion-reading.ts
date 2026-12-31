@@ -23,6 +23,21 @@ import type { CarriedVerdict, IssueFact, ReleaseProof } from './release-facts.js
 export type LatestReading = Parameters<typeof identityPhraseOf>[0] &
   Pick<LatestVerdict, 'reason' | 'createdAt' | 'authorAgency'>;
 
+export function headsOf(p: {
+  commit: string | null;
+  approvals: readonly { evidence: { commit?: string | null } }[];
+  attempts: readonly { commit: string | null }[];
+  mergeSteps?: readonly { headSha: string }[] | null | undefined;
+}): Set<string> {
+  const heads = [
+    p.commit,
+    ...p.approvals.map((a) => a.evidence.commit),
+    ...p.attempts.map((a) => a.commit),
+    ...(p.mergeSteps ?? []).map((step) => step.headSha),
+  ];
+  return new Set(heads.flatMap((h) => (h ? [h.toLowerCase()] : [])));
+}
+
 /** A criterion as its issue's own latest verdict reads it, before any release weighs it (`criterionReadingsAt`). */
 export function criterionView(
   c: Pick<CriterionWithVerdict, 'n' | 'statement'> & { latest: LatestReading | null },
@@ -124,6 +139,7 @@ export function criterionReadingsAt(
   { judge, judgedOn, released, landing, served }: ReleaseProof,
   version: string | null = null,
   shippedAt: Date | null = version === null ? null : (released?.shipped.get(version)?.at ?? null),
+  heads: ReadonlySet<string> = new Set(),
 ): CriterionReading[] {
   const versions = versionsCountedOn(released, version, issue.id);
   const reader = { shippedAt, build, judgedOn, versions };
@@ -138,6 +154,7 @@ export function criterionReadingsAt(
     const inLineage = (v: CarriedVerdict) => {
       const sha = v.identityKind === 'commit' ? v.commitSha?.trim().toLowerCase() : null;
       if (!sha || build === null) return false;
+      if (heads.has(sha)) return true;
       const over = served?.get(issue.id)?.get(carriageKey(build, sha));
       return !!over && 'earlier' in over && over.earlier.kind === 'descends';
     };
@@ -147,7 +164,8 @@ export function criterionReadingsAt(
     const counted = newestFirst.filter(
       (v) =>
         (countedForClass(v, cls, build, judgedOn, versions, reopenedAt) ||
-          later(v)?.carried === true) &&
+          later(v)?.carried === true ||
+          (v.verdict === 'pass' && heads.has(v.commitSha?.toLowerCase() ?? ''))) &&
         !(fixedAt && (v.verdict === 'fail' || v.verdict === 'short') && v.at < fixedAt),
     );
     const read = verifiedOf(counted, judge);

@@ -290,3 +290,22 @@ describe('a later pass at an ancestor of the head supersedes an earlier fail (IS
     expect(reading?.view).toMatchObject(read);
   });
 });
+
+describe('a pass at the release head supersedes a fail, where the judged build is behind it (ISS-2403)', () => {
+  const STALE = `60d795a99${'0'.repeat(31)}`;
+
+  it('sidpeak 0.91.0: fail at the stale build, counted pass at the head the release merges', () => {
+    const issue = issueJudgedAt(HEAD);
+    const failed: CarriedVerdict = { ...pass(STALE), verdict: 'fail', at: '2026-11-17T17:00:00Z' };
+    issue.verdicts = new Map([[1, [issue.verdicts.get(1)?.[0] as CarriedVerdict, failed]]]);
+    const [reading] = criterionReadingsAt(
+      issue,
+      STALE,
+      { judge: 'independent', judgedOn: null, served: null },
+      DEV_716.version,
+      null,
+      new Set([HEAD]),
+    );
+    expect(reading?.view).toMatchObject({ standing: 'pass', proven: true });
+  });
+});

@@ -35,7 +35,7 @@ import {
 } from './change-request-roster.js';
 import type { RecordedVerification } from './channel.js';
 import { cleanupCarriedOf } from './cleanup-carried.js';
-import { type CriterionReading, criterionReadingsAt } from './criterion-reading.js';
+import { type CriterionReading, criterionReadingsAt, headsOf } from './criterion-reading.js';
 import type { DraftHold } from './draft-hold.js';
 import { gapOf, releaseChangesOf, surfacesOf } from './landing-surfaces.js';
 import { pendingApprovalOf } from './pending-approval.js';
@@ -187,7 +187,7 @@ export function buildOfIssue(p: Part, issueId: string): string | null {
 function readingsOf(p: Part, s: Shared, issue: IssueFact): CriterionReading[] {
   const build = buildOfIssue(p, issue.id);
   // when it shipped: a reopen's void holds from the release that ships the fix (`judged-before-reopen.ts`)
-  return criterionReadingsAt(issue, build, s.facts, p.version, p.releasedAt);
+  return criterionReadingsAt(issue, build, s.facts, p.version, p.releasedAt, headsOf(p));
 }
 
 const criteriaOf = (p: Part, s: Shared, issue: IssueFact) =>
