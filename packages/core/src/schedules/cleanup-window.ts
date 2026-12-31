@@ -107,7 +107,7 @@ export async function unreportedRunBefore(
       and(
         eq(schedules.projectId, projectId),
         eq(schedules.kind, 'cleanup'),
-        sql`${scheduleRuns.id} <> ${fireId}`,
+        sql`${scheduleRuns.id}::text <> ${fireId}`,
         sql`${scheduleRuns.finishedAt} IS NOT NULL`,
         sql`NOT EXISTS (SELECT 1 FROM cleanup_reports c WHERE c.schedule_run_id = ${scheduleRuns.id})`,
         sql`${scheduleRuns.status} = 'failed'`,

@@ -16,9 +16,9 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { transitionSessions } from '../../src/agent-sessions/index.js';
+import { cleanupFirePlan } from '../../src/cleanup/fire.js';
 import { db } from '../../src/db/client.js';
 import { agentSessions } from '../../src/db/schema.js';
-import { cleanupFirePlan } from '../../src/cleanup/fire.js';
 import { api, userToken } from '../helpers/api.js';
 import { plantSource } from '../helpers/cleanup-source.js';
 import { turnCleanupWindowOn } from '../helpers/cleanup-window.js';
@@ -218,7 +218,12 @@ describe('a cleanup fire whose session completes (BC-9, ISS-814)', () => {
       source: 'loop-monitor',
     });
     const ended = (await ledger()).body.window.lastRun;
-    expect(ended).toMatchObject({ id: fireId, status: 'failed', reported: false, lateReport: null });
+    expect(ended).toMatchObject({
+      id: fireId,
+      status: 'failed',
+      reported: false,
+      lateReport: null,
+    });
     expect(ended.error).toMatch(/^heartbeat_timeout/);
     expect(ended.error).toContain('its box gwork-box went offline at');
     expect(ended.error).toContain('still out of contact');

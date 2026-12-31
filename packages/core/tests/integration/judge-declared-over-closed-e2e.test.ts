@@ -229,7 +229,7 @@ describe('a judge declared over a closed issue', () => {
 
   // FB-1884: run 64c55d63's fails that reopened closed issues were stored under no run, so the run's
   // writes listed only its passes; a judge naming no `run` is the one run declared over the issue on its box
-  it("records a verdict sent with no run under the run declared over the closed issue, and its writes list it", async () => {
+  it('records a verdict sent with no run under the run declared over the closed issue, and its writes list it', async () => {
     const runId = randomUUID();
     const opened = await declare(runId, ['ISS-1'], 'qa');
     expect([opened.status, codes(opened.body)], JSON.stringify(opened.body)).toEqual([200, []]);
@@ -248,7 +248,9 @@ describe('a judge declared over a closed issue', () => {
       session: string | null;
     }>;
     const id = String(row?.id);
-    expect(row?.session, 'the fail was stored under no run').toBe(String((opened.body as Doc).sessionId));
+    expect(row?.session, 'the fail was stored under no run').toBe(
+      String((opened.body as Doc).sessionId),
+    );
     const read = await api(judge, 'GET', `/api/projects/${world.projectId}/runs/standing/${runId}`);
     expect(read.status, JSON.stringify(read.body).slice(0, 400)).toBe(200);
     const writes = (read.body as { writes: { verdicts: Doc[] } }).writes;
