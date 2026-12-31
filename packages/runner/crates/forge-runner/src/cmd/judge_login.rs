@@ -350,6 +350,9 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
         "{}",
         said(&args.profile, &actor, &files, &signed_in, &removed)
     );
+    if let Some(told) = session::csrf_hint(&signed_in) {
+        eprintln!("judge-login: {told}");
+    }
     Ok(())
 }
 

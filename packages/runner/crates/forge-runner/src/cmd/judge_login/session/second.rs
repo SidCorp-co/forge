@@ -21,10 +21,17 @@ pub(crate) struct Csrf {
     pub(super) header: String,
 }
 
+/// A CSRF token the sign-in's own answer carries (ISS-2402 c17): the header that sends it back.
+pub(crate) struct Answered {
+    pub(super) header: String,
+    pub(super) token_path: String,
+}
+
 #[derive(Default)]
 pub(crate) struct Second {
     pub(super) totp: Option<Totp>,
     pub(super) csrf: Option<Csrf>,
+    pub(super) answered: Option<Answered>,
 }
 
 fn base32(text: &str) -> Option<Vec<u8>> {
@@ -98,6 +105,52 @@ fn csrf_of(v: &Value) -> Option<Csrf> {
     })
 }
 
+fn answered_of(v: &Value) -> Option<Answered> {
+    let o = v.as_object()?;
+    if o.len() != 2 {
+        return None;
+    }
+    let path = o.get("tokenPath")?;
+    super::token_path_refusal(path).is_none().then_some(())?;
+    Some(Answered {
+        header: name_of(o.get("header"))?.to_string(),
+        token_path: path.as_str()?.to_string(),
+    })
+}
+
+/// The CSRF pair a session writes: the declared header with the answer's token, else `held`; none
+/// where the answer carries nothing at the declared pointer.
+pub(super) fn answered(
+    declared: Option<&Answered>,
+    answer: &Value,
+    held: Option<(String, String)>,
+) -> Option<Option<(String, String)>> {
+    let Some(declared) = declared else {
+        return Some(held);
+    };
+    let token = answer
+        .pointer(&declared.token_path)
+        .and_then(Value::as_str)
+        .filter(|t| !t.is_empty())?;
+    Some(Some((declared.header.clone(), token.to_string())))
+}
+
+/// The pointer in a sign-in's answer whose key reads as a CSRF token, for the line naming what to
+/// declare; a key only, never its value.
+pub(super) fn token_seen(answer: &Value) -> Option<String> {
+    ["", "/data"].iter().find_map(|at| {
+        let held = answer.pointer(at)?.as_object()?;
+        held.iter()
+            .filter(|(_, v)| v.is_string())
+            .map(|(k, _)| k)
+            .find(|k| {
+                let lower = k.to_ascii_lowercase();
+                (lower.contains("csrf") || lower.contains("xsrf")) && super::shown(k).is_some()
+            })
+            .map(|k| format!("{at}/{k}"))
+    })
+}
+
 pub(crate) fn parse(o: &Map<String, Value>, body: Option<&Value>) -> Result<Second, String> {
     let in_body = body.is_some_and(holds_totp);
     let totp = match o.get("totpSeed") {
@@ -136,15 +189,23 @@ pub(crate) fn parse(o: &Map<String, Value>, body: Option<&Value>) -> Result<Seco
             Some(Totp { seed, field })
         }
     };
-    let csrf = match o.get("csrf") {
+    let declared = o.get("csrf");
+    let answered = declared.and_then(answered_of);
+    let csrf = match declared.filter(|_| answered.is_none()) {
         None => None,
         Some(v) => Some(csrf_of(v).ok_or(
             "`csrf` is {\"route\": \"/path\", \"cookie\": \"<name>\", \"header\": \"<name>\"}: the \
-             path that sets the CSRF cookie, the cookie, and the header that echoes it"
+             path that sets the CSRF cookie, the cookie, and the header that echoes it; or \
+             {\"header\": \"<name>\", \"tokenPath\": \"/pointer\"}: the header that sends the token the \
+             sign-in's answer carries at that pointer"
                 .to_string(),
         )?),
     };
-    Ok(Second { totp, csrf })
+    Ok(Second {
+        totp,
+        csrf,
+        answered,
+    })
 }
 
 fn holds_totp(v: &Value) -> bool {

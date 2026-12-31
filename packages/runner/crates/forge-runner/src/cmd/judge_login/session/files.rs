@@ -57,6 +57,7 @@ pub(crate) fn values_of(session: &Session) -> Vec<String> {
         .chain(cookie)
         .chain(session.cookies.iter().map(|c| c.value.clone()))
         .chain(session.local_storage.iter().map(|(_, v)| v.clone()))
+        .chain(session.csrf.iter().map(|(_, v)| v.clone()))
         .collect()
 }
 

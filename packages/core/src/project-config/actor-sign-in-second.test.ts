@@ -25,4 +25,15 @@ describe('a sign-in asking for a one-time code and a CSRF token (ISS-2402 c14)',
       expect(parsed).toHaveProperty('why');
     }
   });
+
+  it('takes a CSRF token the sign-in answers, named by header and pointer (c17)', () => {
+    const parsed = parse({ csrf: { header: 'X-CSRF-Token', tokenPath: '/data/csrfToken' } });
+    expect('secret' in parsed && parsed.secret.answered).toEqual({
+      header: 'X-CSRF-Token',
+      tokenPath: '/data/csrfToken',
+    });
+    expect(parse({ csrf: { header: 'X-CSRF-Token', tokenPath: 'no-pointer' } })).toHaveProperty(
+      'why',
+    );
+  });
 });

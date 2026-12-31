@@ -123,6 +123,9 @@ function storageGap(secret: SignInBody, body: unknown, bearer: boolean): string 
   if (secret.storageKey !== undefined && !bearer) {
     return "with no token to store under the secret's `storageKey`";
   }
+  if (secret.answered && tokenAt(body, secret.answered.tokenPath) === null) {
+    return "with no token at the secret's `csrf.tokenPath`";
+  }
   for (const [key, path] of Object.entries(secret.storage ?? {})) {
     const value = valueAt(body, path);
     if (value === undefined || value === null) {

@@ -154,6 +154,7 @@ pub(crate) struct Session {
     local_storage: Vec<(String, String)>,
     origin: String,
     csrf: Option<(String, String)>,
+    csrf_seen: Option<String>,
 }
 
 impl std::fmt::Debug for Session {
@@ -657,6 +658,13 @@ async fn sign_in_at(
         &shown_at,
         status,
     )?;
+    let csrf =
+        second::answered(secret.second.answered.as_ref(), &answer, csrf).ok_or_else(|| {
+            format!(
+                "the sign-in at {shown_at} answered {status} with no token at the secret's \
+                 `csrf.tokenPath`, so no write could pass; nothing was written"
+            )
+        })?;
     let origin = storage::origin_for(
         secret.storage_origin.as_deref(),
         &secret.route,
@@ -670,7 +678,27 @@ async fn sign_in_at(
         local_storage,
         origin,
         csrf,
+        csrf_seen: second::token_seen(&answer),
     })
+}
+
+/// What to declare where a cookie session carries no CSRF header: an app that asks one refuses
+/// every write without it, and nothing else would name the key.
+pub(crate) fn csrf_hint(session: &Session) -> Option<String> {
+    if session.bearer.is_some() || session.csrf.is_some() {
+        return None;
+    }
+    let path = session.csrf_seen.as_deref();
+    let seen = path.map_or_else(String::new, |p| {
+        format!(" The sign-in answered one at `{p}`.")
+    });
+    let at = path.unwrap_or("/<pointer to the token>");
+    Some(format!(
+        "no CSRF header was written: the secret declares no `csrf`.{seen} If the app refuses a \
+         POST with this session, declare {{\"csrf\":{{\"header\":\"<header name>\",\"tokenPath\":\"{at}\"}}}} \
+         with PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {{\"set\":…}}, made by a \
+         project admin (project.admin)"
+    ))
 }
 
 pub(crate) fn csrf_of(answer: &Value) -> Option<(&str, &str)> {

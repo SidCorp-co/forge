@@ -171,6 +171,24 @@ fn respond_mfa(line: &str, headers: &str, body: &str) -> String {
     http("404 Not Found", &[], "{}")
 }
 
+/// gwork's shape: the token comes back in the sign-in's answer, and every RPC is a POST.
+fn respond_gwork(line: &str, headers: &str) -> String {
+    if line.starts_with("POST /api/gwork/login ") {
+        let set = vec![format!(
+            "set-cookie: gwork_session={COOKIE_JWT}; Path=/; HttpOnly"
+        )];
+        let body = json!({ "data": { "csrfToken": CSRF } }).to_string();
+        return http("200 OK", &set, &body);
+    }
+    let held = headers.contains(&format!("gwork_session={COOKIE_JWT}"))
+        && headers.contains(&format!("x-csrf-token: {CSRF}"));
+    if held {
+        http("200 OK", &[], "{}")
+    } else {
+        http("401 Unauthorized", &[], r#"{"code":"SESSION_INVALID"}"#)
+    }
+}
+
 fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
     if let Some(answered) = graphql::respond(line, body).or_else(|| strapi::respond(line, body)) {
         return answered;
@@ -221,6 +239,9 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
         } else {
             http("403 Forbidden", &[], r#"{"code":"CSRF_MISMATCH"}"#)
         };
+    }
+    if line.starts_with("POST /api/gwork/") {
+        return respond_gwork(line, headers);
     }
     if line.contains("/api/mfa/") {
         return respond_mfa(line, headers, body);
@@ -875,4 +896,42 @@ async fn judge_exec_hands_a_command_the_session_and_prints_no_part_of_it() {
         assert!(!holds(&out, planted), "planted value {i} reached stdout");
         assert!(!holds(&err, planted), "planted value {i} reached stderr");
     }
+}
+
+#[tokio::test]
+async fn a_csrf_token_the_sign_in_answers_is_sent_as_the_declared_header() {
+    let (api, _) = stub(Answers::CookiesOnly).await;
+    let root = Scratch::new("gwork");
+    let mut declared =
+        json!({ "loginRoute": "/api/gwork/login", "email": EMAIL, "password": PASSWORD });
+    let none = root.0.join("undeclared");
+    let (files, bare) = login_into(
+        &answer(&api, &secret(declared.clone())),
+        &none,
+        "dev",
+        "member",
+    )
+    .await
+    .unwrap();
+    let rpc = format!("{api}/api/gwork/rpc");
+    assert_eq!(post_with(&files.header, &rpc).await, 401);
+    let told = crate::cmd::judge_login::session::csrf_hint(&bare).unwrap_or_default();
+    assert!(
+        told.contains(r#""csrf":{"header":"#) && told.contains("`/data/csrfToken`"),
+        "{told}"
+    );
+    assert!(!told.contains(CSRF), "{told}");
+
+    declared["csrf"] = json!({ "header": "X-CSRF-Token", "tokenPath": "/data/csrfToken" });
+    let dir = root.0.join("declared");
+    let (files, signed) = login_into(&answer(&api, &secret(declared)), &dir, "dev", "member")
+        .await
+        .unwrap();
+    assert_eq!(post_with(&files.header, &rpc).await, 200);
+    assert_eq!(crate::cmd::judge_login::session::csrf_hint(&signed), None);
+    assert!(crate::cmd::judge_login::session::values_of(&signed)
+        .iter()
+        .any(|v| v == CSRF));
+    let state = std::fs::read_to_string(&files.state).unwrap();
+    assert!(state.contains("gwork_session"), "{state}");
 }

@@ -9,6 +9,8 @@ const NAME = /^[A-Za-z0-9._-]{1,64}$/;
 export interface SecondFactor {
   totp?: { seed: Buffer; field?: string };
   csrf?: { route: string; cookie: string; header: string };
+  /** A token the sign-in's own answer carries, sent back in `header` (ISS-2402 c17). */
+  answered?: { header: string; tokenPath: string };
 }
 
 function base32(text: string): Buffer | null {
@@ -52,6 +54,15 @@ function csrfOf(v: unknown): SecondFactor['csrf'] | null {
   return { route, cookie, header };
 }
 
+function answeredOf(v: unknown): SecondFactor['answered'] | null {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const { header, tokenPath, ...rest } = v as Record<string, unknown>;
+  const name = nameOf(header);
+  const path = typeof tokenPath === 'string' && /^(\/[^/\s]+)+$/.test(tokenPath) ? tokenPath : null;
+  if (!name || !path || path.length > 256 || Object.keys(rest).length > 0) return null;
+  return { header: name, tokenPath: path };
+}
+
 export function parseSecondFactor(
   o: Record<string, unknown>,
 ): { second: SecondFactor } | { why: string } {
@@ -84,11 +95,13 @@ export function parseSecondFactor(
     }
     second.totp = { seed, ...(field && { field }) };
   }
-  if (o.csrf !== undefined) {
+  const answered = o.csrf === undefined ? null : answeredOf(o.csrf);
+  if (answered) second.answered = answered;
+  if (o.csrf !== undefined && !answered) {
     const csrf = csrfOf(o.csrf);
     if (!csrf) {
       return {
-        why: '`csrf` is {"route": "/path", "cookie": "<name>", "header": "<name>"}: the path that sets the CSRF cookie, the cookie, and the header that echoes it',
+        why: '`csrf` is {"route": "/path", "cookie": "<name>", "header": "<name>"}: the path that sets the CSRF cookie, the cookie, and the header that echoes it; or {"header": "<name>", "tokenPath": "/pointer"}: the header that sends the token the sign-in\'s answer carries at that pointer',
       };
     }
     second.csrf = csrf;
