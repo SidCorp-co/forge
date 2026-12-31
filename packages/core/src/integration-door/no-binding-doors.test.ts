@@ -17,6 +17,7 @@ vi.mock('../integrations/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../integrations/index.js')>()),
   listBindingsForProject: async () => held.bindings,
   decryptConnectionSecrets: () => ({}),
+  getIntegration: () => ({}),
   grantHolds: () => true,
 }));
 
