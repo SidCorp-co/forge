@@ -23,6 +23,7 @@ export const SY = {
 
 /** The acts that name the thread they are taken for. */
 const THREADED = new Set([
+  'deploy',
   'move',
   'draft_requirement',
   'draft_feedback',

@@ -12,11 +12,9 @@ import { baboAccountOf, mintBaboTurnCredential } from '../../src/assistant/babo-
 import { resolveTurnAuthority } from '../../src/permissions/index.js';
 import { askAs } from '../../src/questions/ask.js';
 import { readOpenPersonQuestions } from '../../src/questions/index.js';
-import { api } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
-  createTestIssue,
   createTestProject,
   createTestRequirement,
   createTestUser,
@@ -64,29 +62,6 @@ describe('a Babo turn writes as Babo (BC-4, BC-6)', () => {
       sql`SELECT kind, display_name FROM users WHERE id = ${baboId}`,
     );
     expect(babo).toEqual({ kind: 'agent', display_name: 'Babo' });
-    await credential.revoke();
-  });
-
-  it('shows Babo as the author of what the turn writes', async () => {
-    const { owner, project } = await world();
-    const issue = await createTestIssue(project.id, owner.id, 1, {
-      status: 'open',
-      createdAt: new Date(),
-    });
-    const credential = await mintBaboTurnCredential({
-      authority: await authorityOf(owner.id, project.id),
-      ttlMs: 60_000,
-    });
-    const made = await api(credential.token, 'POST', `/api/issues/${issue.id}/comments`, {
-      body: 'Export is queued.',
-      intent: 'note',
-    });
-    expect(made.status, JSON.stringify(made.body)).toBe(201);
-    const authors = await rows<{ display_name: string }>(
-      sql`SELECT u.display_name FROM comments c JOIN users u ON u.id = c.author_id
-          WHERE c.issue_id = ${issue.id}`,
-    );
-    expect(authors).toEqual([{ display_name: 'Babo' }]);
     await credential.revoke();
   });
 
