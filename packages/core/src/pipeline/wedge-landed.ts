@@ -96,7 +96,6 @@ export type LandedWorkOwed = {
   mergedAt: string;
   /** `open` for an issue a merge filed (REQ-76 BC-8), which is claimed before it moves; else `in_progress`. */
   status: 'in_progress' | 'open';
-  /** Who a standing decision says writes its release record, so the master is not asked to. */
   recordBy?: string;
 };
 
@@ -110,8 +109,6 @@ export type LandedWorkOwed = {
  * its holder. One a reasoned decision recorded since its landing holds (its `until` date not passed,
  * or a condition, or none) is left to that decision (ISS-996): the same `decision` record that
  * answers a steward ask on it answers this move too, and a new landing asks it again.
- * One whose newest `record-by` decision still stands is listed with that name instead, whether it
- * was recorded before the landing or after it (ISS-2392).
  */
 export async function landedWorkOwed(projectId: string): Promise<LandedWorkOwed[]> {
   const rows = (await db.execute(sql`
@@ -141,7 +138,6 @@ export async function landedWorkOwed(projectId: string): Promise<LandedWorkOwed[
     decided.some(
       (d) => d.issueId === issueId && d.at >= landedAt && (d.until === null || d.until > now),
     );
-  // newest first, so the first `record-by` on an issue is the one that decides
   const writerOf = (issueId: string): string | undefined => {
     const d = decided.find((x) => x.issueId === issueId && x.recordBy);
     return d && (d.until === null || d.until > now) ? d.recordBy : undefined;

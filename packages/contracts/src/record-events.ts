@@ -148,10 +148,6 @@ export function afterReleaseNumbers(value: string): number[] | null {
 	return [...new Set(parts.map(Number))];
 }
 
-/**
- * The decision field naming who writes the issue's release record where that is not the project's
- * master (ISS-2392): a person or a role. While it stands, the pass asks no record of the master.
- */
 export const RECORD_BY_FIELD = "record-by" satisfies (typeof DECISION_RECORD_FIELDS)[number];
 
 /** The decision field a ruling for a production act names its environment in (REQ-80 BC-11). */

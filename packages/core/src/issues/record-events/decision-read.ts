@@ -30,7 +30,6 @@ export interface ReasonedDecision {
    */
   condition: string | null;
   askedOutside?: { by: string; where: string; at: string };
-  /** Who writes the release record instead of the master (`record-by`, ISS-2392). */
   recordBy?: string;
 }
 

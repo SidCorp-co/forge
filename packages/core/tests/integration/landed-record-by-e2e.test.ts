@@ -1,13 +1,9 @@
 /**
- * ISS-2392 (FB-1847): a project's rule may give the release record, which closes the issue, to somebody
- * other than its master. A standing decision naming them (`record-by`) holds the landed issue on them,
- * recorded before the landing or after it; the pass's line says so and teaches the call. Against real
- * Postgres, through the reconciler's own pass and the composed owed read.
- *
  * @direct-test-of packages/core/src/pipeline/wedge-landed.ts
  * @direct-test-of packages/core/src/masters/owed-wedge.ts
  * @direct-test-of packages/core/src/issues/record-events/write.ts
  */
+// ISS-2392 (FB-1847): landed work whose release record a `record-by` decision gives away is held on them
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -50,8 +46,6 @@ beforeEach(async () => {
 });
 
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000);
-
-/** A landed `in_progress` issue nothing has written to for half an hour. */
 async function wedged(mark: { landed: boolean }): Promise<string> {
   seq += 1;
   const issue = await createTestIssue(projectId, ownerId, seq, {
@@ -66,7 +60,6 @@ async function wedged(mark: { landed: boolean }): Promise<string> {
   return issue.id;
 }
 
-// ISS-2392 (FB-1847): a project's rule may give the release record to somebody other than its master
 describe('landed work whose release record a decision gives to another is held on them', () => {
   const RECORD_BY = [
     { key: 'decision', value: 'Lucy writes the release record' },
@@ -82,7 +75,6 @@ describe('landed work whose release record a decision gives to another is held o
       fields,
       actor: { type: 'user', id: ownerId, agency: 'human' },
     });
-  /** The record as it stands in the log, dated; written past the door so its age can be planted. */
   const decided = (issueId: string, fields: typeof RECORD_BY, at: Date) =>
     db.execute(sql`
       INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload, created_at)

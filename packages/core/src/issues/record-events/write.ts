@@ -80,7 +80,6 @@ function assertAskParts(input: ScreenedRecordEventInput): void {
 
 const NAMES_THE_MASTER = /^(?:the\s+)?(?:project(?:'s)?\s+|resident\s+)?master$/i;
 
-/** A `record-by` the pass would not hold the issue on is refused, never read as nothing. */
 function assertRecordBy(input: ScreenedRecordEventInput): void {
   if (input.kind !== 'decision') return;
   const at = input.fields.findIndex((f) => f.key === RECORD_BY_FIELD);

@@ -32,7 +32,12 @@ const OPEN_FIELDS = DECISION_RECORD_FIELDS.filter(
 const fieldsWith = (key: string, value: string) =>
   (ASK_RECORD_FIELDS as readonly string[]).includes(key)
     ? ASK_RECORD_FIELDS.map((k) => ({ key: k, value: k === key ? value : 'x' }))
-    : [{ key, value }];
+    : key === 'record-by'
+      ? [
+          { key: 'why', value: 'x' },
+          { key, value },
+        ]
+      : [{ key, value }];
 
 describe('a decision with a commit sha in a field', () => {
   it.each(OPEN_FIELDS)(
