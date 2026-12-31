@@ -15,7 +15,6 @@ import { AgentWorld } from '../helpers/support-agent-world.js';
 // @direct-test-of packages/core/src/cases/owner-wait.ts
 // @direct-test-of packages/core/src/cases/access.ts
 
-
 const w = new AgentWorld();
 let owner = '';
 let orgAdmin = '';
