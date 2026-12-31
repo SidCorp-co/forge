@@ -27,6 +27,7 @@ pub mod runners;
 pub mod service;
 pub mod session;
 pub mod session_gh;
+pub mod sheet;
 pub mod setup;
 pub mod start;
 pub mod status;

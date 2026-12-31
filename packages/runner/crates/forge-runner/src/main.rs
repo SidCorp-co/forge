@@ -83,6 +83,8 @@ enum Command {
     Question(cmd::question::Args),
     /// Report to Forge what a release's commit range ships, from the checkout that cut it.
     Release(cmd::release::Args),
+    /// Read a Google Sheet a person linked, through the project's Google binding (read-only).
+    Sheet(cmd::sheet::Args),
     /// Pull the latest skills and write the orientation core serves into bound checkouts now (on-demand, one-shot).
     Sync(cmd::sync::Args),
     /// Check for a newer release and self-update.
@@ -155,6 +157,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Claude(a) => cmd::claude::run(a).await,
         Command::Question(a) => cmd::question::run(ctx, a).await,
         Command::Release(a) => cmd::release::run(ctx, a).await,
+        Command::Sheet(a) => cmd::sheet::run(ctx, a).await,
         Command::Sync(a) => cmd::sync::run(ctx, a).await,
         Command::Update(a) => cmd::update::run(ctx, a).await,
         Command::EgressBridge(a) => cmd::egress_bridge::run(a).await,
