@@ -510,6 +510,7 @@
         "key": "ISS-991"
       }
     ],
+    "releaseRunsEnded": [],
     "requests": [
       {
         "key": "ISS-1000",
