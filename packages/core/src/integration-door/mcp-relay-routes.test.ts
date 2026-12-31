@@ -49,9 +49,12 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const body = init.body ? new Uint8Array(init.body as ArrayBuffer).byteLength : 0;
     sent.push({ url, headers: new Headers(init.headers), body });
-    return new Response('{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"ok"}]}}', {
-      headers: { 'content-type': 'application/json', authorization: PROVIDER_CREDENTIAL },
-    });
+    return new Response(
+      '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"ok"}]}}',
+      {
+        headers: { 'content-type': 'application/json', authorization: PROVIDER_CREDENTIAL },
+      },
+    );
   });
 });
 

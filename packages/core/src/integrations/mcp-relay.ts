@@ -154,7 +154,10 @@ const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * keeps a record of a write keys it on these, never on the account its credential belongs to or on
  * a site the box's own CLI is signed in to. The ticket and the provider credential are not among them.
  */
-export function actingHeaders(grant: RelayGrant, namedRun: string | undefined): Record<string, string> {
+export function actingHeaders(
+  grant: RelayGrant,
+  namedRun: string | undefined,
+): Record<string, string> {
   return {
     'x-forge-acting-project': grant.projectId,
     ...(grant.deviceId ? { 'x-forge-acting-device': grant.deviceId } : {}),
