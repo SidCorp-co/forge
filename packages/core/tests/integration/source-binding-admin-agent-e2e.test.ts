@@ -1,14 +1,8 @@
-/**
- * ISS-2394: galewshot's room agent asked the owner to connect a repository the organization's GitHub
- * App installation already covered, with an orchestrator agent holding project.admin. Planted here:
- * no source binding, a covering connection, an admin agent. The refusal, the master's prompt, the
- * room's project facts and the capability check each name that connection and that agent.
- *
- * @direct-test-of packages/core/src/integrations/source-host/access.ts
- * @direct-test-of packages/core/src/integrations/source-host/resolve.ts
- * @direct-test-of packages/core/src/permissions/admins-to-ask.ts
- * @direct-test-of packages/core/src/support/project-read.ts
- */
+// ISS-2394: the planted galewshot shape, no source binding while a connection covers the repository.
+// @direct-test-of packages/core/src/integrations/source-host/access.ts
+// @direct-test-of packages/core/src/integrations/source-host/resolve.ts
+// @direct-test-of packages/core/src/permissions/admins-to-ask.ts
+// @direct-test-of packages/core/src/support/project-read.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';

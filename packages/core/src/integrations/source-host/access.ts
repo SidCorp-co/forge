@@ -1,6 +1,5 @@
 // What a project already has for reaching its repository: its source binding, the connections of its
-// organization that reach the repository's account, and who holds project.admin (ISS-2394). Recorded
-// rows only, so a refusal, a prompt and the capability check can all say it.
+// organization that reach the repository's account, and who holds project.admin; recorded rows only (ISS-2394).
 
 import { repositoryIdentity } from '@forge/contracts/git-repository';
 import { projectOrgOf } from '../../lib/authz.js';
@@ -33,11 +32,9 @@ export interface CoveringConnection {
 
 export interface SourceAccess {
   projectId: string;
-  /** `source.git.repository` as declared, or null. */
   repository: string | null;
   bound: SourceBound[];
   covering: CoveringConnection[];
-  /** project.admin holders, agents first and the organization's owners last. */
   admins: AdminHolder[];
 }
 
@@ -115,7 +112,6 @@ export const bindDoor = (connectionId: string) =>
 export const bindBody = (projectId: string) =>
   `{ "bindings": [{ "projectId": "${projectId}", "role": "source", "agentAccess": "all", "target": <the repository's row of GET /api/integration-connections/<id>/targets> }] }`;
 
-/** The door that gets the project a source binding, naming the connection that covers it, then whom to ask. */
 export function sourceDoorSaid(access: SourceAccess): string {
   const { projectId, repository, covering } = access;
   const holders = holdersSaid(access.admins);
