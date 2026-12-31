@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
+import postgres from 'postgres';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { deviceTokenNameFor } from '../../src/credentials/pat-format.js';
@@ -261,5 +262,25 @@ describe('the migration that gives each existing handle the deploy', () => {
     expect(await grantsOf(shared, world.mail.id)).toEqual([]);
     expect(await grantsOf(steward, world.forge.id)).not.toContain('deploys.run');
     expect(await grantsOf(person, world.mail.id)).toEqual([]);
+  });
+
+  it('names the handle it could not reach, having no name in its organisation (ISS-2095 c9)', async () => {
+    const nameless = (await createTestUser({ kind: 'agent' })).id;
+    const project = (await createTestProject(world.ownerId)).id;
+    await db.execute(sql`
+      INSERT INTO project_members (user_id, project_id, role) VALUES (${nameless}, ${project}, 'member')`);
+    const said: string[] = [];
+    const client = postgres(process.env.DATABASE_URL as string, {
+      max: 1,
+      onnotice: (n) => said.push(String(n.message)),
+    });
+    const named = join(
+      dirname(MIGRATION),
+      '0976_name_each_agent_account_the_deploy_backfill_could_not_reach.sql',
+    );
+    await client.unsafe(readFileSync(named, 'utf8'));
+    await client.end();
+    expect(said.join('\n')).toContain(nameless);
+    expect(await grantsOf(nameless, project)).toEqual([]);
   });
 });
