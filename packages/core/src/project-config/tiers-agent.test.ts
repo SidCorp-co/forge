@@ -35,8 +35,6 @@ describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
     });
   });
 
-  // ISS-2397 c17 (FB-1880): a mount edit on a binding with no environment read `every environment`,
-  // waited for nobody, and linked a policy text the project never wrote
   it('names a binding with no environment as such, says nothing waits, and links a read every project answers', async () => {
     policy.tiers = undefined;
     const refused = await requireAgentTier(

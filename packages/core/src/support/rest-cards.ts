@@ -23,7 +23,6 @@ export const SUPPORT_REST_CARDS = {
     situations: [
       {
         when: 'you name no thread',
-        // ISS-2397 c16 (FB-1860): GetContent’s master posted Galewshot’s blog post in its own room
         do: 'it lands in your project’s own thread of an operations room, or the report thread of any other room the team reads; a users’ room refuses it. The answer’s `thread` and `landedIn` say where it went. What another project’s room is to carry (a blog post for its thread) goes to its master through `POST /api/projects/:id/channel/handoffs` (`to` from `GET /api/projects/:id/ecosystems`, `memberships[].peers[].project.id`), and you post nothing in your own room',
         watch:
           'no master post goes at a room’s top level, where reports bury the room’s own talk (ISS-1224); a post that landed in the wrong thread is taken back with `DELETE /api/projects/:id/support/master-posts/:messageId` within its edit window, then posted where it belongs',

@@ -39,7 +39,6 @@ const TEXTS: [string, () => Promise<string>][] = [
   ],
   ['the handoff card', async () => card('POST /api/projects/:id/channel/handoffs')],
   ['the channel draft card', async () => card('channel.draft')],
-  // ISS-2404 c1: the dispatch and forge-master-intake guides said `…/channel/handoffs` and named no peer id
   ...[...seededTeaching()]
     .filter(([, e]) => e.body.includes('channel/handoffs'))
     .map(([slug, e]): [string, () => Promise<string>] => [`the ${slug} text`, async () => e.body]),

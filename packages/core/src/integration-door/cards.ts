@@ -10,7 +10,6 @@ import { MONITORING_PROVIDER } from '../monitoring/index.js';
 
 const ISSUE = '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10';
 
-// ISS-2404 c6 (FB-1881): no card of an app-changing call said how to name the app it changes
 const NAMES_THE_APP = {
   when: 'the project has several Coolify bindings, or the binding deploys several applications',
   do: 'name the app the call changes in the body: `integrationId` is the deploy binding’s id, never the connection’s, and `resourceUuid` is one application that binding deploys, both read at GET /api/projects/:projectId/integrations/coolify (`integrations[].id`, `integrations[].targets[].resourceUuid`); send `integrationId` where the project holds several bindings and `resourceUuid` where the binding deploys several applications',

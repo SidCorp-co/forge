@@ -68,7 +68,6 @@ const submitBodyAnswer: ReturnType<typeof invalid> = (r) => {
   if (r.success) return;
   const issues = r.error?.issues ?? [];
   if (!issues.some((i) => i.code === 'unrecognized_keys' && i.keys.includes('target'))) {
-    // ISS-2397 c15 (FB-1856): each fault opens the answer, the shape after it
     throw bodyRefusal(forgeFeedbackRequestSchema, r.error, `The body: ${FORGE_FEEDBACK_SHAPE}`);
   }
   throw new RefusalError(

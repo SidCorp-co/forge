@@ -249,8 +249,6 @@ describe('a handoff no channel carries is refused by name, with nothing written'
     expect(await pluginFeedbackCount()).toBe(before);
   });
 
-  // ISS-2397 c14 (FB-1856): galewshot, in no ecosystem, named getcontent by slug and read only that
-  // a uuid comes from a list that was empty
   it('names who links the two where the sender stands in no ecosystem', async () => {
     const r = await say(
       'platform',

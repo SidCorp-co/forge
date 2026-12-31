@@ -108,7 +108,6 @@ export function tierActExceeds(
 
 export type HeldResource = TierResource & {
   kind: Exclude<TierResourceKind, 'box'>;
-  /** What the refusal calls a resource that names no environment, where `every environment` is wrong. */
   unnamed?: string;
 };
 

@@ -46,10 +46,6 @@ async function itemOf(
   return { kind: FEEDBACK_KEY.test(ref) ? 'feedback' : 'issue', id: found.id, key: found.key };
 }
 
-/**
- * What a sender whose `to` is no uuid reads beside the shape: who links it to a project its
- * ecosystems list does not show, so an empty list is never the whole answer (ISS-2397 c14, FB-1856).
- */
 export async function handoffLinkSaid(projectId: string): Promise<string> {
   const [channel, [own]] = await Promise.all([
     fenceChannelWay([projectId], { id: null, ref: '' }),

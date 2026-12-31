@@ -31,7 +31,6 @@ describe('the triage pages say what a diagnosis is', () => {
   });
 });
 
-// ISS-2404 c2: every text read before proposing a triage says all of it; the suggestions guide left out half
 describe('each text read before a triage says what a diagnosis takes and where its parts go without one', () => {
   const card = servedDoorCatalog().doors.find(
     (d) => d.card?.id === 'design.suggestion_create',
@@ -55,7 +54,6 @@ describe('each text read before a triage says what a diagnosis takes and where i
   });
 });
 
-// ISS-1496: the agreement says a governing text is rewritten from understanding; the texts that speak of it say the same
 describe('the shared texts on rewriting a rule or guide', () => {
   it('memory-and-knowledge says a governing text is rewritten from understanding', () => {
     expect(prose('memory-and-knowledge')).toContain(

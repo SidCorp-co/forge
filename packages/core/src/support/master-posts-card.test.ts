@@ -10,7 +10,6 @@ provideDoorCatalog({ doorCatalog: servedDoorCatalog, doorCalls: async () => new 
 // ISS-1568 c2 (judge k923): the card says master-posts holds only until a member writes in
 describe('the master-posts card', () => {
   const card = JSON.stringify(SUPPORT_REST_CARDS['POST /api/projects/:id/support/master-posts']);
-  // ISS-1523 c3: nothing shown to a person is a path on the box
   it('teaches that a person is shown only what opens in the chat, never a box path', () => {
     expect(card).toContain(
       'Show a person only what opens in the chat: a marked screenshot or a rendered diagram as a picture, never a path, a file:// or a localhost link on this box',
@@ -19,7 +18,6 @@ describe('the master-posts card', () => {
       card.replace('never a path, a file:// or a localhost link on this box', ''),
     ).not.toContain('a localhost link on this box');
   });
-  // ISS-2397 c16 (FB-1860): GetContent's master posted Galewshot's blog post in its own room
   it("hands another project's post to its master through the handoff door, posting nothing here", () => {
     expect(card).toContain(
       'What another project’s room is to carry (a blog post for its thread) goes to its master through `POST /api/projects/:id/channel/handoffs`',
@@ -35,8 +33,6 @@ describe('the master-posts card', () => {
   });
 });
 
-// ISS-1568 c2 (judge k933b): doors.md lists each situation under the card's own door, so a result,
-// an answer, a need or a release told to a room must sit under master-tells / technical-needs.
 describe('the served doors.md "For a master" section', () => {
   it('lists no master-posts situation for a result, an answer, a need or a release told to a room', async () => {
     const res = await guideRoutes.request('/guides/doors.md');

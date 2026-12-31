@@ -1,9 +1,6 @@
-/**
- * ISS-2404 c6 (FB-1881): each call that changes a Coolify app, built from its card alone, reaches the
- * intended app first time on a project of two bindings, one of them deploying two apps.
- * @direct-test-of packages/core/src/integration-door/cards.ts
- * @direct-test-of packages/core/src/integration-door/coolify-env-routes.ts
- */
+// ISS-2404 c6 (FB-1881): each app-changing call, built from its card alone, reaches the intended app
+// @direct-test-of packages/core/src/integration-door/cards.ts
+// @direct-test-of packages/core/src/integration-door/coolify-env-routes.ts
 
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -63,7 +60,6 @@ afterAll(async () => {
   await new Promise<void>((done) => (coolify ? coolify.close(() => done()) : done()));
 });
 
-/** Reads the card, then the route it names, and picks core's binding and app from that answer. */
 async function nameCore(door: string): Promise<Doc> {
   const found = servedDoorCatalog().doors.find((d) => d.id === door);
   const text = found ? cardText(found).replace(/\s+/g, ' ') : '';

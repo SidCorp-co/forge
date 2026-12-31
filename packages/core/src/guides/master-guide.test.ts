@@ -143,7 +143,6 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
       // another project's defect goes to its intake, recorded on both items (ISS-1286)
       '`forge-runner api projects/<projectId>/channel/handoffs -X POST`',
       'files it there as feedback naming your item',
-      // a result for another project's room is handed to its master, never posted here (ISS-2397 c16, FB-1860)
       "A result of yours that belongs to another project's room",
       "goes to that project's master the same way, and nothing is posted in your own room",
       // a coordinator's decision on the issue, inside the owner-approved scope, is followed with no other channel (ISS-1779, REQ-127 BC-2)

@@ -67,7 +67,6 @@ export interface FromApplication {
 }
 
 export const COOLIFY_TIER_GRANTORS = 'a project admin who is a person';
-/** How a tier refusal names a binding with no environment, which is no `every environment` (ISS-2397 c17). */
 export const COOLIFY_UNNAMED = 'this Coolify binding, which names no environment,';
 
 async function scoped(input: EnvScope) {

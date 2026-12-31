@@ -208,11 +208,9 @@ export function tierActRefusalDetail(input: {
 	via: string;
 	/** What the agent does instead, where the act has a way that stays inside its tier. */
 	instead?: string | undefined;
-	/** The resource as the caller holds it, where its name is not one (a binding naming no environment). */
 	subject?: string | undefined;
 }): string {
 	const { kind, name, tier, act, reach, grantors, via, instead, subject } = input;
-	// ISS-2397 c17 (FB-1880): nothing is queued for a person by this refusal, so none is said to wait
 	const left =
 		reach === "approval"
 			? `${act} there needs a person, and nothing was written or queued for one: ${grantors} may make the change`
