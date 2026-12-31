@@ -20,6 +20,7 @@
     "cases.seat.owner": "You",
     "cases.seat.peer_master": "Other master",
     "cases.seat.approver": "Approver",
+    "cases.seat.admin_agent": "Admin agent",
     "cases.latest": "Latest",
     "cases.earlier": "Earlier rounds",
     "cases.recommended": "Recommended",
