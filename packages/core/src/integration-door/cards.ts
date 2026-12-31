@@ -156,7 +156,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
       'Asking a person with Coolify access to edit the file, or pasting its content into a comment to show the change.',
     family: 'setup',
     audience: ['master'],
-    scenarios: ['gwork staging needed /etc/gwork/server.yaml edited: FB-1832'],
+    scenarios: [],
   },
   // ISS-827 (`coolify-env-routes.ts`): deploys.run, with no actor-kind check. Declared a person's door
   // until the steward's ISS-827 follow-through probed it, 2026-11-17 (ISS-1251 c1)
