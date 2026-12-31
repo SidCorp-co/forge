@@ -60,24 +60,47 @@ export async function latestCommitUnder(
   return sha;
 }
 
-/** Every path changed between two commits of `repo`; throws naming what it could not read. */
+interface TreeEntry {
+  path: string;
+  type: string;
+  sha: string;
+}
+
+async function readTree(repo: string, ref: string, recursive = false): Promise<TreeEntry[]> {
+  const url = `https://api.github.com/repos/${repo}/git/trees/${ref}${recursive ? '?recursive=1' : ''}`;
+  const res = await fetch(url, { headers: publicApiHeaders() });
+  if (!res.ok) throw new Error(`GitHub trees API ${res.status} for ${ref}`);
+  const body = (await res.json()) as { tree?: TreeEntry[]; truncated?: boolean };
+  if (!body.tree || body.truncated) throw new Error(`GitHub truncated the tree ${ref}`);
+  return body.tree;
+}
+
+/** Every file under `dir` at `commit`, path to blob id; empty where the commit has no `dir`. */
+async function filesUnder(repo: string, commit: string, dir: string): Promise<Map<string, string>> {
+  let ref = commit;
+  for (const name of dir.split('/')) {
+    const next = (await readTree(repo, ref)).find((e) => e.path === name && e.type === 'tree');
+    if (!next) return new Map();
+    ref = next.sha;
+  }
+  const entries = await readTree(repo, ref, true);
+  return new Map(entries.filter((e) => e.type !== 'tree').map((e) => [`${dir}/${e.path}`, e.sha]));
+}
+
+/**
+ * Every file under `dir` that differs between two commits of `repo`, read from the trees because
+ * the compare API stops listing at 300 files. Throws naming what it could not read.
+ */
 export async function changedPathsBetween(
   repo: string,
   base: string,
   head: string,
+  dir: string,
 ): Promise<string[]> {
-  const paths: string[] = [];
-  for (let page = 1; ; page++) {
-    const res = await fetch(
-      `https://api.github.com/repos/${repo}/compare/${base}...${head}?per_page=100&page=${page}`,
-      { headers: publicApiHeaders() },
-    );
-    if (!res.ok) throw new Error(`GitHub compare API ${res.status} for ${base}...${head}`);
-    const body = (await res.json()) as { files?: Array<{ filename: string }> };
-    const files = body.files ?? [];
-    paths.push(...files.map((f) => f.filename));
-    if (files.length < 100) return paths;
-  }
+  const before = await filesUnder(repo, base, dir);
+  const after = await filesUnder(repo, head, dir);
+  const all = [...new Set([...before.keys(), ...after.keys()])];
+  return all.filter((p) => before.get(p) !== after.get(p)).sort();
 }
 
 export function releaseDownloadUrl(repo: string, tag: string, name: string): string {

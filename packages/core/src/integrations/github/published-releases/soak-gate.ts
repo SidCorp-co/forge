@@ -27,6 +27,9 @@ export const SOAK_GATED_PATHS = [
   'packages/runner/crates/runner-workspace/src/bg_session/room',
 ] as const;
 
+/** The one tree every gated prefix sits under, so the diff reads no more of the repository. */
+const GATED_ROOT = 'packages/runner';
+
 /** The paths of `changed` the soak gate covers. */
 export function soakGatedPaths(changed: string[]): string[] {
   return changed.filter((p) => SOAK_GATED_PATHS.some((g) => p.startsWith(g)));
@@ -63,7 +66,7 @@ export async function assertSoaked(
 
   let gated: string[] | null = null;
   if (commit && servedCommit) {
-    gated = soakGatedPaths(await changedPathsBetween(repo, servedCommit, commit));
+    gated = soakGatedPaths(await changedPathsBetween(repo, servedCommit, commit, GATED_ROOT));
     if (gated.length === 0) return null;
   }
   const why = gated

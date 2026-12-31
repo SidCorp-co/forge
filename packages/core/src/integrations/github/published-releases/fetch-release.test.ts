@@ -58,6 +58,28 @@ let soakBody: string | null = null;
 let soaks: Record<string, string> = {};
 let releasesStatus = 200;
 let missingAssets: string[] = [];
+let treeTruncated = false;
+
+/** Two commits differ in exactly `comparedFiles`: each such blob carries its commit's own sha. */
+function tree(url: URL): Response {
+  const [kind, commit] = (url.pathname.split('/').pop() ?? '').split('-');
+  const dirEntry = (path: string, sha: string) => ({ path, type: 'tree', sha });
+  if (kind === 'pkgs') {
+    return Response.json({ tree: [dirEntry('runner', `runnerdir-${commit}`)] });
+  }
+  if (kind === 'runnerdir') {
+    const under = comparedFiles.filter((f) => f.startsWith('packages/runner/'));
+    return Response.json({
+      truncated: treeTruncated,
+      tree: under.map((f) => ({
+        path: f.slice('packages/runner/'.length),
+        type: 'blob',
+        sha: commit,
+      })),
+    });
+  }
+  return Response.json({ tree: [dirEntry('packages', `pkgs-${kind}`)] });
+}
 
 function github(releases: PublicRelease[]) {
   branchesRead = [];
@@ -68,9 +90,7 @@ function github(releases: PublicRelease[]) {
       const page = Number(new URL(url).searchParams.get('page') ?? '1');
       return Response.json(page === 1 ? releases : []);
     }
-    if (url.includes('/compare/')) {
-      return Response.json({ files: comparedFiles.map((filename) => ({ filename })) });
-    }
+    if (url.includes('/git/trees/')) return tree(new URL(url));
     if (url.includes('/commits?')) {
       const branch = new URL(url).searchParams.get('sha') ?? '';
       branchesRead.push(branch);
@@ -102,6 +122,7 @@ beforeEach(async () => {
   soaks = {};
   releasesStatus = 200;
   missingAssets = [];
+  treeTruncated = false;
   dir = await mkdtemp(join(tmpdir(), 'runner-release-'));
   vi.resetModules();
   vi.stubEnv('RUNNER_RELEASE_DIR', dir);
@@ -123,6 +144,19 @@ describe('ISS-1358 c2: the channel a core serves its runner build from', () => {
     expect(body.version).toBe('0.18.0-dev.10');
     expect(body.commit).toBe(DEV_SHA);
     expect(branchesRead).toEqual(['dev']);
+  });
+
+  it('ISS-2399 c1: a dev prerelease published after the one on disk moves the served build on the next tick', async () => {
+    vi.stubEnv('RUNNER_RELEASE_CHANNEL', 'dev');
+    const published = PLANTED.slice(1);
+    vi.stubGlobal('fetch', github(published));
+    const { refetchRunnerRelease } = await import('./fetch-release.js');
+    await refetchRunnerRelease();
+    expect((await latestJson()).version).toBe('0.18.0-dev.9');
+
+    published.unshift(release('runner-v0.18.0-dev.10', true, DEV_SHA));
+    await refetchRunnerRelease();
+    expect(await latestJson()).toMatchObject({ version: '0.18.0-dev.10', commit: DEV_SHA });
   });
 
   it("unset, latest.json names main's newest release alone, as before", async () => {
@@ -215,6 +249,23 @@ describe('ISS-1542 (REQ-117 BC-7): a build touching login or the room sandbox wa
     const { said, version } = await serveOver(() => PLANTED);
     expect(said).toContain('RUNNER_SOAK_MISSING');
     expect(said).toContain(LOGIN_FILE);
+    expect(version).toBe('0.18.0-dev.9');
+  });
+
+  it('ISS-2399: a gated file past the 300 GitHub compare lists still holds the build', async () => {
+    const filler = Array.from({ length: 300 }, (_, i) => `packages/core/src/f${i}.ts`);
+    comparedFiles = [...filler, LOGIN_FILE];
+    const { said, version } = await serveOver(() => PLANTED);
+    expect(said).toContain('RUNNER_SOAK_MISSING');
+    expect(said).toContain(LOGIN_FILE);
+    expect(version).toBe('0.18.0-dev.9');
+  });
+
+  it('ISS-2399: a runner tree GitHub truncates is refused by name, and the build is not served', async () => {
+    treeTruncated = true;
+    const { said, version } = await serveOver(() => PLANTED);
+    expect(said).toContain('RUNNER_INSTALL_FAILED');
+    expect(said).toContain('truncated');
     expect(version).toBe('0.18.0-dev.9');
   });
 
