@@ -16,6 +16,7 @@ import {
   getIntegration,
   grantHolds,
   listBindingsForProject,
+  noBindingDoor,
   notGrantedMessage,
 } from '../index.js';
 import { listSentryIssues, readSentryIssue, type SentryAdapterContext } from './issues.js';
@@ -108,7 +109,7 @@ async function resolveGrantedSentryBinding(projectId: string): Promise<BindingWi
   if (!first) {
     throw refuseSentry(
       'SENTRY_NO_BINDING',
-      'no Sentry binding on this project — connect Sentry and bind it under Settings → Integrations. Nothing was asked of Sentry.',
+      `no Sentry binding on this project. Nothing was asked of Sentry. ${await noBindingDoor(projectId, 'sentry')}`,
     );
   }
   const usable = pairs.find((r) => r.binding.active && r.connection.active);

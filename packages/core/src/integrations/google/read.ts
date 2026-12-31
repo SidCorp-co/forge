@@ -24,8 +24,10 @@ import {
   decryptConnectionSecrets,
   getIntegration,
   grantHolds,
+  holdersToAsk,
   isPreviousCredentialValid,
   listBindingsForProject,
+  noBindingDoor,
   notGrantedMessage,
 } from '../index.js';
 import { clientEmailOf, type GoogleClientArgs, getSpreadsheet, readValues } from './client.js';
@@ -43,7 +45,7 @@ async function resolveGoogleBinding(projectId: string): Promise<BindingWithConne
   if (rows.length === 0) {
     throw refuseGoogle(
       'GOOGLE_NO_BINDING',
-      'this project has no Google connection bound, so no sheet can be read: an owner binds the organisation service account to it. Nothing was sent to Google.',
+      `this project has no Google connection bound, so no sheet can be read. Nothing was sent to Google. ${await noBindingDoor(projectId, 'google')}`,
     );
   }
   const usable = rows
@@ -52,7 +54,7 @@ async function resolveGoogleBinding(projectId: string): Promise<BindingWithConne
   if (!usable) {
     throw refuseGoogle(
       'GOOGLE_BINDING_DISABLED',
-      "this project's Google connection exists but is switched off: an owner re-enables it. Nothing was sent to Google.",
+      `this project's Google connection exists but is switched off, and project.admin re-enables it (PUT /api/projects/${projectId}/bindings/:bindingId). Nothing was sent to Google. ${await holdersToAsk(projectId)}`,
     );
   }
   if (!grantHolds(getIntegration('google'), usable.binding)) {

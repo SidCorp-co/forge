@@ -28,6 +28,8 @@ vi.mock('../index.js', () => ({
   getIntegration: () => ({}),
   grantHolds: () => held.granted,
   notGrantedMessage: () => 'agents hold no access to this binding',
+  noBindingDoor: async () => 'the door that binds it',
+  holdersToAsk: async () => 'whom to ask',
   isPreviousCredentialValid: () => false,
 }));
 

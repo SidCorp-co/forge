@@ -47,3 +47,8 @@ export async function notGrantedMessage(
 ): Promise<string> {
   return `binding ${bindingId} (${provider}) has agentAccess none. It is set to \`all\` with PUT /api/projects/${projectId}/bindings/${bindingId} (project.admin). ${await holdersToAsk(projectId)}`;
 }
+
+/** What a read of a provider nobody bound says: the door that binds it and whom to ask (ISS-2394). */
+export async function noBindingDoor(projectId: string, provider: string): Promise<string> {
+  return `A ${provider} connection is bound with POST /api/integration-connections/:id/bindings (project.admin), body { projectId: "${projectId}" }; GET /api/integration-connections lists what the organization holds. ${await holdersToAsk(projectId)}`;
+}

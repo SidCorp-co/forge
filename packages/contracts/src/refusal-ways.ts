@@ -58,6 +58,8 @@ const DOOR_DEFAULT: Readonly<Record<WayDoor, RefusalWay>> = {
 
 const APPROVER = "someone holding releases.approve";
 const ADMIN = "a project admin holding project.admin";
+const SOURCE_BINDER =
+	"project.admin, at POST /api/integration-connections/:id/bindings: an agent holding project.admin first, the owner last";
 const HOLDER = "the run holding the issue's lease";
 
 const RELEASE_NOTE_WAY =
@@ -213,7 +215,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 	},
 	RELEASE_TAG_NO_SOURCE_HOST: {
 		way: "bind the project's source host (its repository connection) so Forge can read and write tags, then send the same call again",
-		opens: ADMIN,
+		opens: SOURCE_BINDER,
 	},
 	RELEASE_TAG_HOST_FAILED: {
 		way: "send the same call again (nothing was changed); if it fails the same way, check that the project's source host binding can read and write tags, then repeat",

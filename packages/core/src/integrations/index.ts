@@ -5,6 +5,7 @@ export {
   agentAccessRefusedMessage,
   agentAccessTier,
   grantHolds,
+  noBindingDoor,
   notGrantedMessage,
 } from './agent-access.js';
 export { listAgentGrantedBindings } from './agent-access-store.js';
