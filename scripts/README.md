@@ -1267,6 +1267,13 @@ name where none resolves, and builds `observability` and `contracts` before any 
 a consumer loads their `dist/` at runtime and in its tests; `lib/pre-push.test.mjs` runs the hook in a fixture repository. A landed
 push run (`--since`) says it checked what already landed, and asks for no record before a mark.
 
+**A landing that skipped the merge check is refused at the push** (ISS-2403). A passing `merge-check`
+records the head it passed under `<git common dir>/forge-merge-check/`, shared by every worktree
+(`lib/landing-record.mjs`), and the pre-push hook (`check-landing-record.mjs`) refuses
+`MERGE_CHECK_SKIPPED` a push to the `.forge/landing.json` branch of a commit with none, naming the
+command. A push changing only `CHANGELOG.md` and `changelog.d/`, a release cut's, owes none.
+`SKIP_PREPUSH=1` and `git push --no-verify` still pass it by.
+
 ## whole-suite.mjs — the whole suite on one commit, the cut it gates, and the merge it names
 
 REQ-36 BC-10 and BC-11, as Issue to release r20 draws `rule-suite`. A **whole-suite run** is `ci.yml`

@@ -1,5 +1,5 @@
 #!/bin/bash
-# pre-push: `pnpm verify --cheap` blocks; PREPUSH_TEST, PREPUSH_BUILD and SKIP_PREPUSH are in scripts/README.md.
+# pre-push: `pnpm verify --cheap` and a landing with no merge check block; PREPUSH_TEST, PREPUSH_BUILD and SKIP_PREPUSH are in scripts/README.md.
 
 set -e
 
@@ -29,6 +29,12 @@ if [ -n "$PREPUSH_FULL" ]; then
   echo "[pre-push] PREPUSH_FULL ran whole package suites and is gone (ISS-472): PREPUSH_TEST=1 runs the typecheck and the direct tests of what changed"
   exit 1
 fi
+
+# A landing that skipped the merge check is refused before anything else runs (ISS-2403).
+(cd "$repo_root" && node scripts/check-landing-record.mjs <<< "$stdin_input") || {
+  echo "[pre-push] Push aborted."
+  exit 1
+}
 
 set +e
 (cd "$repo_root" && pnpm verify --cheap)

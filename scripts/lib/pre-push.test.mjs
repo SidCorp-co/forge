@@ -1,5 +1,7 @@
 // @direct-test-of .githooks/pre-push
 // @direct-test-of scripts/lib/base-branch.mjs
+// @direct-test-of scripts/lib/landing-record.mjs
+// @direct-test-of scripts/check-landing-record.mjs
 // @gate-input whole-tree — it runs .githooks/pre-push under bash, which the guard cannot see
 //
 // What the pre-push hook says (ISS-472 round 2), run as git would run it in a fixture repository:
@@ -13,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recordLanding } from './landing-record.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const ZERO = '0'.repeat(40);
@@ -76,7 +79,12 @@ function seedRepo(path, branch, landsOn) {
     mkdirSync(dirname(join(path, p)), { recursive: true });
     writeFileSync(join(path, p), text);
   }
-  for (const p of ['.githooks/pre-push', 'scripts/lib/base-branch.mjs']) {
+  for (const p of [
+    '.githooks/pre-push',
+    'scripts/check-landing-record.mjs',
+    'scripts/lib/base-branch.mjs',
+    'scripts/lib/landing-record.mjs',
+  ]) {
     mkdirSync(dirname(join(path, p)), { recursive: true });
     copyFileSync(join(ROOT, p), join(path, p));
   }
@@ -185,5 +193,50 @@ describe('PREPUSH_BUILD measures a new branch from where it lands', () => {
     expect(r.out).toContain('no merge target could be derived');
     expect(r.out).toContain('PREPUSH_BUILD has no branch to measure the new branch feat against');
     expect(r.out).not.toContain('no file changes');
+  });
+});
+
+describe('a landing that skips the merge check is refused (ISS-2403)', () => {
+  /** A push of HEAD onto the landing branch, from the tip `origin/dev` holds. */
+  const land = () => {
+    const head = git(clone, 'rev-parse', 'HEAD');
+    const base = git(clone, 'rev-parse', 'origin/dev');
+    const r = spawnSync('bash', [join(clone, '.githooks/pre-push')], {
+      cwd: clone,
+      encoding: 'utf8',
+      input: `refs/heads/feat ${head} refs/heads/dev ${base}\n`,
+      env: cleanEnv(),
+    });
+    return { status: r.status, out: `${r.stdout}${r.stderr}`, head };
+  };
+
+  it('refuses by name until a merge check passed at the pushed commit, and only that commit', () => {
+    const before = land();
+    expect(before.status).toBe(1);
+    expect(before.out).toContain('MERGE_CHECK_SKIPPED');
+    expect(recordLanding(clone, before.head, '/tmp/report.json')).toBe(true);
+    expect(land().status).toBe(0);
+    writeFileSync(join(clone, 'packages/core/c.ts'), 'export const c = 3;\n');
+    git(clone, 'add', '.');
+    git(clone, 'commit', '-q', '-m', 'after the check');
+    expect(land().out).toContain('MERGE_CHECK_SKIPPED');
+    git(clone, 'reset', '-q', '--hard', before.head);
+  });
+
+  it('lets a release record land with no check', () => {
+    const base = git(clone, 'rev-parse', 'HEAD');
+    mkdirSync(join(clone, 'changelog.d'), { recursive: true });
+    writeFileSync(join(clone, 'CHANGELOG.md'), 'release\n');
+    git(clone, 'add', '.');
+    git(clone, 'commit', '-q', '-m', 'Release');
+    const head = git(clone, 'rev-parse', 'HEAD');
+    const r = spawnSync('bash', [join(clone, '.githooks/pre-push')], {
+      cwd: clone,
+      encoding: 'utf8',
+      input: `refs/heads/feat ${head} refs/heads/dev ${base}\n`,
+      env: cleanEnv(),
+    });
+    expect(r.status).toBe(0);
+    git(clone, 'reset', '-q', '--hard', base);
   });
 });

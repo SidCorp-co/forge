@@ -29,6 +29,7 @@ the latest `dev`, which refuses a branch behind its base (`MERGE_BEHIND_BASE`) a
 criterion's probe missing or red (`MERGE_PROBE_MISSING`, `MERGE_PROBE_RED`). Its one report is recorded
 with `POST /api/issues/:id/merge-check` on each issue the batch lands (`MERGE_CHECK_ISSUE_NOT_COVERED` for one it does not name), a high-impact mark is refused
 without it (`MERGE_CHECK_MISSING`), and then comes one landing, one release and one live judge pass.
+The push hook refuses `MERGE_CHECK_SKIPPED` a commit on `dev` no merge check passed.
 A red the batch's own change caused is fixed inside the batch. The whole suite runs on `dev` once a day and on
 each `main` release cut's commit; a red there that the batch gate missed widens the selection — a
 `@direct-test-of` line on the test that caught it — never the suite.

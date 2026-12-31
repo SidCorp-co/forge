@@ -55,6 +55,7 @@ import {
 } from './lib/direct-test-run.mjs';
 import { dieAs, gitOut, ROOT } from './lib/gate.mjs';
 import { readHighImpactPaths } from './lib/high-impact-paths.mjs';
+import { recordLanding } from './lib/landing-record.mjs';
 import {
   behindRefusal,
   dirtyRefusal,
@@ -377,6 +378,7 @@ if (red.length) {
 }
 stateTime();
 if (red.length || probeFaults.length) process.exit(1);
+recordLanding(ROOT, head, path);
 console.log(
   `\n${passedMessage({ mode: report.mode, branch, baseSha, head, path, issues: report.issues })}`,
 );
