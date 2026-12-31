@@ -10,7 +10,9 @@
 
 use std::path::Path;
 
-use runner_platform::git::git;
+use runner_platform::git::{
+    git, git_line, non_interactive, origin_url, output_bounded, strip_userinfo,
+};
 
 /// The branch a declaration asks its tree to be cut on, and the ref to cut it from.
 #[derive(Debug, Clone, Copy)]
@@ -20,15 +22,93 @@ pub(crate) struct Cut<'a> {
     pub from: Option<&'a str>,
 }
 
-/// The ref a cut starts from, which is also the base its release reads the run's work against:
-/// the one named, or the remote's default branch as `origin/HEAD` names it. A checkout with no
-/// such ref is refused rather than cut from wherever its `HEAD` is: a base nobody named is one the
-/// release could not read landed work against, and every tree cut from it would be kept.
+/// How long the fetch of the base a cut starts from may take before the declaration is refused.
+const FETCH_WITHIN: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The ref a cut starts from, which is also the base its release reads the run's work against.
+/// A branch is origin's, fetched first: masters land by pushing from their batch trees, so the
+/// checkout's local branch of that name never moves, and a tree cut from it starts behind the work
+/// it lands on (ISS-2409). One that cannot be fetched is refused, never cut from the local copy. A
+/// commit sha, a tag, a full ref or another remote's branch is taken as given. With none named,
+/// the base is the remote's default branch as `origin/HEAD` names it after a fetch; a checkout
+/// with no such ref is refused rather than cut from wherever its `HEAD` is: a base nobody named is
+/// one the release could not read landed work against, and every tree cut from it would be kept.
 async fn start(checkout: &Path, cut: Cut<'_>) -> Result<String, String> {
-    if let Some(from) = cut.from {
+    let Some(from) = cut.from else {
+        if origin_url(checkout).await.is_none() {
+            return Err(no_default(checkout));
+        }
+        fetch(checkout, "origin's default branch", &["origin"]).await?;
+        return default_branch(checkout).await;
+    };
+    let Some(branch) = origin_branch(checkout, from).await else {
         return Ok(from.to_string());
+    };
+    let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+    fetch(
+        checkout,
+        &format!("`--from {from}`, origin's branch {branch},"),
+        &["origin", &refspec],
+    )
+    .await?;
+    Ok(format!("origin/{branch}"))
+}
+
+/// The branch of origin's that `from` names, or `None` for a ref a cut takes as given.
+async fn origin_branch<'a>(checkout: &Path, from: &'a str) -> Option<&'a str> {
+    if let Some(branch) = from.strip_prefix("origin/") {
+        return Some(branch);
     }
-    match git(
+    if from.starts_with("refs/") || is_ref(checkout, &format!("refs/tags/{from}")).await {
+        return None;
+    }
+    let hex = (7..=40).contains(&from.len()) && from.bytes().all(|b| b.is_ascii_hexdigit());
+    if hex && !is_ref(checkout, &format!("refs/heads/{from}")).await {
+        return None;
+    }
+    let remote = from.split_once('/').map(|(remote, _)| remote);
+    if let Some(remote) = remote {
+        let remotes = git_line(checkout, &["remote"]).await.unwrap_or_default();
+        if remotes.lines().any(|r| r == remote) {
+            return None;
+        }
+    }
+    Some(from)
+}
+
+async fn is_ref(checkout: &Path, name: &str) -> bool {
+    git(checkout, &["show-ref", "--verify", "--quiet", name])
+        .await
+        .is_some_and(|out| out.status.success())
+}
+
+async fn fetch(checkout: &Path, what: &str, args: &[&str]) -> Result<(), String> {
+    let mut cmd = tokio::process::Command::new("git");
+    non_interactive(
+        cmd.current_dir(checkout)
+            .args(["fetch", "--quiet", "--no-tags"])
+            .args(args),
+    );
+    let typed = format!("git fetch {}", args.join(" "));
+    let failed = match output_bounded(&mut cmd, FETCH_WITHIN).await {
+        Ok(Ok(out)) if out.status.success() => return Ok(()),
+        Ok(Ok(out)) => strip_userinfo(String::from_utf8_lossy(&out.stderr).trim()),
+        Ok(Err(e)) => format!("git could not be started: {e}"),
+        Err(_) => format!("it did not finish within {}s", FETCH_WITHIN.as_secs()),
+    };
+    Err(format!(
+        "{what} is the base this tree would be cut from, and a run's tree is cut from origin's \
+         copy of a branch, never the checkout's local one, which a landing by push leaves behind. \
+         `{typed}` in {} failed: {failed}. Push the branch to origin; or, to cut from a branch \
+         only this checkout holds (a batch branch), name it `--from refs/heads/<branch>`, which \
+         like a sha or another remote's ref is cut from as given. Nothing was cut and nothing was \
+         recorded",
+        checkout.display()
+    ))
+}
+
+async fn default_branch(checkout: &Path) -> Result<String, String> {
+    git_line(
         checkout,
         &[
             "symbolic-ref",
@@ -38,17 +118,7 @@ async fn start(checkout: &Path, cut: Cut<'_>) -> Result<String, String> {
         ],
     )
     .await
-    {
-        Some(out) if out.status.success() => {
-            let base = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if base.is_empty() {
-                Err(no_default(checkout))
-            } else {
-                Ok(base)
-            }
-        }
-        _ => Err(no_default(checkout)),
-    }
+    .ok_or_else(|| no_default(checkout))
 }
 
 fn no_default(checkout: &Path) -> String {
@@ -87,13 +157,31 @@ pub(crate) fn cut_refusal(worktree: &str, checkout: Option<&Path>) -> Option<Str
     None
 }
 
-/// Cut `worktree` on a new branch from `checkout`, and answer the base it was cut from; or say why
-/// it was not cut.
+/// The base a tree was cut from, as its release reads landed work against it, and the commit that
+/// base named at the cut.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CutFrom {
+    pub base: String,
+    pub commit: String,
+}
+
+impl CutFrom {
+    /// What the declaration's answer says of the cut.
+    pub(crate) fn said(&self, worktree: &str, branch: &str) -> String {
+        format!(
+            "the tree at {worktree} was cut on new branch {branch} from {} at {}",
+            self.base, self.commit
+        )
+    }
+}
+
+/// Cut `worktree` on a new branch from `checkout`, and answer what it was cut from; or say why it
+/// was not cut.
 pub(crate) async fn cut_tree(
     checkout: &Path,
     worktree: &str,
     cut: Cut<'_>,
-) -> Result<String, String> {
+) -> Result<CutFrom, String> {
     let from = start(checkout, cut).await?;
     let typed = format!("git worktree add -b {} {worktree} {from}", cut.branch);
     match git(
@@ -102,7 +190,12 @@ pub(crate) async fn cut_tree(
     )
     .await
     {
-        Some(out) if out.status.success() => Ok(from),
+        Some(out) if out.status.success() => {
+            let commit = git_line(Path::new(worktree), &["rev-parse", "HEAD"])
+                .await
+                .unwrap_or_else(|| "a commit its tree could not read back".into());
+            Ok(CutFrom { base: from, commit })
+        }
         Some(out) => Err(format!(
             "`{typed}` in {} failed: {}. Nothing was recorded",
             checkout.display(),

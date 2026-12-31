@@ -78,6 +78,14 @@ impl Box_ {
                 "one",
             ],
         );
+        let bare = dir.join("origin.git");
+        git(
+            &dir,
+            &["init", "-q", "--bare", "-b", "main", bare.to_str().unwrap()],
+        );
+        git(&repo, &["remote", "add", "origin", bare.to_str().unwrap()]);
+        git(&repo, &["push", "-q", "origin", "main"]);
+        git(&repo, &["remote", "set-head", "origin", "main"]);
         let batch = repo.join(".claude/worktrees/batch-iss-82");
         git(
             &repo,
@@ -119,6 +127,39 @@ impl Box_ {
             hosts,
             core: None,
         })
+    }
+
+    /// A commit landed on origin's `branch` by another tree, as a master lands by push: the
+    /// checkout's local branch and its remote-tracking ref stay where they were. Its sha.
+    fn land_on_origin(&self, branch: &str) -> String {
+        let other = self.dir.join(format!("other-{}", uuid::Uuid::new_v4()));
+        let bare = self.dir.join("origin.git");
+        git(
+            &self.dir,
+            &[
+                "clone",
+                "-q",
+                bare.to_str().unwrap(),
+                other.to_str().unwrap(),
+            ],
+        );
+        git(&other, &["checkout", "-q", "-B", branch]);
+        git(
+            &other,
+            &[
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "user.name=t",
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "landed",
+            ],
+        );
+        git(&other, &["push", "-q", "origin", &format!("HEAD:{branch}")]);
+        git(&other, &["rev-parse", "HEAD"])
     }
 
     /// The control as the box runs it for a master pane working in this repository.
@@ -234,9 +275,134 @@ async fn a_tree_cut_by_the_declaration_is_recorded_created() {
     let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
     assert_eq!(
         run.worktree_base.as_deref(),
-        Some("main"),
+        Some("origin/main"),
         "the base the release reads landed work against was not recorded"
     );
+}
+
+/// ISS-2409 c1: `--from <branch>` cuts from origin's branch after a fetch, never the checkout's
+/// local branch, which a master landing by push from its batch tree leaves behind.
+#[tokio::test]
+async fn a_cut_from_a_branch_starts_at_origins_commit_not_the_stale_local_one() {
+    let b = Box_::new();
+    let stale = git(&b.repo, &["rev-parse", "main"]);
+    let landed = b.land_on_origin("main");
+    assert_ne!(stale, landed);
+    let ctl = b.master_ctl();
+    let tree = b.repo.join(".claude/worktrees/iss-2409");
+    let cut = Cut {
+        branch: "iss-2409",
+        from: Some("main"),
+    };
+    let reply = declare(&ctl, "ISS-2409", &tree, Some(cut), Some(PEER)).await;
+    assert!(reply.ok, "{reply:?}");
+    assert_eq!(
+        git(&tree, &["rev-parse", "HEAD"]),
+        landed,
+        "the tree was cut from the checkout's local main"
+    );
+    let said = reply.reason.clone().unwrap_or_default();
+    assert!(
+        said.contains(&landed) && said.contains("origin/main"),
+        "{said}"
+    );
+    let run_id = reply.job_id.unwrap();
+    let held = ctl.ledger.lock().unwrap();
+    let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+    assert_eq!(run.worktree_base.as_deref(), Some("origin/main"));
+}
+
+/// ISS-2409: a commit sha is cut from as given, with nothing fetched in its place.
+#[tokio::test]
+async fn a_cut_from_a_sha_is_taken_as_given() {
+    let b = Box_::new();
+    let first = git(&b.repo, &["rev-parse", "main"]);
+    b.land_on_origin("main");
+    let ctl = b.master_ctl();
+    let tree = b.repo.join(".claude/worktrees/iss-2410");
+    let cut = Cut {
+        branch: "iss-2410",
+        from: Some(&first),
+    };
+    let reply = declare(&ctl, "ISS-2410", &tree, Some(cut), Some(PEER)).await;
+    assert!(reply.ok, "{reply:?}");
+    assert_eq!(git(&tree, &["rev-parse", "HEAD"]), first);
+    let run_id = reply.job_id.unwrap();
+    let held = ctl.ledger.lock().unwrap();
+    let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+    assert_eq!(run.worktree_base.as_deref(), Some(first.as_str()));
+}
+
+/// ISS-2409 c2: a branch origin does not hold, or an origin that cannot be fetched, is refused
+/// naming the branch and the fetch tried; nothing is cut or recorded, and the local branch of that
+/// name is never the fallback.
+#[tokio::test]
+async fn a_cut_from_a_branch_origin_cannot_give_is_refused_and_cuts_nothing() {
+    let b = Box_::new();
+    git(&b.repo, &["branch", "local-only"]);
+    let ctl = b.master_ctl();
+    let tree = b.repo.join(".claude/worktrees/iss-2411");
+    let cut = Cut {
+        branch: "iss-2411",
+        from: Some("local-only"),
+    };
+    let reply = declare(&ctl, "ISS-2411", &tree, Some(cut), Some(PEER)).await;
+    assert!(!reply.ok, "{reply:?}");
+    let why = reply.reason.unwrap_or_default();
+    assert!(
+        why.contains("origin's branch local-only")
+            && why.contains("git fetch origin +refs/heads/local-only")
+            && why.contains("--from refs/heads/<branch>")
+            && why.contains("Nothing was cut"),
+        "{why}"
+    );
+    assert!(!tree.exists());
+    assert_eq!(git(&b.repo, &["branch", "--list", "iss-2411"]), "");
+    assert_eq!(runs(&ctl), 0);
+
+    // the checkout's own branch, named as a full ref, is cut from as given
+    let local = Cut {
+        branch: "iss-2412",
+        from: Some("refs/heads/local-only"),
+    };
+    let own = b.repo.join(".claude/worktrees/iss-2412");
+    let reply = declare(&ctl, "ISS-2412", &own, Some(local), Some(PEER)).await;
+    assert!(reply.ok, "{reply:?}");
+    assert_eq!(
+        git(&own, &["rev-parse", "HEAD"]),
+        git(&b.repo, &["rev-parse", "local-only"])
+    );
+    let run_id = reply.job_id.unwrap();
+    ctl.ledger
+        .lock()
+        .unwrap()
+        .as_ref()
+        .unwrap()
+        .end_run(&run_id, "master", "done")
+        .unwrap();
+
+    git(
+        &b.repo,
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            b.dir.join("gone.git").to_str().unwrap(),
+        ],
+    );
+    let cut = Cut {
+        branch: "iss-2411",
+        from: Some("main"),
+    };
+    let reply = declare(&ctl, "ISS-2411", &tree, Some(cut), Some(PEER)).await;
+    assert!(!reply.ok, "{reply:?}");
+    let why = reply.reason.unwrap_or_default();
+    assert!(
+        why.contains("origin's branch main") && why.contains("git fetch origin"),
+        "{why}"
+    );
+    assert!(!tree.exists());
+    assert_eq!(runs(&ctl), 1, "a refused cut recorded a run");
 }
 
 /// With no `--from`, the base is the remote's default branch; a checkout whose `origin` names none
@@ -245,6 +411,7 @@ async fn a_tree_cut_by_the_declaration_is_recorded_created() {
 #[tokio::test]
 async fn a_cut_with_no_base_to_name_is_refused_naming_from() {
     let b = Box_::new();
+    git(&b.repo, &["remote", "remove", "origin"]);
     let ctl = b.master_ctl();
     let tree = b.repo.join(".claude/worktrees/iss-80");
     let cut = Cut {
@@ -262,22 +429,12 @@ async fn a_cut_with_no_base_to_name_is_refused_naming_from() {
     assert_eq!(runs(&ctl), 0);
 }
 
-/// With no `--from` and an `origin` that names its default branch, the tree is cut from it and
-/// that branch is the recorded base.
+/// With no `--from` and an `origin` that names its default branch, the tree is cut from it after
+/// a fetch, that branch is the recorded base, and the answer names the commit (ISS-2409 c3).
 #[tokio::test]
 async fn a_cut_with_no_from_takes_the_remotes_default_branch_as_its_base() {
     let b = Box_::new();
-    let bare = b.dir.join("origin.git");
-    git(
-        &b.dir,
-        &["init", "-q", "--bare", "-b", "main", bare.to_str().unwrap()],
-    );
-    git(
-        &b.repo,
-        &["remote", "add", "origin", bare.to_str().unwrap()],
-    );
-    git(&b.repo, &["push", "-q", "origin", "main"]);
-    git(&b.repo, &["remote", "set-head", "origin", "main"]);
+    let landed = b.land_on_origin("main");
     let ctl = b.master_ctl();
     let tree = b.repo.join(".claude/worktrees/iss-81");
     let cut = Cut {
@@ -286,6 +443,13 @@ async fn a_cut_with_no_from_takes_the_remotes_default_branch_as_its_base() {
     };
     let reply = declare(&ctl, "ISS-81", &tree, Some(cut), Some(PEER)).await;
     assert!(reply.ok, "{reply:?}");
+    assert_eq!(
+        git(&tree, &["rev-parse", "HEAD"]),
+        landed,
+        "the tree was cut from origin/main as last fetched, not as origin holds it"
+    );
+    let said = reply.reason.clone().unwrap_or_default();
+    assert!(said.contains(&landed), "{said}");
     let run_id = reply.job_id.unwrap();
     let held = ctl.ledger.lock().unwrap();
     let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();

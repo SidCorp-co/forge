@@ -328,14 +328,28 @@ pub(crate) async fn run_declare_as(
     }
     // Cut last, once every refusal that needs no tree has been taken, so a refused declaration
     // leaves nothing behind; one the ledger then refuses has its tree taken back below.
-    if let Some((c, from)) = cut_from {
-        match super::cut::cut_tree(from, worktree_path, c).await {
-            Ok(cut_on) => template.worktree_base = Some(cut_on),
-            Err(why) => return ClaimReply::refused(why),
-        }
-    }
+    let said = match cut_for(&mut template, cut_from, worktree_path).await {
+        Ok(said) => said,
+        Err(refused) => return refused,
+    };
     let reply = record_declaration(ctl, holder, template, (scope, agent), session_id, peer);
-    opened_or_uncut(ctl, reply, cut_from, worktree_path, paired.as_ref()).await
+    opened_or_uncut(ctl, reply, cut_from, worktree_path, (paired.as_ref(), said)).await
+}
+
+/// Cut the declared tree, recording its base on `template`, and answer what the reply says of it.
+async fn cut_for(
+    template: &mut runner_core::ledger::NewRun,
+    cut_from: Option<(super::cut::Cut<'_>, &Path)>,
+    worktree_path: &str,
+) -> Result<Option<String>, ClaimReply> {
+    let Some((c, from)) = cut_from else {
+        return Ok(None);
+    };
+    let cut = super::cut::cut_tree(from, worktree_path, c)
+        .await
+        .map_err(ClaimReply::refused)?;
+    template.worktree_base = Some(cut.base.clone());
+    Ok(Some(cut.said(worktree_path, c.branch)))
 }
 
 async fn opened_or_uncut(
@@ -343,7 +357,7 @@ async fn opened_or_uncut(
     mut reply: ClaimReply,
     cut_from: Option<(super::cut::Cut<'_>, &Path)>,
     worktree_path: &str,
-    paired: Option<&super::pair::Paired>,
+    (paired, cut_said): (Option<&super::pair::Paired>, Option<String>),
 ) -> ClaimReply {
     if let (false, Some((c, from))) = (reply.ok, cut_from) {
         super::cut::uncut_tree(from, worktree_path, c.branch).await;
@@ -356,7 +370,13 @@ async fn opened_or_uncut(
         )
         .await;
         match opened {
-            Ok(opened) => reply.reason = Some(super::pair::said_over(paired, opened)),
+            Ok(opened) => {
+                let at_core = super::pair::said_over(paired, opened);
+                reply.reason = Some(match cut_said {
+                    Some(cut) => format!("{cut}; {at_core}"),
+                    None => at_core,
+                });
+            }
             Err(lost) => {
                 if let Some((c, from)) = cut_from {
                     super::cut::uncut_tree(from, worktree_path, c.branch).await;

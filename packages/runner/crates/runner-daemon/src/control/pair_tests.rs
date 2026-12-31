@@ -348,5 +348,5 @@ async fn a_tree_of_the_masters_own_repository_is_declared_as_before_beside_a_pai
     );
     let run = row(&ctl, &reply.job_id.unwrap());
     assert_eq!(run.tree_project, None);
-    assert_eq!(run.worktree_base.as_deref(), Some("main"));
+    assert_eq!(run.worktree_base.as_deref(), Some("origin/main"));
 }
