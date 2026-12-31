@@ -1,12 +1,6 @@
-/**
- * ISS-2402 c4 (Orvio): a git project whose production is an Autoflow store built from `platform/`
- * declares it as a binding scoped to that folder, and reads what the store serves as the
- * environment's state. A binding naming no folder is refused naming the field; a store that cannot
- * be read says what to bind. Against real Postgres; only the store is a stub.
- *
- * @direct-test-of packages/core/src/project-config/environment-state.ts
- * @direct-test-of packages/core/src/project-config/deployment-rules.ts
- */
+// ISS-2402 c4: a git project binds the Autoflow store built from `platform/`; only the store is a stub.
+// @direct-test-of packages/core/src/project-config/environment-state.ts
+// @direct-test-of packages/core/src/project-config/deployment-rules.ts
 
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';

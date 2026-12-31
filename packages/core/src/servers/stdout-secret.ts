@@ -1,6 +1,4 @@
-// An order whose stdout goes straight to a project secret (ISS-2402 c10, FB-1563): the machine
-// hands the output back once, core stores it, and the history keeps its exit code, byte length and
-// sha8 alone. What else the report said is dropped, since it may repeat the output.
+// Stdout sent to a project secret keeps no other part of the report: any of it may repeat the output (ISS-2402 c10).
 
 import { createHash } from 'node:crypto';
 import type { ServerCommandReport, ServerStdoutSecret } from '@forge/contracts/servers';
@@ -22,7 +20,6 @@ export const stdoutTargetOf = (params: Record<string, unknown>): StdoutTarget | 
 
 const said = (t: StdoutTarget) => `secret://${t.scope}/${t.name} of project ${t.project}`;
 
-/** Why `actor` may not write the target; null when they may. */
 async function writeDenied(target: StdoutTarget, actor: Actor): Promise<string | null> {
   if (target.scope === VARIABLE_SECRET_SCOPE || target.scope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
     return `scope \`${target.scope}\` is written only through its own door`;
@@ -57,7 +54,6 @@ export async function stdoutSecretFault(
     : stdoutSecretRefusal(`you cannot write ${said(target)}: ${denied}`);
 }
 
-/** Store what the machine printed; answers what the history may keep of the report. */
 export async function keepStdout(
   target: StdoutTarget,
   actor: Actor,

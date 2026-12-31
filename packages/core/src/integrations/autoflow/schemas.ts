@@ -29,7 +29,6 @@ export const autoflowConnectionConfig = z.object(connectionFields);
 export const autoflowBindingConfig = z.object({
   ...connectionFields,
   shop: autoflowShop,
-  // the repository folder a git project builds the site from; its shape is the binding document's
   path: z.string().min(1).max(200).optional(),
 });
 

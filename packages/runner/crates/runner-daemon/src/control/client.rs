@@ -20,7 +20,6 @@ pub struct Declare<'a> {
     pub scope: Option<&'a str>,
     /// The builder resumed for this run (`--agent`), which binds it at declaration.
     pub agent: Option<&'a str>,
-    /// This call named its seat (`FORGE_SEAT`).
     pub seated: bool,
     pub dry_run: bool,
 }

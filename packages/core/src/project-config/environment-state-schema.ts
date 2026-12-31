@@ -88,7 +88,6 @@ const servingEnvironmentStateSchema = z.strictObject({
   probes: z.array(probeOutcomeSchema).min(1).max(3),
 });
 
-// a store keeps no deployment and no commit: what it serves is the workflows it has published
 const publishedEnvironmentStateSchema = z.strictObject({
   environment: slug(),
   state: z.literal('published'),

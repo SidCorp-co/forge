@@ -434,6 +434,12 @@ describe('REQ-75 r4: operations rooms answer under their bot’s role (BC-20..BC
     const inside = await ask('alice', 'social', { action: 'research', url: 'https://127.0.0.1/' });
     expect(refusal(inside)?.code, JSON.stringify(inside)).toBe('OPS_RESEARCH_REFUSED');
     expect(refusal(inside)?.detail).toContain('not a public address');
+    const deploy = await ask('alice', 'ops', {
+      action: 'deploy',
+      target: '00000000-0000-4000-8000-000000000000',
+    });
+    expect(refusal(deploy)?.code, JSON.stringify(deploy)).toBe('SUPPORT_NOT_A_SUPPORT_ROOM');
+    expect(refusal(deploy)?.detail).toContain('deploy is a support group');
   });
 });
 

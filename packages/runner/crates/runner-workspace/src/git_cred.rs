@@ -210,7 +210,6 @@ pub fn point_origin_at_relay(
     Ok(true)
 }
 
-/// Whether the checkout's helper for `host` already is the one this runner would write.
 fn helper_is_current(repo_path: &std::path::Path, host: &str) -> bool {
     let args = credential_helper_git_args(host);
     let Some((key, wanted)) = args.get(3).and_then(|v| v.split_once('=')) else {
@@ -226,8 +225,6 @@ fn helper_is_current(repo_path: &std::path::Path, host: &str) -> bool {
 
 /// Points a checkout whose origin is still its host at Forge's relay, and its credential helper at
 /// Forge's host, so the box's next fetch asks core for a relay ticket rather than the host's token.
-/// A checkout already on the relay has a helper written before it named its runner's config
-/// directory rewritten, so a box of two cores needs no binding made again (ISS-2402 c11).
 pub async fn reach_through_relay(slug: &str, repo: &std::path::Path, relay: Option<&str>) {
     let Some(relay) = relay else { return };
     let origin = runner_platform::git::origin_url(repo).await;

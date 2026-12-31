@@ -62,11 +62,6 @@ export function placementFault(cookies: BrowserCookie[], page: URL): string | nu
   return null;
 }
 
-/**
- * How each cookie was placed against the page that asked for it, by its domain, path and Secure
- * parts: what a refusal names when the box was given the session and the build still asked it to
- * sign in (ISS-2402 c3). Names and attributes only, never a value.
- */
 export function placedParts(cookies: BrowserCookie[], page: URL): string {
   if (cookies.length === 0) return 'the sign-in set no cookie, so no cookie domain, path or Secure flag was placed';
   return cookies

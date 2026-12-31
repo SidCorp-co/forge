@@ -1,6 +1,4 @@
-// Approval (ISS-2280): a service's environment adds to its machine's tier. One declared below
-// production on a production machine takes its own tier for a deploy or a restart (ISS-2402 c6):
-// only someone who decides the machine's approvals can declare it there (`service-environment.ts`).
+// Approval (ISS-2280, ISS-2402 c6): a service environment adds to its machine tier, or lifts it where an approver declared it so.
 
 import {
   type ServerActionEntry,

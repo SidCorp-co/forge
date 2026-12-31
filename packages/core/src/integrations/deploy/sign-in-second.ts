@@ -1,9 +1,4 @@
-/**
- * What a sign-in needs beyond the account and password (ISS-2402 c14): a time-based one-time code
- * from the secret's `totpSeed` (RFC 6238, SHA-1, 6 digits, 30 seconds), and the CSRF cookie a
- * `csrf` route sets before the login POST, echoed in its header. judge-login reads the same keys
- * (`judge_login/session/second.rs`).
- */
+// The one-time code and CSRF parts of a sign-in; judge-login reads the same keys (ISS-2402 c14).
 
 import { createHmac } from 'node:crypto';
 
@@ -12,7 +7,6 @@ const SEED_MIN_BYTES = 10;
 const NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
 export interface SecondFactor {
-  /** The code's seed, and the body field it is sent in where no `$totp` leaf carries it. */
   totp?: { seed: Buffer; field?: string };
   csrf?: { route: string; cookie: string; header: string };
 }
@@ -34,7 +28,6 @@ function base32(text: string): Buffer | null {
   return out.length >= SEED_MIN_BYTES ? Buffer.from(out) : null;
 }
 
-/** The code of the 30-second step `unix` (seconds) falls in. */
 export function totpAt(seed: Buffer, unix: number): string {
   const step = Buffer.alloc(8);
   step.writeBigUInt64BE(BigInt(Math.floor(unix / STEP_SECONDS)));
@@ -59,7 +52,6 @@ function csrfOf(v: unknown): SecondFactor['csrf'] | null {
   return { route, cookie, header };
 }
 
-/** The secret's `totpSeed`, `totpField` and `csrf`, or why they cannot be used; names keys only. */
 export function parseSecondFactor(
   o: Record<string, unknown>,
 ): { second: SecondFactor } | { why: string } {

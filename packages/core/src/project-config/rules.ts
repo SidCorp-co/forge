@@ -32,7 +32,6 @@ export interface BindingFacts {
   provider: string;
   canDeploy: boolean;
   readsHistory: boolean;
-  /** The repository folder the binding says a git project builds it from; absent, it names none. */
   repoPath?: string;
 }
 

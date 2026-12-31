@@ -198,10 +198,6 @@ async function readExternalProbes(
 
 type StoreRow = { code?: unknown; version?: unknown; publishedAt?: unknown };
 
-/**
- * What a store that keeps no deployment serves, read live off the store itself; null where the
- * binding is no such store, so its deployment record is read instead.
- */
 async function readPublishedStore(
   projectId: string,
   environment: string,

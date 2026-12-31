@@ -73,7 +73,6 @@ function viewOf(
   };
 }
 
-/** A stdout-to-secret result is core's own sentence, which names a length and a sha8 and no value. */
 const STDOUT_RESULT =
   /^(\d+ bytes, sha8 [0-9a-f]{8}|no stdout reported); (not stored: [^\n]*|stored to secret:\/\/[a-z0-9-]+\/[a-z0-9-]+)$/;
 

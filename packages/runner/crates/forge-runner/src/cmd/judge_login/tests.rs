@@ -132,7 +132,6 @@ fn http(status: &str, extra: &[String], body: &str) -> String {
     )
 }
 
-/// An app whose sign-in asks for a CSRF token first and a one-time code with the password.
 fn respond_mfa(line: &str, headers: &str, body: &str) -> String {
     if line.starts_with("GET /api/mfa/csrf ") {
         let set = vec!["set-cookie: XSRF-TOKEN=pre%3Dtoken; Path=/".to_string()];

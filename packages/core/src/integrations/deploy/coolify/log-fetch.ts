@@ -83,7 +83,6 @@ function envSecrets(envs: readonly { key: string; value: string }[]): string[] {
     .map((v) => v.replace(/^'(.*)'$/, '$1').trim());
 }
 
-/** The compose services an application runs; none where it is one container. */
 function composeServices(app: { build_pack?: string; docker_compose_raw?: string | null }) {
   if (app.build_pack !== 'dockercompose') return [];
   let doc: unknown;
@@ -96,7 +95,6 @@ function composeServices(app: { build_pack?: string; docker_compose_raw?: string
   return services && typeof services === 'object' ? Object.keys(services) : [];
 }
 
-/** A name no compose file can hold: a Coolify that reads `service_name` answers it 404. */
 const NO_SUCH_SERVICE = 'forge-probe--no-such-service';
 
 async function picksByService(client: CoolifyClient, resourceUuid: string): Promise<boolean> {
@@ -109,7 +107,6 @@ async function picksByService(client: CoolifyClient, resourceUuid: string): Prom
   }
 }
 
-/** Why a service's log was not read: each is a refusal the door words. */
 export type RuntimeLogServiceFault =
   | { fault: 'unknown'; asked: string; services: string[] }
   | { fault: 'required'; services: string[] }

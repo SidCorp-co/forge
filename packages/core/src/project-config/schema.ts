@@ -344,7 +344,6 @@ const bindingLabel = () =>
     .max(60)
     .regex(/^[a-z0-9][a-z0-9-]*$/)
     .optional();
-// the folder of a git repository a store is built from, e.g. `platform/`
 const repoFolder = () =>
   z
     .string()

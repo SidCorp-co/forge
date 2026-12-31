@@ -108,7 +108,6 @@ export async function recordStandingChange(
 type Machine = { id: string; projectId: string; name: string; environment: ServerEnvironment };
 type Caller = { id: string; agency: 'human' | 'agent' };
 
-/** Whether this declaration takes a production machine's approval off the service's deploys. */
 export function liftsApproval(
   machine: Pick<Machine, 'environment'>,
   from: ServerEnvironment | null,
@@ -118,7 +117,6 @@ export function liftsApproval(
   return machine.environment === 'prod' && waited && to !== null && to !== 'prod';
 }
 
-/** Why `by` may not lift that approval; null when they decide the machine's approvals. */
 export async function liftFault(
   machine: Machine,
   service: string,

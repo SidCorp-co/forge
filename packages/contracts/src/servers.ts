@@ -156,7 +156,6 @@ export function serverActionsOf(
 		...SERVER_WRITE_ACTIONS.filter(
 			(a) =>
 				WRITE_ACTION_KINDS[a].includes(kind) &&
-				// a service is added or removed only off production
 				!(environment === "prod" && (a === "add_service" || a === "remove_service")),
 		).map((action) => ({
 			action,
@@ -525,7 +524,6 @@ const jsonObject = z.record(z.string().min(1).max(120), z.unknown());
 /** `POST /api/projects/:id/servers/commands`: order a named command on one of the project's machines. */
 const secretSegment = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
 
-/** The project secret an exec order's stdout is stored to; `project` defaults to the ordering one. */
 export const serverStdoutSecretSchema = z.strictObject({
 	project: z.uuid().optional(),
 	scope: secretSegment,
@@ -563,7 +561,6 @@ export const serverCommandReportSchema = z.strictObject({
 	after: jsonObject.nullable().optional(),
 	result: z.string().trim().min(1).max(SERVER_COMMAND_LIMITS.resultChars),
 	exitCode: z.number().int().min(-1).max(255).optional(),
-	/** Only for an order carrying `stdoutSecret`: what the process printed, stored and never kept in the history. */
 	stdout: z.string().max(16_384).optional(),
 });
 export type ServerCommandReport = z.infer<typeof serverCommandReportSchema>;

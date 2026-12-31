@@ -156,8 +156,6 @@ pub(crate) struct Declaration<'a> {
     /// The builder this run is declared for (`--agent`), where the master resumes one rather than
     /// dispatching a new subagent: a resume makes no Agent call, so the run is bound here.
     pub agent: Option<&'a str>,
-    /// The declaring call named the seat it came from (`FORGE_SEAT`), so this pane's calls tell
-    /// its session from a subagent's.
     pub seated: bool,
     pub dry_run: bool,
 }
@@ -230,8 +228,6 @@ fn keys_refusal(issue_keys: &[String]) -> Option<String> {
     ))
 }
 
-/// Why a run over the master's own checkout cannot be declared from a pane whose calls name no
-/// seat (ISS-2402 c12): the box would take the master's own calls there for the run's.
 fn unseated_refusal(
     seated: bool,
     cut: bool,

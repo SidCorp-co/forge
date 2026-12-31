@@ -1,7 +1,4 @@
-//! What a sign-in needs beyond the account and password (ISS-2402 c14): a time-based one-time code
-//! from the secret's `totpSeed` (RFC 6238, SHA-1, 6 digits, 30 seconds), and the CSRF cookie a
-//! `csrf` route sets before the login POST, echoed in its header. Core reads the same keys
-//! (`project-config/actor-sign-in-second.ts`).
+//! The one-time code and CSRF parts of a sign-in; core reads the same keys (ISS-2402 c14).
 
 use reqwest::Url;
 use runner_transport::rollover::{self, ROLLOVER};
@@ -15,7 +12,6 @@ const SEED_MIN_BYTES: usize = 10;
 
 pub(crate) struct Totp {
     seed: Vec<u8>,
-    /// The body field the code is sent in; none where a `loginBody` leaf `$totp` carries it.
     pub(super) field: Option<String>,
 }
 
@@ -69,7 +65,6 @@ fn hmac_sha1(key: &[u8], message: &[u8]) -> Vec<u8> {
 }
 
 impl Totp {
-    /// The code of the 30-second step `unix` falls in.
     pub(super) fn at(&self, unix: u64) -> String {
         let mac = hmac_sha1(&self.seed, &(unix / STEP_SECONDS).to_be_bytes());
         let off = usize::from(mac[19] & 0x0f);
@@ -103,8 +98,6 @@ fn csrf_of(v: &Value) -> Option<Csrf> {
     })
 }
 
-/// The secret's `totpSeed`, `totpField` and `csrf`, or why they cannot be used. Names keys, never a
-/// value.
 pub(crate) fn parse(o: &Map<String, Value>, body: Option<&Value>) -> Result<Second, String> {
     let in_body = body.is_some_and(holds_totp);
     let totp = match o.get("totpSeed") {
@@ -163,14 +156,12 @@ fn holds_totp(v: &Value) -> bool {
     }
 }
 
-/// What the CSRF route set before the login POST: its cookies and the header to echo them in.
 #[derive(Default)]
 pub(super) struct Preflight {
     jar: Vec<Cookie>,
     echo: Option<(String, String)>,
 }
 
-/// GET the secret's `csrf.route` on the sign-in's own origin, where it names one.
 pub(super) async fn preflight(
     declared: Option<&Csrf>,
     http: &reqwest::Client,
@@ -214,8 +205,6 @@ impl Preflight {
             .header("cookie", held.join("; "))
     }
 
-    /// The session's cookies, the sign-in's laid over the CSRF route's, and the CSRF header with
-    /// the value its cookie holds now: a sign-in may rotate it.
     pub(super) fn settle(
         self,
         declared: Option<&Csrf>,
@@ -234,7 +223,6 @@ impl Preflight {
     }
 }
 
-/// A cookie value as a page's script reads it into the header: percent escapes decoded.
 pub(super) fn decoded(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -271,7 +259,6 @@ mod tests {
 
     #[test]
     fn the_code_is_rfc_6238s() {
-        // RFC 6238 appendix B, SHA-1: the seed "12345678901234567890", its 8 digits cut to 6
         let totp = Totp {
             seed: base32("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ").unwrap(),
             field: None,

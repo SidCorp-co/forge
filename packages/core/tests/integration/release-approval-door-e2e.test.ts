@@ -157,3 +157,20 @@ describe('FB-1537: the release approval door takes an approver to the decision, 
     expect((await approvalRow(String(approvalId)))?.decision).toBe('approved');
   });
 });
+
+describe('ISS-2402 c9: a release cut while an earlier one still runs waits on its approver too', () => {
+  it('lists both pending approvals in needs-you decisions', async () => {
+    const first = await cutRelease(true);
+    await db.execute(sql`DELETE FROM jobs WHERE type = 'release_batch'`);
+    const hotfix = await fx.insertIssue();
+    await db.execute(sql`UPDATE issues SET priority = 'critical' WHERE id = ${hotfix}`);
+    const cut = await fx.claim([hotfix]);
+    await db.execute(sql`
+      INSERT INTO release_approvals (project_id, run_id, requested_by_user, evidence_commit, evidence_reading)
+      VALUES (${projectId}, ${cut.runId}, ${ownerId}, ${COMMIT}, 'GET /api/health 200 on staging')`);
+    const read = await api(token, 'GET', `/api/projects/${projectId}/needs-you/decisions`);
+    expect(read.status, JSON.stringify(read.body)).toBe(200);
+    const keys = (read.body.decisions as { key: string }[]).map((d) => d.key);
+    expect(keys).toEqual(expect.arrayContaining([first.version, String(cut.version)]));
+  });
+});

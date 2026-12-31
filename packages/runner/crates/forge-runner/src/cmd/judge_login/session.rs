@@ -31,9 +31,6 @@
 //!   string leaf that is exactly `$account` or `$password` replaced (a `$email` inside a string is
 //!   left alone); `tokenPath` is the JSON pointer the token is read at in place of `TOKEN_PATHS`.
 //!   A 2xx answer carrying a GraphQL `errors` array signs nobody in, and its text is never read.
-//! - `totpSeed` with `totpField` (or a `$totp` leaf of `loginBody`), and `csrf`
-//!   `{route, cookie, header}`, optional, for a sign-in that asks for a one-time code or a CSRF
-//!   token (`session/second.rs`, ISS-2402).
 //!
 //! The answer's token (`token`, `accessToken`, `access_token` or `jwt`, at the top or under `data`:
 //! `TOKEN_PATHS`) becomes an `Authorization: Bearer` line;

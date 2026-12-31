@@ -175,7 +175,6 @@ function deletes(cookie: string): boolean {
   return age !== null && Number(age[1]) <= 0;
 }
 
-/** The `Cookie` and CSRF header the login POST carries, from the cookies the CSRF route set. */
 function csrfHeaders(
   csrf: NonNullable<SecondFactor['csrf']>,
   setCookies: string[],
@@ -188,7 +187,6 @@ function csrfHeaders(
   try {
     echoed = decodeURIComponent(value);
   } catch {
-    // a cookie that is no percent-encoding is echoed as it stands
   }
   return { cookie: jar.join('; '), [csrf.header]: echoed };
 }

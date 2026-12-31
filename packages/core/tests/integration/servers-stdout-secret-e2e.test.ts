@@ -1,5 +1,4 @@
-// ISS-2402 c10 (FB-1563): an exec order sends its stdout straight to a project secret. The history
-// keeps exit code, byte length and sha8; a target the caller cannot write is refused with nothing run.
+// ISS-2402 c10 (FB-1563): an exec order sends its stdout to a project secret.
 // @direct-test-of packages/core/src/servers/stdout-secret.ts
 // @direct-test-of packages/core/src/servers/commands.ts
 

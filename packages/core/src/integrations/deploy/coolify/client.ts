@@ -230,7 +230,6 @@ export class CoolifyClient {
   ): Promise<CoolifyApplicationLogsResponse> {
     const lines = Math.min(Math.max(1, Math.floor(opts?.lines ?? 100)), 1000);
     const qs = new URLSearchParams({ lines: String(lines) });
-    // a Coolify that predates the parameter ignores it, so a caller proves it is read first
     if (opts?.serviceName) qs.set('service_name', opts.serviceName);
     return this.request<CoolifyApplicationLogsResponse>(
       'GET',

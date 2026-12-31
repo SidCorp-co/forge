@@ -200,7 +200,6 @@ function argvRouted(
   return reads ? { ...entry, writes: false, needsApproval: read === 'approval' } : entry;
 }
 
-/** An add or remove of a service on a production docker machine of the project, refused before it is looked up. */
 async function prodServiceActFault(
   projectId: string,
   request: ServerCommandRequest,
@@ -523,7 +522,6 @@ export async function reportCommand(
   if (toSecret) {
     const orderer = { id: row.actorId as string, agency: row.actorAgency ?? 'agent' };
     const kept = await keepStdout(toSecret, orderer, report);
-    // only what the store says is kept: the machine's own words may repeat the output
     report = {
       signature: report.signature,
       ok: kept.ok,
@@ -544,7 +542,6 @@ export async function reportCommand(
         state: report.ok ? 'succeeded' : 'failed',
         before: kept(report.before, 'before') ?? beforeUnread(row.action),
         after: kept(report.after, 'after'),
-        // a stdout-to-secret result is core's own words, never the machine's
         result: toSecret
           ? report.result
           : (report.ok ? withheldText : withheldFailure)(report.result, at('result')),
