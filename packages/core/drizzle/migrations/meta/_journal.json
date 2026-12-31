@@ -5923,6 +5923,13 @@
       "when": 1867190400000,
       "tag": "0969_the_records_guide_names_who_writes_a_release_record",
       "breakpoints": true
+    },
+    {
+      "idx": 957,
+      "version": "7",
+      "when": 1867276800000,
+      "tag": "0970_the_direct_dispatch_page_names_a_local_batch_branch_by_its_full_ref",
+      "breakpoints": true
     }
   ]
 }

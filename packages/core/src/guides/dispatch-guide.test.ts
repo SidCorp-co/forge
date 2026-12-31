@@ -106,8 +106,13 @@ describe('the dispatch guide teaches batches by default', () => {
   it('gives each builder its own worktree off the batch branch, folded and removed by the master', () => {
     expect(prose).toContain('Each builder gets its own worktree and branch off the batch branch');
     expect(prose).toContain(
-      '--worktree <repo>/.claude/worktrees/<batch>-<part> --cut <batch-branch>-<part> --from <batch-branch>',
+      '--worktree <repo>/.claude/worktrees/<batch>-<part> --cut <batch-branch>-<part> --from refs/heads/<batch-branch>',
     );
+    // ISS-2409: a bare branch is cut from origin's copy, which a batch branch held only here lacks
+    expect(prose).toContain(
+      'a batch branch only this checkout holds is named `refs/heads/<batch-branch>`',
+    );
+    expect(prose).not.toContain('--from <batch-branch>');
     expect(prose).toContain('no two builders share a tree');
     expect(prose).toContain(
       "Fold each builder's commits into the batch branch (cherry-pick or merge) and close its run once they are folded, which removes the tree its declare cut",
