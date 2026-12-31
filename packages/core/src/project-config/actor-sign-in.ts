@@ -287,7 +287,6 @@ export interface SecretAt {
   projectId: string;
   scope: string;
   name: string;
-  /** The project or the secret's use keeps the master from setting its sign-in fields. */
   adminOnly?: true;
 }
 

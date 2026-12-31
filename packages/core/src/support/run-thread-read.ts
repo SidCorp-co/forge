@@ -13,7 +13,6 @@ const RUN_READ =
   /^\/api\/projects\/[^/]+\/support\/master-posts\/threads\/([A-Za-z0-9_-]{1,64})(?:\/(?:images|files))?$/;
 const MESSAGE = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** Whether this is a run's read of a linked thread; a string says why a run's read is not admitted. */
 export async function runThreadRead(
   c: Context<{ Variables: AuthVars }>,
   projectId: string,

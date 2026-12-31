@@ -50,7 +50,6 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const WRITTEN =
   /^(?:(GET|POST|PUT|PATCH|DELETE)\s+)?\/?(?:api\/)?([a-z][^\s?]*\/[^\s?]*)(?:\?\S*)?$/;
 
-/** A served route as a refusal writes it: `/api`, the method or the project segment left out (ISS-2402 c16). */
 function writtenRoute(ref: string): string | null {
   const said = ref
     .trim()

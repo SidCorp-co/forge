@@ -63,7 +63,6 @@ async function useBeyondTest(projectId: string, ref: string): Promise<string | n
     : null;
 }
 
-/** Whether the project's master may set this secret's sign-in fields, as `requireSecretMerger` rules. */
 export async function masterSetsSignIn(projectId: string, scope: string, name: string) {
   if (scope !== TEST_SECRET_SCOPE || (await readGateProfile(projectId)) === 'strict') return false;
   return (await useBeyondTest(projectId, secretRefOf(scope, name))) === null;

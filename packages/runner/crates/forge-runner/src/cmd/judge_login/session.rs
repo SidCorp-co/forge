@@ -682,8 +682,6 @@ async fn sign_in_at(
     })
 }
 
-/// What to declare where a cookie session carries no CSRF header: an app that asks one refuses
-/// every write without it, and nothing else would name the key.
 pub(crate) fn csrf_hint(session: &Session) -> Option<String> {
     if session.bearer.is_some() || session.csrf.is_some() {
         return None;

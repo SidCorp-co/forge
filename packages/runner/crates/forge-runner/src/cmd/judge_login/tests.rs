@@ -171,7 +171,6 @@ fn respond_mfa(line: &str, headers: &str, body: &str) -> String {
     http("404 Not Found", &[], "{}")
 }
 
-/// gwork's shape: the token comes back in the sign-in's answer, and every RPC is a POST.
 fn respond_gwork(line: &str, headers: &str) -> String {
     if line.starts_with("POST /api/gwork/login ") {
         let set = vec![format!(

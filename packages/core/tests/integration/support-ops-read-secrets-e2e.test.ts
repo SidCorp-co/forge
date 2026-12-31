@@ -260,7 +260,6 @@ describe("a master's declared run reads by any of its ids, kept on each issue it
   });
 });
 
-// ISS-2095 c64 (FB-1833): an undeclared read named nobody and no door, so a run had no way on.
 describe('an undeclared read names its way on, and a proposed one runs once an admin approves it', () => {
   it('follows the refusal word for word to a declared read', async () => {
     const [made] = await rows<{ id: string }>(sql`

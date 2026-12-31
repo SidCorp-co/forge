@@ -291,7 +291,6 @@ export const supportReadSchema = z
 	});
 export type SupportRead = z.infer<typeof supportReadSchema>;
 
-/** A read proposed on a binding, held until a project admin approves it (ISS-2095 c64). */
 export const supportReadProposalSchema = z.strictObject({
 	bindingId: z.uuid().optional(),
 	read: supportReadSchema,
