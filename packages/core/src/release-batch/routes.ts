@@ -20,6 +20,7 @@ import { carriedSchema, declareCarried } from './carried.js';
 import { requireReleaseActAs } from './cut-as.js';
 import { CUTS_BY_MASTER_ACT } from './declarations.js';
 import { abortReleaseBatch } from './finish.js';
+import { assertJobDeployed } from './finish-after-job.js';
 import { FINISH_BODY_HINT, finishBodySchema, sitesSchema } from './finish-body.js';
 import { acceptReleaseBatchFinish } from './finish-job.js';
 import { announceMethod } from './method.js';
@@ -286,6 +287,7 @@ releaseBatchRoutes.post(
     const userId = c.get('userId');
     await loadRunForProject(runId, projectId, userId);
     await assertAttemptHoldsRun(c.req.header(JOB_ACT_HEADER), runId);
+    await assertJobDeployed(runId, c.req.header(JOB_ACT_HEADER));
 
     const body = c.req.valid('json');
     const accepted = await acceptReleaseBatchFinish(runId, restActor(c), body);

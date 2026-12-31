@@ -139,6 +139,33 @@ describe('a release act names the attempt making it', () => {
     }
   });
 
+  it('galewshot 0.22.0: start, then finish at once, is refused while the release job has deployed and tagged nothing (ISS-2403)', async () => {
+    const issueIds = [await fx.insertIssue()];
+    const made = await api(token, 'POST', `/api/projects/${projectId}/release-batches`, {
+      issueIds,
+    });
+    const runId = String(made.body.runId);
+    const at = `/api/projects/${projectId}/release-batches/${runId}/finish`;
+    const [job] = await rows<{ id: string }>(sql`
+      SELECT id FROM jobs WHERE pipeline_run_id = ${runId} AND type = 'release_batch'`);
+
+    for (const status of ['queued', 'dispatched']) {
+      await setStatus(String(job?.id), status);
+      const early = await api(token, 'POST', at, { note: 'shipped' });
+      expect(codeOf(early.body), JSON.stringify(early.body)).toBe('RELEASE_NOT_DEPLOYED');
+      expect(JSON.stringify(early.body)).toContain(String(job?.id));
+      const [run] = await rows<{ status: string; finish: unknown; note: unknown }>(sql`
+        SELECT status, metadata -> 'finish' AS finish, metadata -> 'account' AS note
+          FROM pipeline_runs WHERE id = ${runId}`);
+      expect(run).toMatchObject({ status: 'running', finish: null, note: null });
+    }
+
+    await db.execute(sql`
+      INSERT INTO release_attempts (run_id, stage, idempotency_key, verdict)
+      VALUES (${runId}, 'deploy', 'planted', 'ok')`);
+    expect((await api(token, 'POST', at, {})).status).toBe(202);
+  });
+
   /** A retry of `earlier` on the run, queued and not taken: the box holds it back while `earlier`'s pane stands. */
   async function queuedRetry(earlier: string): Promise<string> {
     const retry = randomUUID();

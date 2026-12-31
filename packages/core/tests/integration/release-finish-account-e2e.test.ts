@@ -13,7 +13,10 @@
  * @direct-test-of packages/core/src/release-batch/release-read-views.ts
  */
 
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '../../src/db/client.js';
+import { withKernelMarker } from '../../src/db/kernel-marker.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
@@ -92,6 +95,11 @@ const judged = () => fx.judgedRow(COMMIT, new Date(Date.now() - 60_000).toISOStr
 async function cut(): Promise<{ runId: string; version: string; issueId: string }> {
   const issueId = await judged();
   const { runId, version } = await fx.claim([issueId]);
+  await withKernelMarker(db, (tx) =>
+    tx.execute(
+      sql`UPDATE jobs SET status = 'done', finished_at = now() WHERE pipeline_run_id = ${runId}`,
+    ),
+  );
   return { runId, version: String(version), issueId };
 }
 
