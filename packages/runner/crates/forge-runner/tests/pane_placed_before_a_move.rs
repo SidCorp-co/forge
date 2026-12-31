@@ -190,3 +190,66 @@ fn a_pane_and_its_subagent_keep_their_path_across_the_move_and_are_told_where_it
     }
     assert_eq!(seen.lock().unwrap().len(), 2, "a refused call reached core");
 }
+
+/// The environment Claude Code gives a session started in `checkout` with `env`: the `env` block of
+/// the checkout's local settings applied over it, as it applies it to the session's tools and hooks.
+fn as_claude_code_applies(checkout: &Path, env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut out = env.to_vec();
+    let text = std::fs::read_to_string(checkout.join(".claude/settings.local.json")).unwrap();
+    let settings: serde_json::Value = serde_json::from_str(&text).unwrap();
+    for (k, v) in settings["env"].as_object().into_iter().flatten() {
+        out.retain(|(had, _)| had != k);
+        out.push((k.clone(), v.as_str().unwrap().to_string()));
+    }
+    out
+}
+
+/// ISS-2405 c1 (FB-1842): agenfold's checkout pinned the old slug path in its own settings, which
+/// Claude Code applies over the path the runner hands, so a release job started two hours after
+/// the move called with a removed file. The runner settles the pin before the session starts.
+#[test]
+fn a_session_started_after_the_move_reaches_its_project_through_a_checkout_pinning_the_old_path() {
+    let (core, seen) = stand_in_core();
+    let (root, daemon) = a_box(&core);
+    let old = legacy_cli_borrow_path_in(&daemon, "forge");
+    let checkout = root.0.join("forge");
+    write(
+        &checkout.join(".claude/settings.local.json"),
+        &serde_json::json!({
+            "env": { CLI_BORROW_VAR: old, "OTHER": "kept" },
+            "permissions": { "allow": ["Bash(ls:*)"] },
+        })
+        .to_string(),
+    );
+    follow_renames(&daemon, &[(FORGE_ID, "forge")]);
+    let _ = std::fs::remove_file(&old);
+    let (env, _) = runner_workspace::terminal::pane_env_in(FORGE_ID, "forge", Some(&daemon));
+    let handed = cli_borrow_path_in(&daemon, FORGE_ID);
+    assert!(env.contains(&(CLI_BORROW_VAR.to_string(), handed.display().to_string())));
+
+    let settled = runner_workspace::checkout_key_pin::settle(&checkout, Some(&handed));
+    let said = settled.said.clone().unwrap_or_default();
+    assert!(
+        said.contains(&old.display().to_string()) && said.contains(&handed.display().to_string()),
+        "the correction is not said: {settled:?}"
+    );
+    let session = as_claude_code_applies(&checkout, &env);
+    let route = format!("projects/{FORGE_ID}/issues");
+    for (who, out) in ["the session", "its subagent"]
+        .iter()
+        .zip(calls(&root.0, &session, &route))
+    {
+        assert!(
+            out.status.success(),
+            "{who}'s call failed through the checkout's pin: {}\n{settled:?}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+    assert_eq!(seen.lock().unwrap().len(), 2);
+    let kept: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(checkout.join(".claude/settings.local.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(kept["env"]["OTHER"], "kept");
+    assert_eq!(kept["permissions"]["allow"][0], "Bash(ls:*)");
+}

@@ -254,6 +254,22 @@ pub fn credential_refused_reason(pane: &str, code: &str, detail: &str) -> String
     )
 }
 
+/// The code a job is failed under where its session could not read the checkout credential it
+/// would call with (ISS-2405): led by [`CREDENTIAL_REFUSED`], so core ends it there, unretried.
+pub const CHECKOUT_CREDENTIAL_UNREADABLE: &str = "CHECKOUT_CREDENTIAL_UNREADABLE";
+
+pub fn credential_unreadable_reason(
+    pane: &str,
+    path: &std::path::Path,
+    origin: &str,
+    why: &std::io::Error,
+) -> String {
+    format!(
+        "{CREDENTIAL_REFUSED} {CHECKOUT_CREDENTIAL_UNREADABLE}: the job's pane `{pane}` would call its project with the checkout credential at {}, {origin}, which cannot be read ({why}) — so nothing it does could be recorded, and the same job on this box would meet the same file; make that path name the project's checkout credential before running it again",
+        path.display()
+    )
+}
+
 /// The words a job ended on a question opens with. Core classifies the ending
 /// by them (`packages/core/src/pipeline/failure-classifier.ts`), so they are a
 /// contract and not prose.

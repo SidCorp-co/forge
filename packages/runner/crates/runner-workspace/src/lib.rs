@@ -3,6 +3,7 @@ pub mod adopted_pane;
 pub mod adopted_transcript;
 pub mod bg_session;
 pub mod checkout_key;
+pub mod checkout_key_pin;
 pub mod close_loop;
 pub mod composer;
 pub mod connectors;

@@ -342,6 +342,7 @@ fn prepare_pane(
         .iter()
         .find(|(k, _)| k == runner_workspace::mcp::config::CLI_BORROW_VAR)
         .map(|(_, v)| std::path::PathBuf::from(v));
+    settle_credential_pin(&resolved.repo_path, &resolved.slug, borrow.as_deref());
     let mcp_config = write_pane_mcp(
         &resolved.repo_path,
         &resolved.slug,
@@ -361,6 +362,25 @@ fn prepare_pane(
         mcp_config,
         standing,
     })
+}
+
+/// Make the checkout's own settings pin name the credential the pane is handed, which Claude Code
+/// would otherwise apply over it (ISS-2405), saying what was changed and a path still unreadable.
+fn settle_credential_pin(repo: &std::path::Path, slug: &str, handed: Option<&std::path::Path>) {
+    use runner_workspace::checkout_key_pin::{settle, unreadable};
+    let settled = settle(repo, handed);
+    if let Some(said) = &settled.said {
+        tracing::warn!("[master] {slug}: a pane is starting: {said}");
+    }
+    if let Some(e) = settled.effective {
+        if let Some(why) = unreadable(&e.path) {
+            tracing::error!(
+                "[master] {slug}: a pane is starting whose session calls with the checkout credential at {}, {}, which cannot be read ({why}): every `forge-runner api` and `forge` call it makes fails",
+                e.path.display(),
+                e.origin
+            );
+        }
+    }
 }
 
 /// The MCP config a pane is started with, or why none may be: a project that

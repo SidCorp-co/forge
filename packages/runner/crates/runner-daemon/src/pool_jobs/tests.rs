@@ -602,3 +602,114 @@ async fn a_job_pane_is_started_naming_its_own_job() {
         .collect();
     assert_eq!(named, vec!["d80cba45"], "{:?}", opened[0].1);
 }
+
+/// A pool holding one release job prepared in `checkout`, counting the starts core is asked for.
+struct PinnedJob {
+    checkout: PathBuf,
+    started: Mutex<u32>,
+}
+
+#[async_trait::async_trait]
+impl Pool for PinnedJob {
+    async fn claimable(
+        &self,
+        _project_id: &str,
+    ) -> std::result::Result<Vec<PoolEntry>, ReadFailure> {
+        Ok(vec![PoolEntry {
+            job_id: "32698b3b".into(),
+            job_type: "release_batch".into(),
+            issue_id: None,
+            issue_key: None,
+            age_minutes: 0.0,
+            attempts: 0,
+            held_by: None,
+            retry_of: None,
+        }])
+    }
+    async fn prepare(&self, _job_id: &str, _session_id: &str) -> Result<Prepared> {
+        Ok(Prepared::Took(Box::new(
+            serde_json::from_value(serde_json::json!({
+                "jobId": "32698b3b",
+                "type": "release_batch",
+                "repoPath": self.checkout.to_string_lossy(),
+                "promptString": "release it",
+            }))
+            .expect("a prepared job"),
+        )))
+    }
+    async fn start(&self, _job_id: &str, _session_id: &str) -> Result<Started> {
+        *self.started.lock().unwrap() += 1;
+        Ok(Started::Ok)
+    }
+    async fn release(&self, _job_id: &str, _session_id: &str) -> Result<()> {
+        unreachable!("a job that cannot read its credential is failed by name, never given back")
+    }
+    async fn mcp_servers(&self, _project_id: &str) -> Result<ProjectMcpServers> {
+        Ok(ProjectMcpServers::default())
+    }
+    async fn box_pat_reach(&self, _project_id: &str) -> BoxPatReach {
+        BoxPatReach::Reaches
+    }
+}
+
+/// ISS-2405 c2 (FB-1842): a release job whose session would call with a credential path it cannot
+/// read fails at once, naming the path and where it came from, in the words core reads as terminal,
+/// so it neither reads as working until the silence bound nor is retried into the same file.
+#[tokio::test]
+async fn a_job_that_cannot_read_its_checkout_credential_fails_at_once_naming_the_path_and_its_origin(
+) {
+    let checkout = std::env::temp_dir().join(format!("forge-pinned-{}", uuid::Uuid::new_v4()));
+    let gone = checkout.join("gone/master/agenfold/forge-cli.json");
+    std::fs::create_dir_all(checkout.join(".claude")).unwrap();
+    std::fs::write(
+        checkout.join(".claude/settings.local.json"),
+        serde_json::json!({ "env": { "FORGE_BORROW_FROM": gone } }).to_string(),
+    )
+    .unwrap();
+    let pool = PinnedJob {
+        checkout: checkout.clone(),
+        started: Mutex::new(0),
+    };
+    let report = Failures::default();
+    let panes = EnvPanes::default();
+    let registry = JobPanes::new();
+    let took = take_one(
+        &JobPorts {
+            pool: &pool,
+            panes: &panes,
+            report: &report,
+            records: &NoRecords,
+        },
+        &registry,
+        ServedProject {
+            id: "no-such-project-id",
+            slug: "agenfold",
+            connectors: None,
+        },
+        Some("master-1"),
+        4,
+        None,
+    )
+    .await;
+    let _ = std::fs::remove_dir_all(&checkout);
+    assert_eq!(took, Took::Refused("CHECKOUT_CREDENTIAL_UNREADABLE".into()));
+    assert!(panes.0.lock().unwrap().is_empty(), "a pane was opened");
+    assert_eq!(registry.count(), 0);
+    assert_eq!(*pool.started.lock().unwrap(), 1);
+    let failed = report.0.lock().unwrap().clone();
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    let reason = &failed[0].1;
+    assert!(
+        reason.starts_with("[CREDENTIAL_REFUSED] CHECKOUT_CREDENTIAL_UNREADABLE:"),
+        "{reason}"
+    );
+    for want in [
+        gone.display().to_string(),
+        ".claude/settings.local.json".to_string(),
+    ] {
+        assert!(
+            reason.contains(&want),
+            "the failure names no {want}: {reason}"
+        );
+    }
+}

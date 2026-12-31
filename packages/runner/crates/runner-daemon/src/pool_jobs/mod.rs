@@ -21,6 +21,8 @@ mod cancel;
 pub use cancel::*;
 mod pane_end;
 pub use pane_end::*;
+mod credential;
+use credential::{fail_at_once, unreadable_credential};
 mod prepare_retry;
 use prepare_retry::{prepare_counted, Next};
 pub use prepare_retry::{PrepareFailures, PREPARE_ATTEMPTS, PREPARE_BACKOFF_MS};
@@ -348,21 +350,11 @@ pub async fn take_one(
             Err(gave_back) => return gave_back,
         };
 
-    let (mut env, channel) = open_channel(
-        &cwd,
-        &prepared.agent_session_id,
-        project_id,
-        project.slug,
-        &pane,
-        tokens,
-        control::HOOKS_CAN_REPORT,
-    );
-    // Every call the pane makes names this job, which is one attempt: core refuses a release act
-    // from an attempt that no longer holds its run, naming the one that does (ISS-1410).
-    env.push((
-        runner_transport::JOB_ENV.to_string(),
-        prepared.job_id.clone(),
-    ));
+    let (env, channel) =
+        match job_env(ports, &prepared, &pane, session_id, project, &cwd, tokens).await {
+            Ok(opened) => opened,
+            Err(refused) => return refused,
+        };
 
     let opened_at = now_ms();
     if let Err(e) = panes
@@ -424,6 +416,38 @@ pub async fn take_one(
     Took::Started(prepared.job_id)
 }
 
+/// The environment a job's pane is started with and its hook channel, or the job failed at once
+/// where its session could not read the credential it would call with.
+async fn job_env(
+    ports: &JobPorts<'_>,
+    prepared: &PreparedJob,
+    pane: &str,
+    session_id: &str,
+    project: ServedProject<'_>,
+    cwd: &Path,
+    tokens: Option<&session_tokens::SessionTokens>,
+) -> std::result::Result<(Vec<(String, String)>, Option<String>), Took> {
+    let (mut env, channel) = open_channel(
+        cwd,
+        &prepared.agent_session_id,
+        project.id,
+        project.slug,
+        pane,
+        tokens,
+        control::HOOKS_CAN_REPORT,
+    );
+    // Every call the pane makes names this job, which is one attempt: core refuses a release act
+    // from an attempt that no longer holds its run, naming the one that does (ISS-1410).
+    env.push((
+        runner_transport::JOB_ENV.to_string(),
+        prepared.job_id.clone(),
+    ));
+    match unreadable_credential(ports, prepared, pane, session_id, project.id, cwd, &env).await {
+        Some(refused) => Err(refused),
+        None => Ok((env, channel)),
+    }
+}
+
 /// The job refused before any pane opens, where the pane would carry no checkout credential for
 /// its project and this box's stored token is refused there by name: such a pane reaches nothing it
 /// could record, and given back it is claimed again at the next tick, so it is started and failed
@@ -462,29 +486,7 @@ async fn unreachable_project(
         project.slug
     );
     let reason = job_exit::credential_refused_reason(pane, &code, &detail);
-    match ports.pool.start(&prepared.job_id, session_id).await {
-        Ok(Started::Ok) => {}
-        Ok(Started::Refused(r)) => return Some(Took::Refused(r.as_str().to_string())),
-        Err(e) => {
-            give_back(ports.pool, &prepared.job_id, session_id).await;
-            tracing::error!(
-                "[pool] {}: job {} not started ({e}) and given back; {reason}",
-                project.id,
-                prepared.job_id
-            );
-            return Some(Took::GaveBack(prepared.job_id.clone()));
-        }
-    }
-    if let Err(e) = ports.report.fail(&prepared.job_id, &reason).await {
-        tracing::error!(
-            "[pool] {}: job {} could not be failed on its refusal ({e}); core reaps it: {reason}",
-            project.id,
-            prepared.job_id
-        );
-    } else {
-        tracing::error!("[pool] {}: job {}: {reason}", project.id, prepared.job_id);
-    }
-    Some(Took::Refused(code))
+    Some(fail_at_once(ports, prepared, session_id, project.id, &code, &reason).await)
 }
 
 /// Register this daemon's hooks for a job pane, saying what it did. `false`
