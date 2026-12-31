@@ -57,4 +57,11 @@ afterAll(async () => {
   const { closeDb } = await import('../../src/db/client.js');
   await closeDb();
   rmSync(FILE_UPLOADS_DIR, { recursive: true, force: true });
+  // each file's clone of the template is ~60 MB: kept, a whole selection filled 25 GB on one box
+  const dropper = postgres(adminUrl, { max: 1, onnotice: () => {} });
+  try {
+    await dropper.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+  } finally {
+    await dropper.end({ timeout: 5 });
+  }
 });
