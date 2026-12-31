@@ -22,17 +22,12 @@ pub(crate) struct Cut<'a> {
     pub from: Option<&'a str>,
 }
 
-/// How long the fetch of the base a cut starts from may take before the declaration is refused.
 const FETCH_WITHIN: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// The ref a cut starts from, which is also the base its release reads the run's work against.
-/// A branch is origin's, fetched first: masters land by pushing from their batch trees, so the
-/// checkout's local branch of that name never moves, and a tree cut from it starts behind the work
-/// it lands on (ISS-2409). One that cannot be fetched is refused, never cut from the local copy. A
-/// commit sha, a tag, a full ref or another remote's branch is taken as given. With none named,
-/// the base is the remote's default branch as `origin/HEAD` names it after a fetch; a checkout
-/// with no such ref is refused rather than cut from wherever its `HEAD` is: a base nobody named is
-/// one the release could not read landed work against, and every tree cut from it would be kept.
+/// The ref a cut starts from, and the base its release reads the run's work against. A branch is
+/// origin's, fetched first, since a landing by push never moves the local one (ISS-2409); a sha,
+/// tag, full ref or other remote's ref is taken as given. With none named, `origin/HEAD` after a
+/// fetch; a checkout naming none is refused, since no release could read a base nobody named.
 async fn start(checkout: &Path, cut: Cut<'_>) -> Result<String, String> {
     let Some(from) = cut.from else {
         if origin_url(checkout).await.is_none() {
@@ -54,7 +49,6 @@ async fn start(checkout: &Path, cut: Cut<'_>) -> Result<String, String> {
     Ok(format!("origin/{branch}"))
 }
 
-/// The branch of origin's that `from` names, or `None` for a ref a cut takes as given.
 async fn origin_branch<'a>(checkout: &Path, from: &'a str) -> Option<&'a str> {
     if let Some(branch) = from.strip_prefix("origin/") {
         return Some(branch);
@@ -157,8 +151,6 @@ pub(crate) fn cut_refusal(worktree: &str, checkout: Option<&Path>) -> Option<Str
     None
 }
 
-/// The base a tree was cut from, as its release reads landed work against it, and the commit that
-/// base named at the cut.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CutFrom {
     pub base: String,
@@ -166,7 +158,6 @@ pub(crate) struct CutFrom {
 }
 
 impl CutFrom {
-    /// What the declaration's answer says of the cut.
     pub(crate) fn said(&self, worktree: &str, branch: &str) -> String {
         format!(
             "the tree at {worktree} was cut on new branch {branch} from {} at {}",
@@ -175,8 +166,7 @@ impl CutFrom {
     }
 }
 
-/// Cut `worktree` on a new branch from `checkout`, and answer what it was cut from; or say why it
-/// was not cut.
+/// Cut `worktree` on a new branch from `checkout`, and answer what it was cut from, or why not.
 pub(crate) async fn cut_tree(
     checkout: &Path,
     worktree: &str,

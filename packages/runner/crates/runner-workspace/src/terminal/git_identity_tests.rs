@@ -1,11 +1,9 @@
-//! A pane's git identity against a real repository on a box whose global config is empty.
+//! ISS-2409 c4 on a box whose global git config is empty.
 
 use super::{identity_for, AGENT_NAME};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// A scratch HOME with an empty global config, a repository in it, and a tree cut from it on a
-/// branch one commit behind `main`, removed when the test ends.
 struct NoIdentityBox {
     dir: PathBuf,
     global: PathBuf,
@@ -107,8 +105,6 @@ impl Drop for NoIdentityBox {
     }
 }
 
-/// ISS-2409 c4: on a box with no identity anywhere, a cut tree commits and rebases a pick under
-/// the pane's environment; without it, the pick fails as it did on the box that reported it.
 #[test]
 fn a_cut_tree_commits_and_rebases_a_pick_on_a_box_with_no_git_identity() {
     let b = NoIdentityBox::new();
@@ -132,8 +128,6 @@ fn a_cut_tree_commits_and_rebases_a_pick_on_a_box_with_no_git_identity() {
     );
 }
 
-/// ISS-2409 c4: a repository's own `user.name`/`user.email` is never overridden: the pane carries
-/// nothing for a field the config sets, and a commit there is the repository's.
 #[test]
 fn a_repositorys_own_identity_is_never_overridden() {
     let b = NoIdentityBox::new();

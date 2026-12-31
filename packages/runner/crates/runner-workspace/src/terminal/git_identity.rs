@@ -1,20 +1,9 @@
-//! A git identity for a pane whose checkout resolves none (ISS-2409).
-//!
-//! A box with no `user.email` anywhere fails every commit and every rebase pick a pane makes
-//! (`unable to auto-detect email address`), so a cut tree is unusable until somebody sets one by
-//! hand. The variables below stand in only for a field the checkout's config leaves unset: git
-//! reads `GIT_*_NAME`/`GIT_*_EMAIL` ahead of every config scope, so one set beside a configured
-//! field would override the repository's own identity.
-
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The name a pane commits under where its checkout configures none.
 pub const AGENT_NAME: &str = "Forge agent";
 
-/// The author and committer variables a pane working in `checkout` is started with: for each of
-/// `user.name` and `user.email` that no config scope of the checkout sets, the pair that stands in
-/// for it; nothing for a field the config sets.
+/// Only for a field no config scope sets: `GIT_*` beats every scope, even a repo's own (ISS-2409).
 pub fn git_identity_env(checkout: &Path) -> Vec<(String, String)> {
     identity_for(checkout, &[])
 }

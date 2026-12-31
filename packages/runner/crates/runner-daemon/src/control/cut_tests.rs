@@ -129,8 +129,6 @@ impl Box_ {
         })
     }
 
-    /// A commit landed on origin's `branch` by another tree, as a master lands by push: the
-    /// checkout's local branch and its remote-tracking ref stay where they were. Its sha.
     fn land_on_origin(&self, branch: &str) -> String {
         let other = self.dir.join(format!("other-{}", uuid::Uuid::new_v4()));
         let bare = self.dir.join("origin.git");
@@ -280,8 +278,6 @@ async fn a_tree_cut_by_the_declaration_is_recorded_created() {
     );
 }
 
-/// ISS-2409 c1: `--from <branch>` cuts from origin's branch after a fetch, never the checkout's
-/// local branch, which a master landing by push from its batch tree leaves behind.
 #[tokio::test]
 async fn a_cut_from_a_branch_starts_at_origins_commit_not_the_stale_local_one() {
     let b = Box_::new();
@@ -312,7 +308,6 @@ async fn a_cut_from_a_branch_starts_at_origins_commit_not_the_stale_local_one() 
     assert_eq!(run.worktree_base.as_deref(), Some("origin/main"));
 }
 
-/// ISS-2409: a commit sha is cut from as given, with nothing fetched in its place.
 #[tokio::test]
 async fn a_cut_from_a_sha_is_taken_as_given() {
     let b = Box_::new();
@@ -333,9 +328,6 @@ async fn a_cut_from_a_sha_is_taken_as_given() {
     assert_eq!(run.worktree_base.as_deref(), Some(first.as_str()));
 }
 
-/// ISS-2409 c2: a branch origin does not hold, or an origin that cannot be fetched, is refused
-/// naming the branch and the fetch tried; nothing is cut or recorded, and the local branch of that
-/// name is never the fallback.
 #[tokio::test]
 async fn a_cut_from_a_branch_origin_cannot_give_is_refused_and_cuts_nothing() {
     let b = Box_::new();
@@ -360,7 +352,6 @@ async fn a_cut_from_a_branch_origin_cannot_give_is_refused_and_cuts_nothing() {
     assert_eq!(git(&b.repo, &["branch", "--list", "iss-2411"]), "");
     assert_eq!(runs(&ctl), 0);
 
-    // the checkout's own branch, named as a full ref, is cut from as given
     let local = Cut {
         branch: "iss-2412",
         from: Some("refs/heads/local-only"),

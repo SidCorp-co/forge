@@ -336,7 +336,6 @@ pub(crate) async fn run_declare_as(
     opened_or_uncut(ctl, reply, cut_from, worktree_path, (paired.as_ref(), said)).await
 }
 
-/// Cut the declared tree, recording its base on `template`, and answer what the reply says of it.
 async fn cut_for(
     template: &mut runner_core::ledger::NewRun,
     cut_from: Option<(super::cut::Cut<'_>, &Path)>,

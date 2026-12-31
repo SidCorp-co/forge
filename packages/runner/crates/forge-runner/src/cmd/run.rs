@@ -82,13 +82,10 @@ pub struct DeclareArgs {
     /// from does not hold.
     #[arg(long, value_name = "BRANCH")]
     pub cut: Option<String>,
-    /// The branch `--cut` starts from, in the checkout the path lies in (a paired project's, or the
-    /// master's), and the base the run's release reads landed work against: the branch the work
-    /// lands on. A branch is fetched and cut from origin's copy (`origin/<branch>`), never the
-    /// checkout's local one; one origin cannot give is refused. A sha, a tag, a full ref
-    /// (`refs/heads/<batch-branch>` for a branch only this checkout holds) or another remote's ref
-    /// is cut from as given. `origin`'s default branch (`origin/HEAD`, after a fetch) where not
-    /// given; a checkout naming none is refused. Taken only with `--cut`: given alone, the declare is refused.
+    /// The branch `--cut` starts from in the path's checkout, and the base its release reads work
+    /// against. A branch is fetched and cut from `origin/<branch>`, refused where origin cannot give
+    /// it; a sha, tag or full ref (`refs/heads/<local-branch>`) is taken as given; with none, the
+    /// fetched `origin/HEAD`. Taken only with `--cut`: given alone, the declare is refused.
     #[arg(long, value_name = "REF", requires = "cut")]
     pub from: Option<String>,
     /// The role the subagent for this run is dispatched as (e.g. qa). A qa or reviewer run may be declared over closed issues to judge them; any other role is refused a closed issue.
