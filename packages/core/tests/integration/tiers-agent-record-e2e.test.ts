@@ -173,7 +173,7 @@ describe('an agent configures a variable on each tier', () => {
         key: 'TIER_PROBE',
         value: `probe-${tier}-1`,
         environment,
-        type: 'plain',
+        secret: false,
         protected: false,
         issue: 'ISS-41',
       });
@@ -208,7 +208,7 @@ describe('an agent configures a variable on each tier', () => {
         act: 'set',
         key: 'TIER_PROBE',
         environment,
-        type: 'plain',
+        secret: false,
         value: `probe-${tier}-1`,
         reason: `ISS-41 needs TIER_PROBE on ${environment}`,
       });

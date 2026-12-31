@@ -5,7 +5,6 @@
 // bind. The door (`variables-target-door.ts`) reads the rows and runs the calls.
 
 import { BOX_ARG_MAX_CHARS, FORGE_OPS_ENV_TOOL } from '@forge/contracts/script-sandbox';
-import { MASKED_VARIABLE_TYPES, type VariableType } from '@forge/contracts/variables';
 import type { EnvironmentDeclaration, ForgeOpsTargetDeclaration } from './schema.js';
 import type { VariableRefusal } from './variables-rules.js';
 
@@ -44,7 +43,7 @@ export function forgeOpsTargetOf(
 export interface HeldValue {
   id: string;
   key: string;
-  type: VariableType;
+  secret: boolean;
   protected: boolean;
   fingerprint: string;
   value: string;
@@ -71,11 +70,8 @@ export function envSetArgv(
 
 /** Why an effective variable is not written into an env file, or null where it is. */
 function unwritable(v: HeldValue, argv: string[]): string | null {
-  if (v.type === 'file') {
-    return `${v.key} is a file variable, a file's content, and an env file holds one line per key; mount it on the target instead`;
-  }
   if (/[\r\n]/.test(v.value)) {
-    return `${v.key} holds a line break, and an env file holds one line per key`;
+    return `${v.key} holds a line break, as a file's content does, and an env file holds one line per key; mount it on the target instead`;
   }
   if ((argv[2] ?? '').length > BOX_ARG_MAX_CHARS) {
     return `${v.key}'s value is past what one forge-ops argument carries through the box (${BOX_ARG_MAX_CHARS} characters with its key and target)`;
@@ -109,14 +105,14 @@ export function envWritesOf(
 }
 
 /**
- * Each secret, file or protected value as the box's output may echo it, named by its key, for the
+ * Each secret or protected value as the box's output may echo it, named by its key, for the
  * port to cut: as stored, and as the call's JSON argument escapes it where that differs. A plain
  * value is no secret (BC-1), and cutting a short one would cut that word out of every answer.
  */
 export function cutOf(values: readonly HeldValue[]): Record<string, string> {
   return Object.fromEntries(
     values.flatMap((v) => {
-      if (!MASKED_VARIABLE_TYPES.includes(v.type) && !v.protected) return [];
+      if (!v.secret && !v.protected) return [];
       const escaped = JSON.stringify(v.value).slice(1, -1);
       return [
         [`variable ${v.key}`, v.value],

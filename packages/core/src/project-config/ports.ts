@@ -4,6 +4,7 @@
 // root fills them at boot (`provideProjectOrg` is the pattern).
 
 import type { ReviewRunDeclaration } from '@forge/contracts/agent-sessions';
+import type { SecretSlotsRead } from '@forge/contracts/secret-slots';
 import type { ServerDeclaredRead } from '@forge/contracts/servers';
 import type { SupportReadResult, SupportReadSecret } from '@forge/contracts/support';
 import type { TeachingText } from '@forge/contracts/teaching';
@@ -76,6 +77,8 @@ type JobCredentialRead =
   | { ok: false; reason: 'not_pipeline_context' | 'ambiguous_pipeline_context'; detail: string };
 
 interface ProjectConfigPorts {
+  /** What the one list carries beside the stored entries: what agents asked for, and what is declared (ISS-2407). */
+  secretSlots(projectId: string): Promise<Pick<SecretSlotsRead, 'requests' | 'groups'>>;
   tierPolicyInForce(projectId: string): Promise<TeachingText | null>;
   serviceReadFaults(
     projectId: string,

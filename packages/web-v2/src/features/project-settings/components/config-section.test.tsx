@@ -69,9 +69,8 @@ const stored = (over: Partial<VariableView>): VariableView => ({
 	id: VAR,
 	key: "secret://stg/mail-support",
 	ref: "stg/mail-support",
-	sensitive: true,
 	environment: null,
-	type: "secret",
+	secret: true,
 	protected: false,
 	fingerprint: "0f1e2d3c4b5a6978",
 	version: 1,
@@ -84,8 +83,7 @@ const stored = (over: Partial<VariableView>): VariableView => ({
 function renderPage(read: SecretSlotsRead, at = "", variables: VariableView[] = []) {
 	window.history.replaceState(null, "", `/projects/epod/settings?tab=variables${at}`);
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY }, mutations: { retry: false } } });
-	client.setQueryData(["project", P, "secret-slots"], read);
-	client.setQueryData(["project", P, "variables"], { variables, environments: [], canManage: true, proposalsWaiting: 0 });
+	client.setQueryData(["project", P, "variables"], { ...read, variables, environments: [], canManage: true, proposalsWaiting: 0 });
 	client.setQueryData(["project", P, "variables", "proposals"], { proposals: [] });
 	return render(
 		<QueryClientProvider client={client}>
@@ -199,7 +197,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 		await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
 		expect(calls.find((c) => c.method === "POST")).toMatchObject({
 			path: `/projects/${P}/variables`,
-			body: { key: "GOOGLE_CLIENT_SECRET", environment: "production", value: "fake-oauth-0005", type: "secret", protected: true },
+			body: { key: "GOOGLE_CLIENT_SECRET", environment: "production", value: "fake-oauth-0005", secret: true, protected: true },
 		});
 	});
 
@@ -213,7 +211,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 		await waitFor(() => expect(within(box).getByRole("button", { name: "Save" })).toBeEnabled());
 		fireEvent.click(within(box).getByRole("button", { name: "Save" }));
 		await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
-		expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ value: '{"type":"service_account","fake":"0006"}', type: "file" });
+		expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ value: '{"type":"service_account","fake":"0006"}', secret: true });
 	});
 
 	it("mints the one-time command on asking, and shows it to copy", async () => {
@@ -271,7 +269,7 @@ describe("labels are plain words", () => {
 });
 
 describe("one section holds every stored entry (ISS-2407)", () => {
-	const plain = stored({ id: "55555555-5555-4555-8555-555555555555", key: "LOG_LEVEL", ref: null, sensitive: false, type: "plain", value: "info" });
+	const plain = stored({ id: "55555555-5555-4555-8555-555555555555", key: "LOG_LEVEL", ref: null, secret: false, value: "info" });
 
 	it("lists a plain value and a secret side by side, the secret hidden with its fingerprint and a reveal", () => {
 		fakeCore(() => ({ hang: true }));

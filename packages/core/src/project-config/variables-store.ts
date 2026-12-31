@@ -3,8 +3,7 @@
 // Every write here runs inside the caller's transaction, so a value and the row naming it land
 // together or not at all.
 
-import type { VariableEventAct, VariableType } from '@forge/contracts/variables';
-import { MASKED_VARIABLE_TYPES } from '@forge/contracts/variables';
+import type { VariableEventAct } from '@forge/contracts/variables';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { projectSecrets } from '../db/schema-project-config.js';
@@ -57,12 +56,7 @@ export async function sensitiveStored(projectId: string): Promise<{ name: string
         eq(projectSecrets.name, projectVariables.secretName),
       ),
     )
-    .where(
-      and(
-        eq(projectVariables.projectId, projectId),
-        inArray(projectVariables.type, [...MASKED_VARIABLE_TYPES]),
-      ),
-    );
+    .where(and(eq(projectVariables.projectId, projectId), eq(projectVariables.secret, true)));
 }
 
 export const namedSecretRefOf = (row: Pick<VariableRow, 'key' | 'secretScope'>): string | null =>
@@ -86,7 +80,7 @@ export async function holdNamedSecret(
       projectId: row.projectId,
       key: `${NAMED_SECRET_KEY_PREFIX}${row.scope}/${row.name}`,
       environment: null,
-      type: 'secret',
+      secret: true,
       protected: false,
       secretScope: row.scope,
       secretName: row.name,
@@ -266,7 +260,7 @@ export async function insertVariable(
     projectId: string;
     key: string;
     environment: string | null;
-    type: VariableType;
+    secret: boolean;
     protected: boolean;
     fingerprint: string;
     userId: string | null;
@@ -279,7 +273,7 @@ export async function insertVariable(
       projectId: row.projectId,
       key: row.key,
       environment: row.environment,
-      type: row.type,
+      secret: row.secret,
       protected: row.protected,
       secretName: valueNameOf('v', row.id),
       fingerprint: row.fingerprint,
@@ -295,7 +289,7 @@ export async function updateVariable(
   tx: Tx,
   id: string,
   set: {
-    type: VariableType;
+    secret: boolean;
     protected: boolean;
     fingerprint: string;
     version: number;
@@ -305,7 +299,7 @@ export async function updateVariable(
   const [updated] = await tx
     .update(projectVariables)
     .set({
-      type: set.type,
+      secret: set.secret,
       protected: set.protected,
       fingerprint: set.fingerprint,
       version: set.version,

@@ -5937,6 +5937,13 @@
       "when": 1867363200000,
       "tag": "0971_a_secret_link_opens_on_variables_and_secrets",
       "breakpoints": true
+    },
+    {
+      "idx": 959,
+      "version": "7",
+      "when": 1867449600000,
+      "tag": "0972_a_stored_value_is_secret_or_it_is_not",
+      "breakpoints": true
     }
   ]
 }

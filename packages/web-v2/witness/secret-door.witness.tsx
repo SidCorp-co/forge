@@ -124,7 +124,7 @@ let client: QueryClient;
 function open(askId: string) {
   window.history.replaceState(null, "", `${window.location.pathname}?tab=variables&ask=${askId}`);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
-  client.setQueryData(["project", P, "secret-slots"], read());
+  client.setQueryData(["project", P, "variables"], { ...read(), variables: [], environments: [], canManage: true, proposalsWaiting: 0 });
   root.render(
     <InRouter at="/projects/epod/settings" pattern="/projects/$slug/settings">
       <QueryClientProvider client={client} key={`${askId}-${Math.random()}`}>

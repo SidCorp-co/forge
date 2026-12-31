@@ -155,7 +155,7 @@ describe('who reads it, and what is recorded', () => {
       api(world.projectAdmin, 'POST', variables(world.a), {
         key: 'LOG_LEVEL',
         value: 'debug',
-        type: 'plain',
+        secret: false,
         environment: null,
         protected: false,
       }),
@@ -165,7 +165,6 @@ describe('who reads it, and what is recorded', () => {
       expect(read.map((v) => v.key).sort()).toEqual(['LOG_LEVEL', REF]);
       expect(read.find((v) => v.key === REF)).toMatchObject({
         ref: `${SCOPE}/${NAME}`,
-        sensitive: true,
         shared: true,
         value: null,
       });

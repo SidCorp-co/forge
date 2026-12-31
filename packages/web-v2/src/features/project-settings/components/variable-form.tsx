@@ -1,5 +1,5 @@
 // Adding or changing a value: a variable by key, a secret by `scope/name` (REQ-146 BC-6).
-import { VARIABLE_KEY, type VariableType, type VariableView } from "@forge/contracts/variables";
+import { VARIABLE_KEY, type VariableView } from "@forge/contracts/variables";
 import { useState } from "react";
 import { Banner, Button, Checkbox, Field, Input, Select, Textarea } from "@/design";
 import { formatApiError } from "@/lib/api/error";
@@ -9,7 +9,7 @@ import type { ProductCopyKey } from "@/lib/i18n/product-copy";
 import { useWriteSecret } from "@/features/project-config";
 import { NAME } from "../secret-refs";
 import { useCreateVariable, useUpdateVariable } from "../variables";
-import { TYPE_LABEL, variableLabel } from "./variable-labels";
+import { variableLabel } from "./variable-labels";
 
 const ALL = "";
 
@@ -40,7 +40,7 @@ export function VariableForm({
 	const writeSecret = useWriteSecret(projectId);
 	const [key, setKey] = useState(() => (editing ? variableLabel(editing) : ""));
 	const [environment, setEnvironment] = useState(editing?.environment ?? ALL);
-	const [type, setType] = useState<VariableType>(editing?.type ?? "secret");
+	const [secret, setSecret] = useState(editing?.secret ?? true);
 	const [isProtected, setIsProtected] = useState(editing?.protected ?? false);
 	const [value, setValue] = useState("");
 	const named = editing ? editing.ref !== null : key.includes("/");
@@ -56,12 +56,12 @@ export function VariableForm({
 			update.mutate(
 				{
 					variable: editing.id,
-					body: { baseVersion: editing.version, ...(named ? {} : { type, protected: isProtected }), ...(value === "" ? {} : { value }) },
+					body: { baseVersion: editing.version, ...(named ? {} : { secret, protected: isProtected }), ...(value === "" ? {} : { value }) },
 				},
 				{ onSuccess: onDone },
 			);
 		} else {
-			create.mutate({ key, value, environment: environment === ALL ? null : environment, type, protected: isProtected }, { onSuccess: onDone });
+			create.mutate({ key, value, environment: environment === ALL ? null : environment, secret, protected: isProtected }, { onSuccess: onDone });
 		}
 	};
 	return (
@@ -73,23 +73,11 @@ export function VariableForm({
 					</Field>
 				</div>
 				{!named && (
-					<ScopeAndType
-						environments={environments}
-						fixedScope={editing !== null}
-						environment={environment}
-						onEnvironment={setEnvironment}
-						type={type}
-						onType={setType}
-					/>
+					<Scope environments={environments} fixedScope={editing !== null} environment={environment} onEnvironment={setEnvironment} />
 				)}
 			</div>
-			<Field label={editing ? t("settings.project.variables.newValue") : t("settings.project.variables.value")}>
-				{type === "file" && !named ? (
-					<Textarea value={value} onChange={(e) => setValue(e.target.value)} rows={4} />
-				) : (
-					<Input {...(named || type === "secret" ? newSecret("variable-value") : noAutofill("variable-value"))} value={value} onChange={(e) => setValue(e.target.value)} />
-				)}
-			</Field>
+			<ValueInput label={editing ? t("settings.project.variables.newValue") : t("settings.project.variables.value")} secret={named || secret} value={value} onChange={setValue} />
+			{!named && <Checkbox checked={secret} onChange={setSecret} label={t("settings.project.variables.secretLabel")} />}
 			{!named && <Checkbox checked={isProtected} onChange={setIsProtected} label={t("settings.project.variables.protectedLabel")} />}
 			{write.isError && <Banner tone="danger">{formatApiError(write.error)}</Banner>}
 			<div className="flex gap-2">
@@ -104,46 +92,57 @@ export function VariableForm({
 	);
 }
 
-function ScopeAndType({
+/** One value box: masked where the entry is secret, which may also be read from a file (a key file, a certificate). */
+function ValueInput({ label, secret, value, onChange }: { label: string; secret: boolean; value: string; onChange: (v: string) => void }) {
+	const t = useCopy();
+	// a file's lines would be lost in a one-line box, so a value holding them is drawn as text
+	const lines = value.includes("\n");
+	return (
+		<div className="space-y-2">
+			<Field label={label}>
+				{lines ? (
+					<Textarea value={value} onChange={(e) => onChange(e.target.value)} rows={4} />
+				) : (
+					<Input {...(secret ? newSecret("variable-value") : noAutofill("variable-value"))} value={value} onChange={(e) => onChange(e.target.value)} />
+				)}
+			</Field>
+			{secret && (
+				<input
+					type="file"
+					aria-label={t("settings.project.variables.fromFile")}
+					className="fg-body-sm block w-full max-w-md rounded-md border border-dashed border-line px-3 py-2 file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1 file:text-13"
+					onChange={(e) => void e.target.files?.[0]?.text().then(onChange)}
+				/>
+			)}
+		</div>
+	);
+}
+
+function Scope({
 	environments,
 	fixedScope,
 	environment,
 	onEnvironment,
-	type,
-	onType,
 }: {
 	environments: { name: string; tier: string }[];
 	fixedScope: boolean;
 	environment: string;
 	onEnvironment: (v: string) => void;
-	type: VariableType;
-	onType: (v: VariableType) => void;
 }) {
 	const t = useCopy();
 	return (
-		<>
-			<div className="w-48 max-w-full">
-				<Field label={t("settings.project.variables.environment")}>
-					<Select
-						value={environment}
-						disabled={fixedScope}
-						onChange={(v) => onEnvironment(v)}
-						options={[
-							{ value: ALL, label: t("settings.project.variables.allEnvironments") },
-							...environments.map((e) => ({ value: e.name, label: `${e.name} (${e.tier})` })),
-						]}
-					/>
-				</Field>
-			</div>
-			<div className="w-40 max-w-full">
-				<Field label={t("settings.project.variables.type")}>
-					<Select
-						value={type}
-						onChange={(v) => onType(v as VariableType)}
-						options={(Object.keys(TYPE_LABEL) as VariableType[]).map((v) => ({ value: v, label: t(TYPE_LABEL[v]) }))}
-					/>
-				</Field>
-			</div>
-		</>
+		<div className="w-48 max-w-full">
+			<Field label={t("settings.project.variables.environment")}>
+				<Select
+					value={environment}
+					disabled={fixedScope}
+					onChange={(v) => onEnvironment(v)}
+					options={[
+						{ value: ALL, label: t("settings.project.variables.allEnvironments") },
+						...environments.map((e) => ({ value: e.name, label: `${e.name} (${e.tier})` })),
+					]}
+				/>
+			</Field>
+		</div>
 	);
 }

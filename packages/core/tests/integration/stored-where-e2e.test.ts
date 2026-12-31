@@ -41,7 +41,7 @@ async function plant(token: string, projectId: string, key: string, value: strin
     key,
     value,
     environment: null,
-    type: 'secret',
+    secret: true,
     protected: false,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);

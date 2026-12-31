@@ -187,7 +187,7 @@ import {
   staleOnTargetRevised,
   writeKeptPreview,
 } from './suggestions/index.js';
-import { registerSupportRooms } from './support/index.js';
+import { readSecretSlots, registerSupportRooms } from './support/index.js';
 import { provideSupportPorts } from './support-ports.js';
 import { provideTierPorts, TIER_READS } from './tier-ports.js';
 import { coreTimers } from './timer-registry.js';
@@ -270,6 +270,7 @@ provideWrittenLangPorts({
 });
 provideTierPorts();
 provideProjectConfigPorts({
+  secretSlots: readSecretSlots,
   ...TIER_READS,
   projectDocumentNames,
   unaddressableSlug: unaddressableProjectSlug,
@@ -425,7 +426,6 @@ export const coreShutdownSteps: ShutdownSteps = {
 };
 
 const isMain = import.meta.url === `file://${process.argv[1]}`;
-
 if (isMain) {
   // first, so a throw nothing catches during boot or after it is one fatal line and an exit
   installFatalExit();

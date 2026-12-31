@@ -115,7 +115,7 @@ beforeAll(async () => {
       key,
       value: VAR_SECRET,
       environment,
-      type: 'secret',
+      secret: true,
       protected: isProtected,
     });
     if (res.status >= 300) throw new Error(`seeding ${key}: ${JSON.stringify(res.body)}`);

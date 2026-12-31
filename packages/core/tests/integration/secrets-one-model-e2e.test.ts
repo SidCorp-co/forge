@@ -104,8 +104,7 @@ describe('BC-1: a secret stored through the old path is a masked sensitive value
         expect.objectContaining({
           key: REF,
           ref: 'cloudflare/epod-token',
-          sensitive: true,
-          type: 'secret',
+          secret: true,
           value: null,
         }),
       ]);
@@ -188,7 +187,7 @@ describe('BC-2: an agent without the write right is refused naming who holds it 
     const res = await api(await userToken(agent.id), 'POST', base(), {
       key: 'API_TOKEN',
       value: 'whatever-long',
-      type: 'secret',
+      secret: true,
       environment: null,
       protected: false,
     });
@@ -249,6 +248,31 @@ describe('BC-5: the old routes answer naming the new door', () => {
     }
     const read = await readProjectSecrets(w.projectId, [REF]);
     expect(read.ok).toBe(false);
+  });
+});
+
+describe('ISS-2407: one kind of entry, one read', () => {
+  it('refuses `type` by name, naming secret, and writes nothing', async () => {
+    const res = await api(w.owner, 'POST', base(), {
+      key: 'OLD_SHAPE',
+      value: 'x'.repeat(24),
+      type: 'plain',
+      environment: null,
+      protected: false,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('`type` was removed (ISS-2407): send secret');
+    const list = await api(w.owner, 'GET', base());
+    expect(JSON.stringify(list.body)).not.toContain('OLD_SHAPE');
+  });
+
+  it('carries requests and declared slots on the list, and moves the old page read to it (308)', async () => {
+    const list = await api(w.owner, 'GET', base());
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    expect(list.body).toMatchObject({ requests: [], groups: expect.any(Array) });
+    const old = await api(w.owner, 'GET', `/api/projects/${w.projectId}/support/secrets`);
+    expect(old.status).toBe(308);
+    expect(old.body).toMatchObject({ code: 'SECRET_MOVED', listAt: `GET ${base()}` });
   });
 });
 
@@ -318,7 +342,7 @@ describe('one row follows the secret through its own door', () => {
   it('is changed and removed at the variables door as a value, its shape held by name', async () => {
     await stored();
     const v = await theVariable();
-    const bodies = [{ type: 'plain', value: 'x'.repeat(24) }, { protected: true }, {}];
+    const bodies = [{ secret: false, value: 'x'.repeat(24) }, { protected: true }, {}];
     for (const body of bodies) {
       const at = `${base()}/${v.id}`;
       const res = await api(w.owner, 'PUT', at, { baseVersion: v.version, ...body });

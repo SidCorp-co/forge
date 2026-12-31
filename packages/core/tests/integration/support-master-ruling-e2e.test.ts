@@ -153,7 +153,7 @@ beforeAll(async () => {
     key: 'RELAY_PW',
     value: SECRET,
     environment: 'production',
-    type: 'secret',
+    secret: true,
     protected: true,
   });
   expect(added.status, JSON.stringify(added.body)).toBeLessThan(300);

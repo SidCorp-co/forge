@@ -57,7 +57,7 @@ const base = () => `/api/projects/${world.projectId}/variables`;
 function add(token: string, body: Record<string, unknown>) {
   return api(token, 'POST', base(), {
     environment: null,
-    type: 'secret',
+    secret: true,
     protected: false,
     ...body,
   });

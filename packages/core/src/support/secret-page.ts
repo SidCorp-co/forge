@@ -1,4 +1,4 @@
-// A project's Secrets page, read whole (ISS-1348, owner 2026-11-19): what agents asked for comes
+// What the variables list carries beside its stored entries (ISS-1348, ISS-2407): what agents asked for comes
 // first, each request with who asked, when, why, its environment and the value's shape, then every
 // secret the project holds grouped by what uses it (`secret-page-slots.ts`). A request whose slot
 // already holds a value says so, with when and by whom, and that nothing is to do. Nothing here
@@ -15,9 +15,6 @@ import { secretFormOf } from '@forge/contracts/secret-slots';
 import { userNames } from '../lib/people.js';
 import { type AskRow, asksOfProject } from './secret-asks.js';
 import { anchorOf, labelOf, slotGroups, slotStoresOf, variableSlot } from './secret-page-slots.js';
-
-const SAYS =
-  'No value is answered here, only whether each slot holds one. A request is filled on this page or with its one-time write URL; an agent asks for one with support.secret_link.';
 
 const filledOf = (ask: AskRow, names: Map<string, string>): SecretHeld | null =>
   ask.filledAt
@@ -98,6 +95,5 @@ export async function readSecretSlots(projectId: string): Promise<SecretSlotsRea
   return {
     requests: [...requests.filter(waiting), ...requests.filter((r) => !waiting(r))],
     groups,
-    says: SAYS,
   };
 }

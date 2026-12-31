@@ -339,7 +339,7 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
     // created a secret, protected, as a production value reaches production alone
     expect(variable).toMatchObject({
       environment: 'production',
-      type: 'secret',
+      secret: true,
       protected: true,
       fingerprint: set.body.fingerprint,
     });
@@ -398,7 +398,7 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
       key: 'SENTRY_DSN',
       value: VALUE_PAGE,
       environment: null,
-      type: 'secret',
+      secret: true,
       protected: false,
     });
     expect(page.status, JSON.stringify(page.body)).toBe(201);
@@ -436,7 +436,7 @@ describe('ISS-1348: one Secrets page, requests first (owner’s ruling of 19/11)
     groups: { kind: string; name: string | null; usedIn: string[]; slots: Slot[] }[];
   };
   const page = async (project: string) => {
-    const res = await api(w.owner, 'GET', `/api/projects/${project}/support/secrets`);
+    const res = await api(w.owner, 'GET', `/api/projects/${project}/variables`);
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return res.body as unknown as Read;
   };

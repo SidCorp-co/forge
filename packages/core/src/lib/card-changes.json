@@ -450,9 +450,9 @@
     "by": "ISS-1475"
   },
   "POST /api/projects/:id/environments/:environment/variables/sync": {
-    "hash": "b4743b975b37462b",
-    "on": "2026-11-26",
-    "by": "ISS-1475"
+    "hash": "5af487e0dcc0499a",
+    "on": "2026-12-31",
+    "by": "ISS-2407"
   },
   "POST /api/projects/:id/executions": {
     "hash": "4a44947781ca1aa2",
@@ -820,9 +820,9 @@
     "by": "ISS-2354"
   },
   "POST /api/projects/:id/support/master-secret-links": {
-    "hash": "0a9e6da2c251e8b8",
-    "on": "2026-12-27",
-    "by": "ISS-2095"
+    "hash": "baf042a1b9c8c3cc",
+    "on": "2026-12-31",
+    "by": "ISS-2407"
   },
   "POST /api/projects/:id/support/master-settles": {
     "hash": "11b9a99425857d53",
@@ -880,9 +880,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/variables": {
-    "hash": "ef40bef062cac833",
-    "on": "2026-12-29",
-    "by": "ISS-2374"
+    "hash": "405b62a59c7877d8",
+    "on": "2026-12-31",
+    "by": "ISS-2407"
   },
   "POST /api/projects/:id/variables/:variable/reveal": {
     "hash": "b88cfe5dc70b9588",
@@ -890,9 +890,9 @@
     "by": "ISS-2359"
   },
   "POST /api/projects/:id/variables/proposals": {
-    "hash": "2f4677d051522426",
-    "on": "2026-12-29",
-    "by": "ISS-2359"
+    "hash": "bdc08d77a350f6a1",
+    "on": "2026-12-31",
+    "by": "ISS-2407"
   },
   "POST /api/projects/:id/variables/proposals/:proposal/decision": {
     "hash": "3d0ccf0bb3afb5af",

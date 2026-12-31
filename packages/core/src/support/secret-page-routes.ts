@@ -1,6 +1,5 @@
-// The doors of a project's Secrets page (ISS-1348). `GET …/support/secrets` reads the page whole:
-// requests first, then every secret grouped by what uses it, each saying whether it holds a value and
-// never what (REQ-80 BC-6). `POST …/support/secrets/requests/:ask/write-url` gives the person filling a
+// The doors of a project's Secrets page (ISS-1348). The page is read with the variables list
+// (ISS-2407), which carries its requests and groups, never a value (REQ-80 BC-6). `POST …/support/secrets/requests/:ask/write-url` gives the person filling a
 // request its one-time write URL, for a value that sits in a file: minted for that one slot, by a
 // person who may write it there (env.manage for a variable, project.admin for a testing or connection
 // credential), as a new ask of the same thread, so the thread that asked hears when it is filled. A
@@ -18,7 +17,6 @@ import { actorFor, requireDeclaredOn, requiresOnParam } from '../permissions/ind
 import { refusalOf } from './refusals.js';
 import { againOf, askOf, recordAsk } from './secret-asks.js';
 import { secretWriteOf } from './secret-link.js';
-import { readSecretSlots } from './secret-page.js';
 
 const READ = requiresOnParam('project.read', 'id');
 
@@ -40,9 +38,18 @@ const WRITES = {
 } as const;
 
 export function mountSecretPageRoutes(app: Hono<{ Variables: AuthVars }>): void {
-  app.get('/:id/support/secrets', projectParam, READ, noQuery, async (c) =>
-    c.json(await readSecretSlots(c.req.valid('param').id)),
-  );
+  app.get('/:id/support/secrets', projectParam, READ, noQuery, (c) => {
+    const listAt = `/api/projects/${c.req.valid('param').id}/variables`;
+    c.header('Location', listAt);
+    return c.json(
+      {
+        code: 'SECRET_MOVED',
+        listAt: `GET ${listAt}`,
+        says: 'what a person was asked for, and what is declared, are read with the stored values in one list, as its `requests` and `groups`.',
+      },
+      308,
+    );
+  });
 
   app.post('/:id/support/secrets/requests/:ask/write-url', askParam, READ, noQuery, async (c) => {
     const { id, ask: askId } = c.req.valid('param');

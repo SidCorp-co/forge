@@ -87,7 +87,7 @@ interface Listed {
 function add(token: string, body: Record<string, unknown>) {
   return api(token, 'POST', base(), {
     environment: null,
-    type: 'secret',
+    secret: true,
     protected: false,
     ...body,
   });
@@ -187,11 +187,11 @@ beforeEach(async () => {
 describe('a holder of env.manage holds the variables; everyone else reads names (BC-1, BC-2)', () => {
   it('adds, lists with secrets masked, reveals on request and audits every act without a value', async () => {
     await ok(add(world.owner, { key: 'DATABASE_URL', value: STG_DB, environment: 'stg' }));
-    await ok(add(world.owner, { key: 'LOG_LEVEL', value: 'debug', type: 'plain' }));
+    await ok(add(world.owner, { key: 'LOG_LEVEL', value: 'debug', secret: false }));
     const listed = await ok<Listed>(api(world.owner, 'GET', base()));
     expect(listed.canManage).toBe(true);
     const secret = listed.variables.find((v) => v.key === 'DATABASE_URL');
-    expect(secret).toMatchObject({ environment: 'stg', type: 'secret', value: null });
+    expect(secret).toMatchObject({ environment: 'stg', secret: true, value: null });
     expect(listed.variables.find((v) => v.key === 'LOG_LEVEL')?.value).toBe('debug');
     expect(JSON.stringify(listed)).not.toContain(STG_DB);
 
@@ -255,7 +255,7 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
 
   it('gives a member names and fingerprints, never a value, and refuses its writes and reveals by permission', async () => {
     const created = await ok<{ id: string }>(
-      add(world.owner, { key: 'LOG_LEVEL', value: 'debug', type: 'plain' }),
+      add(world.owner, { key: 'LOG_LEVEL', value: 'debug', secret: false }),
     );
     const listed = await ok<Listed>(api(world.member, 'GET', base()));
     expect(listed.canManage).toBe(false);
@@ -348,7 +348,7 @@ describe('an agent proposes a plain change and a holder of env.manage decides (B
         act: 'set',
         key: 'S3_BUCKET',
         environment: 'stg',
-        type: 'plain',
+        secret: false,
         value: 'stg-bucket',
         reason: 'ISS-12 reads its uploads from the stg bucket',
       }),
@@ -406,7 +406,7 @@ describe('an agent proposes a plain change and a holder of env.manage decides (B
         act: 'set',
         key: 'FEATURE_FLAG',
         environment: null,
-        type: 'plain',
+        secret: false,
         value: 'turned-on-everywhere',
         reason: 'ISS-13 needs it',
       }),
@@ -457,7 +457,7 @@ describe('a declared run receives the effective variables of the environment it 
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({
       environment: 'stg',
-      variables: [{ key: 'DATABASE_URL', type: 'secret', value: STG_DB }],
+      variables: [{ key: 'DATABASE_URL', secret: true, value: STG_DB }],
       withheld: [],
     });
     const audit = await rows<Record<string, unknown>>(

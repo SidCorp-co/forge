@@ -96,7 +96,7 @@ describe('a credential an agent holds no value for is given by a direct write (B
       api(world.owner, 'POST', base(), {
         key: 'TEST_LOGIN',
         environment: 'stg',
-        type: 'secret',
+        secret: true,
         protected: false,
         value: 'granted-stg-test-login',
       }),
@@ -106,7 +106,7 @@ describe('a credential an agent holds no value for is given by a direct write (B
     );
     expect(after.variables.find((v) => v.key === 'TEST_LOGIN')).toMatchObject({
       environment: 'stg',
-      type: 'secret',
+      secret: true,
     });
     const audit = await rows<{ act: string; actor_id: string | null }>(
       sql`SELECT act, actor_id FROM project_variable_events WHERE key = 'TEST_LOGIN' ORDER BY at, id`,

@@ -107,6 +107,7 @@ export { unprovenRoomsOf } from './room-unproven.js';
 export { unhandledRoomMessagesOwed } from './rooms-unhandled.js';
 export { supportRoutes } from './routes.js';
 export { RULE_CARD_RULE, ruleCheckOf, ruleFindingsOwed } from './rule-findings.js';
+export { readSecretSlots } from './secret-page.js';
 export { forgeSupportTool, SUPPORT_TOOL_READS } from './tool.js';
 /**
  * What a recorded item or a release came to, and each promise an environment answered (ISS-1012),

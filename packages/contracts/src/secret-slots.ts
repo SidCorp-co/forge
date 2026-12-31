@@ -122,7 +122,6 @@ export interface SecretSlotsRead {
 	/** Requests waiting first, then the ones filled in the last week; newest first in each. */
 	requests: SecretRequestView[];
 	groups: SecretSlotGroup[];
-	says: string;
 }
 
 /** A one-time write URL the page mints for a request, for a value that sits in a file. */

@@ -9,12 +9,16 @@ import type {
 	VariableProposalView,
 	VariableView,
 } from "@forge/contracts/variables";
+import type { SecretSlotsRead } from "@forge/contracts/secret-slots";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useToastedMutation } from "@/features/project-config";
 import { apiClient } from "@/lib/api/client";
 import { useCopy } from "@/lib/i18n/interface-language";
 
 export interface VariablesRead {
+	/** What agents asked for and has no value yet (ISS-2407): an entry in the requested state. */
+	requests: SecretSlotsRead["requests"];
+	groups: SecretSlotsRead["groups"];
 	variables: VariableView[];
 	environments: { name: string; tier: string }[];
 	canManage: boolean;

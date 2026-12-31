@@ -7,10 +7,8 @@ import { randomUUID } from 'node:crypto';
 import {
   type CreateVariableRequest,
   ENV_MANAGE,
-  MASKED_VARIABLE_TYPES,
   type UpdateVariableRequest,
   type VariableRefusalCode,
-  type VariableType,
   type VariableView,
 } from '@forge/contracts/variables';
 import { db, type Tx } from '../db/client.js';
@@ -31,6 +29,7 @@ import {
   requireDeclaredOn,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
+import { projectConfigPorts } from './ports.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
@@ -87,8 +86,6 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
 
 /** Where a write lands: an environment scope and whether its value is sensitive, or a variable not found. */
 export type WriteTarget = { environment: string | null; sensitive: boolean } | { absent: true };
-
-export const isSensitive = (type: VariableType) => MASKED_VARIABLE_TYPES.includes(type);
 
 /**
  * A credential holding env.manage writes directly, a person's or an agent's (ISS-2359: the right is
@@ -214,9 +211,8 @@ function view(row: VariableRow, value: string | null): VariableView {
     id: row.id,
     key: row.key,
     ref: namedSecretRefOf(row),
-    sensitive: MASKED_VARIABLE_TYPES.includes(row.type),
     environment: row.environment,
-    type: row.type,
+    secret: row.secret,
     protected: row.protected,
     fingerprint: row.fingerprint,
     version: row.version,
@@ -232,13 +228,14 @@ export async function readVariables(projectId: string, userId: string) {
   await requireDeclaredOn(projectId, userId, 'project.read', 'reading the project’s variables');
   const rows = await listAllValues(projectId);
   const seesPlain = holds(caller.access, ENV_MANAGE) && isVaultConfigured();
-  const shown = seesPlain ? rows.filter((r) => r.type === 'plain') : [];
+  const shown = seesPlain ? rows.filter((r) => !r.secret) : [];
   const values = await valuesOf(
     projectId,
     shown.map((r) => r.secretName),
   );
   const proposals = await listProposals(projectId);
   const environments = await declaredEnvironments(projectId);
+  const { requests, groups } = await projectConfigPorts().secretSlots(projectId);
   const { writes, says } = await callerWrites(
     caller,
     environments.map((e) => e.name),
@@ -247,23 +244,25 @@ export async function readVariables(projectId: string, userId: string) {
     variables: [
       ...(await withValueDoors(projectId, [
         ...rows.map((r) =>
-          view(r, seesPlain && r.type === 'plain' ? decrypted(r, values.get(r.secretName)) : null),
+          view(r, seesPlain && !r.secret ? decrypted(r, values.get(r.secretName)) : null),
         ),
         ...(await sharedSecretViews(projectId)),
       ])),
     ],
     environments,
     canManage: holds(caller.access, ENV_MANAGE),
+    requests,
+    groups,
     writes,
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `${says} \`writes\` is what you may write, per environment; \`canManage\` answers ${ENV_MANAGE} alone, never whether you can store a secret. A sensitive value (type secret or file, and every project secret, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret or file value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, type, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
+    says: `${says} \`writes\` is what you may write, per environment; \`canManage\` answers ${ENV_MANAGE} alone, never whether you can store a secret. A secret value (secret: true, every project secret among them, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, secret, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
   };
 }
 
 interface SetInput {
   key: string;
   environment: string | null;
-  type: VariableType;
+  secret: boolean;
   protected: boolean;
   value: string;
 }
@@ -285,7 +284,7 @@ export async function setIn(
   if (held) {
     await putValue(tx, projectId, held.secretName, encryptSecret(input.value));
     const row = await updateVariable(tx, held.id, {
-      type: input.type,
+      secret: input.secret,
       protected: input.protected,
       fingerprint,
       version: held.version + 1,
@@ -296,7 +295,7 @@ export async function setIn(
         variableId: row.id,
         oldFingerprint: held.fingerprint,
         newFingerprint: fingerprint,
-        detail: { ...act.detail, type: row.type, protected: row.protected },
+        detail: { ...act.detail, secret: row.secret, protected: row.protected },
       }),
     ]);
     return row;
@@ -314,7 +313,7 @@ export async function setIn(
     eventOf(caller, row, act.create, {
       variableId: row.id,
       newFingerprint: fingerprint,
-      detail: { ...act.detail, type: row.type, protected: row.protected },
+      detail: { ...act.detail, secret: row.secret, protected: row.protected },
     }),
   ]);
   return row;
@@ -329,7 +328,7 @@ export async function createVariable(
   const caller = await callerOf(projectId, userId);
   await requireWriter(caller, 'adding a variable', {
     environment: req.environment,
-    sensitive: isSensitive(req.type),
+    sensitive: req.secret,
   });
   requireVault();
   const { issue: issueRef, ...input } = req;
@@ -382,12 +381,12 @@ function staleOrNot(row: VariableRow, baseVersion: number): void {
   }
 }
 
-async function targetOf(projectId: string, id: string, type?: VariableType): Promise<WriteTarget> {
+async function targetOf(projectId: string, id: string, secret?: boolean): Promise<WriteTarget> {
   const row = await variableById(db, projectId, id, false);
   if (!row) return { absent: true };
   return {
     environment: row.environment,
-    sensitive: isSensitive(row.type) || (type !== undefined && isSensitive(type)),
+    sensitive: row.secret || secret === true,
   };
 }
 
@@ -399,7 +398,7 @@ export async function changeVariable(
   req: UpdateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'changing a variable', await targetOf(projectId, id, req.type));
+  await requireWriter(caller, 'changing a variable', await targetOf(projectId, id, req.secret));
   requireVault();
   const environments = await declaredEnvironments(projectId);
   const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
@@ -416,17 +415,16 @@ export async function changeVariable(
   const row = await db.transaction(async (tx) => {
     const held = await heldOrRefuse(tx, projectId, id);
     staleOrNot(held, req.baseVersion);
-    const type = req.type ?? held.type;
+    const secret = req.secret ?? held.secret;
     const isProtected = req.protected ?? held.protected;
-    const maskedNow =
-      MASKED_VARIABLE_TYPES.includes(type) && !MASKED_VARIABLE_TYPES.includes(held.type);
+    const maskedNow = secret && !held.secret;
     const judged = req.value ?? (maskedNow ? await heldValue(held, tx) : undefined);
     throwAll(
       writeRefusals(
         {
           key: held.key,
           environment: held.environment,
-          type,
+          secret,
           protected: isProtected,
           value: judged,
         },
@@ -435,7 +433,7 @@ export async function changeVariable(
     );
     const changed = [
       ...(req.value !== undefined ? ['value'] : []),
-      ...(type !== held.type ? ['type'] : []),
+      ...(secret !== held.secret ? ['secret'] : []),
       ...(isProtected !== held.protected ? ['protected'] : []),
     ];
     const fingerprint =
@@ -443,7 +441,7 @@ export async function changeVariable(
     if (req.value !== undefined)
       await putValue(tx, projectId, held.secretName, encryptSecret(req.value));
     const updated = await updateVariable(tx, held.id, {
-      type,
+      secret,
       protected: isProtected,
       fingerprint,
       version: held.version + 1,
@@ -454,7 +452,7 @@ export async function changeVariable(
         variableId: updated.id,
         oldFingerprint: held.fingerprint,
         newFingerprint: fingerprint,
-        detail: { changed, type, protected: isProtected, ...(issueId ? { issue: issueId } : {}) },
+        detail: { changed, secret, protected: isProtected, ...(issueId ? { issue: issueId } : {}) },
       }),
     ]);
     await noteOnIssue(tx, caller, issueId, 'changed', updated, fingerprint);

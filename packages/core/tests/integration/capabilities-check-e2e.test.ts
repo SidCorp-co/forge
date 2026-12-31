@@ -89,7 +89,7 @@ describe('the capability check answers what Forge holds, and counts the asks tha
     const add = await api(token, 'POST', `/api/projects/${world.projectId}/variables`, {
       key: 'CABYCTL_KEY',
       environment: 'stg',
-      type: 'secret',
+      secret: true,
       protected: false,
       value: 'Corr3ct-V4riable-Value',
     });

@@ -6,11 +6,7 @@
 import { ISSUE_TERMINAL_STATUSES, type IssueStatus } from '@forge/contracts/issue-machine';
 import { RULING_ENVIRONMENT_FIELD } from '@forge/contracts/record-events';
 import type { Refusal } from '@forge/contracts/refusal';
-import {
-  MASKED_VARIABLE_TYPES,
-  type VariableRefusalCode,
-  type VariableType,
-} from '@forge/contracts/variables';
+import type { VariableRefusalCode } from '@forge/contracts/variables';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 
 /** An environment as the project document declares it: its name, its tier and its deploy branch. */
@@ -25,7 +21,7 @@ export interface HeldVariable {
   id: string;
   key: string;
   environment: string | null;
-  type: VariableType;
+  secret: boolean;
   protected: boolean;
 }
 
@@ -233,7 +229,7 @@ export function writeRefusals(
   input: {
     key: string;
     environment: string | null;
-    type: VariableType;
+    secret: boolean;
     protected: boolean;
     value: string | undefined;
   },
@@ -260,15 +256,11 @@ export function writeRefusals(
       );
     }
   }
-  if (
-    input.value !== undefined &&
-    MASKED_VARIABLE_TYPES.includes(input.type) &&
-    input.value.length < SCRUB_MIN_SECRET_LENGTH
-  ) {
+  if (input.value !== undefined && input.secret && input.value.length < SCRUB_MIN_SECRET_LENGTH) {
     out.push(
       refusal(
         'VARIABLE_SECRET_TOO_SHORT',
-        `${input.key} is a ${input.type} variable of ${input.value.length} characters, and the log scrubber replaces only values of at least ${SCRUB_MIN_SECRET_LENGTH}, so it would reach a run's output in plain text; store a longer value or make it plain.`,
+        `${input.key} is a secret variable of ${input.value.length} characters, and the log scrubber replaces only values of at least ${SCRUB_MIN_SECRET_LENGTH}, so it would reach a run's output in plain text; store a longer value or make it plain (secret: false).`,
         '/value',
       ),
     );

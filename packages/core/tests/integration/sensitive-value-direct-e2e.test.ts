@@ -56,7 +56,7 @@ const base = () => `/api/projects/${world.projectId}/variables`;
 function add(token: string, body: Record<string, unknown>) {
   return api(token, 'POST', base(), {
     environment: null,
-    type: 'secret',
+    secret: true,
     protected: false,
     ...body,
   });
@@ -157,7 +157,7 @@ const planted = {
   key: 'SENDER_PASSWORD',
   value: 'planted-sender-password-for-the-direct-write',
   environment: 'production',
-  type: 'secret',
+  secret: true,
 };
 
 describe('a credential holding env.manage writes a sensitive value directly (c1)', () => {
@@ -177,7 +177,7 @@ describe('a credential holding env.manage writes a sensitive value directly (c1)
     const master = await masterOf(world.projectId);
     const created = await add(master.token, { ...planted, key: 'MAILER_TOKEN' });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    const plain = await add(master.token, { ...planted, key: 'PLAIN_ONE', type: 'plain' });
+    const plain = await add(master.token, { ...planted, key: 'PLAIN_ONE', secret: false });
     expect(codeOf(plain.body)).toBe('TIER_ACT_EXCEEDS');
   });
 
@@ -253,7 +253,7 @@ describe('the proposal path and the owner opt-in for sensitive values are retire
   it('refuses a proposed secret, a request and a delete of a held secret by name, and still takes a plain one', async () => {
     await ok(add(world.owner, { ...planted, key: 'HELD_SECRET' }));
     for (const body of [
-      { act: 'set', key: 'NEW_SECRET', type: 'secret', value: planted.value },
+      { act: 'set', key: 'NEW_SECRET', secret: true, value: planted.value },
       { act: 'request', key: 'NEEDED_TOKEN' },
       { act: 'delete', key: 'HELD_SECRET' },
     ]) {
@@ -263,13 +263,13 @@ describe('the proposal path and the owner opt-in for sensitive values are retire
     const placed = await proposal({
       act: 'set',
       key: 'CACHE_TTL',
-      type: 'plain',
+      secret: false,
       value: '300',
       place: { where: 'the mailer settings' },
     });
     expect(placed.status).toBe(400);
     expect(JSON.stringify(placed.body)).toContain('place');
-    const plain = await proposal({ act: 'set', key: 'CACHE_TTL', type: 'plain', value: '300' });
+    const plain = await proposal({ act: 'set', key: 'CACHE_TTL', secret: false, value: '300' });
     expect(plain.status, JSON.stringify(plain.body)).toBe(201);
   });
 

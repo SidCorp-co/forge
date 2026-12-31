@@ -9,7 +9,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, Skeleton, Tabs } from "@/design";
 import { formatApiError } from "@/lib/api/error";
 import { useCopy } from "@/lib/i18n/interface-language";
-import { useSecretSlots } from "../secret-slots";
 import { useVariables } from "../variables";
 import { RequestBlock } from "./secrets/request-block";
 import { SlotGroups } from "./secrets/slot-groups";
@@ -64,13 +63,12 @@ export function unlisted(groups: readonly SecretSlotGroup[], rows: readonly Vari
 
 export function ConfigSettings({ projectId, canWrite }: { projectId: string; canWrite: boolean }) {
 	const t = useCopy();
-	const q = useSecretSlots(projectId);
-	const values = useVariables(projectId);
+	const q = useVariables(projectId);
 	const [landing] = useState(() => landingOf(window.location.search));
 	const [hash] = useState(() => window.location.hash.slice(1));
 	const [chosen, setChosen] = useState<ConfigView | null>(null);
 	const read = q.data;
-	const rows = values.data?.variables;
+	const rows = read?.variables;
 	const landed = useMemo(() => (read ? landedOn(read, landing) : null), [read, landing]);
 	const view: ConfigView = chosen ?? (landing.ask || landed?.request || hash === "requests" ? "requests" : "values");
 	const linkedRow = useMemo(() => {
@@ -107,7 +105,6 @@ export function ConfigSettings({ projectId, canWrite }: { projectId: string; can
 			) : (
 				<div id="variables" className="scroll-mt-24 pt-4">
 					<VariablesList projectId={projectId} linkedRow={linkedRow} />
-					{q.isError ? <ErrorState message={formatApiError(q.error)} onRetry={() => void q.refetch()} /> : null}
 					{read && rows ? (
 						<SlotGroups projectId={projectId} groups={unlisted(read.groups, rows)} requested={requested} linked={landed?.slot ?? null} canWrite={canWrite} />
 					) : null}

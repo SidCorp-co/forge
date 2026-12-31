@@ -62,7 +62,7 @@ async function ok<T = Record<string, unknown>>(r: Promise<{ status: number; body
 const add = (token: string, body: Record<string, unknown>) =>
   api(token, 'POST', `/api/projects/${world.projectId}/variables`, {
     environment: null,
-    type: 'secret',
+    secret: true,
     protected: false,
     ...body,
   });
@@ -200,7 +200,7 @@ describe('a forge-ops compose target receives its environment variables server-s
     });
     await ok(add(world.owner, { key: 'DATABASE_URL', value: ALL_DB }));
     await ok(add(world.owner, { key: 'DATABASE_URL', value: STG_DB, environment: 'stg' }));
-    await ok(add(world.owner, { key: 'LOG_LEVEL', value: 'warn', type: 'plain' }));
+    await ok(add(world.owner, { key: 'LOG_LEVEL', value: 'warn', secret: false }));
     await ok(
       add(world.owner, {
         key: 'STRIPE_KEY',

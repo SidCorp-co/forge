@@ -9,11 +9,7 @@
 // committed before the value leaves, and scrubbed whatever its type. Protection itself never moves.
 
 import { SELF_JOB } from '@forge/contracts/project-config';
-import {
-  MASKED_VARIABLE_TYPES,
-  type RunVariablesView,
-  type VariableRefusalCode,
-} from '@forge/contracts/variables';
+import type { RunVariablesView, VariableRefusalCode } from '@forge/contracts/variables';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, jobs, projects } from '../db/schema.js';
@@ -289,7 +285,7 @@ export async function deliverRunVariables(args: {
         `${v.key} names a value the store does not hold; nothing was delivered.`,
       );
     try {
-      return { key: v.key, type: v.type, value: decryptSecret(enc) };
+      return { key: v.key, secret: v.secret, value: decryptSecret(enc) };
     } catch {
       throw refuse(
         'VARIABLE_VALUE_UNREADABLE',
@@ -329,9 +325,7 @@ export async function deliverRunVariables(args: {
   const ruled = new Set(ruling ? chosen.filter((v) => v.protected).map((v) => v.key) : []);
   projectConfigPorts().rememberHandedOut(
     run.scrubKey,
-    variables
-      .filter((v) => MASKED_VARIABLE_TYPES.includes(v.type) || ruled.has(v.key))
-      .map((v) => v.value),
+    variables.filter((v) => v.secret || ruled.has(v.key)).map((v) => v.value),
   );
   return {
     ok: true,

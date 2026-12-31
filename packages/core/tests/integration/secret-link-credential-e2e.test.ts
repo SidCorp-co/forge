@@ -108,12 +108,10 @@ describe('a credential given through the secret link (ISS-1328)', () => {
   it('is kept at the slot the link names and read by the run at the testing-profile door', async () => {
     const link = new URL(secretLinkOf('https://forge.example.test', world.slug, randomUUID()));
     expect(link.pathname).toBe(`/projects/${world.slug}/settings`);
-    expect(link.searchParams.get('tab')).toBe('secrets');
+    expect(link.searchParams.get('tab')).toBe('variables');
 
     // the page lists the profile's service, in plain words, with the door its value is written at
-    const page = await ok(
-      api(world.token, 'GET', `/api/projects/${world.projectId}/support/secrets`),
-    );
+    const page = await ok(api(world.token, 'GET', `/api/projects/${world.projectId}/variables`));
     const groups = page.groups as {
       kind: string;
       slots: {

@@ -1,4 +1,4 @@
-// The Values list of Settings → Variables & Secrets (REQ-80 BC-1, BC-2, BC-6): every entry as key, scope, type and
+// The Values list of Settings → Variables & Secrets (REQ-80 BC-1, BC-2, BC-6): every entry as key, scope, plain or secret, and
 // protected flag in one flush table, like GitLab's CI/CD variables. A holder of env.manage reads a
 // plain value inline, reveals a secret one at a time, adds, edits and deletes, and decides what
 // agents proposed; anyone else reads names. Values are never kept past the row that revealed them.
@@ -25,7 +25,7 @@ import { useCopy } from "@/lib/i18n/interface-language";
 import { refreshVariableEvents, useDeleteVariable, useVariables, variablesApi } from "../variables";
 import { CopyVariable } from "./copy-variable";
 import { VariableForm } from "./variable-form";
-import { TYPE_LABEL, variableLabel } from "./variable-labels";
+import { variableLabel } from "./variable-labels";
 import { VariableHistory, VariableProposals } from "./variable-proposals";
 
 export function VariablesList({ projectId, linkedRow }: { projectId: string; linkedRow: string | null }) {
@@ -113,7 +113,7 @@ function VariableTable({
 				<TR>
 					<TH>{t("settings.project.variables.key")}</TH>
 					<TH>{t("settings.project.variables.environment")}</TH>
-					<TH>{t("settings.project.variables.type")}</TH>
+					<TH>{t("settings.project.variables.kind")}</TH>
 					<TH>{t("settings.project.variables.value")}</TH>
 					{canManage && <TH aria-label={t("settings.project.variables.actions")} />}
 				</TR>
@@ -132,7 +132,7 @@ function VariableTable({
 							)}
 						</TD>
 						<TD className="text-muted">{v.environment ?? t("settings.project.variables.allEnvironments")}</TD>
-						<TD className="text-muted">{t(TYPE_LABEL[v.type])}</TD>
+						<TD className="text-muted">{t(v.secret ? "settings.project.variables.secret" : "settings.project.variables.plain")}</TD>
 						<TD>
 							<ValueCell projectId={projectId} variable={v} canManage={canManage} />
 						</TD>
@@ -187,7 +187,7 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 			<span translate="no" className="font-mono text-12 text-subtle" title={variable.fingerprint} data-testid="fingerprint">
 				{variable.fingerprint.slice(0, 8)}
 			</span>
-			{canManage && variable.sensitive && (
+			{canManage && variable.secret && (
 				<Button
 					variant="ghost"
 					loading={busy}
@@ -207,7 +207,7 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 					{t("settings.project.variables.reveal")}
 				</Button>
 			)}
-			{canManage && variable.sensitive && <CopyVariable projectId={projectId} variableId={variable.id} name={variableLabel(variable)} />}
+			{canManage && variable.secret && <CopyVariable projectId={projectId} variableId={variable.id} name={variableLabel(variable)} />}
 			{error && <span className="text-12 text-danger">{error}</span>}
 		</span>
 	);

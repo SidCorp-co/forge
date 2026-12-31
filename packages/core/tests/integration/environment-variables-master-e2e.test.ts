@@ -72,7 +72,7 @@ interface Listed {
 function add(token: string, body: Record<string, unknown>) {
   return api(token, 'POST', base(), {
     environment: null,
-    type: 'plain',
+    secret: false,
     protected: false,
     ...body,
   });
@@ -222,7 +222,7 @@ describe("the project's master writes its own dev environment directly (ISS-1831
         act: 'set',
         key: 'S3_BUCKET',
         environment: 'production',
-        type: 'plain',
+        secret: false,
         value: 'prod-bucket',
         reason: 'ISS-31 reads its uploads from the production bucket',
       }),
@@ -243,7 +243,7 @@ describe("the project's master writes its own dev environment directly (ISS-1831
       key: 'X_KEY',
       value: 'x-value-123',
       environment: null,
-      type: 'secret',
+      secret: true,
       protected: false,
     });
     expect(across.status).toBeGreaterThanOrEqual(400);

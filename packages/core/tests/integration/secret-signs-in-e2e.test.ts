@@ -398,9 +398,9 @@ describe('the variables door holds the same check and the same refusal (ISS-2143
   it('refuses a type, a protection, or a change with no value, by name, and writes nothing', async () => {
     const v = await variable('dev/qa');
     const bodies = [
-      { type: 'plain', value: 'x-2143-plain' },
+      { secret: false, value: 'x-2143-plain' },
       { protected: true },
-      { type: 'secret' },
+      { secret: true },
     ];
     for (const body of bodies) {
       const res = await change(v, body);

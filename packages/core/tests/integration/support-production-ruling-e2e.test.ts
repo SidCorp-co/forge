@@ -146,7 +146,7 @@ beforeAll(async () => {
     key: 'STRIPE_KEY',
     value: STRIPE,
     environment: 'production',
-    type: 'secret',
+    secret: true,
     protected: true,
   });
   expect(added.status, JSON.stringify(added.body)).toBeLessThan(300);

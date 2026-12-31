@@ -57,8 +57,8 @@ describe('heldEventsOf (FB-1543)', () => {
       INSERT INTO project_secrets (project_id, scope, name, value_enc)
       VALUES (${projectId}, 'var', 'sid-sso-client-id', ${Buffer.from('x')})`);
     await db.execute(sql`
-      INSERT INTO project_variables (project_id, key, type, protected, secret_name, fingerprint)
-      VALUES (${projectId}, 'SID_SSO_CLIENT_ID', 'secret', true, 'sid-sso-client-id', 'f')`);
+      INSERT INTO project_variables (project_id, key, secret, protected, secret_name, fingerprint)
+      VALUES (${projectId}, 'SID_SSO_CLIENT_ID', true, true, 'sid-sso-client-id', 'f')`);
     const after = await heldEventsOf(
       projectId,
       { ...named, question: [answered.slice(0, 8)] },
@@ -102,8 +102,8 @@ describe('heldEventsOf (FB-1543)', () => {
     const setVariable = async (environment: string | null, name: string) => {
       await store('var', name);
       await db.execute(sql`
-        INSERT INTO project_variables (project_id, key, environment, type, protected, secret_name, fingerprint)
-        VALUES (${projectId}, 'SID_SSO_CLIENT_ID', ${environment}, 'secret', true, ${name}, 'f')`);
+        INSERT INTO project_variables (project_id, key, environment, secret, protected, secret_name, fingerprint)
+        VALUES (${projectId}, 'SID_SSO_CLIENT_ID', ${environment}, true, true, ${name}, 'f')`);
     };
     await db.execute(sql`DELETE FROM project_variables WHERE project_id = ${projectId}`);
 

@@ -75,7 +75,7 @@ async function heldValues(
     effective: chosen.map((v) => ({
       id: v.id,
       key: v.key,
-      type: v.type,
+      secret: v.secret,
       protected: v.protected,
       fingerprint: v.fingerprint,
       value: decrypted(v, stored.get(v.secretName)),
@@ -166,7 +166,7 @@ async function writeTarget(args: {
       environment: environment.name,
       target: { kind: 'forge-ops', name: target.target },
       via: args.via,
-      written: written.map((v) => ({ key: v.key, type: v.type, fingerprint: v.fingerprint })),
+      written: written.map((v) => ({ key: v.key, secret: v.secret, fingerprint: v.fingerprint })),
       withheld: plan.withheld,
     },
     target,

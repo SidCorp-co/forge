@@ -183,7 +183,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     secrets,
     secretRoutes,
     variables: variableRows
-      .filter((v) => v.type === 'secret')
+      .filter((v) => v.secret)
       .map((v) => ({ key: v.key, environment: v.environment })),
     environments: environments.map((e) => ({
       name: e.name,

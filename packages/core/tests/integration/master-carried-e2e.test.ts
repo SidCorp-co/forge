@@ -111,8 +111,8 @@ describe('what the master before this one was carrying', () => {
       INSERT INTO project_secrets (project_id, scope, name, value_enc)
       VALUES (${projectId}, 'var', 'sid-sso-client-id', ${Buffer.from('x')})`);
     await db.execute(sql`
-      INSERT INTO project_variables (project_id, key, type, protected, secret_name, fingerprint)
-      VALUES (${projectId}, 'SID_SSO_CLIENT_ID', 'secret', true, 'sid-sso-client-id', 'f')`);
+      INSERT INTO project_variables (project_id, key, secret, protected, secret_name, fingerprint)
+      VALUES (${projectId}, 'SID_SSO_CLIENT_ID', true, true, 'sid-sso-client-id', 'f')`);
     const lapsed = await readCarried(projectId);
     expect(lapsed.urgent.map((u) => u.issueId)).toEqual([hotfix.id, held.id]);
     expect(lapsed.held).toBe(0);

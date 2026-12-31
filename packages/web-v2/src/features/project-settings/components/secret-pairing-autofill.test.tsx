@@ -13,7 +13,7 @@ describe("a text input beside a password input is marked as no login", () => {
 		const client = new QueryClient();
 		const { container } = render(
 			<QueryClientProvider client={client}>
-				<VariableForm projectId="p" environments={[]} rows={[]} editing={{ type: "secret", ref: null, key: "K", environment: null, protected: false, id: "i", version: 1 } as never} onDone={() => {}} />
+				<VariableForm projectId="p" environments={[]} rows={[]} editing={{ secret: true, ref: null, key: "K", environment: null, protected: false, id: "i", version: 1 } as never} onDone={() => {}} />
 			</QueryClientProvider>,
 		);
 		// editing a secret: the Key is a text input, the Value masked

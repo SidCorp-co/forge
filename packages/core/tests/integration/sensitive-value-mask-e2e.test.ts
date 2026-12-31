@@ -32,7 +32,7 @@ import { runExternalChatTurn } from '../../src/assistant/external-chat.js';
 import { recordDeliveredReply } from '../../src/conversations/index.js';
 import { db } from '../../src/db/client.js';
 import { register } from '../../src/integrations/llm/registry.js';
-import type { ChatRequest } from '../../src/integrations/llm/types.js';
+import type { ChatStreamRequest } from '../../src/integrations/llm/types.js';
 import { encryptJson } from '../../src/integrations/vault.js';
 import { prepareClaimedJob } from '../../src/jobs/prepare-claimed-job.js';
 import { api, userToken } from '../helpers/api.js';
@@ -99,7 +99,7 @@ async function box() {
 
 describe('a prompt holds no sensitive value (a value under 6 characters is left as written)', () => {
   it('the chat turn: what the person typed is masked before it reaches the model', async () => {
-    const sent: ChatRequest[] = [];
+    const sent: ChatStreamRequest[] = [];
     register('openai', () => ({
       id: 'scripted',
       defaultModel: 'scripted-model',

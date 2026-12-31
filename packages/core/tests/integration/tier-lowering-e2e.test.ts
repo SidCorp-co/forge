@@ -67,7 +67,7 @@ const writesProduction = async (environment = 'production') => {
     key: 'TIER_PROBE',
     value: 'probe-value-1',
     environment,
-    type: 'plain',
+    secret: false,
     protected: false,
     issue: 'ISS-41',
   });

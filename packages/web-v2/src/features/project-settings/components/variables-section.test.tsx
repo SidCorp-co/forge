@@ -26,9 +26,8 @@ const row = (over: Partial<VariableView>): VariableView => ({
 	id: SECRET_ID,
 	key: "DATABASE_URL",
 	ref: null,
-	sensitive: true,
 	environment: "production",
-	type: "secret",
+	secret: true,
 	protected: true,
 	fingerprint: "0f0f0f0f0f0f0f0f",
 	version: 3,
@@ -46,7 +45,7 @@ const proposal: VariableProposalView = {
 	act: "set",
 	key: "LOG_LEVEL",
 	environment: null,
-	type: "plain",
+	secret: false,
 	protected: false,
 	fingerprint: "1a1a1a1a1a1a1a1a",
 	status: "proposed",
@@ -61,7 +60,7 @@ const proposal: VariableProposalView = {
 function core(canManage: boolean, proposals: VariableProposalView[] = [], named = false, decided: Record<string, unknown> = { ...proposal, status: "rejected" }): Call[] {
 	const variables = [
 		row({}),
-		row({ id: PLAIN_ID, key: "LOG_LEVEL", environment: null, type: "plain", protected: false, sensitive: false, value: canManage ? "info" : null }),
+		row({ id: PLAIN_ID, key: "LOG_LEVEL", environment: null, secret: false, protected: false, value: canManage ? "info" : null }),
 		...(named ? [row({ id: NAMED_ID, key: "secret:epod/cloudflare", ref: "epod/cloudflare", environment: null, protected: false })] : []),
 	];
 	return fakeCore((c) => {
@@ -120,7 +119,7 @@ describe("the Values list", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Save variable" }));
 		await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toBeDefined());
 		const body = calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>;
-		expect(body).toMatchObject({ baseVersion: 3, type: "plain", protected: false });
+		expect(body).toMatchObject({ baseVersion: 3, secret: false, protected: false });
 		expect(body).not.toHaveProperty("value");
 	});
 

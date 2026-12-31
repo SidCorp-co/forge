@@ -1,6 +1,6 @@
 // ISS-2356: the values every `delivered` event names, masked by name in box acts and run reports.
 import { parseSecretRef } from '@forge/contracts/project-config';
-import { MASKED_VARIABLE_TYPES, parseVariableRef } from '@forge/contracts/variables';
+import { parseVariableRef } from '@forge/contracts/variables';
 import { SCRUB_MIN_SECRET_LENGTH, scrubSecretsDeep } from '@forge/observability';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -87,7 +87,7 @@ export async function handedSecretsOfProject(projectId: string): Promise<HandedS
     const variables = await listVariables(projectId);
     for (const d of byId) {
       const v = variables.find((x) => x.id === d.variableId);
-      if (!v || !MASKED_VARIABLE_TYPES.includes(v.type)) continue;
+      if (!v?.secret) continue;
       const value = decrypted((await valuesOf(projectId, [v.secretName])).get(v.secretName));
       if (value !== null) found.push(...partsOf(v.key, value));
     }

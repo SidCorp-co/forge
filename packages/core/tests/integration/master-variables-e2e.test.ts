@@ -42,7 +42,7 @@ beforeEach(async () => {
     ok(
       api(owner, 'POST', `/api/projects/${world.projectId}/variables`, {
         environment: null,
-        type: 'secret',
+        secret: true,
         protected: false,
         ...body,
       }),

@@ -102,7 +102,7 @@ const propose = (body: Record<string, unknown>) =>
     act: 'set',
     key: 'SMTP_FROM',
     environment: null,
-    type: 'plain',
+    secret: false,
     value: PLANTED,
     reason: 'the owner asked for a new mailbox to send from',
     ...body,
@@ -207,7 +207,7 @@ describe('the asker reads a secret the master wrote directly, audited as a revea
     const created = await api(w.master, 'POST', base(), {
       key: 'SMTP_PASSWORD',
       environment: null,
-      type: 'secret',
+      secret: true,
       protected: false,
       value: SECRET,
     });

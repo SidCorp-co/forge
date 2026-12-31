@@ -39,7 +39,7 @@ describe('ISS-1328: support.secret_link answers the link of one declared slot', 
       key: 'DATABASE_URL',
       value: 'postgres://example.test/stg',
       environment: null,
-      type: 'plain',
+      secret: false,
       protected: false,
     });
     expect(variable.status, JSON.stringify(variable.body)).toBeLessThan(300);

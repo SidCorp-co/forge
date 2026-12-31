@@ -9,13 +9,6 @@ import { z } from "zod";
 import { REASON_TEXT_MAX } from "./reason-text.js";
 import type { RefusalStatuses } from "./refusal.js";
 
-/** plain: shown to a holder of env.manage; secret: masked, revealed one at a time; file: a file's content. */
-export const VARIABLE_TYPES = ["plain", "secret", "file"] as const;
-export type VariableType = (typeof VARIABLE_TYPES)[number];
-
-/** The types whose value is masked in a list and scrubbed from what a run prints. */
-export const MASKED_VARIABLE_TYPES: readonly VariableType[] = ["secret", "file"];
-
 /** An environment variable's name, as a shell and a container runtime take it. */
 export const VARIABLE_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,254}$/;
 
@@ -44,7 +37,7 @@ export const VARIABLE_REFUSAL_CODES = [
 	"VARIABLE_ENVIRONMENT_UNKNOWN",
 	/** A protected variable scoped to an environment whose tier is not production (BC-2). */
 	"VARIABLE_PROTECTED_NOT_PRODUCTION",
-	/** A secret or file value shorter than the log scrubber replaces. */
+	/** A secret value shorter than the log scrubber replaces. */
 	"VARIABLE_SECRET_TOO_SHORT",
 	/** The project already holds that key at that scope. */
 	"VARIABLE_EXISTS",
@@ -113,12 +106,19 @@ const environment = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/).nullable();
 const variableWriteIssue = z.string().trim().min(1).max(200);
 const issueRef = variableWriteIssue.optional();
 
+/** The axis `type` was folded into `secret` (ISS-2407): sent, it is refused by name. */
+const typeRetired = z
+	.never({ error: "`type` was removed (ISS-2407): send secret: true or false; a file's content is a secret value" })
+	.optional();
+
 /** `POST /api/projects/:id/variables`. */
 export const createVariableRequestSchema = z.strictObject({
 	key,
 	value,
 	environment,
-	type: z.enum(VARIABLE_TYPES),
+	/** A secret value is masked in every list, revealed one at a time and cut from what a run prints. */
+	secret: z.boolean(),
+	type: typeRetired,
 	protected: z.boolean(),
 	issue: issueRef,
 });
@@ -128,7 +128,8 @@ export type CreateVariableRequest = z.infer<typeof createVariableRequestSchema>;
 export const updateVariableRequestSchema = z.strictObject({
 	baseVersion: z.number().int().min(1),
 	value: value.optional(),
-	type: z.enum(VARIABLE_TYPES).optional(),
+	secret: z.boolean().optional(),
+	type: typeRetired,
 	protected: z.boolean().optional(),
 	issue: issueRef,
 });
@@ -152,7 +153,8 @@ export const proposeVariableRequestSchema = z.strictObject({
 	act: z.enum(VARIABLE_PROPOSAL_ACTS),
 	key,
 	environment,
-	type: z.enum(VARIABLE_TYPES).optional(),
+	secret: z.boolean().optional(),
+	type: typeRetired,
 	/** Left out, a set keeps the protection of the variable it changes; false on a protected one is refused. */
 	protected: z.boolean().optional(),
 	value: value.optional(),
@@ -174,16 +176,15 @@ export interface VariableView {
 	id: string;
 	key: string;
 	ref: string | null;
-	sensitive: boolean;
 	shared?: true;
 	environment: string | null;
-	type: VariableType;
+	secret: boolean;
 	protected: boolean;
 	/** A keyed digest of the value: equal values read equal, and no value can be read back from it. */
 	fingerprint: string;
 	version: number;
 	valueAt?: string[];
-	/** The value, for a plain or file variable read by a person holding env.manage; null otherwise. */
+	/** The value, for a plain variable read by a person holding env.manage; null otherwise. */
 	value: string | null;
 	updatedAt: string;
 	updatedBy: string | null;
@@ -228,7 +229,7 @@ export interface VariableProposalView {
 	act: VariableProposalAct;
 	key: string;
 	environment: string | null;
-	type: VariableType | null;
+	secret: boolean | null;
 	protected: boolean | null;
 	/** The proposed value's fingerprint; the value itself is never answered. */
 	fingerprint: string | null;
@@ -250,7 +251,7 @@ export interface RunVariablesView {
 		| { kind: "job"; id: string }
 		| { kind: "run"; id: string; session: string }
 		| { kind: "master"; session: string };
-	variables: { key: string; type: VariableType; value: string }[];
+	variables: { key: string; secret: boolean; value: string }[];
 	/** Protected keys this run is not given, said rather than silently left out. */
 	withheld: string[];
 	/**
@@ -286,7 +287,7 @@ export interface TargetVariablesView {
 	target: { kind: "forge-ops"; name: string };
 	/** `sync`: the explicit act; `deploy`: the write a deploy through Forge makes before it deploys. */
 	via: "sync" | "deploy";
-	written: { key: string; type: VariableType; fingerprint: string }[];
+	written: { key: string; secret: boolean; fingerprint: string }[];
 	withheld: { key: string; why: string }[];
 }
 

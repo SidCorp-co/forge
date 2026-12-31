@@ -79,7 +79,7 @@ export async function storedIn(projectId: string): Promise<StoredItem[]> {
       name: secret ?? v.key,
       ref: secret ? { scheme: 'secret', path: secret } : { scheme: 'var', path: v.key },
       environment: v.environment,
-      description: `${v.type} variable${v.protected ? ', protected' : ''}`,
+      description: `${v.secret ? 'secret' : 'plain'} variable${v.protected ? ', protected' : ''}`,
     };
   });
   const named = new Set(items.filter((i) => i.kind === 'secret').map((i) => i.name));

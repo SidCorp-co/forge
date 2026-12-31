@@ -210,7 +210,7 @@ describe("each tab's rail lists its own groups", () => {
       ],
       says: "",
     };
-    const links = await railOn("variables", [[["project", P, "secret-slots"], read], [["project", P, "variables"], { variables: [], environments: [], canManage: true, proposalsWaiting: 0 }], [["project", P, "variables", "proposals"], { proposals: [] }]]);
+    const links = await railOn("variables", [[["project", P, "variables"], { ...read, variables: [], environments: [], canManage: true, proposalsWaiting: 0 }], [["project", P, "variables", "proposals"], { proposals: [] }]]);
     await waitFor(() => expect(links()).toEqual(["App · Production", "Test accounts · Dev, Stg"]));
   });
 

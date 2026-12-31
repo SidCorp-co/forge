@@ -24,7 +24,7 @@ const v = (key: string, environment: string | null, isProtected = false): HeldVa
   id: `v${++n}`,
   key,
   environment,
-  type: 'secret',
+  secret: true,
   protected: isProtected,
 });
 
@@ -266,7 +266,7 @@ describe('what a variable write is refused for (REQ-80 BC-2)', () => {
   const ok = {
     key: 'DATABASE_URL',
     environment: 'stg',
-    type: 'secret',
+    secret: true,
     protected: false,
     value: 'postgres://x',
   } as const;
@@ -300,16 +300,16 @@ describe('what a variable write is refused for (REQ-80 BC-2)', () => {
       'VARIABLE_SECRET_TOO_SHORT',
     ]);
     expect(writeRefusals({ ...ok, value: '123456' }, environments)).toEqual([]);
-    expect(writeRefusals({ ...ok, type: 'plain', value: 'on' }, environments)).toEqual([]);
+    expect(writeRefusals({ ...ok, secret: false, value: 'on' }, environments)).toEqual([]);
   });
 });
 
 describe('what Forge writes into a forge-ops compose target’s env file (REQ-80 BC-10)', () => {
   const target = { program: '/opt/forge-ops', target: 'epod', secrets: [] };
-  const held = (key: string, value: string, type: 'plain' | 'secret' | 'file' = 'secret') => ({
+  const held = (key: string, value: string, secret = true) => ({
     id: key,
     key,
-    type,
+    secret,
     protected: false,
     fingerprint: `fp-${key}`,
     value,
@@ -319,8 +319,8 @@ describe('what Forge writes into a forge-ops compose target’s env file (REQ-80
     const plan = envWritesOf(
       target,
       [
-        held('TLS_CERT', '-----BEGIN-----', 'file'),
-        held('MOTD', 'line one\nline two', 'plain'),
+        held('TLS_CERT', '-----BEGIN-----\nMIIB'),
+        held('MOTD', 'line one\nline two', false),
         held('HUGE', 'x'.repeat(4_000)),
         held('EDGE', 'y'.repeat(3_900)),
         held('API_KEY', 'sk_live_abcdef'),
@@ -339,7 +339,7 @@ describe('what Forge writes into a forge-ops compose target’s env file (REQ-80
   });
 
   it('cuts a secret as stored and as its JSON argument escapes it, and leaves a plain value', () => {
-    const cut = cutOf([held('PASS', 'a"b\\c-long-secret'), held('MODE', 'on', 'plain')]);
+    const cut = cutOf([held('PASS', 'a"b\\c-long-secret'), held('MODE', 'on', false)]);
     expect(Object.values(cut)).toEqual(['a"b\\c-long-secret', 'a\\"b\\\\c-long-secret']);
   });
 });

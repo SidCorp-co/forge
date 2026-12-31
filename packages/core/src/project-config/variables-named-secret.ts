@@ -15,14 +15,11 @@ function refuseShape(row: VariableRow, req: UpdateVariableRequest): void {
   if (row.secretScope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
     throw refuse('VARIABLE_NAMED_SECRET', ownerDoor(row, 'written'));
   }
-  if (
-    (req.type !== undefined && req.type !== 'secret') ||
-    (req.protected !== undefined && req.protected !== false)
-  ) {
+  if (req.secret === false || (req.protected !== undefined && req.protected !== false)) {
     throw refuse(
       'VARIABLE_NAMED_SECRET',
-      `${row.key} is a project secret: it stays type secret, on every environment and unprotected, so only its value changes; send { baseVersion, value }. Nothing was changed.`,
-      req.type !== undefined ? '/type' : '/protected',
+      `${row.key} is a project secret: it stays secret, on every environment and unprotected, so only its value changes; send { baseVersion, value }. Nothing was changed.`,
+      req.secret === false ? '/secret' : '/protected',
     );
   }
   if (req.value === undefined) {

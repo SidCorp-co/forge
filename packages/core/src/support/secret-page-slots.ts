@@ -103,7 +103,7 @@ export function variableSlot(
       environment,
       variable: row ? { id: row.id, version: row.version } : null,
     },
-    form: form ?? secretFormOf(row?.type === 'file' ? 'file' : 'value'),
+    form: form ?? secretFormOf('value'),
     held: row ? heldOf(s, row.updatedAt, row.updatedBy, s.fills.get(slotKey)) : null,
   };
 }
@@ -209,9 +209,7 @@ export async function slotGroups(
   );
   const stored = new Map(secrets.map((r) => [r.ref, r]));
   const app = [
-    ...s.variables
-      .filter((v) => v.type !== 'plain')
-      .map((v) => variableSlot(s, v.key, v.environment, v)),
+    ...s.variables.filter((v) => v.secret).map((v) => variableSlot(s, v.key, v.environment, v)),
     ...asked.filter((v) => v.ref?.kind === 'variable' && v.held === null),
   ];
   const scopes = [...s.environments.map((e) => e.name), null];

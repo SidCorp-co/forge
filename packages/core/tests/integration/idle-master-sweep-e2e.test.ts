@@ -254,8 +254,8 @@ describe('the idle-master sweep (REQ-130 BC-6)', () => {
       INSERT INTO project_secrets (project_id, scope, name, value_enc)
       VALUES (${p}, 'var', 'sid-sso-client-id', ${Buffer.from('x')})`);
     await db.execute(sql`
-      INSERT INTO project_variables (project_id, key, type, protected, secret_name, fingerprint)
-      VALUES (${p}, 'SID_SSO_CLIENT_ID', 'secret', true, 'sid-sso-client-id', 'f')`);
+      INSERT INTO project_variables (project_id, key, secret, protected, secret_name, fingerprint)
+      VALUES (${p}, 'SID_SSO_CLIENT_ID', true, true, 'sid-sso-client-id', 'f')`);
     await sweepIdleMasters(new Date(since + 126 * 60_000));
     expect(await told()).toBe(1);
   });

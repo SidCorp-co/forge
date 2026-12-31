@@ -3,7 +3,6 @@ import {
   VARIABLE_EVENT_ACTS,
   VARIABLE_PROPOSAL_ACTS,
   VARIABLE_PROPOSAL_STATUSES,
-  VARIABLE_TYPES,
 } from '@forge/contracts/variables';
 import { sql } from 'drizzle-orm';
 import {
@@ -46,7 +45,7 @@ export const projectVariables = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     key: text('key').notNull(),
     environment: text('environment'),
-    type: text('type', { enum: VARIABLE_TYPES }).notNull(),
+    secret: boolean('secret').notNull(),
     protected: boolean('protected').notNull(),
     secretScope: text('secret_scope').notNull().default(VARIABLE_SECRET_SCOPE),
     secretName: text('secret_name').notNull(),
@@ -68,7 +67,6 @@ export const projectVariables = pgTable(
       columns: [t.projectId, t.secretScope, t.secretName],
       foreignColumns: [projectSecrets.projectId, projectSecrets.scope, projectSecrets.name],
     }),
-    typeChk: check('project_variables_type_chk', sql`${t.type} IN (${inList(VARIABLE_TYPES)})`),
     valueUq: uniqueIndex('project_variables_value_uq').on(t.projectId, t.secretScope, t.secretName),
     keyChk: check(
       'project_variables_key_chk',
@@ -76,7 +74,7 @@ export const projectVariables = pgTable(
     ),
     scopeChk: check(
       'project_variables_secret_scope_chk',
-      sql`${t.secretScope} = 'var' OR (${t.type} = 'secret' AND ${t.environment} IS NULL AND ${t.protected} = false)`,
+      sql`${t.secretScope} = 'var' OR (${t.secret} AND ${t.environment} IS NULL AND ${t.protected} = false)`,
     ),
     versionChk: check('project_variables_version_chk', sql`${t.version} >= 1`),
   }),
@@ -101,7 +99,7 @@ export const projectVariableProposals = pgTable(
     act: text('act', { enum: VARIABLE_PROPOSAL_ACTS }).notNull(),
     key: text('key').notNull(),
     environment: text('environment'),
-    type: text('type', { enum: VARIABLE_TYPES }),
+    secret: boolean('secret'),
     protected: boolean('protected'),
     secretName: text('secret_name'),
     fingerprint: text('fingerprint'),

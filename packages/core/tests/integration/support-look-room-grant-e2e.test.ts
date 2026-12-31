@@ -189,7 +189,7 @@ describe("a room's look drives a box as the room's own account (ISS-1394)", () =
         key: 'PLANTED_KEY',
         value: 'planted-value',
         environment: null,
-        type: 'plain',
+        secret: false,
         protected: false,
       }),
       await api(token, 'GET', `${p}/issues`),

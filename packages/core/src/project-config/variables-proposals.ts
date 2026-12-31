@@ -8,7 +8,6 @@ import type {
   ProposeVariableRequest,
   VariableProposalDecisionView,
   VariableProposalView,
-  VariableType,
 } from '@forge/contracts/variables';
 import { db, type Tx } from '../db/client.js';
 import { encryptSecret, fingerprintSecret } from '../integrations/index.js';
@@ -21,7 +20,6 @@ import {
   declaredEnvironments,
   decrypted,
   eventOf,
-  isSensitive,
   refuse,
   requireVault,
   requireWriter,
@@ -51,7 +49,7 @@ function proposalView(p: ProposalRow): VariableProposalView {
     act: p.act,
     key: p.key,
     environment: p.environment,
-    type: p.type,
+    secret: p.secret,
     protected: p.protected,
     fingerprint: p.fingerprint,
     status: p.status,
@@ -67,15 +65,15 @@ function proposalView(p: ProposalRow): VariableProposalView {
 const sensitiveSays = (projectId: string, key: string) =>
   `${key} is sensitive, and a sensitive value is never proposed or approved (ISS-2359): a credential holding env.manage, or the project's own master outside strict, writes it directly with POST /api/projects/${projectId}/variables (PUT /api/projects/${projectId}/variables/<variable> to change it), logged with who, which credential and when. Without that right, hand the act to the project's master; where nobody holds the value, a person gives it under Variables & Secrets in project settings. Nothing was proposed.`;
 
-/** A request names a credential, a secret or file set carries one, and a held sensitive variable stays one. */
+/** A request names a credential, a secret set carries one, and a held sensitive variable stays one. */
 function refuseSensitive(
   projectId: string,
   key: string,
   act: string,
-  type: VariableType | null | undefined,
-  held: { type: VariableType } | undefined,
+  secret: boolean | null | undefined,
+  held: { secret: boolean } | undefined,
 ): void {
-  if (act === 'request' || (type && isSensitive(type)) || (held && isSensitive(held.type))) {
+  if (act === 'request' || secret || held?.secret) {
     throw refuse('VARIABLE_PROPOSAL_SENSITIVE', sensitiveSays(projectId, key), '/act');
   }
 }
@@ -88,10 +86,10 @@ export async function proposeVariable(
 ) {
   const caller = await callerOf(projectId, userId);
   await requireDeclaredOn(projectId, userId, 'project.write', 'proposing a variable change');
-  if (req.act === 'set' && (req.value === undefined || req.type === undefined)) {
+  if (req.act === 'set' && (req.value === undefined || req.secret === undefined)) {
     throw refuse(
       'VARIABLE_PROPOSAL_SHAPE',
-      'a proposal to set a variable carries its value and its type.',
+      'a proposal to set a variable carries its value and secret: false.',
       '/value',
     );
   }
@@ -102,13 +100,13 @@ export async function proposeVariable(
       '/value',
     );
   }
-  refuseSensitive(projectId, req.key, req.act, req.type, undefined);
+  refuseSensitive(projectId, req.key, req.act, req.secret, undefined);
   if (req.value !== undefined) requireVault();
   const { issueId, asked } = await anchorOf(projectId, req);
   const environments = req.act !== 'delete' ? await declaredEnvironments(projectId) : [];
   const row = await db.transaction(async (tx) => {
     const held = await variableAt(tx, projectId, req.key, req.environment);
-    refuseSensitive(projectId, req.key, req.act, req.type, held ?? undefined);
+    refuseSensitive(projectId, req.key, req.act, req.secret, held ?? undefined);
     if (req.act === 'delete' && !held) {
       throw refuse(
         'VARIABLE_NOT_FOUND',
@@ -125,7 +123,7 @@ export async function proposeVariable(
           {
             key: req.key,
             environment: req.environment,
-            type: req.type as VariableType,
+            secret: req.secret as boolean,
             protected: protection.protected,
             value: req.value,
           },
@@ -149,7 +147,7 @@ export async function proposeVariable(
       act: req.act,
       key: req.key,
       environment: req.environment,
-      type: req.act === 'set' ? (req.type ?? null) : null,
+      secret: req.act === 'set' ? (req.secret ?? null) : null,
       protected: protection?.protected ?? null,
       secretName,
       fingerprint,
@@ -206,7 +204,7 @@ export async function decideVariableProposal(
     };
     if (req.decision === 'approve') {
       const held = await variableAt(tx, projectId, proposal.key, proposal.environment);
-      refuseSensitive(projectId, proposal.key, proposal.act, proposal.type, held ?? undefined);
+      refuseSensitive(projectId, proposal.key, proposal.act, proposal.secret, held ?? undefined);
       await approveIn(tx, projectId, caller, proposal, environments, detail);
     }
     if (req.decision === 'reject') {
@@ -267,7 +265,7 @@ async function approveIn(
   const input = {
     key: proposal.key,
     environment: proposal.environment,
-    type: proposal.type ?? 'plain',
+    secret: proposal.secret ?? false,
     protected: proposal.protected ?? false,
     value,
   };

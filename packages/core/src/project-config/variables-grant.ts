@@ -34,7 +34,7 @@ export async function writeVariableByGrant(input: {
     const written = {
       key: input.key,
       environment: input.environment,
-      type: held?.type ?? 'secret',
+      secret: held?.secret ?? true,
       protected: held?.protected ?? tier === 'production',
       value: input.value,
     };

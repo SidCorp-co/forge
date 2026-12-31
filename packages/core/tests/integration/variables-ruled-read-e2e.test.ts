@@ -72,7 +72,7 @@ async function ok<T = Record<string, unknown>>(r: Promise<{ status: number; body
 const add = (token: string, body: Record<string, unknown>) =>
   api(token, 'POST', `/api/projects/${world.projectId}/variables`, {
     environment: null,
-    type: 'secret',
+    secret: true,
     protected: false,
     ...body,
   });
@@ -290,7 +290,7 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
       issue: 'ISS-14',
       act: 'set',
       environment: 'production',
-      type: 'plain',
+      secret: false,
       reason: 'ISS-14 moves the production supplier',
       ...body,
     });
@@ -314,7 +314,7 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
     await ok(
       add(world.owner, {
         key: 'SUPPLIER_URL',
-        type: 'plain',
+        secret: false,
         value: SUPPLIER,
         environment: 'production',
         protected: true,
@@ -355,7 +355,7 @@ describe('no proposal turns a variable’s protection off (BC-12)', () => {
     await ok(
       add(world.owner, {
         key: 'SUPPLIER_REGION',
-        type: 'plain',
+        secret: false,
         value: 'eu-west-first',
         environment: 'production',
         protected: true,
