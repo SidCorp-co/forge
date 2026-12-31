@@ -76,7 +76,6 @@ export interface Holdings {
   environments: HeldEnvironment[];
   boxes: HeldBoxMode[];
   storeTracks: StoreTrackState[];
-  /** The source binding, the connections that cover the repository, and whom to ask (ISS-2394). */
   source?: SourceAccess | null;
 }
 
@@ -102,18 +101,27 @@ function wantsOrigin(
 }
 
 export async function readHoldings(projectId: string): Promise<Holdings> {
-  const [document, profiles, stored, devices, intakeKeys, variableRows, storeTracks, acting, source] =
-    await Promise.all([
-      readProjectDocument(projectId),
-      listTestingProfiles(projectId),
-      listSecretNames(projectId),
-      projectBoxDevices(projectId),
-      capabilityPorts().liveIntakeKeysOf(projectId),
-      listVariables(projectId),
-      capabilityPorts().storeTracksOf(projectId),
-      actingDeclarations(projectId),
-      readSourceAccess(projectId),
-    ]);
+  const [
+    document,
+    profiles,
+    stored,
+    devices,
+    intakeKeys,
+    variableRows,
+    storeTracks,
+    acting,
+    source,
+  ] = await Promise.all([
+    readProjectDocument(projectId),
+    listTestingProfiles(projectId),
+    listSecretNames(projectId),
+    projectBoxDevices(projectId),
+    capabilityPorts().liveIntakeKeysOf(projectId),
+    listVariables(projectId),
+    capabilityPorts().storeTracksOf(projectId),
+    actingDeclarations(projectId),
+    readSourceAccess(projectId),
+  ]);
   const environments = document ? environmentsOf(document.document) : [];
   const standings = await signInStandings(projectId, profiles);
   const valued = new Set(stored.map((s) => s.ref));

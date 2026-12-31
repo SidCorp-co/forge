@@ -15,8 +15,8 @@ import { loginRouteDoor } from '../project-config/index.js';
 import { countHeldAsk } from './held-asks.js';
 import { type Holdings, readHoldings } from './holdings.js';
 import { capabilityPorts, type DeployRoute } from './ports.js';
-import { secretDoor, secretWhat } from './secret-route-words.js';
 import { repositoryHeld } from './repository-held.js';
+import { secretDoor, secretWhat } from './secret-route-words.js';
 
 /** What each kind's words look like; a plain reading of the agent's own sentence, reported back as read. */
 const WORDS: Readonly<Record<Exclude<CapabilityKind, 'other'>, RegExp>> = {

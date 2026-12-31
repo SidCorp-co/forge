@@ -9,8 +9,8 @@ import type { IntegrationRefusalCode } from '@forge/contracts/integrations';
 import { Hono } from 'hono';
 import {
   actingHeaders,
-  MCP_RELAY_BODY_MAX_BYTES,
   holdersToAsk,
+  MCP_RELAY_BODY_MAX_BYTES,
   readRelayTicket,
   relayedBinding,
   relayToUpstream,
