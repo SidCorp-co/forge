@@ -8532,6 +8532,10 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "type": "string"
                   },
+                  "opensPoint": {
+                    "const": true,
+                    "type": "boolean"
+                  },
                   "person": {
                     "maxLength": 200,
                     "minLength": 1,
@@ -8647,8 +8651,8 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "rule": "conversations/access.ts:writableConversation",
-          "why": "a writer in the room: a writing role on its derived scope, and a one-to-one room only its people"
+          "rule": "conversations/tree-placed.ts:writableAsk",
+          "why": "a writer in the room, a writer of a project a message of it is placed on, or a writer of the ask's own project, for that project's asks alone"
         },
         "x-forge-validated": [
           "json",
@@ -8725,8 +8729,8 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "rule": "conversations/access.ts:writableConversation",
-          "why": "a writer in the room: a writing role on its derived scope, and a one-to-one room only its people"
+          "rule": "conversations/tree-placed.ts:writableAsk",
+          "why": "a writer in the room, a writer of a project a message of it is placed on, or a writer of the ask's own project, for that project's asks alone"
         },
         "x-forge-validated": [
           "json",
@@ -8958,8 +8962,8 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "rule": "conversations/access.ts:writableConversation",
-          "why": "a writer in the room: a writing role on its derived scope, and a one-to-one room only its people"
+          "rule": "conversations/tree-placed.ts:writableOrPlaced",
+          "why": "a writer in the room, or a writer of a project a message of it is placed on, placing that message and touching only its project's points"
         },
         "x-forge-validated": [
           "json",
@@ -9110,8 +9114,8 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "rule": "conversations/access.ts:readableConversation",
-          "why": "a reader of the room: a role reaching its derived scope, and a one-to-one room only its people"
+          "rule": "conversations/tree-placed.ts:readableOrPlaced",
+          "why": "a reader of the room, or a reader of a project a message of it is placed on, for that message alone"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
@@ -12730,7 +12734,8 @@
                     "type": "string"
                   },
                   "projectId": {
-                    "minLength": 1,
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "type": "string"
                   },
                   "prompt": {
@@ -18072,8 +18077,31 @@
                   "category": {
                     "anyOf": [
                       {
-                        "maxLength": 100,
-                        "minLength": 1,
+                        "enum": [
+                          "feature",
+                          "bug",
+                          "chore",
+                          "refactor",
+                          "docs",
+                          "documentation",
+                          "test",
+                          "tests",
+                          "review",
+                          "security",
+                          "performance",
+                          "debt",
+                          "contract",
+                          "ops",
+                          "infra",
+                          "ux",
+                          "ui",
+                          "improvement",
+                          "enhancement",
+                          "research",
+                          "spike",
+                          "retrieval",
+                          "release"
+                        ],
                         "type": "string"
                       },
                       {
@@ -23392,6 +23420,14 @@
                           "minimum": 1,
                           "type": "integer"
                         },
+                        "reason": {
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "timingPassedAt": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
                         "to": {
                           "anyOf": [
                             {
@@ -23410,6 +23446,10 @@
                             },
                             {
                               "const": "requirement",
+                              "type": "string"
+                            },
+                            {
+                              "const": "accepted_missed",
                               "type": "string"
                             }
                           ]
@@ -24017,6 +24057,66 @@
                           "kind",
                           "command",
                           "expect"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "ops",
+                            "type": "string"
+                          },
+                          "ops": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "answer": {
+                                "maxLength": 4000,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "build": {
+                                "maxLength": 100,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "read": {
+                                "enum": [
+                                  "pod",
+                                  "log"
+                                ],
+                                "type": "string"
+                              },
+                              "readAt": {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                                "type": "string"
+                              },
+                              "reader": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "target": {
+                                "maxLength": 500,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "reader",
+                              "readAt",
+                              "read",
+                              "target",
+                              "answer",
+                              "build"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "ops"
                         ],
                         "type": "object"
                       }
@@ -25181,6 +25281,15 @@
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "const": "true",
               "type": "string"
             }
           }
@@ -41742,6 +41851,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "requirement": {
+                    "pattern": "^REQ-[1-9]\\d*$",
+                    "type": "string"
                   },
                   "status": {
                     "enum": [
@@ -63693,6 +63806,10 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                         "type": "string"
                       },
+                      "opensPoint": {
+                        "const": true,
+                        "type": "boolean"
+                      },
                       "person": {
                         "maxLength": 200,
                         "minLength": 1,
@@ -63956,6 +64073,37 @@
           {
             "in": "query",
             "name": "rid",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "message",
             "required": false,
             "schema": {
               "maxLength": 100,
@@ -64459,6 +64607,11 @@
                   "to": {
                     "maxLength": 100,
                     "minLength": 1,
+                    "type": "string"
+                  },
+                  "until": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                     "type": "string"
                   },
                   "waitsOn": {
@@ -74947,10 +75100,14 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "on": {
-            "param": "id"
+          "floor": {
+            "on": {
+              "param": "id"
+            },
+            "permission": "project.write"
           },
-          "permission": "project.admin"
+          "rule": "project-config/profile-writer.ts:requireProfileWriter",
+          "why": "project.admin, or outside strict the project's own master where every environment using the profile, and every credential it newly names, is of a tier its policy opens for configuring (ISS-2321 c14); every other write is refused by name"
         },
         "x-forge-validated": [
           "json",
@@ -75725,10 +75882,14 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "on": {
-            "param": "id"
+          "floor": {
+            "on": {
+              "param": "id"
+            },
+            "permission": "project.write"
           },
-          "permission": "project.admin"
+          "rule": "project-config/secret-writer.ts:requireSecretWriter",
+          "why": "project.admin, an agent among them where the secret's sign-in tier opens configuring; or outside strict the project's own master storing a new testing secret whose environments its policy opens for configuring (ISS-2321 c14, ISS-2095 c9); every other write is refused by name"
         },
         "x-forge-validated": [
           "json",
