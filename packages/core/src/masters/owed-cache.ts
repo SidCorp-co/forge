@@ -222,7 +222,6 @@ export async function readMasterWorkForVerdict(
     return workOf(served, projectId, lastDigest, whole);
   }
   const fresh = await runningPredatesAsk(deps, deviceId, projectId);
-  // the verdict waits only its budget, so the composition is the keep's work and never counted as the request's
   const pending = refresh(deps, deviceId, projectId, false, fresh, true).catch((): null => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const budget = new Promise<null>((resolve) => {
