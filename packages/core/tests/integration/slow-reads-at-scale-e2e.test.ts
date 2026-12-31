@@ -369,8 +369,11 @@ const NEEDS_YOU_STATEMENTS = 141;
 // 27k, 24k, 30k, 7k and 15k). ISS-1159 prices +4,000 on each read that lists feedback: its shipped
 // carriers' failing criteria touched 3,931 buffers on this seed, every criterion holding `fail` under
 // its latest pass (rare on forge); priced until a stored latest verdict per criterion answers it.
+// ISS-2379 c6: Needs you 137 to 138, the second persistedCarriage round that weighs an earlier build's
+// carriage (release-batch/served-carriage.ts:servedCarriagesOf); priced until both directions are
+// read in one round (debt f5fbff66).
 const READS = (p: string): Ceiling[] => [
-  { path: `/api/projects/${p}/needs-you`, statements: 137, buffers: 47000 },
+  { path: `/api/projects/${p}/needs-you`, statements: 138, buffers: 47000 },
   { path: `/api/projects/${p}/standings`, statements: 72, buffers: 21000 },
   {
     path: `/api/projects/${p}/needs-you/decisions`,
