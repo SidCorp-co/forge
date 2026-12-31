@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { duplicatesOf } from './same-decision.js';
 
 // @direct-test-of packages/core/src/questions/same-decision.ts
-// ISS-2228 c2 / ISS-2395 c3, c4: one decision asked twice is one ask, whatever the words; a separate decision stays apart.
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 24, 6, min));
 
@@ -30,7 +29,6 @@ describe('duplicatesOf', () => {
         words: 'asked in chat about gw-41: is the iphone build agreed?',
       },
     ]);
-    // red before: only identical words or a shared thread linked two questions, so both read duplicateOf null
     expect(dup.get('d086a8b5-0000-4000-8000-000000000002')).toBe(
       '437091ec-0000-4000-8000-000000000001',
     );
@@ -86,7 +84,6 @@ describe('duplicatesOf', () => {
         words: 'asked in chat about gw-41: is the iphone build agreed?',
       },
     ] as Parameters<typeof duplicatesOf>[0]);
-    // red before: the shared thread grouped the price and icon decisions with q1 as one matter
     expect(dup.has('price')).toBe(false);
     expect(dup.has('icon')).toBe(false);
     expect(dup.has('q2'), 'two open questions stand on GW-41: naming it picks neither').toBe(false);

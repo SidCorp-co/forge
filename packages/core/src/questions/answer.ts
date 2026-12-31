@@ -136,11 +136,9 @@ function refuseAnswerTo(row: QuestionRow, args: AnswerInput, now: Date): Questio
   return current;
 }
 
-/** What the answer said, a decline read as one (ISS-2174). */
 export const saidOf = (s: QuestionStep): string =>
   s.declined ? `Declined: ${s.answerText}` : answeredBody(s);
 
-/** A decline answers none of what the round offers and says why (ISS-2174); a gate or a prompt declines by its own option. */
 function refuseDecline(row: QuestionRow, current: QuestionStep, reason: string): void {
   const own = row.origin?.kind === 'channel_gate' ? 'return' : 'deny';
   if (row.origin?.kind === 'channel_gate' || row.origin?.kind === 'permission_prompt') {

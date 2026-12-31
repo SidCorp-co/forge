@@ -1,7 +1,5 @@
-// A decision put to a person in the project's decision thread in place of a direct message (ISS-2112
-// c5): each post is recorded with the waits it asks, and a person's reply in that thread is recorded
-// against the one it quotes, else against the thread's latest post where that post asks exactly one.
-// A reply that settles nothing it can name is left to the room.
+// A reply in the decision thread settles the wait its quoted post asks, else the one wait the thread's latest post
+// asks; a reply naming nothing it settles is left to the room.
 
 import { and, asc, eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
@@ -21,7 +19,6 @@ import type { RoomRow } from './store.js';
 import { roomAuth } from './thread.js';
 import { VENUE_ASK, type VenueItem } from './venue-ask-record.js';
 
-/** The one item `m` answers: the quoted post's, else the thread's latest post's, where it asks one. */
 function itemOf(
   posts: readonly { messageId: string | null; items: VenueItem[] }[],
   text: string,
@@ -32,7 +29,6 @@ function itemOf(
   return post?.items.length === 1 ? (post.items[0] ?? null) : null;
 }
 
-/** The words of a reply, its quote links taken out. */
 const wordsOf = (text: string) => text.replace(/\[\s*\]\([^)]*\)/g, '').trim();
 
 export async function takeVenueReply(m: RocketChatIncomingMessage): Promise<boolean> {
@@ -124,6 +120,5 @@ async function sayAsOwner(caseId: string, words: string, userId: string): Promis
   return said.ok;
 }
 
-/** A reply in a thread, taken by the product question put there, else by a post of the decision thread. */
 export const takeThreadReply = async (m: RocketChatIncomingMessage): Promise<boolean> =>
   (await takeDeciderReply(m)) || takeVenueReply(m);

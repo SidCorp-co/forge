@@ -284,7 +284,6 @@ async function directDestination(
   namespace: string,
   connectionId: string,
 ): Promise<QuestionDestination> {
-  // the project asks for decisions in a thread others read (ISS-2112 c5): no direct message, no disclosure
   const venue = (await readProjectDocument(input.projectId))?.document.decisionVenue;
   if (venue?.kind === 'thread') {
     return unresolvable(

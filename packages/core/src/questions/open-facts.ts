@@ -29,7 +29,6 @@ export interface QuestionAsked {
   keptAgainst?: string[];
 }
 
-/** A chat post recorded as putting a question. */
 export interface AskPost {
   at: string;
   rid: string;
@@ -40,7 +39,6 @@ export interface AskPost {
 export interface QuestionFacts {
   ageHours: number;
   duplicateOf: string | null;
-  /** The open questions that ask this same decision again (`duplicateOf` names this one). */
   repeatedBy: string[];
   /** Every chat post recorded as putting it, oldest first. */
   posts: AskPost[];

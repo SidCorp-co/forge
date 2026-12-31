@@ -7,17 +7,13 @@ interface Candidate {
   id: string;
   createdAt: Date;
   words: string;
-  /** The key of the issue it is asked on (`GW-41`), which a later question names to repeat it. */
   issueKey?: string | null;
 }
 
 const ISSUE_KEY = /\b[a-z][a-z0-9]{0,9}-\d+\b/g;
 const SHORT_ID = /\b[0-9a-f]{8}\b/g;
 
-/**
- * One decision asked again: the same words, or a later question naming an earlier one by its id or by the key of
- * the one issue only it stands on. Its own issue, a shared thread or the same app is no link (ISS-2395 c4).
- */
+// A repeat has the same words or names an earlier question's id or sole issue key; a shared thread is no link.
 export function duplicatesOf(candidates: readonly Candidate[]): Map<string, string> {
   const ordered = [...candidates].sort(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),

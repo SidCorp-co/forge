@@ -89,7 +89,6 @@ export const QUESTION_REFUSAL_CODES = [
 	"QUESTION_OPTION_TAKES_NO_TEXT",
 	"QUESTION_PRODUCT_NOT_A_QUESTION",
 	"QUESTION_LANGUAGE_NOT_ROOMS",
-	// a decline answers none of what a round offers and says why (ISS-2174)
 	"QUESTION_DECLINE_NEEDS_REASON",
 	"QUESTION_DECLINE_NOT_TAKEN",
 ] as const;

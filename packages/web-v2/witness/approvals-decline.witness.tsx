@@ -1,9 +1,5 @@
-// ISS-2174 (ISS-2395 c1): every request waiting on the viewer has Approve, Decline and Open, and a
-// Decline asks why. The page first draws the read core served before (a choice question and a case
-// waiting on the owner, neither with a declining answer, so no ✕), then the read core serves now: each
-// row's ✕ asks why, refuses an empty reason in place, and posts the typed reason to the door that
-// answers it, a question's `{ round, decline, text }` and a case's say `{ as, body }`.
-//
+// Draws the read served before (no declining answer, no ✕), then the read served now: each row's ✕ asks why,
+// refuses an empty reason in place, and posts the reason to the door that answers it.
 //   pnpm --filter web-v2 witness witness/approvals-decline.witness.tsx --out <dir>
 
 import { type DecisionAnswer, type NeedsYouDecision, needsYouDecisionsSchema } from "@forge/contracts/needs-you-decisions";
@@ -118,7 +114,6 @@ function type(field: HTMLTextAreaElement, text: string) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-/** What each row offers: Approve (its ✓), Decline (its ✕) and Open. */
 function offers(want: boolean): string[] {
   const wrong: string[] = [];
   for (const key of ["q41", "c7"]) {
@@ -131,7 +126,6 @@ function offers(want: boolean): string[] {
   return wrong;
 }
 
-/** Press a row's ✕, refuse an empty reason in place, then send `why` and wait out the Undo. */
 async function decline(key: string, why: string): Promise<string[]> {
   closePeek();
   await wait(200);

@@ -17,12 +17,8 @@ import { AgentWorld, OWNER_ID } from '../helpers/support-agent-world.js';
 // @direct-test-of packages/core/src/support/venue-asks.ts
 // @direct-test-of packages/core/src/support/venue-ask-record.ts
 // @direct-test-of packages/core/src/support/decider-reply.ts
-//
-// ISS-2112 c5 (ISS-2395 c5): a decision a door posts in the project's decision thread in place of a
-// direct message is recorded with the waits it asks, as each door records it (a raise with the item
-// it carries, the reminder's post and its direct message with the waits they link), and the person's
-// reply in that thread is recorded against the wait it quotes, else the thread's latest post where
-// that post asks one wait. A reply on a post asking several that quotes nothing records nothing.
+// A reply in the decision thread records against the wait it quotes, else the latest post's one wait;
+// a reply quoting nothing on a post asking several records nothing.
 
 const w = new AgentWorld();
 let room: Awaited<ReturnType<typeof roomsOfProject>>[number];

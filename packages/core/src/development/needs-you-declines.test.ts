@@ -88,7 +88,6 @@ describe('the answer that says no', () => {
   });
 });
 
-// ISS-2174 (ISS-2395 c1): a person's question lists Decline beside its answers, asking why
 const opt = (id: string, label = id) => ({
   id,
   label,

@@ -1,5 +1,5 @@
-// ISS-2228: core posts no open question from a timer; the master reads each with its facts.
-// The 2026-12-24 flood is planted: duplicates, a thread-answered one, a criterion, a fresh decision.
+// Core posts no open question from a timer; the master reads each with its facts.
+// Planted: duplicates, a thread-answered one, a criterion, a fresh decision.
 // @direct-test-of packages/core/src/questions/open-facts.ts
 // @direct-test-of packages/core/src/questions/read.ts
 // @direct-test-of packages/core/src/questions/answered-on-record.ts
@@ -101,7 +101,7 @@ beforeAll(async () => {
     blocker: 'human',
     askedOf: owner.id,
   });
-  // ISS-2395 c2: what the record answered elsewhere since each was asked, and what it did not
+  // what the record answered elsewhere since each was asked, and what it did not
   await plant('cfDone', 'CF purge token: owner creates 2026-12-24', {
     hoursAgo: 28,
     answeredHoursAgo: 20,
@@ -181,7 +181,6 @@ describe('the master reads the open questions as facts; core posts none', () => 
   it('a question the record already answers is stale and put to nobody; a hold and an answer older than the ask are no answer (ISS-2395 c2)', async () => {
     const { questionFactsOf } = await import('../../src/questions/open-facts.js');
     const facts = await questionFactsOf(projectId, Object.values(ids));
-    // red before: no fact said a question was answered elsewhere on the record
     expect(facts.get(ids.cfA as string)?.answeredOnRecord).toMatchObject({
       by: 'question',
       ref: ids.cfDone,
@@ -290,7 +289,6 @@ describe('the gwork iPhone agreement case (ISS-2395 c3, c4)', () => {
     const before = { questions: await snapshot(), actions: await actions() };
     const owed = await questionsOwedToPerson(gw.project as string);
     const of = (id?: string) => owed.find((q) => q.id === id)?.facts;
-    // red before: d086a8b5's twin read duplicateOf null, and the shared thread grouped the price decision instead
     expect(of(gw.q2)?.duplicateOf).toBe(gw.q1);
     expect(of(gw.q1)?.repeatedBy).toEqual([gw.q2]);
     expect(of(gw.q1)?.posts.map((p) => p.messageId)).toEqual(['7f13b617']);
@@ -301,11 +299,11 @@ describe('the gwork iPhone agreement case (ISS-2395 c3, c4)', () => {
     expect(line).toContain('put in chat by 2 posts (7f13b617, abedeb45), one ask');
     expect(line).not.toContain(`${gw.q2} (`);
 
-    // c4: a separate decision about the same app, in the same thread, stays its own
+    // a separate decision about the same app, in the same thread, stays its own
     expect(of(gw.price)?.duplicateOf).toBeNull();
     expect(of(gw.q1)?.repeatedBy).not.toContain(gw.price);
     expect(line).toContain(`no post has put it to them (${gw.price} (`);
-    // c4: the link records no answer and closes neither question
+    // the link records no answer and closes neither question
     expect(await snapshot()).toEqual(before.questions);
     expect(await actions()).toBe(before.actions);
     expect((await snapshot()).every((q) => q.status === 'open')).toBe(true);

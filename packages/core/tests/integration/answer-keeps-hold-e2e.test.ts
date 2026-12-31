@@ -1,12 +1,6 @@
-/**
- * ISS-2406 c7 (FB-1888): the answer to a question on a requirement is recorded on it as a decision
- * (JU-6); where a dated decision already holds the requirement (whose standing names the master, its project bound to a runner) off its owed work, the
- * answer keeps that hold until its date, and on a requirement with no hold it gives none. Replays
- * REQ-172: a hold dated two days on, then question 632735b3 answered `none`.
- *
- * @direct-test-of packages/core/src/questions/answer-decision.ts
- * @direct-test-of packages/core/src/requirements/standing-facts.ts
- */
+// @direct-test-of packages/core/src/questions/answer-decision.ts
+// @direct-test-of packages/core/src/requirements/standing-facts.ts
+// An answer on a requirement a dated decision holds keeps that hold until its date; with no hold it gives none.
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -57,7 +51,6 @@ beforeEach(async () => {
   say = (method, path, body) => as('owner', method, path, body);
 });
 
-/** An agent's draft requirement owner-held by the project's owner: its standing waits on the Master. */
 async function agentDraft(): Promise<{ id: string; key: string }> {
   const req = await createTestRequirement(world.projectId, 1, 'Sessions register with their run');
   const agent = (await createTestUser({ kind: 'agent' })).id;
@@ -69,11 +62,9 @@ async function agentDraft(): Promise<{ id: string; key: string }> {
   return req;
 }
 
-/** The keys of the items the master owes an act on, as its pass reads them. */
 const owed = async () =>
   (await masterStandingsOwed(world.projectId)).acts.map((a) => `${a.subject.key}: ${a.act}`);
 
-/** The REQ-172 question, round 1 of two options, asked of requirement `id` and answered `none`. */
 async function answeredNone(requirementId: string): Promise<void> {
   const option = (id: string, label: string) => ({
     id,

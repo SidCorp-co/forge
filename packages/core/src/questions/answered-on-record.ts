@@ -1,4 +1,4 @@
-// ISS-2395 c2: an open question the record answered elsewhere since it was asked is stale: listed so, put to nobody.
+// An open question the record answered elsewhere since it was asked is stale: listed so, put to nobody.
 
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -7,7 +7,6 @@ import { reasonedDecisionsOn } from '../issues/index.js';
 import { duplicatesOf, foldedWords } from './same-decision.js';
 
 export interface AnsweredOnRecord {
-  /** Another question of the same decision answered since, a decision on its issue naming it, or its issue ended. */
   by: 'question' | 'decision' | 'issue';
   ref: string;
   at: string;
@@ -59,7 +58,6 @@ async function answeredSince(projectId: string, open: readonly OpenOnRecord[]) {
   }));
 }
 
-/** Each open question the record already answers, and where; one decision's repeats share its record. */
 export async function answeredOnRecordOf(
   projectId: string,
   open: readonly OpenOnRecord[],
