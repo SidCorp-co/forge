@@ -13,7 +13,7 @@ import {
 import { median } from './reply-burst.js';
 import { outcomeNotFirst, teases } from './reply-lead.js';
 import { decisionsIn } from './reply-patterns.js';
-import { choiceIn, flowIn, screenIn, withoutYesOrNo } from './reply-pictured.js';
+import { blockFlowIn, choiceIn, screenIn } from './reply-pictured.js';
 
 export { REPLY_MAX_LINES, ROOM_REPLY_SHAPE };
 
@@ -25,7 +25,7 @@ export const roomReplyMaxLines = (kind: string): number =>
 const OPTION_LINE = BLOCK_OPTION_LINE;
 const CHOICE_WORDS =
   /(?<![\p{L}\p{N}_])(?:either|or|alternatively|two (?:ways|options)|one way|another way|hoặc|hay là|hay|một là|cách một|cách hai)(?![\p{L}\p{N}_])/iu; // i18n-allow: the Vietnamese words of a choice
-const SENTENCE = /[^.?!\n]+[.?!]?/gu;
+const SENTENCE = /(?:[^.?!\n]|[.?!](?=[^\s.?!]))+[.?!]*/gu;
 
 const VI_ASK_WORDS =
   'anh\\s+(?:chọn|duyệt|quyết|cho\\s+phép|xác\\s+nhận)|chọn\\s+(?:một|giúp|cho)|duyệt\\s+hay|có\\s+cho\\s+phép|em\\s+đề\\s+xuất|cho\\s+em\\s+biết|vui\\s+lòng\\s+(?:chọn|duyệt|cho\\s+biết)'; // i18n-allow: Vietnamese ask words
@@ -204,7 +204,7 @@ function pictureFindingsIn(
   voice: PictureVoice,
   post?: PicturePost,
 ): ShapeFinding[] {
-  const said = wordsOnly(withoutYesOrNo(text, asks.options));
+  const said = wordsOnly(text);
   const how = voice === 'master' ? masterHow(post) : AGENT_HOW;
   const found: ShapeFinding[] = [];
   if (!asks.block && screenIn(said) && !pictures.includes('marked_screenshot')) {
@@ -214,7 +214,7 @@ function pictureFindingsIn(
     });
   }
   if (pictures.some((p) => p === 'diagram' || p === 'table')) return found;
-  if (flowIn(said)) {
+  if (blockFlowIn(said, asks.options.map(wordsOnly))) {
     found.push({
       rule: 'ROOM_REPLY_FLOW_NO_PICTURE',
       problem: `it walks a flow with no diagram or table: ${how.flow}`,

@@ -238,6 +238,25 @@ describe('the picture flag says how the one who asked makes the picture (ISS-231
     expect(await flagsOf(flows)).toContain('(ROOM_REPLY_FLOW_NO_PICTURE)');
   });
 
+  // biome-ignore format: the planted drafts stay on the one line the language directive covers
+  const [asked, backgroundFirst, steps] = ['@chuongld Ai cấp lại mã Rocket.Chat cho SSO được ạ?\n1. Anh hoặc anh Thanh (em đề xuất)\n2. Người khác giữ admin RC, anh cho em tên\nAnh trả lời 1 hoặc 2.\nVì mã cũ hết hạn nên SSO chưa gửi được tin vào phòng.', 'Mã cũ của SSO đã hết hạn từ sáng nay.\nAi cấp lại mã Rocket.Chat cho SSO được ạ?\n1. Anh hoặc anh Thanh (em đề xuất)\n2. Người khác giữ admin RC, anh cho em tên\nAnh trả lời 1 hoặc 2.', 'Anh làm giúp em được không ạ?\n1. Anh mở trang quản trị Rocket.Chat\n2. Anh tạo mã mới rồi gửi cho em\n3. Em kiểm lại rồi báo anh'] as const; // i18n-allow: FB-1863 plants
+  it.each([
+    asked,
+    'Do you approve 0.39.1 for production?\n1. Ship 0.39.1 now (recommended)\n2. Hold it a day, the old build stays\nReply 1 or 2.\nIt passed staging this morning.',
+  ])(
+    'a question-first ask with numbered options, one recommended, owes no background or flow finding (ISS-2287 c56): %s',
+    async (draft) => {
+      const flags = await flagsOf(draft);
+      expect(flags).not.toContain('ROOM_REPLY_BACKGROUND_FIRST');
+      expect(flags).not.toContain('ROOM_REPLY_FLOW_NO_PICTURE');
+    },
+  );
+
+  it('background above the question, or options that are steps, are still named (ISS-2287 c56)', async () => {
+    expect(await flagsOf(backgroundFirst)).toContain('(ROOM_REPLY_BACKGROUND_FIRST)');
+    expect(await flagsOf(steps)).toContain('(ROOM_REPLY_FLOW_NO_PICTURE)');
+  });
+
   it('a draft that already carries its picture is owed none', async () => {
     const r = await masterDraftCheck(actor, {
       draft: screen,

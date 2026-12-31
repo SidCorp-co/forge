@@ -1,3 +1,5 @@
+import { RECOMMENDS, REPLY_SHAPE_LINE } from './reply-audit/hard-shape.js';
+
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
 const VI = { mark: 'xong\\s+(?:thì|lại)|sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|sau\\s+khi|bước\\s*(?:\\d+|một|hai|ba|bốn)', closing: 'ạ|nhé|nha|anh|chị|em|mà|đó|đấy|nhỉ|chứ|thì', from: 'từ', to: 'sang|đến|tới', noun: 'quy\\s+trình|các\\s+bước|luồng|trình\\s+tự', steps: '(?:qua|trong|gồm|có|mất)\\s+(?:hai|ba|bốn|năm|sáu|[2-9])\\s+bước', after: 'rồi', and: 'và|rồi', past: 'đã|vừa', hand: 'chuyển|gửi|đưa|giao|nộp|trình|trả(?!\\s+lời)|báo', toward: 'cho|sang|lên|đến|tới', act: 'kiểm(?:\\s+(?:tra|đếm|kê))?|đếm|duyệt|ký|soạn|lập|tạo|(?<!đăng\\s+)nhập|nhận|gửi|chuyển|nộp|trả|lấy|đặt|chờ|đợi|gặp|thanh\\s+toán|đăng\\s+ký|xác\\s+nhận|đóng\\s+gói|giao|quét|phân\\s+loại|xếp|ghi|cập\\s+nhật|xuất|lưu|khám|rửa|hoàn|đối\\s+soát|chốt|giữ|nghỉ|mở|dời|huỷ|hủy|thay|bán|mua|thêm|bỏ|tách|gộp|chạy|dừng|hoãn|tăng|giảm|miễn|gia\\s+hạn', subject: 'hoặc\\s+là|(?:anh|chị|em|bạn|mình|tôi|ta|chúng\\s+(?:ta|em|tôi|mình)|bên\\s+(?:em|mình)|ông|bà|cô|chú)\\s+(?:cũng\\s+)?(?:có\\s+thể|nên)', numbered: 'bước', place: 'từ|ở|tại|trên|trong|qua|bằng|với|vào', modal: 'có\\s+thể|nên', speaker: 'em|bên\\s+em|mình|chúng\\s+(?:tôi|em|ta)|ta|tôi', or: 'hoặc', value: 'hơn|nhiều|ít|các|những|cả|thứ|ngày|tuần|tháng|cỡ|size|loại|màu', opener: 'sau\\s+đó|tiếp\\s+theo|tiếp\\s+đến|cuối\\s+cùng|đầu\\s+tiên|trước\\s+tiên|bước\\s*(?:\\d+|một|hai|ba|bốn)|rồi', ask: '(?:cần|nhờ|mời)\\s+(?:bạn|anh|chị|em)|(?:bạn|anh|chị)\\s+(?:chạy|làm|mở|vào|kiểm|thử)', recommend: 'đề\\s+xuất|khuyên', screen: 'nút|màn\\s+hình|biểu\\s+tượng|góc\\s+(?:trên|dưới)|ô\\s+(?:nhập|tìm|chọn)|chuông(?:\\s+thông\\s+báo)?', press: 'bấm|nhấn|bật|tắt|tích|chọn', onto: 'trên|ở|tại|trong|vào|mở|là', negation: 'không|chưa|chẳng', view: 'cửa\\s+sổ|màn(?:\\s+hình)?|trang(?:\\s+(?:quản\\s+(?:lý|trị)|cài\\s+đặt))?|thẻ|tab|mục|menu', within: 'trong|vào|mở', back: '(?:báo|gửi)\\s+(?:lại\\s+)?(?:mình|em|tôi)', command: 'lệnh', choice: '(?:hai|ba|2|3)\\s+(?:cách|phương\\s+án|lựa\\s+chọn|hướng)|(?:phương\\s+án|cách)\\s+(?:1|một|a)\\b[\\s\\S]*?(?:phương\\s+án|cách)\\s+(?:2|hai|b)|một\\s+là[^\\n]*hai\\s+là' }; // i18n-allow: the Vietnamese words of a step opener, a request to the reader, a recommendation, a screen element, a press, a place on a screen, a view, a step, a closing particle, a from-to move, a flow name, a process in steps, a joiner, a past mark, a handover, its direction, an action verb, a choice frame, a modal, the speaker, an or, a value, a choice, a numbered step, a place, where a menu is opened, a report back and a command
 
@@ -314,13 +316,25 @@ const ANSWER_END = /\s[-:]\s|[—–:→(,.!]|->|=>/u;
 const answerOf = (option: string): string =>
   (option.replace(OPTION_MARK, '').split(ANSWER_END)[0] ?? '').replace(/[*_]/gu, '').trim();
 
-/** An approve-or-decline block (FB-1859) chooses no flow: its two option lines are dropped before a picture is owed. */
-export function withoutYesOrNo(text: string, options: readonly string[]): string {
+const yesOrNo = (options: readonly string[]): boolean => {
   const answers = options.map(answerOf);
-  if (options.length !== 2 || !answers.some((a) => YES.test(a)) || !answers.some((a) => NO.test(a)))
-    return text;
-  return text
+  return (
+    options.length === 2 && answers.some((a) => YES.test(a)) && answers.some((a) => NO.test(a))
+  );
+};
+
+/**
+ * Whether a post walks a flow, its option block aside: an approve-or-decline pair (FB-1859), or numbered
+ * options with one recommended and a reply line (FB-1863), are choices, never steps; an option that
+ * itself walks a flow still counts.
+ */
+export function blockFlowIn(text: string, options: readonly string[]): boolean {
+  const asked = options.length >= 2 && RECOMMENDS.test(text) && REPLY_SHAPE_LINE.test(text);
+  const pair = yesOrNo(options);
+  if (!pair && !asked) return flowIn(text);
+  const rest = text
     .split('\n')
     .filter((l) => !options.includes(l))
     .join('\n');
+  return flowIn(rest) || (!pair && options.some((o) => flowIn(o.replace(OPTION_MARK, ''))));
 }
