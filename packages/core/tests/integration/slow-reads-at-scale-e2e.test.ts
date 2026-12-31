@@ -370,8 +370,8 @@ const NEEDS_YOU_STATEMENTS = 141;
 // carriers' failing criteria touched 3,931 buffers on this seed, every criterion holding `fail` under
 // its latest pass (rare on forge); priced until a stored latest verdict per criterion answers it.
 const READS = (p: string): Ceiling[] => [
-  // ISS-2379 c6, 137 to 138: served-carriage.ts:servedCarriagesOf weighs an earlier build's carriage in a second round; priced until one round reads both directions (debt f5fbff66)
-  { path: `/api/projects/${p}/needs-you`, statements: 138, buffers: 47000 },
+  // ISS-2379 c6, 137 to 138: served-carriage.ts:servedCarriagesOf weighs an earlier build's carriage in a second round; priced until one round reads both directions (debt f5fbff66); ISS-2403 c17, 138 to 139: the head's listed commits, read once per request and only where a later pass passes over a fail, priced with the same debt
+  { path: `/api/projects/${p}/needs-you`, statements: 139, buffers: 47000 },
   { path: `/api/projects/${p}/standings`, statements: 72, buffers: 21000 },
   {
     path: `/api/projects/${p}/needs-you/decisions`,

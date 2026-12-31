@@ -82,6 +82,15 @@ function judgedCommitsOf(issue: IssueFact): string[] {
   return [...shas];
 }
 
+function passedOverFail(issue: IssueFact, sha: string): boolean {
+  return [...issue.verdicts.values()].some((list) => {
+    const passed = list.find(
+      (v) => v.verdict === 'pass' && v.commitSha?.trim().toLowerCase() === sha,
+    );
+    return !!passed && list.some((v) => v.verdict !== 'pass' && v.at < passed.at);
+  });
+}
+
 /**
  * What each commit an issue's commit verdicts name holds of every shipped release carrying the
  * issue, where the commit is not that release's own: read by `servedOver`, so a pass there counts on
@@ -134,12 +143,13 @@ export async function servedCarriagesOf(
     : undefined;
   const index = new Map(releases.map((r, i) => [r.commit, i]));
   const between = new Set<string>();
-  for (const { head, sha } of asked) {
+  for (const { issue, head, sha } of asked) {
     const from = index.get(sha) ?? -1;
     const to = index.get(head) ?? -1;
     if (from >= 0 && to > from)
       for (const r of releases.slice(from + 1, to + 1)) between.add(r.runId);
-    if (from < 0 && to >= 0) between.add((releases[to] as ShippedReleaseRun).runId);
+    if (from < 0 && to >= 0 && passedOverFail(issue, sha))
+      between.add((releases[to] as ShippedReleaseRun).runId);
   }
   const earlierRanges =
     (between.size > 0 ? await deps.ranges?.([...between]) : undefined) ??
