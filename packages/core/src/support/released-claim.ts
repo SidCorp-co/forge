@@ -66,7 +66,6 @@ function withoutChoiceOutcomes(text: string): string {
     .join('\n');
 }
 
-/** A yes/no question asking to approve a release (FB-1859) claims nothing, unless it also says what is done. */
 const approvalAsked = ({ clause, end, asked }: { clause: string; end: number; asked: boolean }) =>
   (asked || ASK_TAG.test(clause)) && APPROVAL.test(clause.slice(0, end)) && !DONE.test(clause);
 

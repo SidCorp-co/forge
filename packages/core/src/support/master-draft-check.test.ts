@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 
 // biome-ignore format: the planted drafts stay on the one line the language directive covers
-const VI = ['Đã sửa ISS-2111, em báo lại sau.', 'Bản a001cb2fc đã chạy.', 'Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', 'Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', 'Em deploy lúc 04:09Z rồi.', 'Tôi đã deploy xong.', 'Babo đã trả lời chị rồi.', 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.', 'Mình đã sửa xong.', 'Bọn mình đã sửa xong lỗi đăng nhập.', 'Dạ, mình kiểm tra rồi ạ.', 'Anh cứ để đó, mình sẽ làm ngay.', 'Chúng mình gửi anh bản mới.', 'Em đã sửa xong, anh kiểm tra lại máy của mình giúp em nhé.', 'Chị Lan nói "bên mình cần gấp", em đã ghi lại.', 'Bên mình có cần hỗ trợ thêm không ạ?', 'Mình đã thử tải lại trang chưa ạ?', 'Em đã sửa xong, anh xem máy mình đã cập nhật chưa nhé.'] as const; // i18n-allow: planted Vietnamese drafts
+const VI = ['Đã sửa ISS-2111, em báo lại sau.', 'Bản a001cb2fc đã chạy.', 'Xem 63f1e342-556c-45c5-b4dc-afb950533d37 nhé.', 'Chị xem tin awJYu3uZRCCJ4XFiz giúp em.', 'Em deploy lúc 04:09Z rồi.', 'Tôi đã deploy xong.', 'Babo đã trả lời chị rồi.', 'Em đã sửa xong lỗi xuất file, bản mới chạy từ 11:09 giờ VN.', 'Mình đã sửa xong.', 'Bọn mình đã sửa xong lỗi đăng nhập.', 'Dạ, mình kiểm tra rồi ạ.', 'Anh cứ để đó, mình sẽ làm ngay.', 'Chúng mình gửi anh bản mới.', 'Em đã sửa xong, anh kiểm tra lại máy của mình giúp em nhé.', 'Chị Lan nói "bên mình cần gấp", em đã ghi lại.', 'Bên mình có cần hỗ trợ thêm không ạ?', 'Mình đã thử tải lại trang chưa ạ?', 'Em đã sửa xong, anh xem máy mình đã cập nhật chưa nhé.'] as const, [approval, approvalStepped] = ['Anh duyệt bản 0.39.1 lên production không?\n1. Duyệt: em triển khai rồi kiểm trên production\n2. Chưa duyệt: giữ nguyên bản cũ\nĐề xuất 1 vì đã kiểm xong trên staging.\nTrả lời 1 hoặc 2', 'Anh duyệt bản 0.39.1 lên production không?\n1. Duyệt → em phát hành\n2. Chưa duyệt → giữ bản cũ\nĐề xuất 1 vì đã kiểm.\nTrả lời 1 hoặc 2'] as const, [asked, backgroundFirst, steps] = ['@chuongld Ai cấp lại mã Rocket.Chat cho SSO được ạ?\n1. Anh hoặc anh Thanh (em đề xuất)\n2. Người khác giữ admin RC, anh cho em tên\nAnh trả lời 1 hoặc 2.\nVì mã cũ hết hạn nên SSO chưa gửi được tin vào phòng.', 'Mã cũ của SSO đã hết hạn từ sáng nay.\nAi cấp lại mã Rocket.Chat cho SSO được ạ?\n1. Anh hoặc anh Thanh (em đề xuất)\n2. Người khác giữ admin RC, anh cho em tên\nAnh trả lời 1 hoặc 2.', 'Anh làm giúp em được không ạ?\n1. Anh mở trang quản trị Rocket.Chat\n2. Anh tạo mã mới rồi gửi cho em\n3. Em kiểm lại rồi báo anh'] as const; // i18n-allow: planted Vietnamese drafts, and the FB-1859 and FB-1863 plants
 
 describe('a draft to a person names no internal code, writes Vietnam time and one voice (ISS-2111 c19)', () => {
   it.each([
@@ -222,8 +222,6 @@ describe('the picture flag says how the one who asked makes the picture (ISS-231
     expect(followed(flags).success).toBe(true);
   });
 
-  // biome-ignore format: the planted drafts stay on the one line the language directive covers
-  const [approval, approvalStepped] = ['Anh duyệt bản 0.39.1 lên production không?\n1. Duyệt: em triển khai rồi kiểm trên production\n2. Chưa duyệt: giữ nguyên bản cũ\nĐề xuất 1 vì đã kiểm xong trên staging.\nTrả lời 1 hoặc 2', 'Anh duyệt bản 0.39.1 lên production không?\n1. Duyệt → em phát hành\n2. Chưa duyệt → giữ bản cũ\nĐề xuất 1 vì đã kiểm.\nTrả lời 1 hoặc 2'] as const; // i18n-allow: FB-1859 plants
   it.each([
     approval,
     approvalStepped,
@@ -238,8 +236,6 @@ describe('the picture flag says how the one who asked makes the picture (ISS-231
     expect(await flagsOf(flows)).toContain('(ROOM_REPLY_FLOW_NO_PICTURE)');
   });
 
-  // biome-ignore format: the planted drafts stay on the one line the language directive covers
-  const [asked, backgroundFirst, steps] = ['@chuongld Ai cấp lại mã Rocket.Chat cho SSO được ạ?\n1. Anh hoặc anh Thanh (em đề xuất)\n2. Người khác giữ admin RC, anh cho em tên\nAnh trả lời 1 hoặc 2.\nVì mã cũ hết hạn nên SSO chưa gửi được tin vào phòng.', 'Mã cũ của SSO đã hết hạn từ sáng nay.\nAi cấp lại mã Rocket.Chat cho SSO được ạ?\n1. Anh hoặc anh Thanh (em đề xuất)\n2. Người khác giữ admin RC, anh cho em tên\nAnh trả lời 1 hoặc 2.', 'Anh làm giúp em được không ạ?\n1. Anh mở trang quản trị Rocket.Chat\n2. Anh tạo mã mới rồi gửi cho em\n3. Em kiểm lại rồi báo anh'] as const; // i18n-allow: FB-1863 plants
   it.each([
     asked,
     'Do you approve 0.39.1 for production?\n1. Ship 0.39.1 now (recommended)\n2. Hold it a day, the old build stays\nReply 1 or 2.\nIt passed staging this morning.',
