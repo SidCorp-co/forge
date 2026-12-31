@@ -61556,7 +61556,7 @@
         ],
         "x-forge-permission": {
           "rule": "suggestions/decide-gate.ts:suggestionDecideRefusal",
-          "why": "suggestions.approve (for a revision_diff also the project's master outside strict), refused by name in the SUGGESTION_REFUSED envelope"
+          "why": "suggestions.approve (for a revision_diff also the project's master outside strict), or for a breakdown whoever `approvals.breakdown` lets accept it, refused by name in the SUGGESTION_REFUSED envelope"
         },
         "x-forge-validated": [
           "json",
@@ -66220,6 +66220,328 @@
         "x-forge-validated": [
           "json",
           "param"
+        ]
+      }
+    },
+    "/api/projects/{id}/support/read-proposals": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.write"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "bindingId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "read": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "argv": {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string",
+                          "x-forge-refinements": [
+                            "an argument holds no control character"
+                          ]
+                        },
+                        "maxItems": 20,
+                        "minItems": 1,
+                        "type": "array",
+                        "x-forge-refinements": [
+                          "argv[0] is the program: an absolute path on the box, with no . or .. segment"
+                        ]
+                      },
+                      "name": {
+                        "pattern": "^[a-z][a-z0-9-]{1,39}$",
+                        "type": "string"
+                      },
+                      "params": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "description": {
+                              "maxLength": 300,
+                              "minLength": 3,
+                              "type": "string"
+                            },
+                            "enum": {
+                              "items": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "an argument holds no control character"
+                                ]
+                              },
+                              "maxItems": 30,
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            "flag": {
+                              "pattern": "^--?[A-Za-z0-9][A-Za-z0-9-]{0,39}$",
+                              "type": "string"
+                            },
+                            "maxLength": {
+                              "maximum": 500,
+                              "minimum": 1,
+                              "type": "integer"
+                            },
+                            "name": {
+                              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+                              "type": "string"
+                            },
+                            "pattern": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "required": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "description",
+                            "maxLength"
+                          ],
+                          "type": "object",
+                          "x-forge-refinements": [
+                            "a refinement with no fixed message, whose rule this contract cannot state"
+                          ]
+                        },
+                        "maxItems": 10,
+                        "type": "array",
+                        "x-forge-refinements": [
+                          "a parameter is named once"
+                        ]
+                      },
+                      "secrets": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "env": {
+                              "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+                              "type": "string"
+                            },
+                            "secret": {
+                              "pattern": "^secret:\\/\\/[a-z][a-z0-9-]{0,62}\\/[a-z][a-z0-9-]{0,62}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "env",
+                            "secret"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 5,
+                        "minItems": 1,
+                        "type": "array",
+                        "x-forge-refinements": [
+                          "two secrets share a variable; a variable is named once"
+                        ]
+                      },
+                      "summary": {
+                        "maxLength": 300,
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "timeoutMs": {
+                        "maximum": 120000,
+                        "minimum": 1000,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "summary",
+                      "argv"
+                    ],
+                    "type": "object",
+                    "x-forge-refinements": [
+                      "a refinement with no fixed message, whose rule this contract cannot state"
+                    ]
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 3,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "read",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.write"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "json",
+          "param",
+          "query"
+        ]
+      }
+    },
+    "/api/projects/{id}/support/read-proposals/{proposal}/decision": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ],
+                    "type": "string"
+                  },
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 3,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "decision",
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.admin"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "json",
+          "param",
+          "query"
         ]
       }
     },

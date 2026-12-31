@@ -29,7 +29,7 @@ export async function runThreadRead(
   };
   const run = await declaredRunOfCall(reach, asked);
   if (run.kind !== 'run' || run.projectId !== projectId) return false;
-  const message = c.req.query('message');
+  const message = new URL(c.req.url).searchParams.get('message');
   const cited = [thread, ...(message && MESSAGE.test(message) ? [message] : [])];
   if (await leasedIssueLinks(projectId, run.sessionId, thread, cited)) return true;
   return `run ${asked} holds the lease of no issue that links thread ${thread}: an issue links a thread a promise or a feedback of it was taken in, or whose id (or the message's) its description, or a comment written before this run was declared, names.`;
