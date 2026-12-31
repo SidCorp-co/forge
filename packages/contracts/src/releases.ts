@@ -1262,7 +1262,6 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_FINISH_IN_FLIGHT",
 	"RELEASE_FINISHED_FOR_OTHER_COMMIT",
 	"RELEASE_FINISH_STANDS",
-	/** A finish from outside a live release job that has deployed and tagged nothing (ISS-2403). */
 	"RELEASE_NOT_DEPLOYED",
 	"RELEASE_CLAIM_LOST",
 	"RELEASE_FINISH_LEASE_LOST",

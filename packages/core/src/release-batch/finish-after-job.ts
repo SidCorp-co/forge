@@ -11,7 +11,6 @@ import { releaseTagOf } from './release-tag-record.js';
 
 const LIVE = ['queued', 'held', 'dispatched'] as const;
 
-/** A call naming a job holds the run (`attempt-holds.ts`), and its finish is its word. */
 export async function assertJobDeployed(runId: string, header: string | undefined): Promise<void> {
   if (header?.trim()) return;
   const [job] = await db
