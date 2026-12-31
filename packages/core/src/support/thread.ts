@@ -135,9 +135,10 @@ export async function postInThread(input: {
   const conversation = await threadConversationOf(input.room, namespace, input.thread);
   const text =
     input.proof || input.verbatim ? input.text : await scrubbedForRoom(input.room, input.text);
-  const { messageId } = await sendFixedReply(
+  const sent = await sendFixedReply(
     {
       kind: 'rest',
+      projectId: input.room.projectId,
       auth,
       rid: input.room.rid,
       tmid: input.thread,
@@ -147,13 +148,14 @@ export async function postInThread(input: {
     text,
     input.proof ?? FIXED_REPLY_CONSTANT,
   );
+  const { messageId } = sent;
   noteSent({ rid: input.room.rid, thread: input.thread, messageId });
   const written = await appendMessages({
     conversationId: conversation.id,
     messages: [
       {
         role: 'assistant',
-        content: text,
+        content: sent.text,
         authorUserId: input.room.principalUserId,
         externalId: messageId,
         deliveryProof: {
@@ -169,7 +171,7 @@ export async function postInThread(input: {
   });
   // the session's line keeps its `Lessons applied:` as a chat answer does (REQ-50 BC-4)
   await noteAppliedLessons(input.room.projectId, written);
-  return { messageId, conversationId: conversation.id, text };
+  return { messageId, conversationId: conversation.id, text: sent.text };
 }
 
 /** Record an action as a `system` line of the thread's conversation, so Forge shows it in place. */
@@ -291,9 +293,10 @@ export async function postTopLevel(input: {
 }): Promise<{ messageId: string | null; conversationId: string }> {
   const { auth, namespace } = await roomAuth(input.room);
   const conversation = await threadConversationOf(input.room, namespace, TOP_LEVEL);
-  const { messageId } = await sendFixedReply(
+  const sent = await sendFixedReply(
     {
       kind: 'rest',
+      projectId: input.room.projectId,
       auth,
       rid: input.room.rid,
       ...(input.verbatim ? { verbatim: true as const } : {}),
@@ -301,13 +304,14 @@ export async function postTopLevel(input: {
     input.text,
     input.proof,
   );
+  const { messageId } = sent;
   noteSent({ rid: input.room.rid, thread: null, messageId });
   const written = await appendMessages({
     conversationId: conversation.id,
     messages: [
       {
         role: 'assistant',
-        content: input.text,
+        content: sent.text,
         authorUserId: input.room.principalUserId,
         externalId: messageId,
         deliveryProof: { messageId, door: 'support-reply' },

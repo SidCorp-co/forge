@@ -278,7 +278,11 @@ export const rocketChatConversationPorts: ConversationAdapterPorts<RocketChatFra
       );
     }
     const tmid = parts.tmid ?? opts?.anchor ?? undefined;
-    const receipt = await sendFixedReply({ kind: 'rest', auth, rid: parts.rid, tmid }, text, proof);
+    const receipt = await sendFixedReply(
+      { kind: 'rest', projectId: venue.projectId, auth, rid: parts.rid, tmid },
+      text,
+      proof,
+    );
     return text === message.text ? receipt : { ...receipt, deliveredText: text };
   },
 

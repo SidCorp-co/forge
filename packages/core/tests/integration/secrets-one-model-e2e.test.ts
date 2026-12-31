@@ -1,6 +1,9 @@
 // @direct-test-of packages/core/src/project-config/variables-read.ts
 // @direct-test-of packages/core/src/project-config/secret-routes.ts
 // @direct-test-of packages/core/src/project-config/secret-write.ts
+// @direct-test-of packages/core/src/project-config/handed-secrets.ts
+// @direct-test-of packages/core/src/integrations/rocketchat/outbound.ts
+// @direct-test-of packages/core/src/jobs/job-system-prompt.ts
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +14,9 @@ vi.hoisted(() => {
 
 import { mintPat } from '../../src/credentials/pat.js';
 import { workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { db } from '../../src/db/client.js';
+import { FIXED_REPLY_CONSTANT, sendFixedReply } from '../../src/integrations/rocketchat/index.js';
+import { buildJobSystemPrompt } from '../../src/jobs/job-system-prompt.js';
 import { logger } from '../../src/lib/logger.js';
 import { listVariables } from '../../src/project-config/index.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
@@ -313,5 +319,64 @@ describe('one row follows the secret through its own door', () => {
     expect(codeOf(stale.body)).toBe('VARIABLE_STALE');
     const read = await readProjectSecrets(w.projectId, ['secret://cloudflare/epod-token']);
     expect(read.ok && read.values.get('secret://cloudflare/epod-token')).toBe(`${VALUE}-changed`);
+  });
+});
+
+describe('BC-1: no composed prompt and no room post holds a sensitive value', () => {
+  it('masks a value a person wrote into an always-carried rule out of the job prompt', async () => {
+    await stored();
+    const rule = await api(w.owner, 'PUT', `/api/projects/${w.projectId}/knowledge/leak-probe`, {
+      title: 'Leak probe',
+      body: `Deploy with the token ${VALUE} every time.`,
+      kind: 'rule',
+      injection: 'always',
+      source: 'ISS-2321',
+      scope: 'this test',
+      recheckWhen: 'the prompt composer changes',
+    });
+    expect(rule.status, JSON.stringify(rule.body)).toBeLessThan(300);
+    const built = await buildJobSystemPrompt({
+      projectId: w.projectId,
+      issueId: null,
+      step: 'drive',
+      policy: { status: 'in_progress', deniedTools: [] } as never,
+      subject: 'probe',
+    });
+    expect(built.systemPrompt.includes(VALUE)).toBe(false);
+    expect(built.systemPrompt).toContain('Deploy with the token [secret cloudflare/epod-token]');
+  });
+
+  it('masks it out of a room post, the words and the attachment, a verbatim one included', async () => {
+    await stored();
+    const sent: unknown[] = [];
+    let posted: { text?: string } | undefined;
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation((async (
+      _url: unknown,
+      init?: { body?: unknown },
+    ) => {
+      sent.push(init?.body);
+      return Response.json({ success: true, message: { _id: 'm1' } });
+    }) as never);
+    try {
+      const auth = { serverUrl: 'https://chat.example.test', authToken: 'bot-token', userId: 'b' };
+      posted = await sendFixedReply(
+        {
+          kind: 'rest',
+          projectId: w.projectId,
+          auth: auth as never,
+          rid: 'R1',
+          verbatim: true,
+          attachments: [{ text: `again ${VALUE}` }],
+        },
+        `the token is ${VALUE}`,
+        FIXED_REPLY_CONSTANT,
+      );
+    } finally {
+      fetched.mockRestore();
+    }
+    expect(sent.length).toBeGreaterThan(0);
+    expect(JSON.stringify(sent)).not.toContain(VALUE);
+    expect(posted?.text).toBe('the token is [secret cloudflare/epod-token]');
+    expect(JSON.stringify(sent)).toContain('[secret cloudflare/epod-token]');
   });
 });

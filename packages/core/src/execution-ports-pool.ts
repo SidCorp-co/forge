@@ -5,11 +5,23 @@
 
 import { assertMasterSessionHeld } from './devices/index.js';
 import type { provideJobsPorts } from './jobs/index.js';
+import { maskSensitiveValues, orgSecretValuesForScrub } from './project-config/index.js';
 import { revokeUnstartedJobTokens, stewardJobCredential } from './steward/index.js';
 
 type JobsPorts = Parameters<typeof provideJobsPorts>[0];
 
 export const poolPreparePorts: Pick<
   JobsPorts,
-  'stewardJobCredential' | 'revokeUnstartedJobTokens' | 'assertMasterSessionHeld'
-> = { stewardJobCredential, revokeUnstartedJobTokens, assertMasterSessionHeld };
+  | 'stewardJobCredential'
+  | 'revokeUnstartedJobTokens'
+  | 'assertMasterSessionHeld'
+  | 'orgSecretValues'
+  | 'maskSensitiveValues'
+> = {
+  stewardJobCredential,
+  revokeUnstartedJobTokens,
+  assertMasterSessionHeld,
+  // a claimed job's prompt and output are masked by these (REQ-146 BC-1)
+  orgSecretValues: orgSecretValuesForScrub,
+  maskSensitiveValues,
+};

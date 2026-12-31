@@ -130,6 +130,7 @@ interface JobsPorts {
   jobContext: JobContextPort;
   vault: { isVaultConfigured(): boolean; decryptSecret(enc: Buffer): string };
   orgSecretValues(projectId: string, refs: ReadonlySet<string>): Promise<Buffer[]>;
+  maskSensitiveValues<T>(projectId: string, value: T): Promise<T>;
   mcpServers: {
     applyGrantedMcpServers(
       projectId: string,

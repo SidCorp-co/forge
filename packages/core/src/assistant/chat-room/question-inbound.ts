@@ -17,6 +17,7 @@ import {
   FIXED_REPLY_CONSTANT,
   namespaceFromServerUrl,
   type ReplyTransport,
+  type ReplyWire,
   sendFixedReply,
 } from '../../integrations/rocketchat/index.js';
 import { issueDisplayIds } from '../../issues/index.js';
@@ -59,7 +60,7 @@ interface ReplyArgs {
   serverUrl: string;
   botName?: string | undefined;
   m: RocketChatIncomingMessage;
-  transport: ReplyTransport;
+  transport: ReplyWire;
 }
 
 async function post(
@@ -99,6 +100,7 @@ export async function handleQuestionThreadReply(args: ReplyArgs): Promise<void> 
     );
     return;
   }
+  const transport: ReplyTransport = { ...args.transport, projectId: question.projectId };
   const namespace = namespaceFromServerUrl(args.serverUrl);
   const resolution = namespace
     ? await resolveSpeaker(
@@ -108,7 +110,7 @@ export async function handleQuestionThreadReply(args: ReplyArgs): Promise<void> 
     : null;
   // the last resort the room keeps: nobody can be answered as a speaker linked to no Forge account
   if (resolution && !resolution.linked) {
-    await post(args.transport, resolution.refusal.message, FIXED_REPLY_CONSTANT);
+    await post(transport, resolution.refusal.message, FIXED_REPLY_CONSTANT);
     return;
   }
   const closed = resolution
@@ -164,7 +166,7 @@ export async function handleQuestionThreadReply(args: ReplyArgs): Promise<void> 
         : 'chat-room.question-inbound: the room agent said nothing; nothing goes out',
     );
   }
-  if (spoken.kind === 'spoken') await post(args.transport, spoken.message.text, spoken.message);
+  if (spoken.kind === 'spoken') await post(transport, spoken.message.text, spoken.message);
 }
 
 /** What the connection hands over with a thread reply: the socket it arrived on. */

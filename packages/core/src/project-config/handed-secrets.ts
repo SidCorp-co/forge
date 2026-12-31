@@ -6,10 +6,10 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { NAMED_SECRET_KEY_PREFIX, projectVariableEvents } from '../db/schema-project-variables.js';
 import { decryptSecret, isVaultConfigured } from '../integrations/index.js';
-import { declaredSharedByName } from './org-secrets-store.js';
+import { declaredSharedByName, declaredSharedSecrets } from './org-secrets-store.js';
 import { drizzleConfigStore } from './store.js';
 import { decryptedValues } from './testing-secret-values.js';
-import { listVariables, valuesOf } from './variables-store.js';
+import { listVariables, sensitiveStored, valuesOf } from './variables-store.js';
 
 export interface HandedSecret {
   name: string;
@@ -93,6 +93,28 @@ export async function handedSecretsOfProject(projectId: string): Promise<HandedS
     }
   }
   return found.filter((s) => s.value.length >= SCRUB_MIN_SECRET_LENGTH);
+}
+
+/** Every sensitive value the project holds or declares shared (REQ-146 BC-1), handed out or not. */
+async function sensitiveValuesOfProject(projectId: string): Promise<HandedSecret[]> {
+  if (!isVaultConfigured()) return [];
+  const own = await sensitiveStored(projectId);
+  const shared = (await declaredSharedSecrets(projectId)).map((s) => ({
+    name: `${s.scope}/${s.name}`,
+    enc: s.valueEnc,
+  }));
+  return [...own, ...shared].flatMap(({ name, enc }) => {
+    const value = decrypted(enc);
+    return value === null ? [] : partsOf(name.replace(NAMED_SECRET_KEY_PREFIX, ''), value);
+  });
+}
+
+export async function maskSensitiveValues<T>(projectId: string, value: T): Promise<T> {
+  const held = await sensitiveValuesOfProject(projectId);
+  return maskHandedIn(
+    value,
+    held.filter((s) => s.value.length >= SCRUB_MIN_SECRET_LENGTH),
+  );
 }
 
 export const handedSecretMask = (name: string) => `[secret ${name}]`;

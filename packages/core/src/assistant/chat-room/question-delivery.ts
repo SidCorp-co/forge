@@ -271,7 +271,7 @@ async function threadOfTheDay(
     };
   }
   const root = await sendFixedReply(
-    { kind: 'rest', auth, rid: room.rid },
+    { kind: 'rest', projectId: owed.projectId, auth, rid: room.rid },
     opener.message.text,
     opener.message,
   );
@@ -310,7 +310,7 @@ async function postRound(owed: OwedRound, prepared: Prepared, now: Date): Promis
   let receipt: { messageId: string | null };
   try {
     receipt = await sendFixedReply(
-      { kind: 'rest', auth, rid, ...(tmid ? { tmid } : {}) },
+      { kind: 'rest', projectId: owed.projectId, auth, rid, ...(tmid ? { tmid } : {}) },
       proven.text,
       proven,
     );

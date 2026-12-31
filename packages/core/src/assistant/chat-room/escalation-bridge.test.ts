@@ -18,7 +18,7 @@ vi.mock('../../integrations/rocketchat/index.js', () => ({
   roomStillBoundTo: async () => true,
   sendFixedReply: async (_t: unknown, text: string) => {
     h.posted.push(text);
-    return { messageId: 'm1' };
+    return { messageId: 'm1', text };
   },
 }));
 vi.mock('./room-replies.js', () => ({

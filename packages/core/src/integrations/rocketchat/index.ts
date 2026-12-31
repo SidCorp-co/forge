@@ -38,8 +38,10 @@ export { namespaceFromServerUrl } from './namespace.js';
 export {
   editProvenReply,
   FIXED_REPLY_CONSTANT,
+  provideRoomPostMask,
   type ReplySendProof,
   type ReplyTransport,
+  type ReplyWire,
   sendFixedReply,
 } from './outbound.js';
 export { roomForProject } from './project-room.js';

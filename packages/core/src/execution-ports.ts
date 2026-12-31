@@ -39,6 +39,7 @@ import {
   isVaultConfigured,
 } from './integrations/index.js';
 import { callFastModel } from './integrations/llm/index.js';
+import { provideRoomPostMask } from './integrations/rocketchat/index.js';
 import {
   gitRemoteThroughForge,
   isHttpsGitUrl,
@@ -76,7 +77,6 @@ import {
   gateOf,
   judgingEnvironmentOf,
   maskHandedSecrets,
-  orgSecretValuesForScrub,
   parseRepository,
   personGateOf,
   policyGapOf,
@@ -350,7 +350,6 @@ export function provideExecutionPorts(): void {
     },
     jobContext: JOB_CONTEXT,
     vault: { isVaultConfigured, decryptSecret },
-    orgSecretValues: orgSecretValuesForScrub,
     mcpServers: { applyGrantedMcpServers },
     ...poolPreparePorts,
     currentBrief: currentOnboardingBrief,
@@ -425,6 +424,7 @@ export function provideExecutionPorts(): void {
     fileScriptFeedback,
   });
 
+  provideRoomPostMask(poolPreparePorts.maskSensitiveValues);
   provideMastersPorts({
     channelOwed: async (projectId) => ({
       documents: await unansweredDocuments(projectId),

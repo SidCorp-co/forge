@@ -5,7 +5,7 @@ import { postRoomMessage, type RocketChatAttachment } from './rest-client.js';
 import type { RoomPostAuth } from './room-auth.js';
 import { type MessageChange, updateRoomMessage } from './room-media.js';
 
-export type ReplyTransport =
+export type ReplyWire =
   | {
       kind: 'ddp';
       client: RocketChatDdpClient;
@@ -24,6 +24,26 @@ export type ReplyTransport =
       verbatim?: true | undefined;
     };
 
+/** `projectId` is whose sensitive values are masked out of what is posted (REQ-146 BC-1). */
+export type ReplyTransport = ReplyWire & { projectId: string };
+
+type RoomPostMask = <T>(projectId: string, value: T) => Promise<T>;
+
+let roomPostMask: RoomPostMask | null = null;
+
+export function provideRoomPostMask(mask: RoomPostMask): void {
+  roomPostMask = mask;
+}
+
+function masked<T>(projectId: string, value: T): Promise<T> {
+  if (!roomPostMask) {
+    throw new Error(
+      'outbound: no room post mask was provided, so a sensitive value could not be taken out of a post; the process entry calls provideRoomPostMask before it serves',
+    );
+  }
+  return roomPostMask(projectId, value);
+}
+
 const MAX_REPLY_CHARS = 4500;
 
 function clipReply(text: string): string {
@@ -34,22 +54,29 @@ function transportAuthToken(transport: ReplyTransport): string {
   return transport.kind === 'ddp' ? transport.authToken : transport.auth.authToken;
 }
 
-async function deliver(transport: ReplyTransport, text: string): Promise<string | null> {
+async function deliver(
+  transport: ReplyTransport,
+  words: string,
+): Promise<{ messageId: string | null; text: string }> {
   const token = transportAuthToken(transport);
+  // masked before the clip, which would otherwise cut a value in two and leave its first half
+  const text = await masked(transport.projectId, words);
   const safe =
     transport.kind === 'rest' && transport.verbatim
       ? clipReply(text).split(token).join('[redacted]')
       : scrubLogText(clipReply(text), [token]);
   if (transport.kind === 'ddp') {
-    return transport.client.sendMessage(transport.rid, safe, transport.tmid);
+    const messageId = await transport.client.sendMessage(transport.rid, safe, transport.tmid);
+    return { messageId, text };
   }
-  return postRoomMessage(
+  const messageId = await postRoomMessage(
     transport.auth,
     transport.rid,
     safe,
     transport.tmid,
-    transport.attachments,
+    transport.attachments && (await masked(transport.projectId, transport.attachments)),
   );
+  return { messageId, text };
 }
 
 export const FIXED_REPLY_CONSTANT: unique symbol = Symbol('rocketchat.outbound.fixedReplyConstant');
@@ -79,9 +106,9 @@ export async function sendFixedReply(
   transport: ReplyTransport,
   text: string,
   proof: ReplySendProof,
-): Promise<{ messageId: string | null }> {
+): Promise<{ messageId: string | null; text: string }> {
   assertProven(text, proof);
-  return { messageId: await deliver(transport, text) };
+  return deliver(transport, text);
 }
 
 /**
@@ -89,6 +116,7 @@ export async function sendFixedReply(
  * never carries words the screen did not admit, nor the bot's own token.
  */
 export async function editProvenReply(
+  projectId: string,
   auth: RoomPostAuth,
   rid: string,
   messageId: string,
@@ -96,7 +124,7 @@ export async function editProvenReply(
   proof: ProvenMessage,
 ): Promise<MessageChange> {
   assertProven(text, proof);
-  const safe = scrubLogText(clipReply(text), [auth.authToken]);
+  const safe = scrubLogText(clipReply(await masked(projectId, text)), [auth.authToken]);
   return updateRoomMessage(auth, rid, messageId, safe);
 }
 

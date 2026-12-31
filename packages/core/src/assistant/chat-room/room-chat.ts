@@ -51,7 +51,14 @@ export function registerRoomChat(): void {
         const speaker = await rocketChatConversationPorts.resolveSpeaker(frame);
         if (speaker.linked) return;
         await sendFixedReply(
-          { kind: 'ddp', client: ac.client, rid: m.rid, tmid: m.tmid, authToken: ac.authToken },
+          {
+            kind: 'ddp',
+            projectId: route.projectId,
+            client: ac.client,
+            rid: m.rid,
+            tmid: m.tmid,
+            authToken: ac.authToken,
+          },
           speaker.refusal.message,
           FIXED_REPLY_CONSTANT,
         );

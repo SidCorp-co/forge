@@ -134,5 +134,12 @@ export async function editBotPost(input: {
   );
   if (refused) return { ok: false, refused };
   const { auth } = await roomAuth(input.room);
-  return editProvenReply(auth, input.room.rid, input.messageId, input.text, input.proof);
+  return editProvenReply(
+    input.room.projectId,
+    auth,
+    input.room.rid,
+    input.messageId,
+    input.text,
+    input.proof,
+  );
 }

@@ -194,6 +194,7 @@ export async function postTo(
   to: Destination,
   text: string,
   proof?: ReplySendProof,
+  projectId: string = room.projectId,
 ): Promise<Raised> {
   if (to.kind === 'thread') {
     const posted = await postInThread({
@@ -216,7 +217,7 @@ export async function postTo(
   // a line the screen proved (an agent's) goes as it was proved; any other is scrubbed here
   const safe = proof ? text : await scrubbedForRoom(room, text);
   const { messageId } = await sendFixedReply(
-    { kind: 'rest', auth, rid: to.rid },
+    { kind: 'rest', projectId, auth, rid: to.rid },
     safe,
     proof ?? FIXED_REPLY_CONSTANT,
   );
@@ -333,7 +334,7 @@ export async function raiseTechnical(
   if (!line.ok) return line;
   const text = line.value.text;
   const proof = line.value.proof;
-  const out = await postTo(room, to.value, text, proof);
+  const out = await postTo(room, to.value, text, proof, projectId);
   if (!out.ok) return out;
   await insertAction({
     roomId: room.id,

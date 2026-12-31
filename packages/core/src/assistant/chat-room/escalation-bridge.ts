@@ -89,11 +89,17 @@ export async function deliverEscalationReplyOnce(session: SessionRow): Promise<v
 
   try {
     const receipt = await sendFixedReply(
-      { kind: 'rest', auth, rid: meta.rid, tmid: meta.tmid ?? undefined },
+      {
+        kind: 'rest',
+        projectId: session.projectId,
+        auth,
+        rid: meta.rid,
+        tmid: meta.tmid ?? undefined,
+      },
       reply,
       proof,
     );
-    await recordInRoomTranscript(auth.serverUrl, session.projectId, meta, reply, receipt);
+    await recordInRoomTranscript(auth.serverUrl, session.projectId, meta, receipt.text, receipt);
   } catch (err) {
     logger.error(
       { err, sessionId: session.id, rid: meta.rid },

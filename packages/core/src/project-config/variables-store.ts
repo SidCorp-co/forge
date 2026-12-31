@@ -4,6 +4,7 @@
 // together or not at all.
 
 import type { VariableEventAct, VariableType } from '@forge/contracts/variables';
+import { MASKED_VARIABLE_TYPES } from '@forge/contracts/variables';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { projectSecrets } from '../db/schema-project-config.js';
@@ -42,6 +43,27 @@ export async function listAllValues(projectId: string, tx: Tx = db): Promise<Var
     .from(projectVariables)
     .where(eq(projectVariables.projectId, projectId))
     .orderBy(projectVariables.key, projectVariables.environment);
+}
+
+/** The stored bytes of each secret- or file-typed value, named secrets among them. */
+export async function sensitiveStored(projectId: string): Promise<{ name: string; enc: Buffer }[]> {
+  return db
+    .select({ name: projectVariables.key, enc: projectSecrets.valueEnc })
+    .from(projectVariables)
+    .innerJoin(
+      projectSecrets,
+      and(
+        eq(projectSecrets.projectId, projectVariables.projectId),
+        eq(projectSecrets.scope, projectVariables.secretScope),
+        eq(projectSecrets.name, projectVariables.secretName),
+      ),
+    )
+    .where(
+      and(
+        eq(projectVariables.projectId, projectId),
+        inArray(projectVariables.type, [...MASKED_VARIABLE_TYPES]),
+      ),
+    );
 }
 
 export const namedSecretRefOf = (row: Pick<VariableRow, 'key' | 'secretScope'>): string | null =>

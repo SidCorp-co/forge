@@ -42,6 +42,7 @@ export {
   handedSecretsOfProject,
   maskHandedIn,
   maskHandedSecrets,
+  maskSensitiveValues,
 } from './handed-secrets.js';
 export { announceIntegrationChanged } from './integration-changed.js';
 export { emitJsonSchema } from './json-schema.js';
