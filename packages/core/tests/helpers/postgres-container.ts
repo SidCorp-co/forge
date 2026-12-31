@@ -93,8 +93,6 @@ export async function startPostgres(
     // segment … No space left on device", and every file after it met a database in recovery
     '--shm-size',
     options.shmSize ?? SHM_SIZE,
-    // the data dir lives in memory: when the daemon fails a removal under load, a dead container
-    // leaves no anonymous volume behind on the box's disk (sid-xeon-1 lost 17 GB to them)
     '--tmpfs',
     '/var/lib/postgresql/data',
     '-p',
