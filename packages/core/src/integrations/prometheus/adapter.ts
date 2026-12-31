@@ -170,7 +170,6 @@ const methods: IntegrationAdapterMethods<Config, Secrets> = {
   },
   verifyBindingTarget: verifyMonitoringTarget,
 
-  // the sweep and the Test act drop the answer: a reading not recorded here leaves "Not verified" (ISS-2393)
   async healthcheck(ctx) {
     const conn = monitoringConnectionOf({ config: ctx.config, secretsEnc: null });
     const refused = conn
