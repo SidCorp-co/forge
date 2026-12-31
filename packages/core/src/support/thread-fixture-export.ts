@@ -73,6 +73,16 @@ export type ThreadReader = typeof readThreadRows;
 const repliesIn = (rows: readonly ThreadRow[]): number =>
   rows.filter((r) => r.kind === 'reply').length;
 
+const DAY_MS = 86_400_000;
+
+/** A thread's rows inside its configured days; every row where it names none. */
+export function rowsInDays(rows: readonly ThreadRow[], days: ReplayThread['days']): ThreadRow[] {
+  if (!days) return [...rows];
+  const from = Date.parse(`${days.from}T00:00:00Z`);
+  const until = Date.parse(`${days.to}T00:00:00Z`) + DAY_MS;
+  return rows.filter((r) => r.createdAt.getTime() >= from && r.createdAt.getTime() < until);
+}
+
 export type ThreadExportStatus = 'exported' | 'thread_not_found' | 'refused';
 
 /** What one configured thread's export did, naming no message. */
@@ -129,7 +139,7 @@ export async function exportConfiguredThreads(
         continue;
       }
       const readings = await Promise.all(
-        rooms.map(async (r) => ({ room: r, rows: await read(r, t.thread) })),
+        rooms.map(async (r) => ({ room: r, rows: rowsInDays(await read(r, t.thread), t.days) })),
       );
       const picked = [...readings].sort(
         (a, b) =>
@@ -154,7 +164,7 @@ export async function exportConfiguredThreads(
           nothing(
             t,
             'thread_not_found',
-            `the configured thread ${t.name} holds no reply of the agent`,
+            `the configured thread ${t.name} holds no reply of the agent${t.days ? ` from ${t.days.from} to ${t.days.to}` : ''}`,
           ),
         );
         continue;

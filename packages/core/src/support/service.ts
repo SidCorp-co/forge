@@ -24,7 +24,12 @@ import type { Refusal } from './refusals.js';
 import { choicesMissingInText, type ReplyCard, replyAttachments } from './reply-attachments.js';
 import { screenedCard } from './reply-card-screen.js';
 import { decisionsIn } from './reply-metrics.js';
-import { postShapeNote, roomReplyMaxLines, shapeFindingsIn } from './reply-shape.js';
+import {
+  postShapeNote,
+  type ReplayVisual,
+  roomReplyMaxLines,
+  shapeFindingsIn,
+} from './reply-shape.js';
 import { postReplyShots, stageReplyShots } from './reply-shots.js';
 import { postReadFacts } from './room-incident-note.js';
 import { readAgentPost } from './room-incident-watch.js';
@@ -187,6 +192,7 @@ export async function reply(
     turn?: string | null | undefined;
     request?: NamedRequest | undefined;
     shots?: string[] | undefined;
+    noPersonData?: string[] | undefined;
     card?: ReplyCard | undefined;
     choices?: string[] | undefined;
     tookAsk?: true | undefined;
@@ -260,7 +266,7 @@ export async function reply(
     : null;
   if (card && !card.ok) return card;
   // a look's shots are checked and staged before the text goes out (ISS-1386)
-  const staged = await stageReplyShots(room, input.thread, input.shots);
+  const staged = await stageReplyShots(room, input.thread, input.shots, input.noPersonData);
   if (!staged.ok) return staged;
   // where the thread's budget stands before this post is recorded (ISS-1535): a fact handed back, never a refusal
   const before = new Date();
@@ -286,6 +292,7 @@ export async function reply(
       ...(input.why ? { why: await scrubbedForRoom(room, input.why) } : {}),
       ...(elsewhere ? { request: elsewhere } : {}),
       ...(input.shots?.length ? { shots: input.shots } : {}),
+      ...(input.noPersonData?.length ? { noPersonData: input.noPersonData } : {}),
       ...(card ? { card: card.value } : {}),
       ...(input.choices ? { choices: input.choices } : {}),
       ...(input.tookAsk ? { tookAsk: true } : {}),
@@ -309,7 +316,12 @@ export async function reply(
     correction: Boolean(marks?.correction),
   });
   facts.push(...postReadFacts(read, room));
-  const offShape = postShapeNote(text, shapeFindingsIn(text, roomReplyMaxLines(room.kind)));
+  // a reply that carried shots owes no picture, as a master's post that carried one owes none
+  const carried: ReplayVisual[] = input.shots?.length ? ['marked_screenshot', 'diagram'] : [];
+  const offShape = postShapeNote(
+    text,
+    shapeFindingsIn(text, roomReplyMaxLines(room.kind), carried),
+  );
   if (offShape) facts.push(offShape);
   if (input.tookAsk) {
     facts.push(

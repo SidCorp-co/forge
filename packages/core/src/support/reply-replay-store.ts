@@ -307,9 +307,16 @@ const sideOf = (v: unknown): ReleaseReplayShape | null => {
   };
 };
 
-function shapeOf(v: unknown): { before: ReleaseReplayShape; after: ReleaseReplayShape } | null {
-  const kept = (v ?? {}) as { before?: unknown; after?: unknown };
+function shapeOf(v: unknown): NonNullable<ReleaseReplayView['shape']> | null {
+  const kept = (v ?? {}) as { before?: unknown; after?: unknown; threads?: unknown };
   const before = sideOf(kept.before);
   const after = sideOf(kept.after);
-  return before && after ? { before, after } : null;
+  if (!before || !after) return null;
+  const threads = (Array.isArray(kept.threads) ? kept.threads : []).flatMap((t) => {
+    const one = (t ?? {}) as { thread?: unknown; before?: unknown; after?: unknown };
+    const b = sideOf(one.before);
+    const a = sideOf(one.after);
+    return typeof one.thread === 'string' && b && a ? [{ thread: one.thread, before: b, after: a }] : [];
+  });
+  return { before, after, ...(threads.length > 0 ? { threads } : {}) };
 }

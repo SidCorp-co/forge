@@ -13,6 +13,8 @@ export interface ReplayThread {
   room?: string;
   /** What the thread is, in the exporter's words (masked like any text in the fixture). */
   label: string;
+  /** The days, UTC and both inclusive, a thread longer than its case is cut to; unset, the whole thread. */
+  days?: { from: string; to: string };
 }
 
 export const REPLAY_THREADS: readonly ReplayThread[] = [
@@ -25,5 +27,7 @@ export const REPLAY_THREADS: readonly ReplayThread[] = [
     name: 'sidcrm-group',
     thread: 'Wa9bXfPdey4M8qz8b',
     label: 'a group thread of a CRM project room',
+    // ISS-2318 c5: the case replayed is #SidCRM of 18 to 21 December
+    days: { from: '2026-12-18', to: '2026-12-21' },
   },
 ];

@@ -73359,6 +73359,17 @@
                     "minItems": 2,
                     "type": "array"
                   },
+                  "noPersonData": {
+                    "description": "the shots of a signed-in production screen that show no person's data, or seeded sample data only; any other such shot is posted only once a look's mark blurred its names, phones, emails and amounts",
+                    "items": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "maxItems": 4,
+                    "minItems": 1,
+                    "type": "array"
+                  },
                   "request": {
                     "additionalProperties": false,
                     "description": "the request this post answers when it was asked in another thread of this room: post in the thread that keeps the matter, and its own thread gets no second post",

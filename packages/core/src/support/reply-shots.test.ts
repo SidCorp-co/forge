@@ -9,6 +9,15 @@ vi.mock('../db/client.js', () => ({
 }));
 const loadAttachment = vi.fn();
 vi.mock('../uploads/index.js', () => ({ loadAttachment }));
+const tiers = vi.fn();
+vi.mock('../project-config/index.js', () => ({
+  readProjectDocument: async () => ({ revision: 1, document: {} }),
+  environmentsOf: () =>
+    Object.entries(tiers() as Record<string, string>).map(([name, tier]) => ({
+      name,
+      declaration: { tier },
+    })),
+}));
 const stagePostImages = vi.fn();
 const checkPostImages = vi.fn();
 vi.mock('./master-post-images.js', () => ({
@@ -23,6 +32,7 @@ const A = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => {
   lookRows.mockReset().mockResolvedValue([]);
+  tiers.mockReset().mockReturnValue({ live: 'production', staging: 'staging' });
   loadAttachment.mockReset().mockResolvedValue(null);
   checkPostImages
     .mockReset()
@@ -73,5 +83,52 @@ describe('a reply names a picture by an upload of the project', () => {
       ok: false,
       refusals: [{ code: 'SUPPORT_POST_IMAGE_UNREADABLE', path: '/shots/0' }],
     });
+  });
+});
+
+// REQ-135 BC-7 (ISS-2398 c2, c6): a look's picture of a signed-in production screen with nothing
+// blurred is refused before anything posts, unless the reply names it free of a person's data.
+describe("a shot of a signed-in production screen with a person's data unmasked", () => {
+  const look = (over: Record<string, unknown>) => ({
+    picture: A,
+    tool: 'look',
+    box: 'b1',
+    environment: 'live',
+    blurred: 0,
+    signedIn: true,
+    ...over,
+  });
+
+  it('is refused by name before anything is staged', async () => {
+    lookRows.mockResolvedValue([look({})]);
+    const out = await stageReplyShots(room, 't', [A]);
+    expect(out).toMatchObject({
+      ok: false,
+      refusals: [{ code: 'SUPPORT_REPLY_SHOT_UNMASKED', path: '/shots/0' }],
+    });
+    expect(stagePostImages).not.toHaveBeenCalled();
+  });
+
+  it("is refused on a look again, whose environment is its box's first look's", async () => {
+    lookRows
+      .mockResolvedValueOnce([look({ environment: null, signedIn: null })])
+      .mockResolvedValueOnce([{ box: 'b1', environment: 'live', signedIn: true }]);
+    const out = await stageReplyShots(room, 't', [A]);
+    expect(out).toMatchObject({ ok: false, refusals: [{ code: 'SUPPORT_REPLY_SHOT_UNMASKED' }] });
+  });
+
+  it.each([
+    ['its mark blurred the data', look({ blurred: 2 }), []],
+    ['the reply names it free of a person’s data', look({}), [A]],
+    ['it was taken on a staging environment', look({ environment: 'staging' }), []],
+    ['nobody was signed in', look({ signedIn: false }), []],
+    ['it is a render, no screen', look({ tool: 'render', environment: null }), []],
+  ])('is posted where %s', async (_why, row, cleared) => {
+    lookRows.mockResolvedValue([row]);
+    const out = await stageReplyShots(room, 't', [A], cleared as string[]);
+    expect(out.ok).toBe(true);
+    expect(checkPostImages).toHaveBeenCalledWith(null, 'p1', [
+      { target: 'session', attachmentId: A },
+    ]);
   });
 });

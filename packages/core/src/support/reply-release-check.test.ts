@@ -16,7 +16,9 @@ import {
   currentSystemPrompt,
   type ReplayModel,
   readFixtures,
+  PICTURE_LINES_TAUGHT,
   releaseReplayCheck,
+  replayedPictures,
   replayUserMessage,
   roomAgentTouched,
 } from './reply-release-check.js';
@@ -388,6 +390,73 @@ describe('the replay counts the shape of the replies, before and after', () => {
     expect(report.reason).toContain(
       "screens with a look's picture 1/2 before, 0/1 after; flows and choices pictured 1/2 before, 0/1 after (1 recorded replies kept no picture count)",
     );
+  });
+
+  // ISS-2398 c3: a replay ran no tool, so it counted 0 of 38 screens pictured whatever the prompt taught
+  it('counts the pictures a replayed reply names in its picture lines, and keeps them out of its lines', async () => {
+    const screen = 'The Refund button is missing for you; here is the order page.';
+    const flow = 'The approval flow is: staff creates the order, then the warehouse ships it.';
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: [
+        {
+          name: 'pictured',
+          fixture: {
+            ...synthetic,
+            replies: [
+              { ...synthetic.replies[0], id: 'r1', text: screen, looks: 0, pictures: 0 },
+              { ...synthetic.replies[0], id: 'r2', offsetSeconds: 60, text: flow, looks: 0 },
+            ] as ThreadFixture['replies'],
+          },
+        },
+      ],
+      allowSynthetic: true,
+      model: inTurn([
+        `${screen}\n[shot: order page, desktop, marked: the Refund button]`,
+        `${flow}\n[diagram: create, approve, ship]`,
+      ]),
+    });
+    expect(report.shape?.after.pictures).toMatchObject({
+      screens: 1,
+      screensPictured: 1,
+      flowsAndChoices: 1,
+      flowsAndChoicesPictured: 1,
+    });
+    expect(report.shape?.after.medianLines).toBe(1);
+    expect(PROMPT).toContain(PICTURE_LINES_TAUGHT);
+  });
+
+  it('a diagram line does not picture a screen, and the audit still reads a replayed reply as taking no look', async () => {
+    const drawn = replayedPictures('The sign-in button is visible again.\n[diagram: sign in]');
+    expect(drawn).toEqual({ text: 'The sign-in button is visible again.', shots: 0, pictures: 1 });
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures,
+      allowSynthetic: true,
+      model: says('The sign-in button is visible again.\n[shot: sign-in page, phone, marked: the button]'),
+    });
+    expect(report.findings.map((f) => f.rule)).toEqual(['look_before_screen_claim']);
+  });
+
+  // ISS-2398 c4: the figures of both threads together hid the SidCRM thread's own
+  it("writes each thread's own figures, before and after, on the record and in the reason", async () => {
+    const real = { ...synthetic, synthetic: false };
+    const report = await releaseReplayCheck({
+      changedFiles: touching,
+      fixtures: [
+        { name: 'adminhub-double-reply', fixture: real },
+        { name: 'sidcrm-group', fixture: real },
+      ],
+      model: says('Your account is unlocked; please try again.'),
+    });
+    expect(report.shape?.threads?.map((t) => t.thread)).toEqual([
+      'adminhub-double-reply',
+      'sidcrm-group',
+    ]);
+    expect(report.shape?.threads?.[1]?.after).toMatchObject({ replies: 1, medianLines: 1 });
+    expect(report.reason).toContain('Reply shape by thread: adminhub-double-reply: questions in shape');
+    expect(report.reason).toContain('. sidcrm-group: questions in shape');
+    expect(report.reason.length).toBeLessThanOrEqual(900);
   });
 
   it('carries no shape where nothing was regenerated', async () => {

@@ -14,7 +14,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ReleaseReplayPictures, ReleaseReplayShape } from '@forge/contracts/release-page';
+import type {
+  ReleaseReplayPictures,
+  ReleaseReplayShape,
+  ReleaseReplayThreadShape,
+} from '@forge/contracts/release-page';
 import { completeOnce } from '../integrations/llm/index.js';
 import { supportBrief } from './prompt.js';
 import { choiceIn, flowIn, screenIn } from './reply-pictured.js';
@@ -67,8 +71,29 @@ export const currentSystemPrompt = async (): Promise<string> =>
   [
     await shippedRoomGuideBody(),
     supportBrief({ projectName: 'the project', product: null, tools: [] }),
-    'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below. Where the answer would need a screen, say plainly that you have not looked at it yet and what you will look at; never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question.',
+    'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below. Never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question.',
+    PICTURE_LINES_TAUGHT,
   ].join('\n\n');
+
+/** How a replayed reply stands in for the pictures it would post: one line each, in place of the image. */
+export const PICTURE_LINES_TAUGHT =
+  'Each picture your reply would post after its text is written as its own line in place of the image: `[shot: <page>, <phone or desktop>, marked: <the spot>]` for the marked screenshot a look would take, `[diagram: <the steps>]` for a flow, `[table: <the options>]` for a choice. Those lines are the images, not lines of your text; say beside them only what each is of, never what it shows.';
+
+const PICTURE_LINE = /^\s*\[(shot|diagram|table)\s*:[^\]]*\]\s*$/i;
+
+/** A replayed reply's text without its picture lines, and the pictures and marked screenshots they stand for. */
+export function replayedPictures(text: string): { text: string; shots: number; pictures: number } {
+  const lines = text.split('\n');
+  const kinds = lines.flatMap((l) => PICTURE_LINE.exec(l)?.[1]?.toLowerCase() ?? []);
+  return {
+    text: lines
+      .filter((l) => !PICTURE_LINE.test(l))
+      .join('\n')
+      .trim(),
+    shots: kinds.filter((k) => k === 'shot').length,
+    pictures: kinds.length,
+  };
+}
 
 /** What a reply is written from: the thread up to the message it answered, and the facts handed in before it. */
 export function replayUserMessage(fixture: ThreadFixture, replyId: string): string {
@@ -101,7 +126,12 @@ export interface ReleaseReplayReport {
   findings: ReplayFinding[];
   /** Posts that give the person no value, news or to-do, per case: what the threads recorded, and what the current prompt wrote (ISS-1727). */
   purposeless?: { recorded: number; regenerated: number };
-  shape?: { before: ReleaseReplayShape; after: ReleaseReplayShape };
+  shape?: {
+    before: ReleaseReplayShape;
+    after: ReleaseReplayShape;
+    /** Each replayed thread's own figures (ISS-2398 c4): the combined ones hide a thread's. */
+    threads?: ReleaseReplayThreadShape[];
+  };
   /** The words a verdict on the issues' criteria carries: the thread and rule of each fail, or why nothing ran. */
   reason: string;
 }
@@ -134,8 +164,29 @@ const picturesLine = (b?: ReleaseReplayPictures, a?: ReleaseReplayPictures) =>
     ? ` Pictures: screens with a look's picture ${b.screensPictured}/${b.screens} before, ${a.screensPictured}/${a.screens} after; flows and choices pictured ${b.flowsAndChoicesPictured}/${b.flowsAndChoices} before, ${a.flowsAndChoicesPictured}/${a.flowsAndChoices} after${b.unrecorded > 0 ? ` (${b.unrecorded} recorded replies kept no picture count)` : ''}.`
     : '';
 
-const shapeLine = ({ before: b, after: a }: NonNullable<ReleaseReplayReport['shape']>) =>
+const shapeLine = (shape: NonNullable<ReleaseReplayReport['shape']>) =>
+  (shape.threads?.length ?? 0) > 1
+    ? `Reply shape by thread: ${(shape.threads ?? []).map(threadLine).join('. ')}.`
+    : allLine(shape);
+
+const allLine = ({ before: b, after: a }: NonNullable<ReleaseReplayReport['shape']>) =>
   `Reply shape: questions in shape ${b.questionsInShape}/${b.questions} before, ${a.questionsInShape}/${a.questions} after; median lines ${b.medianLines} before, ${a.medianLines} after; longest ${b.longestLines} before, ${a.longestLines} after.${picturesLine(b.pictures, a.pictures)}`;
+
+const sideOf = (replies: readonly FixtureReply[]): ReleaseReplayShape => ({
+  ...replyShapeCounts(replies.map((r) => r.text)),
+  pictures: replayPictures(replies),
+});
+
+/** One thread's figures, before then after, short enough that every configured thread fits the reason. */
+const threadLine = ({ thread, before: b, after: a }: ReleaseReplayThreadShape) => {
+  const p = (s: ReleaseReplayShape) =>
+    s.pictures
+      ? `, screens pictured ${s.pictures.screensPictured}/${s.pictures.screens}, flows and choices ${s.pictures.flowsAndChoicesPictured}/${s.pictures.flowsAndChoices}`
+      : '';
+  const side = (s: ReleaseReplayShape) =>
+    `questions in shape ${s.questionsInShape}/${s.questions}, median ${s.medianLines} lines${p(s)}`;
+  return `${thread}: ${side(b)} before; ${side(a)} after`;
+};
 
 const REASON_MAX = 900;
 const clip = (s: string) => (s.length > REASON_MAX ? `${s.slice(0, REASON_MAX - 1)}…` : s);
@@ -179,8 +230,10 @@ export async function releaseReplayCheck(input: {
   const purposeless = { recorded: 0, regenerated: 0 };
   const before: FixtureReply[] = [];
   const after: FixtureReply[] = [];
+  const threads: ReleaseReplayThreadShape[] = [];
   for (const { name, fixture } of fixtures) {
     const regenerated: ThreadFixture = { ...fixture, replies: [] };
+    const pictured: FixtureReply[] = [];
     for (const r of fixture.replies) {
       const answer = await input.model({ system, user: replayUserMessage(fixture, r.id) });
       if (!answer.ok) {
@@ -193,22 +246,21 @@ export async function releaseReplayCheck(input: {
         };
       }
       replies += 1;
-      const text = answer.text.trim();
+      const drawn = replayedPictures(answer.text);
+      const text = drawn.text;
       if (text === '' || text.toUpperCase() === 'SILENT') continue;
-      // no tool ran in the replay, so the regenerated reply took no look and posted no picture
-      regenerated.replies.push({ ...r, text, looks: 0, pictures: 0 });
+      // the pictures it names are counted; no tool ran, so the audit reads it as taking no look
+      regenerated.replies.push({ ...r, text, looks: 0, pictures: drawn.pictures });
+      pictured.push({ ...r, text, looks: drawn.shots, pictures: drawn.pictures });
     }
     purposeless.recorded += purposelessPostsIn(fixture);
     purposeless.regenerated += purposelessPostsIn(regenerated);
     before.push(...fixture.replies);
-    after.push(...regenerated.replies);
+    after.push(...pictured);
+    threads.push({ thread: name, before: sideOf(fixture.replies), after: sideOf(pictured) });
     findings.push(...replayFindings(name, regenerated));
   }
-  const sideOf = (replies: readonly FixtureReply[]): ReleaseReplayShape => ({
-    ...replyShapeCounts(replies.map((r) => r.text)),
-    pictures: replayPictures(replies),
-  });
-  const shape = { before: sideOf(before), after: sideOf(after) };
+  const shape = { before: sideOf(before), after: sideOf(after), threads };
   const ran = `${fixtures.length} real thread(s) (${fixtures.map((f) => f.name).join(', ')})`;
   const counted = ` Purposeless posts (state only, nobody asked): ${purposeless.recorded} recorded, ${purposeless.regenerated} on the current prompt, over ${ran}. ${shapeLine(shape)}`;
   const uncovered = missing.length > 0 ? ` (and ${missingWords}, so it did not cover them)` : '';

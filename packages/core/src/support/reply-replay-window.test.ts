@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 import { type ReplayDeps, replayOnShip } from './reply-replay-release.js';
 import type { PreviousReplay, ReplayStore } from './reply-replay-store.js';
-import type { ReplayThread } from './reply-replay-threads.js';
+import { REPLAY_THREADS, type ReplayThread } from './reply-replay-threads.js';
 import type { RoomRow } from './store.js';
 import { SYNTHETIC_ROWS } from './thread-fixture.fixture.js';
 import { exportConfiguredThreads } from './thread-fixture-export.js';
@@ -152,5 +152,34 @@ describe('a thread two rooms hold', () => {
       threads: [{ ...THREAD, room: 'room-9' }],
     });
     expect(wrong[0]).toMatchObject({ status: 'thread_not_found' });
+  });
+});
+
+// ISS-2398 c4: #SidCRM is replayed over 18 to 21 December alone, so its figures are that window's
+describe('a thread configured with days', () => {
+  it('exports only the rows of those days, and the SidCRM thread names 18 to 21 December', async () => {
+    const mem = memory([ROOM]);
+    const saved: { replies: unknown[] }[] = [];
+    const store = {
+      ...mem.store,
+      saveFixture: async (i: { fixture: { replies: unknown[] } }) => void saved.push(i.fixture),
+    };
+    const at = (iso: string) => SYNTHETIC_ROWS.map((r) => ({ ...r, createdAt: new Date(iso) }));
+    const rows = [...at('2026-12-17T23:59:00Z'), ...at('2026-12-19T10:00:00Z')];
+    const days = { from: '2026-12-18', to: '2026-12-21' };
+    const out = await exportConfiguredThreads({
+      store: store as ReplayStore,
+      read: async () => rows,
+      threads: [{ ...THREAD, days }],
+    });
+    expect(out[0]).toMatchObject({ status: 'exported', replies: saved[0]?.replies.length });
+    expect(saved[0]?.replies.length).toBe(SYNTHETIC_ROWS.filter((r) => r.kind === 'reply').length);
+    const outside = await exportConfiguredThreads({
+      store: mem.store,
+      read: async () => at('2026-12-22T00:00:00Z'),
+      threads: [{ ...THREAD, days }],
+    });
+    expect(outside[0]?.detail).toContain('from 2026-12-18 to 2026-12-21');
+    expect(REPLAY_THREADS.find((t) => t.name === 'sidcrm-group')?.days).toEqual(days);
   });
 });

@@ -375,6 +375,7 @@ const inputSchema = z.strictObject({
   form: supportRenderRequestSchema.shape.form.optional(),
   spec: supportRenderRequestSchema.shape.spec.optional(),
   shots: supportReplyRequestSchema.shape.shots, // a look's or a render's pictures, posted after a reply's text (ISS-1386)
+  noPersonData: supportReplyRequestSchema.shape.noPersonData, // production shots named free of a person's data (REQ-135 BC-7)
   tookAsk: supportReplyRequestSchema.shape.tookAsk, // a reply that takes an owner's ask, recorded beside it (REQ-130 BC-4)
   // a field two acts' requests both take, each judged by its own act's request: a record's or a
   // draft's kind, or a reference source's; a page's or a source's address; a one-line why, or what a

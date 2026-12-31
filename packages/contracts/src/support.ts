@@ -1350,6 +1350,14 @@ export const supportReplyRequestSchema = z.strictObject({
 		.describe(
 			"the `picture` of each look or render you took in this thread, or an image upload's id, posted after your text so the person sees what you saw (ISS-1386)",
 		),
+	noPersonData: z
+		.array(z.uuid())
+		.min(1)
+		.max(ROOM_IMAGE_CAPS.perMessage)
+		.optional()
+		.describe(
+			"the shots of a signed-in production screen that show no person's data, or seeded sample data only; any other such shot is posted only once a look's mark blurred its names, phones, emails and amounts",
+		),
 });
 /**
  * The session posts nothing for a message it was handed, and says why (ISS-942): chatter, a message
@@ -2359,6 +2367,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_LOOK_ACTOR_UNKNOWN",
 	/** A reply names a shot no look of this room took in its thread (ISS-1386). */
 	"SUPPORT_REPLY_SHOT_UNKNOWN",
+	/** A reply's shot of a signed-in production screen neither blurs nor is named free of a person's data (REQ-135 BC-7). */
+	"SUPPORT_REPLY_SHOT_UNMASKED",
 	/** A morning reminder due on a core that knows no web app address to link its waits to. */
 	"SUPPORT_REMINDER_NO_WEB",
 	/** The chat server could not be read for the picture (ISS-1010). */
@@ -2771,6 +2781,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_MOVE_RUN_STOPPING: 409,
 	SUPPORT_LOOK_ACTOR_UNKNOWN: 404,
 	SUPPORT_REPLY_SHOT_UNKNOWN: 404,
+	SUPPORT_REPLY_SHOT_UNMASKED: 409,
 	SUPPORT_REMINDER_NO_WEB: 503,
 	SUPPORT_IMAGE_UNREACHABLE: 503,
 	SUPPORT_POST_IMAGE_UNKNOWN: 404,

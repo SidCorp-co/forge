@@ -177,6 +177,13 @@ async function seedProfile(): Promise<void> {
         testing: 'qa',
         url: ENV_URL,
       },
+      live: {
+        tier: 'production',
+        deploysFrom: 'main',
+        deployment: { mode: 'external' },
+        testing: 'qa',
+        url: ENV_URL,
+      },
     },
     extra: { contentLanguage: 'en' },
   });
@@ -321,6 +328,8 @@ describe('a look signs in as a testing-profile actor, and its reply carries the 
     expect(String(look.snapshot)).not.toContain('Sign in');
     expect(look.picture).toMatch(/^[0-9a-f-]{36}$/);
     expect(replied, JSON.stringify(replied)).toMatchObject({ messageId: expect.any(String) });
+    // a reply that carried its shot is not told it carries none (ISS-2398)
+    expect(JSON.stringify(replied)).not.toContain('no marked screenshot');
     // the shot follows the text, in the asker's thread
     const lines = await w.untilLines((ls) => ls.some((l) => l.tmid === thread && l.file));
     const posted = lines.filter((l) => l.tmid === thread);
@@ -412,5 +421,31 @@ describe('a look signs in as a testing-profile actor, and its reply carries the 
     });
     expect(said.out).toContain('SUPPORT_REPLY_SHOT_UNKNOWN');
     expect(chat.linesIn(chat.rid).filter((l) => l.tmid === said.thread)).toEqual([]);
+  });
+
+  // REQ-135 BC-7 (ISS-2398 c2, c6): a signed-in production shot with nothing blurred is refused first
+  it("refuses a signed-in production shot that blurred nothing, and posts it once named free of a person's data", async () => {
+    const said = await inTurn('Show me the live orders page', async (act, thread) => {
+      const look = await act({ action: 'look', thread, environment: 'live', path: '/orders' });
+      const out = await failed(act, {
+        action: 'reply',
+        thread,
+        text: 'Here is the live orders page.',
+        shots: [look.picture],
+      });
+      const posted = chat.linesIn(chat.rid).filter((l) => l.tmid === thread);
+      const cleared = await act({
+        action: 'reply',
+        thread,
+        text: 'Here is the live orders page.',
+        shots: [look.picture],
+        noPersonData: [look.picture],
+      });
+      return { out, posted, cleared };
+    });
+    expect(said.out).toContain('SUPPORT_REPLY_SHOT_UNMASKED');
+    expect(said.out).toContain('live, a production environment');
+    expect(said.posted).toEqual([]);
+    expect(said.cleared).toMatchObject({ messageId: expect.any(String) });
   });
 });
