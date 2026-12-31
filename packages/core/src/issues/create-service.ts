@@ -352,10 +352,11 @@ async function writeBirth(tx: Tx, birth: Birth) {
   // (`work-state.ts:splitSessionContext`), until forge-plugin moves to the 10-status model.
   if (split && (split.lease.present || split.branch !== null || split.headSha !== null)) {
     // the box a lease write comes from is stored beside the lease it takes (`run-holder.ts`)
-    await refuseNewLeaseHolder(tx, { id: inserted.id, projectId: input.projectId }, split.lease);
     const origin = split.lease.present
       ? await callerBoxOf(writer.createdById, writer.createdByDeviceId)
       : null;
+    const issue = { id: inserted.id, projectId: input.projectId };
+    await refuseNewLeaseHolder(tx, issue, split.lease, null, origin);
     await writeSplitSessionContext(tx, inserted.id, split, origin);
   }
   if (labelIds.length > 0) {

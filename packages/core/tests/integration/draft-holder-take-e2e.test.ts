@@ -25,7 +25,7 @@ import {
 } from '../helpers/factories.js';
 import { projectBuiltFrom } from '../helpers/pattern-world.js';
 
-const HOLDER = 'agenfold-driver-20261031';
+const HOLDER = 'forge-master-agenfold';
 const LIFECYCLE = { 'X-Forge-Lifecycle': '10' };
 
 let projectId = '';
@@ -48,7 +48,7 @@ beforeAll(async () => {
   adminId = (await createTestUser({ verified: true })).id;
   projectId = await projectBuiltFrom(adminId, null);
   await addProjectMember(projectId, adminId, 'admin');
-  box = await createTestDevice(adminId);
+  box = await createTestDevice(adminId, { name: 'agenfold' });
   await bindTestRunner(projectId, box);
   boxPat = await patFor(adminId, box, 'box-draft-holder');
   // a member agent's box, as a pool runner's is: no project.admin to move past the holder with

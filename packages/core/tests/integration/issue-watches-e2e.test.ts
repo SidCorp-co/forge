@@ -44,7 +44,7 @@ async function boxPat(name: string): Promise<string> {
   const { mintPat } = await import('../../src/credentials/pat.js');
   const agent = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, agent, 'member');
-  const deviceId = await createTestDevice(agent);
+  const deviceId = await createTestDevice(agent, { name: name.replace('box-', 'watch-') });
   return (
     await mintPat({ permissions: ['*'], userId: agent, name, deviceId, projectIds: [projectId] })
   ).plaintext;
@@ -235,7 +235,11 @@ describe('each outcome, by a planted case', () => {
 const leased = async (issueId: string) => {
   const r = await api(holderPat, 'PATCH', `/api/issues/${issueId}`, {
     sessionContext: {
-      lease: { holder: 'watch-holder-run', renewedAt: new Date().toISOString(), minutes: 60 },
+      lease: {
+        holder: 'forge-master-watch-holder',
+        renewedAt: new Date().toISOString(),
+        minutes: 60,
+      },
     },
   });
   expect(r.status, JSON.stringify(r.body)).toBe(200);

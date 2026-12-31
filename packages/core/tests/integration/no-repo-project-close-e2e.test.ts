@@ -46,7 +46,7 @@ beforeAll(async () => {
   const master = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, master, 'member');
   const { mintPat } = await import('../../src/credentials/pat.js');
-  const deviceId = await createTestDevice(master);
+  const deviceId = await createTestDevice(master, { name: 'silo' });
   const box = await mintPat({
     permissions: ['*'],
     userId: master,
@@ -91,7 +91,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
     ok(
       await call('box', 'PATCH', `/api/issues/${id}`, {
         sessionContext: {
-          lease: { holder: 'silo-master', renewedAt: new Date().toISOString(), minutes: 60 },
+          lease: { holder: 'forge-master-silo', renewedAt: new Date().toISOString(), minutes: 60 },
         },
       }),
     );
@@ -128,7 +128,7 @@ describe('ISS-2281 a project with no repository records an ops delivery and clos
     ok(
       await call('box', 'PATCH', `/api/issues/${id}`, {
         sessionContext: {
-          lease: { holder: 'silo-master', renewedAt: new Date().toISOString(), minutes: 60 },
+          lease: { holder: 'forge-master-silo', renewedAt: new Date().toISOString(), minutes: 60 },
         },
       }),
     );

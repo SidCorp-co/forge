@@ -53,8 +53,8 @@ beforeAll(async () => {
   const admin = await createTestUser({ verified: true });
   projectId = await projectBuiltFrom(admin.id, null);
   await addProjectMember(projectId, admin.id, 'admin');
-  const masterDevice = await createTestDevice(admin.id);
-  const otherDevice = await createTestDevice(admin.id);
+  const masterDevice = await createTestDevice(admin.id, { name: 'box' });
+  const otherDevice = await createTestDevice(admin.id, { name: 'other' });
   await bindTestRunner(projectId, masterDevice);
   masterBox = await boxPat(admin.id, masterDevice, 'box-master');
   otherBox = await boxPat(admin.id, otherDevice, 'box-other');
@@ -116,7 +116,7 @@ describe('ISS-1102 the read behind the live bar serves leased builds beside the 
 
     await lease(1, masterBox, 'forge-master-box');
     await atStep(1, 17);
-    await lease(2, otherBox, 'someone-else');
+    await lease(2, otherBox, 'forge-master-other');
     await atStep(2, 34);
 
     const read = await live();
@@ -134,7 +134,7 @@ describe('ISS-1102 the read behind the live bar serves leased builds beside the 
         issue: { key: 'ISS-2', title: 'issue 2', parent: null, status: 'in_progress' },
         step: 'build',
         stepStartedAt: expect.any(String),
-        holder: 'someone-else',
+        holder: 'forge-master-other',
         byMaster: false,
         expiresAt: expect.any(String),
       },

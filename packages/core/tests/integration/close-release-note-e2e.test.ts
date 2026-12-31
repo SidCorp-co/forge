@@ -63,7 +63,7 @@ beforeAll(async () => {
   const holder = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, holder, 'member');
   const { mintPat } = await import('../../src/credentials/pat.js');
-  const deviceId = await createTestDevice(holder);
+  const deviceId = await createTestDevice(holder, { name: 'gwork' });
   const pat = await mintPat({
     permissions: ['*'],
     userId: holder,
@@ -93,7 +93,7 @@ async function landedHeld(): Promise<string> {
   ok(
     await call('holder', 'PATCH', `/api/issues/${id}`, {
       sessionContext: {
-        lease: { holder: 'gwork-master', renewedAt: new Date().toISOString(), minutes: 60 },
+        lease: { holder: 'forge-master-gwork', renewedAt: new Date().toISOString(), minutes: 60 },
       },
     }),
   );

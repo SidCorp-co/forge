@@ -92,7 +92,7 @@ async function baReadCriteria(issueId: string): Promise<unknown> {
 
 async function boxPat(userId: string, name: string): Promise<string> {
   const { mintPat } = await import('../../src/credentials/pat.js');
-  const deviceId = await createTestDevice(userId);
+  const deviceId = await createTestDevice(userId, { name: name.replace('box-', 'epod-') });
   return (await mintPat({ permissions: ['*'], userId, name, deviceId, projectIds: [projectId] }))
     .plaintext;
 }
@@ -139,7 +139,7 @@ async function landed(criteria: string[] = [], status = 'awaiting_release'): Pro
 
 const leaseBody = (who: string) => ({
   sessionContext: {
-    lease: { holder: `epod-master-${who}`, renewedAt: new Date().toISOString(), minutes: 60 },
+    lease: { holder: `forge-master-epod-${who}`, renewedAt: new Date().toISOString(), minutes: 60 },
   },
 });
 
@@ -229,7 +229,7 @@ describe('the run holding a landed issue with no criteria adds them once (ISS-10
     expect(added).toHaveLength(1);
     expect(added[0]?.actor_id).toBe(holderId);
     expect(added[0]?.payload).toMatchObject({ status: 'awaiting_release', added: [1, 2] });
-    expect(String(added[0]?.payload.holder)).toContain('epod-master-holder');
+    expect(String(added[0]?.payload.holder)).toContain('forge-master-epod-holder');
     const verdict = await call('owner', 'POST', `/api/issues/${id}/verdicts`, {
       criterion: 1,
       verdict: 'pass',
@@ -256,7 +256,7 @@ describe('the run holding a landed issue with no criteria adds them once (ISS-10
     const r = await put(id, ['The order list loads in under 2 s.'], 'other');
     expect(r.status).toBe(422);
     expect(codesOf(r)).toEqual(['CRITERIA_LATE_ADD_NOT_HOLDER']);
-    expect(JSON.stringify(r.json)).toContain('epod-master-holder');
+    expect(JSON.stringify(r.json)).toContain('forge-master-epod-holder');
     expect(await liveStatements(id)).toEqual([]);
     expect(await addedAfterLanding(id)).toEqual([]);
   });

@@ -318,6 +318,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
     actor: outboxActorOf(actor),
   });
   const failReturned: { note: string | null } = { note: null };
+  const overrode: { note: string | null } = { note: null };
   const dropUndone: { value: DropUndo | null } = { value: null };
   const closeMoves: { moves: MovedCriterion[] } = { moves: [] };
   const closeJudge = toStatus === 'closed' ? await readJudge(issue.projectId) : null;
@@ -354,6 +355,7 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         recoveringRunId: options.recoveringRunId,
         releaseRunId: options.release?.runId,
         failReturned,
+        overrode,
         closeMoves,
         restoreLanding,
         undo: options.undo,
@@ -429,8 +431,8 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
           defect: input.defect ?? null,
         });
         if (newReopen) await supersedeOnReopen(tx, issue.projectId, issue.id, actor);
-        if (failReturned.note) {
-          await postIssueNotice({ issueId: issue.id, authorId: by, body: failReturned.note }, tx);
+        for (const note of [failReturned.note, overrode.note]) {
+          if (note) await postIssueNotice({ issueId: issue.id, authorId: by, body: note }, tx);
         }
         if (toStatus === 'closed' && closeMoves.moves.length > 0) {
           movedOut = await postMovedOut(tx, issue.id, by, closeMoves.moves);

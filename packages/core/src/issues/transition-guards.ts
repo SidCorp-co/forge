@@ -96,6 +96,8 @@ export interface GuardContext {
   waitingKind?: WaitingKind | undefined;
   executor: Pick<Tx, 'select' | 'execute'>;
   facts: IssueMoveFacts;
+  /** Set where a hold override moves the issue under another caller's lease, for the move to record. */
+  overrode?: { note: string | null } | undefined;
 }
 
 interface IssueMoveFacts {

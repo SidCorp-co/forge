@@ -27,7 +27,8 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 
-const HOLDER = 'adminhub-j5011-20261023';
+/** The box's own seat: its master leases under it, as `forge-master-sid-xeon-1` does from `sid-xeon-1-dev`. */
+const HOLDER = 'forge-master-sid-xeon-1';
 const SHA = 'ad'.repeat(20);
 const LIFECYCLE = { 'X-Forge-Lifecycle': '10' };
 
@@ -63,7 +64,7 @@ async function seedWorld(): Promise<void> {
   world.owner = await userToken(world.ownerId);
   const agent = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(world.projectId, agent, 'member');
-  world.box = await createTestDevice(world.ownerId);
+  world.box = await createTestDevice(world.ownerId, { name: 'sid-xeon-1-dev' });
   world.otherBox = await createTestDevice(world.ownerId);
   world.boxPat = await boxPat(agent, world.box, world.ownerId);
   world.otherPat = await boxPat(agent, world.otherBox, world.ownerId);
@@ -98,6 +99,14 @@ const move = (issueId: string, token: string, toStatus: string) =>
 
 async function iss8(): Promise<string> {
   const { id } = await createTestIssue(world.projectId, world.ownerId, 8, {
+    status: 'reopen',
+    createdAt: new Date(),
+  });
+  return id;
+}
+
+async function iss8b(): Promise<string> {
+  const { id } = await createTestIssue(world.projectId, world.ownerId, 9, {
     status: 'reopen',
     createdAt: new Date(),
   });
@@ -301,6 +310,18 @@ describe('a lease names a holder core knows, and a call names a run that is open
     expect(await statusOf(id)).toBe('reopen');
   });
 
+  it("c1: refuses a box's lease under a word that is not its own seat, naming the seat it holds", async () => {
+    const id = await iss8();
+    const otherSeat = 'forge-master-sid-xeon-2';
+    for (const holder of ['builder-limit-reached', randomUUID(), otherSeat]) {
+      const res = await call(world.boxPat, 'PATCH', `/api/issues/${id}`, lease(holder));
+      expect([res.status, codeOf(res.body)], holder).toEqual([422, 'LEASE_HOLDER_UNKNOWN']);
+      expect(textOf(res.body)).toContain(`\`${HOLDER}\``);
+    }
+    expect((await move(id, world.boxPat, 'in_progress')).status).toBe(409);
+    expect(await statusOf(id)).toBe('reopen');
+  });
+
   it('c1: refuses a holder naming a run that has ended', async () => {
     const id = await iss8();
     const ended = await openRun(world.box, ['ISS-8'], 'ended-run-1');
@@ -384,6 +405,27 @@ describe('a move into in_progress is the holding run, session or seat’s, and h
     const other = await move(id, world.otherPat, 'in_progress');
     expect([other.status, codeOf(other.body)]).toEqual([403, 'NOT_THE_HOLDER']);
     expect(await statusOf(id)).toBe('reopen');
+  });
+
+  it("c3: a project admin moves it under another caller's lease, and the move records who overrode whose", async () => {
+    const id = await iss8();
+    await declare(id, world.boxPat);
+    const moved = await move(id, world.owner, 'in_progress');
+    expect(moved.status, textOf(moved.body)).toBe(200);
+    const notes = (await db.execute(
+      sql`SELECT body, author_id FROM comments WHERE issue_id = ${id} AND body LIKE '%under another caller''s lease%'`,
+    )) as unknown as Array<{ body: string; author_id: string }>;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]?.author_id).toBe(world.ownerId);
+    expect(notes[0]?.body).toContain(`run \`${HOLDER}\`, declared from device ${world.box}`);
+    expect(notes[0]?.body).toMatch(/through `(releases\.approve|project\.admin)` on the project/);
+    const own = await iss8b();
+    await declare(own, world.boxPat);
+    expect((await move(own, world.boxPat, 'in_progress')).status).toBe(200);
+    const none = (await db.execute(
+      sql`SELECT 1 FROM comments WHERE issue_id = ${own} AND body LIKE '%under another caller''s lease%'`,
+    )) as unknown as unknown[];
+    expect(none).toHaveLength(0);
   });
 
   it("c4: a declared run's lease is taken and moved by that run", async () => {

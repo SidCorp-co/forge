@@ -49,9 +49,15 @@ export async function holderGuard(ctx: GuardContext): Promise<GuardFault | null>
 }
 
 export function notTheHolder(ctx: GuardContext, holders: readonly RunHolder[]): GuardFault | null {
-  if (ctx.facts.holdOverride) return null;
   const caller = ctx.facts.caller;
   if (callerHolds(holders, caller)) return null;
+  const override = ctx.facts.holdOverride;
+  if (override) {
+    if (ctx.overrode && ctx.to === 'in_progress' && holders.length > 0) {
+      ctx.overrode.note = overrideNote(ctx, holders, override);
+    }
+    return null;
+  }
   const held =
     holders.length > 0
       ? `${holders.map(holderSentence).join(' and ')} holds it`
@@ -82,4 +88,19 @@ export function notTheHolder(ctx: GuardContext, holders: readonly RunHolder[]): 
       permissions: HOLD_OVERRIDES,
     },
   };
+}
+
+/** The record a move into in_progress under another caller's lease leaves: who overrode whose lease. */
+function overrideNote(
+  ctx: GuardContext,
+  holders: readonly RunHolder[],
+  permission: string,
+): string {
+  const caller = ctx.facts.caller;
+  const who = caller?.run
+    ? `run ${caller.run.asked} on device ${caller.deviceId}`
+    : caller?.deviceId
+      ? `device ${caller.deviceId}`
+      : "this note's author";
+  return `Moved to ${quote(ctx.to)} under another caller's lease: ${holders.map(holderSentence).join(' and ')} holds it. The move was made by ${who}, which does not hold it, through ${quote(permission)} on the project (the override \`NOT_THE_HOLDER\` names); the lease stays with its holder.`;
 }

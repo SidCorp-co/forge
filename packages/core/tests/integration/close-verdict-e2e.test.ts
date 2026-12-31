@@ -56,7 +56,7 @@ beforeAll(async () => {
   // a member agent's box, as a pool runner is: the run that holds the issue it closes
   const holder = (await createTestUser({ kind: 'agent' })).id;
   await addProjectMember(projectId, holder, 'member');
-  const deviceId = await createTestDevice(holder);
+  const deviceId = await createTestDevice(holder, { name: 'catalog' });
   const pat = await mintPat({
     permissions: ['*'],
     userId: holder,
@@ -99,7 +99,7 @@ async function lease(id: string): Promise<void> {
     await call('holder', 'PATCH', `/api/issues/${id}`, {
       sessionContext: {
         lease: {
-          holder: 'catalog-master-holder',
+          holder: 'forge-master-catalog',
           renewedAt: new Date().toISOString(),
           minutes: 60,
         },
