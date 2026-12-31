@@ -6,8 +6,7 @@ import type { ActorAgency } from '@forge/contracts/permissions';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projectMembers } from '../db/schema.js';
-import { adminsToAsk } from '../permissions/admins-to-ask.js';
-import { actorFor, can, projectResource } from '../permissions/index.js';
+import { actorFor, adminsToAsk, can, projectResource } from '../permissions/index.js';
 
 const adminMembersOf = async (projectId: string): Promise<Set<string>> =>
   new Set(
