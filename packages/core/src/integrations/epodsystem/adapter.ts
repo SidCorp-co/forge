@@ -287,7 +287,7 @@ export const epodsystemIntegration = declareIntegration<EpodsystemConfig, Epodsy
     bindingConfigKeys: EPODSYSTEM_BINDING_CONFIG_KEYS,
   },
   usage: {
-    hint: 'Read store + theme context at `GET /api/projects/:id/integrations/storefront/target` and customize the storefront via the `mcp__epodsystem__*` shop tools. Always build on the DRAFT theme; publishing promotes draft to main.',
+    hint: 'Read store + theme context at `GET /api/projects/:id/integrations/storefront/target` and customize the storefront via the `mcp__epodsystem__*` shop tools. Always build on the DRAFT theme; publishing promotes draft to main. An argument too large for a tool call (an app bundle) goes by `forge-runner relay <server> <tool> -f <name>=@<file>`, on your pane's own ticket.',
   },
   presentation: {
     label: 'Epodsystem',

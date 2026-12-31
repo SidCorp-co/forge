@@ -296,7 +296,7 @@ export const autoflowIntegration = declareIntegration<AutoflowConfig, AutoflowSe
     bindingOnlyConfigKeys: AUTOFLOW_BINDING_ONLY_CONFIG_KEYS,
   },
   usage: {
-    hint: 'Read the site + its flows at `GET /api/projects/:id/integrations/storefront/target`, build through the `mcp__autoflow__*` shop tools. Writes land on drafts; `publish_backend_workflow` / `publish_draft_theme` go live, `revert_backend_workflow` rolls back.',
+    hint: 'Read the site + its flows at `GET /api/projects/:id/integrations/storefront/target`, build through the `mcp__autoflow__*` shop tools. Writes land on drafts; `publish_backend_workflow` / `publish_draft_theme` go live, `revert_backend_workflow` rolls back. An argument too large for a tool call (an app bundle) goes by `forge-runner relay <server> <tool> -f <name>=@<file>`, on your pane's own ticket.',
   },
   presentation: {
     label: 'Autoflow',
