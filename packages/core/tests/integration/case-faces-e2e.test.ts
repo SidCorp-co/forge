@@ -111,6 +111,7 @@ describe('the room agent and an MCP client work one case', () => {
     caseId = opened.id;
     expect(opened).toMatchObject({ state: 'waiting', waitingOn: { role: 'master' } });
     expect(opened.participants.map((p) => p.role).sort()).toEqual([
+      'admin_agent',
       'asker',
       'master',
       'owner',

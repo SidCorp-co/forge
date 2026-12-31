@@ -20,31 +20,25 @@ export interface CaseWaitingOnOwner {
   overtaken: { body: string; evidence: string } | null;
 }
 
-export const casesWaitingOnOwner = (projectId: string): Promise<CaseWaitingOnOwner[]> =>
-  casesWaitingOn(projectId, 'owner');
-
 export type NeedsYouSeat = 'owner' | 'admin_agent';
 
+export type CaseInNeedsYou = CaseWaitingOnOwner & { seat: NeedsYouSeat };
+
 /**
- * A project's cases that wait on `seat`, with the wait that put each there; oldest first. Read
+ * A project's cases that wait on its owner or admin_agent seat, with the wait that put each there; oldest first. Read
  * per project through the request's memo, so a person's twelve projects send two statements, not
  * twenty-four (`db/read-memo.ts:memoizedPerProject`: a read of every project at once is asked in the request's first wave, not held for the reads that may ask it later, ISS-1579).
  */
-export async function casesWaitingOn(
-  projectId: string,
-  seat: NeedsYouSeat,
-): Promise<CaseWaitingOnOwner[]> {
-  const held = await memoizedPerProject(`casesWaitingOn:${seat}`, [projectId], (ids) =>
-    waitingRead(ids, seat),
-  );
+export async function casesWaitingInNeedsYou(projectId: string): Promise<CaseInNeedsYou[]> {
+  const held = await memoizedPerProject('casesWaitingInNeedsYou', [projectId], waitingRead);
   return held.get(projectId) ?? [];
 }
 
-async function waitingRead(
-  projectIds: readonly string[],
-  seat: NeedsYouSeat,
-): Promise<Map<string, CaseWaitingOnOwner[]>> {
-  const out = new Map<string, CaseWaitingOnOwner[]>(projectIds.map((id) => [id, []]));
+export const casesWaitingOnOwner = async (projectId: string): Promise<CaseWaitingOnOwner[]> =>
+  (await casesWaitingInNeedsYou(projectId)).filter((c) => c.seat === 'owner');
+
+async function waitingRead(projectIds: readonly string[]): Promise<Map<string, CaseInNeedsYou[]>> {
+  const out = new Map<string, CaseInNeedsYou[]>(projectIds.map((id) => [id, []]));
   const rows = await db
     .select()
     .from(cases)
@@ -52,7 +46,7 @@ async function waitingRead(
       and(
         inArray(cases.projectId, [...projectIds]),
         eq(cases.state, 'waiting'),
-        eq(cases.waitingOnRole, seat),
+        inArray(cases.waitingOnRole, ['owner', 'admin_agent']),
       ),
     )
     .orderBy(asc(cases.updatedAt), asc(cases.id));
@@ -78,11 +72,12 @@ async function waitingRead(
     // a broken record, named, never listed as a guess or left out
     if (!wait?.options) {
       throw new Error(
-        `cases: case ${r.id} waits on the ${seat} but its latest wait carries no options; the record breaks CASE_ESCALATION_NEEDS_OPTIONS`,
+        `cases: case ${r.id} waits on the ${r.waitingOnRole} but its latest wait carries no options; the record breaks CASE_ESCALATION_NEEDS_OPTIONS`,
       );
     }
     out.get(r.projectId)?.push({
       id: r.id,
+      seat: r.waitingOnRole as NeedsYouSeat,
       title: r.title,
       body: wait.body,
       options: wait.options,

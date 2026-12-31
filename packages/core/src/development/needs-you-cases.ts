@@ -14,7 +14,7 @@ import {
   needsYouDecisionSchema,
 } from '@forge/contracts/needs-you-decisions';
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { casesWaitingOn, holdsAdminSeat } from '../cases/index.js';
+import { casesWaitingInNeedsYou, holdsAdminSeat } from '../cases/index.js';
 import type { ProjectAccess } from '../lib/authz.js';
 import { holds } from '../permissions/index.js';
 import { clip, filled } from './needs-you-decision-builders.js';
@@ -27,13 +27,12 @@ export async function caseDecisionsOf(
   viewer: { userId: string; agency: ActorAgency },
 ): Promise<NeedsYouDecision[]> {
   if (!holds(access, CASE_ROLE_PERMISSION.owner)) return [];
-  const seats = (await holdsAdminSeat(viewer, projectId))
-    ? (['owner', 'admin_agent'] as const)
-    : (['owner'] as const);
-  const waiting = await Promise.all(
-    seats.map(async (seat) => (await casesWaitingOn(projectId, seat)).map((c) => ({ ...c, seat }))),
-  );
-  return waiting.flat().map((c) => {
+  const all = await casesWaitingInNeedsYou(projectId);
+  const admin = all.some((c) => c.seat === 'admin_agent')
+    ? await holdsAdminSeat(viewer, projectId)
+    : false;
+  const waiting = all.filter((c) => c.seat === 'owner' || admin);
+  return waiting.map((c) => {
     const recommendation = c.recommendation;
     const chosen = recommendation
       ? c.options.findIndex(

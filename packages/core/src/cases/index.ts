@@ -6,7 +6,11 @@ export { type CaseMeasures, caseMeasuresRead } from './measures.js';
 export { type CaseOrderEnd, type CaseOrderPort, provideCaseOrderPort } from './order-port.js';
 export { settleOrderCases } from './order-settle.js';
 export { type CaseOwedRow, casesOwedMaster } from './owed.js';
-export { type CaseWaitingOnOwner, casesWaitingOn, casesWaitingOnOwner } from './owner-wait.js';
+export {
+  type CaseWaitingOnOwner,
+  casesWaitingInNeedsYou,
+  casesWaitingOnOwner,
+} from './owner-wait.js';
 export {
   type CaseQuestionFacts,
   projectsWithCases,
