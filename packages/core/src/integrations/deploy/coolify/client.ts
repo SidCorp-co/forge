@@ -38,6 +38,9 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/applications\/[^/]+\/logs\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'read' },
   { match: /^(POST|PATCH|DELETE) \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'write' },
+  { match: /^GET \/api\/v1\/applications\/[^/]+\/storages\b/, ability: 'read' },
+  // a file storage's content is changed under `deploy` (Coolify's update-storage operation)
+  { match: /^PATCH \/api\/v1\/applications\/[^/]+\/storages\b/, ability: 'deploy' },
   {
     match: /^POST \/api\/v1\/applications\/(public|private-github-app|dockerimage)$/,
     ability: 'write',
@@ -267,6 +270,66 @@ export class CoolifyClient {
     });
   }
 
+  /**
+   * One production variable's value, for core to write elsewhere unseen (REQ-167): `missing` where
+   * the application holds no such key, `hidden` where Coolify answers it without its value (a token
+   * lacking `api.ability:read:sensitive`). The value goes to the caller's write and nowhere else.
+   */
+  async readApplicationEnvValue(
+    resourceUuid: string,
+    key: string,
+  ): Promise<{ kind: 'value'; value: string } | { kind: 'missing' } | { kind: 'hidden' }> {
+    const list = await withoutBody(this.request<unknown>('GET', envsPath(resourceUuid)));
+    const held = (Array.isArray(list) ? list : []).find((raw) => {
+      const e = raw as { key?: unknown; is_preview?: unknown };
+      return e.key === key && e.is_preview !== true;
+    }) as { value?: unknown; real_value?: unknown } | undefined;
+    if (!held) return { kind: 'missing' };
+    const value = typeof held.real_value === 'string' ? held.real_value : held.value;
+    return typeof value === 'string' ? { kind: 'value', value } : { kind: 'hidden' };
+  }
+
+  /**
+   * The application's file mounts (Coolify's file storages), each with its content for core to
+   * measure; a directory mount has none. Coolify's answer body is dropped from a failure.
+   */
+  async listApplicationFileMounts(resourceUuid: string): Promise<CoolifyFileMount[]> {
+    const answer = await withoutBody(this.request<unknown>('GET', storagesPath(resourceUuid)));
+    const files = (answer as { file_storages?: unknown } | null)?.file_storages;
+    return (Array.isArray(files) ? files : []).flatMap((raw) => {
+      const f = raw as {
+        uuid?: unknown;
+        mount_path?: unknown;
+        content?: unknown;
+        is_directory?: unknown;
+      };
+      if (typeof f.uuid !== 'string' || typeof f.mount_path !== 'string') return [];
+      return [
+        {
+          uuid: f.uuid,
+          mountPath: f.mount_path,
+          isDirectory: f.is_directory === true,
+          content: typeof f.content === 'string' ? f.content : null,
+        },
+      ];
+    });
+  }
+
+  /** Replace one file mount's content. Nothing of Coolify's answer is handed on. */
+  async writeApplicationFileMount(
+    resourceUuid: string,
+    storageUuid: string,
+    content: string,
+  ): Promise<void> {
+    await withoutBody(
+      this.request<unknown>('PATCH', storagesPath(resourceUuid), {
+        uuid: storageUuid,
+        type: 'file',
+        content,
+      }),
+    );
+  }
+
   /** Create a production (non-preview) variable. Nothing of Coolify's answer is handed on. */
   async createApplicationEnv(resourceUuid: string, env: EnvWrite): Promise<void> {
     await withoutBody(this.request<unknown>('POST', envsPath(resourceUuid), envBody(env)));
@@ -370,6 +433,18 @@ interface EnvWrite {
   key: string;
   value: string;
 }
+
+/** A file mount of an application, as Coolify's storages list names it. */
+export interface CoolifyFileMount {
+  uuid: string;
+  mountPath: string;
+  isDirectory: boolean;
+  /** The file's content; core measures it and never hands it on. */
+  content: string | null;
+}
+
+const storagesPath = (resourceUuid: string) =>
+  `/api/v1/applications/${encodeURIComponent(resourceUuid)}/storages`;
 
 const envsPath = (resourceUuid: string) =>
   `/api/v1/applications/${encodeURIComponent(resourceUuid)}/envs`;

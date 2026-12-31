@@ -1195,9 +1195,14 @@
     "by": "ISS-2359"
   },
   "PUT /api/projects/:projectId/integrations/coolify/env/:key": {
-    "hash": "ec3f6c5e34659363",
-    "on": "2026-12-29",
-    "by": "ISS-2359"
+    "hash": "7115e26a86e7bd2c",
+    "on": "2026-12-31",
+    "by": "ISS-2388"
+  },
+  "PUT /api/projects/:projectId/integrations/coolify/mounts": {
+    "hash": "066dc6c7fc6aee5f",
+    "on": "2026-12-31",
+    "by": "ISS-2388"
   },
   "PUT /api/questions/:id/plain": {
     "hash": "7cafe48d03f457a9",

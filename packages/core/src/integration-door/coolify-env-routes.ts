@@ -11,10 +11,16 @@
 
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import type { AuthVars } from '../middleware/auth.js';
+import { type AuthVars, restActor } from '../middleware/auth.js';
 import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
-import { deleteCoolifyEnv, listCoolifyEnv, setCoolifyEnv } from '../release-batch/index.js';
+import {
+  deleteCoolifyEnv,
+  listCoolifyEnv,
+  listCoolifyMounts,
+  setCoolifyEnv,
+  writeCoolifyMount,
+} from '../release-batch/index.js';
 
 type Routes = Hono<{ Variables: AuthVars }>;
 type Answer = (c: Context, run: () => Promise<unknown>) => Promise<Response>;
@@ -56,10 +62,37 @@ const setBodySchema = z
     ...scope,
     value: z.string().max(65_536).optional(),
     fromVariable: variableSource.optional(),
+    /** REQ-167: another application one of the project's Coolify bindings names, and its key; core copies the value unseen. */
+    fromApplication: z
+      .object({
+        integrationId: z.uuid().optional(),
+        resourceUuid: z.string().min(1).max(200),
+        key: envKey,
+      })
+      .strict()
+      .optional(),
     environment: z.string().min(1).max(100).optional(),
     redeploy: z.boolean().optional(),
   })
   .strict();
+
+/** The largest mount content one write carries: a configuration file, not a payload. */
+const MOUNT_CONTENT_MAX = 1_048_576;
+
+const mountBodySchema = z
+  .object({
+    ...scope,
+    mountPath: z
+      .string()
+      .min(2)
+      .max(1024)
+      .regex(/^\//, 'a mount path is absolute inside the container, as /etc/app/server.yaml'),
+    content: z.string().max(MOUNT_CONTENT_MAX),
+    redeploy: z.boolean().optional(),
+  })
+  .strict();
+
+const mountQuerySchema = z.object(scope).strict();
 
 const deleteBodySchema = z.object({ ...scope, redeploy: z.boolean().optional() }).strict();
 
@@ -86,7 +119,13 @@ export function registerCoolifyEnvRoutes(routes: Routes, answer: Answer): void {
     (c) => {
       const { projectId, key } = c.req.valid('param');
       return answer(c, () =>
-        setCoolifyEnv({ projectId, key, actorId: c.get('userId') ?? null, ...c.req.valid('json') }),
+        setCoolifyEnv({
+          projectId,
+          key,
+          actorId: c.get('userId') ?? null,
+          agency: restActor(c).agency,
+          ...c.req.valid('json'),
+        }),
       );
     },
   );
@@ -106,5 +145,29 @@ export function registerCoolifyEnvRoutes(routes: Routes, answer: Answer): void {
         }),
       );
     },
+  );
+  // REQ-167: an application's file mounts, read as path, size and digest, and one replaced; never the content back
+  routes.get(
+    '/:projectId/integrations/coolify/mounts',
+    coolifyRun,
+    zValidator('query', mountQuerySchema),
+    (c) =>
+      answer(c, () =>
+        listCoolifyMounts({ projectId: c.req.param('projectId'), ...c.req.valid('query') }),
+      ),
+  );
+  routes.put(
+    '/:projectId/integrations/coolify/mounts',
+    coolifyRun,
+    zValidator('json', mountBodySchema),
+    (c) =>
+      answer(c, () =>
+        writeCoolifyMount({
+          projectId: c.req.param('projectId'),
+          actorId: c.get('userId') ?? null,
+          agency: restActor(c).agency,
+          ...c.req.valid('json'),
+        }),
+      ),
   );
 }

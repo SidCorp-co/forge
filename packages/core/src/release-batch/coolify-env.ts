@@ -23,8 +23,13 @@ import {
   coolifyAbilityForRoute,
 } from '../integrations/deploy/index.js';
 import { buildContextFromBinding, recordDelivery, updateDelivery } from '../integrations/index.js';
-import { readVariableForApp } from '../project-config/index.js';
-import { type CoolifyIntegrationRow, refuseCoolify, runCoolifyDeploy } from './coolify-commands.js';
+import { readVariableForApp, requireAgentTier } from '../project-config/index.js';
+import {
+  activeCoolifyIntegrations,
+  type CoolifyIntegrationRow,
+  refuseCoolify,
+  runCoolifyDeploy,
+} from './coolify-commands.js';
 import { requireIntegration, requireTarget } from './coolify-controls.js';
 
 /** What every set value is answered as: the same for every value, so it says nothing of one. */
@@ -40,6 +45,8 @@ interface EnvWriteInput extends EnvScope {
   key: string;
   /** The user acting, recorded on the audit row. */
   actorId: string | null;
+  /** Whether the actor is an agent, whose act the project's tier policy bounds (REQ-167); a person's is not. */
+  agency?: string | undefined;
   /** Redeploy the application after the write, through the deploy act (`runCoolifyDeploy`). */
   redeploy?: boolean | undefined;
 }
@@ -51,7 +58,19 @@ interface EnvSetInput extends EnvWriteInput {
   fromVariable?: string | undefined;
   /** Qualifies `fromVariable`; it must be the binding's own environment. */
   environment?: string | undefined;
+  /** Another application's variable, read by core and written here unseen (REQ-167). */
+  fromApplication?: FromApplication | undefined;
 }
+
+/** An application one of the project's Coolify bindings names, and the variable to copy from it. */
+export interface FromApplication {
+  integrationId?: string | undefined;
+  resourceUuid: string;
+  key: string;
+}
+
+/** Who may grant an agent an act its tier holds back. */
+export const COOLIFY_TIER_GRANTORS = 'a project admin who is a person';
 
 async function scoped(input: EnvScope) {
   const row = await requireIntegration(input);
@@ -92,17 +111,29 @@ const named = (envs: readonly (string | null)[]) =>
 async function sourceOf(
   input: EnvSetInput,
   row: CoolifyIntegrationRow,
-): Promise<{ value: string; fingerprint: string | null }> {
-  const hasValue = input.value !== undefined;
-  const hasVariable = input.fromVariable !== undefined;
-  if (hasValue === hasVariable) {
+): Promise<{ value: string; fingerprint: string | null; from: CopiedFrom | null }> {
+  const sources = [
+    input.value !== undefined && 'value',
+    input.fromVariable !== undefined && 'fromVariable',
+    input.fromApplication !== undefined && 'fromApplication',
+  ].filter((n): n is string => n !== false);
+  if (sources.length !== 1) {
     throw refuseCoolify(
       'COOLIFY_ENV_SOURCE_INVALID',
-      hasValue
-        ? 'the body names both value and fromVariable: send exactly one — value to set a literal, fromVariable to copy a project variable core reads itself'
-        : 'the body names neither value nor fromVariable: send exactly one — value to set a literal, fromVariable (a project variable key) to copy a project variable core reads itself',
+      `the body names ${sources.length === 0 ? 'neither value nor fromVariable nor fromApplication' : `${sources.length === 2 ? 'both ' : ''}${sources.join(' and ')}`}: send exactly one — value to set a literal, fromVariable (a project variable key) or fromApplication ({ resourceUuid, key } of another bound application) to copy a value core reads itself`,
       '/fromVariable',
     );
+  }
+  if (input.fromApplication !== undefined) {
+    if (input.environment !== undefined) {
+      throw refuseCoolify(
+        'COOLIFY_ENV_SOURCE_INVALID',
+        'environment qualifies a fromVariable and means nothing beside fromApplication: drop it',
+        '/environment',
+      );
+    }
+    const copied = await copiedValue(input, input.fromApplication);
+    return { value: copied.value, fingerprint: null, from: copied.from };
   }
   if (input.fromVariable === undefined) {
     if (input.environment !== undefined) {
@@ -112,7 +143,7 @@ async function sourceOf(
         '/environment',
       );
     }
-    return { value: input.value as string, fingerprint: null };
+    return { value: input.value as string, fingerprint: null, from: null };
   }
   const binds = row.environment;
   if (input.environment !== undefined && binds !== null && input.environment !== binds) {
@@ -141,12 +172,91 @@ async function sourceOf(
       '/fromVariable',
     );
   }
-  return { value: read.value, fingerprint: read.fingerprint };
+  return { value: read.value, fingerprint: read.fingerprint, from: null };
+}
+
+/** The application a copied value was read from, as the answer and the audit row name it. */
+interface CopiedFrom {
+  integrationId: string;
+  resourceUuid: string;
+  targetLabel: string;
+  key: string;
+}
+
+/**
+ * REQ-167: the value of another application's variable, read here and held only in memory. The
+ * application counts as the project's own only where one of the project's Coolify bindings names it;
+ * the read is one the agent's tier lets it make on that binding's environment. A missing key, an
+ * application no binding names, and a value Coolify will not show are each refused by name, with
+ * nothing written.
+ */
+async function copiedValue(
+  input: EnvSetInput,
+  from: FromApplication,
+): Promise<{ value: string; from: CopiedFrom }> {
+  const rows = await activeCoolifyIntegrations(input.projectId);
+  const holder = rows.find(
+    (r) =>
+      (from.integrationId === undefined || r.id === from.integrationId) &&
+      (r.config?.targets ?? []).some((t) => t.resourceUuid === from.resourceUuid),
+  );
+  if (!holder) {
+    const bound = rows.flatMap((r) =>
+      (r.config?.targets ?? []).map((t) => `${t.label}=${t.resourceUuid}`),
+    );
+    throw refuseCoolify(
+      'COOLIFY_APPLICATION_NOT_BOUND',
+      `fromApplication ${from.resourceUuid}${from.integrationId ? ` on binding ${from.integrationId}` : ''} is named by no Coolify binding of this project, so it is not the project's own and nothing was read or written; the project's bound applications: ${bound.join(', ') || 'none'}`,
+      '/fromApplication/resourceUuid',
+    );
+  }
+  await requireAgentTier(
+    input.projectId,
+    input.agency ?? 'unknown',
+    { kind: 'environment', name: holder.environment },
+    'read',
+    COOLIFY_TIER_GRANTORS,
+  );
+  const target = requireTarget(holder, from.resourceUuid);
+  const client = buildClient(buildContextFromBinding<CoolifyConfig, CoolifySecrets>(holder.pair));
+  const read = await client.readApplicationEnvValue(target.resourceUuid, from.key);
+  if (read.kind === 'missing') {
+    throw refuseCoolify(
+      'COOLIFY_ENV_KEY_UNKNOWN',
+      `application ${target.label} (${target.resourceUuid}) holds no production variable named ${from.key}, so nothing was written; GET /api/projects/${input.projectId}/integrations/coolify/env?resourceUuid=${target.resourceUuid} lists the ones it holds`,
+      '/fromApplication/key',
+    );
+  }
+  if (read.kind === 'hidden') {
+    throw refuseCoolify(
+      'COOLIFY_ENV_SOURCE_UNREADABLE',
+      `Coolify answers ${from.key} of ${target.label} without its value, as it does to a token lacking api.ability:read:sensitive, so nothing was written: widen the token on connection ${holder.pair.connection.id} to read:sensitive in Coolify`,
+      '/fromApplication',
+    );
+  }
+  return {
+    value: read.value,
+    from: {
+      integrationId: holder.id,
+      resourceUuid: target.resourceUuid,
+      targetLabel: target.label,
+      key: from.key,
+    },
+  };
 }
 
 /** Create the variable, or update it where the application already holds that key. */
 export async function setCoolifyEnv(input: EnvSetInput) {
   const { row, target, client } = await scoped(input);
+  if (input.fromApplication !== undefined) {
+    await requireAgentTier(
+      input.projectId,
+      input.agency ?? 'unknown',
+      { kind: 'environment', name: row.environment },
+      'configure',
+      COOLIFY_TIER_GRANTORS,
+    );
+  }
   const source = await sourceOf(input, row);
   const held = await heldKey(client, target, input.key);
   const env = { key: input.key, value: source.value };
@@ -160,6 +270,7 @@ export async function setCoolifyEnv(input: EnvSetInput) {
         ? client.updateApplicationEnv(target.resourceUuid, env)
         : client.createApplicationEnv(target.resourceUuid, env),
     source.fingerprint,
+    source.from,
   );
   return {
     ...where(row, target),
@@ -168,6 +279,7 @@ export async function setCoolifyEnv(input: EnvSetInput) {
     ...(source.fingerprint
       ? { fromVariable: input.fromVariable, fingerprint: source.fingerprint }
       : {}),
+    ...(source.from ? { fromApplication: source.from } : {}),
     redeploy: await redeployAfter(input, row, target),
   };
 }
@@ -210,6 +322,7 @@ async function audited(
   eventName: string,
   call: () => Promise<void>,
   fingerprint: string | null = null,
+  from: CopiedFrom | null = null,
 ): Promise<void> {
   const deliveryId = await recordDelivery({
     bindingId: row.id,
@@ -224,6 +337,7 @@ async function audited(
       runId: null,
       environment: row.environment,
       ...(fingerprint ? { fromVariable: input.fromVariable, fingerprint } : {}),
+      ...(from ? { fromApplication: from } : {}),
     },
     requestId: `env:${row.id}:${Date.now()}-${randomUUID().slice(0, 8)}`,
     status: 'pending',

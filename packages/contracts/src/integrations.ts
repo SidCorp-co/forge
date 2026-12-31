@@ -626,6 +626,10 @@ export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_NO_SERVER_HELD",
 	"COOLIFY_SERVER_UNRESOLVED",
 	"COOLIFY_APPLICATION_NOT_BOUND",
+	/** A copied variable's source Coolify answers without its value: the token lacks `api.ability:read:sensitive` (REQ-167). */
+	"COOLIFY_ENV_SOURCE_UNREADABLE",
+	/** A mount write names a path the application holds no file mount at, or mounts as a directory (REQ-167). */
+	"COOLIFY_MOUNT_UNKNOWN",
 	"MISSING_CREDENTIALS",
 ] as const;
 export type CoolifyRefusalCode = (typeof COOLIFY_REFUSAL_CODES)[number];

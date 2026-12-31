@@ -115,18 +115,48 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         when: 'the value is a project variable or a stored secret, which you place without reading',
         do: 'send fromVariable (its key, or the secret’s secret://<scope>/<name> ref) instead of value, with environment only if you name the binding’s own: core reads and writes it, you get its fingerprint',
         watch:
-          'exactly one of value and fromVariable, else COOLIFY_ENV_SOURCE_INVALID; an unknown variable is COOLIFY_ENV_VARIABLE_UNKNOWN, one held only at other environments COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH',
+          'exactly one of value, fromVariable and fromApplication, else COOLIFY_ENV_SOURCE_INVALID; an unknown variable is COOLIFY_ENV_VARIABLE_UNKNOWN, one held only at other environments COOLIFY_ENV_VARIABLE_ENVIRONMENT_MISMATCH',
+      },
+      {
+        when: 'the value lives in another of the project’s Coolify apps (a token the bot app holds that the server app needs)',
+        do: 'send fromApplication { resourceUuid, key } of that app instead of value: core reads it and writes it here, and you get the keys and the outcome, never the value',
+        watch:
+          'an app no Coolify binding of this project names is refused COOLIFY_APPLICATION_NOT_BOUND; a key it does not hold COOLIFY_ENV_KEY_UNKNOWN; past your tier on either app’s environment TIER_ACT_EXCEEDS names who grants it',
       },
     ],
     practice: [
       'Values are masked on read: never paste one into a comment or a log.',
-      'Never copy a variable’s value into value by hand: fromVariable keeps it out of your context.',
+      'Never copy a variable’s value into value by hand: fromVariable or fromApplication keeps it out of your context.',
+      'Check a copy by the masked list naming the key (GET …/integrations/coolify/env).',
     ],
     example: { value: 'https://staging.example.com', redeploy: false },
     redFlag: 'Pasting the value into a comment, a log or a commit to show what was set.',
     family: 'setup',
     audience: ['master'],
     scenarios: ['an app variable set through core with redeploy'],
+  },
+  // REQ-167 (ISS-2388): deploys.run, and an agent's write held to its tier on the binding's environment
+  'PUT /api/projects/:projectId/integrations/coolify/mounts': {
+    purpose:
+      'Replaces the content of one existing file mount of a project’s Coolify app through core, answered with size and digest.',
+    situations: [
+      {
+        when: 'a mounted configuration file of the app must change (`/etc/gwork/server.yaml`)',
+        do: 'put mountPath and the whole new content, with redeploy where the app must read it now; check the answer’s size and sha256 against what you sent',
+        watch:
+          'a path the app holds no file mount at, or a directory, is refused COOLIFY_MOUNT_UNKNOWN naming the file mounts it holds, and nothing is created; past your tier on the binding’s environment TIER_ACT_EXCEEDS names who grants it',
+      },
+    ],
+    practice: [
+      'Read the mounts first (GET …/integrations/coolify/mounts): each path with its size and digest, never its content.',
+      'Only the named mount changes; the app’s other mounts stay as they were.',
+    ],
+    example: { mountPath: '/etc/gwork/server.yaml', content: 'listen: 9090\n', redeploy: false },
+    redFlag:
+      'Asking a person with Coolify access to edit the file, or pasting its content into a comment to show the change.',
+    family: 'setup',
+    audience: ['master'],
+    scenarios: ['gwork staging needed /etc/gwork/server.yaml edited: FB-1832'],
   },
   // ISS-827 (`coolify-env-routes.ts`): deploys.run, with no actor-kind check. Declared a person's door
   // until the steward's ISS-827 follow-through probed it, 2026-11-17 (ISS-1251 c1)

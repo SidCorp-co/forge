@@ -36,6 +36,7 @@ export {
   runCoolifyCancel,
 } from './coolify-controls.js';
 export { deleteCoolifyEnv, listCoolifyEnv, setCoolifyEnv } from './coolify-env.js';
+export { listCoolifyMounts, writeCoolifyMount } from './coolify-mounts.js';
 export {
   awaitsProdConfirm,
   confirmPendingProdDeploy,
