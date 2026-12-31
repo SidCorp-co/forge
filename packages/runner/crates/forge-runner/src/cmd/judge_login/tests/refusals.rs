@@ -44,7 +44,7 @@ pub(super) fn refusals(api: &str, redirecting: &str) -> Vec<(&'static str, Value
         (
             "two accounts",
             answer(api, &with(json!({ "login": EMAIL }))),
-            "names `email` and `login` at once, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/<id>/variables/secrets/dev/qa {\"set\":{\"accountField\":\"<the field the sign-in route reads>\"}}. Who makes it: a project admin (project.admin) alone",
+            "names `email` and `login` at once, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/7c1e0f2a-2095-4c60-9d11-5a1d6e0b2c60/variables/secrets/dev/qa {\"set\":{\"accountField\":\"<the field the sign-in route reads>\"}}. Who makes it: a project admin (project.admin) alone",
         ),
         (
             "an accountField naming a field the secret does not carry",
