@@ -153,14 +153,24 @@ function notRequiredWhy(
   return `release ${version} touches no room agent file over ${known} issue(s) with changed paths, so there is nothing to regenerate`;
 }
 
-/** The reason with what the bars count said beside it, a breach first; clipped, never past the row's limit. */
+/** The reason with what the bars count said beside it, a breach first; the check's own words are clipped so the note always fits the row's limit. */
 function withBarsNote(
   report: ReleaseReplayReport,
   note: { lead?: string; tail?: string },
 ): ReleaseReplayReport {
-  const reason = [note.lead, report.reason, note.tail].filter(Boolean).join('; ');
-  return { ...report, reason: reason.length > 900 ? `${reason.slice(0, 899)}…` : reason };
+  const room = REASON_MAX - [note.lead, note.tail].reduce((n, e) => n + (e ? e.length + 2 : 0), 0);
+  const own =
+    report.reason.length > room
+      ? `${report.reason.slice(0, Math.max(0, room - 1))}…`
+      : report.reason;
+  const reason = [note.lead, own, note.tail].filter(Boolean).join('; ');
+  return {
+    ...report,
+    reason: reason.length > REASON_MAX ? `${reason.slice(0, REASON_MAX - 1)}…` : reason,
+  };
 }
+
+const REASON_MAX = 900;
 
 /** The breaches also on the previous replay (same room, same rule); none where there was no previous replay or it counted no rules. */
 export function repeatedBreaches<T extends RecordedBreach>(
