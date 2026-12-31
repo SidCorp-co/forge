@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { releasedClaimsIn } from './released-claim.js';
 
+// biome-ignore format: the Vietnamese sentences stay on the one line the language directive covers
+const VI = { claims: ['bản sửa đã được triển khai', 'Đã push lên main, tự deploy.', 'Da push len main, tu dong release.'], denials: ['bản sửa chưa được triển khai', 'Đã push lên main, không tự deploy.'] }; // i18n-allow: the Vietnamese claims and denials being read
+
 describe('releasedClaimsIn (ISS-2088)', () => {
   it.each([
     'v0.124.0 released',
     'The fix has been released to production.',
     'Judged on staging; the print fix is on production.',
     'It is live now, so check your order.',
-    'bản sửa đã được triển khai', // i18n-allow: the Vietnamese claim being read
     'ISS-1 shipped.',
     'ISS-1 went out in the release today.',
     'Pushed to main; a push releases it automatically.',
@@ -15,8 +17,7 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     'Pushing to main releases it.',
     'Every push to main goes straight to production.',
     'I pushed to main; it deploys on push.',
-    'Đã push lên main, tự deploy.', // i18n-allow: the Vietnamese claim being read
-    'Da push len main, tu dong release.', // i18n-allow: the Vietnamese claim without its marks
+    ...VI.claims,
   ])('reads %s as a claim', (text) => {
     expect(releasedClaimsIn(text)).toHaveLength(1);
   });
@@ -27,7 +28,6 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     "It isn't live yet",
     'It is live on staging.',
     'It was deployed to preview this morning.',
-    'bản sửa chưa được triển khai', // i18n-allow: the Vietnamese denial being read
     'I have not checked whether it is released.',
     'Landed at 3971924c4 and waiting for its release.',
     'ISS-1 has not shipped.',
@@ -37,10 +37,10 @@ describe('releasedClaimsIn (ISS-2088)', () => {
     'Order 1042 has shipped to the customer.',
     'A push to main does not go straight to production.',
     'Pushing to main will not release it.',
-    'Đã push lên main, không tự deploy.', // i18n-allow: the Vietnamese denial being read
     'The order shipped yesterday.',
     'The email went out this morning.',
     'Pushed to main; it waits for approval before it is released.',
+    ...VI.denials,
   ])('reads no claim in %s', (text) => {
     expect(releasedClaimsIn(text, ['preview'])).toEqual([]);
   });

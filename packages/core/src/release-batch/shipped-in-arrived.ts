@@ -1,6 +1,4 @@
-// The shipped releases a landing is weighed against for its shipped-in record. An issue marked before
-// one was cut that reached the gate only after it was on no roster that could name it, though that
-// release may hold its landing (forge-dev ISS-2378): it is owed too.
+// The shipped releases a landing is weighed against, one reaching the gate only after a cut included (ISS-2093).
 
 import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -57,7 +55,6 @@ export async function arrivedOnlyAfter<H extends { releases: readonly { cutAt: D
       arrivedAfterOf(db, [id], RELEASE_GATE_STATUS, cutAt),
       reopenedAtOf(db, [id]),
     ]);
-    // a reopen since that cut is a new round, which that release holds none of
     if (arrived.has(id) && !((reopened.get(id) ?? cutAt) > cutAt)) out.push([id, h]);
   }
   return out;

@@ -36,8 +36,15 @@ const RELEASES_ITSELF_RE = new RegExp(
   ].join('|'),
   'i',
 );
+const NOT_SO =
+  /\b(?:not|never|will|would|should|must|until|once|if|whether|when|before|nothing|none|to\s+be)\b|n['’]t\b|\bgo(?:ing)?\s+live\b|(?<![\p{L}])(?:chưa|không|sẽ|nếu|khi|chờ)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state that is not so yet
 // biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const SELF_VI = /(?<![\p{L}])(?:tự(?:\s+động)?|tu\s+dong)\s+(?:release|deploy|phát\s+hành|triển\s+khai)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a push that releases itself
+const VI = { expected: 'dự\\s+kiến|đang\\s+(?:được\\s+)?(?:triển\\s+khai|phát\\s+hành|deploy|release|lên)', agree: 'duyệt|chốt|đồng\\s+ý|xác\\s+nhận', finished: 'xong|là', after: 'sau\\s+khi', done: 'đã|rồi', permit: 'cho\\s+phép', tag: '(?:không|chưa)(?:\\s+(?:ạ|anh|chị))?', self: '(?:tự(?:\\s+động)?|tu\\s+dong)\\s+(?:release|deploy|phát\\s+hành|triển\\s+khai)' }; // i18n-allow: the Vietnamese words of a state expected, approved or done, and of a yes/no question
+const EXPECTED = new RegExp(
+  `\\b(?:expected|planned|planning|after\\s+(?:approval|you\\s+approve)|(?:is|are|currently|now|still)\\s+being)\\b|(?<![\\p{L}])(?:${VI.expected})(?![\\p{L}])`,
+  'iu',
+);
+const SELF_VI = new RegExp(`(?<![\\p{L}])(?:${VI.self})(?![\\p{L}])`, 'iu');
 const RELEASED_FORMS = [
   LIVE_CLAIM_RE,
   RELEASED_RE,
@@ -46,14 +53,6 @@ const RELEASED_FORMS = [
   RELEASES_ITSELF_RE,
   SELF_VI,
 ];
-const NOT_SO =
-  /\b(?:not|never|will|would|should|must|until|once|if|whether|when|before|nothing|none|to\s+be)\b|n['’]t\b|\bgo(?:ing)?\s+live\b|(?<![\p{L}])(?:chưa|không|sẽ|nếu|khi|chờ)(?![\p{L}])/iu; // i18n-allow: the Vietnamese words of a state that is not so yet
-// biome-ignore format: the Vietnamese words stay on the one line the language directive covers
-const VI = { expected: 'dự\\s+kiến|đang\\s+(?:được\\s+)?(?:triển\\s+khai|phát\\s+hành|deploy|release|lên)', agree: 'duyệt|chốt|đồng\\s+ý|xác\\s+nhận', finished: 'xong|là', after: 'sau\\s+khi', done: 'đã|rồi', permit: 'cho\\s+phép', tag: '(?:không|chưa)(?:\\s+(?:ạ|anh|chị))?' }; // i18n-allow: the Vietnamese words of a state expected, approved or done, and of a yes/no question
-const EXPECTED = new RegExp(
-  `\\b(?:expected|planned|planning|after\\s+(?:approval|you\\s+approve)|(?:is|are|currently|now|still)\\s+being)\\b|(?<![\\p{L}])(?:${VI.expected})(?![\\p{L}])`,
-  'iu',
-);
 const ON_APPROVAL = new RegExp(
   `(?<![\\p{L}])(?:(?:${VI.agree}|ok)\\s+(?:${VI.finished})|${VI.after}\\s+(?:\\S+\\s+)?(?:${VI.agree}))(?![\\p{L}])(?![\\s\\S]*(?<![\\p{L}])(?:${VI.done})(?![\\p{L}]))`,
   'iu',
