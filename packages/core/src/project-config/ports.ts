@@ -77,7 +77,6 @@ type JobCredentialRead =
   | { ok: false; reason: 'not_pipeline_context' | 'ambiguous_pipeline_context'; detail: string };
 
 interface ProjectConfigPorts {
-  /** What the one list carries beside the stored entries: what agents asked for, and what is declared (ISS-2407). */
   secretSlots(projectId: string): Promise<Pick<SecretSlotsRead, 'requests' | 'groups'>>;
   tierPolicyInForce(projectId: string): Promise<TeachingText | null>;
   serviceReadFaults(

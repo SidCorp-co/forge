@@ -96,7 +96,6 @@ function VariableTable({
 }: {
 	projectId: string;
 	rows: VariableView[];
-	/** The row an old Testing link names, highlighted. */
 	linkedRow: string | null;
 	canManage: boolean;
 	onEdit: (v: VariableView) => void;

@@ -1,10 +1,7 @@
 // The one place a person gives a secret (ISS-1348, owner 2026-11-19), from SidDesk's links of 19/11:
-// the opened field had no focus, no highlight, said nothing of the value's shape, and nothing said
-// the two slots already held values. Held here: a link lands on its request, highlighted and focused;
-// a mailbox is given in labelled boxes and written as one JSON object, never typed as JSON; a file is
-// picked; a request whose slot holds a value says so with nothing to do; the one-time command is
-// minted on asking; and no secret:// reference or profile id is a main label. Layout is the screen
-// witness's (`witness/secret-door.witness.tsx`).
+// no focus, highlight or value shape. Held here: a link lands on its request, focused; a mailbox is labelled boxes written as
+// one JSON object; a file is picked; a filled slot says nothing is to do; no secret:// reference or profile id is a main label.
+// Layout is the screen witness's (`witness/secret-door.witness.tsx`).
 import type { SecretRequestView, SecretSlotView, SecretSlotsRead } from "@forge/contracts/secret-slots";
 import { MAILBOX_FIELDS } from "@forge/contracts/secret-slots";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -91,7 +88,6 @@ function renderPage(read: SecretSlotsRead, at = "", variables: VariableView[] = 
 	);
 }
 
-/** The Requests tab, chosen. */
 const toRequests = () => fireEvent.click(screen.getByRole("tab", { name: /Requests/ }));
 
 const requestNamed = (label: string) => screen.getByRole("article", { name: label });
@@ -173,7 +169,6 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 		toRequests();
 		const box = requestNamed("Proxy pool");
 		const save = within(box).getByRole("button", { name: "Save" });
-		// the optional box says so in one word, the needed one says nothing
 		expect(within(box).getByLabelText("Endpoint")).toHaveAccessibleDescription("Optional");
 		expect(within(box).getByLabelText("API key")).not.toHaveAccessibleDescription("Optional");
 		fireEvent.change(within(box).getByLabelText("Endpoint"), { target: { value: "https://proxy.example.test" } });

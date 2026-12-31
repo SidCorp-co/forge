@@ -16,7 +16,6 @@ import { apiClient } from "@/lib/api/client";
 import { useCopy } from "@/lib/i18n/interface-language";
 
 export interface VariablesRead {
-	/** What agents asked for and has no value yet (ISS-2407): an entry in the requested state. */
 	requests: SecretSlotsRead["requests"];
 	groups: SecretSlotsRead["groups"];
 	variables: VariableView[];

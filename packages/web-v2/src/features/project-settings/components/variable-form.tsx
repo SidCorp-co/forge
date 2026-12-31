@@ -92,7 +92,6 @@ export function VariableForm({
 	);
 }
 
-/** One value box: masked where the entry is secret, which may also be read from a file (a key file, a certificate). */
 function ValueInput({ label, secret, value, onChange }: { label: string; secret: boolean; value: string; onChange: (v: string) => void }) {
 	const t = useCopy();
 	// a file's lines would be lost in a one-line box, so a value holding them is drawn as text

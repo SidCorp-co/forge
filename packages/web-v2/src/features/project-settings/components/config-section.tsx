@@ -1,8 +1,5 @@
-// Settings → Variables & Secrets (ISS-2407, owner 2026-12-31): the one place for every stored entry.
-// Values lists them, each plain or secret, with what is declared and not set yet; Requests holds what
-// an agent asked a person for, filled where it stands, with its count on the tab. A room agent's link
-// names a request (`?ask=<id>`) and lands on it; a Testing link (`?profile=&actor|service=`, ISS-1328)
-// lands on that account's entry.
+// Settings → Variables & Secrets (ISS-2407): every stored entry, plain or secret, and on Requests what an agent asked for.
+// A link names a request (`?ask=<id>`) or, from Testing, an account (`?profile=&actor|service=`, ISS-1328), and lands on it.
 import type { SecretSlotGroup, SecretSlotsRead } from "@forge/contracts/secret-slots";
 import type { VariableView } from "@forge/contracts/variables";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +11,6 @@ import { RequestBlock } from "./secrets/request-block";
 import { SlotGroups } from "./secrets/slot-groups";
 import { VariablesList } from "./variables-section";
 
-/** What a link names: a request, or an account of a testing profile (an old Testing link). */
 export interface Landing {
 	ask: string | null;
 	testing: { profile: string; actor?: string; service?: string } | null;
@@ -33,7 +29,6 @@ export function landingOf(search: string): Landing {
 	};
 }
 
-/** The element a link lands on: its request's, else its slot's row; null where it names neither. */
 export function landedOn(read: SecretSlotsRead, landing: Landing): { request: string | null; slot: string | null } {
 	const slots = read.groups.flatMap((g) => g.slots);
 	const t = landing.testing;
@@ -45,7 +40,6 @@ export function landedOn(read: SecretSlotsRead, landing: Landing): { request: st
 	return { request: null, slot: slot?.anchor ?? null };
 }
 
-/** The list's row holding what a slot writes to, where the list has one. */
 function rowOfSlot(slot: SecretSlotGroup["slots"][number], rows: readonly VariableView[]): VariableView | undefined {
 	const door = slot.door;
 	if (door.kind === "variable") return rows.find((v) => v.id === door.variable?.id);
@@ -53,7 +47,6 @@ function rowOfSlot(slot: SecretSlotGroup["slots"][number], rows: readonly Variab
 	return undefined;
 }
 
-/** The slots the list does not show: nothing stored yet, or held by a connection. No entry is listed twice. */
 export function unlisted(groups: readonly SecretSlotGroup[], rows: readonly VariableView[]): SecretSlotGroup[] {
 	return groups.flatMap((g) => {
 		const slots = g.slots.filter((s) => !rowOfSlot(s, rows));
@@ -114,18 +107,15 @@ export function ConfigSettings({ projectId, canWrite }: { projectId: string; can
 	);
 }
 
-/** Once the page has drawn, the place a link names is brought into the middle of the window and focused. */
 function useLanding(id: string | null) {
 	const doneRef = useRef(false);
 	useEffect(() => {
 		if (doneRef.current || !id) return;
-		// marked in the frame, so an effect run twice (and its frame cancelled once) still lands
 		const frame = requestAnimationFrame(() => {
 			const el = document.getElementById(id);
 			if (!el) return;
 			doneRef.current = true;
 			el.scrollIntoView?.({ block: "center" });
-			// a form's first box already holds the focus where the request waits; otherwise the place itself
 			if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
 		});
 		return () => cancelAnimationFrame(frame);
