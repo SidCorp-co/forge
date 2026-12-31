@@ -93,7 +93,7 @@ const caseState = async (id: string) =>
 
 beforeAll(async () => {
   await w.openAgent();
-  [room] = (await roomsOfProject(w.projectId)) as (typeof room)[];
+  room = (await roomsOfProject(w.projectId))[0] as typeof room;
   await rows(sql`
     INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
     VALUES ('rocketchat', ${namespaceFromServerUrl(w.stand.serverUrl)}, ${OWNER_ID}, 'alice', ${w.ownerId}, 'channel_email_match')

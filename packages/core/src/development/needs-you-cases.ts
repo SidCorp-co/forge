@@ -68,7 +68,7 @@ export async function caseDecisionsOf(
       body: { as: c.seat },
       needsReason: true,
       declines: true,
-      effect: 'Takes none of the options; your reason is your say in the case.',
+      effect: 'Takes no option; your reason is your say in the case.',
       recommended: false,
     };
     return needsYouDecisionSchema.parse({

@@ -234,7 +234,7 @@ export const ROOM_ACT_CARDS = {
   },
   technical: {
     purpose:
-      'Raises what you need (a permission, an approval, a finding, an ask of the owner) in the project’s one technical channel.',
+      'Raises what you need (a permission, an approval, a finding, an owner ask) in the project’s one technical channel.',
     situations: [
       {
         when: 'you need a grant or an approval, or found what only a technical person can act on',

@@ -166,10 +166,12 @@ describe('personQuestionsLine: the gwork iPhone agreement case is one pending de
 describe('personQuestionsLine lists a question the record already answers as stale, put to nobody (ISS-2395 c2)', () => {
   it('names where the record answers it and keeps it off the list to ask', () => {
     const line = personQuestionsLine([
-      q('urgent01', {
+      {
+        ...q('urgent01', {
+          answeredOnRecord: { by: 'decision', ref: 'd-1', at: '2026-12-24T17:54:00Z' },
+        }),
         on: 'ISS-4',
-        answeredOnRecord: { by: 'decision', ref: 'd-1', at: '2026-12-24T17:54:00Z' },
-      }),
+      },
       q('cf000001', {
         answeredOnRecord: { by: 'question', ref: 'cf000000', at: '2026-12-24T12:00:00Z' },
       }),
