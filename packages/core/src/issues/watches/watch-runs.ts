@@ -19,7 +19,6 @@ const refuseWatch = refuser<WatchRefusalCode>('WATCH_REFUSED');
 const RUNS_READ = 20;
 const EXCERPT = 300;
 
-/** Each store as the binding naming it: its id, its store and the environment deploying through it. */
 async function storesNamed(projectId: string, stores: readonly RunLogStore[]): Promise<string> {
   const environments = await bindingEnvironments(projectId);
   return stores

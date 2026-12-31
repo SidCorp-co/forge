@@ -14,7 +14,6 @@ import type {
   WorkflowRunLogReader,
 } from './types.js';
 
-/** A connected store a watch can name: the binding connecting it, and the store that binding names. */
 export interface RunLogStore {
   readonly binding: string;
   readonly shop: string;
@@ -25,7 +24,6 @@ interface RunLogPlace extends RunLogStore {
   readonly args: StorefrontTargetArgs;
 }
 
-/** What a watch names its store by: the store, or the binding where two bindings name one store. */
 export interface RunLogNamed {
   readonly shop?: string | undefined;
   readonly binding?: string | undefined;
