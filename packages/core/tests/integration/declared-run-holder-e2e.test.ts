@@ -27,7 +27,6 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 
-/** The box's own seat: its master leases under it, as `forge-master-sid-xeon-1` does from `sid-xeon-1-dev`. */
 const HOLDER = 'forge-master-sid-xeon-1';
 const SHA = 'ad'.repeat(20);
 const LIFECYCLE = { 'X-Forge-Lifecycle': '10' };

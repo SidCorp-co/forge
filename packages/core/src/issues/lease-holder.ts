@@ -1,4 +1,5 @@
-// A holder is the call's run, an open run or session of the project, or its writer's own seat (ISS-2410).
+// A holder is the call's run, an open run or session of the project, or its writer's own seat (ISS-2410):
+// a box's is `forge-master-<its name>` or one it or a live master already leases under (ISS-1109).
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import type { IssueUpdateRefusalCode } from '@forge/contracts/issues';
@@ -16,24 +17,15 @@ const refuse = refuser<IssueUpdateRefusalCode>('ISSUE_UPDATE_REFUSED');
 const namesRun = (holder: string, run: NamedRun | null) =>
   run !== null && [run.asked, run.sessionId, run.runId, run.boxRunId].includes(holder);
 
-/**
- * The seats a box leases under, named for the box: `forge-master-` and its name, or its name less a
- * trailing `-<word>` (box `sid-xeon-1-dev` leases as `forge-master-sid-xeon-1`).
- */
 export function boxSeats(boxName: string): string[] {
   const name = boxName.toLowerCase().replace(/[^\w.:@+-]+/gu, '-');
   const stem = name.replace(/-[^-]+$/u, '');
   return [...new Set([stem, name])].filter((s) => s.length > 0).map((s) => `forge-master-${s}`);
 }
 
-/** A forge-plugin run's own id (`iss-<n>[+<n>...]-<8 hex>`), minted into the tree its run works in. */
-const PLUGIN_RUN_ID = /^iss-\d+(\+\d+)*-[0-9a-f]{8}$/u;
+const PLUGIN_RUN_ID_IN_TREE = /^iss-\d+(\+\d+)*-[0-9a-f]{8}$/u;
 
-/**
- * Whether `holder` is a seat the box already leases under in the project, or one a live master of
- * the project leases under, which its pane may write through another box's token (ISS-1109).
- */
-async function seatHeld(
+async function seatHeldByBoxOrLiveMaster(
   executor: Pick<Tx, 'execute'>,
   args: { projectId: string; deviceId: string; holder: string },
 ): Promise<boolean> {
@@ -111,13 +103,12 @@ async function refuseUnknownLeaseHolder(
   const over = await runSessionHoldersOf(executor, args.issueId);
   const deviceId = writer?.deviceId ?? null;
   const seats = deviceId ? await boxSeatsOf(executor, deviceId) : [];
-  // a call from no box leases under its own token, which alone then holds it (`callerHolds`)
   const ownSeat =
     holderIsSeatName(holder) &&
     (deviceId === null ||
       seats.includes(holder) ||
-      (PLUGIN_RUN_ID.test(holder) && over.some((h) => h.deviceId === deviceId)) ||
-      (await seatHeld(executor, { projectId: args.projectId, deviceId, holder })));
+      (PLUGIN_RUN_ID_IN_TREE.test(holder) && over.some((h) => h.deviceId === deviceId)) ||
+      (await seatHeldByBoxOrLiveMaster(executor, { projectId: args.projectId, deviceId, holder })));
   if (!named && ownSeat) return;
   const seat = deviceId
     ? [`your box's own seat (${seats.map((s) => `\`${s}\``).join(' or ')})`]
