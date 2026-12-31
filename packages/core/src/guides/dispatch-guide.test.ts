@@ -108,7 +108,6 @@ describe('the dispatch guide teaches batches by default', () => {
     expect(prose).toContain(
       '--worktree <repo>/.claude/worktrees/<batch>-<part> --cut <batch-branch>-<part> --from refs/heads/<batch-branch>',
     );
-    // ISS-2409: a bare branch is cut from origin's copy, which a batch branch held only here lacks
     expect(prose).toContain(
       'a batch branch only this checkout holds is named `refs/heads/<batch-branch>`',
     );
