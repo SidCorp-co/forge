@@ -31,14 +31,9 @@ const key = (): Uint8Array => {
 export interface RelayGrant {
   projectId: string;
   bindingId: string;
-  /** The box the ticket was handed to, where a box asked for it: the pane on it is the caller the relay names (REQ-163). */
   deviceId?: string | undefined;
 }
 
-/**
- * The largest relayed message: an app bundle a release publishes (830 KB for GetContent 0.38.14)
- * with room to grow, and a bound on what one call holds in core's memory (REQ-163).
- */
 export const MCP_RELAY_BODY_MAX_BYTES = 32 * 1024 * 1024;
 
 export function signRelayTicket(grant: RelayGrant, now = Date.now()): Promise<string> {
@@ -145,15 +140,8 @@ const FORWARDED = [
   'last-event-id',
 ];
 
-/** A run id as a pane names it (`x-forge-run`): a uuid, and nothing else is passed on. */
 const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Who the relayed call acts as, named to the provider (REQ-163): the project and the box the ticket
- * was signed for, which core vouches for, and the run the pane names on the call. A provider that
- * keeps a record of a write keys it on these, never on the account its credential belongs to or on
- * a site the box's own CLI is signed in to. The ticket and the provider credential are not among them.
- */
 export function actingHeaders(
   grant: RelayGrant,
   namedRun: string | undefined,
@@ -178,7 +166,6 @@ export interface RelayedRequest {
   paramHeaders: [name: string, value: string][];
   body?: ArrayBuffer;
   signal: AbortSignal;
-  /** The caller named to the provider ({@link actingHeaders}); set after the agent's own headers, so none of them is overridden by one it sent. */
   acting?: Record<string, string>;
 }
 

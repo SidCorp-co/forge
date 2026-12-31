@@ -1,7 +1,5 @@
-//! `forge-runner relay` (REQ-163, ISS-2387): a master calls its project's relayed MCP server with the
-//! ticket its pane was started with, through the built binary against a local stand-in for core's
-//! relay. The 830 KB bundle goes whole from a file, the box's own PAT never goes out, and core's
-//! refusal comes back by name.
+//! `forge-runner relay` (REQ-163) through the built binary against a stand-in for core's relay: the
+//! 830 KB bundle goes whole from a file, the box's PAT never goes out, a refusal comes back by name.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -39,7 +37,6 @@ fn ticket(pid: &str) -> String {
     )
 }
 
-/// One request as the stand-in received it.
 #[derive(Debug)]
 struct Seen {
     line: String,
@@ -93,9 +90,7 @@ fn respond(conn: &mut TcpStream, status: &str, extra: &str, ct: &str, body: &str
     );
 }
 
-/// A stand-in for core's relay at `/api/mcp-relay/b1`: it opens a session, and answers a tool
-/// call over an event stream with the size of the `bundle` it received. `refuse` answers every
-/// request with core's refusal instead.
+/// Answers a tool call over an event stream with the size of the `bundle` it received.
 fn relay(refuse: bool) -> (String, mpsc::Receiver<Seen>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
@@ -148,9 +143,7 @@ fn relay(refuse: bool) -> (String, mpsc::Receiver<Seen>) {
     (format!("http://{addr}"), rx)
 }
 
-/// The built binary in a master pane of project `p1` (`getcontent`) whose session config holds
-/// `autoflow_production` at `relay_url` with a ticket for `ticket_pid`, on a box whose own CLI
-/// holds a PAT for another site.
+/// A master pane of `p1` whose session config holds a ticket for `ticket_pid`; the box's PAT is another site's.
 fn relay_call(core: &str, relay_url: &str, ticket_pid: &str, args: &[&str]) -> (Output, Scratch) {
     let dir = std::env::temp_dir().join(format!("frrelay-{}", uuid::Uuid::new_v4().simple()));
     std::fs::create_dir_all(dir.join("mcp")).unwrap();

@@ -118,7 +118,6 @@ interface GrantedMcpApplication {
 /** This project's granted integration entries, keyed by server name; `null` where none is granted. */
 export async function applyGrantedMcpServers(
   projectId: string,
-  /** The box the entries are handed to, signed into each relay ticket as its caller (REQ-163). */
   deviceId?: string,
 ): Promise<GrantedMcpApplication> {
   const produced: ProducedMcpServer[] = [];

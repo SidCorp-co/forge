@@ -31,10 +31,6 @@ pub(crate) fn sweep_stale(dir: &Path) {
     }
 }
 
-/// Every session config a pane of this box may have been started with, for a reader looking for
-/// its own pane's (REQ-163): the master's for `slug`, then each job pane's, newest first. Which
-/// one a pane holds is not known from inside it, so the reader takes a relay entry only where its
-/// ticket names the pane's own project.
 pub fn pane_session_paths(slug: Option<&str>) -> Vec<PathBuf> {
     pane_session_paths_in(&mcp_read_dir(), slug)
 }

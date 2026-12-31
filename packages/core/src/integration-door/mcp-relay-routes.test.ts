@@ -1,6 +1,5 @@
-// REQ-163 (ISS-2387): a master's built-in relay call is judged before anything reaches the provider,
-// carries a payload far larger than a pane tool call holds, names the acting master to the provider,
-// and never hands back the provider credential or the pane's ticket.
+// REQ-163: a relayed call is judged before it is sent, carries an 830 KB body whole, names the acting
+// master to the provider, and never hands back the provider credential or the ticket.
 
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

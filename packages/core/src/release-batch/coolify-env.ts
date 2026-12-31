@@ -45,7 +45,6 @@ interface EnvWriteInput extends EnvScope {
   key: string;
   /** The user acting, recorded on the audit row. */
   actorId: string | null;
-  /** Whether the actor is an agent, whose act the project's tier policy bounds (REQ-167); a person's is not. */
   agency?: string | undefined;
   /** Redeploy the application after the write, through the deploy act (`runCoolifyDeploy`). */
   redeploy?: boolean | undefined;
@@ -58,18 +57,15 @@ interface EnvSetInput extends EnvWriteInput {
   fromVariable?: string | undefined;
   /** Qualifies `fromVariable`; it must be the binding's own environment. */
   environment?: string | undefined;
-  /** Another application's variable, read by core and written here unseen (REQ-167). */
   fromApplication?: FromApplication | undefined;
 }
 
-/** An application one of the project's Coolify bindings names, and the variable to copy from it. */
 export interface FromApplication {
   integrationId?: string | undefined;
   resourceUuid: string;
   key: string;
 }
 
-/** Who may grant an agent an act its tier holds back. */
 export const COOLIFY_TIER_GRANTORS = 'a project admin who is a person';
 
 async function scoped(input: EnvScope) {
@@ -175,7 +171,6 @@ async function sourceOf(
   return { value: read.value, fingerprint: read.fingerprint, from: null };
 }
 
-/** The application a copied value was read from, as the answer and the audit row name it. */
 interface CopiedFrom {
   integrationId: string;
   resourceUuid: string;
@@ -183,13 +178,6 @@ interface CopiedFrom {
   key: string;
 }
 
-/**
- * REQ-167: the value of another application's variable, read here and held only in memory. The
- * application counts as the project's own only where one of the project's Coolify bindings names it;
- * the read is one the agent's tier lets it make on that binding's environment. A missing key, an
- * application no binding names, and a value Coolify will not show are each refused by name, with
- * nothing written.
- */
 async function copiedValue(
   input: EnvSetInput,
   from: FromApplication,

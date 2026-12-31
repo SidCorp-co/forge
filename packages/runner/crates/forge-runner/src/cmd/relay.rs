@@ -1,15 +1,7 @@
-//! `forge-runner relay <server> [tool]` — call one tool of a project's relayed MCP server from a
-//! pane, with the relay ticket the pane was started with (REQ-163).
-//!
-//! A master that released through a project relay (GetContent 0.38.14) wrote its own client around
-//! the header its pane's MCP config holds: the box's own CLI was signed in to another site, and the
-//! 830 KB admin bundle was too large for a pane tool call. This is that client, built in. It reads
-//! the server's entry from the pane's own MCP config (the master's session config, a job pane's, or
-//! the checkout's `.mcp.json`), takes it only where it carries a relay ticket core signed for this
-//! pane's project, and only to this box's own core; reads a large argument from a file, so the
-//! bundle never passes through a tool call; and names the run it is made in (`x-forge-run`), which
-//! the relay passes to the provider as the caller. It never reads the box's PAT or any site login,
-//! and prints neither the ticket nor anything core holds: core adds the provider credential.
+//! `forge-runner relay <server> [tool]` (REQ-163): one tool of a project's relayed MCP server,
+//! called with the relay ticket from this pane's own MCP config and sent only to this box's core;
+//! a large argument is read from a file. It never reads the box's PAT or a site login, and prints
+//! neither the ticket nor the provider credential, which core adds.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -23,52 +15,63 @@ use serde_json::{json, Map, Value};
 
 use super::Ctx;
 
-/// What the relay route is mounted under on core (`integration-door/mcp-relay-routes.ts`).
 const RELAY_PATH: &str = "/api/mcp-relay/";
-/// The MCP revision this client opens a session with; the provider answers the one it speaks.
 const PROTOCOL: &str = "2025-06-18";
 
 #[derive(ClapArgs)]
 #[command(after_help = EXIT_TAXONOMY)]
 pub struct Args {
-    /// The relayed MCP server's name in this pane's config, e.g. `autoflow_production`.
+    #[arg(
+        help = "The relayed MCP server's name in this pane's config, e.g. `autoflow_production`."
+    )]
     pub server: String,
 
-    /// The tool to call, e.g. `publish_app_version`. Left out, the server's tools are listed.
+    #[arg(
+        help = "The tool to call, e.g. `publish_app_version`. Left out, the server's tools are listed."
+    )]
     pub tool: Option<String>,
 
-    /// A string argument, repeatable: `name=value`, or `name=@path` for a file's whole text, of any
-    /// size the relay takes (an app bundle): the runner reads it, no tool call carries it.
-    #[arg(short = 'f', long = "field")]
+    #[arg(
+        short = 'f',
+        long = "field",
+        help = "A string argument, repeatable: `name=value`, or `name=@path` for a file's whole text of any size the relay takes (an app bundle), read here so no tool call carries it."
+    )]
     pub fields: Vec<String>,
 
-    /// A JSON argument, repeatable: `name=<json>`, or `name=@path` for a JSON file.
-    #[arg(short = 'j', long = "json")]
+    #[arg(
+        short = 'j',
+        long = "json",
+        help = "A JSON argument, repeatable: `name=<json>`, or `name=@path` for a JSON file."
+    )]
     pub json: Vec<String>,
 
-    /// The whole arguments object: inline JSON, `@path`, or `-` for stdin. `-f` and `-j` add to it.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "The whole arguments object: inline JSON, `@path`, or `-` for stdin. `-f` and `-j` add to it."
+    )]
     pub arguments: Option<String>,
 
-    /// The MCP config to take the server from. Default: this pane's own.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "The MCP config to take the server from. Default: this pane's own."
+    )]
     pub mcp_config: Option<PathBuf>,
 
-    /// Seconds to wait for the provider's answer to one message.
-    #[arg(long, default_value_t = 300)]
+    #[arg(
+        long,
+        default_value_t = 300,
+        help = "Seconds to wait for the provider's answer to one message."
+    )]
     pub timeout: u64,
 }
 
-/// A relayed server as this pane's config holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RelayEntry {
     pub url: String,
-    /// The `Authorization` value: the relay ticket, sent to core only.
     pub authorization: String,
     pub from: PathBuf,
 }
 
-/// A refusal before anything is sent: its code and sentence.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Refused {
     pub code: &'static str,
@@ -79,7 +82,6 @@ fn refused(code: &'static str, message: String) -> Refused {
     Refused { code, message }
 }
 
-/// The configs this pane may have been started with, in the order they are read.
 pub(crate) fn pane_configs(
     explicit: Option<&Path>,
     sessions: Vec<PathBuf>,
@@ -202,7 +204,6 @@ pub(crate) fn find_relay(
     ))
 }
 
-/// A `name=value` pair as `-f` and `-j` take it, `value` read from a file where it is `@path`.
 fn split_pair<'a>(
     pair: &'a str,
     flag: &str,
@@ -219,7 +220,6 @@ fn split_pair<'a>(
     Ok((name, value))
 }
 
-/// The tool's arguments object, built from `--arguments`, then each `-f` and `-j`.
 pub(crate) fn tool_arguments(
     whole: Option<&str>,
     fields: &[String],
@@ -261,8 +261,6 @@ pub(crate) fn tool_arguments(
     Ok(out)
 }
 
-/// The JSON-RPC answer to message `id` in an MCP response body: a JSON message, or the server's
-/// event stream carrying it.
 pub(crate) fn rpc_answer(content_type: &str, body: &str, id: i64) -> Result<Value, String> {
     let answers = |v: &Value| v.get("id").and_then(Value::as_i64) == Some(id);
     if content_type.starts_with("text/event-stream") {
@@ -297,13 +295,10 @@ pub(crate) fn rpc_answer(content_type: &str, body: &str, id: i64) -> Result<Valu
     }
 }
 
-/// Why a call stopped once something was sent.
 enum Stopped {
-    /// Core or the provider answered a status that is not success: its status and body.
     Status(u16, String),
     /// The connection failed; `sent` where the message may have reached the provider.
     Transport(String, bool),
-    /// The answer could not be read as MCP.
     Garbled(String),
 }
 
@@ -415,7 +410,6 @@ impl Session {
     }
 }
 
-/// Print a refusal as `api` prints its own, a JSON line on stderr, and exit with its code.
 fn exit_refused(code: &str, message: &str, exit_code: i32) -> ! {
     eprintln!(
         "{}",
@@ -424,7 +418,6 @@ fn exit_refused(code: &str, message: &str, exit_code: i32) -> ! {
     std::process::exit(exit_code);
 }
 
-/// The pane's own relay entry for `args.server`, or the process ends on its refusal.
 fn locate(ctx: &Ctx, args: &Args) -> anyhow::Result<RelayEntry> {
     let cfg = Config::load()?;
     let core = ctx.resolve_core_url(&cfg);
@@ -521,7 +514,6 @@ pub async fn run(ctx: Ctx, args: Args) -> anyhow::Result<()> {
     finish(answered, &args)
 }
 
-/// Print what the provider answered, or the refusal, and exit with its code.
 fn finish(answered: Result<Value, Stopped>, args: &Args) -> anyhow::Result<()> {
     let writes = args.tool.is_some();
     match answered {

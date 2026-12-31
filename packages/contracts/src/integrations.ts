@@ -523,7 +523,6 @@ export const INTEGRATION_REFUSAL_CODES = [
 	"WEBHOOK_FOREIGN_REPOSITORY",
 	"INTEGRATION_RELAY_FORBIDDEN",
 	"INTEGRATION_RELAY_NO_CREDENTIAL",
-	/** A relayed MCP message over the relay's size limit: refused naming the limit and the size sent, nothing relayed (REQ-163). */
 	"INTEGRATION_RELAY_BODY_TOO_LARGE",
 	"CHANGE_REQUEST_NOT_FOUND",
 	"CHANGE_REQUEST_MERGED",
@@ -626,9 +625,7 @@ export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_NO_SERVER_HELD",
 	"COOLIFY_SERVER_UNRESOLVED",
 	"COOLIFY_APPLICATION_NOT_BOUND",
-	/** A copied variable's source Coolify answers without its value: the token lacks `api.ability:read:sensitive` (REQ-167). */
 	"COOLIFY_ENV_SOURCE_UNREADABLE",
-	/** A mount write names a path the application holds no file mount at, or mounts as a directory (REQ-167). */
 	"COOLIFY_MOUNT_UNKNOWN",
 	"MISSING_CREDENTIALS",
 ] as const;

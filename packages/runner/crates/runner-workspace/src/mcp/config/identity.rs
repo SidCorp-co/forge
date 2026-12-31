@@ -41,7 +41,6 @@ pub fn relay_ticket(header: &str) -> Option<RelayTicket> {
     })
 }
 
-/// The claims of a bearer JWT under [`RELAY_ISSUER`], unverified: what the ticket says of itself.
 fn relay_claims(header: &str) -> Option<Value> {
     let token = header.strip_prefix("Bearer ")?;
     let mut parts = token.split('.');
@@ -55,8 +54,6 @@ fn relay_claims(header: &str) -> Option<Value> {
     (claims.get("iss")?.as_str()? == RELAY_ISSUER).then_some(claims)
 }
 
-/// The project a relay ticket was signed for (`pid`), so a pane takes only its own project's
-/// ticket from a config it reads (REQ-163).
 pub fn relay_ticket_project(header: &str) -> Option<String> {
     Some(relay_claims(header)?.get("pid")?.as_str()?.to_string())
 }

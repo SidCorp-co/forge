@@ -39,7 +39,6 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'read' },
   { match: /^(POST|PATCH|DELETE) \/api\/v1\/applications\/[^/]+\/envs\b/, ability: 'write' },
   { match: /^GET \/api\/v1\/applications\/[^/]+\/storages\b/, ability: 'read' },
-  // a file storage's content is changed under `deploy` (Coolify's update-storage operation)
   { match: /^PATCH \/api\/v1\/applications\/[^/]+\/storages\b/, ability: 'deploy' },
   {
     match: /^POST \/api\/v1\/applications\/(public|private-github-app|dockerimage)$/,
@@ -270,11 +269,6 @@ export class CoolifyClient {
     });
   }
 
-  /**
-   * One production variable's value, for core to write elsewhere unseen (REQ-167): `missing` where
-   * the application holds no such key, `hidden` where Coolify answers it without its value (a token
-   * lacking `api.ability:read:sensitive`). The value goes to the caller's write and nowhere else.
-   */
   async readApplicationEnvValue(
     resourceUuid: string,
     key: string,
@@ -289,10 +283,6 @@ export class CoolifyClient {
     return typeof value === 'string' ? { kind: 'value', value } : { kind: 'hidden' };
   }
 
-  /**
-   * The application's file mounts (Coolify's file storages), each with its content for core to
-   * measure; a directory mount has none. Coolify's answer body is dropped from a failure.
-   */
   async listApplicationFileMounts(resourceUuid: string): Promise<CoolifyFileMount[]> {
     const answer = await withoutBody(this.request<unknown>('GET', storagesPath(resourceUuid)));
     const files = (answer as { file_storages?: unknown } | null)?.file_storages;
@@ -315,7 +305,6 @@ export class CoolifyClient {
     });
   }
 
-  /** Replace one file mount's content. Nothing of Coolify's answer is handed on. */
   async writeApplicationFileMount(
     resourceUuid: string,
     storageUuid: string,
@@ -434,12 +423,10 @@ interface EnvWrite {
   value: string;
 }
 
-/** A file mount of an application, as Coolify's storages list names it. */
 export interface CoolifyFileMount {
   uuid: string;
   mountPath: string;
   isDirectory: boolean;
-  /** The file's content; core measures it and never hands it on. */
   content: string | null;
 }
 

@@ -33,8 +33,9 @@ enum Command {
     JudgeLogin(cmd::judge_login::Args),
     #[command(name = "judge-exec")]
     JudgeExec(cmd::judge_login::exec::Args),
-    /// Call one tool of a project's relayed MCP server with this pane's own relay ticket, an
-    /// argument of any size read from a file (`-f bundle=@dist/admin.js`); no tool lists the tools.
+    #[command(
+        about = "Call one tool of a project's relayed MCP server with this pane's own relay ticket, an argument of any size read from a file (`-f bundle=@dist/admin.js`); no tool lists the tools."
+    )]
     Relay(cmd::relay::Args),
     /// Pair this device with Forge via browser approval (OAuth device flow).
     Login(cmd::login::Args),

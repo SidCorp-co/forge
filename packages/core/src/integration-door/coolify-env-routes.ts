@@ -62,7 +62,6 @@ const setBodySchema = z
     ...scope,
     value: z.string().max(65_536).optional(),
     fromVariable: variableSource.optional(),
-    /** REQ-167: another application one of the project's Coolify bindings names, and its key; core copies the value unseen. */
     fromApplication: z
       .object({
         integrationId: z.uuid().optional(),
@@ -76,7 +75,6 @@ const setBodySchema = z
   })
   .strict();
 
-/** The largest mount content one write carries: a configuration file, not a payload. */
 const MOUNT_CONTENT_MAX = 1_048_576;
 
 const mountBodySchema = z
@@ -146,7 +144,6 @@ export function registerCoolifyEnvRoutes(routes: Routes, answer: Answer): void {
       );
     },
   );
-  // REQ-167: an application's file mounts, read as path, size and digest, and one replaced; never the content back
   routes.get(
     '/:projectId/integrations/coolify/mounts',
     coolifyRun,

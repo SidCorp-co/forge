@@ -1,13 +1,5 @@
-/**
- * REQ-167 (ISS-2388): the file mounts of an application the project's Coolify binding names — read
- * as their paths, sizes and digests, and one existing mount's content replaced. Content goes one
- * way, from the caller to Coolify: no answer, audit row or log line carries it, and a failed write
- * drops Coolify's answer body (`integrations/deploy/coolify/client.ts:withoutBody`). The binding is
- * the scope, and an agent's write is one its project's tier policy lets it make on the binding's
- * environment.
- *
- * Authorisation of the caller is the route's: it declares `deploys.run` on the project.
- */
+// REQ-167: a bound app's file mounts, read as path, size and digest and one replaced; the content
+// goes only to Coolify, never to an answer, audit row or log line. The route holds deploys.run.
 
 import { createHash, randomUUID } from 'node:crypto';
 import {
@@ -30,7 +22,6 @@ interface MountScope {
 }
 
 interface MountWriteInput extends MountScope {
-  /** The mount's path inside the container, as Coolify names it (`/etc/gwork/server.yaml`). */
   mountPath: string;
   content: string;
   actorId: string | null;
@@ -38,7 +29,6 @@ interface MountWriteInput extends MountScope {
   redeploy?: boolean | undefined;
 }
 
-/** A content's measure: what the caller checks against what it sent, never the content. */
 export function measure(content: string): { size: number; sha256: string } {
   return {
     size: Buffer.byteLength(content, 'utf8'),
@@ -59,7 +49,6 @@ const where = (row: CoolifyIntegrationRow, target: CoolifyTarget) => ({
   targetLabel: target.label,
 });
 
-/** The bound application's file mounts: each path, and a file's size and digest; no content. */
 export async function listCoolifyMounts(input: MountScope) {
   const { row, target, client } = await scoped(input);
   const mounts = await client.listApplicationFileMounts(target.resourceUuid);
@@ -73,11 +62,6 @@ export async function listCoolifyMounts(input: MountScope) {
   };
 }
 
-/**
- * Replace the content of one file mount the application already holds; every other mount is left
- * as it was. A path the application does not mount, or mounts as a directory, is refused by name
- * and nothing is created.
- */
 export async function writeCoolifyMount(input: MountWriteInput) {
   const { row, target, client } = await scoped(input);
   await requireAgentTier(
@@ -152,7 +136,6 @@ export async function writeCoolifyMount(input: MountWriteInput) {
   };
 }
 
-/** Coolify's 403 to a content write is its token lacking `api.ability:deploy`, named as such. */
 function cannotWrite(row: CoolifyIntegrationRow, err: unknown) {
   if (!(err instanceof CoolifyApiError) || err.status !== 403) return null;
   return refuseCoolify(

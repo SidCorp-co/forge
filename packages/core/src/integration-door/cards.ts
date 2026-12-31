@@ -135,7 +135,6 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     audience: ['master'],
     scenarios: ['an app variable set through core with redeploy'],
   },
-  // REQ-167 (ISS-2388): deploys.run, and an agent's write held to its tier on the binding's environment
   'PUT /api/projects/:projectId/integrations/coolify/mounts': {
     purpose:
       'Replaces the content of one existing file mount of a project’s Coolify app through core, answered with size and digest.',

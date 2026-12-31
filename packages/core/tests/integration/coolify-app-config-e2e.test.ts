@@ -1,11 +1,7 @@
 /**
- * REQ-167 (ISS-2388) — a project agent configures its own Coolify applications through the deploy
- * door, over HTTP against a throwaway Postgres and a local Coolify: it replaces one existing file
- * mount's content (answered with size and digest, never the content), and sets one application's
- * variable from another of its applications without the value reaching it. An application counts as
- * the project's own only where one of its Coolify bindings names it; the project's tier policy
- * bounds an agent; every change is recorded without its value. The planted values are searched for
- * in every answer, delivery row and log line this file causes.
+ * REQ-167 (ISS-2388): a project agent edits its bound app's file mount and copies an env value
+ * between its apps unseen, over HTTP against a throwaway Postgres and a local Coolify; the planted
+ * values are searched for in every answer, delivery row and log line this file causes.
  *
  * @direct-test-of packages/core/src/integration-door/coolify-env-routes.ts
  * @direct-test-of packages/core/src/release-batch/coolify-env.ts
@@ -28,18 +24,13 @@ import {
   seedProjectDocument,
 } from '../helpers/release-world.js';
 
-/** The bot app's brokerage token: it must reach the server app and surface nowhere else. */
 const TOKEN = 'planted-inventory-brokerage-token-7d1e';
-/** A secret line inside the mounted file: the mount's content must surface nowhere either. */
 const FILE_SECRET = 'planted-mount-secret-3a90';
 
 const SERVER = { id: 't-server', label: 'server', resourceUuid: 'gwork-server-uuid' };
 const BOT = { id: 't-bot', label: 'bot', resourceUuid: 'gwork-bot-uuid' };
-/** A bound app whose variables Coolify answers without values (no read:sensitive). */
 const HIDDEN = { id: 't-hidden', label: 'hidden', resourceUuid: 'hidden-uuid' };
-/** A production app of the same project, past an agent's tier. */
 const PROD = { id: 't-prod', label: 'prod', resourceUuid: 'prod-uuid' };
-/** An app another project binds. */
 const THEIRS = { id: 't-theirs', label: 'theirs', resourceUuid: 'their-uuid' };
 
 const MOUNT = '/etc/gwork/server.yaml';
