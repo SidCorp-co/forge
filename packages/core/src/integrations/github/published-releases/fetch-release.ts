@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { unwrittenRefetch } from '../../../lib/unwritten-refetch.js';
 import { channelOfVersion, type RunnerReleaseChannel, servedRunnerChannel } from './channel.js';
 import { refreshChannelRunnerHead } from './channel-runner-head.js';
 import {
@@ -128,11 +129,19 @@ interface RefetchHold {
 const REFETCH_RECORD = 'REFETCH.json';
 
 async function recordRefetch(dir: string, hold: RefetchHold | null): Promise<void> {
+  unwrittenRefetch.record = null;
   if (hold === null) return rm(join(dir, REFETCH_RECORD), { force: true });
-  await mkdir(dir, { recursive: true });
+  const record = `${JSON.stringify({ ...hold, at: new Date().toISOString() })}\n`;
   const tmp = join(dir, `${REFETCH_RECORD}.${process.pid}.tmp`);
-  await writeFile(tmp, `${JSON.stringify({ ...hold, at: new Date().toISOString() })}\n`, 'utf8');
-  await rename(tmp, join(dir, REFETCH_RECORD));
+  try {
+    await mkdir(dir, { recursive: true });
+    await writeFile(tmp, record, 'utf8');
+    await rename(tmp, join(dir, REFETCH_RECORD));
+  } catch (err) {
+    unwrittenRefetch.record = record;
+    await rm(tmp, { force: true });
+    throw err;
+  }
 }
 
 function message(err: unknown): string {

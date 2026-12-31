@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { unwrittenRefetch } from '../lib/unwritten-refetch.js';
 import type { RunnerBuildComparison, RunnerBuildState } from '../runners/index.js';
 import { devicesPorts } from './ports.js';
 import { getPublishedRunnerBuild, releaseDir } from './published-build.js';
@@ -43,7 +44,9 @@ function parseRecord(raw: string): Record<string, unknown> | null {
 async function readReleaseHold(): Promise<RunnerReleaseHold | null> {
   const dir = releaseDir();
   if (!dir) return null;
-  const raw = await readFile(join(dir, 'REFETCH.json'), 'utf8').catch(() => null);
+  const raw =
+    unwrittenRefetch.record ??
+    (await readFile(join(dir, 'REFETCH.json'), 'utf8').catch(() => null));
   if (raw === null) return null;
   const r = parseRecord(raw);
   if (r !== null && typeof r.code === 'string' && typeof r.detail === 'string') {

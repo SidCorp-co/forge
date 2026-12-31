@@ -416,4 +416,27 @@ describe('ISS-2385: the dev line moves past a held build, and a refetch that ser
       'download forge-runner-x86_64-unknown-linux-gnu: 404',
     );
   });
+
+  it('c2: a full disk that loses the note too still names the cause, over the older one on disk', async () => {
+    await writeFile(
+      join(dir, 'REFETCH.json'),
+      JSON.stringify({ version: null, code: 'RUNNER_REFETCH_FAILED', detail: 'an older cause' }),
+    );
+    const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.doMock('node:fs/promises', () => ({
+      ...real,
+      writeFile: async (path: string) => {
+        throw new Error(`ENOSPC: no space left on device, write '${path}'`);
+      },
+    }));
+    try {
+      const { row } = await tick(LINE);
+      expect(row?.runnerReleaseHold?.code).toBe('RUNNER_INSTALL_FAILED');
+      expect(row?.agentBuildDetail).toContain('ENOSPC');
+      const body = await latestJson();
+      expect(body.hold).toMatchObject({ code: 'RUNNER_INSTALL_FAILED' });
+    } finally {
+      vi.doUnmock('node:fs/promises');
+    }
+  });
 });
