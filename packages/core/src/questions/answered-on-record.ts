@@ -1,5 +1,6 @@
 // An open question the record answered elsewhere since it was asked is stale: listed so, put to nobody.
 
+import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
@@ -22,7 +23,7 @@ export interface OpenOnRecord {
   issueUpdatedAt: string | null;
 }
 
-const ENDED = new Set(['closed', 'dropped']);
+const ENDED: ReadonlySet<string> = new Set(ISSUE_TERMINAL_STATUSES);
 
 const names = (text: string, id: string) => {
   const t = text.toLowerCase();
