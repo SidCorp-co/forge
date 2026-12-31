@@ -12,6 +12,7 @@ import { MASTER_FIX_REST_CARDS } from './master-fix-cards.js';
 import { MASTER_LEDGER_REST_CARDS } from './master-ledger-cards.js';
 import { MASTER_VOICED_RECORD_REST_CARDS } from './master-voiced-record-cards.js';
 import { OWNER_ASK_REST_CARDS } from './owner-ask-cards.js';
+import { READ_PROPOSAL_REST_CARDS } from './read-proposal-cards.js';
 import { ROOM_INCIDENT_REST_CARDS } from './room-incident-cards.js';
 
 export const SUPPORT_REST_CARDS = {
@@ -470,7 +471,6 @@ export const SUPPORT_REST_CARDS = {
     audience: ['person'],
     scenarios: ['the steward recording an outside bot stopped, forbidden'],
   },
-  // run-reads.ts (ISS-707): a run read production through whatever credential its box held
   'POST /api/projects/:id/ops-reads/:name': {
     purpose:
       'Runs a production read the project declares, for the run you are, and keeps it on your issue.',
@@ -496,4 +496,5 @@ export const SUPPORT_REST_CARDS = {
   ...MASTER_VOICED_RECORD_REST_CARDS,
   ...OWNER_ASK_REST_CARDS,
   ...ROOM_INCIDENT_REST_CARDS,
+  ...READ_PROPOSAL_REST_CARDS,
 } satisfies Record<string, CapabilityCardBody>;

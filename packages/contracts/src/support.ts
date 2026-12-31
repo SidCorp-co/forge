@@ -290,6 +290,20 @@ export const supportReadSchema = z
 	});
 export type SupportRead = z.infer<typeof supportReadSchema>;
 
+/** A read proposed on a binding, held until a project admin approves it (ISS-2095 c64). */
+export const supportReadProposalSchema = z.strictObject({
+	bindingId: z.uuid().optional(),
+	read: supportReadSchema,
+	reason: z.string().trim().min(3).max(500),
+});
+export type SupportReadProposalRequest = z.infer<typeof supportReadProposalSchema>;
+
+export const supportReadDecisionSchema = z.strictObject({
+	decision: z.enum(["approve", "reject"]),
+	reason: z.string().trim().min(3).max(500),
+});
+export type SupportReadDecisionRequest = z.infer<typeof supportReadDecisionSchema>;
+
 /**
  * A room's grant (BC-27): the abilities, and what the targeted ones reach. `deploy` names the
  * project's deploy bindings it may deploy, `run_commands` the hosts, and either names who may
@@ -2129,6 +2143,10 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_READ_SECRET_MISSING",
 	/** A read's argument outside its parameter's pattern, enum or length, unknown, or missing (ISS-871). */
 	"SUPPORT_READ_ARGS",
+	"SUPPORT_READ_DECLARED",
+	"SUPPORT_READ_PROPOSAL_BINDING",
+	"SUPPORT_READ_PROPOSAL_NOT_FOUND",
+	"SUPPORT_READ_PROPOSAL_DECIDED",
 	/** The box could not run a declared read (ISS-871). */
 	"SUPPORT_READ_FAILED",
 	/** A post holds an internal code outside a team member's own thread (ISS-872, ISS-873). */
@@ -2623,6 +2641,10 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_READ_UNDECLARED: 404,
 	SUPPORT_READ_SECRET_MISSING: 409,
 	SUPPORT_READ_ARGS: 400,
+	SUPPORT_READ_DECLARED: 409,
+	SUPPORT_READ_PROPOSAL_BINDING: 400,
+	SUPPORT_READ_PROPOSAL_NOT_FOUND: 404,
+	SUPPORT_READ_PROPOSAL_DECIDED: 409,
 	SUPPORT_READ_FAILED: 503,
 	SUPPORT_INTERNAL_CODE: 400,
 	SUPPORT_MASTER_POST_USERS_ROOM: 409,

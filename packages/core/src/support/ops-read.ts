@@ -14,6 +14,7 @@ import { abilityRefusal, grantsOf, supportConfigOf } from './grants.js';
 import type { ReadArgs } from './ops-read-args.js';
 import type { OpsOutcome } from './ops-types.js';
 import { knownThread, no, type Outcome, threadUnknown } from './outcome.js';
+import { readWayOn } from './read-way-on.js';
 import { insertAction, type RoomRow } from './store.js';
 import { scrubbedForRoom, TOP_LEVEL } from './thread.js';
 
@@ -82,7 +83,7 @@ export async function runRead(
       no(
         'SUPPORT_READ_UNDECLARED',
         '/name',
-        `this room's grant declares no read ${input.name}; it declares ${names || 'none'}. Nothing ran.`,
+        `this room's grant declares no read ${input.name}; it declares ${names || 'none'}. Nothing ran.${await readWayOn(room.projectId, input.name, room.bindingId)}`,
       ),
     );
   }

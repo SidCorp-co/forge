@@ -8,8 +8,8 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
-import { api } from '../helpers/api.js';
-import { createTestIssue, rows } from '../helpers/factories.js';
+import { api, userToken } from '../helpers/api.js';
+import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 /**
@@ -257,5 +257,46 @@ describe("a master's declared run reads by any of its ids, kept on each issue it
     const noIssue = await read(bare);
     expect(JSON.stringify(noIssue.body)).toContain('works no issue');
     expect(reads()).toHaveLength(asked);
+  });
+});
+
+// ISS-2095 c64 (FB-1833): an undeclared read named nobody and no door, so a run had no way on.
+describe('an undeclared read names its way on, and a proposed one runs once an admin approves it', () => {
+  it('follows the refusal word for word to a declared read', async () => {
+    const [made] = await rows<{ id: string }>(sql`
+      SELECT r.id FROM pipeline_runs r JOIN issues i ON i.id = r.issue_id
+       WHERE i.project_id = ${w.projectId} AND i.iss_seq = 901`);
+    const read = (name: string) =>
+      api(w.owner, 'POST', `/api/projects/${w.projectId}/ops-reads/${name}`, { run: made?.id });
+    const run = () => read('jobs-error');
+    const refused = await read('jobs.error');
+    expect(refused.body).toMatchObject({ code: 'SUPPORT_READ_UNDECLARED' });
+    const said = JSON.stringify(refused.body).replaceAll('\\"', '"');
+    expect(said).toContain('a project admin (');
+    const door = /with POST (\S+) (\{.*?\}), and it runs/.exec(said);
+    const body = JSON.parse(
+      String(door?.[2])
+        .replace('<what it reads>', 'the last failed jobs')
+        .replace('<absolute path of the program on the box>', '/usr/local/bin/jobs-error')
+        .replace('<why it is needed>', 'ISS-901 needs the job’s error'),
+    );
+    const at = String(door?.[1]);
+    const proposed = await api(w.owner, 'POST', at, body);
+    expect(proposed.status, JSON.stringify(proposed.body)).toBe(201);
+    expect((await run()).body).toMatchObject({ code: 'SUPPORT_READ_UNDECLARED' });
+
+    const id = (proposed.body.proposal as { id: string }).id;
+    const approve = { decision: 'approve', reason: 'it only reads' };
+    const person = await createTestUser({ verified: true });
+    await addProjectMember(w.projectId, person.id, 'member');
+    const byMember = await api(await userToken(person.id), 'POST', `${at}/${id}/decision`, approve);
+    expect(byMember.status).toBe(403);
+    const approved = await api(w.owner, 'POST', `${at}/${id}/decision`, approve);
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+    const ran = await run();
+    expect(ran.status, JSON.stringify(ran.body)).toBe(200);
+    expect(reads().at(-1)?.data).toMatchObject({ argv: ['/usr/local/bin/jobs-error'] });
+    const again = await api(w.owner, 'POST', `${at}/${id}/decision`, approve);
+    expect(again.body).toMatchObject({ code: 'SUPPORT_READ_PROPOSAL_DECIDED' });
   });
 });

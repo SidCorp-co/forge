@@ -25,6 +25,8 @@ import { projectReadBox, runDeclaredRead } from './declared-read.js';
 import type { ReadArgs } from './ops-read-args.js';
 import { no, type Outcome } from './outcome.js';
 import { ownerSecretsOf } from './owner-credential.js';
+import { mountReadProposalRoutes } from './read-proposals.js';
+import { readWayOn } from './read-way-on.js';
 
 const readParam = zValidator(
   'param',
@@ -73,7 +75,7 @@ async function runNamedRead(
     return no(
       'SUPPORT_READ_UNDECLARED',
       '/name',
-      `this project declares no read ${name}; it declares ${declared.map((r) => r.name).join(', ') || 'none'}. Nothing ran.`,
+      `this project declares no read ${name}; it declares ${declared.map((r) => r.name).join(', ') || 'none'}. Nothing ran.${await readWayOn(projectId, name)}`,
     );
   }
   return runDeclaredRead({
@@ -87,8 +89,9 @@ async function runNamedRead(
 
 const cut = (text: string) => (text.length > AUDIT_CHARS ? text.slice(0, AUDIT_CHARS) : text);
 
-/** `POST /:id/ops-reads/:name { run, args? }`. */
+/** `POST /:id/ops-reads/:name { run, args? }`, and the proposals of a read no binding declares. */
 export function mountRunReadRoutes(routes: Hono<{ Variables: AuthVars }>): void {
+  mountReadProposalRoutes(routes);
   routes.post(
     '/:id/ops-reads/:name',
     readParam,

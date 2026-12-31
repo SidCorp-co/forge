@@ -5972,6 +5972,13 @@
       "when": 1867795200000,
       "tag": "0976_name_each_agent_account_the_deploy_backfill_could_not_reach",
       "breakpoints": true
+    },
+    {
+      "idx": 959,
+      "version": "7",
+      "when": 1867449600000,
+      "tag": "0972_a_proposed_read_waits_for_a_project_admin",
+      "breakpoints": true
     }
   ]
 }

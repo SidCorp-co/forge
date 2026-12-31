@@ -59,6 +59,7 @@ export * from './schema-previews.js';
 export * from './schema-product-state.js';
 export * from './schema-project-config.js';
 export * from './schema-project-variables.js';
+export * from './schema-support-read-proposals.js';
 export * from './schema-projects.js';
 export * from './schema-references.js';
 export * from './schema-release-highlights.js';
