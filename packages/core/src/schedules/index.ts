@@ -6,7 +6,12 @@ export {
   sweepAgentRuns,
 } from './agent-runs.js';
 export { SCHEDULE_REST_CARDS } from './cards.js';
-export { type CleanupWindow, readCleanupWindow } from './cleanup-window.js';
+export {
+  type CleanupWindow,
+  readCleanupWindow,
+  type UnreportedCleanupRun,
+  unreportedRunBefore,
+} from './cleanup-window.js';
 export { nextRunFor } from './cron.js';
 export { redispatchScheduleSessionOnFailover } from './failover.js';
 export { fireKindOf, fireProjectOf, lastFires, settleSessionFires } from './fires.js';

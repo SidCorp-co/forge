@@ -271,6 +271,20 @@ const RECORD_MISSING = sql`EXISTS (
 
 const ENDED_WITHOUT_REPORT = sql`'ended without a report: the cleanup session completed, and no cleanup report names fire ' || ${scheduleRuns.id}::text || '. The run posts one, red or green, with ' || chr(96) || 'fire' || chr(96) || ' set (POST /api/projects/:id/cleanup-reports) before its turn ends'`;
 
+/** Where a silent session's box went offline since it was last heard, so the end names the box and not only the silence (ISS-2396 c5). */
+const BOX_WENT_DOWN = sql`(SELECT '; its box ' || d.name || ' went offline at ' || to_char(off.at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI"Z"')
+       || coalesce(' and came back at ' || to_char(back.at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI"Z"') || ', so it restarted or lost contact with Forge', ' and is still out of contact')
+     FROM devices d
+     JOIN LATERAL (SELECT k.created_at AS at FROM kernel_transitions k
+                    WHERE k.entity = 'device' AND k.entity_id = d.id AND k.to_status = 'offline'
+                      AND k.created_at >= coalesce(a.last_heartbeat_at, a.created_at)
+                    ORDER BY k.created_at, k.id LIMIT 1) off ON true
+     LEFT JOIN LATERAL (SELECT k.created_at AS at FROM kernel_transitions k
+                         WHERE k.entity = 'device' AND k.entity_id = d.id AND k.to_status = 'online'
+                           AND k.created_at > off.at
+                         ORDER BY k.created_at, k.id LIMIT 1) back ON true
+    WHERE d.id = a.device_id AND a.failure_reason IN ('heartbeat_timeout', 'runner_unreachable'))`;
+
 /** The fires these sessions started, settled as their sessions ended: `success` for a completion,
  *  `failed` with the session's failure for anything else. A completion that leaves the record its
  *  fire's kind owes is `failed` too, naming the missing record (`RECORD_MISSING`). */
@@ -323,7 +337,7 @@ export async function settleSessionFires(
       finishedAt: new Date(),
       error: succeeded
         ? null
-        : sql`(SELECT coalesce(a.failure_reason, 'session ' || a.status) || coalesce(': ' || a.failure_detail, '') FROM agent_sessions a WHERE a.id = ${scheduleRuns.sessionId})`,
+        : sql`(SELECT coalesce(a.failure_reason, 'session ' || a.status) || coalesce(': ' || a.failure_detail, '') || coalesce(${BOX_WENT_DOWN}, '') FROM agent_sessions a WHERE a.id = ${scheduleRuns.sessionId})`,
       refusal: succeeded
         ? null
         : sql`(SELECT CASE WHEN a.failure_reason = 'session_authority_refused' AND split_part(a.failure_detail, ':', 1) ~ '^[A-Z][A-Z0-9_]*$' THEN split_part(a.failure_detail, ':', 1) END FROM agent_sessions a WHERE a.id = ${scheduleRuns.sessionId})`,

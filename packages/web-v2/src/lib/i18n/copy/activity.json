@@ -126,6 +126,8 @@
     "activity.cleanup.runningSince": "Running since {at}",
     "activity.cleanup.lastRun": "Last run",
     "activity.cleanup.unreported": "No report",
+    "activity.cleanup.finishedLater": "Finished later",
+    "activity.cleanup.reportedLater": "Reported after it ended, {at}, at {commit}",
     "activity.cleanup.endedAt": "Ended {at}",
     "activity.liveRuns": "{n} live"
   }

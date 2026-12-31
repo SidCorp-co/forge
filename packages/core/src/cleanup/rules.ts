@@ -15,6 +15,7 @@ import {
   type Impact,
 } from '@forge/contracts/cleanup';
 import { guideRef } from '../guides/index.js';
+import type { UnreportedCleanupRun } from '../schedules/index.js';
 
 export interface CleanupRefusal {
   code: CleanupRefusalCode;
@@ -328,8 +329,9 @@ export function cleanupBrief(args: {
   fireId: string;
   debts: readonly BriefDebt[];
   landed: Landed;
+  unreported?: UnreportedCleanupRun | null;
 }): string {
-  const { projectId, fireId } = args;
+  const { projectId, fireId, unreported } = args;
   const landed =
     args.landed.kind === 'landed'
       ? landedWords(args.landed)
@@ -345,6 +347,7 @@ export function cleanupBrief(args: {
     '',
     landed,
     '',
+    ...(unreported ? [unreportedWords(projectId, unreported), ''] : []),
     'Do this:',
     `1. Read ${guideRef('cleanup-audit')} first: it is how this run works. In a new worktree off the branch this project's work lands on, review what landed above and how it ran, clear the debt above and any CI red on that branch, and return to Product what would change the product, as that guide says. Land each fix the way this project lands work.`,
     "2. Run the project's checks at the head you leave, and record any new debt you find but do not clear: POST /api/projects/" +
@@ -358,6 +361,12 @@ export function cleanupBrief(args: {
     '- A CI run on the head you leave: reuse one already started or finished there (gh run list --branch <branch> --commit <sha>) before starting another, and wait for it inside this turn: gh run watch <run id> --exit-status.',
     '- A run that cannot finish in this turn: report what the head shows now, red, with that run recorded as debt and left in remains, never nothing.',
   ].join('\n');
+}
+
+/** An earlier cleanup run that ended with no report, named so whoever lands its work closes it out (ISS-2396 c5). */
+export function unreportedWords(projectId: string, run: UnreportedCleanupRun): string {
+  const why = run.error ? ` (${run.error.slice(0, 300)})` : '';
+  return `The cleanup run ${run.id} ended at ${run.finishedAt} without its report${why}. Its worktree may hold work it never landed: land what it left, then report it once with POST /api/projects/${projectId}/cleanup-reports { fire: "${run.id}", ... }, which the window shows as finished after that run ended.`;
 }
 
 /** The cleanup window, as the ledger and the brief name it. */

@@ -104,13 +104,20 @@ function Unreported({ run, now }: { run: WindowRun; now: number }) {
   const t = useCopy();
   const locale = useCopyLocale();
   const at = run.finishedAt ?? run.startedAt;
-  const tip = [t("activity.cleanup.endedAt", { at: new Date(at).toLocaleString(locale) }), run.error].filter(Boolean).join(" · ");
+  const late = run.lateReport;
+  const tip = [
+    t("activity.cleanup.endedAt", { at: new Date(at).toLocaleString(locale) }),
+    run.error,
+    late ? t("activity.cleanup.reportedLater", { at: new Date(late.at).toLocaleString(locale), commit: late.commit.slice(0, 10) }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line-divider px-3 py-2 text-13 text-fg" title={tip} data-testid="cleanup-unreported">
+    <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line-divider px-3 py-2 text-13 text-fg" title={tip} data-testid="cleanup-unreported" data-late={Boolean(late)}>
       <span className="truncate">{t("activity.cleanup.lastRun")}</span>
       <span className="flex flex-none items-center gap-2">
-        <span className="text-12 font-medium" style={{ color: LEGEND.err.fg }}>
-          {t("activity.cleanup.unreported")}
+        <span className="text-12 font-medium" style={{ color: late ? LEGEND.ready.fg : LEGEND.err.fg }}>
+          {t(late ? "activity.cleanup.finishedLater" : "activity.cleanup.unreported")}
         </span>
         <span className="font-mono text-11-5 text-subtle">{formatAge(at, now)}</span>
       </span>
@@ -118,10 +125,10 @@ function Unreported({ run, now }: { run: WindowRun; now: number }) {
   );
 }
 
-/** A run that ended (not one skipped, nor one going now) and left no report naming it. */
+/** A run that ended (not one skipped, nor one going now) and left no report naming it, or one filed only after it ended (ISS-2396 c5). */
 const unreportedRun = (ledger: DebtLedgerView): WindowRun | null => {
   const run = ledger.window?.lastRun ?? null;
-  return run && (run.status === "success" || run.status === "failed") && !run.reported ? run : null;
+  return run && (run.status === "success" || run.status === "failed") && (!run.reported || run.lateReport) ? run : null;
 };
 
 export function CleanupPart({ projectId, now }: { projectId: string; now: number }) {

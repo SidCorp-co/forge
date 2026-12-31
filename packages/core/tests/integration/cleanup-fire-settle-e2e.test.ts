@@ -6,6 +6,9 @@
  * ISS-1058: the ledger's window carries its newest fire, so Activity's cleanup row says a run going now,
  * and a run that ended with no report, from the fire's own record.
  *
+ * ISS-2396 c5 (FB-1506): a run failed for silence gives its id, names its box going down, and a report
+ * filed later for it shows when and at which commit, while the run still reads failed.
+ *
  * @direct-test-of packages/core/src/schedules/fires.ts
  * @direct-test-of packages/core/src/schedules/cleanup-window.ts
  */
@@ -15,11 +18,18 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { transitionSessions } from '../../src/agent-sessions/index.js';
 import { db } from '../../src/db/client.js';
 import { agentSessions } from '../../src/db/schema.js';
+import { cleanupFirePlan } from '../../src/cleanup/fire.js';
 import { api, userToken } from '../helpers/api.js';
 import { plantSource } from '../helpers/cleanup-source.js';
 import { turnCleanupWindowOn } from '../helpers/cleanup-window.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
-import { createTestProject, createTestUser, rows, truncateAll } from '../helpers/factories.js';
+import {
+  createTestDevice,
+  createTestProject,
+  createTestUser,
+  rows,
+  truncateAll,
+} from '../helpers/factories.js';
 
 // a cleanup report's base is read on the project's source host (ISS-912): planted, never a real one
 vi.mock('../../src/integrations/source-host/index.js', async (original) =>
@@ -186,5 +196,47 @@ describe('a cleanup fire whose session completes (BC-9, ISS-814)', () => {
       error: null,
     });
     expect(fireId).not.toBe(next.fireId);
+  });
+
+  // FB-1506: a cleanup run whose box went down read only "heartbeat_timeout", gave no id to report it
+  // by, and a report filed later for it changed only its reported mark: no time, no commit
+  it('failed for silence, it names its box going down and its id, and a later report shows when and at which commit', async () => {
+    const { fireId, sessionId, scheduleId } = await liveFire();
+    const boxId = await createTestDevice(ownerId, { name: 'gwork-box', status: 'offline' });
+    await db.execute(sql`
+      UPDATE agent_sessions SET device_id = ${boxId}, last_heartbeat_at = now() - interval '20 minutes'
+       WHERE id = ${sessionId}`);
+    await db.execute(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('device', ${boxId}, 'online', 'offline', 'system', 'agent', 'presence', now() - interval '15 minutes')`);
+    await transitionSessions(db, {
+      to: 'failed',
+      set: { failureReason: 'heartbeat_timeout', updatedAt: new Date() },
+      where: eq(agentSessions.id, sessionId),
+      reason: 'heartbeat_timeout',
+      actor: { type: 'sweeper' },
+      source: 'loop-monitor',
+    });
+    const ended = (await ledger()).body.window.lastRun;
+    expect(ended).toMatchObject({ id: fireId, status: 'failed', reported: false, lateReport: null });
+    expect(ended.error).toMatch(/^heartbeat_timeout/);
+    expect(ended.error).toContain('its box gwork-box went offline at');
+    expect(ended.error).toContain('still out of contact');
+    // the next fire's brief names the run whose work is still to be closed out
+    const next = await liveFire(scheduleId);
+    const plan = await cleanupFirePlan({ projectId, fireId: next.fireId });
+    expect(plan.kind === 'run' ? plan.prompt : plan.kind).toContain(
+      `The cleanup run ${fireId} ended at`,
+    );
+    // the next fire stands aside so the window's last run is the silent one again
+    await db.execute(sql`DELETE FROM schedule_runs WHERE id = ${next.fireId}`);
+    expect((await reportFor({ fire: fireId, result: 'red' })).status).toBe(201);
+    const late = (await ledger()).body.window.lastRun;
+    expect(late).toMatchObject({ id: fireId, status: 'failed', reported: true });
+    expect(late.error).toContain('its box gwork-box went offline');
+    expect(late.lateReport).toMatchObject({ branch: 'dev', commit: 'c'.repeat(40) });
+    expect(Date.parse(late.lateReport.at)).toBeGreaterThan(Date.parse(late.finishedAt));
+    const after = await cleanupFirePlan({ projectId, fireId: next.fireId });
+    expect(after.kind === 'run' ? after.prompt : '').not.toContain(fireId);
   });
 });

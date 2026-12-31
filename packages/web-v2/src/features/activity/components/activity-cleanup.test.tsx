@@ -144,7 +144,7 @@ describe("ISS-1058 the cleanup row says a run going now, and a run that ended wi
 
   it("a window running now reads Running and since when, in place of its next run", async () => {
     serve(read([API, FE]), {
-      "p-api": { ledger: withRun({ status: "running", startedAt: ranAt, finishedAt: null, reported: false, error: null }), reports: [REPORT] },
+      "p-api": { ledger: withRun({ id: "f-1", lateReport: null, status: "running", startedAt: ranAt, finishedAt: null, reported: false, error: null }), reports: [REPORT] },
     });
     renderWithQuery(<ActivityScreen />);
     const peek = await peekOf("AdminHub API");
@@ -160,7 +160,7 @@ describe("ISS-1058 the cleanup row says a run going now, and a run that ended wi
   it("a run that ended with no report says so on its own row, why on hover, beside the older report", async () => {
     // the peek a test opens stays open in the router double, so this one opens the other project's
     serve(read([API, FE]), {
-      "p-fe": { ledger: withRun({ status: "failed", startedAt: ranAt, finishedAt: ago(600), reported: false, error: WHY }), reports: [REPORT] },
+      "p-fe": { ledger: withRun({ id: "f-1", lateReport: null, status: "failed", startedAt: ranAt, finishedAt: ago(600), reported: false, error: WHY }), reports: [REPORT] },
     });
     renderWithQuery(<ActivityScreen />);
     const peek = await peekOf("AdminHub FE");
@@ -178,11 +178,27 @@ describe("ISS-1058 the cleanup row says a run going now, and a run that ended wi
 
   it("a run that ended and reported shows no unreported row", async () => {
     serve(read([API, FE]), {
-      "p-api": { ledger: withRun({ status: "success", startedAt: ranAt, finishedAt: ago(600), reported: true, error: null }), reports: [REPORT] },
+      "p-api": { ledger: withRun({ id: "f-1", lateReport: null, status: "success", startedAt: ranAt, finishedAt: ago(600), reported: true, error: null }), reports: [REPORT] },
     });
     renderWithQuery(<ActivityScreen />);
     const peek = await peekOf("AdminHub API");
     await within(peek).findByTestId("cleanup-report");
     expect(within(peek).queryByTestId("cleanup-unreported")).toBeNull();
+  });
+
+  // ISS-2396 c5: a run failed for silence, then a report filed naming it, read only "reported" with no time or commit
+  it("a run whose report was filed after it ended reads Finished later, when and at which commit on hover", async () => {
+    const late = { reportId: "r-9", at: ago(60), branch: "dev", commit: "c".repeat(40) };
+    serve(read([API, FE]), {
+      "p-fe": { ledger: withRun({ id: "f-1", lateReport: late, status: "failed", startedAt: ranAt, finishedAt: ago(600), reported: true, error: WHY }), reports: [REPORT] },
+    });
+    renderWithQuery(<ActivityScreen />);
+    const peek = await peekOf("AdminHub FE");
+    const run = await within(peek).findByTestId("cleanup-unreported");
+    expect(run.dataset.late).toBe("true");
+    expect(run.textContent).toMatch(/^Last runFinished later/);
+    expect(run.getAttribute("title")).toContain(WHY);
+    expect(run.getAttribute("title")).toContain(`at ${"c".repeat(10)}`);
+    expect(run.getAttribute("title")).toMatch(/Reported after it ended, /);
   });
 });

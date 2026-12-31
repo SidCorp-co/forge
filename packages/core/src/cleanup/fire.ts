@@ -4,7 +4,7 @@
 // starts with. Whether a run is already live is the schedule's own read.
 
 import { readFastDelivery } from '../project-config/index.js';
-import type { CleanupFirePlan } from '../schedules/index.js';
+import { type CleanupFirePlan, unreportedRunBefore } from '../schedules/index.js';
 import { landedSinceReport } from './landed.js';
 import { cleanupBrief, FAST_DELIVERY_OFF_DETAIL, landedWords } from './rules.js';
 import { cleanupReportOwed } from './service.js';
@@ -16,10 +16,11 @@ export async function cleanupFirePlan(args: {
 }): Promise<CleanupFirePlan> {
   const { projectId, fireId } = args;
   if (!(await readFastDelivery(projectId))) return { kind: 'off', why: FAST_DELIVERY_OFF_DETAIL };
-  const [debts, owed, landed] = await Promise.all([
+  const [debts, owed, landed, unreported] = await Promise.all([
     readDebts(projectId),
     cleanupReportOwed(projectId),
     landedSinceReport(projectId),
+    unreportedRunBefore(projectId, fireId),
   ]);
   // a carried debt is no work for a run (BC-10), but a base owing the audit a report after a change
   // rated high landed is, whatever its debt: the window goes, and its report is green over carried
@@ -64,6 +65,7 @@ export async function cleanupFirePlan(args: {
         repeatOf: d.repeatOf,
       })),
       landed,
+      unreported,
     }),
   };
 }
