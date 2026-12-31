@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/guides/
 // @direct-test-of packages/core/drizzle/migrations/0902_the_release_flow_guide_shows_the_version_a_batch_cuts.sql
-// @direct-test-of packages/core/drizzle/migrations/0941_the_release_flow_guide_teaches_when_a_landed_release_is_promoted.sql
+// @direct-test-of packages/core/drizzle/migrations/0957_the_release_flow_guide_teaches_when_a_landed_release_is_promoted.sql
 // @direct-test-of packages/core/drizzle/migrations/0904_a_sensitive_value_takes_no_approval_step.sql
 // @direct-test-of packages/core/src/project-config/cards.ts
 // What a reader holding only REST learns from the guides core serves with no credential: how to

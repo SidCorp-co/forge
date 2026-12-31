@@ -5834,10 +5834,66 @@
       "breakpoints": true
     },
     {
-      "idx": 928,
+      "idx": 944,
       "version": "7",
-      "when": 1864598400000,
-      "tag": "0941_the_release_flow_guide_teaches_when_a_landed_release_is_promoted",
+      "when": 1865980800000,
+      "tag": "0957_the_release_flow_guide_teaches_when_a_landed_release_is_promoted",
+      "breakpoints": true
+    },
+    {
+      "idx": 945,
+      "version": "7",
+      "when": 1866067200000,
+      "tag": "0958_the_master_marks_a_draft_user_visible_from_its_own_session",
+      "breakpoints": true
+    },
+    {
+      "idx": 946,
+      "version": "7",
+      "when": 1866153600000,
+      "tag": "0959_an_android_box_attaches_adb_and_the_guides_teach_it_and_acting_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 947,
+      "version": "7",
+      "when": 1866240000000,
+      "tag": "0960_the_room_receiver_holds_a_members_wait_with_that_member_and_impatience_is_a_complaint_only_toward_the_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 948,
+      "version": "7",
+      "when": 1866326400000,
+      "tag": "0961_the_triage_teaching_says_what_a_diagnosis_is_and_a_governing_text_is_rewritten_from_understanding",
+      "breakpoints": true
+    },
+    {
+      "idx": 949,
+      "version": "7",
+      "when": 1866412800000,
+      "tag": "0962_the_memory_prompts_and_the_case_brief_are_taught_from_knowledge",
+      "breakpoints": true
+    },
+    {
+      "idx": 950,
+      "version": "7",
+      "when": 1866499200000,
+      "tag": "0963_the_requirement_guide_names_both_ways_to_file_a_requirements_issue",
+      "breakpoints": true
+    },
+    {
+      "idx": 951,
+      "version": "7",
+      "when": 1866585600000,
+      "tag": "0964_the_guides_say_a_release_closes_over_a_skip_and_an_open_question_keeps_an_issue_open",
+      "breakpoints": true
+    },
+    {
+      "idx": 952,
+      "version": "7",
+      "when": 1866672000000,
+      "tag": "0965_a_criterion_whose_only_gap_is_a_past_timing_closes_accepted_missed",
       "breakpoints": true
     }
   ]

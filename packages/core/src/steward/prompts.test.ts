@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/knowledge/taught-body.ts
 // @direct-test-of packages/core/drizzle/migrations/0926_the_release_and_steward_prompts_are_taught_from_knowledge.sql
-// @direct-test-of packages/core/drizzle/migrations/0945_the_triage_teaching_says_what_a_diagnosis_is_and_a_governing_text_is_rewritten_from_understanding.sql
+// @direct-test-of packages/core/drizzle/migrations/0961_the_triage_teaching_says_what_a_diagnosis_is_and_a_governing_text_is_rewritten_from_understanding.sql
 import { createEntityCommentRequestSchema } from '@forge/contracts/comments';
 import { STEWARD_ACTS } from '@forge/contracts/steward';
 import { afterEach, describe, expect, it } from 'vitest';

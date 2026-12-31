@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/drizzle/migrations/0945_the_triage_teaching_says_what_a_diagnosis_is_and_a_governing_text_is_rewritten_from_understanding.sql
+// @direct-test-of packages/core/drizzle/migrations/0961_the_triage_teaching_says_what_a_diagnosis_is_and_a_governing_text_is_rewritten_from_understanding.sql
 
 import { describe, expect, it } from 'vitest';
 import { guideAsRead } from '../../tests/helpers/room-agent-guide.fixture.js';

@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/src/support/placed-exchange.ts
 // @direct-test-of packages/core/drizzle/migrations/0802_a_message_is_owed_only_where_the_receiver_placed_it_as_a_wait_and_the_carried_backlog_is_retracted.sql
-// @direct-test-of packages/core/drizzle/migrations/0944_the_room_receiver_holds_a_members_wait_with_that_member_and_impatience_is_a_complaint_only_toward_the_agent.sql
+// @direct-test-of packages/core/drizzle/migrations/0960_the_room_receiver_holds_a_members_wait_with_that_member_and_impatience_is_a_complaint_only_toward_the_agent.sql
 import { describe, expect, it } from 'vitest';
 import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { isExchange } from './placed-exchange.js';

@@ -3,7 +3,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0885_the_product_debt_guide_says_how_a_master_marks_an_issue_that_is_not_parked.sql
 // @direct-test-of packages/core/drizzle/migrations/0909_the_product_debt_guide_finds_the_covering_requirement_over_rest_too.sql
 // @direct-test-of packages/core/drizzle/migrations/0923_the_product_debt_guide_links_feedback_through_its_issue_and_names_who_retargets.sql
-// @direct-test-of packages/core/drizzle/migrations/0942_the_master_marks_a_draft_user_visible_from_its_own_session.sql
+// @direct-test-of packages/core/drizzle/migrations/0958_the_master_marks_a_draft_user_visible_from_its_own_session.sql
 // @direct-test-of packages/core/src/devices/run-requirement.ts
 // ISS-2336, ISS-2325, ISS-2335, ISS-2289, ISS-2372: what the product debt section and the design guides teach.
 import { describe, expect, it } from 'vitest';

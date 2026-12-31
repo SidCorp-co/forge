@@ -1,4 +1,4 @@
-// @direct-test-of packages/core/drizzle/migrations/0954_the_guides_say_a_release_closes_over_a_skip_and_an_open_question_keeps_an_issue_open.sql
+// @direct-test-of packages/core/drizzle/migrations/0964_the_guides_say_a_release_closes_over_a_skip_and_an_open_question_keeps_an_issue_open.sql
 // @direct-test-of packages/core/src/release-batch/cards.ts
 // @direct-test-of packages/core/src/issues/criteria/probe-rules.ts
 // ISS-2093 c12, c30, c32 (FB-1679, FB-1817; sid-growth ISS-210, Proxy ISS-31): what a close reads.

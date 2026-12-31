@@ -2,14 +2,14 @@
 // @direct-test-of packages/core/src/memory/consolidation.ts
 // @direct-test-of packages/core/src/memory/reconcile.ts
 // @direct-test-of packages/core/src/support/case-reuse.ts
-// @direct-test-of packages/core/drizzle/migrations/0946_the_memory_prompts_and_the_case_brief_are_taught_from_knowledge.sql
+// @direct-test-of packages/core/drizzle/migrations/0962_the_memory_prompts_and_the_case_brief_are_taught_from_knowledge.sql
 // REQ-140 BC-1 (ISS-2286 c19): the memory prompts and the case brief are taught texts.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { taughtBody } from '../knowledge/index.js';
 import { forgetTeaching, provideTeachingReader } from '../knowledge/teaching.js';
 import { seededReader, seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 
-const MIGRATION = '0946_the_memory_prompts_and_the_case_brief_are_taught_from_knowledge';
+const MIGRATION = '0962_the_memory_prompts_and_the_case_brief_are_taught_from_knowledge';
 
 const FILLED = {
   'memory-extraction-prompt': ['MAX_FACTS', 'existing_memories', 'issue_title', 'comments'],
