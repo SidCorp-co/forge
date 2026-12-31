@@ -315,7 +315,6 @@ export {
 export { unjudgedAtRelease } from './release-close-unbuilt.js';
 export {
   arrivedAfterOf,
-  arrivedSinceWithoutReopen,
   holdingReleaseRunsSql,
   releasedSql,
   releaseRunsHoldingSql,

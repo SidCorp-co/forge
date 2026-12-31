@@ -1,7 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { uuidArray } from '../db/raw-sql.js';
-import { idOfParts, memoizedPerId, partsOf } from '../db/read-memo.js';
+import { memoizedPerId } from '../db/read-memo.js';
 import { issueCoresOf } from './display-ids.js';
 import { leftClosedAfterSql } from './left-closed.js';
 
@@ -183,40 +183,6 @@ export async function arrivedAfterOf(
              ORDER BY p.created_at DESC LIMIT 1) IS DISTINCT FROM ${status}
      GROUP BY k.entity_id`)) as unknown as Array<{ issue_id: string }>;
   return new Set([...rows].map((r) => r.issue_id));
-}
-
-export async function arrivedSinceWithoutReopen(
-  asks: readonly { issueId: string; status: string; at: Date }[],
-): Promise<Set<string>> {
-  const keyed = new Map(asks.map((a) => [idOfParts(a.issueId, a.status, a.at.toISOString()), a]));
-  const read = await memoizedPerId('arrivedSince', [...keyed.keys()], arrivedSinceRead);
-  return new Set([...read.keys()].flatMap((k) => keyed.get(k)?.issueId ?? []));
-}
-
-async function arrivedSinceRead(keys: readonly string[]): Promise<Map<string, true>> {
-  const values = sql.join(
-    keys.map((k) => {
-      const [issueId, status, at] = partsOf(k);
-      return sql`(${k}, ${issueId}::uuid, ${status}, ${at}::timestamptz)`;
-    }),
-    sql`, `,
-  );
-  const rows = (await db.execute(sql`
-    SELECT a.key FROM (VALUES ${values}) AS a(key, issue_id, status, at)
-     WHERE EXISTS (
-             SELECT 1 FROM kernel_transitions k
-              WHERE k.entity = 'issue' AND k.entity_id = a.issue_id
-                AND k.to_status = a.status AND k.created_at > a.at
-                AND (SELECT p.to_status FROM kernel_transitions p
-                      WHERE p.entity = 'issue' AND p.entity_id = a.issue_id AND p.created_at <= a.at
-                      ORDER BY p.created_at DESC LIMIT 1) IS DISTINCT FROM a.status)
-       AND NOT EXISTS (
-             SELECT 1 FROM kernel_transitions r
-              WHERE r.entity = 'issue' AND r.entity_id = a.issue_id
-                AND r.to_status = 'reopen' AND r.created_at > a.at)`)) as unknown as Array<{
-    key: string;
-  }>;
-  return new Map(rows.map((r) => [r.key, true]));
 }
 
 interface ReleaseClaimSpan {

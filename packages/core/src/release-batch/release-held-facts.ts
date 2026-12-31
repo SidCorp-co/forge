@@ -1,10 +1,11 @@
 // The release holding a draft's head or its residue (ISS-1645, FB-1630) and a landed release's promotion (ISS-1731).
 
+import { releaseReadRuns } from '../pipeline/index.js';
 import { readReleasePath } from '../project-config/index.js';
 import { headHeldBy, landedAfter } from './head-already-tagged.js';
 import { mergedPromotionOf } from './promotion-standing.js';
 import type { Part } from './release-read-views.js';
-import { residueReleasesOf } from './residue.js';
+import { residueOf, residueReleasesOf } from './residue.js';
 
 export async function deploysFromOf(projectId: string): Promise<string | null> {
   const read = await readReleasePath(projectId);
@@ -19,6 +20,9 @@ export async function productionDeclared(projectId: string): Promise<boolean> {
 async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promise<string | null> {
   const draft = parts.find((p) => p.state === 'draft');
   if (!draft || draft.issueIds.length === 0) return null;
+  const runs = await releaseReadRuns(projectId);
+  const left = new Set(runs.flatMap((r) => residueOf(r.roster)));
+  if (!draft.issueIds.every((id) => left.has(id))) return null;
   const residue = await residueReleasesOf(projectId, draft.issueIds);
   const releases = draft.issueIds.map((id) => residue.get(id));
   if (releases.some((r) => r === undefined)) return null;

@@ -8,7 +8,11 @@ vi.mock('./head-already-tagged.js', () => ({
 }));
 const landedAfter = vi.fn(async () => false);
 const residueReleasesOf = vi.fn(async (_p: string, _ids: readonly string[]) => new Map());
+vi.mock('../pipeline/index.js', () => ({
+  releaseReadRuns: vi.fn(async () => [{ roster: ['a', 'b'] }]),
+}));
 vi.mock('./residue.js', () => ({
+  residueOf: (ids: string[]) => ids,
   residueReleasesOf: (p: string, ids: readonly string[]) => residueReleasesOf(p, ids),
 }));
 vi.mock('./promotion-standing.js', () => ({ mergedPromotionOf: vi.fn(async () => 7) }));

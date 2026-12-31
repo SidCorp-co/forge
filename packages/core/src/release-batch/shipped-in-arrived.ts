@@ -4,7 +4,6 @@ import { inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { pipelineRuns } from '../db/schema.js';
-import { arrivedSinceWithoutReopen } from '../issues/index.js';
 import { RELEASE_GATE_STATUS } from './gate.js';
 import { shippedReleaseRuns } from './shipped-releases.js';
 import { shippedVersions } from './shipped-versions.js';
@@ -44,14 +43,13 @@ export async function owedReleases(projectId: string): Promise<OwedRelease[]> {
   );
 }
 
-export async function arrivedOnlyAfter<H extends { releases: readonly { cutAt: Date }[] }>(
-  held: ReadonlyMap<string, H>,
-): Promise<[string, H][]> {
-  const asks = [...held].flatMap(([issueId, h]) => {
-    const at = h.releases[0]?.cutAt;
-    return at ? [{ issueId, status: RELEASE_GATE_STATUS, at }] : [];
-  });
-  if (asks.length === 0) return [];
-  const arrived = await arrivedSinceWithoutReopen(asks);
-  return [...held].filter(([id]) => arrived.has(id));
+export type IssueMove = [status: string, at: string];
+
+export function arrivedOnlyAfter(moves: readonly IssueMove[], cutAt: Date): boolean {
+  const after = moves.filter(([, at]) => new Date(at) > cutAt).map(([to]) => to);
+  return (
+    after.includes(RELEASE_GATE_STATUS) &&
+    !after.includes('reopen') &&
+    moves.filter(([, at]) => new Date(at) <= cutAt).at(-1)?.[0] !== RELEASE_GATE_STATUS
+  );
 }

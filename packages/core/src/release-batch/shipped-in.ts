@@ -35,7 +35,12 @@ import { clearReleaseHolds, RELEASE_SHIPPED_IN_OWED, type ReleaseHold } from './
 import { settleNoRelease } from './person-wait.js';
 import { refuseRelease } from './refuse.js';
 import { releaseClaims } from './releasing-recovery.js';
-import { arrivedOnlyAfter, type OwedRelease, owedReleases } from './shipped-in-arrived.js';
+import {
+  arrivedOnlyAfter,
+  type IssueMove,
+  type OwedRelease,
+  owedReleases,
+} from './shipped-in-arrived.js';
 import { refuseNotHeld } from './shipped-in-held.js';
 import { type ShippedVersion, shippedVersions } from './shipped-versions.js';
 
@@ -50,10 +55,7 @@ export async function shippedInOwed(
 ): Promise<ShippedInOwed> {
   if (issueIds.length === 0) return new Map();
   const releases = await owedReleases(projectId);
-  const owed = await heldBy(projectId, issueIds, releases, { markedAfterCut: true });
-  const rest = issueIds.filter((id) => !owed.has(id.toLowerCase()));
-  const early = await heldBy(projectId, rest, releases, { markedAfterCut: false });
-  return new Map([...owed, ...(await arrivedOnlyAfter(early))]);
+  return heldBy(projectId, issueIds, releases, { markedAfterCut: true, orArrived: true });
 }
 
 interface CutRelease {
@@ -70,6 +72,7 @@ interface LandedRow {
   marked: boolean | null;
   claim: string | null;
   none_at: Date | string | null;
+  moves: IssueMove[] | null;
 }
 
 interface Landed {
@@ -78,6 +81,7 @@ interface Landed {
   markedAt: Date | null;
   noneAt: Date | null;
   commit: MarkedCommit | null;
+  moves: IssueMove[];
 }
 
 const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedRow[]> => {
@@ -90,7 +94,11 @@ const landedWaitingRead = async (projectIds: readonly string[]): Promise<LandedR
              lower(nullif(i.merged_commit_sha, '')) AS observed,
              m.at AS mark_at, m.marked, m.claim,
              (SELECT max(a.created_at) FROM activity_log a
-               WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}) AS none_at
+               WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}) AS none_at,
+             CASE WHEN m.marked THEN
+               (SELECT jsonb_agg(jsonb_build_array(k.to_status, k.created_at) ORDER BY k.created_at)
+                  FROM kernel_transitions k WHERE k.entity = 'issue' AND k.entity_id = i.id)
+             END AS moves
         FROM issues i
         LEFT JOIN ${currentTrailRecordSql(sql`i`)} m ON true
        WHERE i.id = ANY(${uuidArray(ids)})
@@ -105,6 +113,7 @@ function landedOf(r: LandedRow): Landed {
     landedAt: new Date(r.landed_at),
     markedAt: r.marked && r.mark_at ? new Date(r.mark_at) : null,
     noneAt: r.none_at ? new Date(r.none_at) : null,
+    moves: r.moves ?? [],
     commit: r.observed
       ? { sha: r.observed, provenance: 'observed' }
       : claim && CLAIMABLE_COMMIT.test(claim)
@@ -117,7 +126,7 @@ export async function heldBy<R extends CutRelease>(
   projectId: string,
   issueIds: readonly string[],
   releases: readonly R[],
-  opts: { markedAfterCut: boolean },
+  opts: { markedAfterCut: boolean; orArrived?: boolean },
 ): Promise<Map<string, { releases: readonly R[]; commit: MarkedCommit | null }>> {
   const out = new Map<string, { releases: readonly R[]; commit: MarkedCommit | null }>();
   if (issueIds.length === 0 || releases.length === 0) return out;
@@ -136,7 +145,8 @@ export async function heldBy<R extends CutRelease>(
       .filter((r) => r.cutAt >= row.landedAt)
       .sort((x, y) => x.cutAt.getTime() - y.cutAt.getTime())[0];
     if (!carrier || carrier.issueIds.includes(row.id)) continue;
-    if (opts.markedAfterCut && carrier.cutAt >= markedAt) continue;
+    const late = opts.orArrived && arrivedOnlyAfter(row.moves, carrier.cutAt);
+    if (opts.markedAfterCut && carrier.cutAt >= markedAt && !late) continue;
     out.set(row.id, { releases: [carrier], commit: row.commit });
   }
   return out;
