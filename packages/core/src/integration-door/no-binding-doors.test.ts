@@ -10,11 +10,14 @@ const reads = vi.hoisted(() => ({
     { name: 'owner', kind: 'human' as const, owner: true },
   ],
 }));
+const held = vi.hoisted(() => ({ bindings: [] as unknown[] }));
 
 vi.mock('../integrations/forge-reads.js', () => ({ forgeReads: () => reads }));
 vi.mock('../integrations/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../integrations/index.js')>()),
-  listBindingsForProject: async () => [],
+  listBindingsForProject: async () => held.bindings,
+  decryptConnectionSecrets: () => ({}),
+  grantHolds: () => true,
 }));
 
 const { readProjectSheet } = await import('../integrations/google/read.js');
@@ -42,6 +45,23 @@ describe('a missing binding names its door and holder', () => {
     expect(refusal?.detail).toContain('Ask roto (agent) first, which holds project.admin');
     expect(refusal?.detail).toContain('waitOn: { role: "admin_agent" }');
     expect(refusal?.detail).not.toContain('an owner binds');
+  });
+
+  it('GOOGLE_NO_CREDENTIAL', async () => {
+    held.bindings = [
+      {
+        binding: { id: 'b1', provider: 'google', active: true, createdAt: new Date(0) },
+        connection: { id: 'c1', active: true },
+      },
+    ];
+    const refusal = await said(() => readProjectSheet({ projectId: 'p1', link: LINK }));
+    held.bindings = [];
+    expect(refusal?.code).toBe('GOOGLE_NO_CREDENTIAL');
+    expect(refusal?.detail).toContain('PATCH /api/integration-connections/c1');
+    expect(refusal?.detail).toContain('org.admin');
+    expect(refusal?.detail).toContain(DOOR);
+    expect(refusal?.detail).toContain('Ask roto (agent) first, which holds project.admin');
+    expect(refusal?.detail).not.toContain('an owner re-enters');
   });
 
   it('the Google card says who binds it, and no owner', () => {

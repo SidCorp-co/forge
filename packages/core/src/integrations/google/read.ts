@@ -66,13 +66,13 @@ async function resolveGoogleBinding(projectId: string): Promise<BindingWithConne
   return usable;
 }
 
-function clientArgsFor(pair: BindingWithConnection): GoogleClientArgs {
+async function clientArgsFor(pair: BindingWithConnection): Promise<GoogleClientArgs> {
   const secrets = decryptConnectionSecrets<GoogleSecrets>(pair.connection);
   const serviceAccountJson = secrets.serviceAccountJson;
   if (typeof serviceAccountJson !== 'string' || serviceAccountJson.length === 0) {
     throw refuseGoogle(
       'GOOGLE_NO_CREDENTIAL',
-      'the bound Google connection holds no service-account key: an owner re-enters it. Nothing was sent to Google.',
+      `the bound Google connection holds no service-account key. Nothing was sent to Google. The key is re-entered with PATCH /api/integration-connections/${pair.connection.id} { secrets: { serviceAccountJson } } (org.admin of its organization, or the account that owns a personal one), or a connection that holds one is bound instead. ${await noBindingDoor(pair.binding.projectId, 'google')}`,
     );
   }
   const previous = secrets.previousServiceAccountJson;
@@ -197,7 +197,7 @@ export async function readProjectSheet(request: SheetReadRequest): Promise<Googl
     );
   }
   const args = {
-    ...clientArgsFor(pair),
+    ...(await clientArgsFor(pair)),
     ...(request.fetchImpl ? { fetchImpl: request.fetchImpl } : {}),
   };
   try {
