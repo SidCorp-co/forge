@@ -81,7 +81,7 @@ variableRoutes.post(
   WRITER,
   strictBody(
     createVariableRequestSchema,
-    '{ key, value, environment: <declared environment> | null, type: plain | secret | file, protected, issue? } adds a variable (REQ-80 BC-2)',
+    '{ key, value, environment: <declared environment> | null, secret: true | false, protected, issue? } adds a variable (REQ-80 BC-2)',
   ),
   async (c) =>
     c.json(
@@ -158,7 +158,7 @@ variableRoutes.put(
   WRITER,
   strictBody(
     updateVariableRequestSchema,
-    '{ baseVersion, value?, type?, protected? } changes a variable against the version read; its key and scope stay (REQ-80 BC-2)',
+    '{ baseVersion, value?, secret?, protected? } changes a variable against the version read; its key and scope stay (REQ-80 BC-2)',
   ),
   async (c) => {
     const { id, variable } = c.req.valid('param');

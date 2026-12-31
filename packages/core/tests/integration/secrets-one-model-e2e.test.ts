@@ -210,6 +210,20 @@ describe('a proposal body the door refuses is answered with the shape it takes',
   });
 });
 
+describe('a variable write the door refuses is answered with the shape it takes', () => {
+  it('teaches secret on a create', async () => {
+    const res = await api(w.owner, 'POST', base(), { type: 'secret' });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('| null, secret: true | false, protected, issue?');
+  });
+
+  it('teaches secret on a change', async () => {
+    const res = await api(w.owner, 'PUT', `${base()}/${w.projectId}`, { type: 'secret' });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('{ baseVersion, value?, secret?, protected? }');
+  });
+});
+
 describe('BC-4: the testing and acting doors read the same stored value', () => {
   it('reads by ref what the reveal door answers', async () => {
     await stored();

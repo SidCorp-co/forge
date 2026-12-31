@@ -32,7 +32,7 @@ export const NAMED_SECRET_KEY_PREFIX = 'secret://';
 
 /**
  * A project's environment variable (REQ-80 BC-1, BC-2): a key at a scope (every environment, or one
- * the project document declares), its type and protected flag. Its value is never here: it is the
+ * the project document declares), its secret and protected flags. Its value is never here: it is the
  * `project_secrets` row `(project_id, 'var', secret_name)`, encrypted by the same vault, and the
  * fingerprint is a keyed digest of it.
  */

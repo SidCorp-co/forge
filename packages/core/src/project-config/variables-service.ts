@@ -390,7 +390,7 @@ async function targetOf(projectId: string, id: string, secret?: boolean): Promis
   };
 }
 
-/** `PUT /api/projects/:id/variables/:variable`: value, type or protection, against the version read (BC-2). */
+/** `PUT /api/projects/:id/variables/:variable`: value, secret or protection, against the version read (BC-2). */
 export async function changeVariable(
   projectId: string,
   userId: string,
