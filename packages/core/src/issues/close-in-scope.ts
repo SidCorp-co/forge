@@ -509,7 +509,10 @@ export async function criteriaTextUnread(ctx: GuardContext): Promise<GuardFault 
  * A close that needs no scope read moves no criterion out, so an `unmet` sent with it would leave
  * every criterion live behind a 200; it is refused by name instead, and the close goes on without it.
  */
-export function unmetUnread(ctx: GuardContext, because: string): GuardFault | null {
+export function unmetUnread(
+  ctx: Pick<GuardContext, 'from' | 'to' | 'facts'>,
+  because: string,
+): GuardFault | null {
   const sent = ctx.facts.closeScope?.unmet.length ?? 0;
   if (sent === 0) return null;
   return {
@@ -518,3 +521,12 @@ export function unmetUnread(ctx: GuardContext, because: string): GuardFault | nu
     details: { from: ctx.from, to: ctx.to, unmetSent: sent },
   };
 }
+
+/** Asked at the move's write of every close that moved nothing, so no closing edge takes an `unmet` it never read (ISS-2389). */
+export const unmetLeft = (
+  from: GuardContext['from'],
+  to: GuardContext['to'],
+  facts: GuardContext['facts'],
+  moved: readonly MovedCriterion[],
+): GuardFault | null =>
+  moved.length > 0 ? null : unmetUnread({ from, to, facts }, 'it closes without moving any');

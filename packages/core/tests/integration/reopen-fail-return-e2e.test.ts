@@ -248,6 +248,25 @@ describe('c1: an issue a requirement fail reopened goes back once its own half p
     expect(await coveredBy(req, delivered)).toBe('pass');
   });
 
+  it('refuses the same way back sent with `unmet`, and the criterion stays on it (ISS-2389)', async () => {
+    const { req, delivered, building } = await reopenedByRequirementFail('closed');
+
+    for (const to of ['requirement', { issue: 'ISS-2' }] as const) {
+      const res = await api(token, 'POST', `/api/issues/${delivered}/transition`, {
+        toStatus: 'closed',
+        unmet: [{ criterion: 1, to }],
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(422);
+      expect(refusal(res).code).toBe('UNMET_NOT_APPLICABLE');
+      expect(refusal(res).detail).toContain('Send the close without `unmet`');
+    }
+    expect(await statusOf(delivered)).toBe('reopen');
+    expect(await coveredBy(req, delivered)).toBeDefined();
+    expect(await statusOf(building)).toBe('in_progress');
+
+    await ok(move(delivered, 'closed'));
+  });
+
   it('moves it back to awaiting release where the fail reopened it from there', async () => {
     const { delivered } = await reopenedByRequirementFail('awaiting_release');
 

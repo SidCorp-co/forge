@@ -26,7 +26,7 @@ import {
 } from './actor-agency.js';
 import { archivedAmong, archiveRefusalForTransition } from './archive.js';
 import { issueChecklistRecord } from './checklist-record.js';
-import { type MovedCriterion, postMovedOut, type UnmetInput } from './close-in-scope.js';
+import { type MovedCriterion, postMovedOut, type UnmetInput, unmetLeft } from './close-in-scope.js';
 import { closeRecordsVerdicts, recordCloseVerdicts } from './criteria/close-verdicts.js';
 import { expireBlocksEdgesOnDrop, type UnblockedDependent } from './drop-cascade.js';
 import { postDropUnblockNotices } from './drop-unblock.js';
@@ -360,6 +360,8 @@ async function executeTransitionWrite(input: TransitionWriteInput): Promise<Tran
         dropUndone,
       }),
       beforeWrite: async (tx) => {
+        const unread = unmetLeft(fromStatus, toStatus, facts, closeMoves.moves);
+        if (unread) throw transitionRefused(unread.code, unread.detail, unread.details);
         const archiveRefusal = await archiveRefusalForTransition(tx, issue.id, toStatus);
         if (archiveRefusal) {
           throw transitionRefused('ISSUE_ARCHIVED', archiveRefusal, { to: toStatus });
