@@ -273,7 +273,7 @@ describe('a question with no recommended answer (REQ-41 BC-2)', () => {
     const card = await cardOf(id);
     expect(card?.recommended).toMatchObject({ answerId: 'decide', by: 'rule' });
     expect(card?.noRecommendation).toBeNull();
-    expect(card?.answers.map((a) => a.id)).toEqual(['decide', 'write']);
+    expect(card?.answers.map((a) => a.id)).toEqual(['decide', 'write', 'decline']);
     const [open] = await rows<{ status: string }>(
       sql`SELECT status FROM agent_questions WHERE id = ${id}`,
     );
@@ -432,10 +432,8 @@ describe('a choice round with no offered recommendation, and the decisions recor
     const card = await cardOf(id);
     expect(card?.recommended).toMatchObject({ answerId: 'move', by: 'assistant' });
     expect(card?.recommended?.why).toContain('REQ-1 says referrals match');
-    expect(card?.answers.map((a) => [a.id, a.recommended])).toEqual([
-      ['move', true],
-      ['keep', false],
-    ]);
+    expect(card?.answers.map((a) => a.id)).toEqual(['move', 'keep', 'decline']);
+    expect(card?.answers.map((a) => a.recommended)).toEqual([true, false, false]);
     const button = card?.answers[0];
     expect(button?.body).toEqual({ round: 1, optionId: 'move' });
     const res = await api(token, 'POST', button?.path ?? '', button?.body ?? {});
@@ -453,7 +451,7 @@ describe('a choice round with no offered recommendation, and the decisions recor
     const card = await cardOf(id);
     expect(card?.recommended).toBeNull();
     expect(card?.noRecommendation).toContain('QUESTION_SUGGESTION_SHAPE');
-    expect(card?.answers.map((a) => a.id).sort()).toEqual(['keep', 'move']);
+    expect(card?.answers.map((a) => a.id).sort()).toEqual(['decline', 'keep', 'move']);
     await voidQuestions(id);
   });
 

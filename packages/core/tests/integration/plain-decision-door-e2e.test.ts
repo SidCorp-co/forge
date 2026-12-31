@@ -231,6 +231,7 @@ describe("a run's own option text is the run's words (ISS-1006 round 2: teach, n
     expect((decision?.answers as { label: string }[] | undefined)?.map((a) => a.label)).toEqual([
       'Build a second fix round',
       'Drop ISS-673: the shipped change stays',
+      'Decline',
     ]);
   });
 });

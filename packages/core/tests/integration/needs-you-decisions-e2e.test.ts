@@ -273,6 +273,8 @@ describe('each decision shows its question, a recommended answer and a button (R
     expect(d?.answers.map((a) => [a.id, a.recommended, a.path])).toEqual([
       ['move', true, `/api/questions/${ids.choice}/answer`],
       ['keep', false, `/api/questions/${ids.choice}/answer`],
+      // every person's question offers a no that asks why (ISS-2395 c1)
+      ['decline', false, `/api/questions/${ids.choice}/answer`],
     ]);
   });
 
@@ -295,6 +297,7 @@ describe('each decision shows its question, a recommended answer and a button (R
     expect(d?.answers.map((a) => [a.id, a.recommended, a.needsReason])).toEqual([
       ['decide', true, false],
       ['write', false, true],
+      ['decline', false, true],
     ]);
     expect(d?.answers[0]?.body).toMatchObject({ round: 1 });
     expect((d?.answers[0]?.body as { text?: string } | null)?.text).toContain('Decide it yourself');
