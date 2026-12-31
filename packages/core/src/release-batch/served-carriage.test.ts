@@ -253,3 +253,40 @@ describe('a pass judged at an earlier release, on the later release that descend
     expect(read.view.unverified).toContain('what changed between them was not read');
   });
 });
+
+describe('a later pass at an ancestor of the head supersedes an earlier fail (ISS-2403)', () => {
+  const FAILED_AT = `60d795a99${'0'.repeat(31)}`;
+  const PASSED_AT = `716f3a94e${'0'.repeat(31)}`;
+  const PRIOR = release('0.90.0', FAILED_AT, []);
+  const range: KeptRange = {
+    ...changedIn([FILE], FAILED_AT, HEAD),
+    commits: [{ sha: PASSED_AT, subject: 'fix: the failing criterion', paths: [FILE] }],
+  };
+
+  it.each([
+    [null, { standing: 'pass', proven: true }],
+    [[FILE], { standing: 'unjudged', proven: false }],
+  ])('sidpeak 0.91.0, the pass covering %s: never read as failing', async (covers, read) => {
+    const issue = issueJudgedAt(PASSED_AT);
+    const fixed = { ...(issue.verdicts.get(1)?.[0] as CarriedVerdict), covers };
+    const failed: CarriedVerdict = {
+      ...pass(FAILED_AT),
+      verdict: 'fail',
+      at: '2026-11-17T17:00:00Z',
+    };
+    issue.verdicts = new Map([[1, [fixed, failed]]]);
+    const served = await servedCarriagesOf('forge', new Map([[issue.id, issue]]), null, {
+      releases: async () => [PRIOR, DEV_716],
+      heldAncestry: async () => new Map(),
+      ranges: async (ids) =>
+        new Map(ids.includes(DEV_716.runId) ? [[DEV_716.runId, range] as const] : []),
+    });
+    const [reading] = criterionReadingsAt(
+      issue,
+      HEAD,
+      { judge: 'independent', judgedOn: null, served },
+      DEV_716.version,
+    );
+    expect(reading?.view).toMatchObject(read);
+  });
+});

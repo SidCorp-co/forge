@@ -34,10 +34,15 @@ function earlierOf(
   const from = releases.findIndex((r) => r.commit === judged);
   const to = releases.findIndex((r) => r.commit === head);
   const byRecord = from >= 0 && to > from;
-  if (!byRecord && kept?.kind !== 'descends') return null;
+  const listedBy = releases
+    .slice(0, to + 1)
+    .find((r) => ranges.get(r.runId)?.commits?.some((c) => c.sha.toLowerCase() === judged));
+  if (!byRecord && !listedBy && kept?.kind !== 'descends') return null;
   const by = byRecord
     ? `release ${(releases[to] as ShippedReleaseRun).version} shipped after ${(releases[from] as ShippedReleaseRun).version} on the release record`
-    : (kept as { by?: string }).by;
+    : listedBy
+      ? `release ${listedBy.version} lists it among the commits it shipped`
+      : (kept as { by?: string }).by;
   const descends = (paths?: readonly string[]): EarlierBuild => ({
     earlier: { kind: 'descends', ...(by ? { by } : {}), ...(paths ? { paths } : {}) },
   });
@@ -134,6 +139,7 @@ export async function servedCarriagesOf(
     const to = index.get(head) ?? -1;
     if (from >= 0 && to > from)
       for (const r of releases.slice(from + 1, to + 1)) between.add(r.runId);
+    if (from < 0 && to >= 0) between.add((releases[to] as ShippedReleaseRun).runId);
   }
   const earlierRanges =
     (between.size > 0 ? await deps.ranges?.([...between]) : undefined) ??

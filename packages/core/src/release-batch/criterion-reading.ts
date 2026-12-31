@@ -10,7 +10,7 @@ import {
   criterionStandingOf,
   identityPhraseOf,
 } from '@forge/contracts/verdict-identity';
-import { countedUnderCutover, verifiedOf } from '@forge/contracts/verified-rule';
+import { countedUnderCutover, unverifiedWhy, verifiedOf } from '@forge/contracts/verified-rule';
 import {
   type CriterionWithVerdict,
   carriageKey,
@@ -135,10 +135,20 @@ export function criterionReadingsAt(
       b.at.localeCompare(a.at),
     );
     const later = (v: CarriedVerdict) => laterBuildReading(v, issue.id, build, served);
+    const inLineage = (v: CarriedVerdict) => {
+      const sha = v.identityKind === 'commit' ? v.commitSha?.trim().toLowerCase() : null;
+      if (!sha || build === null) return false;
+      const over = served?.get(issue.id)?.get(carriageKey(build, sha));
+      return !!over && 'earlier' in over && over.earlier.kind === 'descends';
+    };
+    const fixedAt = newestFirst.find(
+      (v) => v.verdict === 'pass' && unverifiedWhy(v, judge) === null && inLineage(v),
+    )?.at;
     const counted = newestFirst.filter(
       (v) =>
-        countedForClass(v, cls, build, judgedOn, versions, reopenedAt) ||
-        later(v)?.carried === true,
+        (countedForClass(v, cls, build, judgedOn, versions, reopenedAt) ||
+          later(v)?.carried === true) &&
+        !(fixedAt && (v.verdict === 'fail' || v.verdict === 'short') && v.at < fixedAt),
     );
     const read = verifiedOf(counted, judge);
     const stands = read.stands;
