@@ -65,20 +65,20 @@ async function readingFor(
 ): Promise<SlotReading | null> {
   const slots = await readSubagentSlots(deviceId, projectId);
   if (!slots) return null;
-  const [limit, stretch] = await Promise.all([
-    readBuilderLimit(projectId),
-    readSlotStretch(deviceId, projectId),
-  ]);
+  const limit = await readBuilderLimit(projectId);
+  const full = limit?.max == null && slots.inUse >= slots.held;
+  const stretch = full
+    ? { builders: 0, since: new Date().toISOString(), buildersSince: new Date().toISOString() }
+    : await readSlotStretch(deviceId, projectId);
   return readingOf({ projectId, queued, slots, limit, stretch });
 }
 
 export async function slotShortfallOf(
   deviceId: string,
   projectId: string,
+  queued: number,
   now: Date = new Date(),
 ): Promise<SlotShortfallOwed[]> {
-  const { totals } = await readAdmissibleForProjects([projectId], 1);
-  const queued = totals.get(projectId) ?? 0;
   if (queued === 0) return [];
   const r = await readingFor(deviceId, projectId, queued);
   if (!r || !shortfallDue(r, now)) return [];

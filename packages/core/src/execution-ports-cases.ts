@@ -110,7 +110,7 @@ export const casesOwedPorts: Pick<
   productDebtOwed: (projectId) => masterProductDebtOwed(projectId),
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
   idleStretch: (projectId) => idleStretchOf(projectId),
-  slotShortfallOwed: (deviceId, projectId) => slotShortfallOf(deviceId, projectId),
+  slotShortfallOwed: (deviceId, projectId, queued) => slotShortfallOf(deviceId, projectId, queued),
   staleWorkOwed: async (projectId) =>
     (await staleIssuesOf(projectId)).map((s) => ({
       issueId: s.issueId,

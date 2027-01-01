@@ -129,10 +129,11 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
     'master-gate',
     async () => (await ports.masterGate(projectId)).mode === 'enforce',
   );
+  const admissibleRead = take('admissible', 'admissible', () =>
+    readAdmissibleIssues({ deviceId, projectId, holdOff: standingsRead.then(holdOffOf) }),
+  );
   return together({
-    admissible: take('admissible', 'admissible', () =>
-      readAdmissibleIssues({ deviceId, projectId, holdOff: standingsRead.then(holdOffOf) }),
-    ),
+    admissible: admissibleRead,
     comments: take('comments', 'comments', () => readOwedComments(projectId)),
     channel: take('channel', 'channel', () => ports.channelOwed(projectId)),
     breakdowns: take('breakdowns', 'breakdowns', () => ports.breakdownsOwed(projectId)),
@@ -165,7 +166,14 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
     slotShortfall: take(
       'slotShortfall',
       'slot-shortfall',
-      async () => (await ports.slotShortfallOwed?.(deviceId, projectId)) ?? [],
+      async () =>
+        (await ports.slotShortfallOwed?.(
+          deviceId,
+          projectId,
+          (
+            await admissibleRead
+          ).items.length,
+        )) ?? [],
     ),
     held: take('held', 'held', () => ports.breakdownsHeldBySteward(projectId)),
     carriers: carriersRead,

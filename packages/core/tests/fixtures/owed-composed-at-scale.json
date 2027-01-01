@@ -1002,6 +1002,7 @@
     ],
     "roomIncidents": [],
     "ruleFindings": [],
+    "slotShortfall": [],
     "staleWork": [
       {
         "heldUntil": null,

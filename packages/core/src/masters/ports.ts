@@ -474,7 +474,11 @@ export interface MastersPorts {
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
   unaskedWaitsOwed?(projectId: string): Promise<UnaskedWaitOwed[]>;
   idleStretch?(projectId: string): Promise<Pick<IdleOwed, 'idleSince' | 'minutes'> | null>;
-  slotShortfallOwed?(deviceId: string, projectId: string): Promise<SlotShortfallOwed[]>;
+  slotShortfallOwed?(
+    deviceId: string,
+    projectId: string,
+    queued: number,
+  ): Promise<SlotShortfallOwed[]>;
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   stoppedDeploysOwed?(projectId: string): Promise<StoppedDeployOwed[]>;
   releaseRunsEndedOwed?(projectId: string, since: Date): Promise<ReleaseRunEndedOwed[]>;
