@@ -59,7 +59,6 @@ impl Boxes {
                     .await
                     .map(Door::X11)
             }
-            // An X display is a unix socket, so the X proxy is unix-only.
             #[cfg(not(unix))]
             Running::Desktop(_) => Err("this platform has no X display to proxy".to_string()),
             Running::Ios(_) => return None,

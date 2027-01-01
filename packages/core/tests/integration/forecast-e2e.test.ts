@@ -105,8 +105,6 @@ describe('forecast read', () => {
 });
 
 describe('a merged mark on an open issue is not a landing', () => {
-  // since ISS-2324 (22d37dda87) a blocker that landed and waits for its release holds no dependent
-  // (issues/blocked-by.ts:blockerUnsettledSql through landedUnclaimedSql), so its dependent is free
   it('forecasts an open issue carrying a mark as work, keeps it out of the history, and frees its dependent as the one settle rule does', async () => {
     const w = await world();
     await landHistory(w, HISTORY);

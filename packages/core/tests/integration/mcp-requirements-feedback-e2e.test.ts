@@ -186,7 +186,6 @@ describe('forge_requirements over /mcp', () => {
         criteria: [{ body: 'A late order is listed above every other order' }],
       }),
     );
-    // a write answers its act, the head and what changed, never the whole requirement (ISS-2286 c42)
     expect(created).toMatchObject({ act: 'create', created: true });
     const made = created.requirement as Body;
     expect(made).toMatchObject({ state: 'draft', latestRevision: { revision: 1, state: 'draft' } });

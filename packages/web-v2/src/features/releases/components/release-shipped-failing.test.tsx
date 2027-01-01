@@ -42,7 +42,6 @@ describe("a release that shipped failing criteria", () => {
 });
 
 describe("a release that shipped failing criteria, read from a shared link (REQ-45 BC-14)", () => {
-  // a short counts as failing since ISS-2279, and a known issue that fails is named in place of the count
   const passing = releasePage({ knownIssues: releasePage().knownIssues.filter((k) => releaseCriterionCountOf({ proven: false, standing: k.standing }) !== "failing") });
   const failing = releasePage({
     ...passing,

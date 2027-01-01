@@ -121,7 +121,6 @@ impl FakeClaude {
     }
 }
 
-/// The entry-listing fake, which only the Linux-gated prune and room tests drive.
 #[cfg(target_os = "linux")]
 impl FakeClaude {
     /// One file per entry, so `stop`, `rm` and `--bg` change the list as Claude Code does.
