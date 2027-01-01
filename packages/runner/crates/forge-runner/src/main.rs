@@ -75,6 +75,10 @@ enum Command {
     Master(cmd::master::Args),
     #[command(about = "Watch a Claude Code session this box did not start (adopt, release, list)")]
     Session(cmd::session::Args),
+    #[command(
+        about = "Register an agent session that is not Claude Code, and look one up (register, list, show, forget)"
+    )]
+    Agent(cmd::agent::Args),
     /// Open a channel's room agent live.
     Chat(cmd::chat::Args),
     /// The Claude Code version this box runs: install one, and adopt it only on a passing canary.
@@ -155,6 +159,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Runners(a) => cmd::runners::run(ctx, a).await,
         Command::Master(a) => cmd::master::run(ctx, a).await,
         Command::Session(a) => cmd::session::run(ctx, a).await,
+        Command::Agent(a) => cmd::agent::run(ctx, a).await,
         Command::Chat(a) => cmd::chat::run(a).await,
         Command::Claude(a) => cmd::claude::run(a).await,
         Command::Question(a) => cmd::question::run(ctx, a).await,

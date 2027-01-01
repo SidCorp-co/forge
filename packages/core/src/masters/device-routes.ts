@@ -27,13 +27,20 @@ import {
   type MasterVerdictAnswer,
   masterVerdictRequestSchema,
 } from '@forge/contracts/master-verdict';
+import {
+  REGISTERED_AGENTS_SHAPE,
+  type RegisteredAgentsResponse,
+  registeredAgentsRequestSchema,
+} from '@forge/contracts/registered-agents';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { assertDeviceBoundToProject } from '../devices/index.js';
 import { refused } from '../lib/refusal.js';
 import { type DeviceVars, requireDevice } from '../middleware/require-device.js';
-import { noQuery, strictBody } from '../middleware/zod-validator.js';
+import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresNoPermission } from '../permissions/index.js';
 import { listAdoptedSessions, recordAdoptedSessions } from './adopted-sessions.js';
+import { forgetRegisteredAgent, recordRegisteredAgents } from './registered-agents.js';
 import {
   declareMasterSession,
   judgeMaster,
@@ -194,3 +201,37 @@ deviceMasterRoutes.get('/me/adopted-sessions', requireDevice(), BOX_OWN, noQuery
   const sessions = await listAdoptedSessions({ deviceId: c.get('device').id });
   return c.json({ sessions } satisfies AdoptedSessionsList);
 });
+
+// the agent sessions that are not Claude Code this box registered (ISS-2414): the first report is
+// the registration, each later one keeps its last turn and state current
+deviceMasterRoutes.post(
+  '/me/registered-agents',
+  requireDevice(),
+  BOX_OWN,
+  strictBody(registeredAgentsRequestSchema, REGISTERED_AGENTS_SHAPE),
+  async (c) => {
+    const out = await recordRegisteredAgents({
+      deviceId: c.get('device').id,
+      agents: c.req.valid('json').agents,
+    });
+    if (!out.ok) return refused(c, out.refusals, 'REGISTERED_AGENT_REFUSED');
+    return c.json(out.value satisfies RegisteredAgentsResponse);
+  },
+);
+
+deviceMasterRoutes.delete(
+  '/me/registered-agents/:name',
+  requireDevice(),
+  BOX_OWN,
+  zValidator(
+    'param',
+    z.strictObject({ name: z.string().min(1).max(64) }),
+    invalid('invalid path: /api/devices/me/registered-agents/<name>'),
+  ),
+  noQuery,
+  async (c) => {
+    const out = await forgetRegisteredAgent(c.get('device').id, c.req.valid('param').name);
+    if (!out.ok) return refused(c, out.refusals, 'REGISTERED_AGENT_REFUSED');
+    return c.json(out.value);
+  },
+);

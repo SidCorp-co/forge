@@ -1,4 +1,8 @@
 import { MASTER_PASS_PAGE_DEFAULT, MASTER_PASS_PAGE_MAX } from '@forge/contracts/master-standing';
+import {
+  type RegisteredAgentsList,
+  registeredAgentsQuerySchema,
+} from '@forge/contracts/registered-agents';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { withPageReads } from '../db/observed-reads.js';
@@ -7,6 +11,7 @@ import { invalid, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { readMasterOwedNow } from './owed-read.js';
 import { listMasterPasses, readMasterStandingWithSlots } from './read.js';
+import { listRegisteredAgents } from './registered-agents.js';
 import { readTokenDay } from './token-meter.js';
 
 const projectParam = z.object({ id: z.uuid() });
@@ -23,6 +28,7 @@ masterStandingRoutes.use('/:id/masters/standing', requireAuth(), assertEmailVeri
 masterStandingRoutes.use('/:id/masters/passes', requireAuth(), assertEmailVerified());
 masterStandingRoutes.use('/:id/masters/owed', requireAuth(), assertEmailVerified());
 masterStandingRoutes.use('/:id/masters/token-meter', requireAuth(), assertEmailVerified());
+masterStandingRoutes.use('/:id/registered-agents', requireAuth(), assertEmailVerified());
 
 masterStandingRoutes.get(
   '/:id/masters/standing',
@@ -103,3 +109,22 @@ masterStandingRoutes.get(
 
 export { adoptedSessionRoutes } from './adopted-routes.js';
 export { deviceMasterRoutes } from './device-routes.js';
+
+// the agent sessions that are not Claude Code its boxes registered (ISS-2414), by name or all of the
+// project's: who each is, whom it serves, its last turn and state, read by members and agents only
+masterStandingRoutes.get(
+  '/:id/registered-agents',
+  zValidator(
+    'param',
+    projectParam,
+    invalid('invalid path: /api/projects/<project uuid>/registered-agents'),
+  ),
+  requiresOnParam('project.read', 'id'),
+  zValidator('query', registeredAgentsQuerySchema),
+  async (c) => {
+    const { id: projectId } = c.req.valid('param');
+    const { name } = c.req.valid('query');
+    const agents = await listRegisteredAgents({ projectId, ...(name ? { name } : {}) });
+    return c.json({ agents } satisfies RegisteredAgentsList);
+  },
+);

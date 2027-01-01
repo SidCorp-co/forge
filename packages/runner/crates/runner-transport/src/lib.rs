@@ -34,6 +34,7 @@ pub mod plugins;
 pub mod pool;
 pub mod provision;
 pub mod questions;
+pub mod registered_agents;
 pub mod rollover;
 pub mod run_sessions;
 pub mod run_verdict;

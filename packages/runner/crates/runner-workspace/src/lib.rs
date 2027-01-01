@@ -5,6 +5,7 @@ pub mod bg_session;
 pub mod checkout_key;
 pub mod checkout_key_pin;
 pub mod close_loop;
+pub mod codex_session;
 pub mod composer;
 pub mod connectors;
 pub mod git_cred;

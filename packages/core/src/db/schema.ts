@@ -61,6 +61,7 @@ export * from './schema-project-config.js';
 export * from './schema-project-variables.js';
 export * from './schema-projects.js';
 export * from './schema-references.js';
+export * from './schema-registered-agents.js';
 export * from './schema-release-highlights.js';
 export * from './schema-release-naming-drafts.js';
 export * from './schema-release-namings.js';

@@ -130,6 +130,17 @@ CREATE TABLE IF NOT EXISTS adopted_acts (
   name TEXT NOT NULL, act TEXT NOT NULL, at INTEGER NOT NULL, detail TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS adopted_restarts (name TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS registered_agents (
+  name            TEXT PRIMARY KEY,
+  project         TEXT NOT NULL,
+  manager         TEXT NOT NULL,
+  program         TEXT NOT NULL,
+  session_id_file TEXT NOT NULL,
+  caller_log      TEXT,
+  codex_home      TEXT NOT NULL,
+  stale_after_ms  INTEGER NOT NULL,
+  registered_at   INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS master_authority (
   project_id      TEXT PRIMARY KEY,
   slug            TEXT NOT NULL,

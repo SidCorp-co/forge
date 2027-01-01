@@ -1,3 +1,4 @@
+pub mod agent;
 pub mod answers;
 pub mod api;
 pub mod bind;

@@ -20,6 +20,8 @@ mod agents;
 mod managed;
 pub use managed::{ActRow, Managed, StopRow};
 mod masters;
+mod registered;
+pub use registered::Registered;
 mod release;
 pub use release::{Rearmed, RETIRED_HOLDER_REFUSAL};
 mod resume_choices;

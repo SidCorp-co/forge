@@ -39,6 +39,7 @@ mod probation;
 pub mod prompt_watch;
 pub mod recovery;
 pub mod recovery_ports;
+pub mod registered;
 pub mod run_progress;
 pub mod run_record;
 pub mod serving;
@@ -628,6 +629,7 @@ fn spawn_panes_and_master(
         activity.clone(),
         cancel_rx.clone(),
     ));
+    tokio::spawn(registered::run((**client).clone(), cancel_rx.clone()));
     let pool = pool_jobs::PoolPanes {
         panes: Arc::new(pool_jobs::TmuxPanes),
         records: job_records.clone(),
