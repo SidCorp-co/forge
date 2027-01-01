@@ -31,7 +31,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { UNREACHABLE_PLACE_PATTERN } from '../messaging/internal-codes.js';
-import { agentWritersOfBindings } from './agent-writers.js';
+import { memberLinesOf } from './agent-writers.js';
 import { maxInWindow, median, percentile } from './reply-burst.js';
 import {
   type CaseFigures,
@@ -140,27 +140,7 @@ export async function readReplyMetrics(
   until: Date,
 ): Promise<ReplyMetrics> {
   const window = (col: AnyPgColumn) => and(gte(col, since), lt(col, until));
-  const written = await db
-    .select({
-      key: supportActions.actorKey,
-      label: supportActions.actorLabel,
-      length: sql<number>`coalesce(char_length(${supportActions.input}->>'text'), 0)::int`,
-    })
-    .from(supportActions)
-    .where(
-      and(
-        eq(supportActions.projectId, projectId),
-        eq(supportActions.kind, 'message_in'),
-        eq(supportActions.actorKind, 'member'),
-        window(supportActions.createdAt),
-      ),
-    );
-  const bindings = await db
-    .selectDistinct({ id: supportRooms.bindingId })
-    .from(supportRooms)
-    .where(eq(supportRooms.projectId, projectId));
-  const isAgent = await agentWritersOfBindings(bindings.map((b) => b.id));
-  const byAgent = written.filter((w) => isAgent(w.key, w.label));
+  const { members, byAgent } = await memberLinesOf(projectId, since, until);
   const sessionReplies = await db
     .select({
       length: sql<number>`coalesce(char_length(${supportActions.input}->>'text'), 0)::int`,
@@ -185,7 +165,7 @@ export async function readReplyMetrics(
       ),
     );
   return replyMetricsOf({
-    messages: written.length - byAgent.length,
+    messages: members,
     replies: [...sessionReplies, ...byAgent.map((w) => ({ length: w.length, screen: null }))],
     verdicts,
     rooms: await readRoomReplyMetrics(since, until, projectId),
