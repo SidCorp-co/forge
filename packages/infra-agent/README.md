@@ -55,7 +55,8 @@ Then for each project `<p>` (its slug), as root:
    `services`, below.
 3. The token: `deploy/env.example` to `/etc/forge-infra/<p>.env`, owner root, mode 0600: the token of an
    agent account that holds `servers.command` on that project, created by that project's admin, and the
-   keys that config names. It reaches only that project's commands.
+   keys that config names. It reaches that project's commands, and on the machines that project is
+   responsible for, the orders of other projects' services (*Services on a shared machine*).
 4. The unit: `systemctl daemon-reload && systemctl enable --now forge-infra-agent@<p>`; for a project whose config lists no docker machine copy `deploy/forge-infra-agent-k8s@.service` instead and enable `forge-infra-agent-k8s@<p>`, which carries no proxy group. The units start `node` through `env`; where node is outside the unit's PATH, add `Environment=PATH=...` in a drop-in.
 5. Prove it once before trusting the unit: `forge-infra-agent /etc/forge-infra/<p>.json --once` as
    `forge-infra-<p>`, with that env file exported, makes one pass and prints each command it ran.
@@ -128,6 +129,15 @@ of the machine's own. A command naming a service the host did not list, naming n
 of another service is reported failed, before any process starts, as `AGENT_SERVICE_NOT_HELD`,
 `AGENT_SERVICE_REQUIRED` or `AGENT_TARGET_NOT_ALLOWED`. A machine that lists no `services` keeps its one
 list of targets for every command: list services on any machine two projects share.
+
+The agent of the project responsible for a machine also runs the approved orders of another project's
+service on it while that project's own agent does not pass (ISS-2417): its pass, claim and report go
+through its own project's door, and the result lands on the other project's record. So list every
+service the machine carries, with its containers, in the responsible project's config, and re-render
+the proxy allowlist. Core hands it nothing else of that project: not its orders on other machines, and
+not an order that hands that project's secrets or relays its access grant, which waits for that
+project's own agent (`SERVER_ORDER_OWN_AGENT_ONLY`). Where neither agent passes, core refuses adding
+a service and ordering on it as `SERVER_NO_INFRA_AGENT`, and fails an order already queued by that name.
 
 ## A plain host's services
 
