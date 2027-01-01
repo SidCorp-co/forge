@@ -6042,6 +6042,13 @@
       "when": 1869091200000,
       "tag": "0991_the_guides_read_a_pass_before_a_reopen_as_the_verdict_door_and_the_close_do",
       "breakpoints": true
+    },
+    {
+      "idx": 979,
+      "version": "7",
+      "when": 1869177600000,
+      "tag": "0992_a_master_settles_a_room_incident_not_about_its_agent",
+      "breakpoints": true
     }
   ]
 }

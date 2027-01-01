@@ -13,7 +13,8 @@ export type RoomIncidentSignal = (typeof ROOM_INCIDENT_SIGNALS)[number];
 
 export const ROOM_INCIDENT_CAREFUL: RoomIncidentSignal = "complaint";
 
-export const ROOM_INCIDENT_STATES = ["standing", "resumed"] as const;
+/** settled: the master recorded, with its reason, that the incident is not about the agent (ISS-2283 c137). */
+export const ROOM_INCIDENT_STATES = ["standing", "resumed", "settled"] as const;
 export type RoomIncidentState = (typeof ROOM_INCIDENT_STATES)[number];
 
 export interface RoomIncidentLine {
@@ -50,6 +51,12 @@ export interface RoomIncidentView {
 		/** The Forge account of whoever said it; null where the person has no linked account (a complaint's author). */
 		by: string | null;
 		messageId: string | null;
+		at: string;
+	} | null;
+	/** The master's record that the incident is not about the agent, and why; an explicit stop said after it stands again. */
+	settled: {
+		reason: string;
+		by: string | null;
 		at: string;
 	} | null;
 	createdAt: string;
@@ -92,6 +99,20 @@ export const roomIncidentStopSchema = z.strictObject({
 export type RoomIncidentStop = z.infer<typeof roomIncidentStopSchema>;
 export const ROOM_INCIDENT_STOP_SHAPE =
 	"{ message, word? }, `message` the id of the chat message in the incident's thread in which they said stop";
+
+export const roomIncidentSettleSchema = z.strictObject({
+	reason: z
+		.string()
+		.trim()
+		.min(1)
+		.max(ROOM_INCIDENT_WORD_MAX)
+		.describe(
+			"why the incident is not about the agent, as read from the thread: e.g. the quotes are people talking to each other and the agent posted nothing there",
+		),
+});
+export type RoomIncidentSettle = z.infer<typeof roomIncidentSettleSchema>;
+export const ROOM_INCIDENT_SETTLE_SHAPE =
+	"{ reason }, `reason` why the incident is not about the agent, as read from its thread";
 
 export const ROOM_INCIDENT_RECORD_MESSAGES_MAX = 6;
 export const roomIncidentRecordSchema = z.strictObject({
@@ -152,6 +173,8 @@ export const ROOM_INCIDENT_REFUSAL_CODES = [
 	"ROOM_INCIDENT_MESSAGE_UNKNOWN",
 	"ROOM_INCIDENT_MESSAGE_WRONG_WRITER",
 	"ROOM_INCIDENT_REPEAT_NEEDS_TWO",
+	"ROOM_INCIDENT_SETTLED",
+	"ROOM_INCIDENT_STOPPED",
 ] as const;
 export type RoomIncidentRefusalCode =
 	(typeof ROOM_INCIDENT_REFUSAL_CODES)[number];
@@ -163,4 +186,6 @@ export const ROOM_INCIDENT_REFUSAL_STATUSES = {
 	ROOM_INCIDENT_STOP_WRONG_THREAD: 409,
 	ROOM_INCIDENT_ROOM_UNKNOWN: 404,
 	ROOM_INCIDENT_MESSAGE_UNKNOWN: 404,
+	ROOM_INCIDENT_SETTLED: 409,
+	ROOM_INCIDENT_STOPPED: 409,
 } as const satisfies RefusalStatuses<RoomIncidentRefusalCode>;

@@ -270,6 +270,8 @@ export async function shownIncidents(roomIds?: readonly string[]): Promise<Incid
     .where(
       and(
         roomIds ? inArray(supportRoomIncidents.roomId, [...roomIds]) : undefined,
+        // a master's record that it is not about the agent takes it out of every brief (ISS-2283 c137)
+        ne(supportRoomIncidents.state, 'settled'),
         or(
           and(
             standing,
@@ -431,8 +433,26 @@ export const incidentView = (r: IncidentRow): RoomIncidentView => ({
     r.word !== null && r.resumedAt
       ? { text: r.word, by: r.wordBy, messageId: r.wordMessageId, at: r.resumedAt.toISOString() }
       : null,
+  settled:
+    r.settledAt && r.settleReason !== null
+      ? { reason: r.settleReason, by: r.settledBy, at: r.settledAt.toISOString() }
+      : null,
   createdAt: r.createdAt.toISOString(),
 });
+
+/** The master's record that a standing incident with no stop is not about the agent (ISS-2283 c137). */
+export async function settleIncident(
+  id: string,
+  settle: { settledBy: string | null; settleReason: string },
+  now: Date,
+): Promise<IncidentRow | null> {
+  const [row] = await db
+    .update(supportRoomIncidents)
+    .set({ ...settle, state: 'settled', settledAt: now })
+    .where(and(eq(supportRoomIncidents.id, id), standing, isNull(supportRoomIncidents.stoppedAt)))
+    .returning();
+  return row ?? null;
+}
 
 export async function stopThread(
   id: string,
@@ -441,8 +461,15 @@ export async function stopThread(
 ): Promise<IncidentRow | null> {
   const [row] = await db
     .update(supportRoomIncidents)
-    .set({ ...stop, stoppedAt: now })
-    .where(and(eq(supportRoomIncidents.id, id), standing, isNull(supportRoomIncidents.stoppedAt)))
+    // a stop said after the master settled the incident makes it stand again; the settle stays on record
+    .set({ ...stop, stoppedAt: now, state: 'standing' })
+    .where(
+      and(
+        eq(supportRoomIncidents.id, id),
+        inArray(supportRoomIncidents.state, ['standing', 'settled']),
+        isNull(supportRoomIncidents.stoppedAt),
+      ),
+    )
     .returning();
   return row ?? null;
 }

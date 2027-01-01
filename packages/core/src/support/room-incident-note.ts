@@ -11,6 +11,7 @@ import { placedProjectsOf } from './placed-owner.js';
 import { threadDecisionLines } from './room-incident-careful.js';
 import { type IncidentRow, shownIncidents } from './room-incident-store.js';
 import type { PostRead } from './room-incident-watch.js';
+import { roomIsBound } from './rooms.js';
 import { type RoomRow, roomById } from './store.js';
 import { threadProjectsOf } from './technical-channel.js';
 import { answersThread } from './thread-answer.js';
@@ -100,7 +101,8 @@ interface RoomReading {
 async function roomReading(roomId: string, projectId: string): Promise<RoomReading | null> {
   const room = await roomById(roomId);
   const voice = room ? await masterVoiceOf(room) : null;
-  if (!room || !voice) return null;
+  // a room its binding no longer names takes no post, so its incidents leave the brief (ISS-2283 c137, FB-1706)
+  if (!room || !voice || !(await roomIsBound(room))) return null;
   const [masters, projectOf] = await Promise.all([
     mastersOfVoicedRoom(room, voice),
     threadProjectsOf(room),

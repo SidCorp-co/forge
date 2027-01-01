@@ -54,6 +54,10 @@ export const supportRoomIncidents = pgTable(
     stoppedBy: uuid('stopped_by').references(() => users.id, { onDelete: 'set null' }),
     stopMessageId: text('stop_message_id'),
     stopWord: text('stop_word'),
+    // ISS-2283 c137: the master's record that the incident is not about the agent, with its reason
+    settledAt: timestamp('settled_at', { withTimezone: true }),
+    settledBy: uuid('settled_by').references(() => users.id, { onDelete: 'set null' }),
+    settleReason: text('settle_reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -72,6 +76,10 @@ export const supportRoomIncidents = pgTable(
     stateChk: check(
       'support_room_incidents_state_chk',
       sql`${t.state} IN (${inList(ROOM_INCIDENT_STATES)})`,
+    ),
+    settledChk: check(
+      'support_room_incidents_settled_chk',
+      sql`(${t.state} <> 'settled' OR ${t.settledAt} IS NOT NULL) AND (${t.settledAt} IS NULL) = (${t.settleReason} IS NULL)`,
     ),
   }),
 );

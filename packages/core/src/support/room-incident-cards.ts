@@ -67,6 +67,32 @@ export const ROOM_INCIDENT_REST_CARDS = {
     audience: ['master', 'bot'],
     scenarios: ['a room’s agent kept posting in a stopped thread'],
   },
+  'POST /api/projects/:id/support/room-incidents/:incident/settle': {
+    purpose:
+      'Records, with its reason, that a room incident is not about you: it leaves your brief and the room agent’s careful mode; the owners still read it.',
+    situations: [
+      {
+        when: 'your brief carries an incident whose quotes are people talking to each other, or about someone else, in a thread you never posted in (its agentPosts empty)',
+        do: 'settle it with `reason` saying what the thread shows, and post nothing there; it stops arriving in your brief',
+        watch:
+          'a thread where a stop was said is refused ROOM_INCIDENT_STOPPED: only the owner’s or the complainant’s word ends it; one settled already ROOM_INCIDENT_SETTLED',
+      },
+    ],
+    practice: [
+      'Read the thread before you settle: a complaint about you in words no list holds is still about you.',
+      'A stop said in the thread after you settled makes the incident stand again, your reason kept on it.',
+      'An incident of a room its binding no longer names leaves your brief by itself: nothing to settle.',
+    ],
+    example: {
+      reason:
+        'The two quotes are yenph and chuongld telling each other where to send a file; the agent posted nothing in this thread.',
+    },
+    redFlag:
+      'Carrying an incident that is not about you from pass to pass, or settling one that is, to stop hearing of it.',
+    family: 'rooms',
+    audience: ['master'],
+    scenarios: ['an incident not about the agent came back in every pass'],
+  },
   'POST /api/projects/:id/support/room-incidents/:incident/stop': {
     purpose:
       'Records an explicit stop said in an incident’s thread by an owner or a quoted complaint’s author: the only hold on posting there; other threads are free.',

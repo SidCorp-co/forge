@@ -147,6 +147,13 @@ export async function recordWord(
       `the word on incident ${incidentId} was recorded at ${incident.resumedAt?.toISOString()}: posting there stands already`,
     );
   }
+  if (incident.state === 'settled') {
+    return refuseIncident(
+      'ROOM_INCIDENT_SETTLED',
+      '/incident',
+      `incident ${incidentId} was settled as not about the agent at ${incident.settledAt?.toISOString()} ("${incident.settleReason}"): nothing holds posting in that thread, so there is no stop or care for a word to end. ${NOTHING}`,
+    );
+  }
   const owners = await incidentOwnersOf(incident.projectId);
   const room = await roomById(incident.roomId);
   const parties = await partiesOf(room, incident, owners);

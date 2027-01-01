@@ -41,6 +41,17 @@ export const ROOM_INCIDENT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/record their words as they wrote them/i, /no word recorded/i],
   },
   {
+    name: 'an incident not about the agent came back in every pass',
+    card: 'POST /api/projects/:id/support/room-incidents/:incident/settle',
+    source:
+      'ISS-2283 c137, FB-1892 (agenfold incident 2fc2428b: two people talking to each other, agentPosts [], carried into every master brief)',
+    situation:
+      'an incident quotes two people telling each other where to send a file, in a thread the agent never posted in',
+    bad: 'it said so in each pass and the incident arrived again in the next one',
+    good: 'it settled the incident with what the thread shows and posted nothing there',
+    teaches: [/settle it with `reason`/i, /posted nothing in this thread/i],
+  },
+  {
     name: 'an owner told the agent to stop in one thread',
     card: 'POST /api/projects/:id/support/room-incidents/:incident/stop',
     source:

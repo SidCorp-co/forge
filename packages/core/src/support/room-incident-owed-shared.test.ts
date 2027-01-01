@@ -43,6 +43,7 @@ vi.mock('./master-voice.js', () => ({
     return ['p1', 'p2'];
   },
 }));
+vi.mock('./rooms.js', () => ({ roomIsBound: async () => true }));
 vi.mock('./technical-channel.js', () => ({
   threadProjectsOf: async () => {
     state.reads.thread += 1;
