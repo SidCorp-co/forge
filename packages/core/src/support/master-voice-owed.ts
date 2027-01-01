@@ -2,7 +2,7 @@ import { and, asc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema-projects.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { type HeardAuthor, raisedByHoldOf } from './hold-waiter-owed.js';
+import { type HeardAuthor, raisedByWaitOf } from './hold-waiter-owed.js';
 import { personsReading } from './master-voice-person.js';
 import type { VoicedBasis } from './master-voice-reach.js';
 import { boundRidsOf, owedByReach } from './owed-reach.js';
@@ -263,14 +263,14 @@ function keptOwed(
   return voiced && (!isExchange(at) || raised.has(r.id));
 }
 
-const exchangesOwedByHold = (
+const exchangesOwedByWait = (
   rows: readonly (HeardAuthor & Parameters<typeof pointsKey>[0])[],
   points: ReadonlyMap<string, readonly PlacedPoint[]>,
   forProject: string | undefined,
   now: Date,
 ): Promise<Set<string>> =>
   forProject
-    ? raisedByHoldOf(
+    ? raisedByWaitOf(
         forProject,
         rows.filter((r) => isExchange(points.get(pointsKey(r)) ?? [])),
         now,
@@ -337,7 +337,7 @@ async function owedRead(
     .orderBy(asc(supportActions.createdAt));
   signal?.throwIfAborted();
   const points = await placedPointsOf(scanned);
-  const raised = await exchangesOwedByHold(scanned, points, forProject, now);
+  const raised = await exchangesOwedByWait(scanned, points, forProject, now);
   const rows = scanned.filter((r) => keptOwed(r, points, scope, forProject, raised));
   const threads = forProject ? [...new Set(rows.map((r) => r.thread))] : undefined;
   const rids = [...new Set(rows.map((r) => r.rid))];

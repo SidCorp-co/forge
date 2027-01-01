@@ -11,7 +11,7 @@ import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { readContentLanguage } from '../project-config/index.js';
 import { deliverWaiting, SUPPORT_SESSION_GRANT } from './dispatch.js';
-import { raisedByHoldOf } from './hold-waiter-owed.js';
+import { raisedByWaitOf } from './hold-waiter-owed.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
 import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
@@ -96,7 +96,7 @@ async function handOn(
   const reach = as.state === 'placed' ? await ownProjectsOf(room) : [];
   const targetsOf = (r: ActionRow) =>
     wakeTargetsOf(facts.get(keyOf(r))?.projects ?? [], reach, voicedProjectsOf(r));
-  const heldFor = await holdsWaitingOnExchangeAuthors(
+  const heldFor = await waitsOnExchangeAuthors(
     rows.filter((r) => facts.get(keyOf(r))?.exchange),
     targetsOf,
   );
@@ -108,7 +108,7 @@ async function handOn(
     );
     for (const r of taken) {
       if (fromBacklog(r)) continue;
-      // an exchange between people wakes no master (ISS-2207) but one whose hold waits on its author (ISS-2288 c179)
+      // an exchange between people wakes no master (ISS-2207) but one whose hold or promise waits on its author (ISS-2288 c179)
       if (facts.get(keyOf(r))?.exchange) {
         await wakeMasters(tx, heldFor.get(r.id) ?? [], r.id);
         continue;
@@ -157,13 +157,13 @@ async function handOn(
   if (moved.some((r) => !isVoicedRow(r))) await deliverWaiting(room.id);
 }
 
-async function holdsWaitingOnExchangeAuthors(
+async function waitsOnExchangeAuthors(
   rows: readonly ActionRow[],
   targetsOf: (r: ActionRow) => string[],
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   for (const project of new Set(rows.flatMap(targetsOf))) {
-    const raised = await raisedByHoldOf(
+    const raised = await raisedByWaitOf(
       project,
       rows.filter((r) => targetsOf(r).includes(project)),
     );

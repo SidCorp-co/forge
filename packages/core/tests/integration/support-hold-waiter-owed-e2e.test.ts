@@ -137,3 +137,49 @@ describe('ISS-2288 c179: a message to the master from whom its hold waits on is 
     expect(await wakes(past)).toBe(0);
   });
 });
+
+describe('ISS-2288 c179: a message to the master from whom its open room promise waits on is owed, as a hold’s is', () => {
+  let promise = '';
+  beforeAll(async () => {
+    await db.execute(sql`UPDATE issues SET archived_at = now() WHERE id = ${HOLD}::uuid`);
+    const [room] = await rows<{ id: string }>(
+      sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${A}::uuid`,
+    );
+    const [row] = await rows<{ id: string }>(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
+      VALUES (${String(room?.id)}::uuid, ${A}::uuid, 'promise-thread', 'routed', 'session', 'master_promise',
+              ${JSON.stringify({
+                what: 'tell the team the build works on .30; waits on Jarvis: merged APK on .30',
+                by: 'master',
+                voice: 'master',
+                dueAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+                for: A,
+              })}::jsonb)
+      RETURNING id`);
+    promise = String(row?.id);
+  });
+
+  it('owes Jarvis’s @bot report with no hold standing, and wakes the master once (red before: owed to none, woke nobody)', async () => {
+    const row = await rowOf(await chat.say(jarvis, `@supportbot ... ${INSTALLED} (promise)`));
+    expect(await owedIds()).toContain(row);
+    expect(await wakes(row)).toBe(1);
+  });
+
+  it('owes the same report from someone else, or from Jarvis with no mention, to nobody', async () => {
+    const bob = await rowOf(await chat.say(chat.bob, `@supportbot ... ${INSTALLED} (bob)`));
+    const plain = await rowOf(await chat.say(jarvis, `${INSTALLED} (no mention)`));
+    expect(await owedIds()).not.toContain(bob);
+    expect(await owedIds()).not.toContain(plain);
+    expect(await wakes(bob)).toBe(0);
+    expect(await wakes(plain)).toBe(0);
+  });
+
+  it('owes nothing once the promise is settled', async () => {
+    await db.execute(
+      sql`UPDATE support_actions SET output = jsonb_build_object('released', jsonb_build_object('by', 'master', 'at', now()::text, 'reason', 'kept')) WHERE id = ${promise}::uuid`,
+    );
+    const late = await rowOf(await chat.say(jarvis, `@supportbot ${INSTALLED} (settled)`));
+    expect(await owedIds()).not.toContain(late);
+    expect(await wakes(late)).toBe(0);
+  });
+});

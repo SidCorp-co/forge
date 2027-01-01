@@ -166,7 +166,7 @@ export {
   titleRangeRefusals,
 } from './head-ref-link.js';
 export { provideHeldEventsPort } from './held-events-port.js';
-export { type HoldWaiter, holdWaitersOf } from './hold-waiters.js';
+export { type HoldWaiter, holdWaitersOf, waitersNamedIn } from './hold-waiters.js';
 export { landedSql, mergeSinceLastReopenSql } from './host-landing.js';
 export {
   type IssueLeaseRelease,

@@ -37,15 +37,32 @@ export async function holdWaitersOf(
   const latest = new Map<string, Awaited<ReturnType<typeof reasonedDecisionsOn>>[number]>();
   for (const d of await reasonedDecisionsOn(held.map((h) => h.id)))
     if (!latest.has(d.issueId)) latest.set(d.issueId, d);
+  const standing = [...latest.values()].filter((d) => d.until === null || d.until > now);
+  return (
+    await waitersNamedIn(
+      projectId,
+      standing.map((d) => ({
+        issueId: d.issueId,
+        words: `${d.decision ?? ''} ${d.why} ${d.condition ?? ''}`,
+      })),
+    )
+  ).map(({ issueId, who }) => ({ issueId, who }));
+}
+
+/**
+ * Each of `items` whose words say they wait on a person, with whom they name; the one reading a hold's and a
+ * master's room promise's words both take (ISS-2288 c179).
+ */
+export async function waitersNamedIn<T extends { words: string }>(
+  projectId: string,
+  items: readonly T[],
+): Promise<(T & { who: string })[]> {
+  if (items.length === 0) return [];
   const people = await projectPeopleOf(projectId);
-  const out: HoldWaiter[] = [];
-  for (const d of latest.values()) {
-    if (d.until !== null && d.until <= now) continue;
-    const words = `${d.decision ?? ''} ${d.why} ${d.condition ?? ''}`;
-    if (!namesWhatItWaitsOn({ condition: null, decision: d.decision, why: words }, people))
-      continue;
-    const who = roomNameIn(words) ?? personNamedBy(words, people);
-    if (who) out.push({ issueId: d.issueId, who });
-  }
-  return out;
+  return items.flatMap((item) => {
+    if (!namesWhatItWaitsOn({ condition: null, decision: null, why: item.words }, people))
+      return [];
+    const who = roomNameIn(item.words) ?? personNamedBy(item.words, people);
+    return who ? [{ ...item, who }] : [];
+  });
 }
