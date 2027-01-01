@@ -10,8 +10,6 @@ import {
   type ServerCommandRequest,
   type ServerCommandState,
   type ServerCommandView,
-  type ServerServiceView,
-  type ServerView,
   serverActionsOf,
 } from '@forge/contracts/servers';
 import { tierOfResource } from '@forge/contracts/tiers';
@@ -19,20 +17,25 @@ import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
-import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
-import { lastClaimOn, recordAgentHold } from './agent-heartbeat.js';
+import { recordAgentHold } from './agent-heartbeat.js';
 import {
   heldForOthers,
   holderMayRun,
-  lastReach,
   ownAgentOnlyRefusal,
-  reaches,
-  reachOf,
   servedRow,
+  unreachedFault,
 } from './agent-reach.js';
-import { orderReach, recordApprovedOrder } from './approval.js';
+import {
+  type OrderWord,
+  ordererToken,
+  orderReach,
+  recordApprovedOrder,
+  recordDecidedOrder,
+  wordedOrder,
+  wordRefused,
+} from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
@@ -59,7 +62,6 @@ import {
   grantEndedRefusal,
   grantStateOf,
   LEASE_COMMAND_RESULT,
-  noAgentDetail,
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
@@ -72,23 +74,12 @@ import {
 } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 import { applyServiceEnvironment } from './service-environment.js';
-import { type SignedCommand, signatureMatches, signCommand } from './signature.js';
+import { signatureMatches, signCommand, signedOf } from './signature.js';
 import { reportedOf, stdoutOrder } from './stdout-secret.js';
 
 export type CommandActor = { id: string; agency: 'human' | 'agent' };
 
 type Row = typeof serverCommands.$inferSelect;
-
-function signedOf(row: Row): SignedCommand {
-  return {
-    id: row.id,
-    projectId: row.projectId,
-    serverName: row.serverName,
-    environment: row.environment,
-    action: row.action,
-    params: row.params,
-  };
-}
 
 /**
  * Every command of a project, newest first: who, when, the command, its result (BC-15). A machine's
@@ -153,31 +144,18 @@ async function rowOf(projectId: string, id: string): Promise<Row | null> {
   return row ?? null;
 }
 
-/** No live agent would take the order: neither its service's own project's, nor, where it may, the machine's (ISS-2417). */
-async function unreachedFault(
-  projectId: string,
-  server: ServerView,
-  service: ServerServiceView,
-  action: string,
-  params: Record<string, unknown>,
-  now: Date,
-): Promise<Refusal | null> {
-  const reach = await reachOf(server.name, service.name, projectId);
-  const holderRuns = holderMayRun(action, params);
-  if (reach && reaches(reach, holderRuns, now)) return null;
-  const seen = { ...server, agentSeenAt: reach ? lastReach(reach, holderRuns) : null };
-  const order = { service: service.name, projectSlug: service.projectSlug, holderRuns };
-  const detail = noAgentDetail(seen, await lastClaimOn(server.name), order);
-  return { code: 'SERVER_NO_INFRA_AGENT', path: '/server', detail };
-}
-
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
 export async function orderCommand(
   projectId: string,
   actor: CommandActor,
   request: ServerCommandRequest,
   now: Date = new Date(),
-  declared: { readName?: string; approvedIn?: { id: string; approverId: string | null } } = {},
+  declared: {
+    readName?: string;
+    approvedIn?: { id: string; approverId: string | null };
+    /** A declared read's ask: a person approves the declaration itself, whatever the tier. */
+    ask?: true;
+  } = {},
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
   const facts = await readTierFacts(projectId);
   const off = await prodServiceActFault(projectId, request, facts);
@@ -255,30 +233,53 @@ export async function orderCommand(
           now,
         )
       : null;
-  const route = routeOf(entry, grant !== null, declared.approvedIn !== undefined);
+  const routed = declared.ask ? { needsApproval: true } : entry;
+  const route = routeOf(routed, grant !== null, declared.approvedIn !== undefined);
   await recordApprovedOrder({ projectId, decision, route, request, server, service, actor });
-  const [row] = await db
-    .insert(serverCommands)
-    .values({
-      projectId,
-      serverId: server.id,
-      serverName: server.name,
-      serviceName: service.name,
-      environment: server.environment,
-      serviceEnvironment: service.environment,
-      action: request.action,
-      params: stdout.params,
-      state: route.state,
-      mode: route.mode ?? 'approved',
-      actorId: actor.id,
-      actorAgency: actor.agency,
-      grantId: grant?.id ?? null,
-      readName: declared.readName ?? null,
-      ...approvedThrough(declared.approvedIn),
-      decidedAt: route.state === 'approved' ? now : null,
-    })
-    .returning();
+  const order = {
+    actorId: actor.id,
+    server: server.name,
+    service: service.name,
+    action: request.action,
+  };
+  const worded = await wordedOrder(projectId, route, decision, order, stdout.params);
+  const [row] = worded?.twin
+    ? [worded.twin]
+    : await db
+        .insert(serverCommands)
+        .values({
+          projectId,
+          serverId: server.id,
+          serverName: server.name,
+          serviceName: service.name,
+          environment: server.environment,
+          serviceEnvironment: service.environment,
+          action: request.action,
+          params: stdout.params,
+          state: route.state,
+          mode: route.mode ?? 'approved',
+          actorId: actor.id,
+          actorAgency: actor.agency,
+          actorTokenId: ordererToken(actor.id),
+          grantId: grant?.id ?? null,
+          readName: declared.readName ?? null,
+          ...approvedThrough(declared.approvedIn),
+          decidedAt: route.state === 'approved' ? now : null,
+        })
+        .returning();
   if (!row) throw new Error('a server command insert returned no row');
+  if (worded) {
+    const decided = await decide(
+      projectId,
+      row.id,
+      worded.approver,
+      'approved',
+      undefined,
+      now,
+      worded.word,
+    );
+    return decided.ok ? decided : { ok: false, refusals: wordRefused(decided.refusals, row.id) };
+  }
   const [command] = await viewsOf([row]);
   if (!command) throw new Error('a server command row has no view');
   return { ok: true, command };
@@ -291,6 +292,7 @@ async function decide(
   decision: 'approved' | 'rejected',
   note: string | undefined,
   now: Date,
+  word?: OrderWord,
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
   const leak = textSecretFault(note, '/note');
   if (leak) return { ok: false, refusals: [leak] };
@@ -326,6 +328,7 @@ async function decide(
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [notWaitingRefusal(id, again?.state ?? 'gone')] };
   }
+  if (decision === 'approved') await recordDecidedOrder(projectId, done, approver.id, word);
   const [command] = await viewsOf([done]);
   if (!command) throw new Error('a decided command has no view');
   return { ok: true, command };

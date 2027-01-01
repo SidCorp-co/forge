@@ -15,6 +15,8 @@ export interface ProductionActInput {
   resource: { kind: string; name: string | null };
   userId?: string | null;
   agency?: string | null;
+  /** The credential, where the act is not made on the caller's own (an order a person approved later). */
+  tokenId?: string | null;
   detail?: ProductionActDetail;
 }
 
@@ -59,7 +61,7 @@ export async function recordProductionAct(input: ProductionActInput): Promise<bo
     projectId: input.projectId,
     actorId: userId,
     agency,
-    tokenId: own ? scope.tokenId : null,
+    tokenId: input.tokenId !== undefined ? input.tokenId : own ? scope.tokenId : null,
     seat: own && scope.seat ? scope.seat.kind : null,
     runId: own && scope.run ? scope.run.runId : null,
     act: input.act,

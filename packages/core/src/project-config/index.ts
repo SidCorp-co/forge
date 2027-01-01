@@ -132,7 +132,13 @@ export {
 } from './source.js';
 export { seedProjectPolicy } from './store.js';
 export { isTestProject, TEST_PROJECT_ROOM, testProjectRoomRefusal } from './test-project.js';
-export { approvingPermission, keepTierApproval, TIER_APPROVAL_MINUTES } from './tier-approvals.js';
+export {
+  approvalDetail,
+  approvalFor,
+  approvingPermission,
+  keepTierApproval,
+  TIER_APPROVAL_MINUTES,
+} from './tier-approvals.js';
 export {
   boxWriteTier,
   readTierFacts,

@@ -26,7 +26,7 @@ export const SERVERS_REST_CARDS = {
   },
   'POST /api/projects/:id/servers/commands': {
     purpose:
-      'Orders a named command on one of the project’s machines; a prod write waits for the approval holder.',
+      'Orders a named command on one of the project’s machines; it runs at once and is recorded, unless the project’s own tier policy holds it.',
     situations: [
       {
         when: 'a deploy of a docker service names a tag',
@@ -38,7 +38,11 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'a command has to run in a service (a migration, a script, a look at a file)',
-        do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) runs at once, any other waits for a person who sees it; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves. A value it prints that must become a secret is never read back: order it with stdoutSecret { scope, name }, and whoever runs it reports the output as `stdout`, never in `result`',
+        do: 'order exec with params.command as words: a read-only argv (ls, tail, migrate:status, --version) is a read, any other a write; a credential in it is refused SERVER_COMMAND_PARAM_SECRET, and migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / SERVER_COMMAND_ARGV_DENYLISTED, whoever approves. A value it prints that must become a secret is never read back: order it with stdoutSecret { scope, name }, and whoever runs it reports the output as `stdout`, never in `result`',
+      },
+      {
+        when: 'an order answers waiting_approval: the project’s own tier policy holds it',
+        do: 'ask an approver of the machine in the room for their word naming it, record it at POST …/support/tier-approvals { act: "write", resource: { kind: "server", name } }, then order the same again: the waiting order runs with their word; never send them to a page',
       },
       {
         when: 'the project needs a new service on a docker machine (a monitoring agent)',

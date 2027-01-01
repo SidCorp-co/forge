@@ -17,6 +17,7 @@ import { sqlTimestamp } from '../../src/db/sql-timestamp.js';
 import { tellWaitingOrders } from '../../src/servers/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 120_000 });
 
@@ -78,6 +79,11 @@ beforeAll(async () => {
   const memberUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
+  // ISS-2418: a write waits only where the project's own tier policy holds it, as this one does
+  const held = { write: 'approval' };
+  await seedTierPolicy(projectId, {
+    allows: { development: held, staging: held, production: held },
+  });
   await addProjectMember(projectId, rotoUser.id, 'admin');
   await addProjectMember(projectId, memberUser.id, 'member');
   await addProjectMember(projectId, agentUser.id, 'member');

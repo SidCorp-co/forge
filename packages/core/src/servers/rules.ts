@@ -229,8 +229,8 @@ export type CommandRoute = {
 };
 
 /**
- * How an order is routed. A read, or a write on dev or stg, runs at once. A write on prod waits for
- * the approval permission holder, unless the orderer holds an active Auto grant for its cell.
+ * How an order is routed: at once, unless the project's tier policy holds the act, where it waits for
+ * a person's decision or word (ISS-2418), or runs under the orderer's active Auto grant for its cell.
  */
 export function routeOf(
   entry: { needsApproval: boolean },

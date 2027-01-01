@@ -1,8 +1,11 @@
 // @direct-test-of packages/core/src/servers/exec-argv.ts
 // @direct-test-of packages/core/src/servers/exec-denylist.ts
 // ISS-2338 (REQ-150): each planted exec argv goes red if it takes another path.
+
+import { serverActionsOf } from '@forge/contracts/servers';
+import { effectiveTierAllows } from '@forge/contracts/tiers';
 import { describe, expect, it } from 'vitest';
-import { execArgvFault, execPathOf } from './exec-argv.js';
+import { argvRouted, execArgvFault, execPathOf } from './exec-argv.js';
 import { deniedOperation } from './exec-denylist.js';
 import { orderParamsFault } from './order-shapes.js';
 import rawPlants from './secret-plants.fixture.json' with { type: 'json' };
@@ -170,5 +173,32 @@ describe('an argument holding a credential is refused before saving (criterion 2
     ]) {
       expect(execArgvFault('k8s exec', '/params/command', argv), argv.join(' ')).toBeNull();
     }
+  });
+});
+
+describe('a writing argv waits only where the project policy holds a write (ISS-2418 c1)', () => {
+  const order = (
+    action: 'exec' | 'set_command',
+    allows = effectiveTierAllows(undefined).production,
+  ) =>
+    argvRouted(
+      serverActionsOf('k8s', 'prod', allows).find((a) => a.action === action),
+      {
+        server: 'rke2',
+        action,
+        params: { target: 'deployment/api', command: ['php', 'artisan', 'migrate'] },
+      },
+      allows.read,
+    );
+
+  it('runs a migration exec and a writing set_command at once under the starting policy', () => {
+    expect(order('exec')?.needsApproval).toBe(false);
+    expect(order('set_command')?.needsApproval).toBe(false);
+  });
+
+  it('holds both where the project policy chooses approval for a write', () => {
+    const held = effectiveTierAllows({ production: { write: 'approval' } }).production;
+    expect(order('exec', held)?.needsApproval).toBe(true);
+    expect(order('set_command', held)?.needsApproval).toBe(true);
   });
 });

@@ -55,7 +55,7 @@ const argvOf = (line: ServerSessionLineOrder['line']): string[] =>
 const kubectlWriteRefusal = refusal(
   'SERVER_SESSION_LINE_WRITES',
   '/line/argv',
-  'this kubectl line can write, and a session runs only a read-only line at once; order the typed command that does it (restart, scale, set_env, set_command, deploy, delete, exec) at POST /api/projects/<id>/servers/commands, which waits for a person who sees it',
+  'this kubectl line can write, and a session runs only a read-only line at once; order the typed command that does it (restart, scale, set_env, set_command, deploy, delete, exec) at POST /api/projects/<id>/servers/commands, which runs under the project’s tier policy and is recorded',
 );
 
 /** What the history shows of a line: the words as typed, scrubbed. */

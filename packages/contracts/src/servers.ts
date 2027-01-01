@@ -57,9 +57,8 @@ export const SERVER_WRITE_ACTIONS = [
 	"remove_service",
 ] as const;
 /**
- * Acts that wait for the approval permission holder on EVERY environment, dev and stg included, and
- * are never Auto-grantable: a shell into a workload, deleting a pod, scaling, deleting a resource.
- * Not in SERVER_WRITE_ACTIONS on purpose (Auto takes only that list); a read-only exec runs at once.
+ * Acts never Auto-grantable: a shell into a workload, deleting a pod, scaling, deleting a resource.
+ * Each waits only where the project's tier policy holds a write (ISS-2418 c1), like any write.
  */
 export const SERVER_APPROVAL_ACTIONS = [
 	"exec",
@@ -133,7 +132,7 @@ export type ServerActionEntry = {
 	action: ServerAction;
 	/** False for a read. */
 	writes: boolean;
-	/** A write on `prod` waits for the project's approval permission holder; nothing else does. */
+	/** Waits for a person only where the project's own tier policy chooses `approval` for the act. */
 	needsApproval: boolean;
 };
 
@@ -167,7 +166,7 @@ export function serverActionsOf(
 		).map((action) => ({
 			action,
 			writes: true,
-			needsApproval: true,
+			needsApproval: allows.write === "approval",
 		})),
 	];
 }
@@ -543,7 +542,7 @@ export const serverCommandRequestSchema = z.strictObject({
 	stdoutSecret: serverStdoutSecretSchema.optional(),
 });
 export type ServerCommandRequest = z.infer<typeof serverCommandRequestSchema>;
-export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four wait for approval on every environment and take no Auto grant, except an exec whose argv only reads, which runs at once; a set_command whose argv can write waits the same way), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command and exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text, stdoutSecret?: { project?, scope, name } (an exec only: its stdout is stored to that project secret, which you must be able to write, and the history keeps exit code, byte length and sha8 alone) }`;
+export const SERVER_COMMAND_SHAPE = `{ server: the machine's name, service?: this project's service on it (needed when it has several there), action: ${[...SERVER_READ_ACTIONS, ...SERVER_WRITE_ACTIONS, ...SERVER_APPROVAL_ACTIONS].join(" | ")} (the last four take no Auto grant; any write waits only where the project's tier policy holds it, and an exec whose argv only reads is a read), params?: exactly the typed fields of that action on that kind (a target, a number, a version tag, an image reference; set_env values typed; set_command and exec argv any command with no credential in it, migrate:fresh, migrate:reset, migrate:refresh, db:wipe and rm -r on / refused in every form); no free text, stdoutSecret?: { project?, scope, name } (an exec only: its stdout is stored to that project secret, which you must be able to write, and the history keeps exit code, byte length and sha8 alone) }`;
 
 /** `POST .../commands/:command/approve` and `/reject`. */
 export const serverCommandDecisionSchema = z.strictObject({

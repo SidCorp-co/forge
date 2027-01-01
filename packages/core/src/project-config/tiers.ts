@@ -25,7 +25,7 @@ import { projectConfigPorts } from './ports.js';
 import { type ProductionActDetail, recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
-import { approvalDetail, approvalFor } from './tier-approvals.js';
+import { type ApprovedResource, approvalDetail, approvalFor } from './tier-approvals.js';
 import {
   looseningRefusals,
   policyLoosenings,
@@ -116,11 +116,11 @@ export type HeldResource = TierResource & {
 export async function admittedAt(
   projectId: string,
   decision: TierDecision,
-  names: (string | null)[],
+  resources: ApprovedResource[],
 ) {
   if (decision.reach === 'allow') return true;
   if (decision.reach !== 'approval') return false;
-  return (await approvalFor(projectId, names, decision.act)) !== null;
+  return (await approvalFor(projectId, resources, decision.act)) !== null;
 }
 
 export async function requireAgentTier(
@@ -134,8 +134,7 @@ export async function requireAgentTier(
 ): Promise<void> {
   if (agency !== 'agent') return;
   const decision = await tierDecisionOf(projectId, resource, act);
-  const word =
-    decision.reach === 'approval' ? await approvalFor(projectId, [resource.name], act) : null;
+  const word = decision.reach === 'approval' ? await approvalFor(projectId, [resource], act) : null;
   if (decision.reach === 'allow' || word) {
     if (door === null) return;
     await recordProductionAct({

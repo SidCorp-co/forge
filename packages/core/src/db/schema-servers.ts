@@ -146,6 +146,8 @@ export const serverCommands = pgTable(
     mode: text('mode', { enum: SERVER_COMMAND_MODES }).notNull(),
     actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
     actorAgency: text('actor_agency', { enum: ['human', 'agent'] }),
+    /** The credential the order came on, so an act a person approves later names it (ISS-2418 c2). */
+    actorTokenId: uuid('actor_token_id'),
     approverId: uuid('approver_id').references(() => users.id, { onDelete: 'set null' }),
     decisionNote: text('decision_note'),
     grantId: uuid('grant_id').references(() => serverAutoGrants.id, { onDelete: 'set null' }),

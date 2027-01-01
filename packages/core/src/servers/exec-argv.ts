@@ -135,7 +135,6 @@ export function argvRouted(
   read: TierReach,
 ): ServerActionEntry | undefined {
   if (!entry || !ARGV_ACTIONS.includes(entry.action)) return entry;
-  const reads = argvReads(request);
-  if (entry.action === 'set_command') return reads ? entry : { ...entry, needsApproval: true };
-  return reads ? { ...entry, writes: false, needsApproval: read === 'approval' } : entry;
+  if (entry.action === 'set_command' || !argvReads(request)) return entry;
+  return { ...entry, writes: false, needsApproval: read === 'approval' };
 }

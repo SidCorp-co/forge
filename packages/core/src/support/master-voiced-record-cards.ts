@@ -80,7 +80,7 @@ export const MASTER_VOICED_RECORD_REST_CARDS = {
         when: 'an act you made is refused TIER_ACT_EXCEEDS with `approval`, and the person it names says in a room your project reaches to do it',
         do: 'ask them in the room for their word naming the resource; then record it: `rid`, `thread`, `message` of their own message, `act` and `resource` { kind, name } as the refusal named them; then make the same call again',
         watch:
-          'a message not in that thread SUPPORT_TIER_APPROVAL_MESSAGE_UNKNOWN, a writer without the role the act needs SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE, a message not naming the resource SUPPORT_RULING_MESSAGE_NOT_THE_ACT; nothing is recorded',
+          'a message not in that thread SUPPORT_TIER_APPROVAL_MESSAGE_UNKNOWN, a writer without the role the act needs SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE, a message not naming the resource SUPPORT_RULING_MESSAGE_NOT_THE_ACT, a question SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION; nothing is recorded',
       },
     ],
     practice: [

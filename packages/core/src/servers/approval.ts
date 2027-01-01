@@ -1,7 +1,9 @@
 // Approval (ISS-2280, ISS-2402 c6): a service environment adds to its machine tier, or lifts it where an approver declared it so.
 
 import {
+  SERVER_READ_ACTIONS,
   type ServerActionEntry,
+  type ServerCommandRequest,
   type ServerEnvironment,
   type ServerKind,
   serverActionsOf,
@@ -12,13 +14,21 @@ import {
   type TierReach,
   tierOfResource,
 } from '@forge/contracts/tiers';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { currentPatScope } from '../credentials/pat-scope.js';
+import { db } from '../db/client.js';
+import { serverCommands } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import {
+  approvalDetail,
+  approvalFor,
+  readTierFacts,
   recordProductionAct,
   type TierDecision,
   tierActRefusal,
   tierDecisionFrom,
 } from '../project-config/index.js';
+import { argvReads } from './exec-argv.js';
 
 const ITS_OWN_TIER: readonly string[] = ['deploy', 'restart'];
 
@@ -105,5 +115,98 @@ export async function recordApprovedOrder(input: {
     userId: input.actor.id,
     agency: input.actor.agency,
     detail: { service: input.service.name },
+  });
+}
+
+type CommandRow = typeof serverCommands.$inferSelect;
+export type OrderWord = { approvedBy: string; messageId: string };
+
+/** The credential an order comes on, where the caller's own: kept so a later approval's record names it. */
+export const ordererToken = (actorId: string) => {
+  const scope = currentPatScope();
+  return scope?.userId === actorId ? scope.tokenId : null;
+};
+
+type Order = { actorId: string; server: string; service: string; action: string };
+
+/**
+ * A person's live word on this machine for the act, recorded in the room (ISS-2418 c4), decides an
+ * order the policy holds; it opens the same order by the same actor still waiting, if one is.
+ */
+export async function wordedOrder(
+  projectId: string,
+  route: { state: string },
+  decision: TierDecision,
+  order: Order,
+  params: Record<string, unknown>,
+) {
+  if (route.state !== 'waiting_approval') return null;
+  const word = await approvalFor(projectId, [{ kind: 'server', name: order.server }], decision.act);
+  if (!word) return null;
+  const approver = { id: word.approvedBy, agency: 'human' as const };
+  return { word, approver, twin: await waitingTwin(projectId, order, params) };
+}
+
+async function waitingTwin(
+  projectId: string,
+  order: Order,
+  params: Record<string, unknown>,
+): Promise<CommandRow | null> {
+  const [row] = await db
+    .select()
+    .from(serverCommands)
+    .where(
+      and(
+        eq(serverCommands.projectId, projectId),
+        eq(serverCommands.state, 'waiting_approval'),
+        eq(serverCommands.actorId, order.actorId),
+        eq(serverCommands.serverName, order.server),
+        eq(serverCommands.serviceName, order.service),
+        sql`${serverCommands.action} = ${order.action}`,
+        sql`${serverCommands.params} = ${JSON.stringify(params)}::jsonb`,
+      ),
+    )
+    .orderBy(asc(serverCommands.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** A word that could not decide the order it opened leaves it waiting: the refusal says so. */
+export const wordRefused = (refusals: Refusal[], id: string): Refusal[] =>
+  refusals.map((r) => ({
+    ...r,
+    detail: `${r.detail}. The word recorded for this machine did not decide order ${id}, which waits for a person's decision`,
+  }));
+
+/** An order a person or their word approved is a production act once approved (ISS-2418 c2). */
+export async function recordDecidedOrder(
+  projectId: string,
+  row: CommandRow,
+  approverId: string,
+  word?: OrderWord,
+): Promise<void> {
+  const request = { server: row.serverName, action: row.action, params: row.params };
+  const reads =
+    (SERVER_READ_ACTIONS as readonly string[]).includes(row.action) ||
+    (row.action === 'exec' && argvReads(request as ServerCommandRequest));
+  const decision = tierDecisionFrom(
+    await readTierFacts(projectId),
+    { kind: 'server', name: row.serverName, serverEnvironment: row.environment },
+    reads ? 'read' : 'write',
+  );
+  await recordProductionAct({
+    projectId,
+    tier: decision.tier,
+    act: decision.act,
+    door: `server.${row.action}`,
+    resource: { kind: 'server', name: row.serverName },
+    userId: row.actorId,
+    agency: row.actorAgency,
+    tokenId: row.actorTokenId,
+    detail: {
+      service: row.serviceName,
+      command: row.id,
+      ...(word ? approvalDetail(word) : { approvedBy: approverId }),
+    },
   });
 }

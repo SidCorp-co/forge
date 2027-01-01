@@ -1,11 +1,13 @@
 // ISS-2417: an order is run by its service's own project's agent, or by the machine's project's agent unless it hands secrets or relays a grant.
 
+import type { ServerServiceView, ServerView } from '@forge/contracts/servers';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverCommands, serverServices, servers } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
+import { lastClaimOn } from './agent-heartbeat.js';
 import { orderSecretRefs } from './order-secrets.js';
-import { AGENT_HELD_MS } from './rules.js';
+import { AGENT_HELD_MS, noAgentDetail } from './rules.js';
 
 const RELAYED = ['broker_deploy', 'broker_logs'];
 
@@ -79,4 +81,22 @@ export function ownAgentOnlyRefusal(id: string, server: string): Refusal {
     path: '/command',
     detail: `command ${id} hands its project's secrets or relays its access grant, so only an agent of that project runs it, never the agent of the project responsible for ${server}; it stays for that agent`,
   };
+}
+
+/** No live agent would take the order: neither its service's own project's, nor, where it may, the machine's (ISS-2417). */
+export async function unreachedFault(
+  projectId: string,
+  server: ServerView,
+  service: ServerServiceView,
+  action: string,
+  params: Record<string, unknown>,
+  now: Date,
+): Promise<Refusal | null> {
+  const reach = await reachOf(server.name, service.name, projectId);
+  const holderRuns = holderMayRun(action, params);
+  if (reach && reaches(reach, holderRuns, now)) return null;
+  const seen = { ...server, agentSeenAt: reach ? lastReach(reach, holderRuns) : null };
+  const order = { service: service.name, projectSlug: service.projectSlug, holderRuns };
+  const detail = noAgentDetail(seen, await lastClaimOn(server.name), order);
+  return { code: 'SERVER_NO_INFRA_AGENT', path: '/server', detail };
 }

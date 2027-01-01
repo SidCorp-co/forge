@@ -110,7 +110,7 @@ export async function askReadApproval(
     actor,
     { server: read.server, service: read.service, action: 'exec', params: declaredParamsOf(read) },
     new Date(),
-    { readName: read.name },
+    { readName: read.name, ask: true },
   );
   if (!ordered.ok) return ordered;
   const { id, state } = ordered.command;

@@ -359,21 +359,21 @@ describe("ISS-2418 c4: a person's word in the room approves the tier act it name
       act: 'configure',
       resource,
     });
-  const profile = () =>
-    api(agentToken, 'PUT', `/api/projects/${w.projectId}/testing-profiles/prod`, {
+  const profile = (id = 'prod') =>
+    api(agentToken, 'PUT', `/api/projects/${w.projectId}/testing-profiles/${id}`, {
       baseRevision: null,
       document: {
         $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
         version: 1,
-        id: 'prod',
+        id,
         actors: {},
         services: {},
         limits: [],
       },
     });
-  const orderTtl = () =>
+  const orderTtl = (key = 'ORDER_TTL') =>
     api(agentToken, 'POST', `/api/projects/${w.projectId}/variables`, {
-      key: 'ORDER_TTL',
+      key,
       value: '30',
       environment: 'production',
       secret: false,
@@ -442,5 +442,38 @@ describe("ISS-2418 c4: a person's word in the room approves the tier act it name
       'SUPPORT_RULING_MESSAGE_NOT_THE_ACT',
     ]);
     expect(await decisions(issueId)).toHaveLength(before);
+  });
+
+  it('(1202’s judge) a word recorded as another kind opens nothing of the kind the act takes', async () => {
+    const bob = await rows<{ user_id: string }>(sql`
+      SELECT user_id FROM assistant_speaker_links WHERE external_id = ${chat.bob.userId}`);
+    const bobId = bob[0]?.user_id ?? '';
+    await db.execute(sql`
+      UPDATE project_members SET role = 'member', grants = ARRAY['env.manage']::text[]
+       WHERE project_id = ${w.projectId} AND user_id = ${bobId}`);
+    try {
+      const word = await said(chat.bob, 'ok, ghi prod2');
+      expect(
+        refusalCodes((await approve(word, { kind: 'testing-profile', name: 'prod2' })).body),
+      ).toEqual(['SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE']);
+      const asVariable = await approve(word, { kind: 'variable', name: 'prod2' });
+      expect(asVariable.status, JSON.stringify(asVariable.body)).toBe(201);
+      const written = await profile('prod2');
+      expect(refusalCodes(written.body), JSON.stringify(written.body)).toEqual([
+        'TIER_ACT_EXCEEDS',
+      ]);
+    } finally {
+      await db.execute(sql`
+        UPDATE project_members SET role = 'viewer', grants = ARRAY[]::text[]
+         WHERE project_id = ${w.projectId} AND user_id = ${bobId}`);
+    }
+  });
+
+  it('(1202’s judge) a question that mentions production approves nothing there', async () => {
+    const asked = await said(chat.alice, 'production có chậm không? is production slow?');
+    expect(
+      refusalCodes((await approve(asked, { kind: 'environment', name: 'production' })).body),
+    ).toEqual(['SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION']);
+    expect(refusalCodes((await orderTtl('CART_TTL')).body)).toEqual(['TIER_ACT_EXCEEDS']);
   });
 });

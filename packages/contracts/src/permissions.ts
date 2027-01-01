@@ -37,8 +37,8 @@ const SERVERS_READ = ["servers.read"] as const;
 
 /**
  * Order, claim and report infrastructure commands (ISS-1847): a member's, and a support room's
- * account on its room's project. A read and a dev or stg write run at once; a prod write waits for
- * `servers.approve`, which neither a member nor a room's account holds by default.
+ * account on its room's project. An order runs at once unless the project's own tier policy holds
+ * it (ISS-2418), where it waits for a holder of `servers.approve` or their word in a room.
  */
 const SERVERS_COMMAND = ["servers.command"] as const;
 

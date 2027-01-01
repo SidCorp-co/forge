@@ -78,6 +78,13 @@ export async function recordTierApproval(
       `${input.message} does not name \`${input.resource.name}\` in ${who}'s own words, so it approves nothing there: ask them in the room for their word naming it, then cite that message. Nothing was recorded`,
     );
   }
+  if (said.text?.includes('?')) {
+    return no(
+      'SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION',
+      '/message',
+      `${input.message} asks a question, and a question approves nothing: ask ${who} for their plain word naming \`${input.resource.name}\`, then cite that message. Nothing was recorded`,
+    );
+  }
   const row = await keepTierApproval({
     projectId: actor.projectId,
     act: input.act,

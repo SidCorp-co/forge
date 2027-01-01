@@ -2497,6 +2497,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RULING_MESSAGE_NOT_THE_ACT",
 	"SUPPORT_TIER_APPROVAL_MESSAGE_UNKNOWN",
 	"SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE",
+	/** A tier word cited from a message that asks a question (ISS-2418 c4): a question approves nothing. */
+	"SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION",
 	/** An issue.rule reason too long to leave room for the citation of the owner's message in the ruling. */
 	"SUPPORT_RULING_REASON_TOO_LONG",
 	/** A landed release's promotion from a room for a release that does not read landed, saying its state (ISS-1724). */
@@ -2868,6 +2870,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_RULING_MESSAGE_NOT_THE_ACT: 400,
 	SUPPORT_TIER_APPROVAL_MESSAGE_UNKNOWN: 404,
 	SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE: 403,
+	SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION: 400,
 	SUPPORT_RULING_REASON_TOO_LONG: 400,
 	SUPPORT_RELEASE_PROMOTE_NOT_LANDED: 409,
 	SUPPORT_RELEASE_PROMOTE_SETTLED: 409,

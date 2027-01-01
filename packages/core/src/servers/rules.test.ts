@@ -46,10 +46,17 @@ describe('what a machine allows', () => {
     expect(prod.some((a) => a.action === 'set_command')).toBe(true);
   });
 
-  it('exec, delete_pod, scale and delete wait for approval on dev too', () => {
-    const dev = serverActionsOf('k8s', 'dev');
+  it('exec, delete_pod, scale and delete wait only where the project policy holds a write (ISS-2418 c1)', () => {
+    const held = effectiveTierAllows({ development: { write: 'approval' } }).development;
     for (const action of SERVER_APPROVAL_ACTIONS) {
-      expect(dev.find((a) => a.action === action)?.needsApproval, action).toBe(true);
+      expect(
+        serverActionsOf('k8s', 'prod').find((a) => a.action === action)?.needsApproval,
+        action,
+      ).toBe(false);
+      expect(
+        serverActionsOf('k8s', 'dev', held).find((a) => a.action === action)?.needsApproval,
+        action,
+      ).toBe(true);
     }
   });
 

@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const prod = `prod-k8s-${tag}`;
@@ -68,6 +69,11 @@ beforeAll(async () => {
   const ownerUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
+  // ISS-2418: a write waits only where the project's own tier policy holds it, as this one does
+  const held = { write: 'approval' };
+  await seedTierPolicy(projectId, {
+    allows: { development: held, staging: held, production: held },
+  });
   await addProjectMember(projectId, agentUser.id, 'member');
   ownerId = ownerUser.id;
   agentId = agentUser.id;
@@ -241,7 +247,7 @@ describe('a set_command and a session line take the same paths, with no client l
   const line = (sessionId: string, l: Record<string, unknown>) =>
     api(agent, 'POST', `/api/projects/${projectId}/servers/session-lines`, { sessionId, line: l });
 
-  it('a set_command whose argv no list named waits for a person even on dev, showing the exact argv', async () => {
+  it('a set_command whose argv no list named waits for a person on dev where the policy holds it, showing the exact argv', async () => {
     const argv = ['php', 'artisan', 'catalog:work', '--queue=catalog'];
     const res = await api(agent, 'POST', base(), {
       server: dev,

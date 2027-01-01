@@ -121,7 +121,11 @@ export async function admitSignInAct(
 ): Promise<void> {
   const refused = signInTierRefusal(input);
   const word = refused
-    ? await approvalFor(input.projectId, [input.resource.name, input.ref ?? null], 'configure')
+    ? await approvalFor(
+        input.projectId,
+        [input.resource, input.ref ? { kind: 'secret', name: input.ref } : null],
+        'configure',
+      )
     : null;
   if (refused && !word) throw refused;
   await recordProductionAct({

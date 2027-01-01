@@ -32,6 +32,7 @@ import { readGateProfile } from './gates.js';
 import { projectConfigPorts } from './ports.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
+import { variableWords } from './tier-approvals.js';
 import { admittedAt, tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import {
@@ -133,7 +134,7 @@ export async function admitWriter(
         { kind: 'environment', name: target.environment },
         'configure',
       );
-      if (await admittedAt(projectId, decision, [target.key ?? null, target.environment])) return;
+      if (await admittedAt(projectId, decision, variableWords(target))) return;
       throw tierActExceeds(
         decision,
         `a holder of ${ENV_MANAGE}`,

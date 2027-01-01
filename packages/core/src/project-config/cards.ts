@@ -40,6 +40,10 @@ export const PROJECT_CONFIG_REST_CARDS = {
         when: 'a judge needs an actor or service it cannot sign in as on an environment',
         do: 'get the profile, add the actor naming its secret:// reference, and write it whole back',
       },
+      {
+        when: 'the write is refused TIER_ACT_EXCEEDS: the project’s own tier policy holds it',
+        do: 'ask a project admin in the room for their word naming the profile, record it at POST …/support/tier-approvals { act: "configure", resource: { kind: "testing-profile", name } }, then write again; never send them to a page',
+      },
     ],
     practice: [
       'Its document names references, never values; an actor whose secret is a bare password holds signIn { loginRoute, email, loginAuth? }, else the write is refused TESTING_ACTOR_SECRET_UNUSABLE; the id in the document is the one in the URL.',
