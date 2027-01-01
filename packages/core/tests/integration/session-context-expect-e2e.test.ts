@@ -25,6 +25,10 @@ import {
   truncateAll,
 } from '../helpers/factories.js';
 
+const SESSION_A = randomUUID();
+const SESSION_B = randomUUID();
+const SESSION_C = randomUUID();
+
 describe('ISS-959 A — conditional sessionContext write', () => {
   beforeEach(async () => {
     await truncateAll();
@@ -42,6 +46,15 @@ describe('ISS-959 A — conditional sessionContext write', () => {
               ${user.id}, ${split.rest ? JSON.stringify(split.rest) : null}::text::jsonb)
     `);
     if (split.lease.present || split.branch) await writeSplitSessionContext(db, id, split);
+    for (const session of [SESSION_A, SESSION_B, SESSION_C]) {
+      const runId = randomUUID();
+      await db.execute(sql`
+        INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+        VALUES (${runId}, ${project.id}, 'interactive', 'running', '{}'::jsonb)`);
+      await db.execute(sql`
+        INSERT INTO agent_sessions (id, project_id, user_id, pipeline_run_id, kind, status)
+        VALUES (${session}, ${project.id}, ${user.id}, ${runId}, 'chat', 'idle')`);
+    }
     const token = await userToken(user.id);
     return { id, token };
   }
@@ -67,14 +80,14 @@ describe('ISS-959 A — conditional sessionContext write', () => {
   }
 
   const RENEWED = new Date().toISOString();
-  const leaseA = { lease: { holder: 'session-a', pid: '1', renewedAt: RENEWED, minutes: 60 } };
-  const leaseB = { lease: { holder: 'session-b', pid: '2', renewedAt: RENEWED, minutes: 60 } };
+  const leaseA = { lease: { holder: SESSION_A, pid: '1', renewedAt: RENEWED, minutes: 60 } };
+  const leaseB = { lease: { holder: SESSION_B, pid: '2', renewedAt: RENEWED, minutes: 60 } };
 
   // ISS-995: `{holder, until, next}` was stored with 200, and only the next move refused NO_HOLDER
   it('refuses a lease of the wrong shape at the write, naming the shape, and stores nothing', async () => {
     const { id, token } = await seed(leaseA);
     const res = await patch(id, token, {
-      sessionContext: { lease: { holder: 'session-b', until: RENEWED, next: 'build' } },
+      sessionContext: { lease: { holder: SESSION_B, until: RENEWED, next: 'build' } },
     });
     expect(res.status, JSON.stringify(res.body)).toBe(400);
     expect(JSON.stringify(res.body)).toContain('renewedAt is not a parseable timestamp');
@@ -109,7 +122,7 @@ describe('ISS-959 A — conditional sessionContext write', () => {
     });
     expect(first.status).toBe(200);
 
-    const loser = { lease: { holder: 'session-c', pid: '3', renewedAt: RENEWED, minutes: 60 } };
+    const loser = { lease: { holder: SESSION_C, pid: '3', renewedAt: RENEWED, minutes: 60 } };
     const second = await patch(id, token, {
       sessionContext: loser,
       expect: { sessionContext: leaseA },
@@ -145,13 +158,13 @@ describe('ISS-959 A — conditional sessionContext write', () => {
 
   it('AC7 — an `expect` differing only in key order is accepted', async () => {
     const stored = {
-      lease: { holder: 'session-a', pid: '1', renewedAt: RENEWED, minutes: 60 },
+      lease: { holder: SESSION_A, pid: '1', renewedAt: RENEWED, minutes: 60 },
       branch: 'ISS-959',
     };
     const { id, token } = await seed(stored);
     const reordered = {
       branch: 'ISS-959',
-      lease: { minutes: 60, renewedAt: RENEWED, pid: '1', holder: 'session-a' },
+      lease: { minutes: 60, renewedAt: RENEWED, pid: '1', holder: SESSION_A },
     };
     const res = await patch(id, token, {
       sessionContext: leaseB,
@@ -204,7 +217,7 @@ describe('ISS-959 A — conditional sessionContext write', () => {
       patch(id, token, { sessionContext: leaseB, expect: { sessionContext: leaseA } }),
       patch(id, token, {
         sessionContext: {
-          lease: { holder: 'session-c', pid: '3', renewedAt: RENEWED, minutes: 60 },
+          lease: { holder: SESSION_C, pid: '3', renewedAt: RENEWED, minutes: 60 },
         },
         expect: { sessionContext: leaseA },
       }),
@@ -214,7 +227,7 @@ describe('ISS-959 A — conditional sessionContext write', () => {
     const winner =
       one.status === 200
         ? leaseB
-        : { lease: { holder: 'session-c', pid: '3', renewedAt: RENEWED, minutes: 60 } };
+        : { lease: { holder: SESSION_C, pid: '3', renewedAt: RENEWED, minutes: 60 } };
     expect(await storedContext(id)).toEqual(winner);
   });
 });

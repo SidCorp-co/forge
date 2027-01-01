@@ -7,8 +7,8 @@
  * written from the master's box. It never names a build no live lease holds, and never twice a build
  * a run already lists.
  *
- * ISS-1109 (UI-E residuals 1 and 2): every pane on a box leases under one holder id, and a pane may
- * write its lease through another device's token. The master's build is read by the holder, the
+ * ISS-1109 (UI-E residuals 1 and 2): every pane on a box leases under one holder id, and a lease stored
+ * before ISS-2410 may name it from another device. The master's build is read by the holder, the
  * master's identity, never by the device that wrote one lease; and the issue's own row names that
  * build the master's, never "Run", by the same rule (`issues/master-lease.ts:leaseByMasterSql`).
  *
@@ -37,6 +37,7 @@ const LIFECYCLE = { 'X-Forge-Lifecycle': '10' };
 let projectId = '';
 let masterBox = '';
 let otherBox = '';
+let otherDevice = '';
 let reader = '';
 const ids = new Map<number, string>();
 
@@ -54,7 +55,7 @@ beforeAll(async () => {
   projectId = await projectBuiltFrom(admin.id, null);
   await addProjectMember(projectId, admin.id, 'admin');
   const masterDevice = await createTestDevice(admin.id, { name: 'box' });
-  const otherDevice = await createTestDevice(admin.id, { name: 'other' });
+  otherDevice = await createTestDevice(admin.id, { name: 'other' });
   await bindTestRunner(projectId, masterDevice);
   masterBox = await boxPat(admin.id, masterDevice, 'box-master');
   otherBox = await boxPat(admin.id, otherDevice, 'box-other');
@@ -178,7 +179,26 @@ describe("ISS-1109 the master's build is read by its holder, on the bar and on t
   };
 
   it("names a lease the master's holder wrote from another box the master's build", async () => {
-    await lease(4, otherBox, 'forge-master-box');
+    const refused = await api(
+      otherBox,
+      'PATCH',
+      `/api/issues/${id(4)}`,
+      {
+        sessionContext: {
+          lease: { holder: 'forge-master-box', renewedAt: new Date().toISOString(), minutes: 300 },
+        },
+      },
+      LIFECYCLE,
+    );
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    const stored = {
+      holder: 'forge-master-box',
+      renewedAt: new Date().toISOString(),
+      minutes: 300,
+    };
+    await db.execute(sql`
+      INSERT INTO issue_work_state (issue_id, lease, lease_device_id)
+      VALUES (${id(4)}, ${JSON.stringify(stored)}::jsonb, ${otherDevice})`);
     await atStep(4, 12);
     const build = ((await live()).leased as Doc[]).find((b) => b.issue.key === 'ISS-4');
     expect(build?.holder).toBe('forge-master-box');

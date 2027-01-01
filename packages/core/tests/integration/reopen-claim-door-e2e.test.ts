@@ -125,8 +125,15 @@ describe('a criterion fail reopened it and every criterion passes again', () => 
 
   it('reaches awaiting_release by following the advice: claim, move to in_progress, then release', async () => {
     await reopenedAllPassing();
+    const [session] = await rows<{ id: string }>(sql`
+      WITH run AS (
+        INSERT INTO pipeline_runs (project_id, kind, status, metadata)
+        SELECT project_id, 'interactive', 'running', '{}'::jsonb FROM issues WHERE id = ${issueId}
+        RETURNING id, project_id)
+      INSERT INTO agent_sessions (project_id, user_id, pipeline_run_id, kind, status)
+      SELECT run.project_id, ${ownerId}, run.id, 'chat', 'idle' FROM run RETURNING id`);
     const lease = {
-      holder: 'judge-run',
+      holder: String(session?.id),
       renewedAt: new Date().toISOString(),
       minutes: 60,
     };

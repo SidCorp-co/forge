@@ -274,10 +274,16 @@ describe('REQ-74 r3 BC-3: a criterion a close moved out fails on the issue it we
     ]);
     const dest = await tracing(req, 2, 'in_progress', null, []);
     await passed(closed, 2);
+    const [master] = await rows<{ id: string }>(sql`
+      WITH run AS (
+        INSERT INTO pipeline_runs (project_id, kind, status, metadata)
+        VALUES (${projectId}, 'interactive', 'running', '{}'::jsonb) RETURNING id)
+      INSERT INTO agent_sessions (project_id, user_id, pipeline_run_id, kind, status)
+      SELECT ${projectId}, ${ownerId}, run.id, 'chat', 'idle' FROM run RETURNING id`);
     await ok(
       api(token, 'PATCH', `/api/issues/${closed}`, {
         sessionContext: {
-          lease: { holder: 'master-of-iss-1', renewedAt: new Date().toISOString(), minutes: 60 },
+          lease: { holder: master?.id, renewedAt: new Date().toISOString(), minutes: 60 },
         },
         releaseNotes: { section: 'Skip', userFacing: '-' },
       }),

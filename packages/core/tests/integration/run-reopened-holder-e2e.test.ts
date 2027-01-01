@@ -281,7 +281,15 @@ describe('ISS-589 r2 only the run holding a reopened issue moves it to in_progre
   it("a lease written by a token bound to no box is that token's: it moves, another is refused", async () => {
     const issue = await closedIssue(7);
     await reopened(issue.id);
-    const lease = { holder: 'laptop-claim', renewedAt: new Date().toISOString(), minutes: 60 };
+    const session = randomUUID();
+    const chat = randomUUID();
+    await db.execute(sql`
+      INSERT INTO pipeline_runs (id, project_id, kind, status, metadata)
+      VALUES (${chat}, ${world.projectId}, 'interactive', 'running', '{}'::jsonb)`);
+    await db.execute(sql`
+      INSERT INTO agent_sessions (id, project_id, pipeline_run_id, kind, status)
+      VALUES (${session}, ${world.projectId}, ${chat}, 'chat', 'idle')`);
+    const lease = { holder: session, renewedAt: new Date().toISOString(), minutes: 60 };
     const claimed = await api(
       world.memberPat,
       'PATCH',
@@ -296,7 +304,7 @@ describe('ISS-589 r2 only the run holding a reopened issue moves it to in_progre
       403,
       'NOT_THE_HOLDER',
     ]);
-    expect(JSON.stringify(refused.body)).toContain('laptop-claim');
+    expect(JSON.stringify(refused.body)).toContain(session);
     expect(JSON.stringify(refused.body)).not.toContain('tokenId');
 
     const taken = await move(world.memberPat, issue.id, 'in_progress');

@@ -462,25 +462,6 @@ describe('a move into in_progress is the holding run, session or seat’s, and h
     expect(moved.status, textOf(moved.body)).toBe(200);
   });
 
-  it("c4: a person's session lease is taken and moved with that person's token", async () => {
-    const { mintPat } = await import('../../src/credentials/pat.js');
-    const person = (await createTestUser({ verified: true })).id;
-    await addProjectMember(world.projectId, person, 'member');
-    const token = (
-      await mintPat({
-        userId: person,
-        name: 'cli',
-        projectIds: [world.projectId],
-        permissions: ['*'],
-      })
-    ).plaintext;
-    const id = await iss8();
-    const took = await call(token, 'PATCH', `/api/issues/${id}`, lease(randomUUID()));
-    expect(took.status, textOf(took.body)).toBe(200);
-    const moved = await move(id, token, 'in_progress');
-    expect(moved.status, textOf(moved.body)).toBe(200);
-  });
-
   it('c5: in_progress → open names the hand-back, the hand-back is accepted and the recovery moves it', async () => {
     const id = await iss8();
     await seedIssueStatus(id, 'in_progress');

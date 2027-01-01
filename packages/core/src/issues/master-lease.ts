@@ -1,7 +1,7 @@
 // Whether a lease on an issue is the project's master's own, said by one rule for the issue rows and
 // the live bar (ISS-1109, UI-E residuals 1 and 2). Every pane on a box leases under one holder id
-// (`forge-master-sid-xeon-1`, ISS-1104), and a pane may write that lease through another device's
-// token, so the device that wrote one lease does not say whose it is. The holder does: a holder is
+// (`forge-master-sid-xeon-1`, ISS-1104), and a lease stored before ISS-2410 may have been written
+// through another device's token, so that device does not say whose it is. The holder does: a holder is
 // the master's where some lease of the project was written under it from the box a live master
 // session of the project is on.
 
