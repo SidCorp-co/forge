@@ -93,8 +93,8 @@
       "bytes": 1271
     },
     "packages/core/src/support/master-voiced-record-cards.ts": {
-      "literals": 2,
-      "bytes": 675
+      "literals": 3,
+      "bytes": 985
     },
     "packages/core/src/support/ops-prompt.ts": {
       "literals": 5,
@@ -113,8 +113,8 @@
       "bytes": 270
     },
     "packages/core/src/support/render-cards.ts": {
-      "literals": 1,
-      "bytes": 288
+      "literals": 2,
+      "bytes": 546
     },
     "packages/core/src/support/reply-card.ts": {
       "literals": 6,
