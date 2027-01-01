@@ -59,7 +59,6 @@ export const scheduleRuns = pgTable(
     /** The state a script fire left where it changed it; null where it did not. */
     stateAfter: jsonb('state_after'),
     runRecord: jsonb('run_record').$type<ScheduleRunRecord>(),
-    /** The worktrees a fire's session left, as the box that ran it read them once its process ended (ISS-2284 c129). */
     leftWork: jsonb('left_work').$type<CleanupLeftWork>(),
     recordFlaggedAt: timestamp('record_flagged_at', { withTimezone: true }),
     judgedAt: timestamp('judged_at', { withTimezone: true }),

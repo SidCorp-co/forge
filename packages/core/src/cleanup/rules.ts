@@ -368,7 +368,6 @@ export function unreportedWords(projectId: string, run: UnreportedCleanupRun): s
   return `The cleanup run ${run.id} ended at ${run.finishedAt} without its report${why}. ${leftWords(run.leftWork)} Land what it left, then report it once with POST /api/projects/${projectId}/cleanup-reports { fire: "${run.id}", ... }, which the window shows as finished after that run ended.`;
 }
 
-/** What the run's box read of its worktrees, tree by tree (ISS-2284 c129). */
 function leftWords(left: UnreportedCleanupRun['leftWork']): string {
   if (!left)
     return 'Its box has not said what its worktrees hold, so they may hold work it never landed.';

@@ -225,7 +225,6 @@ scheduleRoutes.post(
     ),
 );
 
-/** What a fire's session left in its worktrees, said by the box that ran it once its process ended (ISS-2284 c129). */
 scheduleRoutes.post(
   '/sessions/:sessionId/left-work',
   requireUserOrDevice(),

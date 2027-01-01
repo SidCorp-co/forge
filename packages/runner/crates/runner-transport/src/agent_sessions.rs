@@ -314,8 +314,6 @@ pub struct SessionPatch {
 
 const MAX_ATTEMPTS: u32 = 4;
 
-/// What a schedule fire's session left in its worktrees, once its process ended (ISS-2284 c129):
-/// core keeps it on the fire, so the window's last run and the next brief name it.
 pub async fn report_left_work(
     client: &CoreClient,
     session_id: &str,

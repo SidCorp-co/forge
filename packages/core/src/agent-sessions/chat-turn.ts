@@ -211,7 +211,6 @@ interface TurnPlan {
   confined: boolean;
   ungated: boolean;
   keepResident: boolean;
-  /** A schedule fire's session: its box says what the session's worktrees hold once its process ends (ISS-2284 c129). */
   reportLeftWork: boolean;
   checkout: CheckoutView | null;
 }

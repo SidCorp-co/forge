@@ -134,11 +134,6 @@ export async function unreportedRunBefore(
   };
 }
 
-/**
- * Keep on a fire what its session's worktrees held once the session's process ended, as the box
- * that ran it read them (ISS-2284 c129). Only that box may say it; a session no fire started is
- * refused by name. The newest reading replaces an earlier one.
- */
 export async function recordFireLeftWork(args: {
   deviceId: string;
   sessionId: string;

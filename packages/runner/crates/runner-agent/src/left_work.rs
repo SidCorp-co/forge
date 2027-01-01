@@ -1,13 +1,4 @@
-//! What a schedule fire's session left in its checkout's worktrees, said once its process ends
-//! (ISS-2284 c129, FB-1894).
-//!
-//! agenfold's cleanup run 63a3944e went silent at 33 minutes with a tested commit it never pushed,
-//! and its window read failed with no report until a master happened to look. Core can fail a
-//! silent session; only the box can read the disk it worked on. So the box reads every worktree of
-//! the turn's checkout once the session's process has ended, keeps those holding commits on no
-//! remote made since the turn started, or created since then with files uncommitted, and tells
-//! core, which keeps it on the fire. An empty list says the run left nothing; a checkout git cannot
-//! list says so instead.
+//! What a fire's session left in its worktrees, told to core once its process ends (ISS-2284 c129).
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -19,11 +10,9 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::RunnerEvent;
 
-/// How long after its turn stopped streaming a session's process is waited for. Core ends the
-/// stream of a session it failed while the process may still be working toward its commit.
+/// Core ends the stream of a session it failed while its process may still be committing.
 pub(crate) const PROCESS_END_WAIT: Duration = Duration::from_secs(3 * 60 * 60);
 
-/// The most trees one report names, as core takes them.
 const MAX_TREES: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -42,7 +31,6 @@ pub(crate) struct LeftWork {
     pub unread: Option<String>,
 }
 
-/// One worktree `git worktree list --porcelain` names.
 struct Listed {
     path: String,
     head: Option<String>,
@@ -73,7 +61,6 @@ fn secs(t: SystemTime) -> u64 {
     t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// When git made the worktree's own admin directory, which a checkout's main tree has none of.
 async fn made_at(dir: &Path) -> Option<u64> {
     let admin = git_line(dir, &["rev-parse", "--absolute-git-dir"]).await?;
     if !admin.contains("/worktrees/") {
@@ -87,7 +74,6 @@ async fn count(dir: &Path, args: &[&str]) -> Option<u32> {
     git_line(dir, args).await?.parse().ok()
 }
 
-/// Read what the worktrees of `checkout` hold that the turn begun at `since` left.
 pub(crate) async fn read(checkout: &Path, since: SystemTime) -> LeftWork {
     let since = secs(since);
     let listing = match git(checkout, &["worktree", "list", "--porcelain"]).await {
@@ -140,15 +126,12 @@ pub(crate) async fn read(checkout: &Path, since: SystemTime) -> LeftWork {
     }
 }
 
-/// A fire session's turn, watched until its process ends.
 pub(crate) struct Watch {
     began: SystemTime,
     ended: oneshot::Receiver<()>,
 }
 
-/// Hand `consume` the turn's events through a relay that keeps draining once `consume` stops
-/// reading, as it does when core ends the session, and answers when the process itself has ended:
-/// its last sender gone. A fire's session may still commit after core stopped its stream.
+/// The relay keeps draining after `consume` stops reading, and answers once the last sender is gone.
 pub(crate) fn watch(
     mut from: mpsc::Receiver<RunnerEvent>,
     report: bool,
@@ -180,7 +163,6 @@ pub(crate) fn watch(
     )
 }
 
-/// Once a watched session's process has ended, or `PROCESS_END_WAIT` has passed, read and tell core.
 pub(crate) fn report_once_ended(
     watch: Option<Watch>,
     client: &CoreClient,
@@ -197,7 +179,6 @@ pub(crate) fn report_once_ended(
     });
 }
 
-/// Read what the session left and tell core, which keeps it on the fire that started the session.
 pub(crate) async fn report(
     client: &CoreClient,
     session_id: &str,

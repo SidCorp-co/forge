@@ -63,7 +63,6 @@ beforeEach(async () => {
   token = await userToken(ownerId);
 });
 
-/** A paired box's own credential, fenced to no project, as a box a person paired holds one. */
 const deviceToken = async (deviceId: string) =>
   (
     await mintPat({
@@ -257,8 +256,6 @@ describe('a cleanup fire whose session completes (BC-9, ISS-814)', () => {
 });
 
 describe('a cleanup fire whose box says what its session left (ISS-2284 c129)', () => {
-  // ISS-2284 c129 (FB-1894): agenfold's run 63a3944e went silent at 33 minutes with a tested commit
-  // it never pushed, and the window read failed with no report and no branch until a master looked.
   it('failed for silence with a commit it never pushed, names that branch and commit on the window and in the next brief', async () => {
     const { fireId, sessionId, scheduleId } = await liveFire();
     const boxId = await createTestDevice(ownerId, { name: 'sid-xeon-1' });

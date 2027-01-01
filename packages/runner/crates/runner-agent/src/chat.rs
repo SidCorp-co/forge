@@ -84,8 +84,6 @@ struct StartFrame {
     /// a support group's session (REQ-75 BC-11). See `JobSpec::keep_resident`.
     #[serde(default)]
     keep_resident: bool,
-    /// Core's word that the session is a schedule fire's: once its process ends, this box says
-    /// what the checkout's worktrees hold (ISS-2284 c129). See `left_work`.
     #[serde(default)]
     report_left_work: bool,
     /// How a confined session sees its checkout (REQ-75 r5 BC-27); see `chat_checkout::ViewFields`.
@@ -143,7 +141,6 @@ struct SendFrame {
     /// See `StartFrame::keep_resident`.
     #[serde(default)]
     keep_resident: bool,
-    /// See `StartFrame::report_left_work`.
     #[serde(default)]
     report_left_work: bool,
     /// See `StartFrame::view`.
@@ -175,7 +172,6 @@ struct Turn {
     ungated: bool,
     /// See `StartFrame::keep_resident`.
     keep_resident: bool,
-    /// See `StartFrame::report_left_work`.
     report_left_work: bool,
     /// See `StartFrame::checkout`: resolved, and for `build` already pointing `repo_path` at the
     /// room's working copy.
