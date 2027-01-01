@@ -110,7 +110,9 @@ describe('an agreed requirement a live decision holds (ISS-2096 c34)', () => {
     const on = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
     await decide(key, req158Until(on));
     const { page, standings } = await waitsOf(key);
-    expect(page.act).toMatch(new RegExp(`^held by a decision while ${on}: if no requirement verdict`));
+    expect(page.act).toMatch(
+      new RegExp(`^held by a decision while ${on}: if no requirement verdict`),
+    );
     expect(page.act).toMatch(/; then break down$/);
     expect(page.act).not.toMatch(OVERDUE);
     expect(page.rule).not.toMatch(OVERDUE);
