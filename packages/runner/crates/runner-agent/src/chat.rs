@@ -35,6 +35,7 @@ use crate::chat_attachments::{
 use crate::chat_checkout;
 use crate::chat_transcript::{consume, patch_failed};
 use crate::claude_code::{room, ClaudeCodeRunner, Priority, Resident, TurnPlacing};
+use crate::left_work;
 use crate::CheckoutView;
 use crate::Confinement;
 use crate::JobSpec;
@@ -83,6 +84,10 @@ struct StartFrame {
     /// a support group's session (REQ-75 BC-11). See `JobSpec::keep_resident`.
     #[serde(default)]
     keep_resident: bool,
+    /// Core's word that the session is a schedule fire's: once its process ends, this box says
+    /// what the checkout's worktrees hold (ISS-2284 c129). See `left_work`.
+    #[serde(default)]
+    report_left_work: bool,
     /// How a confined session sees its checkout (REQ-75 r5 BC-27); see `chat_checkout::ViewFields`.
     #[serde(flatten)]
     view: chat_checkout::ViewFields,
@@ -138,6 +143,9 @@ struct SendFrame {
     /// See `StartFrame::keep_resident`.
     #[serde(default)]
     keep_resident: bool,
+    /// See `StartFrame::report_left_work`.
+    #[serde(default)]
+    report_left_work: bool,
     /// See `StartFrame::view`.
     #[serde(flatten)]
     view: chat_checkout::ViewFields,
@@ -167,6 +175,8 @@ struct Turn {
     ungated: bool,
     /// See `StartFrame::keep_resident`.
     keep_resident: bool,
+    /// See `StartFrame::report_left_work`.
+    report_left_work: bool,
     /// See `StartFrame::checkout`: resolved, and for `build` already pointing `repo_path` at the
     /// room's working copy.
     checkout: CheckoutView,
@@ -235,6 +245,7 @@ pub async fn handle_start(
             confined: f.confined,
             ungated: f.ungated,
             keep_resident: f.keep_resident,
+            report_left_work: f.report_left_work,
             checkout,
             siblings,
         },
@@ -302,6 +313,7 @@ pub async fn handle_send(
             confined: f.confined,
             ungated: f.ungated,
             keep_resident: f.keep_resident,
+            report_left_work: f.report_left_work,
             checkout,
             siblings,
         },
@@ -513,6 +525,7 @@ async fn run_turn(
     let spec = chat_spec(&session_id, &prompt, &turn);
 
     let (tx, rx) = mpsc::channel::<RunnerEvent>(200);
+    let (rx, left) = left_work::watch(rx, turn.report_left_work);
     let started = if reuse {
         let handed = match &turn.credential {
             Some(token) => runner.refresh_bearer(&session_id, &token.0).await,
@@ -548,6 +561,7 @@ async fn run_turn(
         .await;
 
     hold.used(consume(client, &session_id, event_seq_base, rx).await);
+    left_work::report_once_ended(left, client, &session_id, &turn.repo_path);
     // Best-effort temp cleanup — runs even on a failed turn (consume always
     // returns). Leaking a temp dir is harmless but we don't want to accumulate.
     cleanup_attachments(turn.attachment_dir.as_deref()).await;
@@ -796,6 +810,7 @@ mod tests {
             confined: f.confined,
             ungated: f.ungated,
             keep_resident: f.keep_resident,
+            report_left_work: f.report_left_work,
             checkout: f.view.view(f.confined).unwrap(),
             siblings: f.view.siblings(f.confined).unwrap(),
         }

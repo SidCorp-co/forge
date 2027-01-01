@@ -211,6 +211,8 @@ interface TurnPlan {
   confined: boolean;
   ungated: boolean;
   keepResident: boolean;
+  /** A schedule fire's session: its box says what the session's worktrees hold once its process ends (ISS-2284 c129). */
+  reportLeftWork: boolean;
   checkout: CheckoutView | null;
 }
 
@@ -293,6 +295,9 @@ async function planTurn(args: DispatchChatTurnArgs): Promise<TurnPlan> {
     confined,
     ungated,
     keepResident,
+    reportLeftWork: Boolean(
+      (session.metadata as { scheduleRunId?: unknown } | null)?.scheduleRunId,
+    ),
     checkout,
   };
 }
@@ -410,6 +415,7 @@ async function boxFrame(
     ...(plan.confined ? { confined: true } : {}),
     ...(plan.ungated ? { ungated: true } : {}),
     ...(plan.keepResident ? { keepResident: true } : {}),
+    ...(plan.reportLeftWork ? { reportLeftWork: true } : {}),
     ...checkoutFields(plan.checkout),
   };
   if (plan.resumable) {

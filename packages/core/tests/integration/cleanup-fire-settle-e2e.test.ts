@@ -8,12 +8,15 @@
  *
  * @direct-test-of packages/core/src/schedules/fires.ts
  * @direct-test-of packages/core/src/schedules/cleanup-window.ts
+ * @direct-test-of packages/core/src/schedules/routes.ts
  */
 
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { transitionSessions } from '../../src/agent-sessions/index.js';
 import { cleanupFirePlan } from '../../src/cleanup/fire.js';
+import { mintPat } from '../../src/credentials/pat.js';
+import { deviceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { db } from '../../src/db/client.js';
 import { agentSessions } from '../../src/db/schema.js';
 import { api, userToken } from '../helpers/api.js';
@@ -60,6 +63,19 @@ beforeEach(async () => {
   token = await userToken(ownerId);
 });
 
+/** A paired box's own credential, fenced to no project, as a box a person paired holds one. */
+const deviceToken = async (deviceId: string) =>
+  (
+    await mintPat({
+      userId: ownerId,
+      name: deviceTokenNameFor(deviceId),
+      scopes: ['read', 'write'],
+      permissions: ['*'],
+      projectIds: [],
+      onBehalfOf: ownerId,
+      deviceId,
+    })
+  ).plaintext;
 const call = async (method: 'GET' | 'POST', path: string, body?: unknown) => {
   const res = await api(token, method, path, body);
   return { status: res.status, body: res.body as Doc };
@@ -84,28 +100,29 @@ const reportCleanup = (body: Doc) =>
     ...body,
   });
 
+async function liveFire(
+  on?: string,
+): Promise<{ fireId: string; sessionId: string; scheduleId: string }> {
+  // ISS-1049: a window exists only where the project turned one on
+  const schedule = { id: on ?? (await turnCleanupWindowOn(projectId, ownerId)) };
+  await debts({ items: [red('low')] });
+  const [run] = await rows<{ id: string }>(sql`
+    INSERT INTO pipeline_runs (project_id, kind, status, started_at, metadata)
+    VALUES (${projectId}, 'system', 'running', now(), '{}'::jsonb) RETURNING id`);
+  const [session] = await rows<{ id: string }>(sql`
+    INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status)
+    VALUES (${projectId}, ${run?.id}, 'chat', 'running') RETURNING id`);
+  const [fire] = await rows<{ id: string }>(sql`
+    INSERT INTO schedule_runs (schedule_id, project_id, trigger, status, session_id, started_at)
+    VALUES (${schedule.id}, ${projectId}, 'manual', 'running', ${session?.id}, now()) RETURNING id`);
+  if (!fire || !session) throw new Error('no cleanup fire was opened');
+  return { fireId: fire.id, sessionId: session.id, scheduleId: schedule.id };
+}
+
 // ISS-814 (fire d496a69e, 2026-10-30): a cleanup session ended its turn "waiting on the merge check",
 // completed, and its fire read `success` with no report behind it, so every change rated high stayed
 // held with nothing saying why. A cleanup fire ends with its report posted or failed, naming the gap.
 describe('a cleanup fire whose session completes (BC-9, ISS-814)', () => {
-  async function liveFire(
-    on?: string,
-  ): Promise<{ fireId: string; sessionId: string; scheduleId: string }> {
-    // ISS-1049: a window exists only where the project turned one on
-    const schedule = { id: on ?? (await turnCleanupWindowOn(projectId, ownerId)) };
-    await debts({ items: [red('low')] });
-    const [run] = await rows<{ id: string }>(sql`
-      INSERT INTO pipeline_runs (project_id, kind, status, started_at, metadata)
-      VALUES (${projectId}, 'system', 'running', now(), '{}'::jsonb) RETURNING id`);
-    const [session] = await rows<{ id: string }>(sql`
-      INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status)
-      VALUES (${projectId}, ${run?.id}, 'chat', 'running') RETURNING id`);
-    const [fire] = await rows<{ id: string }>(sql`
-      INSERT INTO schedule_runs (schedule_id, project_id, trigger, status, session_id, started_at)
-      VALUES (${schedule.id}, ${projectId}, 'manual', 'running', ${session?.id}, now()) RETURNING id`);
-    if (!fire || !session) throw new Error('no cleanup fire was opened');
-    return { fireId: fire.id, sessionId: session.id, scheduleId: schedule.id };
-  }
   const complete = (sessionId: string) =>
     transitionSessions(db, {
       to: 'completed',
@@ -236,5 +253,66 @@ describe('a cleanup fire whose session completes (BC-9, ISS-814)', () => {
     expect(Date.parse(late.lateReport.at)).toBeGreaterThan(Date.parse(late.finishedAt));
     const after = await cleanupFirePlan({ projectId, fireId: next.fireId });
     expect(after.kind === 'run' ? after.prompt : '').not.toContain(fireId);
+  });
+});
+
+describe('a cleanup fire whose box says what its session left (ISS-2284 c129)', () => {
+  // ISS-2284 c129 (FB-1894): agenfold's run 63a3944e went silent at 33 minutes with a tested commit
+  // it never pushed, and the window read failed with no report and no branch until a master looked.
+  it('failed for silence with a commit it never pushed, names that branch and commit on the window and in the next brief', async () => {
+    const { fireId, sessionId, scheduleId } = await liveFire();
+    const boxId = await createTestDevice(ownerId, { name: 'sid-xeon-1' });
+    const box = await deviceToken(boxId);
+    await db.execute(sql`UPDATE agent_sessions SET device_id = ${boxId} WHERE id = ${sessionId}`);
+    await transitionSessions(db, {
+      to: 'failed',
+      set: { failureReason: 'heartbeat_timeout', updatedAt: new Date() },
+      where: eq(agentSessions.id, sessionId),
+      reason: 'heartbeat_timeout',
+      actor: { type: 'sweeper' },
+      source: 'loop-monitor',
+    });
+    expect((await ledger()).body.window.lastRun).toMatchObject({ id: fireId, leftWork: null });
+    const tree = {
+      worktree: '/srv/agenfold/.claude/worktrees/cleanup-1231',
+      branch: 'cleanup/weekly-kr-report',
+      commit: '72fd3574'.padEnd(40, '0'),
+      commitsUnpushed: 1,
+      dirty: false,
+    };
+    const leftWork = (token: string, session: string, body: unknown) =>
+      api(token, 'POST', `/api/schedules/sessions/${session}/left-work`, body);
+    const said = await leftWork(box, sessionId, { trees: [tree], unread: null });
+    expect(said.status, JSON.stringify(said.body)).toBe(200);
+    expect(said.body).toEqual({ fire: fireId });
+    const ended = (await ledger()).body.window.lastRun;
+    expect(ended).toMatchObject({ id: fireId, status: 'failed', reported: false });
+    expect(ended.leftWork).toMatchObject({ box: 'sid-xeon-1', trees: [tree], unread: null });
+    const next = await liveFire(scheduleId);
+    const plan = await cleanupFirePlan({ projectId, fireId: next.fireId });
+    const brief = plan.kind === 'run' ? plan.prompt : plan.kind;
+    expect(brief).toContain(`The cleanup run ${fireId} ended at`);
+    expect(brief).toContain(
+      `On box sid-xeon-1 it left: ${tree.worktree} on cleanup/weekly-kr-report at ${tree.commit}, 1 commit(s) on no remote.`,
+    );
+
+    const person = await leftWork(token, sessionId, { trees: [], unread: null });
+    expect(person.status).toBe(403);
+    expect((person.body as Doc).error.code).toBe('LEFT_WORK_BOX_ONLY');
+    const other = await deviceToken(await createTestDevice(ownerId, { name: 'gwork' }));
+    const stranger = await leftWork(other, sessionId, { trees: [], unread: null });
+    expect(stranger.status).toBe(404);
+    expect((stranger.body as Doc).error.code).toBe('LEFT_WORK_NO_FIRE');
+    const shape = await leftWork(box, sessionId, {
+      trees: [{ ...tree, commit: 'HEAD' }],
+      unread: null,
+    });
+    expect(shape.status).toBe(400);
+
+    expect((await leftWork(box, sessionId, { trees: [], unread: null })).status).toBe(200);
+    const nothing = await cleanupFirePlan({ projectId, fireId: next.fireId });
+    expect(nothing.kind === 'run' ? nothing.prompt : '').toContain(
+      'Its box sid-xeon-1 read no worktree holding work it left.',
+    );
   });
 });

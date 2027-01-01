@@ -293,6 +293,40 @@ export interface CleanupWindowRun {
 	reported: boolean;
 	error: string | null;
 	lateReport: CleanupLateReport | null;
+	/** What the run left in its checkout's worktrees, as its box read it once the run's process ended; null until a box reports it (ISS-2284 c129). */
+	leftWork: CleanupLeftWork | null;
+}
+
+/** `POST /api/schedules/sessions/:sessionId/left-work`: the worktrees a fire's session left, read by the box that ran it. */
+export const cleanupLeftWorkSchema = z
+	.object({
+		trees: z
+			.array(
+				z
+					.object({
+						worktree: z.string().min(1).max(1024),
+						branch: z.string().max(400).nullable(),
+						commit: z.string().regex(/^[0-9a-f]{7,64}$/),
+						commitsUnpushed: z.number().int().nonnegative().nullable(),
+						dirty: z.boolean().nullable(),
+					})
+					.strict(),
+			)
+			.max(20),
+		unread: z.string().min(1).max(500).nullable(),
+	})
+	.strict();
+
+export type CleanupLeftTree = z.infer<
+	typeof cleanupLeftWorkSchema
+>["trees"][number];
+
+/** `trees` empty with `unread` null: the run left nothing; `unread` set: the box could not read its checkout. */
+export interface CleanupLeftWork {
+	at: string;
+	box: string;
+	trees: CleanupLeftTree[];
+	unread: string | null;
 }
 
 export interface CleanupLateReport {

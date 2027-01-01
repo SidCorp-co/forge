@@ -9,6 +9,7 @@ export { SCHEDULE_REST_CARDS } from './cards.js';
 export {
   type CleanupWindow,
   readCleanupWindow,
+  recordFireLeftWork,
   type UnreportedCleanupRun,
   unreportedRunBefore,
 } from './cleanup-window.js';

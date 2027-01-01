@@ -365,7 +365,20 @@ export function cleanupBrief(args: {
 
 export function unreportedWords(projectId: string, run: UnreportedCleanupRun): string {
   const why = run.error ? ` (${run.error.slice(0, 300)})` : '';
-  return `The cleanup run ${run.id} ended at ${run.finishedAt} without its report${why}. Its worktree may hold work it never landed: land what it left, then report it once with POST /api/projects/${projectId}/cleanup-reports { fire: "${run.id}", ... }, which the window shows as finished after that run ended.`;
+  return `The cleanup run ${run.id} ended at ${run.finishedAt} without its report${why}. ${leftWords(run.leftWork)} Land what it left, then report it once with POST /api/projects/${projectId}/cleanup-reports { fire: "${run.id}", ... }, which the window shows as finished after that run ended.`;
+}
+
+/** What the run's box read of its worktrees, tree by tree (ISS-2284 c129). */
+function leftWords(left: UnreportedCleanupRun['leftWork']): string {
+  if (!left)
+    return 'Its box has not said what its worktrees hold, so they may hold work it never landed.';
+  if (left.unread) return `Its box ${left.box} could not read its worktrees: ${left.unread}.`;
+  if (left.trees.length === 0) return `Its box ${left.box} read no worktree holding work it left.`;
+  const trees = left.trees.map(
+    (t) =>
+      `${t.worktree} on ${t.branch ?? 'a detached head'} at ${t.commit}, ${t.commitsUnpushed ?? 'an uncounted number of'} commit(s) on no remote${t.dirty ? ', with uncommitted files' : ''}`,
+  );
+  return `On box ${left.box} it left: ${trees.join('; ')}.`;
 }
 
 /** The cleanup window, as the ledger and the brief name it. */

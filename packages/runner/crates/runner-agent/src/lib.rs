@@ -12,6 +12,7 @@ mod chat_live;
 mod chat_transcript;
 pub mod chat_turns;
 pub mod claude_code;
+mod left_work;
 pub mod room_launch;
 pub mod support_build;
 

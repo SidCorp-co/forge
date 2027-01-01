@@ -314,6 +314,19 @@ pub struct SessionPatch {
 
 const MAX_ATTEMPTS: u32 = 4;
 
+/// What a schedule fire's session left in its worktrees, once its process ended (ISS-2284 c129):
+/// core keeps it on the fire, so the window's last run and the next brief name it.
+pub async fn report_left_work(
+    client: &CoreClient,
+    session_id: &str,
+    left: serde_json::Value,
+) -> Result<()> {
+    let path = format!("/api/schedules/sessions/{session_id}/left-work");
+    let resp = status::sent(client.post(&path).json(&left), "left-work report").await?;
+    status::checked(resp, "left-work report").await?;
+    Ok(())
+}
+
 /// `POST /api/agent-sessions/:id/ack` (ISS-584 C). Tells core "this runner
 /// received the turn and is about to spawn claude" — a positive liveness signal
 /// distinct from the first PATCH (which only lands once claude has emitted

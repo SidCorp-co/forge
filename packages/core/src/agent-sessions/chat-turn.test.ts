@@ -402,7 +402,7 @@ describe('dispatchChatTurn: a chat door runs confined on its box', () => {
   it('a schedule fire is a run, not a chat: its box is not asked to confine it', async () => {
     state.box = { name: 'box-1', capabilities: {} };
     await dispatchChatTurn(turn({ source: 'schedule.run', scheduleRunId: 'f-1' }));
-    expect(frame()?.data).not.toHaveProperty('confined');
+    expect([frame()?.data.confined, frame()?.data.reportLeftWork]).toEqual([undefined, true]);
     expect(state.calls).not.toContain('boxCapabilities');
   });
 });

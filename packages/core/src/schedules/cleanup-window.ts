@@ -3,7 +3,12 @@
 // reading or recording debt, rating a change high and a release going past the gate never create or
 // enable one, so a project whose window a person disabled, or that never wanted one, keeps none on.
 
-import type { CleanupLateReport, CleanupWindowRun } from '@forge/contracts/cleanup';
+import type {
+  CleanupLateReport,
+  CleanupLeftTree,
+  CleanupLeftWork,
+  CleanupWindowRun,
+} from '@forge/contracts/cleanup';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { scheduleRuns, schedules } from '../db/schema.js';
@@ -36,6 +41,7 @@ async function lastRunOf(
       startedAt: scheduleRuns.startedAt,
       finishedAt: scheduleRuns.finishedAt,
       error: scheduleRuns.error,
+      leftWork: scheduleRuns.leftWork,
       // the column named whole: a bare "id" here would read the report's own id
       reported: sql<boolean>`EXISTS (SELECT 1 FROM cleanup_reports c WHERE c.schedule_run_id = schedule_runs.id)`,
       lateReport: sql<CleanupLateReport | null>`(SELECT jsonb_build_object('reportId', c.id, 'at', to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), 'branch', c.branch, 'commit', c.head_sha)
@@ -57,6 +63,7 @@ async function lastRunOf(
     reported: Boolean(fire.reported),
     error: fire.error ?? null,
     lateReport: fire.lateReport ?? null,
+    leftWork: fire.leftWork ?? null,
   };
 }
 
@@ -90,6 +97,7 @@ export interface UnreportedCleanupRun {
   id: string;
   finishedAt: string;
   error: string | null;
+  leftWork: CleanupLeftWork | null;
 }
 
 export async function unreportedRunBefore(
@@ -97,7 +105,12 @@ export async function unreportedRunBefore(
   fireId: string,
 ): Promise<UnreportedCleanupRun | null> {
   const [row] = await db
-    .select({ id: scheduleRuns.id, finishedAt: scheduleRuns.finishedAt, error: scheduleRuns.error })
+    .select({
+      id: scheduleRuns.id,
+      finishedAt: scheduleRuns.finishedAt,
+      error: scheduleRuns.error,
+      leftWork: scheduleRuns.leftWork,
+    })
     .from(scheduleRuns)
     .innerJoin(schedules, eq(schedules.id, scheduleRuns.scheduleId))
     .where(
@@ -113,5 +126,42 @@ export async function unreportedRunBefore(
     .orderBy(desc(scheduleRuns.createdAt), desc(scheduleRuns.id))
     .limit(1);
   if (!row?.finishedAt) return null;
-  return { id: row.id, finishedAt: row.finishedAt.toISOString(), error: row.error ?? null };
+  return {
+    id: row.id,
+    finishedAt: row.finishedAt.toISOString(),
+    error: row.error ?? null,
+    leftWork: row.leftWork ?? null,
+  };
+}
+
+/**
+ * Keep on a fire what its session's worktrees held once the session's process ended, as the box
+ * that ran it read them (ISS-2284 c129). Only that box may say it; a session no fire started is
+ * refused by name. The newest reading replaces an earlier one.
+ */
+export async function recordFireLeftWork(args: {
+  deviceId: string;
+  sessionId: string;
+  trees: CleanupLeftTree[];
+  unread: string | null;
+}): Promise<{ fire: string } | null> {
+  const [box] = [
+    ...(await db.execute<{ name: string }>(
+      sql`SELECT d.name FROM agent_sessions a JOIN devices d ON d.id = a.device_id
+           WHERE a.id = ${args.sessionId}::uuid AND a.device_id = ${args.deviceId}::uuid`,
+    )),
+  ];
+  if (!box) return null;
+  const leftWork: CleanupLeftWork = {
+    at: new Date().toISOString(),
+    box: box.name,
+    trees: args.trees,
+    unread: args.unread,
+  };
+  const [fire] = await db
+    .update(scheduleRuns)
+    .set({ leftWork })
+    .where(eq(scheduleRuns.sessionId, args.sessionId))
+    .returning({ id: scheduleRuns.id });
+  return fire ? { fire: fire.id } : null;
 }

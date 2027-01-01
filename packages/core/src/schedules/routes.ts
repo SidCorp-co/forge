@@ -1,12 +1,21 @@
+import { cleanupLeftWorkSchema } from '@forge/contracts/cleanup';
 import { scheduleRunRecordSchema } from '@forge/contracts/schedules';
 import { scriptDoorsSchema } from '@forge/contracts/script-sandbox';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { scheduleKinds } from '../db/schema.js';
-import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
+import {
+  type AuthVars,
+  assertEmailVerified,
+  requireAuth,
+  requireUserOrDevice,
+  restActor,
+} from '../middleware/auth.js';
 import { idParamSchema } from '../middleware/route-errors.js';
 import { strictBody, zValidator } from '../middleware/zod-validator.js';
-import { requiresByRule, requiresOnResolved } from '../permissions/index.js';
+import { requiresByRule, requiresNoPermission, requiresOnResolved } from '../permissions/index.js';
+import { recordFireLeftWork } from './cleanup-window.js';
 import { postRunRecord } from './run-record.js';
 import {
   createSchedule,
@@ -133,6 +142,9 @@ const CREATES_BY_KIND = requiresByRule(
 );
 const SCHEDULE_PROJECT = 'the project of the schedule `:id` names';
 const FIRE_PROJECT = 'the project of the fire `:fire` names';
+const BOX_OF_SESSION = requiresNoPermission(
+  "a paired box's device credential admits it, on a session dispatched to that box alone, which `recordFireLeftWork` selects by",
+);
 
 scheduleRoutes.get(
   '/',
@@ -211,4 +223,35 @@ scheduleRoutes.post(
       }),
       201,
     ),
+);
+
+/** What a fire's session left in its worktrees, said by the box that ran it once its process ended (ISS-2284 c129). */
+scheduleRoutes.post(
+  '/sessions/:sessionId/left-work',
+  requireUserOrDevice(),
+  zValidator('param', z.object({ sessionId: z.uuid() }).strict()),
+  BOX_OF_SESSION,
+  strictBody(
+    cleanupLeftWorkSchema,
+    '{ trees: [{ worktree, branch, commit, commitsUnpushed, dirty }], unread } is what a box read of the worktrees a fire session left: trees empty when it left none, unread saying why when the box could not read them',
+  ),
+  async (c) => {
+    const deviceId = c.get('principal') === 'device' ? c.get('deviceId') : undefined;
+    if (!deviceId) {
+      throw new HTTPException(403, {
+        message:
+          'only the box that ran a session says what it left: send this with its device credential',
+        cause: { code: 'LEFT_WORK_BOX_ONLY' },
+      });
+    }
+    const { sessionId } = c.req.valid('param');
+    const recorded = await recordFireLeftWork({ deviceId, sessionId, ...c.req.valid('json') });
+    if (!recorded) {
+      throw new HTTPException(404, {
+        message: `no schedule fire started session ${sessionId} on this box, so nothing keeps what it left`,
+        cause: { code: 'LEFT_WORK_NO_FIRE' },
+      });
+    }
+    return c.json(recorded);
+  },
 );
