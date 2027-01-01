@@ -68,13 +68,20 @@ export function splitProviderConfig(
   return { connection, binding };
 }
 
-export const updateSchema = z.object({
+const updateShape = {
   config: z.record(z.string(), z.unknown()).optional(),
   stages: retiredStagesField,
   secrets: z.record(z.string(), z.unknown()).optional(),
   active: z.boolean().optional(),
   instructions: z.string().max(4000).nullable().optional(),
   agentAccess: agentAccessField,
+};
+
+export const updateSchema = z.strictObject(updateShape, {
+  error: (iss) =>
+    iss.code === 'unrecognized_keys'
+      ? `an integration PATCH takes no ${iss.keys.map((k) => `\`${k}\``).join(', ')}; it takes ${Object.keys(updateShape).join(', ')}${iss.keys.includes('bindingConfig') ? '; a binding is written with PUT /api/projects/:projectId/bindings/:bindingId' : ''}`
+      : undefined,
 });
 
 /**
@@ -99,14 +106,21 @@ export const bindingItemsSchema = z.array(bindingItemSchema).min(1).max(50);
  * Body for `POST /integration-connections`: the owner-scoped connection and, in the same call, the
  * projects it is bound into. One refusal among `bindings` writes nothing, the connection included.
  */
+const connectionCreateShape = {
+  provider: z.string().min(1).max(60),
+  displayName: z.string().min(1).max(200).optional(),
+  config: z.record(z.string(), z.unknown()).default({}),
+  secrets: z.record(z.string(), z.unknown()).default({}),
+  orgId: z.uuid().optional(),
+  bindings: bindingItemsSchema.optional(),
+};
+
 export const connectionCreateSchema = z
-  .object({
-    provider: z.string().min(1).max(60),
-    displayName: z.string().min(1).max(200).optional(),
-    config: z.record(z.string(), z.unknown()).default({}),
-    secrets: z.record(z.string(), z.unknown()).default({}),
-    orgId: z.uuid().optional(),
-    bindings: bindingItemsSchema.optional(),
+  .strictObject(connectionCreateShape, {
+    error: (iss) =>
+      iss.code === 'unrecognized_keys'
+        ? `a connection create takes no ${iss.keys.map((k) => `\`${k}\``).join(', ')}; it takes ${Object.keys(connectionCreateShape).join(', ')}`
+        : undefined,
   })
   .transform((value, ctx) => {
     const decl = declarationOrIssue(value.provider, ctx);
