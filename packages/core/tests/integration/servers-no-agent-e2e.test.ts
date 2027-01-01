@@ -1,8 +1,12 @@
 // FB-1539: an order no infra agent could claim waited ten minutes in silence.
+// ISS-2417: a service added where no agent runs its orders, and an order on it, were taken in silence.
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/rules.ts
 // @direct-test-of packages/core/src/servers/read.ts
 // @direct-test-of packages/core/src/servers/agent-heartbeat.ts
+// @direct-test-of packages/core/src/servers/agent-reach.ts
+// @direct-test-of packages/core/src/servers/command-reap.ts
+// @direct-test-of packages/core/src/servers/service.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -57,8 +61,16 @@ beforeAll(async () => {
   otherAgent = await patToken(otherAgentUser.id, [otherProjectId]);
 }, 120_000);
 
-async function declareAged(server: string) {
+async function declareAged(server: string, services: [string, string][] = []) {
   await declare(projectId, server, 'host', 'prod');
+  // a new machine is held for its first minutes, so services are added before it is aged
+  for (const [service, project] of services) {
+    const add = await api(owner, 'POST', `/api/projects/${projectId}/servers/${server}/services`, {
+      name: service,
+      projectId: project,
+    });
+    expect(add.status, JSON.stringify(add.body)).toBe(201);
+  }
   await rows(sql`UPDATE servers SET created_at = now() - interval '2 days' WHERE name = ${server}`);
 }
 
@@ -67,10 +79,15 @@ async function heldOf(server: string) {
   return list(read.body, 'servers').find((s) => s.name === server)?.agentHeld;
 }
 
-async function plantCommand(server: string, state: string, claimedAgo: string | null) {
+async function plantCommand(
+  server: string,
+  state: string,
+  claimedAgo: string | null,
+  decidedAgo = '0 minutes',
+) {
   const [row] = await rows<{ id: string }>(
     sql`INSERT INTO server_commands (project_id, server_name, environment, action, params, state, mode, decided_at, claimed_at)
-        VALUES (${projectId}, ${server}, 'prod', 'logs', ${JSON.stringify({ target: 'nginx' })}::jsonb, ${state}, 'approved', now(),
+        VALUES (${projectId}, ${server}, 'prod', 'logs', ${JSON.stringify({ target: 'nginx' })}::jsonb, ${state}, 'approved', now() - ${decidedAgo}::interval,
                 ${claimedAgo === null ? null : sql`now() - ${claimedAgo}::interval`})
         RETURNING id`,
   );
@@ -102,7 +119,7 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
     expect(written?.n).toBe(0);
 
     await rows(
-      sql`UPDATE servers SET agent_seen_at = now() - interval '2 hours' WHERE name = ${srv}`,
+      sql`UPDATE servers SET agent_seen_at = now() - interval '2 hours', holder_seen_at = now() - interval '2 hours' WHERE name = ${srv}`,
     );
     const stale = await order(member, srv, 'logs');
     expect(stale.body.code).toBe('SERVER_NO_INFRA_AGENT');
@@ -124,12 +141,7 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
   // projects running services on it passed every few seconds and stamped nothing.
   it('takes the pass of a project that runs a service on the machine as its agent’s', async () => {
     const srv = name('shared-host');
-    await declareAged(srv);
-    const add = await api(owner, 'POST', `/api/projects/${projectId}/servers/${srv}/services`, {
-      name: 'theirs',
-      projectId: otherProjectId,
-    });
-    expect(add.status, JSON.stringify(add.body)).toBe(201);
+    await declareAged(srv, [['theirs', otherProjectId]]);
     expect(await heldOf(srv)).toBe(false);
     const pass = await api(
       otherAgent,
@@ -166,7 +178,7 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
     expect(claim.status, JSON.stringify(claim.body)).toBe(200);
     expect(await heldOf(srv)).toBe(true);
     await rows(
-      sql`UPDATE servers SET agent_seen_at = now() - interval '2 hours' WHERE name = ${srv}`,
+      sql`UPDATE servers SET agent_seen_at = now() - interval '2 hours', holder_seen_at = now() - interval '2 hours' WHERE name = ${srv}`,
     );
     const report = await api(
       agent,
@@ -178,5 +190,83 @@ describe('an order on a machine no infra agent holds is refused at once (FB-1539
     expect(await heldOf(srv)).toBe(true);
     const taken = await order(member, srv, 'logs');
     expect(taken.status, JSON.stringify(taken.body)).toBe(201);
+  });
+});
+
+describe('a machine no live agent holds takes no service and no order, and a queued order is failed by name (ISS-2417)', () => {
+  const installs = (said: string) => {
+    expect(said).toContain('packages/infra-agent/README.md');
+    expect(said).toContain('forge-infra-agent@');
+  };
+
+  it('refuses adding a service, naming the machine and how to install an agent, and writes nothing', async () => {
+    const srv = name('bare-host');
+    await declareAged(srv);
+    const add = await api(owner, 'POST', `/api/projects/${projectId}/servers/${srv}/services`, {
+      name: 'theirs',
+      projectId: otherProjectId,
+    });
+    expect(add.status, JSON.stringify(add.body)).toBe(422);
+    expect(add.body.code).toBe('SERVER_NO_INFRA_AGENT');
+    const said = JSON.stringify(add.body);
+    expect(said).toContain(srv);
+    installs(said);
+    const [kept] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM server_services ss JOIN servers s ON s.id = ss.server_id WHERE s.name = ${srv} AND ss.name = 'theirs'`,
+    );
+    expect(kept?.n).toBe(0);
+  });
+
+  it("refuses an order whose service neither its own project's agent nor the machine's runs, though another agent passes there", async () => {
+    const srv = name('tenants-host');
+    const ownerUser = await createTestUser({ verified: true });
+    const third = (await createTestProject(ownerUser.id)).id;
+    const thirdOwner = await userToken(ownerUser.id);
+    await declareAged(srv, [
+      ['theirs', otherProjectId],
+      ['third', third],
+    ]);
+    await api(otherAgent, 'GET', `/api/projects/${otherProjectId}/servers/commands?state=approved`);
+    expect(await heldOf(srv)).toBe(true);
+    const thirdOrder = () =>
+      api(thirdOwner, 'POST', `/api/projects/${third}/servers/commands`, {
+        server: srv,
+        service: 'third',
+        action: 'logs',
+        params: { target: 'nginx' },
+      });
+    const refused = await thirdOrder();
+    expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    expect(refused.body.code).toBe('SERVER_NO_INFRA_AGENT');
+    const said = JSON.stringify(refused.body);
+    expect(said).toContain(srv);
+    expect(said).toMatch(/runs the orders of every service on/);
+    installs(said);
+
+    await api(agent, 'GET', `/api/projects/${projectId}/servers/commands?state=approved`);
+    const taken = await thirdOrder();
+    expect(taken.status, JSON.stringify(taken.body)).toBe(201);
+  });
+
+  it('fails a queued order no agent can reach with that reason, on a read and on the minute timer', async () => {
+    const srv = name('lost-host');
+    await declareAged(srv);
+    const read = await plantCommand(srv, 'approved', null, '3 minutes');
+    await api(member, 'GET', `/api/projects/${projectId}/servers/commands`);
+    const timed = await plantCommand(srv, 'approved', null, '3 minutes');
+    const servers = await import('../../src/servers/index.js');
+    expect('orderReapTimer' in servers, 'core runs no servers.order-reap timer').toBe(true);
+    await (
+      servers as unknown as { orderReapTimer: { run: () => Promise<void> } }
+    ).orderReapTimer.run();
+    for (const id of [read, timed]) {
+      const [row] = await rows<{ state: string; result: string | null }>(
+        sql`SELECT state, result FROM server_commands WHERE id = ${id}`,
+      );
+      expect(row?.state).toBe('failed');
+      expect(row?.result ?? '').toContain('SERVER_NO_INFRA_AGENT');
+      expect(row?.result ?? '').toContain(srv);
+      installs(row?.result ?? '');
+    }
   });
 });

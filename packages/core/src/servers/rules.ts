@@ -440,25 +440,32 @@ function agentRecordOf(
     : 'no agent pass and no claimed command are recorded on it';
 }
 
-export function noInfraAgentFault(
+export const INSTALL_AGENT = (machine: string) =>
+  `an infra agent is installed on its host as packages/infra-agent/README.md (Install) says: a forge-infra-agent@<project slug> unit whose config lists ${machine}, under a token holding servers.command on that project`;
+
+export type OrderFor = { service: string; projectSlug: string; holderRuns: boolean };
+
+function runnersOf(machine: string, responsible: string, order: OrderFor | undefined): string {
+  if (!order || order.projectSlug === responsible) return '';
+  return order.holderRuns
+    ? ` An agent of ${responsible} runs the orders of every service on ${machine}, ${order.service} of ${order.projectSlug} included; an agent of ${order.projectSlug} runs only its own.`
+    : ` This order hands ${order.projectSlug}'s secrets or relays its access grant, so only an agent of ${order.projectSlug} runs it.`;
+}
+
+export function noAgentDetail(
   server: {
     name: string;
     projectSlug: string;
     holder: { name: string } | null;
     agentSeenAt: string | null;
-    createdAt: string;
   },
-  now: Date,
-  lastClaim: { action: string; state: string; claimedAt: string } | null = null,
-): Refusal | null {
-  if (agentHeld(server.agentSeenAt, server.createdAt, now)) return null;
+  lastClaim: { action: string; state: string; claimedAt: string } | null,
+  order?: OrderFor,
+  outcome = 'this order would wait unclaimed and run nothing',
+): string {
   const last = agentRecordOf(server.agentSeenAt, lastClaim);
   const who = server.holder ? `, held by ${server.holder.name}` : '';
-  return {
-    code: 'SERVER_NO_INFRA_AGENT',
-    path: '/server',
-    detail: `no infra agent holds ${server.name} (${last}), so this order would wait unclaimed and run nothing. Placing an infra agent on it is an operations act of its responsible project ${server.projectSlug}${who}: ask there, then order again`,
-  };
+  return `no infra agent holds ${server.name} (${last}), so ${outcome}.${runnersOf(server.name, server.projectSlug, order)} Placing one is an operations act of its responsible project ${server.projectSlug}${who}: ${INSTALL_AGENT(server.name)}. Ask there, then try again`;
 }
 
 export const UNCLAIMED_COMMAND_RESULT = `no infra agent claimed this command within ${UNCLAIMED_MS / 60_000} minutes, so it did not run; the machine's agent may be stopped, not holding this machine or service, or its environment differs. Check the agent, then order it again`;

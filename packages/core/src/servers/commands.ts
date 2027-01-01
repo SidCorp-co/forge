@@ -10,20 +10,33 @@ import {
   type ServerCommandRequest,
   type ServerCommandState,
   type ServerCommandView,
+  type ServerServiceView,
+  type ServerView,
   serverActionsOf,
 } from '@forge/contracts/servers';
 import { tierOfResource } from '@forge/contracts/tiers';
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverAutoGrants, serverCommands, servers } from '../db/schema-servers.js';
 import { env } from '../lib/env.js';
+import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
 import { rowOf as accessRowOf } from './access-rows.js';
 import { lastClaimOn, recordAgentHold } from './agent-heartbeat.js';
+import {
+  heldForOthers,
+  holderMayRun,
+  lastReach,
+  ownAgentOnlyRefusal,
+  reaches,
+  reachOf,
+  servedRow,
+} from './agent-reach.js';
 import { orderReach } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
+import { reapStaleCommands } from './command-reap.js';
 import { beforeUnread, kindsOf, viewsOf } from './command-views.js';
 import {
   composeServiceOwnerFault,
@@ -40,15 +53,13 @@ import { claimHandOver, cutHandedValues, orderSecretFault } from './order-secret
 import { orderParamsFault } from './order-shapes.js';
 import { fittedObject, withheldFailure, withheldObject, withheldText } from './report-shapes.js';
 import {
-  agentHeld,
   approvedThrough,
-  claimCutoff,
   commandUnknownRefusal,
   deployVersionRefusal,
   grantEndedRefusal,
   grantStateOf,
   LEASE_COMMAND_RESULT,
-  noInfraAgentFault,
+  noAgentDetail,
   notReadyRefusal,
   notRunningRefusal,
   notWaitingRefusal,
@@ -57,8 +68,6 @@ import {
   selfApprovalRefusal,
   signatureMismatchRefusal,
   textSecretFault,
-  UNCLAIMED_COMMAND_RESULT,
-  unclaimedCutoff,
   unsupportedActionRefusal,
 } from './rules.js';
 import { resolveServer, type ServerOutcome } from './service.js';
@@ -84,7 +93,8 @@ function signedOf(row: Row): SignedCommand {
 /**
  * Every command of a project, newest first: who, when, the command, its result (BC-15). A machine's
  * responsible project also reads the commands other projects ran on it, since its page is that
- * machine's history; any other project reads only its own.
+ * machine's history; any other project reads only its own. An agent's pass lists its own orders and
+ * those it runs for other projects on its machines (ISS-2417).
  */
 export async function commandsOfProject(
   projectId: string,
@@ -93,11 +103,11 @@ export async function commandsOfProject(
     state?: ServerCommandState | undefined;
     limit?: number | undefined;
     before?: string | undefined;
-    ownOnly?: boolean;
+    pass?: boolean;
   } = {},
   now: Date = new Date(),
 ): Promise<{ commands: ServerCommandView[]; nextCursor: string | null }> {
-  await reapStaleCommands(projectId, now);
+  await reapStaleCommands(projectId, now, filter.pass);
   const limit = filter.limit ?? 50;
   const at = filter.before === undefined ? null : cursorOf(filter.before);
   if (filter.before !== undefined && !at)
@@ -109,8 +119,8 @@ export async function commandsOfProject(
       and(
         or(
           eq(serverCommands.projectId, projectId),
-          filter.ownOnly
-            ? undefined
+          filter.pass
+            ? heldForOthers(projectId, now)
             : sql`${serverCommands.serverName} IN (SELECT ${servers.name} FROM ${servers} WHERE ${servers.projectId} = ${projectId})`,
         ),
         filter.server ? eq(serverCommands.serverName, filter.server) : undefined,
@@ -124,54 +134,41 @@ export async function commandsOfProject(
     .limit(limit + 1);
   const page = found.slice(0, limit);
   const last = page[page.length - 1];
+  const served = page
+    .map((f) => f.row)
+    .filter((r) => !filter.pass || r.projectId === projectId || holderMayRun(r.action, r.params));
   return {
-    commands: await viewsOf(page.map((f) => f.row)),
+    commands: await viewsOf(served),
     nextCursor: found.length > limit && last ? cursorFor(last.stamp, last.row.id) : null,
   };
 }
 
 /** A row's time to the microsecond as the database holds it: a JS Date keeps milliseconds, and a cursor cut there would skip the rows sharing one. */
 const STAMP_US = sql`to_char(${serverCommands.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-/**
- * A command the agent claimed and never reported stands `running` for good unless someone closes it
- * (a lease, ISS-1847's open debt). Reading a project's commands closes the lapsed ones failed,
- * naming why; the agent lists every pass, so no separate sweeper is needed.
- */
-export async function reapStaleCommands(
-  projectId: string,
-  now: Date = new Date(),
-): Promise<number> {
-  const reaped = await db
-    .update(serverCommands)
-    .set({ state: 'failed', result: LEASE_COMMAND_RESULT, finishedAt: now })
-    .where(
-      and(
-        eq(serverCommands.projectId, projectId),
-        eq(serverCommands.state, 'running'),
-        lt(serverCommands.claimedAt, claimCutoff(now)),
-      ),
-    )
-    .returning({ id: serverCommands.id });
-  const unclaimed = await db
-    .update(serverCommands)
-    .set({ state: 'failed', result: UNCLAIMED_COMMAND_RESULT, finishedAt: now })
-    .where(
-      and(
-        eq(serverCommands.projectId, projectId),
-        eq(serverCommands.state, 'approved'),
-        lt(serverCommands.decidedAt, unclaimedCutoff(now)),
-      ),
-    )
-    .returning({ id: serverCommands.id });
-  return reaped.length + unclaimed.length;
-}
-
 async function rowOf(projectId: string, id: string): Promise<Row | null> {
   const [row] = await db
     .select()
     .from(serverCommands)
     .where(and(eq(serverCommands.projectId, projectId), eq(serverCommands.id, id)));
   return row ?? null;
+}
+
+/** No live agent would take the order: neither its service's own project's, nor, where it may, the machine's (ISS-2417). */
+async function unreachedFault(
+  projectId: string,
+  server: ServerView,
+  service: ServerServiceView,
+  action: string,
+  params: Record<string, unknown>,
+  now: Date,
+): Promise<Refusal | null> {
+  const reach = await reachOf(server.name, service.name, projectId);
+  const holderRuns = holderMayRun(action, params);
+  if (reach && reaches(reach, holderRuns, now)) return null;
+  const seen = { ...server, agentSeenAt: reach ? lastReach(reach, holderRuns) : null };
+  const order = { service: service.name, projectSlug: service.projectSlug, holderRuns };
+  const detail = noAgentDetail(seen, await lastClaimOn(server.name), order);
+  return { code: 'SERVER_NO_INFRA_AGENT', path: '/server', detail };
 }
 
 /** Order a command: resolved against the project's machines, routed, and written as one ledger row. */
@@ -234,9 +231,7 @@ export async function orderCommand(
   const versionFault = deployVersionRefusal(server.kind, request.action, params);
   if (versionFault) return { ok: false, refusals: [versionFault] };
   const fault =
-    (agentHeld(server.agentSeenAt, server.createdAt, now)
-      ? null
-      : noInfraAgentFault(server, now, await lastClaimOn(server.name))) ??
+    (await unreachedFault(projectId, server, service, request.action, params, now)) ??
     paramsSizeFault(params, 'params') ??
     dataReadFault(request.action, params) ??
     orderParamsFault(server.kind, request.action, params) ??
@@ -361,9 +356,12 @@ export async function claimCommand(
   id: string,
   now: Date = new Date(),
 ): Promise<ServerOutcome<ServerCommandClaimResponse>> {
-  const row = await rowOf(projectId, id);
+  const row = await servedRow(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
   if (row.state !== 'approved') return { ok: false, refusals: [notReadyRefusal(id, row.state)] };
+  if (row.projectId !== projectId && !holderMayRun(row.action, row.params)) {
+    return { ok: false, refusals: [ownAgentOnlyRefusal(id, row.serverName)] };
+  }
   const denied = storedArgvDenial(row.action, row.params);
   if (denied) {
     await db
@@ -418,10 +416,10 @@ export async function claimCommand(
     .where(and(eq(serverCommands.id, id), eq(serverCommands.state, 'approved')))
     .returning();
   if (!claimed) {
-    const again = await rowOf(projectId, id);
+    const again = await servedRow(projectId, id);
     return { ok: false, refusals: [notReadyRefusal(id, again?.state ?? 'gone')] };
   }
-  await recordAgentHold(claimed.serverName, now);
+  await recordAgentHold(claimed, projectId, now);
   const [view] = await viewsOf([claimed]);
   if (!view) throw new Error('a claimed command has no view');
   // the order's params were typed by the door when it was ordered (`order-shapes.ts`), so the agent
@@ -451,7 +449,7 @@ export async function reportCommand(
   report: ServerCommandReport,
   now: Date = new Date(),
 ): Promise<ServerOutcome<{ command: ServerCommandView }>> {
-  const row = await rowOf(projectId, id);
+  const row = await servedRow(projectId, id);
   if (!row) return { ok: false, refusals: [commandUnknownRefusal(id)] };
   const settled = row.state === 'succeeded' || row.state === 'failed';
   if (row.state !== 'running' && !settled) {
@@ -496,10 +494,10 @@ export async function reportCommand(
     return reported;
   });
   if (!done) {
-    const again = await rowOf(projectId, id);
+    const again = await servedRow(projectId, id);
     return { ok: false, refusals: [notRunningRefusal(id, again?.state ?? 'gone')] };
   }
-  await recordAgentHold(done.serverName, now);
+  await recordAgentHold(done, projectId, now);
   const [command] = await viewsOf([done]);
   if (!command) throw new Error('a reported command has no view');
   return { ok: true, command };

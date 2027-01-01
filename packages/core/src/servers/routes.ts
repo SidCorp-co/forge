@@ -258,7 +258,7 @@ projectServerRoutes.get(
     const projectId = c.req.valid('param').id;
     const pass = isAgentPass(query, restActor(c).agency);
     if (pass) await recordAgentPass(projectId);
-    return c.json(await commandsOfProject(projectId, { ...query, ownOnly: pass }));
+    return c.json(await commandsOfProject(projectId, { ...query, pass }));
   },
 );
 

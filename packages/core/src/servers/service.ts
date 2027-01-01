@@ -18,15 +18,18 @@ import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
 import { readTierFacts, serverLooseningRefusals } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
+import { lastClaimOn } from './agent-heartbeat.js';
 import { serviceActions } from './approval.js';
 import { liftFault, liftsApproval, recordSetChange, recordStandingChange } from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
+  agentHeld,
   approverRefusal,
   emptyUpdateRefusal,
   holderRefusal,
   modeFault,
   nameTakenRefusal,
+  noAgentDetail,
   otherProjectRefusal,
   prodServiceHeldRefusal,
   serviceNameTakenRefusal,
@@ -260,6 +263,8 @@ export async function addService(
   }
   const [head] = await listProjectHeads([request.projectId]);
   if (!head) return { ok: false, refusals: [serviceProjectRefusal(request.projectId)] };
+  const unheld = await unheldFault(found.server, request.name, head.slug);
+  if (unheld) return { ok: false, refusals: [unheld] };
   const facts = await readTierFacts(request.projectId);
   return db.transaction(async (tx) => {
     await lockXact(tx, 'servers', `${found.server.id}/${request.name}`);
@@ -307,6 +312,18 @@ export async function addService(
       },
     };
   });
+}
+
+async function unheldFault(
+  machine: ServerView,
+  service: string,
+  projectSlug: string,
+): Promise<Refusal | null> {
+  if (agentHeld(machine.agentSeenAt, machine.createdAt, new Date())) return null;
+  const order = { service, projectSlug, holderRuns: true };
+  const outcome = `service ${service} would take orders no agent runs, so it was not added`;
+  const detail = noAgentDetail(machine, await lastClaimOn(machine.name), order, outcome);
+  return { code: 'SERVER_NO_INFRA_AGENT', path: '/server', detail };
 }
 
 export async function removeService(

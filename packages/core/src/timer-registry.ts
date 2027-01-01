@@ -43,7 +43,7 @@ import { sweepExpiredExecutions, sweepExpiredReportRuns } from './reports/index.
 import { criteriaFactsTick } from './requirements/index.js';
 import { reapGhostRunners, runRunnerStaleSweep } from './runners/index.js';
 import type { Timer } from './schedules/index.js';
-import { standingRenewTimer, tellWaitingOrders } from './servers/index.js';
+import { orderReapTimer, standingRenewTimer, tellWaitingOrders } from './servers/index.js';
 import { silentRunTimer } from './silent-run-timer.js';
 import {
   dispatchStewardRuns,
@@ -420,6 +420,7 @@ export function coreTimers(): Timer[] {
     },
     // Domain sweeps.
     standingRenewTimer,
+    orderReapTimer,
     ...releaseBatchTimers(),
     {
       kind: 'cluster',

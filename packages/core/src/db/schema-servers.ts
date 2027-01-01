@@ -61,6 +61,7 @@ export const servers = pgTable(
     /** The one project this machine holds declares full rights for its agent (REQ-132 BC-6); never set on a machine of several projects. */
     standingFullRights: boolean('standing_full_rights').notNull().default(false),
     agentSeenAt: timestamp('agent_seen_at', { withTimezone: true }),
+    holderSeenAt: timestamp('holder_seen_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -99,6 +100,7 @@ export const serverServices = pgTable(
     addedByCommandId: uuid('added_by_command_id').references((): AnyPgColumn => serverCommands.id, {
       onDelete: 'set null',
     }),
+    agentSeenAt: timestamp('agent_seen_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
@@ -164,6 +166,9 @@ export const serverCommands = pgTable(
     waitingIdx: index('server_commands_waiting_idx')
       .on(t.createdAt)
       .where(sql`state = 'waiting_approval'`),
+    openIdx: index('server_commands_open_idx')
+      .on(t.state)
+      .where(sql`state IN ('approved', 'running')`),
     serviceEnvironmentChk: check(
       'server_commands_service_environment_chk',
       sql`${t.serviceEnvironment} IN (${inList(SERVER_ENVIRONMENTS)})`,

@@ -2,8 +2,9 @@
 import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
 import { describe, expect, it } from 'vitest';
 import {
+  agentHeld,
   deployVersionRefusal,
-  noInfraAgentFault,
+  noAgentDetail,
   otherProjectRefusal,
   undeclaredRefusal,
 } from './rules.js';
@@ -92,24 +93,49 @@ describe('a machine no agent holds is refused by what is recorded of its agent',
   const claim = { action: 'logs', state: 'succeeded', claimedAt: '2026-12-25T20:47:04Z' };
 
   it('names the last claimed command when no pass is stamped', () => {
-    const detail = noInfraAgentFault(machine, now, claim)?.detail ?? '';
+    const detail = noAgentDetail(machine, claim);
     expect(detail).toContain('no agent pass is recorded on it');
     expect(detail).toContain('a logs at 2026-12-25T20:47:04Z, now succeeded');
     expect(detail).not.toMatch(/ever passed|no claimed command/);
   });
 
   it('says neither is recorded on a machine with no pass and no claim', () => {
-    const refusal = noInfraAgentFault(machine, now, null);
-    expect(refusal?.code).toBe('SERVER_NO_INFRA_AGENT');
-    expect(refusal?.detail).toContain('no agent pass and no claimed command are recorded on it');
+    expect(noAgentDetail(machine, null)).toContain(
+      'no agent pass and no claimed command are recorded on it',
+    );
   });
 
   it('names a stale stamp beside the claim, and refuses nothing while the agent is seen', () => {
     const stale = { ...machine, agentSeenAt: '2026-12-27T01:00:00Z' };
-    expect(noInfraAgentFault(stale, now, claim)?.detail).toContain(
+    expect(noAgentDetail(stale, claim)).toContain(
       'its agent was last seen at 2026-12-27T01:00:00Z; the last command',
     );
     const seen = { ...machine, agentSeenAt: '2026-12-28T02:55:00Z' };
-    expect(noInfraAgentFault(seen, now, null)).toBeNull();
+    expect(agentHeld(seen.agentSeenAt, seen.createdAt, now)).toBe(true);
+    expect(agentHeld(stale.agentSeenAt, stale.createdAt, now)).toBe(false);
+  });
+});
+
+describe('a refusal for an order no agent reaches names who would run it', () => {
+  const machine = {
+    name: 'sidcorpproxy-epod',
+    projectSlug: 'epod',
+    holder: null,
+    agentSeenAt: null,
+  };
+  const order = { service: 'sidchat-stg', projectSlug: 'sidchat' };
+
+  it("names the machine's agent as running every service's orders, and the install", () => {
+    const said = noAgentDetail(machine, null, { ...order, holderRuns: true });
+    expect(said).toContain(
+      'An agent of epod runs the orders of every service on sidcorpproxy-epod',
+    );
+    expect(said).toContain('forge-infra-agent@<project slug>');
+  });
+
+  it("names only the service's own project's agent for an order that hands its secrets", () => {
+    const said = noAgentDetail(machine, null, { ...order, holderRuns: false });
+    expect(said).toContain('only an agent of sidchat runs it');
+    expect(said).not.toContain('runs the orders of every service');
   });
 });
