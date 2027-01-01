@@ -76461,8 +76461,16 @@
                     "type": "string"
                   },
                   "key": {
-                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,254}$",
-                    "type": "string"
+                    "anyOf": [
+                      {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,254}$",
+                        "type": "string"
+                      },
+                      {
+                        "pattern": "^secret:\\/\\/[a-z][a-z0-9-]{0,62}\\/[a-z][a-z0-9-]{0,62}$",
+                        "type": "string"
+                      }
+                    ]
                   },
                   "protected": {
                     "type": "boolean"
@@ -76514,7 +76522,7 @@
             "permission": "project.write"
           },
           "rule": "project-config/variables-service.ts:requireWriter",
-          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name"
+          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); a named secret (secret://<scope>/<name>) also passes the secret rule, project-config/secret-writer.ts:requireSecretWriter on a value and project-config/secret-merger.ts:requireSecretMerger on a merge, the stricter of the two (ISS-2411); the service refuses every other write by name"
         },
         "x-forge-validated": [
           "json",
@@ -76842,29 +76850,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "set": {
-                    "additionalProperties": {},
-                    "propertyNames": {
-                      "type": "string"
-                    },
-                    "type": "object"
-                  }
-                },
-                "required": [
-                  "set"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -76881,17 +76866,12 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "floor": {
-            "on": {
-              "param": "id"
-            },
-            "permission": "project.write"
+          "on": {
+            "param": "id"
           },
-          "rule": "project-config/secret-merger.ts:requireSecretMerger",
-          "why": "project.admin, or outside strict the project's own master setting loginRoute, loginBody, tokenPath, signInOrigin on a test-scope secret (ISS-2095); every other merge is refused by name"
+          "permission": "project.read"
         },
         "x-forge-validated": [
-          "json",
           "param"
         ]
       },
@@ -76926,27 +76906,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "value": {
-                    "maxLength": 16384,
-                    "minLength": 1,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "value"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "4XX": {
             "$ref": "#/components/responses/Problem"
@@ -76963,17 +76922,12 @@
           "assertEmailVerified"
         ],
         "x-forge-permission": {
-          "floor": {
-            "on": {
-              "param": "id"
-            },
-            "permission": "project.write"
+          "on": {
+            "param": "id"
           },
-          "rule": "project-config/secret-writer.ts:requireSecretWriter",
-          "why": "project.admin, an agent among them where the secret's sign-in tier opens configuring; or outside strict the project's own master storing a new testing secret whose environments its policy opens for configuring (ISS-2321 c14, ISS-2095 c9); every other write is refused by name"
+          "permission": "project.read"
         },
         "x-forge-validated": [
-          "json",
           "param"
         ]
       }
@@ -77097,12 +77051,93 @@
             "permission": "project.write"
           },
           "rule": "project-config/variables-service.ts:requireWriter",
-          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name"
+          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); a named secret (secret://<scope>/<name>) also passes the secret rule, project-config/secret-writer.ts:requireSecretWriter on a value and project-config/secret-merger.ts:requireSecretMerger on a merge, the stricter of the two (ISS-2411); the service refuses every other write by name"
         },
         "x-forge-query-closed": true,
         "x-forge-validated": [
           "param",
           "query"
+        ]
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "variable",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "issue": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "set": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "floor": {
+            "on": {
+              "param": "id"
+            },
+            "permission": "project.write"
+          },
+          "rule": "project-config/variables-service.ts:requireWriter",
+          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); a named secret (secret://<scope>/<name>) also passes the secret rule, project-config/secret-writer.ts:requireSecretWriter on a value and project-config/secret-merger.ts:requireSecretMerger on a merge, the stricter of the two (ISS-2411); the service refuses every other write by name"
+        },
+        "x-forge-validated": [
+          "json",
+          "param"
         ]
       },
       "put": {
@@ -77190,7 +77225,7 @@
             "permission": "project.write"
           },
           "rule": "project-config/variables-service.ts:requireWriter",
-          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name"
+          "why": "env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); a named secret (secret://<scope>/<name>) also passes the secret rule, project-config/secret-writer.ts:requireSecretWriter on a value and project-config/secret-merger.ts:requireSecretMerger on a merge, the stricter of the two (ISS-2411); the service refuses every other write by name"
         },
         "x-forge-validated": [
           "json",
@@ -89546,6 +89581,129 @@
             "resolved": "the project of the fire `:fire` names"
           },
           "permission": "project.write"
+        },
+        "x-forge-validated": [
+          "json",
+          "param"
+        ]
+      }
+    },
+    "/api/schedules/sessions/{sessionId}/left-work": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "trees": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "branch": {
+                          "anyOf": [
+                            {
+                              "maxLength": 400,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "commit": {
+                          "pattern": "^[0-9a-f]{7,64}$",
+                          "type": "string"
+                        },
+                        "commitsUnpushed": {
+                          "anyOf": [
+                            {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "dirty": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "worktree": {
+                          "maxLength": 1024,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "worktree",
+                        "branch",
+                        "commit",
+                        "commitsUnpushed",
+                        "dirty"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "unread": {
+                    "anyOf": [
+                      {
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "trees",
+                  "unread"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified",
+          "requireUserOrDevice"
+        ],
+        "x-forge-permission": {
+          "none": "a paired box's device credential admits it, on a session dispatched to that box alone, which `recordFireLeftWork` selects by"
         },
         "x-forge-validated": [
           "json",
