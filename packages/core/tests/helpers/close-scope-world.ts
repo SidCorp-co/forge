@@ -39,7 +39,7 @@ export let call: (who: string, method: string, path: string, body?: unknown) => 
 
 export async function boxPat(userId: string, name: string): Promise<string> {
   const { mintPat } = await import('../../src/credentials/pat.js');
-  const deviceId = await createTestDevice(userId);
+  const deviceId = await createTestDevice(userId, { name: name.replace('box-', 'catalog-') });
   return (await mintPat({ permissions: ['*'], userId, name, deviceId, projectIds: [projectId] }))
     .plaintext;
 }
@@ -104,7 +104,7 @@ export async function lease(id: string, who = 'holder'): Promise<void> {
     await call(who, 'PATCH', `/api/issues/${id}`, {
       sessionContext: {
         lease: {
-          holder: `catalog-master-${who}`,
+          holder: `forge-master-catalog-${who}`,
           renewedAt: new Date().toISOString(),
           minutes: 60,
         },
