@@ -80,7 +80,7 @@ async function reachOf(
 /** ISS-2288 c114, c133: a credential the room is not about, placed on nothing, is told so by name, never a bare `project not found`. */
 const noStanding = (id: string) =>
   notFound(
-    `conversation ${id} gives this credential no standing: the room is not about its project and no message of it is placed on its project's points, so it reads and writes nothing here and nothing was written. A master reaches a shared room's thread once a message of it is placed on its project's point; read this room with a credential of the projects it is about.`,
+    `conversation ${id} gives this credential no standing: the room is not about its project and no message of it is placed on its project's points, so it reads and writes nothing here and nothing was written. A project reaches a shared room's thread once a message of it is placed on that project's point; read this room with a credential of the projects it is about.`,
   );
 
 export const readableOrPlaced = (

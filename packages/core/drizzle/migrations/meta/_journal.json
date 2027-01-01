@@ -6091,6 +6091,13 @@
       "when": 1869782400000,
       "tag": "0998_a_persons_word_in_a_room_approves_a_tier_act",
       "breakpoints": true
+    },
+    {
+      "idx": 986,
+      "version": "7",
+      "when": 1869868800000,
+      "tag": "0999_a_confirmers_own_instruction_is_the_agreement_and_a_complaint_of_asking_twice_sets_no_careful_mode",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,12 @@ export const ROOM_INCIDENT_REST_CARDS = {
           'impatience is a complaint about you only where you are who the person waits on: a thread you never spoke in carries none. A message the agent wrote, or no line of this room in its last 7 days, is refused ROOM_INCIDENT_MESSAGE_WRONG_WRITER or ROOM_INCIDENT_MESSAGE_UNKNOWN',
       },
       {
+        // ISS-2288 c102: #sid-catalog 12-25, a double confirmation complained of put the thread in careful mode
+        when: 'a person complains that you asked to confirm what their instruction already said',
+        do: 'do what the instruction said, once, and record signal answer_already_given with that message, never complaint: no thread goes into careful mode for being asked too much',
+        watch: 'an instruction from a person whose role allows the act is its agreement; asking them again is the fault they named',
+      },
+      {
         when: 'a person tells you they already answered what you ask, however they put it',
         do: 'record signal answer_already_given with that message id, read the thread and what they sent, and do not ask it again',
         watch: 'one message only; a person who merely answers is no incident',

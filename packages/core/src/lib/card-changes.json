@@ -860,8 +860,8 @@
     "by": "ISS-2129"
   },
   "POST /api/projects/:id/support/room-incidents": {
-    "hash": "69550537358bf2da",
-    "on": "2026-12-30",
+    "hash": "552b85a8011df4f6",
+    "on": "2027-01-01",
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/room-incidents/:incident/settle": {
