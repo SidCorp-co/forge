@@ -87,7 +87,11 @@ pub enum Transcript {
 pub struct Worktree {
     pub commit_ago_ms: Option<u64>,
     pub changed_ago_ms: Option<u64>,
+    pub unpushed_commits: Option<u64>,
+    pub changed_files: Option<u64>,
 }
+
+pub const PROGRESS_MAX: u64 = 1_000_000;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -1,4 +1,4 @@
-import type { RunFacts } from '@forge/contracts/run-verdict';
+import type { RunActivityKind, RunFacts } from '@forge/contracts/run-verdict';
 
 /** No turn row, lease write, master answer, commit, checkout write or transcript growth for this long: a suspect (ISS-2136). */
 export const SUSPECT_AFTER_MS = 45 * 60_000;
@@ -27,16 +27,12 @@ export function silentRunVerdict(args: {
     : { act: 'none' };
 }
 
-export type SignKind =
-  | 'start'
-  | 'declaration'
-  | 'turn row'
-  | 'lease write'
-  | 'lease renewal'
-  | 'master answer'
-  | WorkSignKind;
+export type SignKind = RunActivityKind;
 
-export type WorkSignKind = 'commit' | 'checkout write' | 'transcript write';
+export type WorkSignKind = Extract<
+  RunActivityKind,
+  'commit' | 'checkout write' | 'transcript write'
+>;
 
 export interface Sign {
   at: Date | null;
@@ -86,4 +82,12 @@ export function workSignOf(f: RunFacts, now: Date): { at: Date; kind: WorkSignKi
     },
   ]);
   return sign as { at: Date; kind: WorkSignKind } | null;
+}
+
+export function progressOf(
+  f: RunFacts,
+): { unpushedCommits: number | null; changedFiles: number | null } | null {
+  const w = f.worktree;
+  if (!w || (w.unpushedCommits === undefined && w.changedFiles === undefined)) return null;
+  return { unpushedCommits: w.unpushedCommits ?? null, changedFiles: w.changedFiles ?? null };
 }

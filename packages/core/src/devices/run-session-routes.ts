@@ -35,7 +35,7 @@ import { refuseDeclarationWithoutSlot } from './run-slots-read.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { runVerdict } from './run-verdict.js';
 import { answerSuspectedZombie, noteWorkSign } from './silent-run-reaper.js';
-import { workSignOf } from './silent-run-verdict.js';
+import { progressOf, workSignOf } from './silent-run-verdict.js';
 
 const DEVICE_OWN = requiresNoPermission(
   'a paired box’s device credential admits it; each read and write is selected by that device, which the service holds to the projects, sessions and requests it serves',
@@ -262,13 +262,17 @@ deviceRunSessionRoutes.post(
           })
         : { over: [], rests: [] };
     const verdict = runVerdict(facts, issues);
-    const sign = verdict.act === 'keep' && projectId ? workSignOf(facts, new Date()) : null;
-    if (sign && projectId)
+    const now = new Date();
+    const sign = verdict.act === 'keep' && projectId ? workSignOf(facts, now) : null;
+    const progress = verdict.act === 'keep' && projectId ? progressOf(facts) : null;
+    if ((sign || progress) && projectId)
       await noteWorkSign({
         deviceId: c.get('device').id,
         projectId,
         issueKeys: facts.issueKeys,
         sign,
+        progress,
+        now,
       });
     return c.json(verdict satisfies RunVerdict);
   },

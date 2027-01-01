@@ -1,5 +1,6 @@
 
 import { apiClient } from "@/lib/api/client";
+import type { DeviceOpenRun } from "@forge/contracts/run-verdict";
 import type {
 	ActiveRunnersSnapshot,
 	DeviceRow,
@@ -34,6 +35,9 @@ export const runnersApi = {
 	 */
 	listDeviceRunners: (deviceId: string) =>
 		apiClient<DeviceRunnerAssignment[]>(`/devices/${deviceId}/runners`),
+
+	listDeviceRuns: (deviceId: string) =>
+		apiClient<DeviceOpenRun[]>(`/devices/${deviceId}/runs`),
 
 	bindRunner: (projectId: string, deviceId: string, repoPath: string | null) =>
 		apiClient<{ id: string }>(`/projects/${projectId}/runners`, {

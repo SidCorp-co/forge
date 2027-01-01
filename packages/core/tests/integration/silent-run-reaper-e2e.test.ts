@@ -20,6 +20,7 @@ import {
 // the run, not the project's creator. Run against the real SQL of `reapSilentRuns`.
 
 let say: (method: string, path: string, body?: unknown) => Promise<Reply>;
+let owner: (method: string, path: string) => Promise<Reply>;
 let projectId = '';
 let deviceId = '';
 let masterUserId = '';
@@ -81,6 +82,16 @@ beforeAll(async () => {
     body?: unknown,
   ) => Promise<Reply>;
   say = (method, path, body) => as('box', method, path, body);
+  const { PAT_GRANT_EPOCH } = await import('../../src/credentials/pat-permissions.js');
+  const person = (
+    await mintPat({
+      permissions: ['*'],
+      userId: creatorId,
+      name: 'owner',
+      grantEpoch: PAT_GRANT_EPOCH,
+    })
+  ).plaintext;
+  owner = (method, path) => requester(app, { person })('person', method, path);
 }, 120_000);
 
 afterAll(async () => {
@@ -256,5 +267,53 @@ describe('only work the box reads on its disk keeps a run alive, never its proce
     const { reapSilentRuns } = await import('../../src/devices/silent-run-reaper.js');
     await reapSilentRuns(new Date());
     expect(await state(run)).toEqual({ status: 'running', mark: null });
+  }, 120_000);
+
+  it('the device owner reads each open run with its checkout counts and newest sign of work (ISS-2396 c1)', async () => {
+    await issue(9);
+    const run = await declare(9);
+    const ask = (unpushedCommits: number, changedFiles: number) =>
+      say('POST', '/api/devices/me/run-sessions/verdict', {
+        projectId,
+        facts: liveFacts(9, {
+          worktree: { commitAgoMs: 3 * 60_000, changedAgoMs: null, unpushedCommits, changedFiles },
+        }),
+      });
+    expect((await ask(2, 5)).status).toBe(200);
+    const read = async () => {
+      const r = await owner('GET', `/api/devices/${deviceId}/runs`);
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      return (r.json as unknown as Doc[]).find((x) => x.runId === run.runId);
+    };
+    const first = await read();
+    expect(first?.issueKeys).toEqual(['ISS-9']);
+    expect(first?.project?.id).toBe(projectId);
+    expect(first?.progress).toMatchObject({ unpushedCommits: 2, changedFiles: 5 });
+    expect(first?.lastActivity?.kind).toBe('commit');
+    expect(Date.now() - Date.parse(String(first?.lastActivity?.at))).toBeGreaterThanOrEqual(
+      3 * 60_000 - 5_000,
+    );
+
+    expect((await ask(3, 0)).status).toBe(200);
+    expect((await read())?.progress).toMatchObject({ unpushedCommits: 3, changedFiles: 0 });
+
+    const stranger = await createTestUser({ verified: true });
+    const { mintPat } = await import('../../src/credentials/pat.js');
+    const { PAT_GRANT_EPOCH } = await import('../../src/credentials/pat-permissions.js');
+    const other = (
+      await mintPat({
+        permissions: ['*'],
+        userId: stranger.id,
+        name: 'x',
+        grantEpoch: PAT_GRANT_EPOCH,
+      })
+    ).plaintext;
+    const { app } = await import('../../src/index.js');
+    const refused = await requester(app, { other })(
+      'other',
+      'GET',
+      `/api/devices/${deviceId}/runs`,
+    );
+    expect(refused.status, 'another user read the runs on a device they do not own').toBe(403);
   }, 120_000);
 });

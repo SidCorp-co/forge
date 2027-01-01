@@ -17,7 +17,8 @@ import { Link } from "@/lib/navigation/router";
 import { QueryBoundary } from "@/lib/api/query-boundary";
 import { useCopy, useInterfaceLanguage, useTimeFormat } from "@/lib/i18n/interface-language";
 import { useState } from "react";
-import { useDeviceRunners, useRenameDevice } from "../hooks";
+import type { DeviceOpenRun } from "@forge/contracts/run-verdict";
+import { useDeviceRunners, useDeviceRuns, useRenameDevice } from "../hooks";
 import {
   type DeviceBuildChip,
   type DeviceRow,
@@ -200,6 +201,49 @@ function ProjectPool({ assignment }: { assignment: DeviceRunnerAssignment }) {
 	);
 }
 
+function OpenRun({ run }: { run: DeviceOpenRun }) {
+	const t = useCopy();
+	const time = useTimeFormat();
+	const p = run.progress;
+	const progress = p === null
+		? t("runners.run.unread")
+		: [
+			p.unpushedCommits !== null && t("runners.run.commits", { n: p.unpushedCommits }),
+			p.changedFiles !== null && t("runners.run.files", { n: p.changedFiles }),
+		].filter(Boolean).join(" · ") || t("runners.run.unread");
+	return (
+		<div className="flex flex-col gap-0.5 py-2" data-testid="open-run">
+			<div className="flex items-center justify-between gap-2">
+				<span className="truncate font-semibold text-fg">{run.name}</span>
+				<span className="fg-caption flex-none text-subtle">{run.project.name}</span>
+			</div>
+			<div className="flex items-center justify-between gap-2">
+				<span className="fg-body-sm text-subtle">{progress}</span>
+				<span className="fg-caption flex-none text-subtle" title={t("runners.run.lastSign", { kind: run.lastActivity.kind })}>
+					{t("runners.run.active", { ago: time.relative(run.lastActivity.at) })}
+				</span>
+			</div>
+		</div>
+	);
+}
+
+function DeviceRuns({ deviceId }: { deviceId: string }) {
+	const runs = useDeviceRuns(deviceId);
+	const t = useCopy();
+	return (
+		<div className="flex flex-col gap-3">
+			<span className="fg-label">{t("runners.detail.runs")}</span>
+			<QueryBoundary query={runs} loadingLabel={t("runners.detail.runs")} height="inline">
+				{(rows) => rows.length === 0 ? <p className="fg-body-sm text-subtle">{t("runners.detail.noRuns")}</p> : (
+					<div className="flex flex-col divide-y divide-line-subtle">
+						{rows.map((r) => <OpenRun key={r.runId} run={r} />)}
+					</div>
+				)}
+			</QueryBoundary>
+		</div>
+	);
+}
+
 export function DeviceDetail({
 	device,
 	onClose,
@@ -217,6 +261,8 @@ export function DeviceDetail({
 			{device && (
 				<div className="flex flex-col gap-6">
 					<DeviceSummary device={device} />
+
+					{device.status !== "revoked" && <DeviceRuns deviceId={device.id} />}
 
 					<div className="flex flex-col gap-3">
 						<span className="fg-label">{t("runners.detail.projectsServed")}</span>

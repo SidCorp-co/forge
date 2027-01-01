@@ -16,6 +16,8 @@ export const RUN_UNANSWERED_RELEASE_AFTER_MS = 60 * 60_000;
 const AGE_MAX = 10 * 365 * 24 * 60 * 60_000;
 const age = z.number().int().min(0).max(AGE_MAX);
 const count = z.number().int().min(0).max(1000);
+export const RUN_PROGRESS_MAX = 1_000_000;
+const tally = z.number().int().min(0).max(RUN_PROGRESS_MAX);
 
 /** What the run's own session last reported about itself through its hooks. */
 export const RUN_DOINGS = [
@@ -117,6 +119,8 @@ export const runFactsSchema = z.strictObject({
 		.strictObject({
 			commitAgoMs: age.nullable(),
 			changedAgoMs: age.nullable(),
+			unpushedCommits: tally.nullable().optional(),
+			changedFiles: tally.nullable().optional(),
 		})
 		.nullable()
 		.optional(),
@@ -191,3 +195,32 @@ export type RunVerdict =
 			because: string;
 	  };
 export type RunVerdictAct = RunVerdict["act"];
+
+export const RUN_PROGRESS_METADATA_KEY = "runProgress";
+
+export const RUN_ACTIVITY_KINDS = [
+	"declaration",
+	"start",
+	"turn row",
+	"lease write",
+	"lease renewal",
+	"master answer",
+	"commit",
+	"checkout write",
+	"transcript write",
+] as const;
+export type RunActivityKind = (typeof RUN_ACTIVITY_KINDS)[number];
+
+export interface DeviceOpenRun {
+	runId: string;
+	name: string;
+	project: { id: string; slug: string; name: string };
+	issueKeys: string[];
+	declaredAt: string;
+	progress: {
+		unpushedCommits: number | null;
+		changedFiles: number | null;
+		readAt: string;
+	} | null;
+	lastActivity: { at: string; kind: RunActivityKind };
+}

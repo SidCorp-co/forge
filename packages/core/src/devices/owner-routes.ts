@@ -14,6 +14,7 @@ import { withDeviceBinaries } from './binary-report.js';
 import { annotateDeviceBuilds } from './build-state.js';
 import { withDeviceDisk } from './disk-report.js';
 import { withDeviceGate } from './gate-report.js';
+import { listDeviceOpenRuns } from './open-runs.js';
 import { devicesPorts } from './ports.js';
 import { pushDevice } from './push.js';
 import { deviceOwnership, listDeviceRunners, listOwnedDevices } from './read.js';
@@ -181,5 +182,19 @@ deviceOwnerRoutes.get(
     const rows = await listDeviceRunners(id);
 
     return c.json(await devicesPorts().withDeclaredSource(rows));
+  },
+);
+
+deviceOwnerRoutes.get(
+  '/devices/:id/runs',
+  requireAuth(),
+  assertEmailVerified(),
+  zValidator('param', deviceIdParamSchema),
+  OWN_DEVICE,
+  noQuery,
+  async (c) => {
+    const { id } = c.req.valid('param');
+    await ownedDevice(id, c.get('userId'));
+    return c.json(await listDeviceOpenRuns(id));
   },
 );

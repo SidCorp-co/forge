@@ -75,6 +75,10 @@ export function useDeviceRunners(deviceId: string | null) {
 	return useQuery(runnerQueries.deviceRunners(deviceId));
 }
 
+export function useDeviceRuns(deviceId: string | null) {
+	return useQuery(runnerQueries.deviceRuns(deviceId));
+}
+
 export function useSetRunnerAdmission(projectId: string) {
 	const t = useCopy();
 	return useToastWrite(({ runnerId, admit }: { runnerId: string; admit: boolean }) => runnersApi.patchRunnerStatus(runnerId, admit ? "online" : "draining"), {

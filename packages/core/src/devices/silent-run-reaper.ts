@@ -6,6 +6,7 @@ import {
   RUN_ISSUES_METADATA_KEY,
   RUN_SESSION_KIND,
 } from '@forge/contracts/agent-sessions';
+import { RUN_PROGRESS_METADATA_KEY } from '@forge/contracts/run-verdict';
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentSessions, pipelineRuns } from '../db/schema.js';
@@ -213,12 +214,19 @@ const sameKeys = (a: readonly string[], b: readonly string[]): boolean => {
   return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 };
 
-/** Record the newest work the box read on a run's disk, once it leads the recorded one by a minute. */
+export interface RunProgress {
+  unpushedCommits: number | null;
+  changedFiles: number | null;
+}
+
+/** Record a run's newest disk work once it leads the held one by a minute, and its checkout counts when they change. */
 export async function noteWorkSign(args: {
   deviceId: string;
   projectId: string;
   issueKeys: readonly string[];
-  sign: { at: Date; kind: WorkSignKind };
+  sign: { at: Date; kind: WorkSignKind } | null;
+  progress?: RunProgress | null;
+  now?: Date;
 }): Promise<boolean> {
   if (args.issueKeys.length === 0) return false;
   const rows = (await db.execute(sql`
@@ -232,12 +240,31 @@ export async function noteWorkSign(args: {
   const matching = rows.filter((r) => sameKeys(r.issue_keys ?? [], args.issueKeys));
   const [run] = matching;
   if (!run || matching.length > 1) return false;
+  let wrote = false;
+  if (args.progress) {
+    const { unpushedCommits, changedFiles } = args.progress;
+    const held = sql`${pipelineRuns.metadata} -> ${RUN_PROGRESS_METADATA_KEY}`;
+    wrote = await writeRunMetadata(run.run_id, {
+      merge: {
+        [RUN_PROGRESS_METADATA_KEY]: {
+          unpushedCommits,
+          changedFiles,
+          readAt: (args.now ?? new Date()).toISOString(),
+        },
+      },
+      when: sql`(${held} -> 'unpushedCommits') IS DISTINCT FROM ${JSON.stringify(unpushedCommits)}::jsonb
+             OR (${held} -> 'changedFiles') IS DISTINCT FROM ${JSON.stringify(changedFiles)}::jsonb`,
+      touch: false,
+    });
+  }
+  if (!args.sign) return wrote;
   const behind = new Date(args.sign.at.getTime() - WORK_SIGN_EVERY_MS).toISOString();
-  return writeRunMetadata(run.run_id, {
+  const signed = await writeRunMetadata(run.run_id, {
     merge: {
       [WORK_SIGN_METADATA_KEY]: { at: args.sign.at.toISOString(), kind: args.sign.kind },
     },
     when: sql`COALESCE((${pipelineRuns.metadata} -> ${WORK_SIGN_METADATA_KEY} ->> 'at')::timestamptz, 'epoch') < ${behind}::timestamptz`,
     touch: false,
   });
+  return signed || wrote;
 }

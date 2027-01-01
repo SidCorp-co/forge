@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::{Duration, UNIX_EPOCH};
 
-use runner_transport::run_verdict::Worktree;
+use runner_transport::run_verdict::{Worktree, PROGRESS_MAX};
 
 const GIT_WITHIN: Duration = Duration::from_secs(10);
 const CHANGED_PATHS: usize = 500;
@@ -16,16 +16,35 @@ pub async fn worktree(path: &Path, now_ms: i64) -> Option<Worktree> {
         .await
         .and_then(|out| out.trim().parse::<i64>().ok())
         .map(|secs| ago(now_ms, secs.saturating_mul(1000)));
-    let changed = git(
+    let porcelain = git(
         path,
         &["status", "--porcelain", "-z", "--untracked-files=all"],
     )
-    .await
-    .map(|out| newest_write(path, &out))?;
+    .await?;
+    let changed = newest_write(path, &porcelain);
     Some(Worktree {
         commit_ago_ms: commit,
         changed_ago_ms: changed.map(|at| ago(now_ms, at)),
+        unpushed_commits: unpushed(path).await.map(|n| n.min(PROGRESS_MAX)),
+        changed_files: Some(
+            u64::try_from(entries(&porcelain))
+                .unwrap_or(u64::MAX)
+                .min(PROGRESS_MAX),
+        ),
     })
+}
+
+/// How many paths `git status --porcelain -z` names: a rename or copy carries its old path as a second field.
+fn entries(porcelain: &str) -> usize {
+    let mut fields = porcelain.split('\0').filter(|e| !e.is_empty());
+    let mut n = 0;
+    while let Some(entry) = fields.next() {
+        if entry.starts_with('R') || entry.starts_with('C') {
+            fields.next();
+        }
+        n += 1;
+    }
+    n
 }
 
 fn newest_write(root: &Path, porcelain: &str) -> Option<i64> {
@@ -119,6 +138,16 @@ mod tests {
             clean.changed_ago_ms, None,
             "a clean checkout names no change"
         );
+        assert_eq!(
+            clean.changed_files,
+            Some(0),
+            "a clean checkout counts no file"
+        );
+        assert_eq!(
+            clean.unpushed_commits,
+            Some(1),
+            "a commit on no remote is counted"
+        );
 
         std::fs::write(dir.join("b.txt"), "b").unwrap();
         let wall = runner_core::agent_activity::now_ms();
@@ -126,6 +155,13 @@ mod tests {
         assert!(
             dirty.changed_ago_ms.is_some_and(|ms| ms < 60_000),
             "{dirty:?}"
+        );
+        sh(&dir, &["mv", "a.txt", "c.txt"]);
+        let moved = worktree(&dir, wall).await.unwrap();
+        assert_eq!(
+            moved.changed_files,
+            Some(2),
+            "a rename counts as one path beside the untracked one: {moved:?}"
         );
 
         assert_eq!(worktree(&dir.join("missing"), now).await, None);

@@ -1,3 +1,4 @@
+import type { DeviceOpenRun } from "@forge/contracts/run-verdict";
 import type { QueryKey } from "@tanstack/react-query";
 import { fireEvent } from "@testing-library/react";
 import { PoolReadBanner } from "@/features/runners/components/pool-read";
@@ -106,6 +107,21 @@ const blind: RunnerPoolRead = {
   receivedAt: new Date(NOW - 60_000).toISOString(),
 };
 
+const openRun = (n: number, over: Partial<DeviceOpenRun>): DeviceOpenRun => ({
+  runId: `run-${n}`,
+  name: `Muc ${n}`,
+  project: { id: P, slug: "hop", name: "Hop" },
+  issueKeys: [`ISS-${n}`],
+  declaredAt: ago(90),
+  progress: { unpushedCommits: 2, changedFiles: 5, readAt: ago(3) },
+  lastActivity: { at: ago(3), kind: "commit" },
+  ...over,
+});
+export const OPEN_RUNS: DeviceOpenRun[] = [
+  openRun(1, {}),
+  openRun(2, { progress: null, lastActivity: { at: ago(70), kind: "declaration" } }),
+];
+
 const fleet = (): [QueryKey, unknown][] => [[["devices", "me", null], DEVICES]];
 const projectQueries = (): [QueryKey, unknown][] => [
   [["devices", "me", null], DEVICES],
@@ -114,6 +130,7 @@ const projectQueries = (): [QueryKey, unknown][] => [
   [["project", P], { id: P, slug: "hop", name: "Hop" }],
   [["runners", "r2", "activity"], { events: [{ id: "e1", oldStatus: "offline", newStatus: "online", reason: "operator_patch", ts: ago(30) }], sessions: [{ id: "s1", title: null, status: "failed", failureReason: "provider_usage_limit", errorExcerpt: "API Error: 429", updatedAt: ago(20) }], retentionDays: 30 }],
   [["runners", "r1", "activity"], { events: [], sessions: [], retentionDays: 30 }],
+  [["devices", "d1", "runs"], OPEN_RUNS],
   [["devices", "d1", "runners"], [{ runnerId: "r1", projectId: P, slug: "hop", name: "Hop", repoPath: "/srv/hop", branch: "main", status: "online", lastSeenAt: ago(1), baseBranch: "main" }]],
 ];
 
