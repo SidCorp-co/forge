@@ -10,25 +10,20 @@ export const refuse = (path: string, detail: string): Refusal => ({
   detail,
 });
 
-// a camelCase word: letters only, each hump a capital then lower-case letters, no two capitals side
-// by side, and every hump of four letters or more holds a vowel, the shape a field name takes
-const CAMEL_WORD = /^[A-Za-z][a-z]{0,11}(?:[A-Z][a-z]{1,11}){1,5}$/;
-const isCamelWord = (w: string): boolean =>
-  CAMEL_WORD.test(w) &&
+const CAMEL_FIELD_NAME = /^[A-Za-z][a-z]{0,11}(?:[A-Z][a-z]{1,11}){1,5}$/;
+const isCamelFieldName = (w: string): boolean =>
+  CAMEL_FIELD_NAME.test(w) &&
   (w.match(/[A-Z]?[a-z]+/g) ?? []).every((hump) => hump.length < 4 || /[aeiouy]/i.test(hump));
 
-/**
- * A key as a refusal prints it: a field name, else a placeholder, so a refusal never echoes text it
- * refused. A field name is up to six snake_case words, each either short (at most 12 characters,
- * at most two digits) or a camelCase word (`bindingConfig`, ISS-2421): a generated secret is long
- * and mixes digits and capitals at random, which neither shape holds.
- */
+/** A key as a refusal prints it: a field name (snake_case words, short or camelCase like `bindingConfig`), else a placeholder, so no generated secret is echoed. */
 export function keyShown(key: string, index: number): string {
   const words = key.split('_');
   const plain =
     /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key) &&
     words.length <= 6 &&
-    words.every((w) => (w.length <= 12 && (w.match(/\d/g) ?? []).length <= 2) || isCamelWord(w));
+    words.every(
+      (w) => (w.length <= 12 && (w.match(/\d/g) ?? []).length <= 2) || isCamelFieldName(w),
+    );
   return plain ? key : `<key #${index}>`;
 }
 

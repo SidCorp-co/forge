@@ -26,7 +26,7 @@ const shapes = new WeakMap<object, Shape>();
 
 /**
  * A refusal never prints a key that is a credential or too long to be a name: each such key, in an
- * issue's path or its `Unrecognized key` list, becomes `<key #n>`. An ordinary key is left as it is.
+ * issue's path, its `Unrecognized key` list and the schema's own message, becomes `<key #n>`.
  */
 export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
   if (!error) return;
@@ -46,11 +46,6 @@ export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
   }
 }
 
-/**
- * The schema's own message with each hidden key put as its placeholder, so a refusal keeps what the
- * schema says (where the field is written instead). Where a hidden key could still be read in it,
- * the message is the bare list of keys, placeholders and all.
- */
 function messageWithout(
   message: string,
   sent: readonly string[],

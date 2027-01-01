@@ -45,7 +45,6 @@ describe('an integration write refuses a key it does not take (ISS-2421)', () =>
 });
 
 describe('the request validator names a field-name key and keeps the schema message (ISS-2421 c1)', () => {
-  // the judge's body on forge-dev 0.4.0-dev.1201 answered `Unrecognized key: "<key #0>"`
   const app = new Hono();
   app.patch('/integrations/:id', zValidator('json', updateSchema), (c) => c.json({}));
   app.post('/integration-connections', zValidator('json', connectionCreateSchema), (c) =>
@@ -62,7 +61,6 @@ describe('the request validator names a field-name key and keeps the schema mess
 
   beforeAll(async () => {
     registerAllIntegrations();
-    // register the servers key screen the way the route registry does
     await import('../servers/order-shapes.js');
   });
 
