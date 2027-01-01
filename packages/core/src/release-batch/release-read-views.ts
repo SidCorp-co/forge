@@ -117,7 +117,6 @@ export interface Shared {
   headHeldBy?: string | null;
   residueHeldBy?: string | null;
   headHeldLate?: boolean;
-  /** Every issue on the draft is recorded as shipped in no release since it landed (ISS-2279 c29). */
   headHeldRecorded?: boolean;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
   promotedBy?: ReadonlyMap<string, number>;

@@ -181,7 +181,6 @@ function draftTurn(f: TurnFacts): Turn {
   }
   if (f.gates.length > 0) return gatedTurn(f);
   // the cut door refuses this draft: naming that cut as the act would repeat every pass
-  // a record already made is never asked for again (ISS-2279 c29)
   if (f.headHeldBy && f.headHeldRecorded) {
     return doneOn(say('releases.rule.headHeldRecorded', { v: f.headHeldBy }));
   }

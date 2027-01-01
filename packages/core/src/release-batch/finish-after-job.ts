@@ -1,5 +1,4 @@
-// A finish on a run a release job holds is refused while it has deployed and tagged nothing, the job
-// live or ended, done included (ISS-2403 c16).
+// A finish on a run a release job holds is refused while it has deployed and tagged nothing (ISS-2403).
 
 import { LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { and, desc, eq, ne, sql } from 'drizzle-orm';

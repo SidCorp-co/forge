@@ -191,7 +191,6 @@ describe("ISS-2199: a declared decider's go in a room the master voices is recor
     expect(named.status, JSON.stringify(named.body)).toBe(201);
     const { approvalId } = await cutAndAsk(w.projectId, w.ownerId, '0.84.0');
     const message = await said(chat.alice, 'go 0.84.0');
-    // a master calls with its checkout credential, a token the act then runs on for the approver
     const master = await patToken(w.ownerId, [w.projectId], 'master');
     const out = await api(
       master,

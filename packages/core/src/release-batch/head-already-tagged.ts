@@ -56,10 +56,8 @@ export async function landedAfter(issueIds: readonly string[], cutAt: Date): Pro
   return at.length > 0 && at.every((t) => t !== null && t.getTime() > cutAt.getTime());
 }
 
-/** Every issue here is recorded as shipped in no release since its newest landing (ISS-2279 c29). */
 export async function recordedInNoRelease(issueIds: readonly string[]): Promise<boolean> {
   if (issueIds.length === 0) return false;
-  // one statement a read for every project's draft, as the landing times are read
   const held = await memoizedPerId('issueRecordedInNoRelease', issueIds, async (ids) => {
     const rows = (await db.execute(sql`
       SELECT i.id::text AS id, EXISTS (

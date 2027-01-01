@@ -47,10 +47,6 @@ const unmarkedIn = (p: Part, s: Shared): string[] =>
       })
     : [];
 
-/**
- * The state a release is shown in: a landed one whose issues are all closed and that a later shipped
- * release serves reads shipped, as its line says (ISS-2279 c46); every other keeps its own.
- */
 export function shownStateOf(p: Part, s: Shared): Part['state'] {
   if (p.state !== 'landed') return p.state;
   const closed = p.issueIds.every((id) => s.facts.issues.get(id)?.status === 'closed');

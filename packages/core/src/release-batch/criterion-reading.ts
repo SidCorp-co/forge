@@ -30,7 +30,6 @@ export function headsOf(p: {
   mergeSteps?: readonly { headSha: string }[] | null | undefined;
   tag?: { commit: string | null } | null;
 }): Set<string> {
-  // the owed tag's commit is the head its range reported, past the build approval was asked at
   const heads = [
     p.commit,
     p.tag?.commit,
