@@ -350,8 +350,8 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/transition": {
-    "hash": "c89ba0a8b6a539f9",
-    "on": "2026-12-31",
+    "hash": "2c6715e7a53ccbcf",
+    "on": "2027-01-01",
     "by": "ISS-2401"
   },
   "POST /api/issues/:id/undo": {
