@@ -1,1 +1,0 @@
-**A pass recorded before a reopen reads the same at the verdict door, the close and the masters' list.** It stands through a later skip, unless a change landed strictly after the reopen; then it awaits a new verdict.

@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1198] - 2027-01-01
+
+Questions, promises and finished work reach the right person, and their status tells the truth
+
+### Added
+
+- **A box now keeps a record of agent sessions that are not Claude Code.** `forge-runner agent register` names a Codex reviewer once; members read its last turn and state, and its manager hears once when it goes stale or gone.
+
+### Fixed
+
+- **A room's day and the daily reply figures now count an answer by an agent writing on a member account, so the owner messages it answered no longer read as waiting.**
+- **A pass recorded before a reopen reads the same at the verdict door, the close and the masters' list.** It stands through a later skip, unless a change landed strictly after the reopen; then it awaits a new verdict.
+- **A dated hold naming a room chat member names them, and a feedback item whose carrier is held reads held.** A master settles a room incident not about its agent; unbound rooms' incidents leave the brief.
+- **A silent cleanup run's unpushed work is on the record.** Once its process ends, its box names each worktree it left (branch, commit, commits on no remote, uncommitted files) on the window's last run and in the next cleanup brief.
+- **A room message to the master from the person its hold waits on is now owed:** it wakes the master even where the receiver read it as a plain statement.
+- **Questions and case waits reach the right party.** Repeats and stale questions are grouped for the master, names and owners are read correctly, every request declines with a reason, decision threads record replies, and overtaken waits leave Needs you.
+- **A routine park on a person is refused, and an unread diff carries no pass.** An agent's park asking a person what it may decide needs `serious`; a pass carries to a later landing only over a read diff.
+- **The release replay no longer flags a right room reply.** Telling a person to restart their own `worker-order` is no internal hand, and a `curl` credential named beside a secrets link is no typed-URL workaround.
+- **Product debt clears feedback by its issues' mark, and an answer keeps a dated hold.** Feedback leaves the count once every carrying issue is marked not user-visible; answering a held item's question no longer returns it early.
+- **A named secret is written at the one variables route, and a secret asked for waits on its own entry.** POST adds it by key `secret://scope/name`, PUT changes it, PATCH merges sign-in keys; the old address names the new call.
+- **A reusable test account is stored once for the organization.** Each declaring project's judges sign in with it, every read audited there. A job printing any field of a test account, not only the whole account, has it masked.
+- **An order for a service on a shared machine now runs.** The agent of the machine's project runs it when the service's project has none; with no agent there, adding a service or ordering is refused by name.
+
 ## [0.4.0-dev.1197] - 2027-01-01
 
 Intake and release doors answer truthfully, and room asks and leases name their real owner

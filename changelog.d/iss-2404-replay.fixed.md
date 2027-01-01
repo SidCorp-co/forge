@@ -1,1 +1,0 @@
-**The release replay no longer flags a right room reply.** Telling a person to restart their own `worker-order` is no internal hand, and a `curl` credential named beside a secrets link is no typed-URL workaround.
