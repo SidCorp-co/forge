@@ -344,3 +344,9 @@ export const WATCH_REFUSAL_CODES = [
 	"WATCH_RUN_LOG_UNREADABLE",
 ] as const;
 export type WatchRefusalCode = (typeof WATCH_REFUSAL_CODES)[number];
+
+export interface LeaseSeat {
+	seat: string | null;
+	box: boolean;
+	seats: string[];
+}

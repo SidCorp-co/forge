@@ -40,6 +40,7 @@ export {
   readWithBuilderFacts,
   sweepBuilderFacts,
 } from './builder-facts.js';
+export { leaseSeatOf } from './caller-box.js';
 export { ISSUE_REST_CARDS } from './cards.js';
 export {
   artifactsCarriedFor,

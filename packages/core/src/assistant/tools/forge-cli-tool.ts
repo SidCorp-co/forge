@@ -57,6 +57,7 @@ export const forgeCliTool: ContextScopedMcpToolFactory = (ctx) => ({
       token,
       projectId,
       projectSlug: ctx.projectSlug,
+      userId: ctx.principal.userId,
     });
     return {
       exitCode: out.code,

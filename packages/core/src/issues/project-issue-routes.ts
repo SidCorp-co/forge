@@ -1,5 +1,7 @@
-// The issue routes under a project: create, look up by display id, and list.
+// The issue routes under a project: create, look up by display id, list, and the caller's lease seat.
 
+import type { LeaseSeat } from '@forge/contracts/issues';
+import { currentPatScope } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import type { IssueStatus } from '../db/schema.js';
 import { egressForRequest } from '../lib/data-egress.js';
@@ -10,6 +12,7 @@ import { badRequest, idParamSchema } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { hydrateAgentSessionsForIssues } from './agent-sessions-hydrator.js';
+import { callerBoxOf } from './caller-box.js';
 import { carriageOfIssue } from './carriage.js';
 import { contractWaitHoldOf } from './contract-waits.js';
 import { createIssue } from './create-service.js';
@@ -23,6 +26,7 @@ import { activeIssuePrefix } from './issue-prefix-read.js';
 import { assertAssigneeIsMember, toHttpCreateError } from './issue-write-refusals.js';
 import { listIssueLabels } from './label-service.js';
 import { readLandingShape } from './landing-evidence.js';
+import { writerSeats } from './lease-holder.js';
 import { serializeRestListRow } from './list-projection.js';
 import { listIssues } from './list-service.js';
 import { liveReachForIssue } from './live-reach-read.js';
@@ -102,6 +106,18 @@ issueProjectRoutes.get(
   requiresOnParam('project.read', 'id'),
   noQuery,
   async (c) => c.json(await userVisibleShareOf(c.req.valid('param').id)),
+);
+
+issueProjectRoutes.get(
+  '/:id/lease-seat',
+  zValidator('param', idParamSchema),
+  requiresOnParam('project.read', 'id'),
+  noQuery,
+  async (c) => {
+    const writer = await callerBoxOf(c.get('userId'), c.get('patDeviceId') ?? null);
+    const { box, seats } = await writerSeats(db, writer, currentPatScope()?.run ?? null);
+    return c.json({ seat: box ? null : (seats[0] ?? null), box, seats } satisfies LeaseSeat);
+  },
 );
 
 issueProjectRoutes.post(

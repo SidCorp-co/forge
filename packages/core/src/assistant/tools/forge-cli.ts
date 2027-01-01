@@ -13,6 +13,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { leaseSeatOf } from '../../issues/index.js';
 import { logger } from '../../lib/logger.js';
 import { runInOwnGroup } from '../../lib/process-group.js';
 import { chatWithheld, placeBody, stoppedMessage } from './forge-cli-argv.js';
@@ -34,6 +35,7 @@ export interface ForgeCliRun {
   readonly token: string;
   readonly projectId: string;
   readonly projectSlug: string;
+  readonly userId: string;
 }
 
 export interface ForgeCliResult {
@@ -86,7 +88,7 @@ export async function runForgeCli(input: ForgeCliRun): Promise<ForgeCliResult> {
     const out = await run(cli.bin, [...cli.argv0, ...argv], dir, {
       ...process.env,
       XDG_CONFIG_HOME: join(dir, 'config'),
-      FORGE_SESSION_ID: `chat-${input.projectId}`,
+      FORGE_SESSION_ID: leaseSeatOf(input.userId),
     });
     if (out.code !== 0) {
       logger.warn(

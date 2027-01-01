@@ -2,10 +2,13 @@
  * @direct-test-of packages/core/src/issues/lease-holder.ts
  */
 // ISS-2410 c6: a token bound to no box leased under any word, and a box under a word it once stored.
+// A caller bound to no box leases under its own seat, `user:<its account id>`, which the project's
+// lease-seat door names, and a chat turn's token holds what another turn of its person took.
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CHAT_TURN_MENU } from '../../src/credentials/turn-credential.js';
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import {
@@ -76,17 +79,25 @@ async function statusOf(issueId: string): Promise<string | undefined> {
 }
 
 async function boxlessToken(kind: 'human' | 'agent'): Promise<{ person: string; token: string }> {
-  const { mintPat } = await import('../../src/credentials/pat.js');
   const person = (await createTestUser({ kind, verified: true })).id;
   await addProjectMember(world.projectId, person, 'member');
-  const minted = await mintPat({
-    userId: person,
-    name: 'cli',
-    projectIds: [world.projectId],
-    permissions: ['*'],
-  });
-  return { person, token: minted.plaintext };
+  return { person, token: await tokenOf(person, 'cli', ['*']) };
 }
+
+async function tokenOf(userId: string, name: string, permissions: string[]): Promise<string> {
+  const { mintPat } = await import('../../src/credentials/pat.js');
+  const minted = await mintPat({
+    userId,
+    name,
+    projectIds: [world.projectId],
+    boundProjectId: world.projectId,
+    permissions: permissions as [string, ...string[]],
+  });
+  return minted.plaintext;
+}
+
+const seatDoor = (token: string) =>
+  api(token, 'GET', `/api/projects/${world.projectId}/lease-seat`);
 
 async function openChatSession(userId: string): Promise<string> {
   const runId = randomUUID();
@@ -134,6 +145,7 @@ describe('a lease names a holder core knows, whoever writes it', () => {
         const said = textOf(res.body);
         expect(said).toContain('open session');
         expect(said).toContain('bound to no box');
+        expect(said).toMatch(/your own seat `user:[0-9a-f-]{36}`/);
       }
       expect(codeOf((await move(id, token, 'in_progress')).body), who).toBe('NO_HOLDER');
     }
@@ -178,6 +190,58 @@ describe('a lease names a holder core knows, whoever writes it', () => {
     const took = await call(token, 'PATCH', `/api/issues/${id}`, lease(session));
     expect(took.status, textOf(took.body)).toBe(200);
     const moved = await move(id, token, 'in_progress');
+    expect(moved.status, textOf(moved.body)).toBe(200);
+  });
+
+  it("c6: a caller bound to no box leases under the seat its project's door names, and no one else's", async () => {
+    const { person, token } = await boxlessToken('human');
+    const other = await boxlessToken('agent');
+    const door = await seatDoor(token);
+    expect(door.status, textOf(door.body)).toBe(200);
+    const seat = `user:${person}`;
+    expect(door.body).toEqual({ seat, box: false, seats: [seat] });
+    const id = await iss8();
+    const foreign = await call(other.token, 'PATCH', `/api/issues/${id}`, lease(seat));
+    expect([foreign.status, codeOf(foreign.body)], textOf(foreign.body)).toEqual([
+      422,
+      'LEASE_HOLDER_UNKNOWN',
+    ]);
+    expect(textOf(foreign.body)).toContain(`user:${other.person}`);
+    const took = await call(token, 'PATCH', `/api/issues/${id}`, lease(seat));
+    expect(took.status, textOf(took.body)).toBe(200);
+    expect(codeOf((await move(id, other.token, 'in_progress')).body)).toBe('NOT_THE_HOLDER');
+    const moved = await move(id, token, 'in_progress');
+    expect(moved.status, textOf(moved.body)).toBe(200);
+  });
+
+  it("c6: a box's door names its own seats and no account's, and its write under an account's seat is refused", async () => {
+    const door = await seatDoor(world.boxPat);
+    expect(door.status, textOf(door.body)).toBe(200);
+    expect(door.body).toEqual({
+      seat: null,
+      box: true,
+      seats: [HOLDER, 'forge-master-sid-xeon-1-dev'],
+    });
+    const id = await iss8();
+    const res = await call(
+      world.boxPat,
+      'PATCH',
+      `/api/issues/${id}`,
+      lease(`user:${world.ownerId}`),
+    );
+    expect([res.status, codeOf(res.body)], textOf(res.body)).toEqual([422, 'LEASE_HOLDER_UNKNOWN']);
+  });
+
+  it("c6: a chat turn's write takes its person's seat, and the person's next turn moves the issue", async () => {
+    const { person } = await boxlessToken('human');
+    const turn = (n: number) => tokenOf(person, `chat-turn-${n}`, [...CHAT_TURN_MENU]);
+    const id = await iss8();
+    const first = await turn(1);
+    const took = await call(first, 'PATCH', `/api/issues/${id}`, lease(`user:${person}`));
+    expect(took.status, textOf(took.body)).toBe(200);
+    const stray = await call(first, 'PATCH', `/api/issues/${id}`, lease(`chat-${world.projectId}`));
+    expect(codeOf(stray.body), textOf(stray.body)).toBe('LEASE_HOLDER_UNKNOWN');
+    const moved = await move(id, await turn(2), 'in_progress');
     expect(moved.status, textOf(moved.body)).toBe(200);
   });
 });
