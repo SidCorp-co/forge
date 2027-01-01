@@ -116,8 +116,15 @@ export const SCHEDULE_REFUSAL_CODES = [
 	"SCHEDULE_RECORD_NO_EVIDENCE",
 	"SCHEDULE_RECORD_NOT_AN_AGENT_RUN",
 	"SCHEDULE_RECORD_RUN_ENDED",
+	"LEFT_WORK_BOX_ONLY",
+	"LEFT_WORK_NO_FIRE",
 ] as const;
 export type ScheduleRefusalCode = (typeof SCHEDULE_REFUSAL_CODES)[number];
+
+export const SCHEDULE_REFUSAL_STATUSES = {
+	LEFT_WORK_BOX_ONLY: 403,
+	LEFT_WORK_NO_FIRE: 404,
+} as const satisfies Partial<Record<ScheduleRefusalCode, 403 | 404>>;
 
 /** Who may change a schedule: its owner with write access; anyone else needs admin, and the save takes it over. */
 export function scheduleWritePermission(

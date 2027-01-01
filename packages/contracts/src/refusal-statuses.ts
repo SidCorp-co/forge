@@ -10,6 +10,7 @@ import { BOX_REFUSAL_STATUSES } from "./boxes.js";
 import { CASE_REFUSAL_STATUSES } from "./cases.js";
 import { CHAT_PROPOSAL_REFUSAL_STATUSES } from "./chat-proposals.js";
 import { CHECK_RUN_REFUSAL_STATUSES } from "./check-runs.js";
+import { SCHEDULE_REFUSAL_STATUSES } from "./schedules.js";
 import { CHECKLIST_REFUSAL_STATUSES } from "./checklists.js";
 import { CLIENT_SEAT_REFUSAL_STATUSES } from "./client-seat.js";
 import { TREE_REFUSAL_STATUSES } from "./conversation-tree.js";
@@ -91,6 +92,7 @@ const DECLARED: ReadonlyArray<
 	BODY_REFUSAL_STATUSES,
 	CHAT_PROPOSAL_REFUSAL_STATUSES,
 	CHECK_RUN_REFUSAL_STATUSES,
+	SCHEDULE_REFUSAL_STATUSES,
 	CHECKLIST_REFUSAL_STATUSES,
 	CONVERSATION_REFUSAL_STATUSES,
 	TREE_REFUSAL_STATUSES,

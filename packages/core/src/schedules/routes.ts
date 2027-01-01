@@ -1,10 +1,10 @@
 import { cleanupLeftWorkSchema } from '@forge/contracts/cleanup';
-import { scheduleRunRecordSchema } from '@forge/contracts/schedules';
+import { type ScheduleRefusalCode, scheduleRunRecordSchema } from '@forge/contracts/schedules';
 import { scriptDoorsSchema } from '@forge/contracts/script-sandbox';
 import { Hono } from 'hono';
-import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { scheduleKinds } from '../db/schema.js';
+import { refuser } from '../lib/refusal.js';
 import {
   type AuthVars,
   assertEmailVerified,
@@ -24,6 +24,8 @@ import {
   runScheduleNow,
   updateSchedule,
 } from './service.js';
+
+const refuseSchedule = refuser<ScheduleRefusalCode>('SCHEDULE_REFUSED');
 
 const listQuerySchema = z
   .object({
@@ -237,19 +239,18 @@ scheduleRoutes.post(
   async (c) => {
     const deviceId = c.get('principal') === 'device' ? c.get('deviceId') : undefined;
     if (!deviceId) {
-      throw new HTTPException(403, {
-        message:
-          'only the box that ran a session says what it left: send this with its device credential',
-        cause: { code: 'LEFT_WORK_BOX_ONLY' },
-      });
+      throw refuseSchedule(
+        'LEFT_WORK_BOX_ONLY',
+        'only the box that ran a session says what it left: send this with its device credential',
+      );
     }
     const { sessionId } = c.req.valid('param');
     const recorded = await recordFireLeftWork({ deviceId, sessionId, ...c.req.valid('json') });
     if (!recorded) {
-      throw new HTTPException(404, {
-        message: `no schedule fire started session ${sessionId} on this box, so nothing keeps what it left`,
-        cause: { code: 'LEFT_WORK_NO_FIRE' },
-      });
+      throw refuseSchedule(
+        'LEFT_WORK_NO_FIRE',
+        `no schedule fire started session ${sessionId} on this box, so nothing keeps what it left`,
+      );
     }
     return c.json(recorded);
   },
