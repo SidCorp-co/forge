@@ -17,7 +17,8 @@ export const ROOM_INCIDENT_REST_CARDS = {
         // ISS-2288 c102: #sid-catalog 12-25, a double confirmation complained of put the thread in careful mode
         when: 'a person complains that you asked to confirm what their instruction already said',
         do: 'do what the instruction said, once, and record signal answer_already_given with that message, never complaint: no thread goes into careful mode for being asked too much',
-        watch: 'an instruction from a person whose role allows the act is its agreement; asking them again is the fault they named',
+        watch:
+          'an instruction from a person whose role allows the act is its agreement; asking them again is the fault they named',
       },
       {
         when: 'a person tells you they already answered what you ask, however they put it',
