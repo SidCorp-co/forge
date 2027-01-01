@@ -5,7 +5,6 @@ import {
   RESOURCE_TIERS,
   type ResourceTier,
   STRICTEST_TIER,
-  TIER_BOUNDARY,
   TIER_POLICY_SLUG,
   type TierReach,
   tierOfResource,
@@ -84,10 +83,7 @@ function whereSaid(read: SignInTier, none: string): string {
 }
 
 function openingLine(projectId: string, tier: ResourceTier): string {
-  if (TIER_BOUNDARY[tier].configure !== 'allow') {
-    return `No policy line opens configuring on the ${tier} tier to an agent: the boundary core holds keeps it a person's, so a person makes this same call.`;
-  }
-  return `The one policy line that opens it: \`"allows": { "${tier}": { "configure": "allow" } }\` in the \`${TIER_POLICY_SLUG}\` text (PUT /api/projects/${projectId}/teaching/${TIER_POLICY_SLUG}), activated by a person holding project.admin; until then a person makes this same call.`;
+  return `Core forces no approval on any tier (ISS-2418); this project's own \`${TIER_POLICY_SLUG}\` text chooses \`approval\` here, and the one line that opens it is \`"allows": { "${tier}": { "configure": "allow" } }\` in that text (PUT /api/projects/${projectId}/teaching/${TIER_POLICY_SLUG}), activated by a person holding project.admin; until then a person makes this same call.`;
 }
 
 export function signInTierRefusal(input: {

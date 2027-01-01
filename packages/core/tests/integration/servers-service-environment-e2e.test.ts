@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const cluster = `rke2-${tag}`;
@@ -30,6 +31,7 @@ const order = (service: string, server = cluster) =>
 beforeAll(async () => {
   const user = await createTestUser({ verified: true });
   projectId = (await createTestProject(user.id)).id;
+  await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
   owner = await userToken(user.id);
   const bot = await createTestUser({ kind: 'agent' });
   await addProjectMember(projectId, bot.id, 'admin');

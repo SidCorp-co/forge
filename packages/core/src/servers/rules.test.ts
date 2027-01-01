@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/servers/rules.ts
 import { SERVER_APPROVAL_ACTIONS, serverActionsOf } from '@forge/contracts/servers';
+import { effectiveTierAllows } from '@forge/contracts/tiers';
 import { describe, expect, it } from 'vitest';
 import {
   agentHeld,
@@ -27,7 +28,7 @@ describe('a command addresses only its own project\u2019s declared machines', ()
 });
 
 describe('what a machine allows', () => {
-  it('reads at once everywhere; a write waits for approval on prod only', () => {
+  it('reads at once everywhere; an ordinary write waits on prod only where the project policy chooses it', () => {
     const dev = serverActionsOf('k8s', 'dev');
     const prod = serverActionsOf('k8s', 'prod');
     expect(dev.filter((a) => !a.writes).every((a) => !a.needsApproval)).toBe(true);
@@ -35,7 +36,13 @@ describe('what a machine allows', () => {
     const ordinary = (a: { action: string }) =>
       !SERVER_APPROVAL_ACTIONS.some((x) => x === a.action);
     expect(dev.filter((a) => a.writes && ordinary(a)).every((a) => !a.needsApproval)).toBe(true);
-    expect(prod.filter((a) => a.writes).every((a) => a.needsApproval)).toBe(true);
+    expect(prod.filter((a) => a.writes && ordinary(a)).every((a) => !a.needsApproval)).toBe(true);
+    const held = serverActionsOf(
+      'k8s',
+      'prod',
+      effectiveTierAllows({ production: { write: 'approval' } }).production,
+    );
+    expect(held.filter((a) => a.writes).every((a) => a.needsApproval)).toBe(true);
     expect(prod.some((a) => a.action === 'set_command')).toBe(true);
   });
 

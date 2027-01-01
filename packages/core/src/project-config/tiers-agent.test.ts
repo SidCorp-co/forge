@@ -21,14 +21,19 @@ const ask = (agency: string, name: string, act: 'read' | 'configure') =>
   requireAgentTier('p', agency, { kind: 'secret', name }, act, 'a person', 'ask one');
 
 describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
-  it('refuses an undeclared secret as the strictest tier, naming resource, tier, act and grantor', async () => {
+  it('lets an agent configure an undeclared secret, the strictest tier, where no policy chooses approval (ISS-2418)', async () => {
     policy.tiers = undefined;
+    await expect(ask('agent', 'probe', 'configure')).resolves.toBeUndefined();
+  });
+
+  it("refuses it where the project's own policy chooses approval, naming resource, tier, act and grantor", async () => {
+    policy.tiers = { allows: { production: { configure: 'approval' } } };
     await expect(ask('agent', 'probe', 'configure')).rejects.toMatchObject({
       fallbackCode: 'TIER_ACT_EXCEEDS',
       refusals: [
         {
           detail: expect.stringMatching(
-            /secret `probe` is production tier .*not declared.*`configure`.*nothing was written or queued for one: a person may make the change\. .*GET \/api\/projects\/:id\/tiers/s,
+            /secret `probe` is production tier .*not declared.*`configure`.*waits for a person only because this project's own tier policy chooses `approval`.*nothing was written or queued: a person may make the change.*GET \/api\/projects\/:id\/tiers/s,
           ),
         },
       ],
@@ -36,7 +41,7 @@ describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
   });
 
   it('names a binding with no environment as such, says nothing waits, and links a read every project answers', async () => {
-    policy.tiers = undefined;
+    policy.tiers = { allows: { production: { configure: 'approval' } } };
     const refused = await requireAgentTier(
       'p',
       'agent',
@@ -52,7 +57,7 @@ describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
       /^this Coolify binding, which names no environment, is production tier/,
     );
     expect(refused).not.toContain('every environment');
-    expect(refused).not.toMatch(/waits for a person|may grant it/);
+    expect(refused).not.toMatch(/may grant it/);
     expect(refused).toContain('GET /api/projects/:id/tiers');
     expect(refused).not.toContain('/teaching/tier-policy)');
   });
@@ -99,7 +104,12 @@ describe('the tier of the box an agent writes on, read and never held (ISS-2034)
     expect(await boxWriteTier('p', 'browser')).toMatchObject({
       declared: true,
       tier: 'production',
-      reach: 'approval',
+      reach: 'allow',
     });
+    policy.tiers = {
+      declared: { 'box:browser': 'production' },
+      allows: { production: { write: 'approval' } },
+    };
+    expect(await boxWriteTier('p', 'browser')).toMatchObject({ reach: 'approval' });
   });
 });

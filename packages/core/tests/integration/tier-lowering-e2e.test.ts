@@ -77,6 +77,13 @@ const writesProduction = async (environment = 'production') => {
   return res.status;
 };
 
+const HELD = {
+  allows: {
+    staging: { configure: 'approval' },
+    production: { configure: 'approval', write: 'approval' },
+  },
+};
+
 const activate = (who: string, id: unknown) =>
   api(who, 'POST', at(`/teaching-snapshots/${String(id)}/activate`));
 
@@ -117,6 +124,8 @@ beforeEach(async () => {
     status: 'in_progress',
     createdAt: new Date(),
   });
+  const held = await setTierPolicy(w.person, w.projectId, HELD);
+  expect(held.status, text(held)).toBeLessThan(300);
 }, 60_000);
 
 describe('the project document', () => {
@@ -172,7 +181,7 @@ describe('the project document', () => {
 });
 
 describe('the tier policy text', () => {
-  const sandbox = { declared: { 'environment:production': 'sandbox' } };
+  const sandbox = { ...HELD, declared: { 'environment:production': 'sandbox' } };
 
   it("an agent's lowering stays a candidate a person activates", async () => {
     const written = await writeTierPolicy(w.agent, w.projectId, sandbox);
@@ -190,11 +199,12 @@ describe('the tier policy text', () => {
 
   it('an agent cannot widen what a tier allows, declare a secret down, or drop a tightening', async () => {
     const widened = await setTierPolicy(w.agent, w.projectId, {
-      allows: { staging: { configure: 'allow' } },
+      allows: { ...HELD.allows, staging: { configure: 'allow' } },
     });
     expect(widened.status).toBe(403);
     expect(text(widened)).toContain('staging');
     const secret = await setTierPolicy(w.agent, w.projectId, {
+      ...HELD,
       declared: { 'secret:app-key': 'sandbox' },
     });
     expect(text(secret)).toContain('secret `app-key`');
@@ -203,9 +213,7 @@ describe('the tier policy text', () => {
 
     // tightening is the agent's own to make; taking it back is not
     const tight = await setTierPolicy(w.agent, w.projectId, {
-      allows: {
-        development: { configure: 'approval' },
-      },
+      allows: { ...HELD.allows, development: { configure: 'approval' } },
     });
     expect(tight.status, text(tight)).toBe(200);
     const back = await api(w.agent, 'POST', at('/teaching-snapshots/rollback'), {

@@ -1,6 +1,6 @@
 // The Coolify door passes a call only for the project's own applications (ISS-1847, REQ-126).
 
-import { ORG_TIER_ALLOWS } from '@forge/contracts/tiers';
+import { effectiveTierAllows } from '@forge/contracts/tiers';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   serviceEnvironment: null as 'stg' | 'prod' | null,
   calls: [] as string[],
   owner: 'other-project' as string | null,
+  policy: { production: { write: 'approval' } } as Parameters<typeof effectiveTierAllows>[0],
 }));
 
 vi.mock('./service.js', () => ({
@@ -19,7 +20,11 @@ vi.mock('./service.js', () => ({
 }));
 vi.mock('../project-config/index.js', async (original) => ({
   ...(await original<object>()),
-  readTierFacts: async () => ({ environments: {}, declared: {}, allows: ORG_TIER_ALLOWS }),
+  readTierFacts: async () => ({
+    environments: {},
+    declared: {},
+    allows: effectiveTierAllows(state.policy),
+  }),
 }));
 vi.mock('../release-batch/index.js', () => ({
   activeCoolifyIntegrations: async () => [
@@ -67,6 +72,7 @@ const call = (method: 'GET' | 'POST', path: string, query?: Record<string, strin
   callCoolify('p1', 'coolify-1', actor, { method, path, ...(query ? { query } : {}) });
 
 beforeEach(() => {
+  state.policy = { production: { write: 'approval' } };
   state.environment = 'dev';
   state.serviceEnvironment = null;
   state.calls = [];
@@ -120,6 +126,9 @@ describe('the door', () => {
     const out = await call('POST', '/applications/own-app-1/restart');
     expect(JSON.stringify(out)).toContain('SERVER_COOLIFY_WRITE_NOT_PASSED');
     expect(state.calls).toEqual([]);
+    state.policy = undefined;
+    expect(await call('POST', '/applications/own-app-1/restart')).toMatchObject({ ok: true });
+    expect(state.calls).toEqual(['restart own-app-1']);
   });
 
   it('passes neither a restart nor a deploy of a declared prod service on a staging machine', async () => {

@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const box = `prod-coolify-${tag}`;
@@ -27,6 +28,7 @@ beforeAll(async () => {
   const ownerUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
+  await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
   await addProjectMember(projectId, agentUser.id, 'member');
   agentId = agentUser.id;
   owner = await userToken(ownerUser.id);

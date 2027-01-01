@@ -18,6 +18,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ROOM_ACCOUNT_GRANT } from '../../src/support/room-grant.js';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -65,6 +66,8 @@ beforeAll(async () => {
   const other = await createTestProject(ownerUser.id);
   projectId = project.id;
   otherProjectId = other.id;
+  for (const p of [projectId, otherProjectId])
+    await seedTierPolicy(p, { allows: { production: { write: 'approval' } } });
   await addProjectMember(projectId, memberUser.id, 'member');
   await addProjectMember(projectId, agentUser.id, 'member');
   memberId = memberUser.id;

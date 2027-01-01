@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const machine = `shared-${tag}`;
@@ -58,6 +59,8 @@ beforeAll(async () => {
   const tenantBot = await createTestUser({ kind: 'agent' });
   responsible = (await createTestProject(a.id)).id;
   tenant = (await createTestProject(t.id)).id;
+  for (const p of [responsible, tenant])
+    await seedTierPolicy(p, { allows: { production: { write: 'approval' } } });
   await addProjectMember(responsible, bot.id, 'member');
   await addProjectMember(tenant, tenantBot.id, 'member');
   owner = await userToken(a.id);

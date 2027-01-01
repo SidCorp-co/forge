@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, type Body, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -61,6 +62,7 @@ beforeAll(async () => {
   const rotoUser = await createTestUser({ verified: true });
   const memberUser = await createTestUser({ verified: true });
   projectId = (await createTestProject(ownerUser.id)).id;
+  await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
   await addProjectMember(projectId, rotoUser.id, 'admin');
   await addProjectMember(projectId, memberUser.id, 'member');
   ownerId = ownerUser.id;
@@ -155,6 +157,7 @@ describe('a prod command on a machine with a set is decided only by a member of 
 
   it("refuses a whole-cell Auto grant by one another project's machine leaves out of its set, naming who may decide", async () => {
     const tenant = (await createTestProject(rotoId)).id;
+    await seedTierPolicy(tenant, { allows: { production: { write: 'approval' } } });
     const service = await api(owner, 'POST', `${servers()}/${name('rke2')}/services`, {
       name: 'tenant-api',
       projectId: tenant,

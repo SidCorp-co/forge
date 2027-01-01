@@ -173,8 +173,15 @@ describe('a credential holding env.manage writes a sensitive value directly (c1)
     expect(await proposalsOf()).toHaveLength(0);
   });
 
-  it('stores the project master’s secret on any environment it declares, with no owner opt-in', async () => {
+  it('stores the project master’s secret on any environment it declares, with no owner opt-in, even where its tier policy holds a plain one', async () => {
     const master = await masterOf(world.projectId);
+    const open = await add(master.token, { ...planted, key: 'PLAIN_OPEN', secret: false });
+    expect(open.status, JSON.stringify(open.body)).toBe(201);
+    const held = await setTiers({
+      declared: { 'environment:dev': 'development' },
+      allows: { production: { configure: 'approval' } },
+    });
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
     const created = await add(master.token, { ...planted, key: 'MAILER_TOKEN' });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const plain = await add(master.token, { ...planted, key: 'PLAIN_ONE', secret: false });

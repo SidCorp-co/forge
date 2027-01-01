@@ -25,7 +25,10 @@ describe('what a tier policy opens to an agent', () => {
   });
 
   it('opens a secret whose stricter declaration is dropped only as far as it then reads', () => {
-    expect(paths({ declared: { 'environment:dev': 'staging' } }, {})).toEqual([
+    // the starting policy allows every act on every tier (ISS-2418), so a tier dropped opens nothing
+    expect(paths({ declared: { 'environment:dev': 'staging' } }, {})).toEqual([]);
+    const held = { allows: { staging: { configure: 'approval' as const } } };
+    expect(paths({ ...held, declared: { 'environment:dev': 'staging' } }, held)).toEqual([
       '/body/declared/environment:dev',
     ]);
     expect(paths({ declared: { 'secret:key': 'sandbox' } }, {})).toEqual([]);

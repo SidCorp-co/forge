@@ -23,6 +23,7 @@ import {
   seedDeployBinding,
   seedProjectDocument,
 } from '../helpers/release-world.js';
+import { setTierPolicy } from '../helpers/tier-policy.js';
 
 const TOKEN = 'planted-inventory-brokerage-token-7d1e';
 const FILE_SECRET = 'planted-mount-secret-3a90';
@@ -382,8 +383,30 @@ describe('outside the project, refused by name and nothing changes (c4)', () => 
   });
 });
 
-describe("past the agent's tier (c5)", () => {
-  it('refuses an agent on production naming who grants it, and changes nothing; a person may', async () => {
+describe("on production, under the project's tier policy (c5)", () => {
+  it('lets an agent edit and copy on production under the starting policy', async () => {
+    const mount = await call(agentToken, 'PUT', `${base(project)}/mounts`, {
+      integrationId: prodBinding,
+      resourceUuid: PROD.resourceUuid,
+      mountPath: MOUNT,
+      content: NEW_CONTENT,
+    });
+    expect(mount.status, JSON.stringify(mount.body)).toBe(200);
+    const copy = await call(agentToken, 'PUT', `${base(project)}/env/K`, {
+      integrationId: prodBinding,
+      resourceUuid: PROD.resourceUuid,
+      fromApplication: { resourceUuid: BOT.resourceUuid, key: 'INVENTORY_BOT_BROKERAGE_TOKEN' },
+    });
+    expect(copy.status, JSON.stringify(copy.body)).toBeLessThan(300);
+    expect(mounts.get(PROD.resourceUuid)?.[0]?.content).toBe(NEW_CONTENT);
+    expect(appEnvs(PROD.resourceUuid).get('K')).toBe(TOKEN);
+  });
+
+  it('refuses an agent where the project holds production for a person, naming who grants it, and changes nothing; a person may', async () => {
+    const held = await setTierPolicy(personToken, project, {
+      allows: { production: { configure: 'approval', write: 'approval' } },
+    });
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
     const listedProd = prodBinding;
     const byAgent = await call(agentToken, 'PUT', `${base(project)}/mounts`, {
       integrationId: listedProd,
@@ -410,6 +433,7 @@ describe("past the agent's tier (c5)", () => {
       content: NEW_CONTENT,
     });
     expect(byPerson.status, JSON.stringify(byPerson.body)).toBe(200);
+    expect((await setTierPolicy(personToken, project, {})).status).toBeLessThan(300);
   });
 });
 

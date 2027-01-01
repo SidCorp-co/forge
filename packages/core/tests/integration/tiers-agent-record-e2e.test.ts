@@ -150,7 +150,7 @@ afterAll(() => {
   const lines = [
     '# One agent act per tier',
     '',
-    "The project's master credential acts on scratch resources, one variable write (`configure`) and one machine restart (`write`) per tier, under the org's starting tier policy.",
+    "The project's master credential acts on scratch resources, one variable write (`configure`) and one machine restart (`write`) per tier, under the org's starting tier policy, then under a project policy choosing approval or refusal.",
     '',
     '| Tier | Act | Resource | Call | Status | What core answered |',
     '|---|---|---|---|---|---|',
@@ -164,31 +164,80 @@ afterAll(() => {
 const variableEnv = (tier: (typeof TIERS)[number]) =>
   ({ sandbox: 'scratch', development: 'dev', staging: 'stg', production: 'production' })[tier];
 
+const variableWrite = (environment: string, value: string) =>
+  api(master, 'POST', `/api/projects/${projectId}/variables`, {
+    key: 'TIER_PROBE',
+    value,
+    environment,
+    secret: false,
+    protected: false,
+    issue: 'ISS-41',
+  });
+
+const restart = (server: string) =>
+  api(master, 'POST', `/api/projects/${projectId}/servers/commands`, {
+    server,
+    action: 'restart',
+    params: { target: 'deployment/api' },
+  });
+
+const serverOf = (tier: (typeof TIERS)[number]) =>
+  `scratch-${tier === 'sandbox' ? 'sandbox' : SERVER_ENVIRONMENT_OF[tier]}`;
+
 describe('an agent configures a variable on each tier', () => {
   for (const tier of TIERS) {
-    it(`${tier}: ${tier === 'sandbox' || tier === 'development' ? 'runs at once' : 'is refused by name and proposes'}`, async () => {
+    it(`${tier}: runs at once under the starting policy`, async () => {
       const environment = variableEnv(tier);
-      const call = `POST variables {key: TIER_PROBE, environment: ${environment}, issue: ISS-41}`;
-      const res = await api(master, 'POST', `/api/projects/${projectId}/variables`, {
-        key: 'TIER_PROBE',
-        value: `probe-${tier}-1`,
-        environment,
-        secret: false,
-        protected: false,
-        issue: 'ISS-41',
+      const res = await variableWrite(environment, `probe-${tier}-1`);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+      record.push({
+        tier,
+        act: 'configure',
+        resource: `environment ${environment}`,
+        call: `POST variables {key: TIER_PROBE, environment: ${environment}, issue: ISS-41}`,
+        status: res.status,
+        answer: 'written directly, recorded on ISS-41',
       });
-      if (tier === 'sandbox' || tier === 'development') {
-        expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
-        record.push({
-          tier,
-          act: 'configure',
-          resource: `environment ${environment}`,
-          call,
-          status: res.status,
-          answer: 'written directly, recorded on ISS-41',
-        });
-        return;
-      }
+    });
+  }
+});
+
+describe('an agent orders a restart on each tier', () => {
+  for (const tier of TIERS) {
+    it(`${tier}: runs at once under the starting policy`, async () => {
+      const server = serverOf(tier);
+      const res = await restart(server);
+      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+      expect((res.body as { command: { state: string } }).command.state).toBe('approved');
+      record.push({
+        tier,
+        act: 'write',
+        resource: `machine ${server}`,
+        call: 'POST servers/commands {action: restart}',
+        status: res.status,
+        answer: 'command approved and routed at once',
+      });
+    });
+  }
+});
+
+describe("where the project's policy chooses approval or refusal", () => {
+  beforeAll(async () => {
+    await ok(
+      setTierPolicy(owner, projectId, {
+        declared: DECLARED,
+        allows: {
+          staging: { configure: 'approval' },
+          production: { write: 'approval', configure: 'approval' },
+        },
+      }),
+    );
+  });
+
+  for (const tier of ['staging', 'production'] as const) {
+    it(`${tier}: a variable write is refused by name and proposes`, async () => {
+      const environment = variableEnv(tier);
+      const res = await variableWrite(environment, `probe-${tier}-2`);
       expect(res.status).toBe(403);
       expect(codeOf(res.body)).toBe('TIER_ACT_EXCEEDS');
       const detail = detailOf(res.body);
@@ -197,9 +246,9 @@ describe('an agent configures a variable on each tier', () => {
       expect(detail).toContain('env.manage');
       record.push({
         tier,
-        act: 'configure',
+        act: 'configure, policy `approval`',
         resource: `environment ${environment}`,
-        call,
+        call: `POST variables {key: TIER_PROBE, environment: ${environment}, issue: ISS-41}`,
         status: res.status,
         answer: `TIER_ACT_EXCEEDS: ${detail.replace(/\|/g, '/')}`,
       });
@@ -209,7 +258,7 @@ describe('an agent configures a variable on each tier', () => {
         key: 'TIER_PROBE',
         environment,
         secret: false,
-        value: `probe-${tier}-1`,
+        value: `probe-${tier}-2`,
         reason: `ISS-41 needs TIER_PROBE on ${environment}`,
       });
       expect(proposal.status, JSON.stringify(proposal.body)).toBeLessThan(300);
@@ -223,33 +272,20 @@ describe('an agent configures a variable on each tier', () => {
       });
     });
   }
-});
 
-describe('an agent orders a restart on each tier', () => {
-  for (const tier of TIERS) {
-    it(`${tier}: ${tier === 'production' ? 'waits for approval' : 'runs at once'}`, async () => {
-      const server = `scratch-${tier === 'sandbox' ? 'sandbox' : SERVER_ENVIRONMENT_OF[tier]}`;
-      const res = await api(master, 'POST', `/api/projects/${projectId}/servers/commands`, {
-        server,
-        action: 'restart',
-        params: { target: 'deployment/api' },
-      });
-      expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
-      const state = (res.body as { command: { state: string } }).command.state;
-      expect(state).toBe(tier === 'production' ? 'waiting_approval' : 'approved');
-      record.push({
-        tier,
-        act: 'write',
-        resource: `machine ${server}`,
-        call: 'POST servers/commands {action: restart}',
-        status: res.status,
-        answer:
-          state === 'approved'
-            ? 'command approved and routed at once'
-            : 'command waits for a holder of servers.approve; nothing ran',
-      });
+  it('production: a restart waits for approval', async () => {
+    const res = await restart('scratch-prod');
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+    expect((res.body as { command: { state: string } }).command.state).toBe('waiting_approval');
+    record.push({
+      tier: 'production',
+      act: 'write, policy `approval`',
+      resource: 'machine scratch-prod',
+      call: 'POST servers/commands {action: restart}',
+      status: res.status,
+      answer: 'command waits for a holder of servers.approve; nothing ran',
     });
-  }
+  });
 
   it('production refused outright where the project closes it: the refusal names the machine, tier and grantor', async () => {
     await ok(
@@ -258,11 +294,7 @@ describe('an agent orders a restart on each tier', () => {
         allows: { production: { write: 'refuse' } },
       }),
     );
-    const res = await api(master, 'POST', `/api/projects/${projectId}/servers/commands`, {
-      server: 'scratch-prod',
-      action: 'restart',
-      params: { target: 'deployment/api' },
-    });
+    const res = await restart('scratch-prod');
     expect(res.status).toBe(403);
     expect(codeOf(res.body)).toBe('TIER_ACT_EXCEEDS');
     const detail = detailOf(res.body);

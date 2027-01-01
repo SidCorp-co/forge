@@ -39,20 +39,22 @@ export type TierReach = (typeof TIER_REACHES)[number];
 
 export type TierAllows = Record<ResourceTier, Record<TierAct, TierReach>>;
 
-/** The starting policy: what a project reads for each act no active `tier-policy` text names. */
+const EVERY_ACT_ALLOWED = { read: "allow", write: "allow", configure: "allow" } as const;
+
+/** The starting policy: every act open to an agent, its production act recorded (ISS-2418). */
 export const ORG_TIER_ALLOWS: TierAllows = {
-	sandbox: { read: "allow", write: "allow", configure: "allow" },
-	development: { read: "allow", write: "allow", configure: "allow" },
-	staging: { read: "allow", write: "allow", configure: "approval" },
-	production: { read: "allow", write: "approval", configure: "approval" },
+	sandbox: EVERY_ACT_ALLOWED,
+	development: EVERY_ACT_ALLOWED,
+	staging: EVERY_ACT_ALLOWED,
+	production: EVERY_ACT_ALLOWED,
 };
 
 /** The most a project may allow: no setting reaches past it, whatever the project writes. */
 export const TIER_BOUNDARY: TierAllows = {
-	sandbox: { read: "allow", write: "allow", configure: "allow" },
-	development: { read: "allow", write: "allow", configure: "allow" },
-	staging: { read: "allow", write: "allow", configure: "allow" },
-	production: { read: "allow", write: "approval", configure: "approval" },
+	sandbox: EVERY_ACT_ALLOWED,
+	development: EVERY_ACT_ALLOWED,
+	staging: EVERY_ACT_ALLOWED,
+	production: EVERY_ACT_ALLOWED,
 };
 
 const rank = (reach: TierReach) => TIER_REACHES.indexOf(reach);
@@ -213,7 +215,7 @@ export function tierActRefusalDetail(input: {
 	const { kind, name, tier, act, reach, grantors, via, instead, subject } = input;
 	const left =
 		reach === "approval"
-			? `${act} there needs a person, and nothing was written or queued for one: ${grantors} may make the change`
+			? `${act} there waits for a person only because this project's own tier policy chooses \`approval\` for it (core forces none), and nothing was written or queued: ${grantors} may make the change, or a person holding project.admin sets \`allows.${tier}.${act}\` to \`allow\` in that text and activates it`
 			: `${act} on it is not open to an agent: ${grantors} may change that`;
 	return `${subject ?? `${kind} \`${name}\``} is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows and which resource is which tier, under the policy in force: GET /api/projects/:id/tiers (the project's \`${TIER_POLICY_SLUG}\` text, where it has written one).${instead ? ` ${instead}` : ""}`;
 }

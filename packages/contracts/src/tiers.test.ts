@@ -72,17 +72,26 @@ describe("a preview's tier (REQ-141 BC-1)", () => {
 describe("what a tier allows", () => {
 	it("starts from the org policy and stays inside the boundary", () => {
 		expect(tierAllowsProblems(undefined)).toEqual([]);
-		expect(tierReachOf({ kind: "server", name: "a", serverEnvironment: "prod" }, "write", facts()).reach).toBe("approval");
+		expect(tierReachOf({ kind: "server", name: "a", serverEnvironment: "prod" }, "write", facts()).reach).toBe("allow");
 		for (const t of Object.keys(ORG_TIER_ALLOWS) as (keyof typeof ORG_TIER_ALLOWS)[]) {
 			expect(tierAllowsProblems({ [t]: ORG_TIER_ALLOWS[t] })).toEqual([]);
 		}
-		expect(TIER_BOUNDARY.production.write).toBe("approval");
+		// ISS-2418: the kernel forces no person's approval on any tier, nor does the starting policy
+		for (const t of Object.keys(TIER_BOUNDARY) as (keyof typeof TIER_BOUNDARY)[]) {
+			expect(TIER_BOUNDARY[t]).toEqual({ read: "allow", write: "allow", configure: "allow" });
+			expect(ORG_TIER_ALLOWS[t]).toEqual({ read: "allow", write: "allow", configure: "allow" });
+		}
 	});
 
-	it("names a setting past the boundary and one that contradicts another", () => {
-		expect(tierAllowsProblems({ production: { write: "allow" } }).map((p) => p.code)).toEqual([
-			"TIER_ALLOW_EXCEEDS_BOUNDARY",
-		]);
+	it("holds approval only where a project's own policy chooses it (ISS-2418)", () => {
+		const own = { ...facts(), allows: effectiveTierAllows({ production: { configure: "approval" } }) };
+		const env = { kind: "environment", name: "live" } as const;
+		expect(tierReachOf(env, "configure", own).reach).toBe("approval");
+		expect(tierReachOf(env, "write", own).reach).toBe("allow");
+		expect(tierAllowsProblems({ production: { configure: "approval", write: "refuse" } })).toEqual([]);
+	});
+
+	it("names a setting that contradicts another", () => {
 		const against = tierAllowsProblems({ development: { write: "approval" } });
 		expect(against.map((p) => p.code)).toEqual(["TIER_ALLOW_CONTRADICTS"]);
 		expect(against[0]?.path).toBe("/body/allows/staging/write");
@@ -99,8 +108,6 @@ describe("what a tier allows", () => {
 		expect(codesAt('{"allows":{"staging":{"write":"maybe"}}}')).toEqual([
 			["TIER_POLICY_MALFORMED", "/body/allows/staging/write"],
 		]);
-		expect(codesAt('{"allows":{"production":{"write":"allow"}}}')).toEqual([
-			["TIER_ALLOW_EXCEEDS_BOUNDARY", "/body/allows/production/write"],
-		]);
+		expect(codesAt('{"allows":{"production":{"write":"allow"}}}')).toEqual([]);
 	});
 });

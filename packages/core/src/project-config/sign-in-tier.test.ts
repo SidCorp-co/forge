@@ -7,6 +7,7 @@ const world = vi.hoisted(() => ({
   environments: {} as Record<string, { tier: string; testing?: string }>,
   profiles: [] as { profileId: string; refs: string[] }[],
   declared: {} as Record<string, string>,
+  allows: undefined as Parameters<typeof effectiveTierAllows>[0],
 }));
 
 vi.mock('./service.js', () => ({
@@ -21,7 +22,7 @@ vi.mock('./tiers.js', () => ({
       Object.entries(world.environments).map(([name, e]) => [name, e.tier]),
     ),
     declared: world.declared as TierFacts['declared'],
-    allows: effectiveTierAllows(undefined),
+    allows: effectiveTierAllows(world.allows),
   }),
 }));
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   world.environments = {};
   world.profiles = [];
   world.declared = {};
+  world.allows = undefined;
 });
 
 describe('a secret declared by name in the tier policy', () => {
@@ -47,6 +49,8 @@ describe('a secret declared by name in the tier policy', () => {
     world.environments = { stg: { tier: 'staging', testing: 'qa' } };
     world.profiles = [{ profileId: 'qa', refs: [KEY] }];
     world.declared = { 'secret:deploy-key': 'sandbox' };
+    expect((await secretSignInTier('p', KEY)).reach).toBe('allow');
+    world.allows = { staging: { configure: 'approval' } };
     const read = await secretSignInTier('p', KEY);
     expect(read.tier).toBe('staging');
     const refusal = signInTierRefusal({

@@ -1,7 +1,7 @@
 /**
- * What an order on a server does under the project's tier policy (ISS-2034, ISS-2035, REQ-141): the
- * org's starting policy reproduces what servers did (dev and stg run at once, prod waits), a project
- * that sets its own policy moves the line, and `refuse` stops the act by name with the machine, its
+ * What an order on a server does under the project's tier policy (ISS-2034, ISS-2035, REQ-141,
+ * ISS-2418): the org's starting policy runs an order at once on every tier, a project that sets its
+ * own policy moves the line to `approval`, and `refuse` stops the act by name with the machine, its
  * tier, the act and who may grant it.
  *
  * @direct-test-of packages/core/src/project-config/tiers.ts
@@ -59,7 +59,7 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("the org's starting policy: each machine reads its environment's tier", () => {
-  it('shows the tier on each machine and orders as before: dev and stg at once, prod waits', async () => {
+  it('shows the tier on each machine and runs an order at once on every tier', async () => {
     const listed = (await api(member, 'GET', `/api/projects/${projectId}/servers`)).body
       .servers as { name: string; tier: string }[];
     const tierOf = (n: string) => listed.find((s) => s.name === name(n))?.tier;
@@ -71,20 +71,16 @@ describe("the org's starting policy: each machine reads its environment's tier",
     expect((await order(name('dev'), 'restart')).body.command).toMatchObject({ state: 'approved' });
     expect((await order(name('stg'), 'restart')).body.command).toMatchObject({ state: 'approved' });
     expect((await order(name('prod'), 'restart')).body.command).toMatchObject({
-      state: 'waiting_approval',
+      state: 'approved',
     });
   });
 });
 
 describe("a project's own tier policy moves the line", () => {
-  it('holds the boundary core keeps: production never allows a write alone', async () => {
-    const past = await setTiers({ allows: { production: { write: 'allow' } } });
-    expect(past.status).toBeGreaterThanOrEqual(400);
-    expect(JSON.stringify(past.body)).toContain('TIER_ALLOW_EXCEEDS_BOUNDARY');
-  });
-
   it('makes a staging write wait where the project says approval, and the view says so', async () => {
-    const set = await setTiers({ allows: { staging: { write: 'approval' } } });
+    const set = await setTiers({
+      allows: { staging: { write: 'approval' }, production: { write: 'approval' } },
+    });
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
     expect((await order(name('stg'), 'restart')).body.command).toMatchObject({
       state: 'waiting_approval',

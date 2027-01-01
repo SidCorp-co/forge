@@ -1,4 +1,4 @@
-// ISS-2321 c7, c8, c14 (ISS-2095 c9): a sign-in secret and a testing profile take the tier of the environments signing in through them.
+// ISS-2321 c7, c8, c14 (ISS-2095 c9), ISS-2418: a sign-in secret and a testing profile take the tier of the environments signing in through them; the starting policy opens every tier, and a project's own policy may hold one for a person.
 // @direct-test-of packages/core/src/project-config/sign-in-tier.ts
 // @direct-test-of packages/core/src/project-config/profile-writer.ts
 // @direct-test-of packages/core/src/project-config/secret-writer.ts
@@ -33,6 +33,10 @@ import { setTierPolicy } from '../helpers/tier-policy.js';
 const PLANTED = 'Planted-Sign-In-Value-2321';
 const STORED = JSON.stringify({ username: 'judge@example.test', password: PLANTED });
 const FIELDS = { loginRoute: '/api/auth/local', tokenPath: '/jwt' };
+/** A project policy holding staging and production configuring for a person. */
+const HELD = {
+  allows: { staging: { configure: 'approval' }, production: { configure: 'approval' } },
+};
 const w = { projectId: '', ownerId: '', owner: '', box: '' };
 
 const codeOf = (res: ApiResponse): string | undefined => {
@@ -124,10 +128,26 @@ afterEach(() => {
 });
 
 describe('a sign-in secret takes the tier of the environments using its profile (c7, c8)', () => {
-  it('lets an admin-holding master set sign-in fields where the tier opens configuring', async () => {
+  it('lets an admin-holding master set sign-in fields on every tier under the starting policy', async () => {
     const master = await masterOf('admin');
     await ownerWrites('secret://test/dev-admin', 'dev');
     await ownerWrites('secret://test/stg-admin', 'stg');
+    await ownerWrites('secret://test/prod-admin', 'live');
+    await ownerWrites('secret://test/loose');
+    for (const name of ['dev-admin', 'stg-admin', 'prod-admin', 'loose']) {
+      const res = await mergeNamedSecret(master.token, w.projectId, 'test', name, { set: FIELDS });
+      expect(res.status, `${name}: ${said(res)}`).toBe(200);
+    }
+  });
+
+  it('holds a sign-in for a person where the project chooses approval, until its policy opens it', async () => {
+    const master = await masterOf('admin');
+    await ownerWrites('secret://test/dev-admin', 'dev');
+    await ownerWrites('secret://test/stg-admin', 'stg');
+    await ownerWrites('secret://test/prod-admin', 'live');
+    await ownerWrites('secret://test/loose');
+    const held = await setTierPolicy(w.owner, w.projectId, HELD);
+    expect(held.status, said(held)).toBeLessThan(300);
     const dev = await mergeNamedSecret(master.token, w.projectId, 'test', 'dev-admin', {
       set: FIELDS,
     });
@@ -146,31 +166,25 @@ describe('a sign-in secret takes the tier of the environments using its profile 
     expect(said(stg)).toContain('a person');
     expect(said(stg)).not.toContain('production');
 
+    const prod = await mergeNamedSecret(master.token, w.projectId, 'test', 'prod-admin', {
+      set: FIELDS,
+    });
+    expect(prod.status, said(prod)).toBe(403);
+    expect(said(prod)).toContain('`prod` (production');
+    const loose = await mergeNamedSecret(master.token, w.projectId, 'test', 'loose', {
+      set: FIELDS,
+    });
+    expect(loose.status, said(loose)).toBe(403);
+    expect(said(loose)).toContain("no environment's testing profile names it");
+
     const opened = await setTierPolicy(w.owner, w.projectId, {
-      allows: { staging: { configure: 'allow' } },
+      allows: { production: { configure: 'approval' } },
     });
     expect(opened.status, said(opened)).toBeLessThan(300);
     const after = await mergeNamedSecret(master.token, w.projectId, 'test', 'stg-admin', {
       set: FIELDS,
     });
     expect(after.status, said(after)).toBe(200);
-  });
-
-  it('keeps a production sign-in and one no profile names for a person', async () => {
-    const master = await masterOf('admin');
-    await ownerWrites('secret://test/prod-admin', 'live');
-    await ownerWrites('secret://test/loose');
-    const prod = await mergeNamedSecret(master.token, w.projectId, 'test', 'prod-admin', {
-      set: FIELDS,
-    });
-    expect(prod.status, said(prod)).toBe(403);
-    expect(said(prod)).toContain('`prod` (production');
-    expect(said(prod)).toContain('No policy line opens configuring on the production tier');
-    const loose = await mergeNamedSecret(master.token, w.projectId, 'test', 'loose', {
-      set: FIELDS,
-    });
-    expect(loose.status, said(loose)).toBe(403);
-    expect(said(loose)).toContain("no environment's testing profile names it");
   });
 });
 
@@ -202,31 +216,48 @@ describe('the master sets up a test sign-in on its own project without project.a
     expect(JSON.stringify(rows)).not.toContain(PLANTED);
   });
 
-  it('stores no new secret no profile names, nor one a stricter environment signs in with', async () => {
+  it('stores a new secret on any tier under the starting policy, and none the project holds for a person', async () => {
     const master = await masterOf('member');
     await ownerWrites('secret://test/stg-held', 'stg');
     const stgProfile = await readTestingProfile(w.projectId, 'stg');
     const named = await api(w.owner, 'PUT', profileAt('stg'), {
       ...profileBody(
         'stg',
-        { stgHeld: 'secret://test/stg-held', next: 'secret://test/stg-next' },
+        {
+          stgHeld: 'secret://test/stg-held',
+          next: 'secret://test/stg-next',
+          later: 'secret://test/stg-later',
+        },
         stgProfile?.revision ?? null,
       ),
     });
     expect(named.status, said(named)).toBe(200);
     const loose = await writeNamedSecret(master.token, w.projectId, 'test', 'loose', STORED);
-    expect(loose.status, said(loose)).toBe(403);
-    expect(said(loose)).toContain("no environment's testing profile names it");
-    expect(said(loose)).toContain('testing-profiles/<profile>');
-    const stg = await writeNamedSecret(master.token, w.projectId, 'test', 'stg-next', STORED);
-    expect(stg.status, said(stg)).toBe(403);
-    expect(said(stg)).toContain('`stg` (staging');
+    expect(loose.status, said(loose)).toBe(201);
+    const next = await writeNamedSecret(master.token, w.projectId, 'test', 'stg-next', STORED);
+    expect(next.status, said(next)).toBe(201);
+
+    const held = await setTierPolicy(w.owner, w.projectId, HELD);
+    expect(held.status, said(held)).toBeLessThan(300);
+    const looseHeld = await writeNamedSecret(
+      master.token,
+      w.projectId,
+      'test',
+      'loose-held',
+      STORED,
+    );
+    expect(looseHeld.status, said(looseHeld)).toBe(403);
+    expect(said(looseHeld)).toContain("no environment's testing profile names it");
+    expect(said(looseHeld)).toContain('testing-profiles/<profile>');
+    const later = await writeNamedSecret(master.token, w.projectId, 'test', 'stg-later', STORED);
+    expect(later.status, said(later)).toBe(403);
+    expect(said(later)).toContain('`stg` (staging');
     const rows = await db
       .select()
       .from(projectVariableEvents)
       .where(eq(projectVariableEvents.projectId, w.projectId));
-    expect(rows.map((r) => r.key)).not.toContain('secret://test/loose');
-    expect(rows.map((r) => r.key)).not.toContain('secret://test/stg-next');
+    expect(rows.map((r) => r.key)).not.toContain('secret://test/loose-held');
+    expect(rows.map((r) => r.key)).not.toContain('secret://test/stg-later');
   });
 
   it('refuses a change of a stored value and another project’s secret, by name, storing nothing (ISS-2095 c63, c9)', async () => {
@@ -253,12 +284,26 @@ describe('the master sets up a test sign-in on its own project without project.a
     expect(rows.map((r) => [r.projectId, r.agency])).toEqual([[w.projectId, 'human']]);
   });
 
-  it('writes no profile serving a stricter environment or none, nor one naming a production secret', async () => {
+  it('writes a profile on any tier under the starting policy, and none serving a tier the project holds for a person', async () => {
     const master = await masterOf('member');
     await ownerWrites('secret://test/prod-admin', 'live');
     await ownerWrites('secret://test/stg-judge');
+    const open = await api(
+      master.token,
+      'PUT',
+      profileAt('stg'),
+      profileBody('stg', { judge: 'secret://test/stg-judge' }, await revisionOf('stg')),
+    );
+    expect(open.status, said(open)).toBe(200);
+
+    const held = await setTierPolicy(w.owner, w.projectId, HELD);
+    expect(held.status, said(held)).toBeLessThan(300);
     const cases: [string, Record<string, string>, string][] = [
-      ['stg', { judge: 'secret://test/stg-judge' }, '`stg` (staging'],
+      [
+        'stg',
+        { judge: 'secret://test/stg-judge', admin: 'secret://test/stg-admin' },
+        '`stg` (staging',
+      ],
       ['orphan', { judge: 'secret://test/stg-judge' }, 'no environment of this project names it'],
       ['dev', { admin: 'secret://test/prod-admin' }, '`prod` (production'],
     ];
