@@ -435,9 +435,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/capabilities/check": {
-    "hash": "c019313544f4042d",
-    "on": "2026-12-27",
-    "by": "ISS-2092"
+    "hash": "6c53888e4b7a92a3",
+    "on": "2027-01-01",
+    "by": "ISS-2396"
   },
   "POST /api/projects/:id/channel/handoffs": {
     "hash": "584bd8390830b9d7",
@@ -690,9 +690,9 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/requirements/:req/verdicts": {
-    "hash": "8a2b73a8ee984768",
-    "on": "2026-12-30",
-    "by": "ISS-2276"
+    "hash": "85d66989e36be03f",
+    "on": "2027-01-01",
+    "by": "ISS-2396"
   },
   "POST /api/projects/:id/security/findings/:findingId/acknowledge": {
     "hash": "7b7530ca12b5fadb",

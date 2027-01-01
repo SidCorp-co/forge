@@ -5,6 +5,7 @@
 // wrong way is answered with a tool it can call and the text it reads (`VISION: kernel-hard-policy-soft`).
 
 import { z } from "zod";
+import type { ProjectHolder } from "./project-holders.js";
 import { supportThreadIdSchema } from "./support.js";
 
 /** The kinds of resource an agent says it lacks or asks a person for. */
@@ -83,6 +84,8 @@ export interface CapabilityCheckAnswer {
 	counted: boolean;
 	/** Grants the want names that no held item answers: each with its door and a ready skip reason. */
 	missingGrants?: CapabilityMissingGrant[];
+	/** Who the project records as holding the account or taking the human step asked for, and how to ask them (ISS-2396 c8). */
+	holders?: ProjectHolder[];
 	say: string;
 }
 

@@ -13,6 +13,7 @@ import { sourceDoorSaid } from '../integrations/source-host/index.js';
 import { logger } from '../lib/logger.js';
 import { loginRouteDoor } from '../project-config/index.js';
 import { countHeldAsk } from './held-asks.js';
+import { holdersFor, holdersSaid, wantsHumanStep } from './holders-said.js';
 import { type Holdings, readHoldings } from './holdings.js';
 import { oneTimeUnheldSaid } from './one-time-code.js';
 import { capabilityPorts, type DeployRoute } from './ports.js';
@@ -395,6 +396,7 @@ export function answerOf(
   named?: CapabilityKind,
 ): Omit<CapabilityCheckAnswer, 'counted'> {
   if (ONE_TIME.test(want)) return oneTimeAnswer(projectId, want, holdings, audience, named);
+  if (wantsHumanStep(want)) return humanStepAnswer(projectId, want, holdings, audience, named);
   const fromWords = kindsOfWords(want);
   const kinds: CapabilityKind[] = named ? [named] : fromWords.length > 0 ? fromWords : ['other'];
   const asked = kinds.filter((k) => k !== 'other');
@@ -409,13 +411,18 @@ export function answerOf(
   const variablesHeld = held.filter((h) => h.name.startsWith('variable://')).map((h) => h.name);
   const lookup = lookupLine(projectId, asked.length > 0 ? asked : ['key'], audience);
   const items = `${asked.length > 0 ? `${asked.join('/')} ` : ''}item${held.length === 1 ? '' : 's'}`;
+  const unheld = asked.includes('account') && (unnamed.length > 0 || held.length === 0);
+  const holders = unheld ? holdersFor(holdings.holders ?? [], 'account', things) : [];
+  const owed = asked.includes('account')
+    ? holdersSaid(holders, 'account', projectId, audience)
+    : null;
   const said =
     unnamed.length > 0 && variablesHeld.length > 0
       ? `Forge holds ${held.length} ${items} for this project, and none is named for ${unnamed.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
       : unnamed.length > 0
-        ? `Forge holds nothing named for ${unnamed.join(' ')} in this project: none of the ${held.length} ${items} it holds carries that name, so offer none of them instead.${lookup} Where none does, it is not held, and the owner supplies it: say so in one line.`
+        ? `Forge holds nothing named for ${unnamed.join(' ')} in this project: none of the ${held.length} ${items} it holds carries that name, so offer none of them instead.${lookup} Where none does, it is not held${owed ? `. ${owed}` : ', and the owner supplies it: say so in one line.'}`
         : held.length === 0
-          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
+          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing${owed ? `. ${owed}` : ", and the owner's to supply; say so in one line."}`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
   const said2 = `${said}${originWanted(holdings, kinds)}`;
   const valued =
@@ -437,12 +444,36 @@ export function answerOf(
     read: named ? 'named' : 'from-words',
     held: notHeld ? [] : held,
     heldNone: notHeld ? kinds : heldNone,
+    ...(holders.length > 0 ? { holders } : {}),
     ...(missing
       ? {
           missingGrants,
           say: `${say} Grant missing: ${missing.grant}; granted through ${missing.door}. A judging run that needs it and holds none records its criterion \`skipped\` with the why: "${missing.skipReason}".`,
         }
       : { say }),
+  };
+}
+
+/** A step only a person may take (ISS-2396 c8): answered by who the project records as taking it, never a test account. */
+function humanStepAnswer(
+  projectId: string,
+  want: string,
+  holdings: Holdings,
+  audience: CapabilityAudience,
+  named?: CapabilityKind,
+): Omit<CapabilityCheckAnswer, 'counted'> {
+  const fromWords = kindsOfWords(want);
+  const kinds: CapabilityKind[] = named ? [named] : fromWords.length > 0 ? fromWords : ['other'];
+  const holders = holdersFor(holdings.holders ?? [], 'step', [want]);
+  return {
+    projectId,
+    asked: want,
+    kinds,
+    read: named ? 'named' : 'from-words',
+    held: [],
+    heldNone: kinds.filter((k) => k !== 'other'),
+    ...(holders.length > 0 ? { holders } : {}),
+    say: holdersSaid(holders, 'step', projectId, audience),
   };
 }
 

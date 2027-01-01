@@ -8,6 +8,7 @@ import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
 import { type PolicyTiers, previewTierOn } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
+import { secretSpans } from '@forge/observability';
 import { productionReadDropped } from './acting-secrets-schema.js';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
@@ -395,6 +396,7 @@ export function checkProjectConfig(
   out.push(...checkGitlessBindings(doc, ctx));
   out.push(...checkWorkflowTemplates(doc, ctx));
   out.push(...checkContentLanguage(doc));
+  out.push(...checkHolders(doc));
   out.push(...checkRetiredApprovers(doc));
   out.push(...checkRetiredReadinessGate(doc));
   out.push(...checkRetiredStewardBudget(doc));
@@ -492,4 +494,27 @@ export function checkContentLanguage(
   return problem === null
     ? []
     : [{ code: 'CONTENT_LANGUAGE_INVALID', path: pointer('contentLanguage'), detail: problem }];
+}
+
+// a holder names who holds an account or takes a step, and how to ask them; a password or key written
+// into the record would be served to every agent that asks the capability check (ISS-2396 c8)
+const PASSWORD_LIKE = /(?=\S*[a-z])(?=\S*\d)\S*[!#$%^&*+=?~]\S*/iu;
+
+export function checkHolders(doc: Pick<ProjectDocument, 'holders'>): ConfigRefusal[] {
+  const out: ConfigRefusal[] = [];
+  (doc.holders ?? []).forEach((h, i) => {
+    for (const field of ['who', 'what', 'ask'] as const) {
+      const text = h[field];
+      const span = secretSpans(text)[0];
+      const read = span ? `a ${span.shape} value` : PASSWORD_LIKE.test(text) ? 'a password-like word' : null;
+      if (!read) continue;
+      out.push({
+        code: 'HOLDER_CARRIES_VALUE',
+        path: pointer('holders', String(i), field),
+        detail: `holder ${i}'s ${field} carries what reads as a password, key or token (${read}): a holder names who holds it and how to ask them, never the value. Store a value the project may hold as a secret or a testing profile's actor; if it is no value, reword it.`,
+      });
+      break;
+    }
+  });
+  return out;
 }
