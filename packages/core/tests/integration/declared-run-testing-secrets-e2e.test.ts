@@ -39,6 +39,7 @@ import {
   landedIssue,
   ok,
   REF,
+  SIGN_IN,
   secrets,
   seedDeclaredRunWorld,
   VALUE,
@@ -386,8 +387,12 @@ describe('a run receives only the one secret it names', () => {
           version: 1,
           id: 'stg',
           actors: {
-            admin: { role: 'project-admin', credential: REF },
-            viewer: { role: 'viewer', credential: VIEWER_REF },
+            admin: { role: 'project-admin', credential: REF, signIn: SIGN_IN },
+            viewer: {
+              role: 'viewer',
+              credential: VIEWER_REF,
+              signIn: { loginRoute: '/api/auth/local', username: 'stg-viewer@adminhub.test' },
+            },
           },
           services: { store: { access: 'readonly', credential: STORE_REF } },
           limits: [],

@@ -54,7 +54,11 @@ const profileBody = (id: string, actors: Record<string, string>) => ({
     version: 1,
     id,
     actors: Object.fromEntries(
-      Object.entries(actors).map(([a, credential]) => [a, { role: 'project-member', credential }]),
+      Object.entries(actors).map(([a, credential]) => [
+        a,
+        // the route judge-login signs STORED's account in at (ISS-2413 c8)
+        { role: 'project-member', credential, signIn: { loginRoute: '/api/auth/local' } },
+      ]),
     ),
     services: {},
     limits: [],

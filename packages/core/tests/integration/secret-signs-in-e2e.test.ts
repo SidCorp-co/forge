@@ -100,6 +100,11 @@ function writeProfile(id: string, actors: Record<string, string>, services = {})
   );
 }
 
+const refusalCodes = (res: ApiResponse) =>
+  ((res.body.error as { refusals?: { code: string }[] } | undefined)?.refusals ?? []).map(
+    (r) => r.code,
+  );
+
 const storedValue = async () =>
   (
     await rows<{ v: string }>(
@@ -143,10 +148,11 @@ beforeEach(async () => {
       { status: 401 },
     );
   });
-  // a profile names only a stored secret, so each is written once before the profile exists
-  await ok(put('dev', 'qa', 'written-before-the-profile-937'), 201);
+  // a profile names only a stored secret, so each is written once before the profile exists; an
+  // actor's is a sign-in, since a declare over one judge-login cannot use is refused (ISS-2413 c8)
+  await ok(put('dev', 'qa', secret('written-before-the-profile-937')), 201);
   await ok(put('dev', 'store-key', 'store-service-key-937-planted'), 201);
-  await ok(put('dev', 'lone', 'written-before-the-profile-937'), 201);
+  await ok(put('dev', 'lone', secret('written-before-the-profile-937')), 201);
   await writeProfile(
     'dev',
     { member: 'secret://dev/qa' },
@@ -201,11 +207,10 @@ describe('an actor secret is tried at its environment when it is written (ISS-93
     expect(seen).toEqual([{ url: STRAPI_SIGN_IN, body: { identifier: EMAIL, password: RIGHT } }]);
 
     seen = [];
-    const both = await ok(put('dev', 'qa', strapi({ identifier: EMAIL, email: EMAIL })));
-    expect(both.signIn).toEqual([
-      expect.objectContaining({ actor: 'member', answer: 'unprobeable' }),
-    ]);
-    expect(JSON.stringify(both.signIn)).toContain('names `email` and `identifier` at once');
+    const both = await put('dev', 'qa', strapi({ identifier: EMAIL, email: EMAIL }));
+    expect(both.status, JSON.stringify(both.body)).toBe(422);
+    expect(refusalCodes(both)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    expect(JSON.stringify(both.body)).toContain('names `email` and `identifier` at once');
     expect(seen).toEqual([]);
   });
 
@@ -270,17 +275,22 @@ describe('an actor secret is tried at its environment when it is written (ISS-93
     expect((await profile()).actors.member).toMatchObject({ usable: true });
   });
 
-  it('a shape the probe cannot use is stored and named, and nothing is sent', async () => {
+  it('a bare value is stored with a warning naming signIn, a sign-in shape judge-login cannot use is refused, and nothing is sent (ISS-2413 c8)', async () => {
     const plain = await ok(put('dev', 'qa', `${EMAIL}:${RIGHT}`));
     expect(plain.signIn).toEqual([
       expect.objectContaining({ actor: 'member', answer: 'unprobeable' }),
     ]);
-    expect(JSON.stringify(plain.signIn)).toContain('not the self-describing form');
+    expect(plain.warnings).toEqual([expect.stringContaining('actor `member`')]);
+    expect(JSON.stringify(plain.warnings)).toContain('`signIn`');
     expect((await profile()).actors.member).toMatchObject({ usable: null });
     expect((await profile()).actors.member?.says).toContain('not probed');
 
-    const key = await ok(put('dev', 'qa', JSON.stringify({ kind: 'api-key', key: RIGHT })));
-    expect(JSON.stringify(key.signIn)).toContain('(kind `api-key`) names no `password`');
+    const held = await storedValue();
+    const key = await put('dev', 'qa', JSON.stringify({ kind: 'api-key', key: RIGHT }));
+    expect(key.status, JSON.stringify(key.body)).toBe(422);
+    expect(refusalCodes(key)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    expect(JSON.stringify(key.body)).toContain('(kind `api-key`) names no `password`');
+    expect(await storedValue()).toBe(held);
 
     // a path no environment's origin answers: the profile is named by no environment
     const lone = await ok(put('dev', 'lone', secret(RIGHT)));
@@ -297,7 +307,9 @@ describe('an actor secret is tried at its environment when it is written (ISS-93
     expect((await profile()).services.store?.says).toContain('not probed');
     expect(seen).toEqual([]);
   });
+});
 
+describe('a sign-in check answers, logs and stores no value (ISS-937)', () => {
   it('no answer, log line or stored row holds the value or its account', async () => {
     // the integration run logs nothing (LOG_LEVEL silent): every line core would write is written here
     const level = logger.level;

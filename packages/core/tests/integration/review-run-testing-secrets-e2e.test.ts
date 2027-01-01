@@ -52,6 +52,9 @@ const MEMBER = 'member@forge-dev.test:Corr3ct-H0rse-Battery';
 const OWNER = 'owner@forge-dev.test:Tr0ub4dor-and-3';
 const MEMBER_REF = 'secret://dev/qa';
 const OWNER_REF = 'secret://dev/orchestrator';
+// the sign-ins judge-login composes the bare values with (ISS-2413 c8)
+const MEMBER_SIGN_IN = { loginRoute: '/api/auth/local', email: 'member@forge-dev.test' };
+const OWNER_SIGN_IN = { loginRoute: '/api/auth/local', email: 'owner@forge-dev.test' };
 
 const world = {
   adminId: '',
@@ -83,8 +86,8 @@ async function devProfile(projectId: string): Promise<void> {
         version: 1,
         id: 'dev',
         actors: {
-          owner: { role: 'org-owner', credential: OWNER_REF },
-          member: { role: 'project-member', credential: MEMBER_REF },
+          owner: { role: 'org-owner', credential: OWNER_REF, signIn: OWNER_SIGN_IN },
+          member: { role: 'project-member', credential: MEMBER_REF, signIn: MEMBER_SIGN_IN },
         },
         services: {},
         limits: [],
@@ -294,7 +297,9 @@ describe('a person-declared review run reads the testing profile it names under 
           $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
           version: 1,
           id: 'other',
-          actors: { member: { role: 'project-member', credential: MEMBER_REF } },
+          actors: {
+            member: { role: 'project-member', credential: MEMBER_REF, signIn: MEMBER_SIGN_IN },
+          },
           services: {},
           limits: [],
         },

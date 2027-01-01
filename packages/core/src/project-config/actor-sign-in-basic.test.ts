@@ -70,7 +70,9 @@ describe('a sign-in sent as HTTP Basic (ISS-2413 c7)', () => {
     const bare = parseActorSecret(withProfileSignIn(PASSWORD, signIn));
     expect('secret' in bare && bare.secret.basic).toBe(true);
     expect(parseActorSecret(withProfileSignIn(PASSWORD, undefined))).toHaveProperty('why');
-    const own = JSON.parse(withProfileSignIn(JSON.stringify({ password: 'x', email: 'a@b.test' }), signIn));
+    const own = JSON.parse(
+      withProfileSignIn(JSON.stringify({ password: 'x', email: 'a@b.test' }), signIn),
+    );
     expect(own).toMatchObject({ email: 'a@b.test', loginRoute: URL_AT });
   });
 });

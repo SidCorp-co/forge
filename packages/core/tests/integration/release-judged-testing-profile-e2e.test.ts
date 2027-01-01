@@ -49,7 +49,13 @@ async function sidDesk(): Promise<void> {
         $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
         version: 1,
         id: 'prod',
-        actors: { ops: { role: 'project-admin', credential: PROD_REF } },
+        actors: {
+          ops: {
+            role: 'project-admin',
+            credential: PROD_REF,
+            signIn: { loginRoute: '/api/auth/local', email: 'ops-reader@sid-desk.test' },
+          },
+        },
         services: {},
         limits: [],
       },

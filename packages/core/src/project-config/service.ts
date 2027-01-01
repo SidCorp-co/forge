@@ -1,14 +1,13 @@
 import type { ActorAgency } from '@forge/contracts/permissions';
-import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
-import { parseVariableRef } from '@forge/contracts/variables';
+import { secretRefOf } from '@forge/contracts/project-config';
 import type { z } from 'zod';
 import { db, type Tx } from '../db/client.js';
 import { perProjectRead } from '../db/read-memo.js';
 import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { getAdapter, providerCanDeploy } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
+import { credentialRefusals } from './actor-secret-shape.js';
 import type { ConfigChangeRecord } from './config-change.js';
-import { unusableActorRefusals } from './actor-secret-shape.js';
 import { connectorChecker } from './connector-policy.js';
 import {
   type ApiRefusal,
@@ -37,7 +36,7 @@ import {
 } from './store.js';
 import { agentDocumentRefusals } from './tier-loosening.js';
 import { tiersDeclaredOf } from './tier-policy.js';
-import { insertEvents, keysHeld, releaseNamedSecret } from './variables-store.js';
+import { insertEvents, releaseNamedSecret } from './variables-store.js';
 
 export {
   type ConfigChangeRecord,
@@ -370,32 +369,9 @@ export async function writeTestingProfile(input: {
           detail: `id "${profile.id}" is not the profile this URL writes ("${profileId}"); the document is stored under its URL id.`,
         });
       }
-      const refs = credentialRefs(profile);
-      const variables = await keysHeld(
-        projectId,
-        refs.flatMap((r) => parseVariableRef(r.ref) ?? []),
+      refusals.push(
+        ...(await credentialRefusals(projectId, profileId, profile, credentialRefs(profile))),
       );
-      for (const { path, ref } of refs) {
-        const key = parseVariableRef(ref);
-        if (key !== null) {
-          if (!variables.has(key)) {
-            refusals.push({
-              code: 'VARIABLE_REF_UNKNOWN',
-              path,
-              detail: `${ref} names no variable of this project; add ${key} with POST /api/projects/${projectId}/variables first.`,
-            });
-          }
-          continue;
-        }
-        if (parseSecretRef(ref)?.scope === VARIABLE_SECRET_SCOPE) {
-          refusals.push({
-            code: 'SECRET_SCOPE_RESERVED',
-            path,
-            detail: `${ref} is under \`${VARIABLE_SECRET_SCOPE}\`, the store of the project's variables, reached only by a variable's own key: name it var://<KEY>.`,
-          });
-        }
-      }
-      refusals.push(...(await unusableActorRefusals(projectId, profileId, profile)));
       return refusals;
     },
     warn: (profile) => owedWarnings(projectId, credentialRefs(profile)),

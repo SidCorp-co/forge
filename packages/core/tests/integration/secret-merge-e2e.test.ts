@@ -33,6 +33,7 @@ vi.hoisted(() => {
 
 import { logger } from '../../src/lib/logger.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
+import { drizzleConfigStore } from '../../src/project-config/store.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -171,19 +172,23 @@ beforeEach(async () => {
   });
   await ok(put('dev', 'judge', JSON.stringify(STORED)), 201);
   await ok(put('dev', 'plain', 'an-api-key-not-json-1140'), 201);
-  await ok(
-    api(w.token, 'PUT', `/api/projects/${w.projectId}/testing-profiles/dev`, {
-      baseRevision: null,
-      document: {
-        $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
-        version: 1,
-        id: 'dev',
-        actors: { admin: { role: 'project-member', credential: 'secret://dev/judge' } },
-        services: {},
-        limits: [],
-      },
-    }),
-  );
+  // epod's profile was declared over its route-less secret before ISS-2413 c8 refused that
+  // declare, so it is seeded as the store holds it, and the merge is what repairs it
+  const declared = await drizzleConfigStore.casTestingProfile({
+    projectId: w.projectId,
+    profileId: 'dev',
+    baseRevision: null,
+    userId: owner.id,
+    document: {
+      $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
+      version: 1,
+      id: 'dev',
+      actors: { admin: { role: 'project-member', credential: 'secret://dev/judge' } },
+      services: {},
+      limits: [],
+    },
+  });
+  expect(declared.ok).toBe(true);
   await seedProjectDocument(w.projectId, owner.id, {
     environments: {
       qa: {
@@ -201,8 +206,11 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('a secret gains loginRoute without its value being read or retyped (ISS-1140)', () => {
   it('the route-less secret names the PATCH door, and the merge keeps every other key and signs in', async () => {
-    const before = await ok(put('dev', 'judge', JSON.stringify(STORED)));
-    expect(JSON.stringify(before.signIn)).toContain(
+    // a route-less value is no longer stored over the actor (ISS-2413 c8); its refusal names the merge
+    const before = await put('dev', 'judge', JSON.stringify(STORED));
+    expect(before.status, JSON.stringify(before.body)).toBe(422);
+    expect(refusalsOf(before).map((r) => r.code)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    expect(JSON.stringify(refusalsOf(before))).toContain(
       `PATCH /api/projects/${w.projectId}/variables/<the id of secret://dev/judge> {\\"set\\":{\\"loginRoute\\":`,
     );
     expect(seen).toEqual([]);
@@ -246,8 +254,11 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
     for (const v of [USER, PASS]) expect(JSON.stringify(body)).not.toContain(v);
 
     // a wrong password answers 200 with `errors` that echo the account: refused, the text unsaid
-    await ok(put('dev', 'judge', JSON.stringify({ ...STORED, password: 'wrong-1141' })));
-    const wrong = await patch('dev', 'judge', { set: GRAPHQL_SET });
+    const wrong = await put(
+      'dev',
+      'judge',
+      JSON.stringify({ ...STORED, ...GRAPHQL_SET, password: 'wrong-1141' }),
+    );
     expect(wrong.status).toBe(422);
     expect(refusalsOf(wrong)[0]?.detail).toContain('with a GraphQL `errors` array');
     expect(JSON.stringify(wrong.body)).not.toContain(USER);
@@ -334,7 +345,9 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
     expect(await stored('secret://dev/judge')).toEqual(STORED);
     expect(seen).toEqual([]);
   });
+});
 
+describe('a merge answers and logs no value (ISS-1140)', () => {
   it('no answer or log line holds the value or its account', async () => {
     const level = logger.level;
     logger.level = 'trace';

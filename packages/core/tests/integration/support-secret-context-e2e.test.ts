@@ -54,7 +54,14 @@ describe('ISS-1328: support.secret_link answers the link of one declared slot', 
         $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
         version: 1,
         id: 'stg',
-        actors: { supplier: { role: 'project-member', credential: 'secret://stg/supplier' } },
+        actors: {
+          supplier: {
+            role: 'project-member',
+            credential: 'secret://stg/supplier',
+            // the sign-in judge-login composes the placeholder with (ISS-2413 c8)
+            signIn: { loginRoute: '/api/auth/local', email: 'supplier@example.test' },
+          },
+        },
         services: {
           pgprints: { access: 'readwrite', credential: 'secret://stg/pgprints' },
           db: { access: 'readonly', credential: 'var://DATABASE_URL' },

@@ -137,7 +137,13 @@ beforeEach(async () => {
         $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
         version: 1,
         id: 'dev',
-        actors: { admin: { role: 'project-admin', credential: REF } },
+        actors: {
+          admin: {
+            role: 'project-admin',
+            credential: REF,
+            signIn: { loginRoute: '/api/auth/local', email: 'dev-admin@forge.test' },
+          },
+        },
         services: {},
         limits: [],
       },

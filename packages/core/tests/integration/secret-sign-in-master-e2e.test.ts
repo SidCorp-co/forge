@@ -21,6 +21,7 @@ import { productionActs } from '../../src/db/schema-production-acts.js';
 import { projectVariableEvents } from '../../src/db/schema-project-variables.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
+import { drizzleConfigStore } from '../../src/project-config/store.js';
 import { namedSecretRow } from '../../src/project-config/variables-store.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
 import {
@@ -125,13 +126,15 @@ beforeEach(async () => {
     );
     expect(put.status, JSON.stringify(put.body)).toBe(201);
   }
-  const written = await api(
-    w.owner,
-    'PUT',
-    `/api/projects/${w.projectId}/testing-profiles/stg`,
-    profile({ simEmployee: TEST_REF, judge: 'secret://dev/judge' }),
-  );
-  expect(written.status, JSON.stringify(written.body)).toBe(200);
+  // declared over its route-less secrets before ISS-2413 c8 refused that declare, as sidpeak's was,
+  // so it is seeded as the store holds it: the merge is what repairs such a secret
+  const written = await drizzleConfigStore.casTestingProfile({
+    projectId: w.projectId,
+    profileId: 'stg',
+    userId: owner.id,
+    ...profile({ simEmployee: TEST_REF, judge: 'secret://dev/judge' }),
+  });
+  expect(written.ok).toBe(true);
   await seedProjectDocument(w.projectId, owner.id, {
     environments: {
       stg: {
@@ -256,11 +259,15 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
       );
       expect(put.status, JSON.stringify(put.body)).toBe(201);
     }
-    const prod = await api(w.owner, 'PUT', `/api/projects/${w.projectId}/testing-profiles/live`, {
-      ...profile({ judge: 'secret://test/prod-judge' }),
+    // seeded as the store holds a profile declared over a route-less secret before ISS-2413 c8
+    const prod = await drizzleConfigStore.casTestingProfile({
+      projectId: w.projectId,
+      profileId: 'live',
+      userId: owner,
+      baseRevision: null,
       document: { ...profile({ judge: 'secret://test/prod-judge' }).document, id: 'live' },
     });
-    expect(prod.status, JSON.stringify(prod.body)).toBe(200);
+    expect(prod.ok).toBe(true);
     const stg = { tier: 'staging', deploysFrom: 'main', deployment: { mode: 'external' } } as const;
     await seedProjectDocument(w.projectId, owner, {
       environments: {

@@ -5,7 +5,12 @@ vi.hoisted(() => {
 });
 
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
-import { addProjectMember, createTestProject, createTestUser, truncateAll } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestProject,
+  createTestUser,
+  truncateAll,
+} from '../helpers/factories.js';
 import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { placedMasterToken } from '../helpers/support-master.js';
@@ -86,7 +91,7 @@ beforeEach(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("a testing secret judge-login cannot use is refused at the declare and the store (ISS-2413 c8)", () => {
+describe('a testing secret judge-login cannot use is refused at the declare and the store (ISS-2413 c8)', () => {
   it("refuses orvio's owner declared over a bare password with no sign-in on the profile, naming the shapes", async () => {
     const out = await declare({ owner: { credential: REF } }, null);
     expect(out.status, JSON.stringify(out.body)).toBe(422);
@@ -103,7 +108,9 @@ describe("a testing secret judge-login cannot use is refused at the declare and 
     const again = await store('orvio-owner', BARE);
     expect(again.status, JSON.stringify(again.body)).toBeLessThan(300);
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((s) => s.body === undefined && s.headers.authorization?.startsWith('Basic '))).toBe(true);
+    expect(
+      seen.every((s) => s.body === undefined && s.headers.authorization?.startsWith('Basic ')),
+    ).toBe(true);
   });
 
   it("answers the actor's sign-in beside the secret, so judge-login composes it", async () => {
