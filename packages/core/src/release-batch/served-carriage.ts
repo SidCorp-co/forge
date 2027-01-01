@@ -106,15 +106,26 @@ function openLineage(
     open.flatMap((run) => {
       const head = run.head ?? ranges.get(run.runId)?.head.toLowerCase();
       if (!head || !run.issueIds.includes(issue.id)) return [];
+      const range = ranges.get(run.runId);
+      const commits = range?.commits ?? [];
       return shas.flatMap((sha) => {
         if (sha === head) return [];
-        const listed = ranges.get(run.runId)?.commits?.some((c) => c.sha.toLowerCase() === sha);
+        const own = commits.findIndex((c) => c.sha.toLowerCase() === sha);
+        const listed = own >= 0;
         const held = kept?.get(carriageKey(sha, head));
         if (!listed && held?.kind !== 'descends') return [];
         const by = listed
           ? `release ${run.version} lists it among the commits it cuts`
           : (held as { by?: string }).by;
-        const earlier: Carriage = { kind: 'descends', ...(by ? { by } : {}) };
+        const read = listed && range?.head.toLowerCase() === head;
+        const paths = read
+          ? [...new Set(commits.slice(0, own).flatMap((c) => c.paths))].sort()
+          : undefined;
+        const earlier: Carriage = {
+          kind: 'descends',
+          ...(by ? { by } : {}),
+          ...(paths ? { paths } : {}),
+        };
         return [{ issueId: issue.id, key: carriageKey(head, sha), held: { earlier } }];
       });
     }),
