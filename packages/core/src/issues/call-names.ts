@@ -69,7 +69,6 @@ export async function projectCallNamesOf(
     [...members, ...owner, ...org].map((p) => [p.userId, p]),
   );
   const everyone = [...byId.values()];
-  // c138: "waits on digital" names a chat member of the project's bound room, no Forge account of it
   const chat = await chatNamesOfProject(projectId);
   return {
     people: [

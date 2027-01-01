@@ -8,14 +8,11 @@ export interface RoomIncidentOwed {
   rid: string;
   thread: string;
   signal: RoomIncidentSignal;
-  /** What the person wrote, or the question asked again. */
   quote: string;
   at: string;
-  /** The door the word that ends a stop is recorded at. */
   wordDoor: string;
   /** True only while an explicit stop stands in the incident's thread (ISS-2138); a complaint alone pauses nothing. */
   stopped: boolean;
-  /** The owner's recorded word, once given. */
   word: string | null;
   postedInThread?: boolean;
 }
@@ -37,7 +34,6 @@ export function roomIncidentsLine(incidents: readonly RoomIncidentOwed[] | undef
 
 const NEVER_POSTED = ' You never posted in that thread.';
 
-/** The act that settles an incident as not about the agent (ISS-2283 c137): it leaves this brief, the owners still read it. */
 const settleLine = (i: RoomIncidentOwed) =>
   ` Where it is not about you (the quotes are people talking to each other, or you never spoke there), settle it with why and post nothing there: \`forge-runner api ${i.wordDoor.replace(/^\/api\//, '').replace(/\/word$/, '/settle')} -X POST -d '{"reason":"<why, as the thread shows it>"}'\`; it leaves this brief, and a stop said there later stands again.`;
 

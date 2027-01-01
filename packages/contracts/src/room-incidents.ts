@@ -13,7 +13,6 @@ export type RoomIncidentSignal = (typeof ROOM_INCIDENT_SIGNALS)[number];
 
 export const ROOM_INCIDENT_CAREFUL: RoomIncidentSignal = "complaint";
 
-/** settled: the master recorded, with its reason, that the incident is not about the agent (ISS-2283 c137). */
 export const ROOM_INCIDENT_STATES = ["standing", "resumed", "settled"] as const;
 export type RoomIncidentState = (typeof ROOM_INCIDENT_STATES)[number];
 
@@ -53,7 +52,6 @@ export interface RoomIncidentView {
 		messageId: string | null;
 		at: string;
 	} | null;
-	/** The master's record that the incident is not about the agent, and why; an explicit stop said after it stands again. */
 	settled: {
 		reason: string;
 		by: string | null;

@@ -107,7 +107,6 @@ describe('a master settles a room incident as not about its agent (c137)', () =>
       settled: { reason: REASON },
     });
     expect(await line()).not.toContain(care);
-    // the owners still read it, with the master's reason
     expect((await incidents()).find((i) => i.id === incident.id)?.settled?.reason).toBe(REASON);
   });
 
@@ -156,7 +155,6 @@ describe('an incident of a room its binding no longer names leaves the brief by 
       await rows(
         sql`UPDATE integration_bindings SET config = jsonb_set(config, '{rids}', '["another-room"]'::jsonb) WHERE id = ${binding?.id}::uuid`,
       );
-      // red before: the brief carried it though a post there is refused SUPPORT_ROOM_SWITCHED_OFF
       expect(await line()).not.toContain(care);
     } finally {
       await rows(

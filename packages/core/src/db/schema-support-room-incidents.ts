@@ -54,7 +54,6 @@ export const supportRoomIncidents = pgTable(
     stoppedBy: uuid('stopped_by').references(() => users.id, { onDelete: 'set null' }),
     stopMessageId: text('stop_message_id'),
     stopWord: text('stop_word'),
-    // ISS-2283 c137: the master's record that the incident is not about the agent, with its reason
     settledAt: timestamp('settled_at', { withTimezone: true }),
     settledBy: uuid('settled_by').references(() => users.id, { onDelete: 'set null' }),
     settleReason: text('settle_reason'),

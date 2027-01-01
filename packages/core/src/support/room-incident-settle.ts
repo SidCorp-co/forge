@@ -1,7 +1,4 @@
-// A master's record that a room incident is not about its agent (ISS-2283 c137, FB-1892): the quotes
-// are people talking to each other, or the agent never spoke there. Core checks the incident may be
-// settled, never the reason's truth: the reason is kept on the incident, the owners still read it,
-// and an explicit stop said after it makes it stand again (`room-incident-store.ts:stopThread`).
+// A master's record, with its reason, that a room incident is not about its agent (ISS-2283 c137): core checks only that it may be settled.
 
 import type { RoomIncidentSettle, RoomIncidentView } from '@forge/contracts/room-incidents';
 import { incidentView, settleIncident } from './room-incident-store.js';

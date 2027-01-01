@@ -270,7 +270,6 @@ export async function shownIncidents(roomIds?: readonly string[]): Promise<Incid
     .where(
       and(
         roomIds ? inArray(supportRoomIncidents.roomId, [...roomIds]) : undefined,
-        // a master's record that it is not about the agent takes it out of every brief (ISS-2283 c137)
         ne(supportRoomIncidents.state, 'settled'),
         or(
           and(
@@ -440,7 +439,6 @@ export const incidentView = (r: IncidentRow): RoomIncidentView => ({
   createdAt: r.createdAt.toISOString(),
 });
 
-/** The master's record that a standing incident with no stop is not about the agent (ISS-2283 c137). */
 export async function settleIncident(
   id: string,
   settle: { settledBy: string | null; settleReason: string },
@@ -461,7 +459,6 @@ export async function stopThread(
 ): Promise<IncidentRow | null> {
   const [row] = await db
     .update(supportRoomIncidents)
-    // a stop said after the master settled the incident makes it stand again; the settle stays on record
     .set({ ...stop, stoppedAt: now, state: 'standing' })
     .where(
       and(

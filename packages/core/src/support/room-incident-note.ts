@@ -101,7 +101,6 @@ interface RoomReading {
 async function roomReading(roomId: string, projectId: string): Promise<RoomReading | null> {
   const room = await roomById(roomId);
   const voice = room ? await masterVoiceOf(room) : null;
-  // a room its binding no longer names takes no post, so its incidents leave the brief (ISS-2283 c137, FB-1706)
   if (!room || !voice || !(await roomIsBound(room))) return null;
   const [masters, projectOf] = await Promise.all([
     mastersOfVoicedRoom(room, voice),

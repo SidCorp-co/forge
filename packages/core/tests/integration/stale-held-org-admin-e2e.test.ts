@@ -1,6 +1,5 @@
-// ISS-2283 c136 (FB-1877, 1882, 1889, 1891): gwork's "waits on chuongld: ..." holds listed as naming nobody,
-// chuongld owning the org but neither a member of the project nor its creator. c138 (FB-1895): sidpeak's
-// "waits on digital: ..." the same, digital a chat member of its bound room and no Forge account.
+// ISS-2283 c136 (FB-1877...1891): gwork's "waits on chuongld: ...", chuongld only an org owner; c138 (FB-1895):
+// sidpeak ISS-263's "waits on digital: ...", digital a chat member of its bound room and no Forge account.
 // @direct-test-of packages/core/src/issues/call-names.ts
 // @direct-test-of packages/core/src/issues/stale.ts
 // @direct-test-of packages/core/src/masters/owed-stale.ts
@@ -46,14 +45,12 @@ const namesNobody = {
   why: 'Nothing left to build: the work is merged on dev and only a release moves it on.',
 };
 
-// sidpeak ISS-263, decision 7b72cf0e (2026-12-31 19:40Z, until 2027-01-07)
 const sidpeakHold = {
   decision:
     'waits on digital: captures from iPhone build 10 of the attendance screen, asked for in #SIDPEAK-Dev.',
   why: 'The fix is on TestFlight build 10; only his captures from a real iPhone confirm it.',
 };
 
-/** A Rocket.Chat binding naming one room, whose channel record holds `members` (username to roles). */
 async function bindRoom(rid: string, members: Record<string, string[]>): Promise<void> {
   const connectionId = randomUUID();
   await db.execute(sql`
