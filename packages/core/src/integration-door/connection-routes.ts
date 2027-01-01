@@ -378,7 +378,11 @@ integrationConnectionsRoutes.patch(
     }
 
     // the owner's act from a room writes through the same check (`patchedConnectionConfig`)
-    const checked = patchedConnectionConfig(existing, patch.config ?? {}, connPatch.secrets);
+    const checked = patchedConnectionConfig(
+      existing,
+      patch.config ?? {},
+      connPatch.secrets ?? undefined,
+    );
     if (!checked.ok && 'invalid' in checked) throw badRequest(checked.invalid);
     if (!checked.ok) return refused(c, checked.unfit, 'CONFIG_REFUSED');
     if (patch.config) connPatch.config = checked.config;
