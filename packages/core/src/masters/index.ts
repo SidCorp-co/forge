@@ -6,7 +6,7 @@ export {
 export { heldEventsOf } from './held-events-read.js';
 export { eventsNamed, heldOnReadableEvents } from './hold-watch.js';
 export { composeOwedAtBoot } from './owed-cache.js';
-export { idleTopsOf, outageBoardOf } from './owed-idle.js';
+export { idleTopsOf, outageBoardOf, takeableOf } from './owed-idle.js';
 export { liveChecksOf } from './owed-live-checks.js';
 export { readMasterOwedNow } from './owed-read.js';
 export { HEARD_LISTED_MAX } from './owed-room-asks.js';

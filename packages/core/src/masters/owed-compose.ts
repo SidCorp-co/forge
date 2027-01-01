@@ -9,8 +9,8 @@ import { heldQuiet, releaseHoldsLapsed, watchedStandings } from './hold-watch.js
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
-import { holdOffOf, lineOf } from './owed-held.js';
-import { idleOwed } from './owed-idle.js';
+import { holdOffOf, lineOf, withHolds } from './owed-held.js';
+import { idleOwed, takeableRows } from './owed-idle.js';
 import { readLiveChecks } from './owed-live-checks.js';
 import { releasesTheMasterNames } from './owed-release-gate.js';
 import { slipsStillOwed } from './owed-request-slips.js';
@@ -83,14 +83,16 @@ async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId
   return [...owed, ...lapsed];
 }
 
+// a held row counts until a finished pass read its hold, as the idle line and the sweep count it (ISS-2404 c4)
 async function shortfallRead(
   ports: ReturnType<typeof mastersPorts>,
-  deviceId: string,
-  projectId: string,
-  admissible: Promise<{ items: readonly unknown[] }>,
+  ids: { deviceId: string; projectId: string },
+  admissible: Promise<{ items: Admissible[]; held: Admissible[] }>,
+  standings: Promise<Parameters<typeof withHolds>[2]>,
 ) {
-  const queued = (await admissible).items.length;
-  return (await ports.slotShortfallOwed?.(deviceId, projectId, queued)) ?? [];
+  const { items, held } = await admissible;
+  const queued = takeableRows(withHolds(items, held, await standings)).length;
+  return (await ports.slotShortfallOwed?.(ids.deviceId, ids.projectId, queued)) ?? [];
 }
 
 async function roomsSaid(projectId: string) {
@@ -174,7 +176,7 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
     standings: standingsRead,
     slots: take('slots', 'run-slots', () => runSlotsOf(deviceId, projectId)),
     slotShortfall: take('slotShortfall', 'slot-shortfall', () =>
-      shortfallRead(ports, deviceId, projectId, admissibleRead),
+      shortfallRead(ports, { deviceId, projectId }, admissibleRead, standingsRead),
     ),
     held: take('held', 'held', () => ports.breakdownsHeldBySteward(projectId)),
     carriers: carriersRead,

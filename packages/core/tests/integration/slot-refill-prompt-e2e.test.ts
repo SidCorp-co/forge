@@ -20,6 +20,7 @@ import {
   startQueue,
   testEnv,
 } from '../helpers/ecosystem-world.js';
+import { api, userToken } from '../helpers/api.js';
 import {
   bindTestRunner,
   createTestDevice,
@@ -33,17 +34,22 @@ type Board = {
   projectId: string;
   runnerId: string;
   deviceId: string;
+  issues: string[];
   say: (b: Doc) => Promise<Reply>;
 };
 let ownerId = '';
 
-async function board(): Promise<Board> {
+async function board(
+  shape: { slots: number; max: number; rows: number } = { slots: 4, max: 3, rows: 2 },
+): Promise<Board> {
   const { app } = await import('../../src/index.js');
   const { mintPat } = await import('../../src/credentials/pat.js');
   const projectId = (await createTestProject(ownerId)).id;
-  const deviceId = await createTestDevice(ownerId, { maxSubagents: 4 });
+  const deviceId = await createTestDevice(ownerId, { maxSubagents: shape.slots });
   const runnerId = await bindTestRunner(projectId, deviceId);
-  await declareControls(projectId, ownerId, { delivery: { builders: { max: 3 } } as never });
+  await declareControls(projectId, ownerId, {
+    delivery: { builders: { max: shape.max } } as never,
+  });
   const token = (
     await mintPat({
       permissions: ['*'],
@@ -63,24 +69,25 @@ async function board(): Promise<Board> {
   );
   await db.execute(sql`UPDATE agent_sessions SET started_at = now() - interval '3 hours'
     WHERE project_id = ${projectId} AND kind = 'master'`);
-  for (const n of [1, 2]) {
-    await createTestIssue(projectId, ownerId, n, {
-      status: 'open',
-      createdAt: new Date(Date.now() - 3 * 3_600_000),
-    });
+  const issues: string[] = [];
+  for (let n = 1; n <= shape.rows; n += 1) {
+    const createdAt = new Date(Date.now() - 3 * 3_600_000);
+    issues.push((await createTestIssue(projectId, ownerId, n, { status: 'open', createdAt })).id);
   }
   return {
     projectId,
     runnerId,
     deviceId,
+    issues,
     say: (body) => say('box', 'POST', '/api/devices/me/master-session/verdict', body),
   };
 }
 
-async function builder(b: Board, minutesAgo: number | null): Promise<string> {
+async function builder(b: Board, minutesAgo: number | null, role = ''): Promise<string> {
   const run = randomUUID();
+  const metadata = JSON.stringify(role ? { role } : {});
   await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, metadata)
-    VALUES (${run}, ${b.projectId}, 'interactive', 'running', now(), '{}'::jsonb)`);
+    VALUES (${run}, ${b.projectId}, 'interactive', 'running', now(), ${metadata}::jsonb)`);
   const rows = (await db.execute(sql`
     INSERT INTO agent_sessions (project_id, pipeline_run_id, device_id, kind, status, started_at)
     VALUES (${b.projectId}, ${run}, ${b.deviceId}, ${RUN_SESSION_KIND}, 'running', now() - interval '4 hours')
@@ -136,6 +143,43 @@ async function judged(b: Board, last: string | null) {
     said: answer.work.nudge as string,
   };
 }
+
+/** A decision of the master holding the issue to a date, as ISS-2287 and ISS-2415 were held on 1201. */
+async function holdToDate(issueId: string): Promise<void> {
+  const res = await api(await userToken(ownerId), 'POST', `/api/issues/${issueId}/events`, {
+    kind: 'decision',
+    contract: 1,
+    fields: [
+      { key: 'decision', value: 'Not dispatched until the qa run' },
+      { key: 'why', value: 'Waits only on its date: that qa run' },
+      { key: 'until', value: '2099-01-02T06:00Z' },
+    ],
+  });
+  expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+}
+
+/** A finished pass after the holds: each one is read, as on 1201 where passes ended hours after them. */
+const passReadsTheHolds = (b: Board) =>
+  db.execute(sql`INSERT INTO master_passes (project_id, master_session_id, verb, started_at, ended_at)
+    SELECT ${b.projectId}, s.id, 'dispatch', now(), now() FROM agent_sessions s
+     WHERE s.project_id = ${b.projectId} AND s.kind = 'master' LIMIT 1`);
+
+async function sweptWakes(b: Board): Promise<number> {
+  const { sweepSlotRefill, forgetShortfalls } = await import('../../src/slot-refill-sweep.js');
+  const { refreshBoxSlots } = await import('../../src/devices/run-slots-work.js');
+  const { deviceRoom, roomManager } = await import('../../src/lib/rooms.js');
+  forgetShortfalls();
+  await refreshBoxSlots(b.deviceId);
+  const heard: string[] = [];
+  roomManager.subscribe(
+    { readyState: 1, send: (raw: string) => heard.push(raw) } as never,
+    deviceRoom(b.deviceId),
+  );
+  await sweepSlotRefill();
+  return heard.filter((h) => h.includes(b.projectId) && h.includes('master.wake')).length;
+}
+
+const JUDGED = { slots: 8, max: 10, rows: 2 };
 
 const FREE =
   /(\d) of 3 builder runs of its max are in use while 2 admissible rows wait, and a slot has stood free for (\d+) minutes/;
@@ -214,5 +258,49 @@ describe('a free builder slot beside a waiting queue prompts the master (REQ-148
     expect(wakes()).toHaveLength(1);
     await sweepSlotRefill();
     expect(wakes(), 'the same stretch wakes no box twice').toHaveLength(1);
+  });
+
+  describe('the board the live judge read on 0.4.0-dev.1201: 1 builder and 1 judge run live, the last builder ended 14 minutes ago', () => {
+    const LINE = /(\d) of \d+ builder runs of its max are in use while (\d) admissible rows? waits?, and a slot has stood free for (\d+) minutes/;
+
+    async function judgedBoard(rows = JUDGED.rows) {
+      const b = await board({ ...JUDGED, rows });
+      await builder(b, null);
+      await builder(b, null, 'forge:qa');
+      await builder(b, 14);
+      return b;
+    }
+
+    it('two open rows no decision holds: the line, and the sweep wakes the box', async () => {
+      const b = await judgedBoard();
+      const read = await judged(b, null);
+      expect(read.said.match(LINE)?.slice(1), read.said).toEqual(['1', '2', '14']);
+      expect(await sweptWakes(b)).toBe(1);
+    });
+
+    it('two rows held to a date a finished pass read, as ISS-2287 and ISS-2415 were: no line, and the sweep wakes no box', async () => {
+      const b = await judgedBoard();
+      for (const id of b.issues) await holdToDate(id);
+      await passReadsTheHolds(b);
+      const read = await judged(b, null);
+      expect(read.said).toContain('2 open issues are held by your own decision');
+      expect(read.said).not.toMatch(/a slot has stood free/);
+      expect(await sweptWakes(b), 'a wake with no line on the board is a no-op').toBe(0);
+    });
+
+    it('a row held by a decision no pass has read yet is still owed: the line counts it', async () => {
+      const b = await judgedBoard();
+      for (const id of b.issues) await holdToDate(id);
+      const read = await judged(b, null);
+      expect(read.said.match(LINE)?.slice(1), read.said).toEqual(['1', '2', '14']);
+      expect(await sweptWakes(b)).toBe(1);
+    });
+
+    it('no row waits: no line, and the sweep wakes no box', async () => {
+      const b = await judgedBoard(0);
+      const read = await judged(b, null);
+      expect(read.said).not.toMatch(/a slot has stood free/);
+      expect(await sweptWakes(b)).toBe(0);
+    });
   });
 });

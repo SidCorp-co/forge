@@ -17,9 +17,19 @@ export async function idleOwed(
   return [{ ...stretch, top: { issueId, key: issueKey ?? issueId, title, ...(hold && { hold }) } }];
 }
 
+/** The rows a master may take now: none waiting on an event, none held to a date a finished pass read. */
+export const takeableRows = <A extends { hold?: IssueHold }>(rows: readonly A[]): A[] =>
+  rows.filter((a) => !heldQuiet(a));
+
 function idleTopOf(admissible: readonly Admissible[]): Admissible | undefined {
-  const takeable = admissible.filter((a) => !heldQuiet(a));
+  const takeable = takeableRows(admissible);
   return takeable.find((a) => !a.hold) ?? takeable[0];
+}
+
+/** Whether each project has a row it may take now, by the rule the idle and free-slot lines read (REQ-148 BC-2). */
+export async function takeableOf(projectIds: readonly string[]): Promise<Map<string, number>> {
+  const rows = await heldRowsOf(projectIds);
+  return new Map(projectIds.map((p) => [p, takeableRows(rows.get(p) ?? []).length]));
 }
 
 async function heldRowsOf(projectIds: readonly string[]): Promise<Map<string, Admissible[]>> {

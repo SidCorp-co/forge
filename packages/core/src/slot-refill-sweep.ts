@@ -5,9 +5,9 @@ import type { BuilderLimit } from '@forge/contracts/delivery-policy';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { db } from './db/client.js';
 import { agentSessions, terminalAgentSessionStatuses } from './db/schema.js';
-import { readAdmissibleForProjects, readSlotStretch, readSubagentSlots } from './devices/index.js';
+import { readSlotStretch, readSubagentSlots } from './devices/index.js';
 import { logger } from './lib/logger.js';
-import type { SlotShortfallOwed } from './masters/index.js';
+import { type SlotShortfallOwed, takeableOf } from './masters/index.js';
 import { readBuilderLimit } from './project-config/index.js';
 import { wakeMastersForProject } from './ws/index.js';
 
@@ -126,13 +126,10 @@ async function masterBoxes(): Promise<Array<{ projectId: string; deviceId: strin
 export async function readSlotShortfalls(): Promise<SlotReading[]> {
   const boxes = await masterBoxes();
   if (boxes.length === 0) return [];
-  const { totals } = await readAdmissibleForProjects(
-    boxes.map((b) => b.projectId),
-    1,
-  );
+  const takeable = await takeableOf(boxes.map((b) => b.projectId));
   const out: SlotReading[] = [];
   for (const b of boxes) {
-    const queued = totals.get(b.projectId) ?? 0;
+    const queued = takeable.get(b.projectId) ?? 0;
     if (queued === 0) continue;
     const r = await readingFor(b.deviceId, b.projectId, queued);
     if (r) out.push(r);
