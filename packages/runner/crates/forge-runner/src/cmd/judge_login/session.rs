@@ -587,6 +587,21 @@ pub(crate) async fn sign_in(
     })
 }
 
+fn login_request(
+    http: &reqwest::Client,
+    url: &Url,
+    secret: &Secret,
+    now: i64,
+) -> reqwest::RequestBuilder {
+    if secret.basic {
+        return http
+            .post(url.clone())
+            .basic_auth(&secret.account, Some(&secret.password));
+    }
+    let body = sign_in_body(secret, u64::try_from(now).unwrap_or_default());
+    http.post(url.clone()).json(&body)
+}
+
 async fn sign_in_at(
     secret: &Secret,
     url: &Url,
@@ -612,13 +627,7 @@ async fn sign_in_at(
         .await
         .map_err(|why| format!("the sign-in at {shown_at} was not sent: {why}"))?;
     // forge-dev is judged at the deployment a rollover answers 503 for, like core (ISS-1022).
-    let mut request = if secret.basic {
-        http.post(url.clone())
-            .basic_auth(&secret.account, Some(&secret.password))
-    } else {
-        let body = sign_in_body(secret, u64::try_from(now).unwrap_or_default());
-        http.post(url.clone()).json(&body)
-    };
+    let mut request = login_request(&http, url, secret, now);
     request = preflight.apply(request);
     if let SentOrigin::Secret(o) | SentOrigin::Environment(o) = &sent {
         request = request.header("origin", o);
