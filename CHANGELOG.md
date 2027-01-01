@@ -9,6 +9,21 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1202] - 2027-01-01
+
+Agents act on production with every act recorded, and waiting questions reach the right person
+
+### Changed
+
+- **Every production act can be found, and a person's room word approves one.** The activity screen lists production acts with who, credential and door; an agent records a message naming the act; write links carry the token once.
+
+### Fixed
+
+- **In a shared room, each project's asks stay its own.** Another project can no longer settle or hold them, a confirmer's instruction needs no second confirmation, and a promise's unreadable wait is named.
+- **A question stays on its person until a reply or decision truly answers it.** A message about another issue, or a decision restating the wait, no longer answers it; an ask of the owner is never raised to him.
+- **Runs show their progress, and masters hand out work no issue carries.** The Runners page lists each open run with unpushed commits, changed files and last activity; a run declared over a room request links to it.
+- **Test accounts are set up on the owner's word.** A dev account with two-step sign-in is the project's to enroll, a room declares a testing profile, and judge-login signs in with HTTP Basic, or a bare password beside `signIn` (ISS-2413).
+
 ## [0.4.0-dev.1201] - 2027-01-01
 
 Releases, leases and guides say truthfully who acts, and stopped jobs can be retried
