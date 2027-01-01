@@ -1,6 +1,7 @@
 // The facts a release's turn is read from (`release-view.ts:turnOf`), out of one part of a release
 // read and the facts the read shares: who owes what, what is in flight, and what its merges wait on.
 
+import { servedThrough } from '@forge/contracts/released-line';
 import type { ReleaseAttemptRow } from '../db/schema-release-ledger.js';
 import { unmergedSteps } from './change-request-roster.js';
 import { irreversibleOf, releaseOwesOf } from './release-owes.js';
@@ -46,6 +47,18 @@ const unmarkedIn = (p: Part, s: Shared): string[] =>
       })
     : [];
 
+/**
+ * The state a release is shown in: a landed one whose issues are all closed and that a later shipped
+ * release serves reads shipped, as its line says (ISS-2279 c46); every other keeps its own.
+ */
+export function shownStateOf(p: Part, s: Shared): Part['state'] {
+  if (p.state !== 'landed') return p.state;
+  const closed = p.issueIds.every((id) => s.facts.issues.get(id)?.status === 'closed');
+  if (!closed) return p.state;
+  const served = servedThrough(s.facts.released, p.version) ?? laterCarrierOf(p, s.facts);
+  return served ? 'shipped' : p.state;
+}
+
 export function turnFor(p: Part, s: Shared, criteria: Weighed) {
   return turnOf({
     state: p.state,
@@ -62,6 +75,7 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     headHeldBy: p.state === 'draft' ? (s.headHeldBy ?? null) : null,
     residueHeldBy: p.state === 'draft' ? (s.residueHeldBy ?? null) : null,
     headHeldLate: p.state === 'draft' && s.headHeldLate === true,
+    headHeldRecorded: p.state === 'draft' && s.headHeldRecorded === true,
     released: s.facts.released,
     servedBy: laterCarrierOf(p, s.facts),
     required: s.required,

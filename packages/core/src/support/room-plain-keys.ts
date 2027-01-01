@@ -140,6 +140,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'releases.rule.gated',
   'releases.rule.headHeld',
   'releases.rule.headHeldLate',
+  'releases.rule.headHeldRecorded',
   'releases.rule.issueShipped',
   'releases.rule.mergedAwaitsRecord',
   'releases.rule.noneLeft',

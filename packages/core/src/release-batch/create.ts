@@ -16,20 +16,16 @@ import {
   designOnlyMarkSql,
   markedCommitsOf,
   recordIssueMerge,
-  setWorkStep,
 } from '../issues/index.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { emitEvent } from '../outbox/index.js';
-import type { OneShotRunSpec } from '../pipeline/index.js';
-import { closeRunIfOneShot, insertAndEnqueueJob, insertOneShotRun } from '../pipeline/index.js';
+import { closeRunIfOneShot, insertAndEnqueueJob } from '../pipeline/index.js';
 import { projectCreatorOf } from '../projects/index.js';
 import { requestApproval } from './approvals.js';
 import { admitRoster } from './blockers.js';
 import { label, mergeOrderOf, openChangeRequestsOf } from './change-request-roster.js';
 import { resolveReleasePlan } from './channel.js';
-import { claimRoster } from './claim-conflicts.js';
 import { cleanupCarriedOf, issuesWaiting } from './cleanup-cut.js';
 import { type CutRangeUnchecked, checkCutRange } from './cut-range.js';
 import { assertDeclaredGate, CUT_GATE_WAIT, gateAtProduction } from './declared-gate.js';
@@ -38,7 +34,7 @@ import { RELEASE_GATE_STATUS } from './gate.js';
 import { assertHeadNotTagged } from './head-already-tagged.js';
 import { landedOnTargetOf } from './landed-on-target.js';
 import { mergerOf } from './merges-owed.js';
-import { carryNaming } from './naming.js';
+import { openClaimedRun, openRunOrSame } from './open-run.js';
 import { RELEASE_BATCH_SKILL, releaseBranches } from './plan.js';
 import type { NamedPromotionRead } from './promotion-named.js';
 import { cutPromotionRelease } from './promotion-release.js';
@@ -49,8 +45,9 @@ import { RECORDED_VERIFICATION } from './recorded.js';
 import { blockerRefusal, reasonOf, refuseRelease } from './refuse.js';
 import { recoverStrandedReleasing } from './releasing-recovery.js';
 import { readRunnerAutoreleaseLine } from './runner-autorelease.js';
+import { sameCutAnswer } from './same-cut.js';
 import { RELEASE_UNSTARTED_DEADLINE_MS } from './unstarted-recovery.js';
-import { cutReleaseVersionChosen, givenVersionOrRefuse } from './version-store.js';
+import { givenVersionOrRefuse } from './version-store.js';
 
 export interface CreateReleaseBatchArgs {
   projectId: string;
@@ -120,16 +117,6 @@ async function admitBatch(
 }
 
 /** ISS-54: a release run holding the issue is a step inside `awaiting_release`, not a status. */
-async function markReleaseSteps(issueIds: string[], runId: string): Promise<void> {
-  for (const id of issueIds) {
-    try {
-      await setWorkStep(db, id, 'release');
-    } catch (err) {
-      logger.warn({ err, issueId: id, runId }, 'release-batch: could not mark the release step');
-    }
-  }
-}
-
 /** The release job, or — where another batch holds the slot — this run handed back and refused. */
 async function enqueueReleaseJob(args: {
   projectId: string;
@@ -172,54 +159,6 @@ async function enqueueReleaseJob(args: {
     }
     throw err;
   }
-}
-
-/**
- * The release row, its version and its name in ONE transaction, then the roster claimed onto it. Cutting the
- * number after the row committed would leave a window in which a release row has no identity; a
- * roster another caller claimed first cancels the row and refuses by name.
- */
-export async function openClaimedRun(args: {
-  projectId: string;
-  issueIds: string[];
-  metadata: Record<string, unknown>;
-  naming: ReleaseNaming | null;
-  userId: string;
-  /** How it is cut, recorded on the run as the cut's own fact (`metadata.cutAs`); absent, `person`. */
-  cutAs?: ReleaseCutAs | undefined;
-  /** The version the agent named, in the stored shape; null lets the rule decide. */
-  version: string | null;
-  bump?: ReleaseBump | undefined;
-}) {
-  const { projectId, issueIds } = args;
-  const metadata = { ...args.metadata, cutAs: args.cutAs ?? 'person' };
-  const runSpec: OneShotRunSpec = { projectId, kind: 'system', metadata };
-  const { run, version, chose } = await db.transaction(async (tx) => {
-    const row = await insertOneShotRun(tx, runSpec);
-    const { version: cut, chose } = await cutReleaseVersionChosen(tx, {
-      runId: row.id,
-      projectId,
-      issueIds,
-      given: args.version,
-      bump: args.bump ?? null,
-    });
-    await carryNaming(tx, {
-      projectId,
-      version: cut,
-      runId: row.id,
-      given: args.naming,
-      by: args.userId,
-      roster: issueIds,
-    });
-    // every cut is named (REQ-40 BC-14): one nobody named is drafted off this event, never left bare
-    await emitEvent(tx, 'release.cut', { projectId, runId: row.id, version: cut });
-    return { run: row, version: cut, chose };
-  });
-  const claimed = await claimRoster(projectId, issueIds, run.id, args.userId);
-  // a closed issue the release carries has no work left to step through: its status stays `closed`
-  const stepping = claimed.filter((r) => r.status !== 'closed').map((r) => r.id);
-  await markReleaseSteps(stepping, run.id);
-  return { run, version, chose };
 }
 
 /** Whether a box eligible to release carries the declared label; the pool takes it otherwise. */
@@ -328,27 +267,33 @@ async function cutReleaseBatch(sent: CreateReleaseBatchArgs): Promise<CreateRele
     .where(inArray(issues.id, issueIds));
 
   const workedBy = args.workedBy;
-  const { run, version, chose } = await openClaimedRun({
-    projectId,
-    issueIds,
-    metadata: {
-      source: 'release-batch',
-      gateStatus,
+  // an ask that waited out the check beside another for this roster answers with the cut it opened
+  const opened = await openRunOrSame(
+    {
+      projectId,
       issueIds,
-      deployPlanned,
-      promotePlanned,
-      verification: RECORDED_VERIFICATION,
-      releaseRunner: { label: plan.releaseRunnerLabel, preferenceMet },
-      ...(providerLiveGateOff.length ? { providerLiveGateOff } : {}),
-      ...(workedBy ? { workedBy } : {}),
-      ...carriedMetadata,
+      metadata: {
+        source: 'release-batch',
+        gateStatus,
+        issueIds,
+        deployPlanned,
+        promotePlanned,
+        verification: RECORDED_VERIFICATION,
+        releaseRunner: { label: plan.releaseRunnerLabel, preferenceMet },
+        ...(providerLiveGateOff.length ? { providerLiveGateOff } : {}),
+        ...(workedBy ? { workedBy } : {}),
+        ...carriedMetadata,
+      },
+      naming: args.naming ?? null,
+      userId,
+      cutAs: args.cutAs,
+      version: args.version ?? null,
+      bump: args.bump,
     },
-    naming: args.naming ?? null,
-    userId,
-    cutAs: args.cutAs,
-    version: args.version ?? null,
-    bump: args.bump,
-  });
+    !workedBy,
+  );
+  if ('same' in opened) return sameCutAnswer(opened.same);
+  const { run, version, chose } = opened;
   if (workedBy) {
     return {
       runId: run.id,

@@ -1,5 +1,8 @@
 // The release holding a draft's head or its residue (ISS-1645, FB-1630) and a landed release's promotion (ISS-1731).
 
+import { sql } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { SHIPPED_IN_NONE } from '../issues/index.js';
 import { releaseReadRuns } from '../pipeline/index.js';
 import { readReleasePath } from '../project-config/index.js';
 import { headHeldBy, landedAfter } from './head-already-tagged.js';
@@ -32,6 +35,24 @@ async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promi
   return oldest?.version ?? null;
 }
 
+/** Every issue here is recorded as shipped in no release since its newest landing (ISS-2279 c29). */
+async function recordedInNoRelease(issueIds: readonly string[]): Promise<boolean> {
+  if (issueIds.length === 0) return false;
+  const rows = (await db.execute(sql`
+    SELECT count(*)::int AS n FROM issues i
+     WHERE i.id IN (${sql.join(
+       issueIds.map((id) => sql`${id}`),
+       sql`, `,
+     )})
+       AND NOT EXISTS (
+         SELECT 1 FROM activity_log a
+          WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}
+            AND a.created_at >= coalesce(i.merged_at, '-infinity'::timestamptz))`)) as unknown as {
+    n: number;
+  }[];
+  return rows[0]?.n === 0;
+}
+
 export async function heldFactsOf(
   projectId: string,
   parts: readonly Part[],
@@ -40,6 +61,7 @@ export async function heldFactsOf(
   headHeldBy: string | null;
   residueHeldBy: string | null;
   headHeldLate: boolean;
+  headHeldRecorded: boolean;
   promotedBy: Map<string, number>;
 }> {
   const promotedBy = new Map<string, number>();
@@ -47,13 +69,18 @@ export async function heldFactsOf(
     ? await headHeldBy(projectId, 'records')
     : null;
   const draftIds = parts.filter((p) => p.state === 'draft').flatMap((p) => p.issueIds);
-  const [residueHeldBy, headHeldLate] = await Promise.all([
+  const [residueHeldBy, headHeldLate, headHeldRecorded] = await Promise.all([
     residueHeldByOf(projectId, parts),
     held ? landedAfter(draftIds, held.cutAt) : false,
+    held ? recordedInNoRelease(draftIds) : false,
   ]);
-  if (!withHeld) {
-    return { headHeldBy: held?.version ?? null, residueHeldBy, headHeldLate, promotedBy };
-  }
+  const facts = {
+    headHeldBy: held?.version ?? null,
+    residueHeldBy,
+    headHeldLate,
+    headHeldRecorded,
+  };
+  if (!withHeld) return { ...facts, promotedBy };
   const deploysFrom = await deploysFromOf(projectId);
   if (deploysFrom !== null) {
     for (const p of parts) {
@@ -62,5 +89,5 @@ export async function heldFactsOf(
       if (n !== null) promotedBy.set(p.version, n);
     }
   }
-  return { headHeldBy: held?.version ?? null, residueHeldBy, headHeldLate, promotedBy };
+  return { ...facts, promotedBy };
 }

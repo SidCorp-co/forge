@@ -100,4 +100,31 @@ describe('a draft behind an already-tagged head', () => {
     expect(JSON.stringify(draft?.waitingOn ?? null)).not.toContain('releases.rule.headHeld');
     expect(draft?.issueCount ?? 0).toBe(0);
   });
+
+  it.each([
+    ['landed before the held release', 'releases.rule.headHeld'],
+    ['landed after it', 'releases.rule.headHeldLate'],
+  ])(
+    'asks no record already made, once its open issue %s is recorded shipped in no release (ISS-2279 c29)',
+    async (when, asked) => {
+      const issueId = await fx.insertIssue();
+      if (when === 'landed before the held release') {
+        await db.execute(
+          sql`UPDATE issues SET merged_at = now() - interval '3 days' WHERE id = ${issueId}`,
+        );
+      }
+      expect(JSON.stringify((await draftOf())?.waitingOn)).toContain(`"${asked}"`);
+      const recorded = await api(token, 'POST', `/api/projects/${projectId}/shipped-in-records`, {
+        issueId,
+        version: null,
+        evidence: 'a docs-only change: no build carries it',
+      });
+      expect(recorded.status, JSON.stringify(recorded.body)).toBe(201);
+      const said = JSON.stringify((await draftOf())?.waitingOn);
+      expect(said).not.toContain(`"${asked}"`);
+      expect(said).not.toContain('shipped-in-records');
+      expect(said).toContain('releases.rule.headHeldRecorded');
+      expect(await releaseActsOwed(projectId)).toEqual([]);
+    },
+  );
 });

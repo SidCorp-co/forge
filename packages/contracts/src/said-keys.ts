@@ -2007,6 +2007,10 @@ export const SAID = {
 		en: "release {v} shipped this unclosed work: record it there with {route}",
 		vars: { v: "version", route: "code" },
 	},
+	"releases.rule.headHeldRecorded": {
+		en: "release {v} holds this head and this work is recorded as shipped in no release: the cut after the next landing takes it",
+		vars: { v: "version" },
+	},
 	"releases.rule.headHeldLate": {
 		en: "{v} predates this work: record no-code work as version: null via {route}",
 		vars: { v: "version", route: "code" },

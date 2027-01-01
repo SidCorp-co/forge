@@ -249,6 +249,7 @@ export async function sharedFor(
     headHeldBy: held.headHeldBy,
     residueHeldBy: held.residueHeldBy,
     headHeldLate: held.headHeldLate,
+    headHeldRecorded: held.headHeldRecorded,
     current,
     required,
     // `release_approval` reads the document alone, which this read already holds

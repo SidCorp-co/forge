@@ -20,6 +20,7 @@ import { api, patToken, userToken } from '../helpers/api.js';
 import { plantSource } from '../helpers/cleanup-source.js';
 import {
   addProjectMember,
+  createTestIssue,
   createTestProject,
   createTestUser,
   truncateAll,
@@ -55,11 +56,11 @@ beforeEach(async () => {
 });
 
 /** A release recorded landing on release/stg (production deploys from main): landed, nothing deployed it. */
-async function landed(version: string, at: string) {
+async function landed(version: string, at: string, issueIds: string[] = []) {
   await db.execute(sql`
     INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, finished_at, release_version, release_released_at, metadata)
     VALUES (${randomUUID()}, ${projectId}, 'system', 'completed', ${at}, ${at}, ${version}, ${at},
-            ${JSON.stringify({ source: 'release-record', verification: 'landed', branch: 'release/stg', issueIds: [] })}::jsonb)`);
+            ${JSON.stringify({ source: 'release-record', verification: 'landed', branch: 'release/stg', issueIds })}::jsonb)`);
 }
 
 /** A release production serves: stamped shipped from main's deploy. */
@@ -158,6 +159,24 @@ describe('a landed release older than the shipped line (ISS-1768, ISS-1770, ISS-
     const bad = await standing('0.2.0', { decision: 'close', why: 'x' });
     expect([bad.status, codeOf(bad.body)]).toEqual([400, 'RELEASE_STANDING_SHAPE']);
     expect((await waitOf('0.2.0')).attentionGroup).toBe('waiting');
+  });
+});
+
+describe('a landed release a later shipped release serves (ISS-2279 c46)', () => {
+  it.each([
+    ['closed', 'shipped', 'done'],
+    ['in_progress', 'landed', 'waiting'],
+  ])('its issue %s: it reads %s, %s', async (status, state, group) => {
+    const issue = await createTestIssue(projectId, ownerId, 1, {
+      status,
+      createdAt: new Date('2026-10-20T10:00:00Z'),
+      mergedAt: new Date('2026-10-26T10:00:00Z'),
+    });
+    await landed('0.2.0', '2026-10-27T10:00:00Z', [issue.id]);
+    await shipped('0.38.0', '2026-12-01T10:00:00Z');
+    const read = await waitOf('0.2.0');
+    expect(read).toMatchObject({ state, attentionGroup: group });
+    if (state === 'shipped') expect(read.waitingOn.rule).toContain('serves it through 0.38.0');
   });
 });
 

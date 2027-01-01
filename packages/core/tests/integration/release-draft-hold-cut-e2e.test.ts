@@ -159,6 +159,26 @@ describe('a held next cut (ISS-2279 c56)', () => {
     });
   });
 
+  it('a dated hold placed on a draft that already exists holds what lands after it (ISS-2279 c28)', async () => {
+    const first = await recorded();
+    await standing(await draftVersion(), {
+      decision: 'hold',
+      why: 'the judges read the served build',
+      until: new Date(Date.now() + DAY).toISOString(),
+    });
+    const second = await recorded();
+
+    expect(await sweepAutomaticReleases(new Date(Date.now() + MINUTE))).toMatchObject({
+      issuesCut: 0,
+    });
+    const tick = await runScheduledReleaseCut({ projectId, userId: ownerId, cutAs: 'automatic' });
+    expect(tick).toMatchObject({ status: 'skipped', code: 'RELEASE_DRAFT_HELD' });
+    for (const id of [first, second]) {
+      expect((await fx.stored(id)).claim, 'a landing broke the dated hold').toBeNull();
+      expect((await fx.holdOf(id))?.code).toBe('RELEASE_DRAFT_HELD');
+    }
+  });
+
   it('lets a cut by hand through, saying a hold stood', async () => {
     const held = await recorded();
     const version = await draftVersion();

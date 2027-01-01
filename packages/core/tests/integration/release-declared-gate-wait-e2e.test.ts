@@ -4,6 +4,7 @@
  *
  * @direct-test-of packages/core/src/release-batch/declared-gate.ts
  * @direct-test-of packages/core/src/release-batch/gate-check-sentence.ts
+ * @direct-test-of packages/core/src/release-batch/same-cut.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -287,5 +288,25 @@ describe('the release deploy waits for the declared gate check to finish', () =>
     const opened = await rows(sql`
       SELECT id FROM pipeline_runs WHERE project_id = ${projectId} AND release_version IS NOT NULL`);
     expect(opened).toEqual([]);
+  });
+
+  it('two cuts asked together for one roster while the check runs answer with one release once it ends green (ISS-2279 c51)', async () => {
+    const id = await heldRow('pass');
+    gateHost.checks = [running()];
+    fakeGateClock((poll) => {
+      if (poll === 2) gateHost.checks = [run('success')];
+    });
+    const { createReleaseBatch } = await import('../../src/release-batch/create.js');
+    const cut = () => createReleaseBatch({ projectId, issueIds: [id], userId: ownerId });
+
+    const [first, second] = await Promise.all([cut(), cut()]);
+
+    expect(second.runId).toBe(first.runId);
+    expect(second.version).toBe(first.version);
+    const opened = await rows<{ status: string; release_version: string }>(sql`
+      SELECT status, release_version FROM pipeline_runs
+       WHERE project_id = ${projectId} AND release_version IS NOT NULL`);
+    expect(opened).toEqual([{ status: 'running', release_version: first.version }]);
+    expect(await openDebts()).toHaveLength(0);
   });
 });

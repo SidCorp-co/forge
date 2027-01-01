@@ -52,7 +52,7 @@ const acceptedShape = (across: Across) =>
     ? `one from a branch named \`${across.requestFrom}\` (such as \`${across.requestFrom.replace('<version>', '1.2.3')}\`)`
     : `one from \`${across.from}\`, or from a branch pinning a head \`${across.from}\` is recorded holding,`;
 
-/** The cut's own run opener (`create.ts:openClaimedRun`), handed in so neither module imports the other. */
+/** The cut's own run opener (`open-run.ts:openClaimedRun`), handed in so neither module imports the other. */
 type OpenRun = (args: {
   projectId: string;
   issueIds: string[];

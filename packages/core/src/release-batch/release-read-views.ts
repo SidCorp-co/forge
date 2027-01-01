@@ -45,7 +45,7 @@ import { noteSections } from './release-notes-view.js';
 import { releaseOwesOf } from './release-owes.js';
 import { releaseOwnerOf } from './release-owner.js';
 import { releaseSitesOf, type SiteChannel } from './release-sites.js';
-import { approvalFacts, irreversibleIn, turnFor } from './release-turn-facts.js';
+import { approvalFacts, irreversibleIn, shownStateOf, turnFor } from './release-turn-facts.js';
 import {
   afterReleaseOnlyOf,
   completionOf,
@@ -117,6 +117,8 @@ export interface Shared {
   headHeldBy?: string | null;
   residueHeldBy?: string | null;
   headHeldLate?: boolean;
+  /** Every issue on the draft is recorded as shipped in no release since it landed (ISS-2279 c29). */
+  headHeldRecorded?: boolean;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
   promotedBy?: ReadonlyMap<string, number>;
   viewer: ViewerFacts | null;
@@ -312,6 +314,7 @@ export function summaryOf(p: Part, s: Shared): ReleaseSummary {
   });
   const { owner, act } = releaseOwnerOf(p.approvals, p.runId, s.facts.cutters);
   const split = splitOf(p, s);
+  const state = shownStateOf(p, s);
   const reqs = [
     ...new Set(
       facts.flatMap((i) => {
@@ -324,12 +327,12 @@ export function summaryOf(p: Part, s: Shared): ReleaseSummary {
     key: p.version,
     version: p.version,
     runId: p.runId,
-    state: p.state,
+    state,
     current: s.current === p.version,
     landedOn: p.landedOn,
     shippedFailing: p.shippedFailing,
-    deployed: s.deployable !== false && p.state === 'shipped',
-    stateLabel: releasedNotDeployedLabel(p.state, s.deployable),
+    deployed: s.deployable !== false && state === 'shipped',
+    stateLabel: releasedNotDeployedLabel(state, s.deployable),
     ...turn,
     name: p.naming?.name ?? null,
     summary: p.naming?.summary ?? null,

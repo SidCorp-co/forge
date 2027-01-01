@@ -19,7 +19,7 @@ export async function standingCutHold(
 ): Promise<CutHold | null> {
   const draft = await readDraftHold(projectId, roster);
   if (!draft) return null;
-  if (draft.hold.until && draft.joined.length > 0 && !draft.ahead) return null;
+  // work landing under a dated hold is held too: a judge phase is not broken by a landing (ISS-2279 c28)
   const held = holdingAt(draft.hold, now);
   return held ? cutHoldOf(draft.hold, held.until) : null;
 }

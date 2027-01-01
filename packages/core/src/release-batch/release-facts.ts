@@ -85,7 +85,7 @@ export interface IssueFact {
 }
 
 /**
- * Who cut a release run, as the cut recorded it (`metadata.cutAs`, `create.ts:openClaimedRun`):
+ * Who cut a release run, as the cut recorded it (`metadata.cutAs`, `open-run.ts:openClaimedRun`):
  * Forge unattended, naming nobody, or the person whose release job it queued (ISS-1153).
  */
 export type ReleaseCutter = { as: 'automatic' } | { as: 'person'; person: ReleasePerson };
