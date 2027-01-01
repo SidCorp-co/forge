@@ -9,7 +9,6 @@ import { tierApprovals } from '../db/schema-tier-approvals.js';
 
 export const TIER_APPROVAL_MINUTES = 60;
 
-/** The permission a person's word needs to approve an act on a resource of this kind. */
 export function approvingPermission(kind: string): ProjectPermission {
   if (kind === 'environment' || kind === 'variable') return 'env.manage';
   if (kind === 'server') return 'servers.approve';
@@ -44,7 +43,6 @@ export async function keepTierApproval(input: {
   return row;
 }
 
-/** The newest word in force that approves `act` on a resource answering to one of `names`. */
 export async function approvalFor(
   projectId: string,
   names: readonly (string | null)[],

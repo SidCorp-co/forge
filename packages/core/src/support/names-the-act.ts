@@ -10,11 +10,11 @@ export function namesTerm(text: string | null, term: string): boolean {
   );
 }
 
-/** Whether `text` names the environment a ruling is for, or a word of five letters or more of its act. */
+/** Whether `text` names the environment a ruling is for, or a word of four letters or more of its act. */
 export function namesRuling(
   text: string | null,
   ruling: { act: string; environment: string },
 ): boolean {
-  const words = ruling.act.split(/[^\p{L}\p{N}_]+/u).filter((w) => [...w].length >= 5);
+  const words = ruling.act.split(/[^\p{L}\p{N}_]+/u).filter((w) => [...w].length >= 4);
   return [ruling.environment, ...words].some((term) => namesTerm(text, term));
 }

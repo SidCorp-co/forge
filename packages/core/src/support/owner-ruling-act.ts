@@ -35,13 +35,6 @@ export function rulingReasonOf(
   byMaster = false,
 ): OpsOutcome<string> {
   const who = said.author ? `@${said.author}` : `account ${said.authorKey}`;
-  if (input.ruling && !namesRuling(quotedText, input.ruling)) {
-    return no(
-      'SUPPORT_RULING_MESSAGE_NOT_THE_ACT',
-      '/message',
-      `${input.message} names neither the environment \`${input.ruling.environment}\` nor the act (${input.ruling.act}) in ${who}'s own words, so it is no ruling for it: ask them in the room for their word naming the act, then cite that message. Nothing was recorded`,
-    );
-  }
   const lead = input.reason ? `${input.reason.trim()}. ` : '';
   const recorder = byMaster ? ', recorded by master-rulings for the voiced room' : '';
   const cite = `${who} asked for it in the room, message ${input.message} in thread ${input.thread} of group ${rid}${recorder}`;
@@ -61,11 +54,23 @@ export function rulingReasonOf(
   return { ok: true, value: `${lead}${cite}${quote ? `: "${quote}"` : ''}` };
 }
 
+export type RulingWords = { text: string; who: string };
+
+function notTheAct(input: SupportForgeActRequest, heard: RulingWords | undefined) {
+  if (!heard || !input.ruling || namesRuling(heard.text, input.ruling)) return null;
+  return no<never>(
+    'SUPPORT_RULING_MESSAGE_NOT_THE_ACT',
+    '/message',
+    `${input.message} names neither the environment \`${input.ruling.environment}\` nor the act (${input.ruling.act}) in ${heard.who}'s own words, so it is no ruling for it: ask them in the room for their word naming the act, then cite that message. Nothing was recorded`,
+  );
+}
+
 /** Record his ruling on `input.item` as `at.userId`, a person, its `why` quoting his message. */
 export async function recordProductionRuling(
   input: SupportForgeActRequest,
   why: string | undefined,
   at: { projectId: string; userId: string },
+  heard?: RulingWords,
 ): Promise<OpsOutcome<{ key: string; recorded: string }>> {
   const ruling = input.ruling;
   if (!ruling)
@@ -125,6 +130,8 @@ export async function recordProductionRuling(
       `${input.item} is ${issue.status}, and a ruling holds only while its issue is open: rule on the open issue the run works. Nothing was recorded`,
     );
   }
+  const wrongWord = notTheAct(input, heard);
+  if (wrongWord) return wrongWord;
   const event = await writeScreenedRecordEvent({
     projectId: at.projectId,
     issueId: issue.id,
@@ -160,6 +167,7 @@ export async function recordIssueRuling(
   input: SupportForgeActRequest,
   why: string | undefined,
   at: { projectId: string; userId: string },
+  heard?: RulingWords,
 ): Promise<OpsOutcome<{ key: string; recorded: string }>> {
   const ruling = input.ruling;
   if (!ruling) throw new Error('owner-ruling-act: issue.rule reached its write with no ruling');
@@ -219,6 +227,8 @@ export async function recordIssueRuling(
       `${input.item} is ${issue.status}, and a ruling holds only while its issue is open: rule on the open issue the work is on. Nothing was recorded`,
     );
   }
+  const wrongWord = notTheAct(input, heard);
+  if (wrongWord) return wrongWord;
   const event = await writeScreenedRecordEvent({
     projectId: at.projectId,
     issueId: issue.id,

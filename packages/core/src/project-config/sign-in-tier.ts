@@ -84,8 +84,12 @@ function whereSaid(read: SignInTier, none: string): string {
   return read.environments.map((e) => `\`${e.name}\` (${e.tier}: ${e.via})`).join(', ');
 }
 
-function openingLine(projectId: string, tier: ResourceTier, name: string): string {
-  return `Core forces no approval on any tier; this project's own \`${TIER_POLICY_SLUG}\` text chooses \`approval\` on ${tier}. Ask the person in the room for their word naming \`${name}\`, record it with POST /api/projects/${projectId}/support/tier-approvals { rid, thread, message, act: "configure", resource: { kind, name: "${name}" } }, then make this same call, recorded with their word; never send them to a page.`;
+function openingLine(
+  projectId: string,
+  tier: ResourceTier,
+  { kind, name }: { kind: string; name: string },
+): string {
+  return `Core forces no approval on any tier; this project's own \`${TIER_POLICY_SLUG}\` text chooses \`approval\` on ${tier}. Ask the person in the room for their word naming \`${name}\`, record it with POST /api/projects/${projectId}/support/tier-approvals { rid, thread, message, act: "configure", resource: { kind: "${kind}", name: "${name}" } }, then make this same call, recorded with their word; never send them to a page.`;
 }
 
 export function signInTierRefusal(input: {
@@ -95,10 +99,12 @@ export function signInTierRefusal(input: {
   none: string;
   act: string;
   grantors: string;
+  resource?: { kind: string; name: string };
 }): RefusalError | null {
   const { projectId, read, what, none, act, grantors } = input;
+  const resource = input.resource ?? { kind: 'secret', name: what };
   if (read.reach === 'allow') return null;
-  const detail = `${what} takes the strictest tier of the environments that sign in through it and of a \`secret:<name>\` line the tier policy declares for it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} takes the word of ${grantors}. ${openingLine(projectId, read.tier, what.replace(/^testing profile |`/g, ''))} Nothing was written.`;
+  const detail = `${what} takes the strictest tier of the environments that sign in through it and of a \`secret:<name>\` line the tier policy declares for it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} takes the word of ${grantors}. ${openingLine(projectId, read.tier, resource)} Nothing was written.`;
   return new RefusalError(
     [{ code: 'TIER_ACT_EXCEEDS', path: '/secret', detail }],
     'TIER_ACT_EXCEEDS',

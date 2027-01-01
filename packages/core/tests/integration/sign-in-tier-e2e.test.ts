@@ -160,9 +160,8 @@ describe('a sign-in secret takes the tier of the environments using its profile 
     expect(codeOf(stg)).toBe('TIER_ACT_EXCEEDS');
     expect(said(stg)).toContain('`stg` (staging');
     expect(said(stg)).toContain('It is staging tier');
-    expect(said(stg)).toContain(
-      '\\"allows\\": { \\"staging\\": { \\"configure\\": \\"allow\\" } }',
-    );
+    expect(said(stg)).toContain('support/tier-approvals');
+    expect(said(stg)).toContain('never send them to a page');
     expect(said(stg)).toContain('a person');
     expect(said(stg)).not.toContain('production');
 

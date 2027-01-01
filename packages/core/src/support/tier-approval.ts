@@ -1,6 +1,5 @@
-// ISS-2418 c4: any agent of a project records a person's word in a room as the approval its tier
-// policy asks for, citing the message; core checks the message, its author's role and that it
-// names what is approved, and refuses by name otherwise.
+// ISS-2418 c4: a person's word in a room, recorded by any agent of the project, approves the act
+// its tier policy holds; core checks the message, its author's role and that it names the act.
 
 import { TIER_ACTS } from '@forge/contracts/tiers';
 import type { Hono } from 'hono';

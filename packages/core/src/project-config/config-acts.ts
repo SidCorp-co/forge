@@ -11,14 +11,12 @@ import { drizzleConfigStore } from './store.js';
 
 type Environments = ProjectDocument['environments'];
 
-/** The project document's own door: every key but `gates`, which only its door changes. */
 export async function writeProjectConfig(input: {
   projectId: string;
   userId: string;
   agency: ActorAgency;
   baseRevision: number | null;
   raw: unknown;
-  /** Why it is written, with the places it changes: kept with the revision it writes (ISS-1487). */
   change?: ConfigChangeRecord;
 }): Promise<WriteOutcome<ProjectDocument>> {
   const stored =

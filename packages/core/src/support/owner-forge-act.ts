@@ -377,6 +377,11 @@ async function writeDocument(
   };
 }
 
+const heardOf = (said: { text: string | null; author: string | null; authorKey: string }) => ({
+  text: quoted(said.text),
+  who: said.author ? `@${said.author}` : `account ${said.authorKey}`,
+});
+
 async function act(
   room: RoomRow,
   input: SupportForgeActRequest,
@@ -426,9 +431,9 @@ async function act(
             : input.act === 'rule.write'
               ? writeOwnerRule(input, { source: reason ?? '', ruledBy: ruledBy(asker, input) }, at)
               : input.act === 'issue.rule_production'
-                ? recordProductionRuling(input, reason, at)
+                ? recordProductionRuling(input, reason, at, heardOf(said))
                 : input.act === 'issue.rule'
-                  ? recordIssueRuling(input, reason, at)
+                  ? recordIssueRuling(input, reason, at, heardOf(said))
                   : input.act === 'release.confirmDeploy'
                     ? confirmDeployAsOwner(input, cited, at)
                     : input.act === 'release.promote'
