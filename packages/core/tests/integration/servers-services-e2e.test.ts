@@ -2,7 +2,7 @@
  * Services of a machine (ISS-1847, REQ-126 BC-29), through the app against real Postgres: one machine
  * is shared by several projects, each owning its own services on it; a command is ordered for a
  * service and runs only if the service is the commander's project's, a foreign service is refused
- * naming service, machine and project, and prod still waits for servers.approve. A machine declared
+ * naming service, machine and project, and prod waits for servers.approve where the policy holds it. A machine declared
  * before services existed keeps its row and gains one service for its project.
  *
  * @direct-test-of packages/core/src/servers/service.ts
@@ -18,6 +18,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -160,7 +161,8 @@ describe('a command runs only on the commander’s own service (BC-29)', () => {
     expect(JSON.stringify(unknown.body)).toContain('SERVER_SERVICE_UNKNOWN');
   });
 
-  it('prod still waits for servers.approve, and the history row names the service', async () => {
+  it('prod still waits for servers.approve where the project holds a write, and the history row names the service', async () => {
+    await seedTierPolicy(webProject, { allows: { production: { write: 'approval' } } });
     const res = await order(webMember, webProject, { server: shared(), action: 'restart' });
     expect(res.body.command).toMatchObject({ state: 'waiting_approval', service: 'web' });
     const history = await api(
