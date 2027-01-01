@@ -123,7 +123,9 @@ describe('the judge’s case: a production act pushed out of Recent is still fou
     expect(put.status, said(put)).toBe(200);
 
     const first = await api(w.owner, 'GET', `/api/orgs/${w.orgId}/activity/${w.projectId}/recent`);
-    const fresh = (first.body as unknown as OrgActivityRecent).items.find((e) => e.kind === 'production_act');
+    const fresh = (first.body as unknown as OrgActivityRecent).items.find(
+      (e) => e.kind === 'production_act',
+    );
     expect(fresh?.production).toMatchObject({
       doorLabel: 'Testing profile changed',
       credentialLabel: 'Checkout token · sid-xeon-1',
@@ -194,7 +196,8 @@ describe('paging and refusals', () => {
     }
     expect(seen).toHaveLength(7);
     expect(new Set(seen).size).toBe(7);
-    const whole = (await api(w.owner, 'GET', actsAt('?limit=200'))).body as unknown as ProductionActsPage;
+    const whole = (await api(w.owner, 'GET', actsAt('?limit=200')))
+      .body as unknown as ProductionActsPage;
     expect(whole.items.map((a) => a.id)).toEqual(seen);
     expect(whole.items.map((a) => a.at)).toEqual(
       [...whole.items.map((a) => a.at)].sort().reverse(),
