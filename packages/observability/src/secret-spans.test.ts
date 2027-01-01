@@ -21,6 +21,8 @@ const KEYS: readonly [string, string, string][] = [
   ['a webhook signing secret', `whsec_${body(32)}`, 'whsec_'],
   ['a GitHub token', `ghp_${body(36)}`, 'ghp_'],
   ['a GitHub fine-grained token', `github_pat_${body(22)}_${body(59)}`, 'github_pat_'],
+  ['a Sentry organization token', `sntrys_${body(40)}_${body(43)}`, 'sntrys_'],
+  ['a Sentry user token', `sntryu_${body(64)}`, 'sntryu_'],
 ];
 
 const IDS = [

@@ -16,7 +16,7 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // @direct-test-of packages/core/src/support/owner-forge-act.ts
 // @direct-test-of packages/core/src/integrations/connection-config-patch.ts
 // ISS-1456 (ISS-2397 c1): connection.set sets a Sentry connection's label and targets as the owner,
-// through the connection's own check; a secret is refused by name and not kept.
+// through the connection's own check; a secret anywhere in it is refused by name and kept nowhere.
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;
@@ -24,6 +24,8 @@ let slug = '';
 let chuong = '';
 const connection = randomUUID();
 const TOKEN = 'sntrys_live_token_typed_in_the_room';
+const INSIDE = `sntrys_${'Ab1Cd2Ef3Gh4'.repeat(4)}`;
+const AS_LABEL = `sntryu_${'Zq9Xw8Vu7Ts6'.repeat(4)}`;
 
 async function askBy(who: typeof chat.alice, text: string, args: Record<string, unknown>) {
   let out: Record<string, unknown> = {};
@@ -50,6 +52,22 @@ const stored = async () => {
   );
   return row;
 };
+
+async function storesHolding(value: string): Promise<string[]> {
+  const columns = await rows<{ t: string; c: string }>(sql`
+    SELECT c.table_name AS t, c.column_name AS c FROM information_schema.columns c
+      JOIN information_schema.tables t USING (table_schema, table_name)
+     WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
+       AND c.data_type IN ('text', 'character varying', 'jsonb', 'json', 'ARRAY')`);
+  const held: string[] = [];
+  for (const { t, c } of columns) {
+    const [row] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM ${sql.identifier(t)} WHERE ${sql.identifier(c)}::text LIKE ${`%${value}%`}`,
+    );
+    if (row?.n) held.push(`${t}.${c}`);
+  }
+  return held;
+}
 
 const TARGETS = [{ label: 'web', organizationSlug: 'sidcorp', projectSlug: 'epod-web' }];
 
@@ -88,8 +106,37 @@ describe("ISS-1456: a Sentry connection's targets set from the owner's room", ()
       sql`SELECT count(*)::int AS n FROM support_actions WHERE input::text LIKE ${`%${TOKEN}%`}`,
     );
     expect(kept[0]?.n).toBe(0);
+    expect(await storesHolding(TOKEN)).toEqual([]);
     expect((await stored())?.config.targets).toBeUndefined();
   });
+
+  it.each([
+    [
+      'a secret field of a target',
+      { label: 'web', organizationSlug: 'sidcorp', projectSlug: 'epod-web', authToken: INSIDE },
+      INSIDE,
+      '/connection/targets/0/authToken',
+    ],
+    [
+      "a token-shaped value in a target's own field",
+      { label: AS_LABEL, organizationSlug: 'sidcorp', projectSlug: 'epod-web' },
+      AS_LABEL,
+      '/connection/targets/0/label',
+    ],
+  ])(
+    'refuses %s by name, keeps it in no store, and sets nothing',
+    async (_what, target, secret, path) => {
+      const out = await askBy(chat.alice, 'thêm project sentry web', {
+        connection: { targets: [target] },
+      });
+      expect(code(out), JSON.stringify(out)).toBe('SUPPORT_CONNECTION_SECRET');
+      expect(JSON.stringify(out)).toContain(path);
+      expect(JSON.stringify(out)).not.toContain(secret);
+      expect(await storesHolding(secret)).toEqual([]);
+      expect(await storesHolding(secret.slice(-16))).toEqual([]);
+      expect((await stored())?.config.targets).toBeUndefined();
+    },
+  );
 
   it("refuses a target the connection's own check refuses, and writes nothing", async () => {
     const out = await askBy(chat.alice, 'thêm project sentry', {

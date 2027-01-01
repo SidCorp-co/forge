@@ -118,7 +118,7 @@ const skKeyBody = (named: number, plain: number) =>
 	`sk-(?:(?:ant|proj|svcacct|admin)-[A-Za-z0-9_-]{${named},}|[A-Za-z0-9]{${plain},}[A-Za-z0-9_-]*)`;
 
 /**
- * Webhook signing secrets, GitHub tokens and model-provider keys, each by its own prefix.
+ * Webhook signing secrets, GitHub and Sentry tokens and model-provider keys, each by its own prefix.
  *
  * ISS-614: `sk-` is a key where it starts a token, not where it ends a word: `task-<hex>`,
  * `desk-…` and `risk-…` are record ids. Glued to the letters or digits before it, `sk-` is read
@@ -130,6 +130,7 @@ export const PREFIXED_TOKEN_PATTERN = new RegExp(
 		"whsec_[A-Za-z0-9+/=_-]{8,}",
 		"gh[pousr]_[A-Za-z0-9]{20,}",
 		"github_pat_[A-Za-z0-9_]{20,}",
+		"sntry[su]_[A-Za-z0-9+/=_-]{20,}",
 		`(?<![A-Za-z0-9])${skKeyBody(16, 20)}`,
 		skKeyBody(48, 48),
 	].join("|"),
@@ -138,7 +139,7 @@ export const PREFIXED_TOKEN_PATTERN = new RegExp(
 
 /** The public scheme a provider key opens with, which a refusal may name without the key. */
 export const PROVIDER_KEY_LEAD =
-	/^(?:whsec_|gh[pousr]_|github_pat_|sk-(?:(?:ant|proj|svcacct|admin)-)?)/;
+	/^(?:whsec_|gh[pousr]_|github_pat_|sntry[su]_|sk-(?:(?:ant|proj|svcacct|admin)-)?)/;
 
 /**
  * `Bearer <token>`: the scheme stays, the credential goes. A token is told from a word by its shape:

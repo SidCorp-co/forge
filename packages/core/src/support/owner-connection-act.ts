@@ -2,6 +2,7 @@
 // PATCH's own check (`integrations/connection-config-patch.ts`); a secret is refused by name and never kept.
 
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
+import { containsSecret } from '@forge/observability';
 import {
   listConnectionsOfOrg,
   notifyConnectionChanged,
@@ -14,9 +15,38 @@ import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 
 const SETTABLE = new Set(['label', 'targets']);
-const SECRET = /token|secret|password|key|credential|dsn/i;
+const SECRET = /token|secret|passw|key|credential|dsn|jwt|bearer|serviceaccount/i;
+
+function secretAt(value: unknown, path: string): string | null {
+  if (typeof value === 'string') return containsSecret(value) ? path : null;
+  const entries: [string, unknown][] = Array.isArray(value)
+    ? value.map((v, i) => [String(i), v])
+    : value && typeof value === 'object'
+      ? Object.entries(value)
+      : [];
+  for (const [k, v] of entries) {
+    if (containsSecret(k)) return `${path}/(a field named like a secret)`;
+    if (!Array.isArray(value) && SECRET.test(k)) return `${path}/${k}`;
+    const inner = secretAt(v, `${path}/${k}`);
+    if (inner) return inner;
+  }
+  return null;
+}
+
+export function connectionSecretAt(input: SupportForgeActRequest): string | null {
+  return secretAt(input.item, '/item') ?? secretAt(input.connection ?? {}, '/connection');
+}
 
 export function keptConnectionInput(input: SupportForgeActRequest): SupportForgeActRequest {
+  if (input.act !== 'connection.set' && !input.connection) return input;
+  const secret = connectionSecretAt(input);
+  if (secret) {
+    return {
+      ...input,
+      ...(secret.startsWith('/item') ? { item: '(not kept)' } : {}),
+      connection: { notKept: `a secret was sent at ${secret}` },
+    };
+  }
   if (!input.connection) return input;
   const kept = Object.fromEntries(
     Object.entries(input.connection).map(([k, v]) => [k, SETTABLE.has(k) ? v : '(not kept)']),
@@ -24,16 +54,17 @@ export function keptConnectionInput(input: SupportForgeActRequest): SupportForge
   return { ...input, connection: kept };
 }
 
-function fieldRefusal(fields: Record<string, unknown>): OpsOutcome<never> | null {
-  const other = Object.keys(fields).filter((k) => !SETTABLE.has(k));
-  const secret = other.find((k) => SECRET.test(k));
-  if (secret !== undefined) {
+function fieldRefusal(input: SupportForgeActRequest): OpsOutcome<never> | null {
+  const fields = input.connection ?? {};
+  const secret = connectionSecretAt(input);
+  if (secret !== null) {
     return no(
       'SUPPORT_CONNECTION_SECRET',
-      `/connection/${secret}`,
-      `\`${secret}\` is a secret, and Forge never takes a secret from a room: its value was not kept. The owner sets it himself on the Integrations page, never in chat. Nothing was done`,
+      secret,
+      `${secret} holds a secret, and Forge never takes a secret from a room: its value was not kept, on the connection or the room's record. The owner sets the connection's token himself on the Integrations page, never in chat; send the rest again without it. Nothing was done`,
     );
   }
+  const other = Object.keys(fields).filter((k) => !SETTABLE.has(k));
   if (other.length) {
     return no(
       'SUPPORT_FORGE_ACT_SHAPE',
@@ -56,7 +87,7 @@ export async function setConnectionAsOwner(
   at: { projectId: string; userId: string },
 ): Promise<OpsOutcome<{ key: string; recorded: string }>> {
   const fields = input.connection ?? {};
-  const shape = fieldRefusal(fields);
+  const shape = fieldRefusal(input);
   if (shape) return shape;
   const head = await projectArchiveHead(at.projectId);
   if (!head?.orgId) {
