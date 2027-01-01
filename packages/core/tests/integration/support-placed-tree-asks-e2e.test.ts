@@ -274,6 +274,32 @@ describe('ISS-2288 c38-c40, c114, c133, c139: a placed master finishes its own a
     expect(settled.status, JSON.stringify(settled.body)).toBe(200);
     expect(settled.body).toMatchObject({ state: 'answered' });
 
+    // c38, c40: the room's home project, by a token limited to itself, is refused another project's ask
+    await db.execute(
+      sql`UPDATE conversation_nodes SET state = 'open' WHERE id = ${mailPoint}::uuid`,
+    );
+    const second = await api(mailToken, 'POST', `${base}/asks`, {
+      person: 'u-lan',
+      subject: 'mail footer',
+      statement: 'Lan, does mail keep its footer?',
+      node: mailPoint,
+    });
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    const epodToken = await tokenOf(epod, 'epod-home-c40');
+    const byHome = await api(epodToken, 'POST', `${base}/asks/${second.body.id}/settle`, {
+      state: 'answered',
+      message: answer,
+    });
+    expect(
+      byHome.status,
+      `red: the home project settled mail's ask ${JSON.stringify(byHome.body)}`,
+    ).toBe(403);
+    expect(JSON.stringify(byHome.body)).toContain("which is another project's");
+    const [{ state: kept = '' } = { state: '' }] = await rows<{ state: string }>(
+      sql`SELECT state FROM conversation_asks WHERE id = ${String(second.body.id)}::uuid`,
+    );
+    expect(kept, 'nothing written').toBe('reserved');
+
     const epodAsk = await api(w.owner, 'POST', `${base}/asks`, {
       person: 'u-lan',
       subject: 'EPOD own question',
