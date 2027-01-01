@@ -64,7 +64,7 @@ beforeAll(async () => {
     VALUES (${w.projectId}::uuid, 'rule', 'quoted-rule', 'Quoted', ${`He said "${QUOTE}" so do it`}, ${NOW.toISOString()}::timestamptz),
            (${w.projectId}::uuid, 'rule', 'plain-rule', 'Plain', ${'A rule in its own words, with "a short term" kept.'}, ${NOW.toISOString()}::timestamptz)`);
   await db.execute(sql`INSERT INTO memories (project_id, source, source_ref, text_content, updated_at)
-    VALUES (${w.projectId}::uuid, 'note', 'n-1', ${`> ${QUOTE}`}, ${NOW.toISOString()}::timestamptz)`);
+    VALUES (${w.projectId}::uuid, 'note', 'n-1', ${`> ${QUOTE}\n— Lan (owner), 2026-12-31`}, ${NOW.toISOString()}::timestamptz)`);
   const req = await createTestRequirement(w.projectId, 4141, 'Quoted requirement');
   await db.execute(sql`INSERT INTO requirement_revisions
     (requirement_id, revision, state, spec, author_id, author_agency)
