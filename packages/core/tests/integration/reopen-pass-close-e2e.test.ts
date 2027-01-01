@@ -1,4 +1,5 @@
-// ISS-2093 c10: with nothing landed since a reopen, only a later pass closes.
+// ISS-2093 c10, c34: with nothing landed since a reopen, a reopened issue closes on its passes, one
+// recorded before the reopen included, and is held by name for a criterion without one.
 // @direct-test-of packages/core/src/issues/reopen-close.ts
 // @direct-test-of packages/core/src/issues/reopen-standing.ts
 // @direct-test-of packages/core/src/issues/close-live-unmet.ts
@@ -39,7 +40,7 @@ const reopened = async () => {
   return id;
 };
 
-describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its reopen', () => {
+describe('ISS-2093 c10 a reopened issue with nothing landed since closes on its passes', () => {
   it('closes from reopen once every live criterion passed after it', async () => {
     const id = await reopened();
     await verdict(id, 1);
@@ -49,9 +50,9 @@ describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its 
     expect(await statusOf(id)).toBe('closed');
   });
 
-  it('is refused by name for one criterion without a passing verdict since the reopen', async () => {
+  it('is refused by name for one criterion without a passing verdict', async () => {
     for (const [plant, said] of [
-      [async () => {}, 'criterion 2: it has no verdict since the reopen'],
+      [async () => {}, 'criterion 2: it has no verdict'],
       [
         async (id: string) => verdict(id, 2, 'skipped'),
         'criterion 2: its newest verdict is `skipped`',
@@ -81,14 +82,14 @@ describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its 
     expect(await statusOf(id)).toBe('reopen');
   });
 
-  it('does not count a pass recorded before the reopen', async () => {
+  it('counts a pass recorded before the reopen, the build it judged being the one still there (c34)', async () => {
     const { id } = await landed(CRITERIA, 'reopen', { live: true });
     await verdict(id, 1);
     await verdict(id, 2);
     await reopen(id);
     const r = await close(id);
-    expect(r.status, JSON.stringify(r.json)).toBe(422);
-    expect(refusalsOf(r)[0]?.detail).toContain('was recorded before the reopen');
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(await statusOf(id)).toBe('closed');
   });
 
   it("holds the holder's close from awaiting_release to the same rule", async () => {
@@ -98,7 +99,7 @@ describe('ISS-2093 c10 a reopened issue closes on the passes recorded since its 
     const r = await close(id);
     expect(r.status, JSON.stringify(r.json)).toBe(422);
     expect(refusalsOf(r)[0]?.code).toBe('CLOSE_LIVE_CRITERION_UNMET');
-    expect(refusalsOf(r)[0]?.detail).toContain('criterion 1: it has no verdict since the reopen');
+    expect(refusalsOf(r)[0]?.detail).toContain('criterion 1: it has no verdict');
     expect(await statusOf(id)).toBe('awaiting_release');
   });
 

@@ -6,7 +6,7 @@
 // criterion nobody watches is still not a hold. A close is permitted unless
 //
 //   (a) a LIVE criterion's newest verdict is a `fail` or a `short` recorded after the issue's latest reopen (one
-//       at or before it is void, whatever its kind), and the holder's own close did not move it out in
+//       at or before it is void, but with nothing landed since), and the holder's own close did not move it out in
 //       `unmet` (`movedOut`, never by a release); a criterion is live unless its design class is
 //       explicitly `code_property`; or
 //   (b) something is pending on the issue as a whole: its own newest `tests` write red (`own-test-red.ts`), an open question
@@ -26,7 +26,7 @@ import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
 import { ownTestHold } from './own-test-red.js';
 import { reopenedAtOf } from './release-evidence.js';
-import { standingReopenOf } from './reopen-standing.js';
+import { standingReopenOf, standsAcrossReopen } from './reopen-standing.js';
 import type { GuardContext, GuardFault } from './transition-guards.js';
 
 /** The verdicts that hold a live criterion's close: a fail, or a short (judged and not met, ISS-1742); a criterion not judged yet is a watch, not a hold. */
@@ -62,8 +62,17 @@ export async function liveUnmetFault(
   for (const c of live) {
     if (movedOut.has(c.n) || routes.get(c.id)?.class === 'code_property') continue;
     const latest = c.latest;
+    if (latest !== null && !standsAcrossReopen(standing, latest.createdAt)) {
+      if (latest.verdict === 'pass') {
+        unmet.set(
+          c.n,
+          `its newest verdict (\`pass\`) was recorded before the reopen and a change landed since, so it waits on a verdict at the landed build`,
+        );
+      }
+      continue;
+    }
     if (rejected) {
-      const why = unprovenSince(latest, rejected);
+      const why = unprovenOf(latest);
       if (why) {
         unmet.set(c.n, why);
         unproven = true;
@@ -109,7 +118,7 @@ export async function liveUnmetFault(
     : 'this close is refused';
   const lead =
     unproven && rejected
-      ? `this issue was reopened at ${rejected.toISOString()} and nothing has landed since, so each live criterion needs a pass recorded after that reopen. `
+      ? `this issue was reopened at ${rejected.toISOString()} and nothing has landed since, so each live criterion needs a pass, recorded before or after that reopen. `
       : '';
   return {
     code: 'CLOSE_LIVE_CRITERION_UNMET',
@@ -124,13 +133,8 @@ export async function liveUnmetFault(
   };
 }
 
-function unprovenSince(
-  latest: { verdict?: unknown; createdAt?: Date | string | null } | null,
-  reopenedAt: Date,
-): string | null {
-  if (latest === null) return 'it has no verdict since the reopen';
-  if (new Date(latest.createdAt ?? 0).getTime() <= reopenedAt.getTime())
-    return `its newest verdict (\`${String(latest.verdict)}\`) was recorded before the reopen`;
+function unprovenOf(latest: { verdict?: unknown } | null): string | null {
+  if (latest === null) return 'it has no verdict';
   return latest.verdict === 'pass' ? null : `its newest verdict is \`${String(latest.verdict)}\``;
 }
 

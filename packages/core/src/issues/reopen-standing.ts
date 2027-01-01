@@ -1,15 +1,10 @@
-// The latest real reopen of an issue, and whether anything landed since (ISS-2093 c10, ruled
-// 2026-12-27). A reopen rejects the build the earlier verdicts judged, so where nothing has landed
-// since, no earlier pass proves a criterion: a close then needs a pass recorded after the reopen.
-// A reopen followed by a new landing keeps the ISS-1638 rule (no verdict never holds).
+// ISS-2093 c34: a verdict at or before the reopen is stale only where the mark is dated after it.
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 
 export interface ReopenStanding {
-  /** The latest reopen from a landed status that was not undone or routed back; null where none. */
   reopenedAt: Date | null;
-  /** The merge mark is dated after that reopen. */
   landedSince: boolean;
 }
 
@@ -38,4 +33,12 @@ export async function standingReopenOf(
   return row?.at
     ? { reopenedAt: new Date(row.at), landedSince: row.landed_since === true }
     : { reopenedAt: null, landedSince: false };
+}
+
+export function standsAcrossReopen(
+  standing: ReopenStanding,
+  at: Date | string | null | undefined,
+): boolean {
+  if (standing.reopenedAt === null || !standing.landedSince) return true;
+  return new Date(at ?? 0).getTime() > standing.reopenedAt.getTime();
 }

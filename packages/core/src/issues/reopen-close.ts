@@ -44,7 +44,7 @@ export async function reopenPassFault(
   if (!standing.reopenedAt || standing.landedSince) return undefined;
   return (
     (await holderFault()) ??
-    unmetUnread(ctx, 'it closes on the verdicts recorded since its reopen') ??
+    unmetUnread(ctx, 'it closes on its verdicts, those before its reopen included') ??
     (await criteriaTextUnread(ctx)) ??
     (await liveUnmetFault(ctx, new Set(), false, true))
   );
@@ -63,7 +63,7 @@ export function withPassRoute(back: GuardFault, passed: GuardFault): GuardFault 
     : passed.detail;
   return {
     ...back,
-    detail: `${back.detail} Nothing has landed since the reopen, so this move also closes it on its verdicts, once each live criterion holds a pass recorded after the reopen; today: ${named}.`,
+    detail: `${back.detail} Nothing has landed since the reopen, so this move also closes it on its verdicts, once each live criterion holds a pass, one recorded before the reopen counting; today: ${named}.`,
     details: { ...back.details, unmet: unmet ?? [], passes: passed.code },
   };
 }

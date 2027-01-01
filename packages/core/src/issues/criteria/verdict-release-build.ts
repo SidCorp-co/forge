@@ -22,6 +22,7 @@ import type { Tx } from '../../db/client.js';
 import { criterionVerdicts } from '../../db/schema-issue-criteria.js';
 import { weighingOf } from '../criteria-weighing.js';
 import { criteriaWeighingOf, readProjectDocument, releasesCarryingAt } from '../ports.js';
+import { standingReopenOf, standsAcrossReopen } from '../reopen-standing.js';
 import { notCloseVerdictSql } from './close-verdicts.js';
 import { countingOf } from './verdict-counting.js';
 import type { VerdictRefusal } from './verdict-input.js';
@@ -128,9 +129,9 @@ async function passAtSameBuild(
   return stands?.verdict === 'pass' ? stands : null;
 }
 
-async function judgedPassOn(tx: Tx, criterionId: string): Promise<boolean> {
+async function newestJudgedPassAt(tx: Tx, criterionId: string): Promise<Date | null> {
   const [row] = await tx
-    .select({ id: criterionVerdicts.id })
+    .select({ at: criterionVerdicts.createdAt })
     .from(criterionVerdicts)
     .where(
       and(
@@ -139,8 +140,9 @@ async function judgedPassOn(tx: Tx, criterionId: string): Promise<boolean> {
         notCloseVerdictSql(criterionVerdicts.reason),
       ),
     )
+    .orderBy(desc(criterionVerdicts.createdAt), desc(criterionVerdicts.id))
     .limit(1);
-  return row !== undefined;
+  return row?.at ?? null;
 }
 
 const KEEP = `a skip names only what this judge could not reach: it takes no pass away, so beside this one it would count for nothing. The criterion stays earned; send nothing, or a \`fail\` naming what you saw where it no longer holds. Nothing was written.`;
@@ -167,9 +169,11 @@ export async function skipOverPassFault(
     path: '/verdict',
     detail: `${detail}, and ${KEEP}`,
   });
-  if (!(await judgedPassOn(tx, args.criterionId))) return null;
+  const standing = await standingReopenOf(tx, issue.id);
+  const newest = await newestJudgedPassAt(tx, args.criterionId);
+  if (newest === null || !standsAcrossReopen(standing, newest)) return null;
   const same = await passAtSameBuild(tx, issue.projectId, args.criterionId, args.identity);
-  if (same) {
+  if (same && standsAcrossReopen(standing, same.at)) {
     return refuse(
       `criterion ${args.criterion} stands on a pass at this same build (verdict \`${same.id}\`, ${same.at.toISOString()})`,
     );

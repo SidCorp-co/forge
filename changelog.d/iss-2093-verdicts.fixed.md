@@ -1,0 +1,1 @@
+**A pass recorded before a reopen now reads the same at the verdict door and the close.** It stands where nothing landed after the reopen, and is stale, taking a skip and awaiting a new verdict, where something did.

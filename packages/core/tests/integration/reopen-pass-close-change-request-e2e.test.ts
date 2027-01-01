@@ -75,7 +75,7 @@ describe('ISS-2093 c10 a change-request project closes a reopened issue on its p
     const id = await reopenedWithClearedMark();
     const r = await close(id);
     expect(r.status, JSON.stringify(r.body)).toBe(422);
-    expect(JSON.stringify(r.body)).toContain('criterion 1: it has no verdict since the reopen');
+    expect(JSON.stringify(r.body)).toContain('criterion 1: it has no verdict');
     expect((await issueRow(id))?.merged_at).toBeNull();
   });
 });
