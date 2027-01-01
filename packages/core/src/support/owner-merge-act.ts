@@ -4,7 +4,6 @@ import { actorFor, permissionRefusalFor, projectResource } from '../permissions/
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 
-/** His permission on the project, as the act's own route asks it, or the refusal it would meet. */
 export async function permitted(
   userId: string,
   projectId: string,
@@ -40,7 +39,6 @@ export async function markMerged(
     { key: input.item },
     { sort: 'updatedAt:desc', limit: 1, offset: 0 },
   );
-  // a key that is no issue reference is refused by the list's own words, not as one not held
   if (!listed.ok) {
     return no(
       'OPS_ISSUE_UNKNOWN',
