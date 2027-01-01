@@ -23,6 +23,7 @@ import { scrubSessionSecrets } from '../../src/jobs/index.js';
 import { actingSecretRefsOfSession } from '../../src/project-config/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { createTestUser, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import {
   acting,
   declarationDoor,
@@ -309,25 +310,17 @@ describe('refused by name, never shadowed', () => {
       await refusedAs(api(world.orgAdmin, 'DELETE', orgDoor()), 409, 'ORG_SECRET_DECLARED'),
     ).toContain(world.a);
     await refusedAs(
-      api(
-        world.projectAdmin,
-        'PUT',
-        `/api/projects/${world.a}/variables/secrets/${SCOPE}/${NAME}`,
-        {
-          value: SECOND,
-        },
-      ),
+      writeNamedSecret(world.projectAdmin, world.a, SCOPE, NAME, SECOND),
       422,
       'SECRET_NAME_SHARED',
     );
     await ok(
-      api(
+      writeNamedSecret(
         world.projectAdmin,
-        'PUT',
-        `/api/projects/${world.undeclared}/variables/secrets/${SCOPE}/${NAME}`,
-        {
-          value: 'this-project-keeps-its-own-value',
-        },
+        world.undeclared,
+        SCOPE,
+        NAME,
+        'this-project-keeps-its-own-value',
       ),
     );
     await refusedAs(declare(world.undeclared), 409, 'ORG_SECRET_NAME_HELD');
@@ -342,9 +335,8 @@ describe('refused by name, never shadowed', () => {
   it('refuses a value of blanks alone at the shared write and at the project write (ISS-2315)', async () => {
     const blanks = ' \t\n     ';
     await refusedAs(store(blanks), 422, 'ORG_SECRET_BLANK');
-    const own = `/api/projects/${world.a}/variables/secrets/${SCOPE}/${NAME}`;
     await refusedAs(
-      api(world.projectAdmin, 'PUT', own, { value: blanks }),
+      writeNamedSecret(world.projectAdmin, world.a, SCOPE, NAME, blanks),
       422,
       'SECRET_VALUE_BLANK',
     );

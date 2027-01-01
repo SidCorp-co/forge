@@ -14,6 +14,7 @@ import {
   createTestUser,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const VALUE_A = 'Hp-H0me-Adm1n-Pr0d-Secret';
 const VALUE_C = 'C-0nly-H1dden-Pr0d-Secret';
@@ -131,14 +132,7 @@ describe('where is X stored, across the projects the caller reads (ISS-2092 c16)
   });
 
   it('names a project secret over MCP by its scope and name, its ref split so no scrubber reads it as a credential', async () => {
-    const put = await api(
-      w.session,
-      'PUT',
-      `/api/projects/${w.a}/variables/secrets/hphome/admin-password`,
-      {
-        value: VALUE_A,
-      },
-    );
+    const put = await writeNamedSecret(w.session, w.a, 'hphome', 'admin-password', VALUE_A);
     expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
     const { raw, body } = await mcpLookup(await pat(null), {
       projectId: w.b,

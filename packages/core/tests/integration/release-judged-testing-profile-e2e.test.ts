@@ -32,6 +32,7 @@ import {
   world,
 } from '../helpers/declared-run-secrets-world.js';
 import { createTestIssue, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const PROD_VALUE = 'ops-reader@sid-desk.test:Pl4nted-Fake-Only';
@@ -40,11 +41,7 @@ const PROD_REF = 'secret://test/prod-ops';
 /** sid-desk's shape: `staging` deploys `release/stg` naming `stg`, `production` deploys `main` naming `prod`. */
 async function sidDesk(): Promise<void> {
   const token = await userToken(world.ownerId);
-  await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/test/prod-ops`, {
-      value: PROD_VALUE,
-    }),
-  );
+  await ok(writeNamedSecret(token, world.projectId, 'test', 'prod-ops', PROD_VALUE));
   await ok(
     api(token, 'PUT', `/api/projects/${world.projectId}/testing-profiles/prod`, {
       baseRevision: null,

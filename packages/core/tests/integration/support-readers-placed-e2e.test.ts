@@ -19,6 +19,7 @@ import { technicalOwesNote } from '../../src/support/technical-owes.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -265,15 +266,14 @@ describe('ISS-2193: a thread two projects record is both projects’', () => {
 // @direct-test-of packages/core/src/support/receiver-turn.ts
 describe('ISS-2227: the receiver line names, per thread, what each candidate project can do with it', () => {
   it('lists the project that reads the thread as reading (as projectReadsThread says of each), each with the credential names it holds', async () => {
-    const put = await api(
+    const put = await writeNamedSecret(
       w.owner,
-      'PUT',
-      `/api/projects/${epod}/variables/secrets/production/cf-token`,
-      {
-        value: 'planted-value-7d1e',
-      },
+      epod,
+      'production',
+      'cf-token',
+      'planted-value-7d1e',
     );
-    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(put.status, JSON.stringify(put.body)).toBe(201);
     const id = await message({
       roomId: epodRoom,
       projectId: mail,

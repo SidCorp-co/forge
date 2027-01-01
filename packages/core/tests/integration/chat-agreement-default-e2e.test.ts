@@ -97,8 +97,12 @@ describe("an Agent session's write the judge found unheld is held or refused by 
 
   it('refuses a project secret, a member added and a requirement signed off', async () => {
     refusedAs(
-      await w.say('agent', 'PUT', at('/variables/secrets/deploy/api-token'), {
+      await w.say('agent', 'POST', at('/variables'), {
+        key: 'secret://deploy/api-token',
         value: 'set-from-a-chat',
+        environment: null,
+        secret: true,
+        protected: false,
       }),
       'secret write',
     );

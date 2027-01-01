@@ -46,6 +46,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const VALUE = 'cf-token-Zq8vN3pL5tR2wX7yK4mB9sD1';
 const SHORT = 'q7Xz9';
@@ -55,12 +56,7 @@ const MASKED = `use ${MASK} and ${SHORT}`;
 const w = { ownerId: '', projectId: '', owner: '' };
 
 async function stored(name: string, value: string) {
-  const res = await api(
-    w.owner,
-    'PUT',
-    `/api/projects/${w.projectId}/variables/secrets/cloudflare/${name}`,
-    { value },
-  );
+  const res = await writeNamedSecret(w.owner, w.projectId, 'cloudflare', name, value);
   expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
 }
 

@@ -10,6 +10,7 @@ vi.hoisted(() => {
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
 /**
@@ -95,14 +96,7 @@ describe("ISS-707: a read is the project repo's code, and its credential a proje
   });
 
   it('hands the box the program in the checkout and the secret for that process, and cuts it from the answer', async () => {
-    const set = await api(
-      w.owner,
-      'PUT',
-      `/api/projects/${w.projectId}/variables/secrets/ops/forge-ops-token`,
-      {
-        value: TOKEN,
-      },
-    );
+    const set = await writeNamedSecret(w.owner, w.projectId, 'ops', 'forge-ops-token', TOKEN);
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
     w.box.readAnswer = () => ({ exitCode: 0, stdout: `ORD1 found; auth ${TOKEN}\n`, stderr: '' });
     const { thread, out } = await sessionDoes({
@@ -146,14 +140,7 @@ describe('ISS-707: a pipeline run takes the same declared read, audited on its i
     await db.execute(sql`
       INSERT INTO pipeline_runs (id, project_id, issue_id, kind, status, started_at)
       VALUES (${runId}, ${w.projectId}, ${issue.id}, 'issue', 'running', now())`);
-    const set = await api(
-      w.owner,
-      'PUT',
-      `/api/projects/${w.projectId}/variables/secrets/ops/forge-ops-token`,
-      {
-        value: TOKEN,
-      },
-    );
+    const set = await writeNamedSecret(w.owner, w.projectId, 'ops', 'forge-ops-token', TOKEN);
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
     w.box.readAnswer = () => ({ exitCode: 0, stdout: `ORD9 seen; auth ${TOKEN}\n`, stderr: '' });
     const path = `/api/projects/${w.projectId}/ops-reads/epod-logs`;

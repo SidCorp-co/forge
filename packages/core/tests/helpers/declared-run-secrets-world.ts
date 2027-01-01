@@ -24,6 +24,7 @@ import {
   rows,
   truncateAll,
 } from './factories.js';
+import { writeNamedSecret } from './named-secret.js';
 import { seedProjectDocument } from './release-world.js';
 
 export const VALUE = 'stg-admin@adminhub.test:Corr3ct-H0rse-Battery';
@@ -40,11 +41,7 @@ export async function ok(r: Promise<{ status: number; body: unknown }>) {
 /** A project whose `stg` environment deploys `release/stg` and names testing profile `stg`. */
 export async function judgedProject(projectId: string): Promise<void> {
   const token = await userToken(world.ownerId);
-  await ok(
-    api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/test/stg-admin`, {
-      value: VALUE,
-    }),
-  );
+  await ok(writeNamedSecret(token, projectId, 'test', 'stg-admin', VALUE));
   await ok(
     api(token, 'PUT', `/api/projects/${projectId}/testing-profiles/stg`, {
       baseRevision: null,

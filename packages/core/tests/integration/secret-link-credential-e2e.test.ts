@@ -32,6 +32,7 @@ import {
   createTestProject,
   createTestUser,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 // an obvious fake, the value a person types into the page
@@ -67,11 +68,7 @@ beforeAll(async () => {
     })
   ).plaintext;
   // the master declared the slot with a placeholder before any value was given
-  await ok(
-    api(world.token, 'PUT', `/api/projects/${project.id}/variables/secrets/stg/pgprints`, {
-      value: 'placeholder',
-    }),
-  );
+  await ok(writeNamedSecret(world.token, project.id, 'stg', 'pgprints', 'placeholder'));
   await ok(
     api(world.token, 'PUT', `/api/projects/${project.id}/testing-profiles/stg`, {
       baseRevision: null,
@@ -124,16 +121,7 @@ describe('a credential given through the secret link (ISS-1328)', () => {
     expect(service).toMatchObject({ label: 'Pgprints', door: { kind: 'secret' } });
     expect(service?.held).not.toBeNull();
     const { scope, name } = service?.door ?? { scope: '', name: '' };
-    await ok(
-      api(
-        world.token,
-        'PUT',
-        `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`,
-        {
-          value: GIVEN,
-        },
-      ),
-    );
+    await ok(writeNamedSecret(world.token, world.projectId, scope, name, GIVEN));
 
     const run = await ok(
       api(world.token, 'POST', `/api/projects/${world.projectId}/review-runs`, {

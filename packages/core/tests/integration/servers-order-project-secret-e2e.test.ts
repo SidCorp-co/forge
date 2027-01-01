@@ -16,6 +16,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../../src/db/client.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const PLANTED = `planted-db-pw-${randomUUID().slice(0, 12)}`;
 const REF = 'secret://epod/db-password';
@@ -64,14 +65,7 @@ beforeAll(async () => {
     environment: 'dev',
   });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
-  const stored = await api(
-    owner,
-    'PUT',
-    `/api/projects/${projectId}/variables/secrets/epod/db-password`,
-    {
-      value: PLANTED,
-    },
-  );
+  const stored = await writeNamedSecret(owner, projectId, 'epod', 'db-password', PLANTED);
   expect(stored.status, JSON.stringify(stored.body)).toBeLessThan(300);
 }, 120_000);
 

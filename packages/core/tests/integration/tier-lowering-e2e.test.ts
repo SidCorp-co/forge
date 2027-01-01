@@ -25,6 +25,7 @@ import {
   createTestUser,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { placedMasterToken } from '../helpers/support-master.js';
 import { setTierPolicy, writeTierPolicy } from '../helpers/tier-policy.js';
@@ -197,9 +198,7 @@ describe('the tier policy text', () => {
       declared: { 'secret:app-key': 'sandbox' },
     });
     expect(text(secret)).toContain('secret `app-key`');
-    const put = await api(w.agent, 'PUT', at('/variables/secrets/app/app-key'), {
-      value: 'v-123456',
-    });
+    const put = await writeNamedSecret(w.agent, w.projectId, 'app', 'app-key', 'v-123456');
     expect(put.status).toBe(403);
 
     // tightening is the agent's own to make; taking it back is not

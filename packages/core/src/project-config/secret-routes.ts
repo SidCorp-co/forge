@@ -20,6 +20,7 @@ import {
   secretValueElsewhere,
 } from './secret-value-door.js';
 import { listTestingProfiles } from './service.js';
+import { secretRouteMoved } from './variables-secret-routes.js';
 import { namedSecretRow } from './variables-store.js';
 
 export const projectSecretRoutes = new Hono<{ Variables: AuthVars }>();
@@ -131,8 +132,7 @@ projectSecretRoutes.get('/:id/test-credentials', paramOf(idParam), READ, noQuery
   );
 });
 
-// the writes moved to the variables door (ISS-2321): the old path answers 308, which keeps the method
-// and body, so a client that follows it writes what it meant to and one that does not reads where.
+// the writes moved to the one variables route (ISS-2321, ISS-2411), whose body differs: refused by name
 projectSecretRoutes.on(
   ['PUT', 'PATCH'],
   '/:id/secrets/:scope/:name',
@@ -140,19 +140,13 @@ projectSecretRoutes.on(
   ADMIN,
   (c) => {
     const { id, scope, name } = c.req.valid('param');
-    const method = c.req.method;
-    const to = `${variablesDoor(id)}/secrets/${scope}/${name}`;
     successorHeader(c, id);
-    c.header('Location', to);
-    c.header('Cache-Control', 'no-store');
-    return c.json(
-      {
-        code: 'SECRET_MOVED',
-        moved: `${method} /api/projects/${id}/secrets/${scope}/${name}`,
-        writeAt: `${method} ${to}`,
-        says: `${secretRefOf(scope, name)} is written at ${method} ${to} with the same body. Nothing was written here.`,
-      },
-      308,
+    return secretRouteMoved(
+      c,
+      id,
+      scope,
+      name,
+      `${c.req.method} /api/projects/${id}/secrets/${scope}/${name}`,
     );
   },
 );

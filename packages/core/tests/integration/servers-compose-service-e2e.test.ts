@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { api, type Body, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const PLANTED = `planted-mon-token-${randomUUID().slice(0, 12)}`;
 const REF = 'secret://epod/monitoring-token';
@@ -78,12 +79,7 @@ beforeAll(async () => {
     projectId: otherId,
   });
   expect(theirs.status, JSON.stringify(theirs.body)).toBe(201);
-  const stored = await api(
-    owner,
-    'PUT',
-    `/api/projects/${projectId}/variables/secrets/epod/monitoring-token`,
-    { value: PLANTED },
-  );
+  const stored = await writeNamedSecret(owner, projectId, 'epod', 'monitoring-token', PLANTED);
   expect(stored.status, JSON.stringify(stored.body)).toBeLessThan(300);
 }, 120_000);
 

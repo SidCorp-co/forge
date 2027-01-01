@@ -312,16 +312,19 @@ describe('a holder of env.manage holds the variables; everyone else reads names 
   });
 
   it('keeps the variables store out of reach as a plain secret', async () => {
-    const res = await api(
-      world.owner,
-      'PUT',
-      `/api/projects/${world.projectId}/variables/secrets/var/anything`,
-      {
-        value: 'some-secret-value',
-      },
+    const res = await api(world.owner, 'POST', base(), {
+      key: 'secret://var/anything',
+      value: 'some-secret-value',
+      environment: null,
+      secret: true,
+      protected: false,
+    });
+    expect(res.status).toBe(409);
+    expect(codeOf(res.body)).toBe('VARIABLE_NAMED_SECRET');
+    const held = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM project_secrets WHERE scope = 'var' AND name = 'anything'`,
     );
-    expect(res.status).toBe(422);
-    expect(codeOf(res.body)).toBe('SECRET_SCOPE_RESERVED');
+    expect(held[0]?.n).toBe(0);
   });
 });
 

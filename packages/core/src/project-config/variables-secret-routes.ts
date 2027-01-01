@@ -2,7 +2,7 @@
 // variables route since ISS-2411, so a write here is refused by name with the call that replaces it.
 
 import { secretRefOf } from '@forge/contracts/project-config';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
 import type { AuthVars } from '../middleware/auth.js';
@@ -22,6 +22,33 @@ const secretParam = zValidator(
   ),
 );
 
+/** The refusal an old named-secret write address answers, naming the call that replaced it. */
+export async function secretRouteMoved(
+  c: Context,
+  id: string,
+  scope: string,
+  name: string,
+  asked: string,
+) {
+  const ref = secretRefOf(scope, name);
+  const held = await namedSecretRow(id, scope, name);
+  const door =
+    c.req.method === 'PATCH'
+      ? `${namedSecretMergeDoor(id, ref, held?.id)} { set }`
+      : namedSecretWriteDoor(id, ref, held?.id);
+  return refused(
+    c,
+    [
+      {
+        code: 'VARIABLE_SECRET_ROUTE_MOVED',
+        path: '',
+        detail: `${asked} was removed (ISS-2411): a named secret is an entry of the one variables route, keyed ${ref}. Send ${door}. Nothing was written.`,
+      },
+    ],
+    'VARIABLE_SECRET_ROUTE_MOVED',
+  );
+}
+
 variableSecretRoutes.on(
   ['PUT', 'PATCH'],
   '/:id/variables/secrets/:scope/:name',
@@ -29,22 +56,12 @@ variableSecretRoutes.on(
   requiresOnParam('project.read', 'id'),
   async (c) => {
     const { id, scope, name } = c.req.valid('param');
-    const ref = secretRefOf(scope, name);
-    const held = await namedSecretRow(id, scope, name);
-    const door =
-      c.req.method === 'PATCH'
-        ? `${namedSecretMergeDoor(id, ref, held?.id)} { set }`
-        : namedSecretWriteDoor(id, ref, held?.id);
-    return refused(
+    return secretRouteMoved(
       c,
-      [
-        {
-          code: 'VARIABLE_SECRET_ROUTE_MOVED',
-          path: '',
-          detail: `${c.req.method} /api/projects/${id}/variables/secrets/${scope}/${name} was removed (ISS-2411): a named secret is an entry of the one variables route, keyed ${ref}. Send ${door}. Nothing was written.`,
-        },
-      ],
-      'VARIABLE_SECRET_ROUTE_MOVED',
+      id,
+      scope,
+      name,
+      `${c.req.method} /api/projects/${id}/variables/secrets/${scope}/${name}`,
     );
   },
 );

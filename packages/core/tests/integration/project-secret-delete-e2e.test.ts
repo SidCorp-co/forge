@@ -16,6 +16,7 @@ vi.hoisted(() => {
 
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const VALUE = 'REVOKED-but-still-a-value-9f2c';
 const w = { projectId: '', owner: '', member: '', ownerId: '' };
@@ -48,13 +49,14 @@ beforeAll(async () => {
   w.owner = await userToken(owner.id);
   w.member = await userToken(member.id);
   for (const name of ['channel-reader', 'stg-admin']) {
-    const put = await api(
+    const put = await writeNamedSecret(
       w.owner,
-      'PUT',
-      `/api/projects/${w.projectId}/variables/secrets/${name === 'stg-admin' ? 'test' : 'production'}/${name}`,
-      { value: VALUE },
+      w.projectId,
+      name === 'stg-admin' ? 'test' : 'production',
+      name,
+      VALUE,
     );
-    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(put.status, JSON.stringify(put.body)).toBe(201);
   }
   const profile = await api(w.owner, 'PUT', `/api/projects/${w.projectId}/testing-profiles/stg`, {
     baseRevision: null,

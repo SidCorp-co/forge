@@ -14,6 +14,7 @@
  * @direct-test-of packages/core/src/integrations/deploy/sign-in-probe.ts
  * @direct-test-of packages/core/src/project-config/secret-routes.ts
  * @direct-test-of packages/core/src/project-config/routes.ts
+ * @direct-test-of packages/core/src/project-config/variables-named-secret.ts
  */
 
 import fs from 'node:fs';
@@ -33,6 +34,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const ORIGIN = 'https://qa.forge.example.test';
@@ -61,11 +63,11 @@ let environment: 'up' | 'down' | 'busy' = 'up';
 let seen: { url: string; body: Record<string, unknown> }[] = [];
 
 const put = (scope: string, name: string, value: string) =>
-  api(w.token, 'PUT', `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`, { value });
+  writeNamedSecret(w.token, w.projectId, scope, name, value);
 
-async function ok(r: Promise<ApiResponse>): Promise<Record<string, unknown>> {
+async function ok(r: Promise<ApiResponse>, status = 200): Promise<Record<string, unknown>> {
   const res = await r;
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  expect(res.status, JSON.stringify(res.body)).toBe(status);
   return res.body;
 }
 
@@ -142,9 +144,9 @@ beforeEach(async () => {
     );
   });
   // a profile names only a stored secret, so each is written once before the profile exists
-  await ok(put('dev', 'qa', 'written-before-the-profile-937'));
-  await ok(put('dev', 'store-key', 'store-service-key-937-planted'));
-  await ok(put('dev', 'lone', 'written-before-the-profile-937'));
+  await ok(put('dev', 'qa', 'written-before-the-profile-937'), 201);
+  await ok(put('dev', 'store-key', 'store-service-key-937-planted'), 201);
+  await ok(put('dev', 'lone', 'written-before-the-profile-937'), 201);
   await writeProfile(
     'dev',
     { member: 'secret://dev/qa' },
@@ -419,7 +421,7 @@ describe('the variables door holds the same check and the same refusal (ISS-2143
     expect(JSON.stringify(inUse.body)).toContain('"/testing-profiles/dev"');
     await variable('dev/qa');
 
-    await ok(put('dev', 'free', 'a-secret-no-profile-names-2143'));
+    await ok(put('dev', 'free', 'a-secret-no-profile-names-2143'), 201);
     const free = await variable('dev/free');
     await ok(api(w.token, 'DELETE', `${base()}/${free.id}?baseVersion=${free.version}`));
     const [audit] = await rows<{ detail: { secret?: boolean } }>(
@@ -433,7 +435,7 @@ describe('the variables door holds the same check and the same refusal (ISS-2143
   });
 
   it('answers the old delete route 308 with the variable and its version, and refuses what no variable holds', async () => {
-    await ok(put('dev', 'free', 'a-secret-no-profile-names-2143'));
+    await ok(put('dev', 'free', 'a-secret-no-profile-names-2143'), 201);
     const free = await variable('dev/free');
     const old = await api(w.token, 'DELETE', `/api/projects/${w.projectId}/secrets/dev/free`);
     expect(old.status, JSON.stringify(old.body)).toBe(308);

@@ -24,6 +24,7 @@ import {
   rows,
 } from '../helpers/factories.js';
 import { type BoxWorld, boxWorld, healthy } from '../helpers/forge-box-world.js';
+import { namedSecretCall } from '../helpers/named-secret.js';
 
 // @direct-test-of packages/core/src/boxes/acts.ts
 // @direct-test-of packages/core/src/boxes/read.ts
@@ -132,15 +133,16 @@ beforeAll(async () => {
       sql`SELECT created_by_id AS id FROM issues WHERE id = ${w.issueId}::uuid`,
     )
   )[0]?.id as string;
-  const put = async (path: string, value: string) => {
-    const r = await w.say('person', 'PUT', `/api/projects/${w.projectId}/${path}`, { value });
+  const put = async (name: string, value: string) => {
+    const call = await namedSecretCall(w.projectId, 'test', name, value);
+    const r = await w.say('person', call.method, call.path, call.body);
     expect(r.status, JSON.stringify(r.json)).toBeLessThan(300);
   };
   await put(
-    'variables/secrets/test/stg-employee',
+    'stg-employee',
     JSON.stringify({ email: 'judge.employee@example.test', password: PASSWORD }),
   );
-  await put('variables/secrets/test/plain-token', TOKEN);
+  await put('plain-token', TOKEN);
   await handTheRun('secret://test/stg-employee');
   await handTheRun('secret://test/plain-token');
   const member = (await createTestUser({ verified: true })).id;

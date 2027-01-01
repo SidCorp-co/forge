@@ -46,6 +46,7 @@ import { type RoomRow, roomsOfProject } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
 import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { createTestProject, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -175,8 +176,14 @@ beforeAll(async () => {
   // the sibling's master declared a testing slot before any value was given (FB-756's sid-desk)
   const sib = (path: string, body: unknown) =>
     api(w.owner, 'PUT', `/api/projects/${sibling.id}${path}`, body);
-  const slot = await sib('/variables/secrets/stg/mail-support', { value: 'placeholder-not-a-key' });
-  expect(slot.status, JSON.stringify(slot.body)).toBe(200);
+  const slot = await writeNamedSecret(
+    w.owner,
+    sibling.id,
+    'stg',
+    'mail-support',
+    'placeholder-not-a-key',
+  );
+  expect(slot.status, JSON.stringify(slot.body)).toBe(201);
   const profile = await sib('/testing-profiles/stg', {
     baseRevision: null,
     document: {

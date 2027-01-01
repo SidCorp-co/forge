@@ -26,6 +26,7 @@ import { deviceRoom, roomManager } from '../../src/lib/rooms.js';
 import { closeWorld, type Doc } from '../helpers/ecosystem-world.js';
 import { rows } from '../helpers/factories.js';
 import { type BoxWorld, boxWorld, healthy } from '../helpers/forge-box-world.js';
+import { namedSecretCall } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 // @direct-test-of packages/core/src/boxes/sign-in.ts
@@ -170,13 +171,18 @@ beforeAll(async () => {
     const r = await w.say('person', 'PUT', `/api/projects/${w.projectId}/${path}`, body);
     expect(r.status, JSON.stringify(r.json)).toBeLessThan(300);
   };
-  await put('variables/secrets/qa/member', {
-    value: JSON.stringify({
+  const member = await namedSecretCall(
+    w.projectId,
+    'qa',
+    'member',
+    JSON.stringify({
       email: 'member@contacts.test',
       password: PASSWORD,
       loginRoute: `${appOrigin}/api/auth/local`,
     }),
-  });
+  );
+  const written = await w.say('person', member.method, member.path, member.body);
+  expect(written.status, JSON.stringify(written.json)).toBeLessThan(300);
   await put('testing-profiles/qa', {
     baseRevision: null,
     document: {

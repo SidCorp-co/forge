@@ -39,6 +39,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 type Doc = Record<string, unknown>;
@@ -128,11 +129,7 @@ beforeEach(async () => {
     })
   ).plaintext;
   const token = await userToken(world.ownerId);
-  await ok(
-    api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/dev/admin`, {
-      value: VALUE,
-    }),
-  );
+  await ok(writeNamedSecret(token, world.projectId, 'dev', 'admin', VALUE));
   await ok(
     api(token, 'PUT', `/api/projects/${world.projectId}/testing-profiles/dev`, {
       baseRevision: null,

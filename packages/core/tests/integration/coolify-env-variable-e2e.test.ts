@@ -17,6 +17,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, testEnv } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import {
   registerAllIntegrations,
   seedDeployBinding,
@@ -123,14 +124,7 @@ beforeAll(async () => {
   await make('LLM_KEY', 'live');
   await make('SHARED_KEY', null);
   await make('STAGING_ONLY', 'staging', false);
-  const named = await api(
-    adminToken,
-    'PUT',
-    `/api/projects/${wired}/variables/secrets/prod/sender-password`,
-    {
-      value: NAMED_SECRET,
-    },
-  );
+  const named = await writeNamedSecret(adminToken, wired, 'prod', 'sender-password', NAMED_SECRET);
   if (named.status >= 300) throw new Error(`seeding ${NAMED_REF}: ${JSON.stringify(named.body)}`);
 }, 120_000);
 

@@ -27,6 +27,7 @@ import { api, userToken } from '../helpers/api.js';
 import { seedDeclaredRunWorld, world } from '../helpers/declared-run-secrets-world.js';
 import { createTestUser, rows } from '../helpers/factories.js';
 import { healthy } from '../helpers/forge-box-world.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 type Check = {
   kinds: string[];
@@ -41,13 +42,12 @@ beforeEach(async () => {
   await seedDeclaredRunWorld();
   const token = await userToken(world.ownerId);
   // the second test-scope secret: stored, and named by no testing profile
-  const put = await api(
+  const put = await writeNamedSecret(
     token,
-    'PUT',
-    `/api/projects/${world.projectId}/variables/secrets/test/growth-stray`,
-    {
-      value: 'stray-account@growth.test:Corr3ct-H0rse-Battery',
-    },
+    world.projectId,
+    'test',
+    'growth-stray',
+    'stray-account@growth.test:Corr3ct-H0rse-Battery',
   );
   expect(put.status, JSON.stringify(put.body)).toBeLessThan(300);
   await rows(sql`UPDATE devices SET box_health = ${JSON.stringify(healthy())}::jsonb,

@@ -16,6 +16,7 @@ import {
   createTestProject,
   createTestUser,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { boxToken, type Served, serveCore, stopCore } from '../helpers/preview-world.js';
 import { SessionBox, SUPPORT_BOX_CAPS } from '../helpers/support-session-box.js';
 
@@ -79,14 +80,7 @@ beforeAll(async () => {
     sql`UPDATE devices SET capabilities = ${SUPPORT_BOX_CAPS}::jsonb WHERE id = ${deviceId}`,
   );
   // the forge-ops credential the declaration names, set as that project secret (ISS-707)
-  const cred = await api(
-    owner,
-    'PUT',
-    `/api/projects/${projectId}/variables/secrets/ops/forge-ops-token`,
-    {
-      value: 'fo_watch_token',
-    },
-  );
+  const cred = await writeNamedSecret(owner, projectId, 'ops', 'forge-ops-token', 'fo_watch_token');
   expect(cred.status, JSON.stringify(cred.body)).toBeLessThan(300);
   box = new SessionBox(core.base, await boxToken(o.id, deviceId), deviceId);
   // the forge-ops CLI on the box, as it would print the status read
@@ -420,14 +414,7 @@ describe("ISS-707: a script's ops call takes its credential from a project secre
     ]);
     expect(String(unset.output)).toContain('ops/script-ops-token');
     expect(opsReads().length).toBe(before);
-    const set = await api(
-      owner,
-      'PUT',
-      `/api/projects/${projectId}/variables/secrets/ops/script-ops-token`,
-      {
-        value: TOKEN,
-      },
-    );
+    const set = await writeNamedSecret(owner, projectId, 'ops', 'script-ops-token', TOKEN);
     expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
     const answer = box.readAnswer;
     box.readAnswer = () => ({ exitCode: 0, stdout: `epod-api running as ${TOKEN}`, stderr: '' });

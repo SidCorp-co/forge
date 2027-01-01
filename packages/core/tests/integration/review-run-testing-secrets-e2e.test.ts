@@ -45,6 +45,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const MEMBER = 'member@forge-dev.test:Corr3ct-H0rse-Battery';
@@ -72,14 +73,8 @@ async function ok(r: Promise<{ status: number; body: unknown }>) {
 /** The forge `dev` profile on dev core: two actors, each behind a secret. */
 async function devProfile(projectId: string): Promise<void> {
   const token = await userToken(world.adminId);
-  await ok(
-    api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/dev/qa`, { value: MEMBER }),
-  );
-  await ok(
-    api(token, 'PUT', `/api/projects/${projectId}/variables/secrets/dev/orchestrator`, {
-      value: OWNER,
-    }),
-  );
+  await ok(writeNamedSecret(token, projectId, 'dev', 'qa', MEMBER));
+  await ok(writeNamedSecret(token, projectId, 'dev', 'orchestrator', OWNER));
   await ok(
     api(token, 'PUT', `/api/projects/${projectId}/testing-profiles/dev`, {
       baseRevision: null,

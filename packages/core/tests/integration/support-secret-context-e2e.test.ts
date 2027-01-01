@@ -16,6 +16,7 @@ vi.hoisted(() => {
 
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { ChannelWorld, code } from '../helpers/support-channel.js';
 
 const w = new ChannelWorld();
@@ -30,10 +31,14 @@ describe('ISS-1328: support.secret_link answers the link of one declared slot', 
       api(w.owner, 'PUT', `/api/projects/${w.projectId}${path}`, body);
     // a profile names only stored values: the master declares a slot before its value is given
     for (const name of ['supplier', 'pgprints']) {
-      const stored = await put(`/variables/secrets/stg/${name}`, {
-        value: 'placeholder-not-a-key',
-      });
-      expect(stored.status, JSON.stringify(stored.body)).toBe(200);
+      const stored = await writeNamedSecret(
+        w.owner,
+        w.projectId,
+        'stg',
+        name,
+        'placeholder-not-a-key',
+      );
+      expect(stored.status, JSON.stringify(stored.body)).toBe(201);
     }
     const variable = await api(w.owner, 'POST', `/api/projects/${w.projectId}/variables`, {
       key: 'DATABASE_URL',

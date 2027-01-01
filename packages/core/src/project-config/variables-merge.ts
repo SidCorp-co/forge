@@ -29,11 +29,12 @@ export async function mergeVariable(
 ) {
   const caller = await callerOf(projectId, userId);
   const row = await heldOrRefuse(db, projectId, id);
-  const ref = namedSecretRefOf(row);
-  if (ref === null || row.secretScope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
+  const named = namedSecretRefOf(row) !== null;
+  const ref = secretRefOf(row.secretScope, row.secretName);
+  if (!named || row.secretScope === SUPPORT_OWNER_CREDENTIAL_SCOPE) {
     throw refuse(
       'VARIABLE_NAMED_SECRET',
-      ref === null
+      !named
         ? `${row.key} is a keyed variable, and PATCH merges keys into a named secret's JSON value alone: change it with PUT /api/projects/${projectId}/variables/${id} { baseVersion, value }. Nothing was changed.`
         : `${ref} holds the owner's credential a support room acts in a product with, which is written only at PUT /api/projects/${projectId}/support/owner-credentials/<support-api binding id>. Nothing was changed.`,
     );
@@ -82,7 +83,7 @@ export async function mergeVariable(
   if (!outcome.ok && outcome.code === 'SECRET_NOT_FOUND') {
     throw refuse(
       'VARIABLE_NOT_FOUND',
-      `${secretRefOf(at.scope, at.name)} holds no value to merge into; write it whole with PUT /api/projects/${projectId}/variables/${id} { baseVersion, value }.`,
+      `${ref} holds no value to merge into; write it whole with PUT /api/projects/${projectId}/variables/${id} { baseVersion, value }.`,
     );
   }
   if (!outcome.ok) requireVault();

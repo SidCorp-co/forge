@@ -22,7 +22,6 @@ import { ensureMasterSession } from '../../src/devices/index.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
 import { namedSecretRow } from '../../src/project-config/variables-store.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
-import { mergeNamedSecret, writeNamedSecret } from '../helpers/named-secret.js';
 import {
   addProjectMember,
   bindTestRunner,
@@ -31,6 +30,7 @@ import {
   createTestUser,
   truncateAll,
 } from '../helpers/factories.js';
+import { mergeNamedSecret, writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const ORIGIN = 'https://stg.sidpeak.example.test';
@@ -313,7 +313,9 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
     expect(text).toContain("the project's placed master also sets");
     expect(text).toContain('project.admin, held here by');
   });
+});
 
+describe('a named secret is an entry of the one variables route (ISS-2411)', () => {
   it('answers the old named-secret address by name with the one route that replaced it (ISS-2411 c1)', async () => {
     const held = await namedSecretRow(w.projectId, 'test', 'sim-employee');
     const old = `/api/projects/${w.projectId}/variables/secrets/test/sim-employee`;

@@ -75,6 +75,7 @@ import type { BoxRow } from '../../src/db/schema-boxes.js';
 import { deviceRoom, roomManager } from '../../src/lib/rooms.js';
 import { api } from '../helpers/api.js';
 import { createTestDevice, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -142,18 +143,24 @@ async function seedProfile(): Promise<void> {
     expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
   };
   const route = `${appOrigin}/api/auth/local`;
-  await put('variables/secrets/qa/viewer', {
-    value: JSON.stringify({ email: 'viewer@shop.test', password: PASSWORD, loginRoute: route }),
-  });
-  await put('variables/secrets/qa/admin', {
-    value: JSON.stringify({
+  const secret = async (name: string, value: string) => {
+    const res = await writeNamedSecret(w.owner, w.projectId, 'qa', name, value);
+    expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
+  };
+  await secret(
+    'viewer',
+    JSON.stringify({ email: 'viewer@shop.test', password: PASSWORD, loginRoute: route }),
+  );
+  await secret(
+    'admin',
+    JSON.stringify({
       email: 'admin@shop.test',
       password: ADMIN_PASSWORD,
       loginRoute: route,
       storageKey: 'auth_token',
       storageOrigin: ENV_URL,
     }),
-  });
+  );
   await put('testing-profiles/qa', {
     baseRevision: null,
     document: {

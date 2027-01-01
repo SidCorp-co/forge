@@ -2,13 +2,14 @@
  * An actor secret gains `loginRoute` without anyone reading or retyping its value (ISS-1140).
  * epod's judge secrets were stored as `{ username, password, label }`; judge-login refused them for
  * naming no sign-in route, and the only write was a PUT of the whole value, which the master may
- * not read. `PATCH /api/projects/:id/secrets/:scope/:name { "set": { "loginRoute": … } }` merges
+ * not read. `PATCH /api/projects/:id/variables/:variable { "set": { "loginRoute": … } }` merges
  * the key in core, keeps every other key as it was, runs the sign-in check a PUT runs, and answers
  * what a PUT answers: never the value, its account or its length.
  * Against real Postgres, with the environment's sign-in stubbed — never forge-dev.
  *
  * @direct-test-of packages/core/src/project-config/secret-write.ts
  * @direct-test-of packages/core/src/project-config/secret-routes.ts
+ * @direct-test-of packages/core/src/project-config/variables-merge.ts
  * @direct-test-of packages/core/src/project-config/actor-sign-in.ts
  * @direct-test-of packages/core/src/integrations/deploy/sign-in-probe.ts
  *
@@ -39,6 +40,7 @@ import {
   createTestUser,
   truncateAll,
 } from '../helpers/factories.js';
+import { mergeNamedSecret, writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 
 const ORIGIN = 'https://qa.epod.example.test';
@@ -89,13 +91,13 @@ const spy = vi.spyOn as unknown as (
 let seen: { url: string; body: Record<string, unknown> }[] = [];
 
 const put = (scope: string, name: string, value: string) =>
-  api(w.token, 'PUT', `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`, { value });
+  writeNamedSecret(w.token, w.projectId, scope, name, value);
 const patch = (scope: string, name: string, body: unknown) =>
-  api(w.token, 'PATCH', `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`, body);
+  mergeNamedSecret(w.token, w.projectId, scope, name, body);
 
-async function ok(r: Promise<ApiResponse>): Promise<Record<string, unknown>> {
+async function ok(r: Promise<ApiResponse>, status = 200): Promise<Record<string, unknown>> {
   const res = await r;
-  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  expect(res.status, JSON.stringify(res.body)).toBe(status);
   return res.body;
 }
 
@@ -105,6 +107,29 @@ async function stored(ref: string): Promise<unknown> {
   if (!read.ok) throw new Error(`${ref}: ${read.code}`);
   return JSON.parse(read.values.get(ref) as string);
 }
+
+// a merge answers what the variables list shows of the entry, with the sign-in check, never its value
+const MERGE_ANSWER_KEYS = [
+  'environment',
+  'fingerprint',
+  'id',
+  'key',
+  'protected',
+  'ref',
+  'secret',
+  'signIn',
+  'updatedAt',
+  'updatedBy',
+  'value',
+  'version',
+];
+const JUDGE_VIEW = {
+  key: 'secret://dev/judge',
+  ref: 'dev/judge',
+  environment: null,
+  secret: true,
+  value: null,
+};
 
 function refusalsOf(res: ApiResponse) {
   return (res.body.error as { refusals: { code: string; path: string; detail: string }[] })
@@ -145,8 +170,8 @@ beforeEach(async () => {
     }
     return Response.json({ error: { code: 'INVALID_CREDENTIALS' } }, { status: 401 });
   });
-  await ok(put('dev', 'judge', JSON.stringify(STORED)));
-  await ok(put('dev', 'plain', 'an-api-key-not-json-1140'));
+  await ok(put('dev', 'judge', JSON.stringify(STORED)), 201);
+  await ok(put('dev', 'plain', 'an-api-key-not-json-1140'), 201);
   await ok(
     api(w.token, 'PUT', `/api/projects/${w.projectId}/testing-profiles/dev`, {
       baseRevision: null,
@@ -179,13 +204,13 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
   it('the route-less secret names the PATCH door, and the merge keeps every other key and signs in', async () => {
     const before = await ok(put('dev', 'judge', JSON.stringify(STORED)));
     expect(JSON.stringify(before.signIn)).toContain(
-      `PATCH /api/projects/${w.projectId}/variables/secrets/dev/judge {\\"set\\":{\\"loginRoute\\":`,
+      `PATCH /api/projects/${w.projectId}/variables/<the id of secret://dev/judge> {\\"set\\":{\\"loginRoute\\":`,
     );
     expect(seen).toEqual([]);
 
     const body = await ok(patch('dev', 'judge', { set: { loginRoute: '/api/auth/login' } }));
-    expect(Object.keys(body).sort()).toEqual(['name', 'ref', 'scope', 'signIn', 'updatedAt']);
-    expect(body).toMatchObject({ ref: 'secret://dev/judge', scope: 'dev', name: 'judge' });
+    expect(Object.keys(body).sort()).toEqual(MERGE_ANSWER_KEYS);
+    expect(body).toMatchObject(JUDGE_VIEW);
     // the probe ran after the merge, with the merged value, and reported as a PUT reports it
     expect(body.signIn).toEqual([
       expect.objectContaining({ profile: 'dev', actor: 'admin', answer: 'signs-in', at: SIGN_IN }),
@@ -236,7 +261,7 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
     expect(await stored('secret://dev/judge')).toEqual(STORED);
   });
 
-  it('another key, an empty set, a bad route, a non-JSON value, a missing secret and the variable scope are refused by name', async () => {
+  it('another key, an empty set, a bad route, a non-JSON value and a missing secret are refused by name', async () => {
     const cases: [unknown, string, string, number, string][] = [
       [{ set: { password: 'x' } }, 'dev', 'judge', 422, 'SECRET_MERGE_KEY_UNKNOWN'],
       [{ set: {} }, 'dev', 'judge', 422, 'SECRET_MERGE_EMPTY'],
@@ -295,9 +320,8 @@ describe('a secret gains loginRoute without its value being read or retyped (ISS
       [{ set: { storageKey: '' } }, 'dev', 'judge', 422, 'SECRET_STORAGE_INVALID'],
       [{ set: { accountField: 'phone' } }, 'dev', 'judge', 422, 'SECRET_ACCOUNT_FIELD_INVALID'],
       [{ set: { loginRoute: '/x' } }, 'dev', 'plain', 422, 'SECRET_NOT_JSON_OBJECT'],
-      [{ set: { loginRoute: '/x' } }, 'dev', 'absent', 404, 'SECRET_NOT_FOUND'],
-      [{ set: { loginRoute: '/x' } }, 'var', 'judge', 422, 'SECRET_SCOPE_RESERVED'],
-      [{ value: 'x' }, 'dev', 'judge', 400, 'SECRET_MERGE_SHAPE'],
+      [{ set: { loginRoute: '/x' } }, 'dev', 'absent', 404, 'VARIABLE_NOT_FOUND'],
+      [{ value: 'x' }, 'dev', 'judge', 400, '{ set: { <key>: <value>, ... }, issue? }'],
     ];
     for (const [body, scope, name, status, code] of cases) {
       const res = await patch(scope, name, body);
@@ -451,5 +475,29 @@ describe('a secret describes the browser session it hands a judge (ISS-1145)', (
       ...EPOD_STORAGE_SET,
       storageOrigin: 'https://admin.epod.test',
     });
+  });
+});
+
+describe('the variable scope takes no merge (ISS-2411)', () => {
+  it('refuses a merge into a keyed variable, whose value lives in the reserved `var` scope, by name', async () => {
+    const keyed = await api(w.token, 'POST', `/api/projects/${w.projectId}/variables`, {
+      key: 'JUDGE_LOGIN',
+      value: JSON.stringify(STORED),
+      environment: null,
+      secret: true,
+      protected: false,
+    });
+    expect(keyed.status, JSON.stringify(keyed.body)).toBe(201);
+    const onKeyed = await api(
+      w.token,
+      'PATCH',
+      `/api/projects/${w.projectId}/variables/${keyed.body.id}`,
+      { set: { loginRoute: '/x' } },
+    );
+    expect(onKeyed.status, JSON.stringify(onKeyed.body)).toBe(409);
+    expect(refusalsOf(onKeyed)).toEqual([
+      expect.objectContaining({ code: 'VARIABLE_NAMED_SECRET' }),
+    ]);
+    expect(seen).toEqual([]);
   });
 });

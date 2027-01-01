@@ -45,6 +45,7 @@ import {
   world,
 } from '../helpers/declared-run-secrets-world.js';
 import { createTestDevice, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 beforeEach(seedDeclaredRunWorld);
 
@@ -375,11 +376,7 @@ describe('a run receives only the one secret it names', () => {
       ['test', 'stg-viewer', VIEWER],
       ['dev', 'epod-store', STORE],
     ] as const) {
-      await ok(
-        api(token, 'PUT', `/api/projects/${world.projectId}/variables/secrets/${scope}/${name}`, {
-          value,
-        }),
-      );
+      await ok(writeNamedSecret(token, world.projectId, scope, name, value));
     }
     await ok(
       api(token, 'PUT', `/api/projects/${world.projectId}/testing-profiles/stg`, {
@@ -451,11 +448,12 @@ describe('a run receives only the one secret it names', () => {
   it('answers what a secret holds by field name and length, and no value, when asked fields=true (ISS-2095 c61)', async () => {
     const account = { username: 'sim-hr@adminhub.test', password: 'Planted-Fields-Pass-2095' };
     await ok(
-      api(
+      writeNamedSecret(
         await userToken(world.ownerId),
-        'PUT',
-        `/api/projects/${world.projectId}/variables/secrets/test/stg-viewer`,
-        { value: JSON.stringify(account) },
+        world.projectId,
+        'test',
+        'stg-viewer',
+        JSON.stringify(account),
       ),
     );
     const { boxRunId } = await run();

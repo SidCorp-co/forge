@@ -2,7 +2,8 @@
 // @direct-test-of packages/core/src/project-config/sign-in-tier.ts
 // @direct-test-of packages/core/src/project-config/profile-writer.ts
 // @direct-test-of packages/core/src/project-config/secret-writer.ts
-// @direct-test-of packages/core/src/project-config/variables-secret-routes.ts
+// @direct-test-of packages/core/src/project-config/variables-named-secret.ts
+// @direct-test-of packages/core/src/project-config/variables-merge.ts
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,6 +26,7 @@ import {
   createTestUser,
   truncateAll,
 } from '../helpers/factories.js';
+import { mergeNamedSecret, writeNamedSecret } from '../helpers/named-secret.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
 import { setTierPolicy } from '../helpers/tier-policy.js';
 
@@ -38,8 +40,6 @@ const codeOf = (res: ApiResponse): string | undefined => {
   return b.error?.code ?? b.code;
 };
 const said = (res: ApiResponse) => JSON.stringify(res.body);
-const secretAt = (scope: string, name: string) =>
-  `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`;
 const profileAt = (id: string) => `/api/projects/${w.projectId}/testing-profiles/${id}`;
 
 const profileBody = (id: string, actors: Record<string, string>, baseRevision: number | null) => ({
@@ -81,10 +81,8 @@ const actorOf = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c.
 
 async function ownerWrites(ref: string, profile?: string) {
   const [, , scope, name] = ref.split('/');
-  const put = await api(w.owner, 'PUT', secretAt(scope as string, name as string), {
-    value: STORED,
-  });
-  expect(put.status, said(put)).toBe(200);
+  const put = await writeNamedSecret(w.owner, w.projectId, scope as string, name as string, STORED);
+  expect(put.status, said(put)).toBe(201);
   if (!profile) return;
   const held = await readTestingProfile(w.projectId, profile);
   const actors = Object.fromEntries(
@@ -130,10 +128,14 @@ describe('a sign-in secret takes the tier of the environments using its profile 
     const master = await masterOf('admin');
     await ownerWrites('secret://test/dev-admin', 'dev');
     await ownerWrites('secret://test/stg-admin', 'stg');
-    const dev = await api(master.token, 'PATCH', secretAt('test', 'dev-admin'), { set: FIELDS });
+    const dev = await mergeNamedSecret(master.token, w.projectId, 'test', 'dev-admin', {
+      set: FIELDS,
+    });
     expect(dev.status, said(dev)).toBe(200);
 
-    const stg = await api(master.token, 'PATCH', secretAt('test', 'stg-admin'), { set: FIELDS });
+    const stg = await mergeNamedSecret(master.token, w.projectId, 'test', 'stg-admin', {
+      set: FIELDS,
+    });
     expect(stg.status, said(stg)).toBe(403);
     expect(codeOf(stg)).toBe('TIER_ACT_EXCEEDS');
     expect(said(stg)).toContain('`stg` (staging');
@@ -148,7 +150,9 @@ describe('a sign-in secret takes the tier of the environments using its profile 
       allows: { staging: { configure: 'allow' } },
     });
     expect(opened.status, said(opened)).toBeLessThan(300);
-    const after = await api(master.token, 'PATCH', secretAt('test', 'stg-admin'), { set: FIELDS });
+    const after = await mergeNamedSecret(master.token, w.projectId, 'test', 'stg-admin', {
+      set: FIELDS,
+    });
     expect(after.status, said(after)).toBe(200);
   });
 
@@ -156,11 +160,15 @@ describe('a sign-in secret takes the tier of the environments using its profile 
     const master = await masterOf('admin');
     await ownerWrites('secret://test/prod-admin', 'live');
     await ownerWrites('secret://test/loose');
-    const prod = await api(master.token, 'PATCH', secretAt('test', 'prod-admin'), { set: FIELDS });
+    const prod = await mergeNamedSecret(master.token, w.projectId, 'test', 'prod-admin', {
+      set: FIELDS,
+    });
     expect(prod.status, said(prod)).toBe(403);
     expect(said(prod)).toContain('`prod` (production');
     expect(said(prod)).toContain('No policy line opens configuring on the production tier');
-    const loose = await api(master.token, 'PATCH', secretAt('test', 'loose'), { set: FIELDS });
+    const loose = await mergeNamedSecret(master.token, w.projectId, 'test', 'loose', {
+      set: FIELDS,
+    });
     expect(loose.status, said(loose)).toBe(403);
     expect(said(loose)).toContain("no environment's testing profile names it");
   });
@@ -176,8 +184,8 @@ describe('the master sets up a test sign-in on its own project without project.a
       profileBody('dev', { judge: 'secret://test/new-judge' }, await revisionOf('dev')),
     );
     expect(profile.status, said(profile)).toBe(200);
-    const put = await api(master.token, 'PUT', secretAt('test', 'new-judge'), { value: STORED });
-    expect(put.status, said(put)).toBe(200);
+    const put = await writeNamedSecret(master.token, w.projectId, 'test', 'new-judge', STORED);
+    expect(put.status, said(put)).toBe(201);
     expect(said(put)).not.toContain(PLANTED);
     const rows = await db
       .select()
@@ -206,11 +214,11 @@ describe('the master sets up a test sign-in on its own project without project.a
       ),
     });
     expect(named.status, said(named)).toBe(200);
-    const loose = await api(master.token, 'PUT', secretAt('test', 'loose'), { value: STORED });
+    const loose = await writeNamedSecret(master.token, w.projectId, 'test', 'loose', STORED);
     expect(loose.status, said(loose)).toBe(403);
     expect(said(loose)).toContain("no environment's testing profile names it");
     expect(said(loose)).toContain('testing-profiles/<profile>');
-    const stg = await api(master.token, 'PUT', secretAt('test', 'stg-next'), { value: STORED });
+    const stg = await writeNamedSecret(master.token, w.projectId, 'test', 'stg-next', STORED);
     expect(stg.status, said(stg)).toBe(403);
     expect(said(stg)).toContain('`stg` (staging');
     const rows = await db
@@ -224,19 +232,18 @@ describe('the master sets up a test sign-in on its own project without project.a
   it('refuses a change of a stored value and another project’s secret, by name, storing nothing (ISS-2095 c63, c9)', async () => {
     const master = await masterOf('member');
     await ownerWrites('secret://test/dev-held', 'dev');
-    const changed = await api(master.token, 'PUT', secretAt('test', 'dev-held'), {
-      value: JSON.stringify({ username: 'judge@example.test', password: `${PLANTED}-next` }),
-    });
+    const changed = await writeNamedSecret(
+      master.token,
+      w.projectId,
+      'test',
+      'dev-held',
+      JSON.stringify({ username: 'judge@example.test', password: `${PLANTED}-next` }),
+    );
     expect(changed.status, said(changed)).toBe(403);
     expect(said(changed)).toContain('already stored');
     expect(said(changed)).toContain('project.admin');
     const other = (await createTestProject(w.ownerId)).id;
-    const elsewhere = await api(
-      master.token,
-      'PUT',
-      `/api/projects/${other}/variables/secrets/test/dev-held`,
-      { value: STORED },
-    );
+    const elsewhere = await writeNamedSecret(master.token, other, 'test', 'dev-held', STORED);
     expect(elsewhere.status, said(elsewhere)).toBe(403);
     expect(codeOf(elsewhere)).toBe('PAT_PROJECT_OUTSIDE_FENCE');
     const rows = await db
@@ -283,7 +290,7 @@ describe('the master sets up a test sign-in on its own project without project.a
     );
     expect(res.status, said(res)).toBe(403);
     expect(said(res)).toContain('project.admin');
-    const put = await api(token, 'PUT', secretAt('test', 'x'), { value: PLANTED });
+    const put = await writeNamedSecret(token, w.projectId, 'test', 'x', PLANTED);
     expect(put.status, said(put)).toBe(403);
     expect(said(put)).toContain('project.admin');
   });

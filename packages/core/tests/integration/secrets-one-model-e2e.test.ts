@@ -29,6 +29,7 @@ import {
   rows,
   truncateAll,
 } from '../helpers/factories.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const VALUE = 'cf-token-Zq8vN3pL5tR2wX7yK4mB9sD1';
 const REF = 'secret://cloudflare/epod-token';
@@ -55,14 +56,7 @@ interface Listed {
 }
 
 async function stored(token = w.owner, value = VALUE) {
-  const res = await api(
-    token,
-    'PUT',
-    `/api/projects/${w.projectId}/variables/secrets/cloudflare/epod-token`,
-    {
-      value,
-    },
-  );
+  const res = await writeNamedSecret(token, w.projectId, 'cloudflare', 'epod-token', value);
   expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
 }
 

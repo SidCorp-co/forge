@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { type FireRow, settledFire } from './beta-port-world.js';
 import { ok, type Reply } from './ecosystem-world.js';
 import { rows } from './factories.js';
+import { namedSecretCall } from './named-secret.js';
 
 export type Say = (who: 'owner', method: string, path: string, body?: unknown) => Promise<Reply>;
 
@@ -28,11 +29,8 @@ export async function betaPortScheduleOn(say: Say, projectId: string): Promise<s
 
 /** One of the beta port's secrets put on `projectId`. */
 export async function putBetaSecret(say: Say, projectId: string, name: string, value: string) {
-  ok(
-    await say('owner', 'PUT', `/api/projects/${projectId}/variables/secrets/integration/${name}`, {
-      value,
-    }),
-  );
+  const call = await namedSecretCall(projectId, 'integration', name, value);
+  ok(await say('owner', call.method, call.path, call.body), call.method === 'POST' ? 201 : 200);
 }
 
 /** One press of `/run`, and the fire it made once settled (or the fire a refused press recorded). */

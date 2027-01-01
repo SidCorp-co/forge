@@ -35,6 +35,7 @@ import {
 } from '../helpers/declared-run-secrets-world.js';
 import { bindTestRunner, createTestDevice, createTestIssue, rows } from '../helpers/factories.js';
 import { type LogLines, recordLogLines } from '../helpers/log-lines.js';
+import { writeNamedSecret } from '../helpers/named-secret.js';
 
 const ACTING = 'secret://test-store/docs-epodsystem-key';
 const RUNS_ONLY = 'secret://test-store/runs-only-key';
@@ -74,25 +75,9 @@ async function liveMaster(projectId: string, box = world.box): Promise<string> {
 async function seedActing(): Promise<void> {
   const token = await userToken(world.ownerId);
   await ok(
-    api(
-      token,
-      'PUT',
-      `/api/projects/${world.projectId}/variables/secrets/test-store/docs-epodsystem-key`,
-      {
-        value: ACTING_VALUE,
-      },
-    ),
+    writeNamedSecret(token, world.projectId, 'test-store', 'docs-epodsystem-key', ACTING_VALUE),
   );
-  await ok(
-    api(
-      token,
-      'PUT',
-      `/api/projects/${world.projectId}/variables/secrets/test-store/runs-only-key`,
-      {
-        value: RUNS_VALUE,
-      },
-    ),
-  );
+  await ok(writeNamedSecret(token, world.projectId, 'test-store', 'runs-only-key', RUNS_VALUE));
   await ok(
     declareActing(world.projectId, [
       { secret: ACTING, readers: ['master', 'runs'] },
@@ -223,13 +208,12 @@ describe('BC-2: the master reads an acting secret with its box credential', () =
     await liveMaster(world.projectId);
     const token = await userToken(world.ownerId);
     await ok(
-      api(
+      writeNamedSecret(
         token,
-        'PUT',
-        `/api/projects/${world.projectId}/variables/secrets/test-store/undeclared`,
-        {
-          value: 'undeclared-value-123456',
-        },
+        world.projectId,
+        'test-store',
+        'undeclared',
+        'undeclared-value-123456',
       ),
     );
     const res = await door(world.boxToken, 'secret://test-store/undeclared');
