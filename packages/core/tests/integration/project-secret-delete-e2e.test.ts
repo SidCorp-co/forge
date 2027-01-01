@@ -68,7 +68,6 @@ beforeAll(async () => {
         admin: {
           role: 'project-admin',
           credential: 'secret://test/stg-admin',
-          // the sign-in judge-login composes the bare VALUE with (ISS-2413 c8)
           signIn: { loginRoute: '/api/auth/local', email: 'stg-admin@example.test' },
         },
       },

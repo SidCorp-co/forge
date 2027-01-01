@@ -304,7 +304,6 @@ export type ActorSignIn = NonNullable<TestingProfile['actors'][string]['signIn']
 
 export const SIGN_IN_SHAPES = `judge-login and judge-exec take ${SHAPE}; the same with \`"loginAuth":"basic"\` for a route that takes them as HTTP Basic; or a bare password, where the testing profile's actor holds \`signIn\` { loginRoute, email, loginAuth? }`;
 
-/** A value that is no JSON object (a bare password or token): judge-login uses it only beside an actor's `signIn`. */
 export function isBareSecret(value: string): boolean {
   try {
     const held: unknown = JSON.parse(value);
@@ -314,7 +313,6 @@ export function isBareSecret(value: string): boolean {
   }
 }
 
-/** What an actor over a bare value is missing, and where a token that signs in as nobody belongs. */
 export const BARE_NEEDS_SIGN_IN =
   "a bare value signs in only where the testing profile's actor holds `signIn` { loginRoute, email, loginAuth? }; an API token used as itself is declared under the profile's `services`, not as an actor";
 

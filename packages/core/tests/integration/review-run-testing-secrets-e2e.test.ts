@@ -52,7 +52,6 @@ const MEMBER = 'member@forge-dev.test:Corr3ct-H0rse-Battery';
 const OWNER = 'owner@forge-dev.test:Tr0ub4dor-and-3';
 const MEMBER_REF = 'secret://dev/qa';
 const OWNER_REF = 'secret://dev/orchestrator';
-// the sign-ins judge-login composes the bare values with (ISS-2413 c8)
 const MEMBER_SIGN_IN = { loginRoute: '/api/auth/local', email: 'member@forge-dev.test' };
 const OWNER_SIGN_IN = { loginRoute: '/api/auth/local', email: 'owner@forge-dev.test' };
 

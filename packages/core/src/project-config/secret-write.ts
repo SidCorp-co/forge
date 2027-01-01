@@ -11,11 +11,8 @@
  * - The environment could not answer (unreachable, timed out, 5xx, 408, 429): the value is
  *   STORED and the actor FLAGGED unusable on its profile with when and why, since refusing would
  *   lose a write made while an environment is down. A later write that signs in clears it.
- * - A JSON object an actor cannot sign in with, even beside its `signIn` (no route, no password),
- *   is REFUSED by name, `SECRET_SHAPE_NOT_SIGN_IN`. A bare value is STORED, and the answer warns
- *   that judge-login needs the actor's `signIn` (ISS-2413 c8).
- * - A path no environment's origin answers, or a service's credential, is stored and named on the
- *   profile as not probed; nothing is guessed.
+ * - A JSON object no actor can sign in with is REFUSED, `SECRET_SHAPE_NOT_SIGN_IN`; a bare value, or
+ *   a path no origin answers, or a service's credential, is stored and named; nothing is guessed.
  *
  * What is kept is the check alone, in the write's own row of the project's credential audit
  * (`project_variable_events`, act `created`/`updated`, keyed by the ref, `detail.signIn`): never
@@ -133,10 +130,6 @@ async function checksOf(at: SecretAt & { ref: string }, value: string): Promise<
   return checks;
 }
 
-/**
- * A sign-in shaped value (a JSON object) an actor declaring `at.ref` cannot sign in with is refused;
- * a bare value is kept, with a warning naming `signIn` for each actor that holds none (ISS-2413 c8).
- */
 async function shapeOf(
   at: SecretAt & { ref: string },
   value: string,
@@ -182,7 +175,6 @@ export type SecretWriteOutcome =
       ok: true;
       secret: SecretName & { ref: string };
       signIn: SignInCheck[];
-      /** What was stored but judge-login cannot use yet, said by name (ISS-2413 c8). */
       warnings: string[];
     }
   | { ok: false; code: 'VAULT_NOT_CONFIGURED' }

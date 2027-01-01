@@ -58,7 +58,6 @@ describe('ISS-1328: support.secret_link answers the link of one declared slot', 
           supplier: {
             role: 'project-member',
             credential: 'secret://stg/supplier',
-            // the sign-in judge-login composes the placeholder with (ISS-2413 c8)
             signIn: { loginRoute: '/api/auth/local', email: 'supplier@example.test' },
           },
         },

@@ -1,6 +1,4 @@
-// What a testing profile's declare refuses of the credentials it names: a variable it does not hold, the
-// variables' own scope, and (ISS-2413 c8, FB-1917) an actor whose stored secret judge-login cannot sign in
-// with; a bare value is usable only beside the actor's `signIn`, and the store keeps one with a warning.
+// ISS-2413 c8 (FB-1917): a declare is refused an actor whose stored secret judge-login cannot sign in with.
 
 import { parseSecretRef } from '@forge/contracts/project-config';
 import { parseVariableRef } from '@forge/contracts/variables';

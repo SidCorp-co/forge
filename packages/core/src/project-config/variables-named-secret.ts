@@ -60,7 +60,6 @@ async function requireNamedWriter(
   });
 }
 
-/** What a named secret's write answers beside its row: its sign-in checks, and any warning (ISS-2413 c8). */
 export type NamedSecretSaid = { signIn: SignInCheck[]; warnings?: string[] };
 
 function writtenOrThrow(outcome: SecretWriteOutcome): NamedSecretSaid {

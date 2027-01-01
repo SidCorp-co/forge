@@ -126,8 +126,7 @@ beforeEach(async () => {
     );
     expect(put.status, JSON.stringify(put.body)).toBe(201);
   }
-  // declared over its route-less secrets before ISS-2413 c8 refused that declare, as sidpeak's was,
-  // so it is seeded as the store holds it: the merge is what repairs such a secret
+  // seeded as stored before ISS-2413 c8 refused a declare over route-less secrets, as sidpeak's was
   const written = await drizzleConfigStore.casTestingProfile({
     projectId: w.projectId,
     profileId: 'stg',
@@ -259,7 +258,6 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
       );
       expect(put.status, JSON.stringify(put.body)).toBe(201);
     }
-    // seeded as the store holds a profile declared over a route-less secret before ISS-2413 c8
     const prod = await drizzleConfigStore.casTestingProfile({
       projectId: w.projectId,
       profileId: 'live',

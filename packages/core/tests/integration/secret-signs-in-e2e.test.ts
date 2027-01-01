@@ -148,8 +148,7 @@ beforeEach(async () => {
       { status: 401 },
     );
   });
-  // a profile names only a stored secret, so each is written once before the profile exists; an
-  // actor's is a sign-in, since a declare over one judge-login cannot use is refused (ISS-2413 c8)
+  // a profile names only a stored secret, so each is written once before the profile exists
   await ok(put('dev', 'qa', secret('written-before-the-profile-937')), 201);
   await ok(put('dev', 'store-key', 'store-service-key-937-planted'), 201);
   await ok(put('dev', 'lone', secret('written-before-the-profile-937')), 201);

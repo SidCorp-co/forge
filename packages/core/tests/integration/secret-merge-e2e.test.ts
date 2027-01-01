@@ -172,8 +172,6 @@ beforeEach(async () => {
   });
   await ok(put('dev', 'judge', JSON.stringify(STORED)), 201);
   await ok(put('dev', 'plain', 'an-api-key-not-json-1140'), 201);
-  // epod's profile was declared over its route-less secret before ISS-2413 c8 refused that
-  // declare, so it is seeded as the store holds it, and the merge is what repairs it
   const declared = await drizzleConfigStore.casTestingProfile({
     projectId: w.projectId,
     profileId: 'dev',
@@ -206,7 +204,6 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('a secret gains loginRoute without its value being read or retyped (ISS-1140)', () => {
   it('the route-less secret names the PATCH door, and the merge keeps every other key and signs in', async () => {
-    // a route-less value is no longer stored over the actor (ISS-2413 c8); its refusal names the merge
     const before = await put('dev', 'judge', JSON.stringify(STORED));
     expect(before.status, JSON.stringify(before.body)).toBe(422);
     expect(refusalsOf(before).map((r) => r.code)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);

@@ -29,7 +29,6 @@ import { seedProjectDocument } from './release-world.js';
 
 export const VALUE = 'stg-admin@adminhub.test:Corr3ct-H0rse-Battery';
 export const REF = 'secret://test/stg-admin';
-/** The sign-in judge-login composes the bare VALUE with (ISS-2413 c8). */
 export const SIGN_IN = { loginRoute: '/api/auth/local', email: 'stg-admin@adminhub.test' };
 
 export const world = { ownerId: '', projectId: '', otherId: '', box: '', boxToken: '' };
