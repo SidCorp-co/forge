@@ -2008,7 +2008,7 @@ export const SAID = {
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.headHeldRecorded": {
-		en: "release {v} holds this head and this work is recorded as shipped in no release: the cut after the next landing takes it",
+		en: "release {v} holds this head; this no-code work rides the next landing's cut",
 		vars: { v: "version" },
 	},
 	"releases.rule.headHeldLate": {
