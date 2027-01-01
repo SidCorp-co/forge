@@ -22,7 +22,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     practice: [
       'The secret is addressed by its variable id, the entry GET …/variables lists with its ref.',
       'Only the keys the door names are taken; the password is never retyped or read back.',
-      'The project master sets loginRoute, loginBody, tokenPath and signInOrigin on secret://test/<name> of its own project, a URL route only on an origin an environment declares; any other scope or key is asked of the project admin the refusal names.',
+      'The project master sets loginRoute, loginBody, tokenPath, signInOrigin and loginAuth (basic: the account and password sent as an Authorization: Basic header, no body) on secret://test/<name> of its own project, a URL route only on an origin an environment declares; any other scope or key is asked of the project admin the refusal names.',
     ],
     example: { set: { loginRoute: '/api/auth/login' } },
     // ISS-1140: judge-login's refusal named a fix no door accepted, so masters asked for the password

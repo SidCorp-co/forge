@@ -14,7 +14,7 @@ use crate::cmd::Ctx;
 
 pub(crate) const REDACTED: &str = "[redacted]";
 const MIN_NEEDLE: usize = 4;
-const NOT_SECRET: [&str; 10] = [
+const NOT_SECRET: [&str; 11] = [
     "kind",
     "host",
     "port",
@@ -25,6 +25,7 @@ const NOT_SECRET: [&str; 10] = [
     "tokenPath",
     "signInOrigin",
     "storageOrigin",
+    "loginAuth",
 ];
 
 #[derive(ClapArgs)]

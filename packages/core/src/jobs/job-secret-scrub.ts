@@ -102,6 +102,7 @@ const RUNNER_NOT_SECRET_FIELDS = new Set([
   'tokenPath',
   'signInOrigin',
   'storageOrigin',
+  'loginAuth',
 ]);
 const ACCOUNT_FIELDS = ['username', 'email', 'login', 'user'];
 

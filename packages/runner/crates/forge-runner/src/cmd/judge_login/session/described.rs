@@ -1,7 +1,8 @@
 //! The sign-in a secret describes when it is no `{<account field>, password}` POST (ISS-1141,
 //! epod's GraphQL mutation): `loginBody`, the JSON object sent as the body with each whole leaf
 //! `$account` or `$password` replaced, `tokenPath`, the JSON pointer the token is read at, and
-//! `signInOrigin` (ISS-1576), the Origin the login request is sent with; and
+//! `signInOrigin` (ISS-1576), the Origin the login request is sent with; `loginAuth` (ISS-2413),
+//! `basic` for a route that takes the account and password as `Authorization: Basic`, never a body; and
 //! the read of a 2xx answer's bearer, which refuses a GraphQL `errors` array without reading it.
 
 use reqwest::Url;
@@ -11,7 +12,7 @@ use super::{shown, Secret, TOKEN_PATHS};
 
 /// The keys a secret describes a sign-in with beyond its route (ISS-1141). Core reads the same keys
 /// (`project-config/actor-sign-in.ts`: `SIGN_IN_KEYS`), held equal by its test.
-pub(super) const SIGN_IN_KEYS: [&str; 3] = ["loginBody", "tokenPath", "signInOrigin"];
+pub(super) const SIGN_IN_KEYS: [&str; 4] = ["loginBody", "tokenPath", "signInOrigin", "loginAuth"];
 /// The merge that describes a GraphQL sign-in, as a refusal naming the door shows it. Core names the
 /// same (`actor-sign-in.ts`: `GRAPHQL_SET`), held equal by its test.
 pub(super) const GRAPHQL_SET: &str = r#"{"set":{"loginRoute":"https://<host>/graphql","loginBody":{"query":"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }","variables":{"email":"$account","password":"$password"}},"tokenPath":"/data/login/access_token"}}"#;
@@ -120,6 +121,36 @@ pub(crate) fn sign_in_origin_refusal(v: &Value) -> Option<String> {
          `https://<host>[:<port>]`, or `http://` to this machine alone, with no path, user part, \
          query or fragment, such as `https://admin.example.com`"
             .to_string()
+    })
+}
+
+/// Why `v` is no `loginAuth` (ISS-2413); none where it is `basic`. Core reads it alike
+/// (`actor-sign-in.ts`: `loginAuthRefusal`).
+pub(crate) fn login_auth_refusal(v: &Value) -> Option<String> {
+    (v.as_str() != Some("basic")).then(|| {
+        "`loginAuth` is `basic`: the account and password are sent as `Authorization: Basic` to \
+         the sign-in route, with no body; leave it out for a sign-in that takes them in a body"
+            .to_string()
+    })
+}
+
+/// Why a `basic` sign-in cannot be made with what else the secret names; none where it can: it
+/// sends no body, so nothing may ask for one.
+pub(crate) fn basic_body_refusal(o: &Map<String, Value>) -> Option<String> {
+    let body_keys: Vec<&str> = ["loginBody", "totpSeed", "totpField"]
+        .into_iter()
+        .filter(|k| o.contains_key(*k))
+        .collect();
+    (!body_keys.is_empty()).then(|| {
+        format!(
+            "`loginAuth` `basic` sends the account and password as a header and no body, and the \
+             secret also names {}, which only a body carries",
+            body_keys
+                .iter()
+                .map(|k| format!("`{k}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
     })
 }
 

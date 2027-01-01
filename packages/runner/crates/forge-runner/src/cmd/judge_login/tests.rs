@@ -10,6 +10,7 @@ use tokio::net::TcpListener;
 
 use super::*;
 
+mod basic;
 mod egress;
 mod graphql;
 mod origin;
@@ -190,7 +191,10 @@ fn respond_gwork(line: &str, headers: &str) -> String {
 }
 
 fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
-    if let Some(answered) = graphql::respond(line, body).or_else(|| strapi::respond(line, body)) {
+    if let Some(answered) = graphql::respond(line, body)
+        .or_else(|| strapi::respond(line, body))
+        .or_else(|| basic::respond(line, headers, body))
+    {
         return answered;
     }
     if line.starts_with("POST /api/auth/local ") {

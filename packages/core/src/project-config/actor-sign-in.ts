@@ -16,7 +16,9 @@
  *   `$account` or `$password` become the account and password; and `tokenPath`, the JSON pointer
  *   the answer's token is read at in place of `TOKEN_PATHS`; and `signInOrigin` (ISS-1576), the
  *   Origin a browser signs in from, sent on the login request for an app that refuses a sign-in
- *   from no approved origin (a web origin that differs from the API host's).
+ *   from no approved origin (a web origin that differs from the API host's); and `loginAuth`
+ *   (ISS-2413), `basic` for a route that takes the account and password as `Authorization: Basic`
+ *   and no body (Orvio's `POST /account/login`).
  * - optional, for an app that restores its session from `localStorage` (ISS-1145, epod's admin):
  *   `storage`, a map from a key to a JSON pointer into the sign-in's answer, which the probe
  *   confirms resolves; and `storageKey`, shorthand for `{<key>: <the token>}`.
@@ -57,7 +59,7 @@ const FIELDS_SAID = `${ACCOUNT_FIELDS.slice(0, -1)
 /** The keys a secret describes a sign-in with beyond its route (ISS-1141). judge-login reads the
  * same keys (`judge_login/session/described.rs`: `SIGN_IN_KEYS`), held equal by
  * `actor-sign-in.test.ts`. */
-export const SIGN_IN_KEYS = ['loginBody', 'tokenPath', 'signInOrigin'] as const;
+export const SIGN_IN_KEYS = ['loginBody', 'tokenPath', 'signInOrigin', 'loginAuth'] as const;
 
 /** The keys a secret describes the browser session with (ISS-1145), and the origin it is written
  * for (ISS-1146). judge-login reads the same keys (`judge_login/session/storage.rs`:
@@ -184,6 +186,23 @@ export function signInOriginRefusal(origin: unknown): string | null {
     : null;
 }
 
+/** Why `auth` is no `loginAuth` (ISS-2413); null where it is `basic`. judge-login reads it alike
+ * (`judge_login/session/described.rs`: `login_auth_refusal`). */
+export function loginAuthRefusal(auth: unknown): string | null {
+  return auth === 'basic'
+    ? null
+    : '`loginAuth` is `basic`: the account and password are sent as `Authorization: Basic` to the sign-in route, with no body; leave it out for a sign-in that takes them in a body';
+}
+
+/** Why a `basic` sign-in cannot be made with what else the secret names; null where it can. judge-login
+ * reads it alike (`described.rs`: `basic_body_refusal`). */
+function basicBodyRefusal(o: Record<string, unknown>): string | null {
+  const body = ['loginBody', 'totpSeed', 'totpField'].filter((k) => o[k] !== undefined);
+  return body.length === 0
+    ? null
+    : `\`loginAuth\` \`basic\` sends the account and password as a header and no body, and the secret also names ${body.map((k) => `\`${k}\``).join(', ')}, which only a body carries`;
+}
+
 /** Why the secret's `storageKey`, `storage` and `storageOrigin` cannot stand together or alone;
  * null where they can. A key named by both maps is refused: which of the two values the app should
  * read is not guessed. An origin with no `storage` or `storageKey` would write nothing there. */
@@ -208,7 +227,7 @@ export function sessionKeysRefusal(o: Record<string, unknown>): string | null {
   return null;
 }
 
-/** Why the secret's `loginBody`, `tokenPath` or `signInOrigin` is unusable; null where none is named or all are usable. */
+/** Why the secret's `loginBody`, `tokenPath`, `signInOrigin` or `loginAuth` is unusable; null where none is named or all are usable. */
 function signInKeysRefusal(o: Record<string, unknown>): string | null {
   if (o.loginBody !== undefined) {
     const why = loginBodyRefusal(o.loginBody);
@@ -220,6 +239,10 @@ function signInKeysRefusal(o: Record<string, unknown>): string | null {
   }
   if (o.signInOrigin !== undefined) {
     const why = signInOriginRefusal(o.signInOrigin);
+    if (why) return why;
+  }
+  if (o.loginAuth !== undefined) {
+    const why = loginAuthRefusal(o.loginAuth) ?? basicBodyRefusal(o);
     if (why) return why;
   }
   return sessionKeysRefusal(o);
@@ -375,6 +398,7 @@ export function parseActorSecret(
       ...(obj.loginBody !== undefined && { template: obj.loginBody as Record<string, unknown> }),
       ...(obj.tokenPath !== undefined && { tokenPath: obj.tokenPath as string }),
       ...(obj.signInOrigin !== undefined && { signInOrigin: obj.signInOrigin as string }),
+      ...(obj.loginAuth === 'basic' && { basic: true as const }),
       ...(obj.storage !== undefined && { storage: obj.storage as Record<string, string> }),
       ...(obj.storageKey !== undefined && { storageKey: obj.storageKey as string }),
       ...(obj.storageOrigin !== undefined && { storageOrigin: obj.storageOrigin as string }),

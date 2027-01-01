@@ -51,8 +51,8 @@ mod origin;
 mod second;
 mod storage;
 use described::{
-    bearer_of, login_body_refusal, sign_in_body, sign_in_origin_refusal, token_path_refusal,
-    GRAPHQL_SET, SIGN_IN_KEYS,
+    basic_body_refusal, bearer_of, login_auth_refusal, login_body_refusal, sign_in_body,
+    sign_in_origin_refusal, token_path_refusal, GRAPHQL_SET, SIGN_IN_KEYS,
 };
 pub(crate) use egress::{Reach, PUBLIC_ONLY};
 pub(crate) use files::{csrf_line, header_file, header_line, parts_of, values_of, write_session};
@@ -97,6 +97,8 @@ pub(crate) struct Secret {
     body: Option<Value>,
     token_path: Option<String>,
     sign_in_origin: Option<String>,
+    /// `loginAuth` `basic` (ISS-2413): the account and password go as `Authorization: Basic`.
+    basic: bool,
     from_login_url: bool,
     second: second::Second,
 }
@@ -331,10 +333,15 @@ pub(crate) fn parse_secret(
         login_body_refusal as fn(&Value) -> Option<String>,
         token_path_refusal,
         sign_in_origin_refusal,
+        login_auth_refusal,
     ]) {
         if let Some(why) = o.get(*key).and_then(refusal) {
             return Err(format!("the secret{kind}'s {why}"));
         }
+    }
+    let basic = o.contains_key(SIGN_IN_KEYS[3]);
+    if let Some(why) = basic.then(|| basic_body_refusal(&o)).flatten() {
+        return Err(format!("the secret{kind}'s {why}"));
     }
     let second = second::parse(&o, o.get(SIGN_IN_KEYS[0]))
         .map_err(|why| format!("the secret{kind}'s {why}"))?;
@@ -359,6 +366,7 @@ pub(crate) fn parse_secret(
             .get(SIGN_IN_KEYS[2])
             .and_then(Value::as_str)
             .map(str::to_string),
+        basic,
     })
 }
 
@@ -604,9 +612,14 @@ async fn sign_in_at(
     let preflight = second::preflight(secret.second.csrf.as_ref(), &http, url, &host, now)
         .await
         .map_err(|why| format!("the sign-in at {shown_at} was not sent: {why}"))?;
-    let body = sign_in_body(secret, u64::try_from(now).unwrap_or_default());
     // forge-dev is judged at the deployment a rollover answers 503 for, like core (ISS-1022).
-    let mut request = http.post(url.clone()).json(&body);
+    let mut request = if secret.basic {
+        http.post(url.clone())
+            .basic_auth(&secret.account, Some(&secret.password))
+    } else {
+        let body = sign_in_body(secret, u64::try_from(now).unwrap_or_default());
+        http.post(url.clone()).json(&body)
+    };
     request = preflight.apply(request);
     if let SentOrigin::Secret(o) | SentOrigin::Environment(o) = &sent {
         request = request.header("origin", o);
