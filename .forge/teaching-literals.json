@@ -20,10 +20,6 @@
       "literals": 1,
       "bytes": 822
     },
-    "packages/core/src/intake/prompt.ts": {
-      "literals": 4,
-      "bytes": 2922
-    },
     "packages/core/src/integration-door/cards.ts": {
       "literals": 2,
       "bytes": 765

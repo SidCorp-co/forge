@@ -230,7 +230,8 @@ describe('an intake draft reads the product record and nothing else (BC-11)', ()
             .map((n) => n.trim())
             .filter(Boolean);
           for (const n of named) {
-            if (!['itemEmbeddingOf', 'nearestItems'].includes(n))
+            // taughtBody reads the prompt the assistant is told (ISS-2286 c20), never a knowledge entry
+            if (!['itemEmbeddingOf', 'nearestItems', 'taughtBody'].includes(n))
               faults.push(`${file} reads knowledge ${n}`);
           }
         }

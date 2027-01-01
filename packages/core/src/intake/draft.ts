@@ -98,7 +98,7 @@ export async function draftIntake(item: IntakeItem, deps: DraftDeps): Promise<Dr
   );
   const touched = workflowsTouched(item, workflows);
   const messages: ChatMessage[] = [
-    { role: 'system', content: intakeSystemPrompt(item.kind, deps.language) },
+    { role: 'system', content: await intakeSystemPrompt(item.kind, deps.language, item.projectId) },
     {
       role: 'user',
       content: intakeUserMessage(item, { requirements, workflows, feedback, releases }, touched),
