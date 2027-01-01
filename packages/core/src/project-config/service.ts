@@ -8,6 +8,7 @@ import { VARIABLE_SECRET_SCOPE } from '../db/schema-project-variables.js';
 import { getAdapter, providerCanDeploy } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
 import type { ConfigChangeRecord } from './config-change.js';
+import { unusableActorRefusals } from './actor-secret-shape.js';
 import { connectorChecker } from './connector-policy.js';
 import {
   type ApiRefusal,
@@ -394,6 +395,7 @@ export async function writeTestingProfile(input: {
           });
         }
       }
+      refusals.push(...(await unusableActorRefusals(projectId, profileId, profile)));
       return refusals;
     },
     warn: (profile) => owedWarnings(projectId, credentialRefs(profile)),

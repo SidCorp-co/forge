@@ -28,10 +28,12 @@ import { type SignInAnswer, trySignIn } from '../integrations/deploy/index.js';
 import { encryptSecret, fingerprintSecret, isVaultConfigured } from '../integrations/index.js';
 import {
   parseActorSecret,
+  SIGN_IN_SHAPES,
   type SecretAt,
   STORAGE_KEYS,
   sessionKeysRefusal,
   signInUrl,
+  withProfileSignIn,
 } from './actor-sign-in.js';
 import { type ApiRefusal, pointer } from './documents.js';
 import { declaredSharedByName, lockSecretRef } from './org-secrets-store.js';
@@ -71,7 +73,6 @@ async function checksOf(at: SecretAt & { ref: string }, value: string): Promise<
   );
   if (profiles.length === 0) return [];
   const project = await readProjectConfig(projectId);
-  const parsed = parseActorSecret(value, at);
   const tried = new Map<string, Promise<SignInAnswer>>();
   const checks: SignInCheck[] = [];
   for (const { profileId: profile, document } of profiles) {
@@ -82,6 +83,7 @@ async function checksOf(at: SecretAt & { ref: string }, value: string): Promise<
       : [];
     for (const [actor, declared] of Object.entries(document.actors)) {
       if (declared.credential !== ref) continue;
+      const parsed = parseActorSecret(withProfileSignIn(value, declared.signIn), at);
       if ('why' in parsed) {
         checks.push({ profile, actor, environment: null, answer: 'unprobeable', says: parsed.why });
         continue;
@@ -126,6 +128,23 @@ async function checksOf(at: SecretAt & { ref: string }, value: string): Promise<
   return checks;
 }
 
+async function shapeRefusals(at: SecretAt & { ref: string }, value: string): Promise<ApiRefusal[]> {
+  const refusals: ApiRefusal[] = [];
+  for (const { profileId, document } of await listTestingProfiles(at.projectId)) {
+    for (const [actor, declared] of Object.entries(document.actors)) {
+      if (declared.credential !== at.ref) continue;
+      const parsed = parseActorSecret(withProfileSignIn(value, declared.signIn), at);
+      if (!('why' in parsed)) continue;
+      refusals.push({
+        code: 'SECRET_SHAPE_NOT_SIGN_IN',
+        path: pointer(['testing-profiles', profileId, 'actors', actor]),
+        detail: `testing profile \`${profileId}\` actor \`${actor}\` signs in with ${at.ref}, and ${parsed.why}. ${SIGN_IN_SHAPES}. Nothing was written.`,
+      });
+    }
+  }
+  return refusals;
+}
+
 function sayAnswer(a: SignInAnswer): string {
   if (a.answer === 'signs-in') return `the sign-in at ${a.at} answered ${a.status} with a session`;
   return `the sign-in at ${a.at} ${a.says}`;
@@ -164,10 +183,10 @@ export async function writeSecret(input: {
     const detail = `${ref} was given a value of blanks alone, which is no secret; send the value itself. Nothing was written.`;
     return { ok: false, refusals: [{ code: 'SECRET_VALUE_BLANK', path: '/value', detail }] };
   }
-  const signIn = await checksOf(
-    { projectId, scope: input.scope, name: input.name, ref },
-    input.value,
-  );
+  const at = { projectId, scope: input.scope, name: input.name, ref };
+  const shapes = await shapeRefusals(at, input.value);
+  if (shapes.length > 0) return { ok: false, refusals: shapes };
+  const signIn = await checksOf(at, input.value);
   const refused = signIn.filter((c) => c.answer === 'refused');
   if (refused.length > 0) {
     return {

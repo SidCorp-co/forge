@@ -384,7 +384,8 @@ pub(crate) async fn handoff_of(
     match choice {
         Choice::Service(_) => service_handoff(stored, wanted, stdin),
         Choice::Actor(_) => {
-            let secret = session::parse_secret(stored, super::place_of(answer))?;
+            let value = session::with_profile_sign_in(stored, answer);
+            let secret = session::parse_secret(&value, super::place_of(answer))?;
             let deployment = session::deployment_of(answer);
             let url = session::sign_in_url(secret.route(), deployment.as_ref())?;
             let signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;

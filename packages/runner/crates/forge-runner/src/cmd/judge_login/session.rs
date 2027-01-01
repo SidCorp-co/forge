@@ -267,6 +267,20 @@ pub(crate) fn login_route_who(scope: Option<&str>) -> String {
     }
 }
 
+pub(crate) fn with_profile_sign_in(value: &str, answer: &Value) -> String {
+    let Some(Value::Object(sign_in)) = answer.get("signIn") else {
+        return value.to_string();
+    };
+    let mut merged = sign_in.clone();
+    match serde_json::from_str::<Value>(value) {
+        Ok(Value::Object(own)) => merged.extend(own),
+        _ => {
+            merged.insert("password".to_string(), Value::String(value.to_string()));
+        }
+    }
+    Value::Object(merged).to_string()
+}
+
 /// The secret's sign-in, or the line refusing it. A refusal names keys and the kind, never a value.
 pub(crate) fn parse_secret(
     value: &str,
@@ -275,7 +289,8 @@ pub(crate) fn parse_secret(
     let Ok(Value::Object(o)) = serde_json::from_str::<Value>(value) else {
         return Err(format!(
             "the secret is not the self-describing form judge-login signs in with ({SHAPE}); \
-             re-write it in that form. Nothing of its value is said"
+             re-write it in that form, or, for a bare password, have its testing profile's actor \
+             hold `signIn` {{ loginRoute, email, loginAuth? }}. Nothing of its value is said"
         ));
     };
     let kind = o

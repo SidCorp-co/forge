@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trySignIn } from '../integrations/deploy/sign-in-probe.js';
-import { parseActorSecret } from './actor-sign-in.js';
+import { parseActorSecret, withProfileSignIn } from './actor-sign-in.js';
 import { mergeSetRefusals } from './secret-merge-set.js';
 
 const URL_AT = 'https://orvio.example.test/account/login';
@@ -63,5 +63,14 @@ describe('a sign-in sent as HTTP Basic (ISS-2413 c7)', () => {
     expect(mergeSetRefusals({ loginAuth: 'bearer' }).map((r) => r.code)).toEqual([
       'SECRET_LOGIN_AUTH_INVALID',
     ]);
+  });
+
+  it("reads a bare password with its profile actor's route and email, the secret's own keys winning (c8)", () => {
+    const signIn = { loginRoute: URL_AT, email: EMAIL, loginAuth: 'basic' as const };
+    const bare = parseActorSecret(withProfileSignIn(PASSWORD, signIn));
+    expect('secret' in bare && bare.secret.basic).toBe(true);
+    expect(parseActorSecret(withProfileSignIn(PASSWORD, undefined))).toHaveProperty('why');
+    const own = JSON.parse(withProfileSignIn(JSON.stringify({ password: 'x', email: 'a@b.test' }), signIn));
+    expect(own).toMatchObject({ email: 'a@b.test', loginRoute: URL_AT });
   });
 });

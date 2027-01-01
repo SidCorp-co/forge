@@ -151,11 +151,14 @@ jobTestingSecretsRoutes.get(
     c.header('Cache-Control', 'no-store');
     const profile = await readTestingProfile(outcome.reader.projectId, outcome.resolved.profileId);
     const csrf = profile?.document.csrf ?? null;
-    if (query.fields === undefined) return c.json({ ...outcome.resolved, csrf });
+    const actor = asked && 'actor' in asked ? profile?.document.actors[asked.actor] : undefined;
+    const signIn = actor?.signIn ?? null;
+    if (query.fields === undefined) return c.json({ ...outcome.resolved, csrf, signIn });
     const { secrets, ...rest } = outcome.resolved;
     return c.json({
       ...rest,
       csrf,
+      signIn,
       secrets: secrets.map(({ ref, value }) => ({ ref, ...fieldsOf(value) })),
     });
   },

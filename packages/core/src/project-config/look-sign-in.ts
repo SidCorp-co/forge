@@ -19,7 +19,12 @@ import {
   tokenIn,
   valueAt,
 } from '../integrations/deploy/index.js';
-import { type ActorSecret, parseActorSecret, signInUrl } from './actor-sign-in.js';
+import {
+  type ActorSecret,
+  parseActorSecret,
+  signInUrl,
+  withProfileSignIn,
+} from './actor-sign-in.js';
 import type { TestingProfile } from './policy-schema.js';
 import { readProjectDocument, readTestingProfile } from './service.js';
 import { decryptedValues, judgedDeployment, profileRefs } from './testing-secret-values.js';
@@ -225,7 +230,10 @@ export async function lookSignIn(
   }
   const value = values.secrets[0]?.value ?? '';
   const stored = parseSecretRef(ref);
-  const parsed = parseActorSecret(value, stored ? { projectId, ...stored } : undefined);
+  const parsed = parseActorSecret(
+    withProfileSignIn(value, actors[actor]?.signIn),
+    stored ? { projectId, ...stored } : undefined,
+  );
   if ('why' in parsed) return unsigned(parsed.why);
   const deployment = judgedDeployment(document, environment);
   const target = signInUrl(parsed.secret.route, deployment);

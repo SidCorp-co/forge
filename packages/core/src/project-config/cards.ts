@@ -42,7 +42,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       },
     ],
     practice: [
-      'Its document names references, never values; the id in the document is the one in the URL.',
+      'Its document names references, never values; an actor whose secret is a bare password holds signIn { loginRoute, email, loginAuth? }, else the write is refused TESTING_ACTOR_SECRET_UNUSABLE; the id in the document is the one in the URL.',
       'Write it whole with the baseRevision you read, as a project admin, or as the project’s master where every environment using the profile is of a tier its policy opens for configuring.',
       'An actor whose secret is still owed is declared now, never with a placeholder: the write answers TESTING_SECRET_OWED; the master stores its first value at POST …/variables {"key":"secret://<scope>/<name>",…} where the profile’s tier is open to it, else its secret link asks a person.',
     ],

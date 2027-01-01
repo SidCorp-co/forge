@@ -127,3 +127,48 @@ async fn judge_exec_as_an_actor_signs_in_with_basic_and_hands_only_the_session()
         .expect("the sign-in was sent");
     assert_eq!(login.body, "");
 }
+
+fn with_profile_sign_in(value: &str) -> Value {
+    let mut answered = orvio_answer("unused", value);
+    answered["signIn"] =
+        json!({ "loginRoute": "/account/login", "email": EMAIL, "loginAuth": "basic" });
+    answered
+}
+
+#[tokio::test]
+async fn a_bare_password_signs_in_where_the_profile_holds_the_route_and_email() {
+    let (api, seen) = stub(Answers::TokenAndCookies).await;
+    let mut answered = with_profile_sign_in(PASSWORD);
+    answered["deployment"]["services"]["api"] = json!(api);
+    let root = Scratch::new("bare");
+    login_into(&answered, &root.0, "prod", "owner")
+        .await
+        .expect("the bare password signs in with the profile's route and email");
+    let sent = seen.lock().unwrap().clone();
+    let login = sent
+        .iter()
+        .find(|s| s.line.starts_with("POST /account/login "))
+        .expect("the sign-in was sent");
+    assert_eq!(login.body, "");
+    super::super::exec::handoff_of(
+        &answered,
+        &Choice::Actor("owner".to_string()),
+        &[("SESSION".to_string(), None)],
+        false,
+        session::Reach { loopback: true },
+    )
+    .await
+    .map(|_| ())
+    .expect("judge-exec signs in with the bare password too");
+}
+
+#[tokio::test]
+async fn a_bare_password_with_no_profile_sign_in_is_refused_naming_the_shapes() {
+    let (api, _) = stub(Answers::TokenAndCookies).await;
+    let root = Scratch::new("bare-refused");
+    let Err(why) = login_into(&orvio_answer(&api, PASSWORD), &root.0, "prod", "owner").await else {
+        panic!("a bare password signed in with nothing to say where");
+    };
+    assert!(why.contains("`signIn`"), "{why}");
+    assert!(!why.contains(PASSWORD), "{why}");
+}

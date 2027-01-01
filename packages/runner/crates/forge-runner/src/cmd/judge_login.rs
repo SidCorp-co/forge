@@ -204,7 +204,8 @@ pub(crate) async fn login_into(
     actor: &str,
     reach: session::Reach,
 ) -> Result<(SessionFiles, Session), String> {
-    let secret = session::parse_secret(secret_of(answer)?, place_of(answer))?;
+    let value = session::with_profile_sign_in(secret_of(answer)?, answer);
+    let secret = session::parse_secret(&value, place_of(answer))?;
     let deployment = session::deployment_of(answer);
     let url = session::sign_in_url(secret.route(), deployment.as_ref())?;
     let mut signed_in = session::sign_in(&secret, &url, deployment.as_ref(), reach).await?;

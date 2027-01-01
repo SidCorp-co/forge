@@ -35,6 +35,7 @@ import {
   shown,
 } from '../integrations/deploy/index.js';
 import { namedSecretMergeDoor } from './named-secret-door.js';
+import type { TestingProfile } from './policy-schema.js';
 import type { JudgedDeployment } from './testing-secret-values.js';
 
 /** The fields an account may be named by, each also the field its sign-in route reads. judge-login
@@ -297,6 +298,22 @@ function sendable(url: URL, said: string): { url: URL } | { why: string } {
     return { why: `${said} carries a user part; name the account in its own field` };
   }
   return { url };
+}
+
+export type ActorSignIn = NonNullable<TestingProfile['actors'][string]['signIn']>;
+
+export const SIGN_IN_SHAPES = `judge-login and judge-exec take ${SHAPE}; the same with \`"loginAuth":"basic"\` for a route that takes them as HTTP Basic; or a bare password, where the testing profile's actor holds \`signIn\` { loginRoute, email, loginAuth? }`;
+
+export function withProfileSignIn(value: string, signIn: ActorSignIn | undefined): string {
+  if (!signIn) return value;
+  let held: unknown = null;
+  try {
+    held = JSON.parse(value);
+  } catch {
+    held = null;
+  }
+  const own = held !== null && typeof held === 'object' && !Array.isArray(held) ? held : null;
+  return JSON.stringify(own ? { ...signIn, ...own } : { ...signIn, password: value });
 }
 
 /** Where a secret is stored, so a refusal can name the call that fixes it there. */

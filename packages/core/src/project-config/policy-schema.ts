@@ -93,6 +93,16 @@ export const testingProfileSchema = z.strictObject({
         ]),
         credential: secretRef(),
         scope: unique(z.array(slug())).optional(),
+        signIn: z
+          .strictObject({
+            loginRoute: z.string().min(1).max(300),
+            email: z.string().min(1).max(254).optional(),
+            username: z.string().min(1).max(254).optional(),
+            login: z.string().min(1).max(254).optional(),
+            identifier: z.string().min(1).max(254).optional(),
+            loginAuth: z.literal('basic').optional(),
+          })
+          .optional(),
       }),
     ),
     { max: 20 },
