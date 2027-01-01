@@ -3,7 +3,14 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { chargedTo, PROMISE_TOOL, stillOpen } from './master-promise.js';
+import {
+  chargedTo,
+  heldPrefixesOf,
+  issueKeyNamed,
+  PROMISE_TOOL,
+  stillOpen,
+  waitsOnNothingSaid,
+} from './master-promise.js';
 
 export interface PromiseMove {
   by: string;
@@ -20,6 +27,8 @@ export interface OpenPromise {
   what: string;
   dueAt: string;
   waitsOn: string | null;
+  /** ISS-2288 c135: set where its words name an issue of the project and it waits on nothing. */
+  waitsOnNothing?: string;
   moves: PromiseMove[];
 }
 
@@ -51,9 +60,11 @@ export async function openPromisesOf(projectId: string): Promise<OpenPromise[]> 
     .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
     .where(and(chargedTo(projectId), eq(supportActions.tool, PROMISE_TOOL), stillOpen()))
     .orderBy(asc(sql`${supportActions.input}->>'dueAt'`));
+  const held = await heldPrefixesOf(projectId);
   return rows.map((r) => {
     const input = (r.input ?? {}) as Record<string, unknown>;
     const moves = (r.output as { moves?: unknown } | null)?.moves;
+    const key = str(input.waitsOn) ? null : issueKeyNamed(str(input.what) ?? '', held);
     return {
       id: r.id,
       rid: r.rid,
@@ -61,6 +72,7 @@ export async function openPromisesOf(projectId: string): Promise<OpenPromise[]> 
       what: str(input.what) ?? '',
       dueAt: str(input.dueAt) ?? '',
       waitsOn: str(input.waitsOn) ?? null,
+      ...(key ? { waitsOnNothing: waitsOnNothingSaid(projectId, r.id, key) } : {}),
       moves: Array.isArray(moves) ? moves.map(moveOf) : [],
     };
   });

@@ -26,6 +26,7 @@ export {
   promiseWaitDue,
   promiseWaitReadable,
   promiseWaitsRead,
+  unreadWaitParts,
 } from './promise-hold.js';
 export {
   liveMasterSessions,

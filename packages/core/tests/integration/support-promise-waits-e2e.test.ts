@@ -215,6 +215,7 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
       waitsOn: 'merge request 351 merged',
       reason: 'only the owner merges !351',
     });
+    const bare = await promise({ what: 'tell them when ISS-9330 is live', dueInH: 48 });
     const released = await promise({ what: 'released one', dueInH: -5, released: true });
     const theirs = await promise({ what: 'another project’s', dueInH: -5, projectId: other });
 
@@ -223,7 +224,14 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const listed = read.body.promises as Array<Record<string, unknown>>;
     const ids = listed.map((p) => p.id);
-    expect(ids).toEqual([waiting, late, tomorrow]);
+    expect(ids).toEqual([waiting, late, tomorrow, bare]);
+    // ISS-2288 c135: one that names an issue and waits on nothing is marked so, with the words that make it wait
+    const b = listed.find((p) => p.id === bare);
+    expect(b?.waitsOnNothing, 'red: no mark on a promise waiting on nothing').toContain(
+      'names ISS-9330 but waits on nothing',
+    );
+    expect(b?.waitsOnNothing).toContain('"waitsOn":"issue ISS-9330 live"');
+    expect(listed.find((p) => p.id === late)?.waitsOnNothing).toBeUndefined();
     expect(ids).not.toContain(released);
     expect(ids).not.toContain(theirs);
     const w8 = listed.find((p) => p.id === waiting);
@@ -285,6 +293,20 @@ describe('FB-1739: a promise waiting on an issue is owed the moment that issue c
     expect(await dueIds()).not.toContain(id);
     await seedIssueStatus(issue, 'closed');
     expect(await dueIds()).toContain(id);
+
+    // ISS-2288 c135: a joined part Forge cannot read is taken and named, never dropped unsaid
+    const joined = await promise({ what: `tell the room when ${key} is live`, dueInH: 168 });
+    const half = await api(w.owner, 'POST', door(joined), {
+      waitsOn: `issue ${key} live or the customer confirms the import`,
+      reason: 'the person waits on the release',
+    });
+    expect(half.status, JSON.stringify(half.body)).toBe(200);
+    expect(half.body.warnings, 'red: the unread part was dropped unsaid').toEqual([
+      expect.objectContaining({ code: 'SUPPORT_PROMISE_WAIT_PART_UNREAD', path: '/waitsOn' }),
+    ]);
+    expect((half.body.warnings as { detail: string }[])[0]?.detail).toContain(
+      '"the customer confirms the import"',
+    );
 
     const none = await promise({ what: 'tell the room about ISS-99999', dueInH: -1 });
     const refused = await api(w.owner, 'POST', door(none), {

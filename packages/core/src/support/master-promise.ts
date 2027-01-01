@@ -10,7 +10,12 @@ import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { activeIssuePrefix, heldIssuePrefixes, issueIdOfKey } from '../issues/index.js';
-import { eventsNamed, PROMISE_WAIT_FORMS, promiseWaitReadable } from '../masters/index.js';
+import {
+  eventsNamed,
+  PROMISE_WAIT_FORMS,
+  promiseWaitReadable,
+  unreadWaitParts,
+} from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -64,35 +69,60 @@ export async function promiseWaitIssueRefusal(
 }
 
 export interface PromiseWarning {
-  code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING';
-  path: '/promise/waitsOn';
+  code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING' | 'SUPPORT_PROMISE_WAIT_PART_UNREAD';
+  path: '/promise/waitsOn' | '/waitsOn';
   detail: string;
+}
+
+/** ISS-2288 c135: a joined wait whose part Forge cannot read is taken, and the answer names that part. */
+export function unreadPartWarning(
+  waitsOn: string | undefined,
+  path: PromiseWarning['path'],
+): PromiseWarning | null {
+  const parts = waitsOn ? unreadWaitParts(waitsOn) : [];
+  if (parts.length === 0) return null;
+  return {
+    code: 'SUPPORT_PROMISE_WAIT_PART_UNREAD',
+    path,
+    detail: `Forge reads nothing in ${parts.map((p) => `"${p}"`).join(', ')}, so that part never makes the promise due: only the other parts of the wait and its time do. To have it count, name it as ${PROMISE_WAIT_FORMS}.`,
+  };
 }
 
 const KEY_IN_TEXT = /(?<![A-Za-z0-9-])([A-Za-z][A-Za-z0-9]{1,5})-(\d{1,10})(?![0-9])/g;
 
-export async function promiseWaitWarning(
-  projectId: string,
-  promiseId: string,
-  promise: SupportMasterPostRequest['promise'],
-): Promise<PromiseWarning | null> {
-  if (!promise || promise.waitsOn) return null;
-  const named = [...promise.what.matchAll(KEY_IN_TEXT)];
-  if (named.length === 0) return null;
-  const held = new Set(
+export async function heldPrefixesOf(projectId: string): Promise<Set<string>> {
+  return new Set(
     [
       'ISS',
       (await activeIssuePrefix(projectId)) ?? 'ISS',
       ...(await heldIssuePrefixes(projectId)),
     ].map((p) => p.toUpperCase()),
   );
-  const m = named.find((k) => held.has((k[1] ?? '').toUpperCase()));
-  if (!m) return null;
-  const key = `${(m[1] ?? '').toUpperCase()}-${m[2]}`;
+}
+
+/** The first key of the project's own issues a promise's words name, or null. */
+export function issueKeyNamed(what: string, held: ReadonlySet<string>): string | null {
+  const m = [...what.matchAll(KEY_IN_TEXT)].find((k) => held.has((k[1] ?? '').toUpperCase()));
+  return m ? `${(m[1] ?? '').toUpperCase()}-${m[2]}` : null;
+}
+
+/** What the open list and the post's answer say of a promise that names an issue and waits on nothing. */
+export const waitsOnNothingSaid = (projectId: string, promiseId: string, key: string) =>
+  `promise ${promiseId} names ${key} but waits on nothing, so it comes due only at its time, even after ${key} ships. To have it due the moment ${key} ships, make it wait: \`POST /api/projects/${projectId}/support/master-promises/${promiseId}\` with \`{"waitsOn":"issue ${key} live","reason":"…"}\` (or \`issue ${key} closed\`).`;
+
+export async function promiseWaitWarning(
+  projectId: string,
+  promiseId: string,
+  promise: SupportMasterPostRequest['promise'],
+): Promise<PromiseWarning | null> {
+  if (!promise) return null;
+  if (promise.waitsOn) return unreadPartWarning(promise.waitsOn, '/promise/waitsOn');
+  const key = issueKeyNamed(promise.what, await heldPrefixesOf(projectId));
+  if (!key) return null;
   return {
     code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING',
     path: '/promise/waitsOn',
-    detail: `promise ${promiseId} names ${key} but waits on nothing, so it comes due only at its time, even after ${key} ships. It is recorded as sent; to have it due the moment ${key} ships, make it wait: \`POST /api/projects/${projectId}/support/master-promises/${promiseId}\` with \`{"waitsOn":"issue ${key} live","reason":"…"}\` (or \`issue ${key} closed\`), and give \`waitsOn\` on the next such promise.`,
+    detail: `It is recorded as sent. ${waitsOnNothingSaid(projectId, promiseId, key)} Give \`waitsOn\` on the next such promise.`,
   };
 }
 
@@ -280,6 +310,7 @@ export interface PromiseMoved {
   released: boolean;
   waitsOn?: string;
   until?: string;
+  warnings?: PromiseWarning[];
 }
 
 /** Nothing is posted: the move is kept on the promise (`output.moves`, `output.released`) with who, when and why. */
@@ -365,6 +396,11 @@ const appendMove = (move: Record<string, string>) =>
   sql`jsonb_set(COALESCE(${supportActions.output}, '{}'::jsonb), '{moves}',
     COALESCE(${supportActions.output}->'moves', '[]'::jsonb) || jsonb_build_array(${JSON.stringify(move)}::jsonb))`;
 
+const warned = (waitsOn: string | undefined) => {
+  const warning = unreadPartWarning(waitsOn, '/waitsOn');
+  return warning ? { warnings: [warning] } : {};
+};
+
 async function waitOn(
   promiseId: string,
   owner: string,
@@ -396,6 +432,7 @@ async function waitOn(
       chargedTo: { id: owner, slug },
       released: false,
       waitsOn: input.waitsOn,
+      ...warned(input.waitsOn),
     },
   };
 }
@@ -443,6 +480,7 @@ async function putLater(
       released: false,
       until: until.toISOString(),
       ...waits,
+      ...warned(input.waitsOn),
     },
   };
 }
