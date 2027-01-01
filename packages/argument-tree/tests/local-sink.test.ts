@@ -6,7 +6,7 @@ import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { m, ROOM, runContract, world } from './contract.js';
 import { localOver } from './local-over.js';
 
@@ -34,6 +34,8 @@ const released = () =>
     copyFileSync(join(build, file), join(alone, file));
     return { file, alone, build };
   })());
+// the bundle is built once here, on its own clock, so no contract test pays for it
+beforeAll(() => released(), 120_000);
 type Toolset = typeof import('../src/index.js');
 const releasedLib = async () => {
   const r = await released();
