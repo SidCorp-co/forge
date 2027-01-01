@@ -60,6 +60,7 @@ export { readOwedPolicy } from './owed-policy.js';
 export type { TestingProfile } from './policy-schema.js';
 export { provideProjectConfigPorts } from './ports.js';
 export { type ProductionActDetail, recordProductionAct } from './production-acts.js';
+export { requireProfileWriter } from './profile-writer.js';
 export {
   approvalRequired,
   bindingOf,
@@ -109,14 +110,13 @@ export {
   listSecretNames,
   listTestingProfiles,
   readConfigChanges,
-  readTestingProfile,
   readPolicy as readEffectivePolicy,
   readProductionGap,
   readProjectDocument,
+  readTestingProfile,
   SECRET_VALUE_MAX,
   writeTestingProfile,
 } from './service.js';
-export { requireProfileWriter } from './profile-writer.js';
 export { secretSignInTier } from './sign-in-tier.js';
 export {
   hostOf,

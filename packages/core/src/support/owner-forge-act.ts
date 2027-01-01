@@ -48,7 +48,7 @@ import { promoteAsOwner } from './owner-promote-act.js';
 import { writeOwnerRule } from './owner-rule-act.js';
 import { recordIssueRuling, recordProductionRuling, rulingReasonOf } from './owner-ruling-act.js';
 import { scheduleAsOwner } from './owner-schedule-act.js';
-import { declareTestingProfileAsOwner } from './owner-testing-profile-act.js';
+import { declareTestingProfileAsOwner, testingShapeRefusal } from './owner-testing-profile-act.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** How much of his message the act's reason quotes. */
@@ -238,13 +238,8 @@ function shapeRefusal(input: SupportForgeActRequest): OpsOutcome<never> | null {
       'issue.rule_production records his ruling as he gave it: pass ruling { act, environment }, the act the run is to do in his words and the production-tier environment it is done on, item the issue. Nothing was done',
     );
   }
-  if (input.act === 'testing_profile.declare' && input.testing === undefined) {
-    return no(
-      'SUPPORT_FORGE_ACT_SHAPE',
-      '/testing',
-      'testing_profile.declare declares the profile as he said it: pass testing { environment?, actors?: { <name>: { role, credential: "secret://test/<name>" } } }, item the profile id; the environment named signs in through it, production included. Nothing was done',
-    );
-  }
+  const testing = testingShapeRefusal(input);
+  if (testing) return testing;
   if (input.act === 'issue.rule' && input.ruling === undefined) {
     return no(
       'SUPPORT_FORGE_ACT_SHAPE',

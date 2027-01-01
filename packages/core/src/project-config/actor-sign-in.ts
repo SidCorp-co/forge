@@ -16,9 +16,7 @@
  *   `$account` or `$password` become the account and password; and `tokenPath`, the JSON pointer
  *   the answer's token is read at in place of `TOKEN_PATHS`; and `signInOrigin` (ISS-1576), the
  *   Origin a browser signs in from, sent on the login request for an app that refuses a sign-in
- *   from no approved origin (a web origin that differs from the API host's); and `loginAuth`
- *   (ISS-2413), `basic` for a route that takes the account and password as `Authorization: Basic`
- *   and no body (Orvio's `POST /account/login`).
+ *   from no approved origin (a web origin that differs from the API host's).
  * - optional, for an app that restores its session from `localStorage` (ISS-1145, epod's admin):
  *   `storage`, a map from a key to a JSON pointer into the sign-in's answer, which the probe
  *   confirms resolves; and `storageKey`, shorthand for `{<key>: <the token>}`.
@@ -186,16 +184,12 @@ export function signInOriginRefusal(origin: unknown): string | null {
     : null;
 }
 
-/** Why `auth` is no `loginAuth` (ISS-2413); null where it is `basic`. judge-login reads it alike
- * (`judge_login/session/described.rs`: `login_auth_refusal`). */
 export function loginAuthRefusal(auth: unknown): string | null {
   return auth === 'basic'
     ? null
     : '`loginAuth` is `basic`: the account and password are sent as `Authorization: Basic` to the sign-in route, with no body; leave it out for a sign-in that takes them in a body';
 }
 
-/** Why a `basic` sign-in cannot be made with what else the secret names; null where it can. judge-login
- * reads it alike (`described.rs`: `basic_body_refusal`). */
 function basicBodyRefusal(o: Record<string, unknown>): string | null {
   const body = ['loginBody', 'totpSeed', 'totpField'].filter((k) => o[k] !== undefined);
   return body.length === 0

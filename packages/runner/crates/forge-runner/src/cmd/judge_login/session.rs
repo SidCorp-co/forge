@@ -97,7 +97,6 @@ pub(crate) struct Secret {
     body: Option<Value>,
     token_path: Option<String>,
     sign_in_origin: Option<String>,
-    /// `loginAuth` `basic` (ISS-2413): the account and password go as `Authorization: Basic`.
     basic: bool,
     from_login_url: bool,
     second: second::Second,

@@ -68,7 +68,6 @@ export interface SignInBody extends SecondFactor {
   /** The Origin a browser would sign in from (ISS-1576): sent as the login request's `Origin`, for
    * an app whose sign-in refuses a request from no approved origin. */
   signInOrigin?: string;
-  /** `loginAuth` `basic` (ISS-2413): the account and password go as `Authorization: Basic`, with no body. */
   basic?: true;
   /** The browser session the secret describes (ISS-1145): each `localStorage` key and the JSON
    * pointer into the answer its value is read at; the probe confirms each resolves. */
@@ -77,7 +76,6 @@ export interface SignInBody extends SecondFactor {
   storageKey?: string;
 }
 
-/** The `Authorization` a `basic` sign-in sends: the account and password, never a body. */
 const basicOf = (secret: SignInBody) =>
   `Basic ${Buffer.from(`${secret.account}:${secret.password}`, 'utf8').toString('base64')}`;
 

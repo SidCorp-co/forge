@@ -7,11 +7,14 @@ const VI = { page: 'trang|đường dẫn|liên kết|nút|bấm|nhấn|mở|và
 
 const word = (list: string) => new RegExp(`(?<![\\p{L}])(?:${list})(?![\\p{L}])`, 'iu');
 
-const PAGE = word(`page|link|button|click|press|tap|open|go to|visit|approvals|needs you|settings|${VI.page}`);
+const PAGE = word(
+  `page|link|button|click|press|tap|open|go to|visit|approvals|needs you|settings|${VI.page}`,
+);
 const URL = /https?:\/\//i;
 const ACT = word(`approve|approval|approvals|password|passcode|credentials?|${VI.act}`);
 const YOU = word(`please|you|your|${VI.you}`);
-const IMPERATIVE = /^(?:please\s+)?(?:open|go|click|press|tap|visit|approve|enter|confirm|fill|type)\b/i;
+const IMPERATIVE =
+  /^(?:please\s+)?(?:open|go|click|press|tap|visit|approve|enter|confirm|fill|type)\b/i;
 
 const QUOTE_MAX = 120;
 
@@ -22,8 +25,7 @@ export function pageSendsIn(text: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
   const sends = sentences.filter(
-    (s) =>
-      (PAGE.test(s) || URL.test(s)) && ACT.test(s) && (YOU.test(s) || IMPERATIVE.test(s)),
+    (s) => (PAGE.test(s) || URL.test(s)) && ACT.test(s) && (YOU.test(s) || IMPERATIVE.test(s)),
   );
   if (sends.length === 0) return [];
   const quoted = sends

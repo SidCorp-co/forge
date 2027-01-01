@@ -1,9 +1,7 @@
 // @direct-test-of packages/core/src/project-config/actor-sign-in.ts
 // @direct-test-of packages/core/src/integrations/deploy/sign-in-probe.ts
 // @direct-test-of packages/core/src/project-config/secret-merge-set.ts
-// ISS-2413 c7 (FB-1914): Orvio signs in with email:password as HTTP Basic on POST /account/login, never in
-// a body. A secret declaring `loginAuth: "basic"` is read, probed and merged the way judge-login signs in
-// with it; a stand-in answers here, never Orvio.
+// ISS-2413 c7 (FB-1914): Orvio's POST /account/login takes HTTP Basic and no body; a stand-in answers, never Orvio.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trySignIn } from '../integrations/deploy/sign-in-probe.js';
@@ -15,15 +13,16 @@ const EMAIL = 'shop-owner@orvio.example.test';
 const PASSWORD = 'Sh0p-0wner-basic-2413';
 const ORVIO_PROD = { loginRoute: URL_AT, email: EMAIL, password: PASSWORD, loginAuth: 'basic' };
 
-/** The stand-in: the right Basic credentials and no body sign in; a credential in a body is refused. */
 function orvioDouble(): { headers: Record<string, string>; body: unknown }[] {
   const seen: { headers: Record<string, string>; body: unknown }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
     const headers = Object.fromEntries(new Headers(init?.headers).entries());
     seen.push({ headers, body: init?.body });
-    if (init?.body !== undefined) return Response.json({ code: 'CREDENTIALS_IN_BODY' }, { status: 400 });
+    if (init?.body !== undefined)
+      return Response.json({ code: 'CREDENTIALS_IN_BODY' }, { status: 400 });
     const basic = `Basic ${Buffer.from(`${EMAIL}:${PASSWORD}`).toString('base64')}`;
-    if (headers.authorization !== basic) return Response.json({ code: 'BASIC_REQUIRED' }, { status: 401 });
+    if (headers.authorization !== basic)
+      return Response.json({ code: 'BASIC_REQUIRED' }, { status: 401 });
     return Response.json({ token: 'orvio-session-2413' });
   });
   return seen;

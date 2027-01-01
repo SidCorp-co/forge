@@ -433,7 +433,6 @@ export const SUPPORT_FORGE_ACTS = [
 	"schedule.create",
 	"schedule.change",
 	"connection.set",
-	// a testing profile he declares in the room, attached to an environment, production included (ISS-2413 c6)
 	"testing_profile.declare",
 ] as const;
 export type SupportForgeAct = (typeof SUPPORT_FORGE_ACTS)[number];

@@ -1,9 +1,5 @@
-// The owner's word that declares a testing profile and attaches it to an environment, production
-// included, made from his room as him (ISS-2413 c6, FB-1912): orvio's owner ordered a shop-owner test
-// account at 06:06Z, and the profile it needed had no door from chat, so he was sent to a page. The
-// profile goes through its own door (`project-config/service.ts:writeTestingProfile`, guarded by
-// `profile-writer.ts:requireProfileWriter`) and the environment's `testing` through the document's, as
-// him: his own account's project.admin decides, and either door's refusal is passed on by its code.
+// ISS-2413 c6 (FB-1912): the owner's word declares a testing profile through its own door, as him, and
+// attaches it through the document's; either door's refusal is passed on by its code.
 
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
@@ -18,6 +14,15 @@ import {
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 
+export function testingShapeRefusal(input: SupportForgeActRequest): OpsOutcome<never> | null {
+  if (input.act !== 'testing_profile.declare' || input.testing !== undefined) return null;
+  return no(
+    'SUPPORT_FORGE_ACT_SHAPE',
+    '/testing',
+    'testing_profile.declare declares the profile as he said it: pass testing { environment?, actors?: { <name>: { role, credential: "secret://test/<name>" } } }, item the profile id; the environment named signs in through it, production included. Nothing was done',
+  );
+}
+
 type Made = OpsOutcome<{ key: string; recorded: string }>;
 
 type Refusals = readonly { code: string; path: string; detail: string }[];
@@ -27,7 +32,6 @@ const refusedBy = (refusals: Refusals, lead = ''): Made => ({
   refusals: refusals.map((r) => ({ ...r, detail: `${lead}${r.detail} Nothing more was done` })),
 });
 
-/** Declare testing profile `input.item` as he said, then make it the `testing` of the environment he named. */
 export async function declareTestingProfileAsOwner(
   input: SupportForgeActRequest,
   at: { projectId: string; userId: string },
@@ -41,7 +45,8 @@ export async function declareTestingProfileAsOwner(
     projectResource(at.projectId),
     'declaring a testing profile',
   );
-  if (denied) return { ok: false, refusals: [{ code: denied.code, path: '/act', detail: denied.detail }] };
+  if (denied)
+    return { ok: false, refusals: [{ code: denied.code, path: '/act', detail: denied.detail }] };
   const project = await readProjectDocument(at.projectId);
   const environment = testing.environment;
   const declared = project ? Object.keys(project.document.environments) : [];
@@ -74,15 +79,22 @@ export async function declareTestingProfileAsOwner(
   if (!written.ok) return refusedBy(written.refusals);
   const actors = Object.keys(document.actors);
   const said = `testing profile ${profileId} ${held ? 'updated' : 'declared'}${actors.length > 0 ? `, signing in as ${actors.join(', ')}` : ', with no actor yet'}`;
-  if (environment === undefined || !project) return { ok: true, value: { key: profileId, recorded: `${said}.` } };
+  if (environment === undefined || !project)
+    return { ok: true, value: { key: profileId, recorded: `${said}.` } };
   const env = project.document.environments[environment];
   const tier = env?.tier ?? 'production';
   if (env?.testing === profileId) {
-    return { ok: true, value: { key: profileId, recorded: `${said}; ${environment} already signs in through it.` } };
+    return {
+      ok: true,
+      value: { key: profileId, recorded: `${said}; ${environment} already signs in through it.` },
+    };
   }
   const next = {
     ...project.document,
-    environments: { ...project.document.environments, [environment]: { ...env, testing: profileId } },
+    environments: {
+      ...project.document.environments,
+      [environment]: { ...env, testing: profileId },
+    },
   };
   const attached = await writeProjectConfig({
     ...at,

@@ -1,11 +1,7 @@
-//! A sign-in sent as HTTP Basic (ISS-2413 c7, FB-1914): Orvio signs in with `email:password` as
-//! `Authorization: Basic` on `POST /account/login`, never in a request body (Orvio LEARNINGS #56). A
-//! stand-in of that route on loopback: nothing here reaches Orvio or reads a real secret.
+//! ISS-2413 c7 (FB-1914): Orvio's `POST /account/login` takes HTTP Basic and no body; a loopback stand-in.
 
 use super::*;
 
-/// The stand-in's `/account/login`: the right Basic credentials and no body answer a token and a
-/// session cookie; a credential in a body, or none, is refused.
 pub(super) fn respond(line: &str, headers: &str, body: &str) -> Option<String> {
     if !line.starts_with("POST /account/login ") {
         return None;
@@ -110,8 +106,6 @@ async fn a_basic_secret_is_refused_by_name_where_it_would_send_a_body() {
     }
 }
 
-/// judge-exec --actor signs in through the same sign-in: the command gets the session, never the
-/// password, and the Basic credentials leave only as the login request's header.
 #[tokio::test]
 async fn judge_exec_as_an_actor_signs_in_with_basic_and_hands_only_the_session() {
     let (api, seen) = stub(Answers::TokenAndCookies).await;

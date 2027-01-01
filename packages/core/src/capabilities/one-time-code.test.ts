@@ -1,8 +1,6 @@
 // @direct-test-of packages/core/src/capabilities/check.ts
 // @direct-test-of packages/core/src/capabilities/one-time-code.ts
-// ISS-2413 c5 (FB-1910): a one-time code for a non-production test account is the project's to enroll and
-// store, planted with gwork's ask (a dev test account with TOTP, owner's choice on gwork question bfcb074b);
-// only a production account's code is said to come from the owner.
+// ISS-2413 c5 (FB-1910), planted with gwork's ask: a dev test account with TOTP (gwork question bfcb074b).
 
 import { describe, expect, it } from 'vitest';
 import { answerOf } from './check.js';
@@ -76,7 +74,12 @@ describe('a one-time code on a non-production environment is the project to enro
   });
 
   it('keeps an item already named for a one-time code held, whatever the environment', () => {
-    const a = answerOf(PROJECT, 'a dev test account with TOTP', { ...GWORK, secrets: ['ops/totp-seed'] }, 'master');
+    const a = answerOf(
+      PROJECT,
+      'a dev test account with TOTP',
+      { ...GWORK, secrets: ['ops/totp-seed'] },
+      'master',
+    );
     expect(a.held.map((h) => h.name)).toEqual(['secret://ops/totp-seed']);
     expect(a.say).not.toContain(ENROLL);
   });

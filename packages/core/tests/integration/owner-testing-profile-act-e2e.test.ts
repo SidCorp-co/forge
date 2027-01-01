@@ -17,12 +17,9 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/owner-forge-act.ts
 // @direct-test-of packages/core/src/support/master-ruling.ts
 // @direct-test-of packages/core/src/support/secret-slots.ts
-// ISS-2413 c6 (FB-1912): orvio's owner ordered a shop-owner test account in thread 2LXqedA3ctDszKwHY
-// (2027-01-01 06:06Z), and the production testing profile it needed had no door from chat: the master
-// was refused SUPPORT_NOT_THE_ROOM_SESSION at the room's act and SUPPORT_SECRET_PROFILE_UNKNOWN at the
-// secret link, so the owner was sent to a page. His word now declares and attaches it, production included.
+// ISS-2413 c6 (FB-1912), planted with orvio thread 2LXqedA3ctDszKwHY's 06:06Z order for a shop-owner account.
 
-const ORDER = 'tạo tài khoản test chủ shop trên prod giúp anh'; // i18n-allow: the owner's planted order
+const ORDER = 'create the shop-owner test account on prod';
 const SHOP_OWNER = {
   shopOwner: { role: 'project-member', credential: 'secret://test/shop-owner' },
 };
@@ -82,7 +79,6 @@ beforeAll(async () => {
   [{ slug } = { slug: '' }] = await rows<{ slug: string }>(
     sql`SELECT slug FROM projects WHERE id = ${w.projectId}::uuid`,
   );
-  // alice, the owner the room's grant names, is a project admin in Forge; bob is a viewer
   const admin = (await createTestUser({ verified: true })).id;
   await addProjectMember(w.projectId, admin, 'admin');
   const viewer = (await createTestUser({ verified: true })).id;
@@ -135,7 +131,7 @@ describe("ISS-2413 c6: the owner's word declares a testing profile, production i
   });
 
   it('the secret link before the profile exists names the owner act that declares it', async () => {
-    const message = await said(chat.alice, 'gửi link nhập mật khẩu chủ shop'); // i18n-allow: planted
+    const message = await said(chat.alice, 'send the shop-owner password link');
     const out = await door('master-secret-links', {
       rid: chat.rid,
       thread: message,
@@ -148,8 +144,8 @@ describe("ISS-2413 c6: the owner's word declares a testing profile, production i
     expect(JSON.stringify(out.body)).toContain('testing_profile.declare');
   });
 
-  it("refuses a message by anyone but the owner, and a shape that misses its profile, writing nothing", async () => {
-    const bob = await said(chat.bob, 'anh ấy bảo tạo đi'); // i18n-allow: planted
+  it('refuses a message by anyone but the owner, and a shape that misses its profile, writing nothing', async () => {
+    const bob = await said(chat.bob, 'he said create it');
     const notHis = await declare(bob, { environment: 'prod', actors: SHOP_OWNER });
     expect(refusalCodes(notHis.body)).toEqual(['SUPPORT_FORGE_ACT_NOT_THE_OWNER']);
     const message = await said(chat.alice, ORDER);
@@ -183,7 +179,7 @@ describe("ISS-2413 c6: the owner's word declares a testing profile, production i
   });
 
   it('keeps every actor already held when a second one is declared', async () => {
-    const message = await said(chat.alice, 'thêm tài khoản nhân viên nữa'); // i18n-allow: planted
+    const message = await said(chat.alice, 'add a staff account too');
     const out = await declare(message, {
       actors: { staff: { role: 'project-member', credential: 'secret://test/staff' } },
     });
@@ -195,7 +191,7 @@ describe("ISS-2413 c6: the owner's word declares a testing profile, production i
   });
 
   it('the secret link then opens the declared slot', async () => {
-    const message = await said(chat.alice, 'gửi link nhập mật khẩu chủ shop'); // i18n-allow: planted
+    const message = await said(chat.alice, 'send the shop-owner password link');
     const out = await door('master-secret-links', {
       rid: chat.rid,
       thread: message,
