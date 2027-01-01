@@ -1,0 +1,1 @@
+**In a shared room, each project's asks stay its own.** Another project can no longer settle or hold them, a confirmer's instruction needs no second confirmation, and a promise's unreadable wait is named.
