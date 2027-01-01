@@ -3,6 +3,7 @@
 //! each time re-placed about three minutes later, and `master status` said only `pane gone`.
 
 use super::*;
+use runner_workspace::bg_session::resident::still_running_pid;
 
 /// Failed starts in a row after which none is tried again until this daemon restarts.
 // six: waits of 1, 2, 4, 8 and 16 minutes pass before the sixth attempt, so a transient fault (a
@@ -21,6 +22,20 @@ pub(crate) struct SpawnFailure {
     pub(crate) first_at: i64,
     pub(crate) last_at: i64,
     pub(crate) detail: String,
+    pub(crate) held: Option<Holder>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) struct Holder {
+    pub(crate) pid: u32,
+    pub(crate) start: Option<String>,
+    pub(crate) refused: u32,
+}
+
+impl Holder {
+    fn gone(&self) -> bool {
+        self.start.is_none() || runner_platform::proc::start_ticks(self.pid) != self.start
+    }
 }
 
 impl SpawnFailure {
@@ -31,6 +46,25 @@ impl SpawnFailure {
     /// The unix second before which no start is tried; `None` once stopped.
     pub(crate) fn next_at(&self) -> Option<i64> {
         (!self.stopped()).then(|| self.last_at + wait_after(self.attempts))
+    }
+
+    fn lift_gone_holder(&mut self) -> Option<Holder> {
+        if !self.held.as_ref()?.gone() {
+            return None;
+        }
+        let h = self.held.take()?;
+        self.attempts = self.attempts.saturating_sub(h.refused);
+        Some(h)
+    }
+
+    fn lifted_by(&self) -> String {
+        match &self.held {
+            Some(h) => format!(
+                "process {} is gone or this runner daemon is restarted",
+                h.pid
+            ),
+            None => "this runner daemon is restarted".into(),
+        }
     }
 
     pub(crate) fn exit(&self) -> runner_core::pane_exit::Exit {
@@ -69,9 +103,23 @@ pub(crate) enum Gate {
     Stopped(SpawnFailure),
 }
 
+fn lift_gone_holders(reg: &mut Registry) {
+    reg.spawn_failed.retain(|_, f| {
+        let Some(h) = f.lift_gone_holder() else {
+            return true;
+        };
+        tracing::info!(
+            "[master] {}: process {} that refused {} start(s) of {} while it still ran is gone, so those refusals no longer count toward the start bound ({} other failed start(s) stand)",
+            f.slug, h.pid, h.refused, f.name, f.attempts
+        );
+        f.attempts > 0
+    });
+}
+
 impl Masters {
     pub(crate) fn spawn_gate(&self, project_id: &str, now: i64) -> Gate {
-        let reg = self.0.lock().expect("masters poisoned");
+        let mut reg = self.0.lock().expect("masters poisoned");
+        lift_gone_holders(&mut reg);
         match reg.spawn_failed.get(project_id) {
             None => Gate::Go,
             Some(f) if f.stopped() => Gate::Stopped(f.clone()),
@@ -91,6 +139,11 @@ impl Masters {
     ) -> SpawnFailure {
         let mut reg = self.0.lock().expect("masters poisoned");
         let kind = kind_of(detail);
+        let holder = still_running_pid(detail).map(|pid| Holder {
+            pid,
+            start: runner_platform::proc::start_ticks(pid),
+            refused: 1,
+        });
         let entry = reg
             .spawn_failed
             .entry(project_id.to_string())
@@ -101,6 +154,13 @@ impl Masters {
                 f.last_at = now;
                 f.kind = kind.clone();
                 f.detail = detail.to_string();
+                if let Some(h) = &holder {
+                    let before = f.held.as_ref().map_or(0, |was| was.refused);
+                    f.held = Some(Holder {
+                        refused: before + 1,
+                        ..h.clone()
+                    });
+                }
             })
             .or_insert_with(|| SpawnFailure {
                 slug: slug.to_string(),
@@ -110,6 +170,7 @@ impl Masters {
                 first_at: now,
                 last_at: now,
                 detail: detail.to_string(),
+                held: holder.clone(),
             });
         entry.clone()
     }
@@ -127,7 +188,8 @@ impl Masters {
     }
 
     fn placements(&self, stopped: bool) -> Vec<runner_proto::master_placement::Stopped> {
-        let reg = self.0.lock().expect("masters poisoned");
+        let mut reg = self.0.lock().expect("masters poisoned");
+        lift_gone_holders(&mut reg);
         let mut out: Vec<_> = reg
             .spawn_failed
             .iter()
@@ -187,8 +249,11 @@ fn start_failure_cause(f: &SpawnFailure) -> String {
         return cause;
     }
     format!(
-        "{cause}; ESCALATION: {} could not be started on {} attempts in a row, the first at unix {}, and no further start is tried until this runner daemon is restarted",
-        f.name, f.attempts, f.first_at
+        "{cause}; ESCALATION: {} could not be started on {} attempts in a row, the first at unix {}, and no further start is tried until {}",
+        f.name,
+        f.attempts,
+        f.first_at,
+        f.lifted_by()
     )
 }
 
@@ -217,8 +282,10 @@ pub(crate) fn withheld_detail(gate: &Gate) -> Option<String> {
         "{} failed start(s) in a row, {} ({}): {}",
         f.attempts,
         if f.stopped() {
-            "the bound is reached and no start is tried until this runner daemon is restarted"
-                .to_string()
+            format!(
+                "the bound is reached and no start is tried until {}",
+                f.lifted_by()
+            )
         } else {
             format!(
                 "the next attempt is not before unix {}",
@@ -316,6 +383,64 @@ mod tests {
             Some(runner_proto::master_placement::Report::default())
         );
         assert_eq!(crate::actors::placements_report(&m, false), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn refusals_on_a_live_process_stop_counting_once_it_is_gone_and_no_other_cause_is_lifted() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("600")
+            .spawn()
+            .expect("a child to hold the old master's place");
+        let held = format!(
+            "could not start forge-master-sid-growth: whether forge-master-sid-growth already runs could not be read, so none is started beside it: the session list leaves forge-master-sid-growth out while its process {} still runs",
+            child.id()
+        );
+        let m = Masters::new();
+        let mut now = 1_000_000;
+        for _ in 0..SPAWN_ATTEMPTS_MAX {
+            m.note_spawn_failed("p", "sid-growth", "forge-master-sid-growth", &held, now);
+            m.note_spawn_failed("q", "other", "forge-master-other", E2BIG, now);
+            now += 3_600;
+        }
+        let Gate::Stopped(f) = m.spawn_gate("p", now) else {
+            panic!("six refusals on a live process did not reach the bound");
+        };
+        let said = start_failure_cause(&f);
+        assert!(
+            said.contains(&format!("until process {} is gone or", child.id())),
+            "{said}"
+        );
+        let Gate::Stopped(other) = m.spawn_gate("q", now) else {
+            panic!("six failed spawns did not reach the bound");
+        };
+        assert!(
+            start_failure_cause(&other).ends_with("until this runner daemon is restarted"),
+            "another cause is lifted by a restart alone"
+        );
+        assert_eq!(m.stopped_placements().len(), 2);
+
+        child.kill().expect("the old master's process is killed");
+        child.wait().expect("and reaped");
+
+        assert_eq!(
+            m.spawn_gate("p", now),
+            Gate::Go,
+            "a gone process still holds the bound"
+        );
+        let stopped = m.stopped_placements();
+        assert_eq!(
+            stopped
+                .iter()
+                .map(|s| s.project_id.as_str())
+                .collect::<Vec<_>>(),
+            ["q"],
+            "only the other cause is still named stopped"
+        );
+        assert!(matches!(
+            m.spawn_gate("q", now + 86_400 * 30),
+            Gate::Stopped(_)
+        ));
     }
 
     #[test]

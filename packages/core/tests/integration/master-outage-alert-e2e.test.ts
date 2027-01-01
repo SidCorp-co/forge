@@ -1,9 +1,12 @@
 // @direct-test-of packages/core/src/devices/master-outage.ts
 // @direct-test-of packages/core/src/devices/placement-report.ts
 
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { transitionSessions } from '../../src/agent-sessions/index.js';
 import { mintPat } from '../../src/credentials/pat.js';
+import { db } from '../../src/db/client.js';
+import { agentSessions } from '../../src/db/schema.js';
 import {
   provideMasterFailurePorts,
   sweepMasterOutages,
@@ -214,6 +217,29 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     expect(told.operator).toEqual([]);
     expect(told.channel).toEqual([]);
     expect(await outages()).toEqual([]);
+  });
+
+  it('ISS-2422 c2: a bound reached while a stale session reads as serving alerts once that session ends', async () => {
+    await seedLandedWorld();
+    const token = await boxToken();
+    await liveMaster('running', new Date());
+    await beat(token, [], [failing({ attempts: 6, errorKind: 'StartRefused' })]);
+    await tellStandingMasterFailures(new Date());
+    expect(told.operator).toEqual([]);
+
+    await transitionSessions(db, {
+      to: 'failed',
+      set: { updatedAt: new Date() },
+      where: eq(agentSessions.projectId, world.projectId),
+      reason: 'its process was read gone',
+      actor: { type: 'sweeper' },
+      source: 'master-outage-alert-e2e',
+    });
+    await tellStandingMasterFailures(new Date());
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('could not be started');
+    expect(told.channel).toHaveLength(1);
+    expect((await outages())[0]?.trigger).toBe('placement_stopped');
   });
 
   it('c3: when the master is placed again exactly one recovery line follows', async () => {

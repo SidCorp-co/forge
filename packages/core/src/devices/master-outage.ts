@@ -126,7 +126,7 @@ async function projectNameOf(projectId: string): Promise<string> {
 }
 
 /** A live master session not parked at a dialog: what `recoverMasterOutages` reads as serving. */
-async function servingMaster(projectId: string, now: Date): Promise<boolean> {
+export async function servingMaster(projectId: string, now: Date): Promise<boolean> {
   const [live] = rowsOf<{ id: string }>(
     await db.execute(sql`
       SELECT s.id FROM agent_sessions s

@@ -11,7 +11,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { logger } from '../lib/logger.js';
-import { raiseMasterOutage, TERMINAL_SESSION_STATUSES } from './master-outage.js';
+import { raiseMasterOutage, servingMaster, TERMINAL_SESSION_STATUSES } from './master-outage.js';
 import { masterFailurePorts } from './ports.js';
 
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
@@ -167,6 +167,8 @@ const WORDS: Record<
  */
 export async function tellMasterFailure(failure: MasterFailureRow): Promise<boolean> {
   if (failure.toldAt) return false;
+  if (failure.kind === 'placement_stopped' && (await servingMaster(failure.projectId, new Date())))
+    return false;
   const [claimed] = rowsOf<{ id: string }>(
     await db.execute(sql`
       UPDATE master_failures SET told_at = GREATEST(now(), detected_at)

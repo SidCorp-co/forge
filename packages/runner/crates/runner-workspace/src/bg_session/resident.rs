@@ -40,9 +40,7 @@ pub async fn presence(name: &str) -> Presence {
         Presence::Gone => {
             if let Some((pid, start)) = seen.get(name) {
                 if start_ticks(*pid).as_ref() == Some(start) {
-                    return Presence::Unanswered(format!(
-                        "the session list leaves {name} out while its process {pid} still runs"
-                    ));
+                    return Presence::Unanswered(unlisted_while_running(name, *pid));
                 }
                 seen.remove(name);
             }
@@ -50,6 +48,15 @@ pub async fn presence(name: &str) -> Presence {
         Presence::Unanswered(_) => {}
     }
     read
+}
+
+pub fn unlisted_while_running(name: &str, pid: u32) -> String {
+    format!("the session list leaves {name} out while its process {pid} still runs")
+}
+
+pub fn still_running_pid(refusal: &str) -> Option<u32> {
+    let (_, rest) = refusal.split_once(" out while its process ")?;
+    rest.split_once(" still runs")?.0.parse().ok()
 }
 
 static SEEN: std::sync::LazyLock<std::sync::Mutex<HashMap<String, (u32, String)>>> =
@@ -563,7 +570,7 @@ mod unlisted_tests {
         assert!(matches!(presence(name).await, Presence::Alive(_)));
         fake.roster("[]");
         match presence(name).await {
-            Presence::Unanswered(why) => assert!(why.contains(&process.id().to_string()), "{why}"),
+            Presence::Unanswered(why) => assert_eq!(still_running_pid(&why), Some(process.id())),
             _ => panic!("a session whose process runs read as gone or alive"),
         }
         process.kill().unwrap();
