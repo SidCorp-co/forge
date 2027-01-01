@@ -28,9 +28,7 @@ export function keyShown(key: string, index: number): string {
   const plain =
     /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key) &&
     words.length <= 6 &&
-    words.every(
-      (w) => (w.length <= 12 && (w.match(/\d/g) ?? []).length <= 2) || isCamelWord(w),
-    );
+    words.every((w) => (w.length <= 12 && (w.match(/\d/g) ?? []).length <= 2) || isCamelWord(w));
   return plain ? key : `<key #${index}>`;
 }
 

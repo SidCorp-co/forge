@@ -51,7 +51,11 @@ export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
  * schema says (where the field is written instead). Where a hidden key could still be read in it,
  * the message is the bare list of keys, placeholders and all.
  */
-function messageWithout(message: string, sent: readonly string[], shown: readonly string[]): string {
+function messageWithout(
+  message: string,
+  sent: readonly string[],
+  shown: readonly string[],
+): string {
   let kept = message;
   sent.forEach((k, i) => {
     if (k !== shown[i]) kept = kept.split(k).join(shown[i]);
