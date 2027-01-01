@@ -149,19 +149,29 @@ export async function resolveSourceHost(
  * The host one stored binding serves — the door a stored change request's merge takes, because the
  * row names its own binding and re-resolving by project could pick a different repository.
  */
-export async function sourceHostForBinding(bindingId: string): Promise<SourceHost> {
+export async function sourceHostForBinding(
+  bindingId: string,
+  projectId: string,
+): Promise<SourceHost> {
   const pair = await findBindingWithConnectionById(bindingId);
-  if (!pair?.binding.active) {
+  if (!pair) {
     throw new SourceHostUnavailable(
       'no_binding',
-      `the source host binding ${bindingId} this change request was stored under is gone or deactivated`,
+      `the source host binding ${bindingId} this change request was stored under is gone, so it cannot be merged through it: bind the repository again, then ask for the merge of the change request as the new binding stores it, once the host's next event on it has reached Forge. ${await sourceDoorFor(projectId)}`,
+      bindingId,
+    );
+  }
+  if (!pair.binding.active) {
+    throw new SourceHostUnavailable(
+      'no_binding',
+      `the source host binding ${bindingId} this change request was stored under is switched off for this project — re-enable it: read it with GET /api/projects/${projectId}/bindings/${bindingId} and write it back active with PUT /api/projects/${projectId}/bindings/${bindingId} { baseRevision, document }. ${await holdersToAsk(projectId)} Nothing was sent to ${pair.binding.provider}.`,
       bindingId,
     );
   }
   if (!pair.connection.active) {
     throw new SourceHostUnavailable(
       'no_connection',
-      `the ${pair.binding.provider} connection behind binding ${bindingId} is gone or deactivated`,
+      `the ${pair.binding.provider} connection behind binding ${bindingId} is switched off for every project sharing it — re-enable it with PATCH /api/integration-connections/${pair.connection.id} (org.admin). ${await holdersToAsk(projectId)} Nothing was sent to ${pair.binding.provider}.`,
       bindingId,
     );
   }

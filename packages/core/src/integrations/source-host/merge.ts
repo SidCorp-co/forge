@@ -351,7 +351,7 @@ export async function mergeStoredChangeRequest(
   try {
     let host: SourceHost;
     try {
-      host = await sourceHostForBinding(row.bindingId);
+      host = await sourceHostForBinding(row.bindingId, row.projectId);
     } catch (err) {
       if (err instanceof SourceHostUnavailable) return refuse(deliveryId, err.reason, err.message);
       throw err;

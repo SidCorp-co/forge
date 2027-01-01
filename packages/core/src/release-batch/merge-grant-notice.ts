@@ -17,7 +17,7 @@ export async function mergeGrantNotice(runId: string): Promise<string | null> {
   const merges = steps.map(label).join(', ');
   try {
     const requests = await db
-      .select({ bindingId: repoPullRequests.bindingId })
+      .select({ bindingId: repoPullRequests.bindingId, projectId: repoPullRequests.projectId })
       .from(repoPullRequests)
       .where(
         inArray(
@@ -25,9 +25,10 @@ export async function mergeGrantNotice(runId: string): Promise<string | null> {
           steps.map((s) => s.pullRequestId),
         ),
       );
+    const bindings = new Map(requests.map((r) => [r.bindingId, r.projectId]));
     const gaps = await Promise.all(
-      [...new Set(requests.map((r) => r.bindingId))].map(async (id) =>
-        (await sourceHostForBinding(id)).mergeGrantGap?.(),
+      [...bindings].map(async ([id, projectId]) =>
+        (await sourceHostForBinding(id, projectId)).mergeGrantGap?.(),
       ),
     );
     const said = gaps.filter(Boolean).join(' ');
