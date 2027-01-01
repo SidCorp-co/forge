@@ -160,3 +160,76 @@ describe('an ask a master takes unmarked (REQ-130 BC-4, ISS-1855 c4)', () => {
     expect(await unrecordedLines()).toHaveLength(0);
   });
 });
+
+describe('ISS-2288 c180: the evening message never repeats an ask whose work is done (FB-1918, REQ-130 BC-5)', () => {
+  const runs =
+    'Scheduled agent runs, last 24h: 4 of 7 took an action (57%); 3 scheduled reads found no change and woke no agent';
+
+  it('the Agenfold evening: two open asks past due, their work done; settled, a draft saying only the runs share misses nothing', async () => {
+    const ids: string[] = [];
+    for (const [i, what] of [
+      'ship the export fix to the customer',
+      'move the nightly backup',
+    ].entries()) {
+      const made = await api(w.owner, 'POST', project('owner-asks'), {
+        askedBy: 'chuongld',
+        source: `Forge-Communicate thread ${i}`,
+        what,
+        carriedBy: 'agenfold master',
+        dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      ids.push(String(made.body.id));
+    }
+    await db.execute(sql`UPDATE support_owner_asks
+      SET due_at = '2026-12-30T10:00:00Z', last_update_at = '2026-12-30T08:00:00Z', created_at = '2026-12-30T07:00:00Z'
+      WHERE id IN (${ids[0]}::uuid, ${ids[1]}::uuid)`);
+
+    const summary = await ownerAskSummaryOf(w.projectId, new Date());
+    const lines = (summary?.lines ?? []).filter((l) => ids.some((id) => l.includes(id)));
+    // red before: the line carried no id, no source and no settling call
+    expect(lines, JSON.stringify(summary)).toHaveLength(2);
+    for (const [i, id] of ids.entries()) {
+      const line = lines.find((l) => l.includes(`ask ${id}`)) ?? '';
+      expect(line).toContain('past its due with no word since');
+      expect(line).toContain(`from Forge-Communicate thread ${i};`);
+      expect(line).toContain(`PATCH /api/projects/${w.projectId}/support/owner-asks/${id}`);
+    }
+    expect(summary?.body ?? '', 'the bell the owner reads names no id or call').not.toContain(
+      'PATCH',
+    );
+
+    const thread = 'check:owner-evening-c180:000000000001';
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${thread}, 'message_in', 'core',
+              ${JSON.stringify({ ownerNotice: { kind: 'owner-evening', lines: [...lines, runs], projectId: w.projectId } })}::jsonb, ${thread})`);
+    const check = (draft: string) =>
+      api(w.owner, 'POST', project('master-draft-checks'), { rid: chat.rid, thread, draft });
+    const draft = 'Of 7 scheduled runs, 4 acted (57%); 3 woke nobody.';
+
+    const open = String((await check(draft)).body.note);
+    expect(open, 'an ask still open is still named').toContain('2 lines whose figures');
+
+    const settled = await api(w.owner, 'PATCH', `${project('owner-asks')}/${ids[0]}`, {
+      status: 'done',
+      note: 'told in the Forge-Communicate thread on 2026-12-31',
+    });
+    expect(settled.status, JSON.stringify(settled.body)).toBe(200);
+    const one = String((await check(draft)).body.note);
+    // red before: the check compared against the lines handed out, so a settled ask stayed missing
+    expect(one).toContain('1 line whose figures');
+    expect(one).toContain(ids[1]);
+    expect(one).not.toContain(ids[0]);
+
+    await api(w.owner, 'PATCH', `${project('owner-asks')}/${ids[1]}`, {
+      status: 'done',
+      note: 'told in the Forge-Communicate thread on 2026-12-31',
+    });
+    const none = String((await check(draft)).body.note);
+    expect(none).not.toContain('whose figures the draft shows none of');
+    const quiet = String((await check('All done today.')).body.note);
+    expect(quiet, 'the runs share is still named').toContain('1 line whose figures');
+    expect(quiet).toContain('Scheduled agent runs');
+  });
+});

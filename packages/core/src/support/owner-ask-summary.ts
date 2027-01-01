@@ -8,7 +8,7 @@ import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
 import { PROMISE_TOOL, type PromiseOwed, roomPromisesOwed } from './master-promise.js';
-import { type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
+import { askTailOf, type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
 import { MASTER_POST } from './thread-answer.js';
 import { type UntrackedTake, untrackedTakeProjects, untrackedTakesOf } from './untracked-take.js';
 
@@ -18,8 +18,10 @@ const DAY_MS = 86_400_000;
 export interface OwnerAskSummary {
   projectId: string;
   title: string;
-  /** Null where nothing slipped: the title is the whole message. */
+  /** Null where nothing slipped: the title is the whole message. What the owner's bell shows. */
   body: string | null;
+  /** The body's lines as the master's notice hands them, each open ask's with what settling it takes (ISS-2288 c180). */
+  lines: string[];
   asks: number;
   slipped: number;
 }
@@ -84,7 +86,7 @@ export async function projectsWithIssueMoves(now: Date): Promise<string[]> {
 
 const STATUS_WORDS = { open: 'open', done: 'done', dropped: 'dropped' } as const;
 
-function lineOf(a: OwnerAskRow, now: Date): string {
+function personLineOf(a: OwnerAskRow, now: Date): string {
   const due = a.dueAt.toISOString().slice(0, 16).replace('T', ' ');
   const parts = [
     `${a.what} (${a.askedBy}, carried by ${a.carriedBy})`,
@@ -95,6 +97,11 @@ function lineOf(a: OwnerAskRow, now: Date): string {
     a.note ? `last word: ${a.note}` : null,
   ];
   return parts.filter(Boolean).join('; ');
+}
+
+/** An ask's line in the master's notice: an open one carries its id, its source and the call that settles it. */
+function lineOf(a: OwnerAskRow, now: Date): string {
+  return `${personLineOf(a, now)}${a.status === 'open' ? askTailOf(a) : ''}`;
 }
 
 const promiseLine = (p: PromiseOwed) =>
@@ -164,22 +171,24 @@ export async function ownerAskSummaryOf(
       projectId,
       title: `Today: ${asks.length} ${noun}, none slipped`,
       body: null,
+      lines: [],
       asks: asks.length,
       slipped: 0,
     };
   }
+  const others = [
+    ...unrecorded.map(
+      (at) =>
+        `- an ask taken at ${at.toISOString().slice(11, 16)} UTC has no record: no owner, no due time`,
+    ),
+    ...untracked.map(untrackedLine),
+    ...late.map(promiseLine),
+  ];
   return {
     projectId,
     title: `Today: ${asks.length} ${noun}, ${slipped.length + missed} slipped`,
-    body: [
-      ...asks.map((a) => `- ${lineOf(a, now)}`),
-      ...unrecorded.map(
-        (at) =>
-          `- an ask taken at ${at.toISOString().slice(11, 16)} UTC has no record: no owner, no due time`,
-      ),
-      ...untracked.map(untrackedLine),
-      ...late.map(promiseLine),
-    ].join('\n'),
+    body: [...asks.map((a) => `- ${personLineOf(a, now)}`), ...others].join('\n'),
+    lines: [...asks.map((a) => `- ${lineOf(a, now)}`), ...others],
     asks: asks.length + missed,
     slipped: slipped.length + missed,
   };

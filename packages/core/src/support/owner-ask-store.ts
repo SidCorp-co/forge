@@ -129,3 +129,14 @@ export const slippedAsk = (a: Pick<OwnerAskRow, 'status' | 'dueAt' | 'lastUpdate
   a.status === 'open' &&
   a.dueAt.getTime() < now.getTime() &&
   a.lastUpdateAt.getTime() <= a.dueAt.getTime();
+
+// ISS-2288 c180: an open ask's line in the evening notice ends with what settling it takes, so a master that finds
+// its work done settles it and leaves it out; the draft check and the screen read the line's figures without it.
+const ASK_TAIL = /\s\[ask ([0-9a-f-]{36}), from .*\]$/;
+
+export const askTailOf = (a: Pick<OwnerAskRow, 'id' | 'projectId' | 'source'>): string =>
+  ` [ask ${a.id}, from ${a.source ?? 'no source recorded'}; once done, settle it: PATCH /api/projects/${a.projectId}/support/owner-asks/${a.id} {"status":"done","note":"<where it was told>"}]`;
+
+export const askIdOfLine = (line: string): string | null => line.match(ASK_TAIL)?.[1] ?? null;
+
+export const withoutAskTail = (line: string): string => line.replace(ASK_TAIL, '');

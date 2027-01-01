@@ -4,6 +4,7 @@ import { supportActions } from '../db/schema-support.js';
 import { readersOfConfig, supportConfigOf } from './grants.js';
 import { noticeStandingRefusal } from './notice-standing.js';
 import { no, type Outcome } from './outcome.js';
+import { withoutAskTail } from './owner-ask-store.js';
 import { isWindowedNotice, postedThatDay } from './owner-notice-window.js';
 import { noContentRefusal } from './post-content.js';
 import { reportThreadFor } from './report-thread.js';
@@ -167,7 +168,8 @@ export async function checkResult(
           null,
           [],
           input.master ? 'master' : 'session',
-          firing.ownerNotice?.lines,
+          // an ask's id and settling call are no figure the notice handed (ISS-2288 c180)
+          firing.ownerNotice?.lines?.map(withoutAskTail),
         );
   if (admitted && !admitted.ok) return admitted;
   // where the finding lands, read before the firing's one result is claimed: a room with no thread
