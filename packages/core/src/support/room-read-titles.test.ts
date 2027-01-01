@@ -188,6 +188,11 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     why: 'only matches the case title against the keep-moving title to mark the nudge; the title is never shown to a room',
   },
   {
+    file: 'case-untold.ts',
+    at: 'title: cases.title',
+    why: "selects a resolved case's title only for the master's brief (masters/owed-cases.ts:casesUntoldLine, ISS-2391), which names the case to its master; it never reaches a room",
+  },
+  {
     file: 'case-answer.ts',
     at: 'title: cases.title',
     why: "selects the case's title only to hand it to caseAnswerNote, which words it through titleWords before the agent reads it",
