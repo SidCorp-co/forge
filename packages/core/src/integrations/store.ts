@@ -279,6 +279,7 @@ export function pendingConnectionRow(
     displayName: input.displayName ?? null,
     config: input.config ?? {},
     secretsEnc: input.secrets ? encryptJson(input.secrets) : null,
+    requested: null,
     active: true,
     breakerOpenedAt: null,
     breakerRecord: null,

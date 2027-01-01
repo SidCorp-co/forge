@@ -1,3 +1,4 @@
+import type { SecretRequest } from '@forge/contracts/secret-slots';
 import {
   VARIABLE_ASK_KINDS,
   VARIABLE_EVENT_ACTS,
@@ -34,7 +35,9 @@ export const NAMED_SECRET_KEY_PREFIX = 'secret://';
  * A project's environment variable (REQ-80 BC-1, BC-2): a key at a scope (every environment, or one
  * the project document declares), its secret and protected flags. Its value is never here: it is the
  * `project_secrets` row `(project_id, 'var', secret_name)`, encrypted by the same vault, and the
- * fingerprint is a keyed digest of it.
+ * fingerprint is a keyed digest of it. An entry a room agent asked for and nobody filled yet holds no
+ * value: its fingerprint is null and `requested` names the asks waiting on it (ISS-2411); a fill moves
+ * the same entry to set, and the asks clear once their threads are told.
  */
 export const projectVariables = pgTable(
   'project_variables',
@@ -49,7 +52,12 @@ export const projectVariables = pgTable(
     protected: boolean('protected').notNull(),
     secretScope: text('secret_scope').notNull().default(VARIABLE_SECRET_SCOPE),
     secretName: text('secret_name').notNull(),
-    fingerprint: text('fingerprint').notNull(),
+    fingerprint: text('fingerprint'),
+    /** The value's name while it holds one: the value FK reads it, so a requested entry needs no value row. */
+    valueName: text('value_name').generatedAlwaysAs(
+      sql`CASE WHEN fingerprint IS NOT NULL THEN secret_name END`,
+    ),
+    requested: jsonb('requested').$type<SecretRequest>(),
     version: integer('version').notNull().default(1),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
@@ -64,7 +72,7 @@ export const projectVariables = pgTable(
     ),
     value: foreignKey({
       name: 'project_variables_value_fk',
-      columns: [t.projectId, t.secretScope, t.secretName],
+      columns: [t.projectId, t.secretScope, t.valueName],
       foreignColumns: [projectSecrets.projectId, projectSecrets.scope, projectSecrets.name],
     }),
     valueUq: uniqueIndex('project_variables_value_uq').on(t.projectId, t.secretScope, t.secretName),
@@ -77,6 +85,13 @@ export const projectVariables = pgTable(
       sql`${t.secretScope} = 'var' OR (${t.secret} AND ${t.environment} IS NULL AND ${t.protected} = false)`,
     ),
     versionChk: check('project_variables_version_chk', sql`${t.version} >= 1`),
+    requestedChk: check(
+      'project_variables_requested_chk',
+      sql`${t.fingerprint} IS NOT NULL OR ${t.requested} IS NOT NULL`,
+    ),
+    requestedIdx: index('project_variables_requested_idx')
+      .using('gin', t.requested)
+      .where(sql`requested IS NOT NULL`),
   }),
 );
 

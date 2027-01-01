@@ -154,6 +154,12 @@ export {
   recordMachineDelivery,
 } from './variables-machine-door.js';
 export {
+  type RequestedEntry,
+  requestEntry,
+  requestedEntries,
+  setEntryRequest,
+} from './variables-requests.js';
+export {
   protectedReaders,
   RULING_MASTER_DOOR,
   RULING_ON_PAGE,

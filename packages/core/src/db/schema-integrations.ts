@@ -1,4 +1,5 @@
 import type { Said } from '@forge/contracts/said';
+import type { SecretRequest } from '@forge/contracts/secret-slots';
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -93,6 +94,8 @@ export const integrationConnections = pgTable(
     // The ONE encrypted copy of the credential — rotate once, every binding
     // follows. Same <iv:12><tag:16><ct> format as project_integrations.
     secretsEnc: bytea('secrets_enc'),
+    /** The asks a room agent made for this credential, waiting to hear it was set (ISS-2411). */
+    requested: jsonb('requested').$type<SecretRequest>(),
     active: boolean('active').notNull().default(true),
     breakerOpenedAt: timestamp('breaker_opened_at', { withTimezone: true }),
     breakerRecord: jsonb('breaker_record').$type<BreakerRecord>(),

@@ -56,11 +56,7 @@ export async function tellSlotFilled(p: OutboxEventPayload<'secret.slotFilled'>)
     }
     const conversationId = room ? await knownThread(room, first.thread) : null;
     const filled = await db.transaction(async (tx) => {
-      const rows = await fillAsks(
-        tx,
-        [first, ...rest].map((a) => a.id),
-        fill,
-      );
+      const rows = await fillAsks(tx, [first, ...rest], fill);
       const ask = rows[0];
       if (ask && room) {
         await insertAction(

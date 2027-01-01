@@ -1445,7 +1445,6 @@
         "supportPromises",
         "supportRoomDecisions",
         "chatTemporaryAccounts",
-        "supportSecretAsks",
         "supportReplyVerdicts",
         "supportReplayFixtures",
         "supportReplayChecks",

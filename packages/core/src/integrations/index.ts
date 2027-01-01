@@ -29,6 +29,12 @@ export {
 export { heldBindingWithConnection } from './binding-read.js';
 export { type ConnectionConfigPatch, patchedConnectionConfig } from './connection-config-patch.js';
 export {
+  type RequestedConnection,
+  requestConnection,
+  requestedConnections,
+  setConnectionRequest,
+} from './credential-requests.js';
+export {
   connectionCredentialFilled,
   connectionSlotKey,
   credentialFieldOf,

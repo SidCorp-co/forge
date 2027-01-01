@@ -689,7 +689,7 @@ export interface OutboxEventPayloads
 	/**
 	 * A secret slot was given a value through any door (ISS-1348): a variable at one scope, a project
 	 * secret (`secret://`), or an integration connection's credential. `slot` names it as the room's
-	 * secret asks do (`support_secret_asks.slot_key`); `fingerprint` is the keyed digest the slot's
+	 * secret asks do (`SecretRequest.slotKey` on the entry asked for); `fingerprint` is the keyed digest the slot's
 	 * audit keeps, never the value; `via` says whether a page or a one-time write URL set it, and
 	 * `by` the account that set it through a page (null for a write URL, which names none).
 	 */

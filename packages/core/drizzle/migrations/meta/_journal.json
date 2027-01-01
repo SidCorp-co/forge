@@ -6028,6 +6028,13 @@
       "when": 1868918400000,
       "tag": "0989_the_master_access_guide_teaches_the_secret_flag_and_named_secrets",
       "breakpoints": true
+    },
+    {
+      "idx": 977,
+      "version": "7",
+      "when": 1869004800000,
+      "tag": "0990_a_secret_ask_is_a_state_of_its_entry",
+      "breakpoints": true
     }
   ]
 }

@@ -57,7 +57,8 @@ const ask = (body: Record<string, unknown>, projectId = hubId, as = token) =>
   });
 const asks = () =>
   rows<{ project_id: string; asked_by_project_id: string | null }>(
-    sql`SELECT project_id::text, asked_by_project_id::text FROM support_secret_asks`,
+    sql`SELECT a->>'projectId' AS project_id, a->>'askedByProjectId' AS asked_by_project_id
+          FROM project_variables v, jsonb_array_elements(v.requested->'asks') a`,
   );
 
 async function testingProfile(projectId: string, ref: string) {

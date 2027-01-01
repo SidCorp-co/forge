@@ -230,6 +230,7 @@ describe('ISS-1346: the secret link names a project of the room’s reach', () =
 describe('ISS-1348: one secret act for every kind of slot', () => {
   let thread = '';
   let asked: SecretLink;
+  let requestedEntry = '';
 
   it('links a production variable not held yet to its field, and refuses each kind by name (c1)', async () => {
     thread = await threadOf('Cần GOOGLE_CLIENT_SECRET cho production'); // i18n-allow: "need GOOGLE_CLIENT_SECRET for production"
@@ -246,10 +247,12 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
     );
     const link = new URL(asked.link);
     expect(link.pathname).toBe(`/projects/${own.slug}/settings`);
-    // the link lands on the request it recorded, on the one Secrets page
-    const [recorded] = await rows<{ id: string; why: string; example: string }>(
-      sql`SELECT id, why, example FROM support_secret_asks WHERE thread = ${thread} ORDER BY created_at LIMIT 1`,
-    );
+    // the link lands on the request it recorded, a state of the entry it asks for (ISS-2411 c4)
+    const [recorded] = await rows<Record<'id' | 'why' | 'example' | 'entry', string>>(sql`
+      SELECT a->>'id' AS id, a->>'why' AS why, a->>'example' AS example, v.id::text AS entry
+        FROM project_variables v, jsonb_array_elements(v.requested->'asks') a
+       WHERE a->>'thread' = ${thread} AND v.fingerprint IS NULL ORDER BY a->>'at' LIMIT 1`);
+    requestedEntry = recorded?.entry ?? '';
     expect(link.search).toBe(`?tab=variables&ask=${recorded?.id}`);
     expect(recorded).toMatchObject({
       why: 'Driver sign-in with Google needs it before the release',
@@ -362,10 +365,13 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
       new_fingerprint: set.body.fingerprint,
       detail: { via: 'presigned', from: '203.0.113.7 curl/8.5.0' },
     });
-    const [use] = await rows<{ write_used_at: Date | null; write_used_from: string }>(sql`
-      SELECT write_used_at, write_used_from FROM support_secret_asks WHERE thread = ${thread} AND write_hash IS NOT NULL`);
-    expect(use?.write_used_at).not.toBeNull();
-    expect(use?.write_used_from).toBe('203.0.113.7 curl/8.5.0');
+    // the fill moved the requested entry to set: the same one row, its URL spent from that address
+    const from = '203.0.113.7 curl/8.5.0';
+    expect(
+      await rows(sql`
+        SELECT id::text, fingerprint, requested->'asks'->0->'write'->>'usedFrom' AS used_from
+          FROM project_variables WHERE key = 'GOOGLE_CLIENT_SECRET' AND environment = 'production'`),
+    ).toEqual([{ id: requestedEntry, fingerprint: set.body.fingerprint, used_from: from }]);
 
     const late = linkOf(
       await secretLink(room, {
@@ -377,9 +383,9 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
         presign: true,
       }),
     );
-    await rows(
-      sql`UPDATE support_secret_asks SET write_expires_at = now() - interval '1 minute' WHERE slot_key LIKE '%:staging:LATE'`,
-    );
+    await rows(sql`
+      UPDATE project_variables SET requested = jsonb_set(requested, '{asks,0,write,expiresAt}', '"2000-01-01T00:00:00.000Z"')
+       WHERE key = 'LATE' AND environment = 'staging'`);
     expect(await hit(String(late.write?.url), 'PUT', VALUE)).toMatchObject({
       status: 409,
       code: 'SUPPORT_SECRET_WRITE_EXPIRED',

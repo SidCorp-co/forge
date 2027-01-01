@@ -97,11 +97,13 @@ const toldIn = async (thread: string) =>
     .map((r) => r.note)
     .filter((n) => n.includes('now holds a value'));
 
+/** When ask `id` was marked filled on its entry (ISS-2411 c4); null while it waits. */
 const filledAt = async (id: string) =>
   (
-    await rows<{ at: Date | null }>(
-      sql`SELECT filled_at AS at FROM support_secret_asks WHERE id = ${id}::uuid`,
-    )
+    await rows<{ at: string | null }>(sql`
+      SELECT a->'filled'->>'at' AS at
+        FROM project_variables v, jsonb_array_elements(v.requested->'asks') a
+       WHERE a->>'id' = ${id}`)
   )[0]?.at ?? null;
 
 beforeAll(async () => {

@@ -1,10 +1,11 @@
 // The rows behind a project's environment variables (REQ-80): the variable, its value in the one
 // secret store (`project_secrets` under the reserved scope), the proposals agents make and the audit.
 // Every write here runs inside the caller's transaction, so a value and the row naming it land
-// together or not at all.
+// together or not at all. An entry asked for and holding no value yet (ISS-2411) is read by no value
+// read here: `variables-requests.ts` reads it, and the first value written at its key takes it over.
 
 import type { VariableEventAct } from '@forge/contracts/variables';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { projectSecrets } from '../db/schema-project-config.js';
 import {
@@ -16,32 +17,40 @@ import {
 } from '../db/schema-project-variables.js';
 import { emitEvents } from '../outbox/index.js';
 
-export type VariableRow = typeof projectVariables.$inferSelect;
+type EntryRow = typeof projectVariables.$inferSelect;
+/** An entry holding a value: every read here answers these alone. */
+export type VariableRow = EntryRow & { fingerprint: string };
 export type ProposalRow = typeof projectVariableProposals.$inferSelect;
 export type EventRow = typeof projectVariableEvents.$inferSelect;
+
+const held = isNotNull(projectVariables.fingerprint);
+const heldRows = (rows: EntryRow[]) => rows as VariableRow[];
 
 /** The name a value is stored under: one per variable or proposal, never reused. */
 export const valueNameOf = (kind: 'v' | 'p', id: string) => `${kind}-${id.replaceAll('-', '')}`;
 
 export async function listVariables(projectId: string, tx: Tx = db): Promise<VariableRow[]> {
-  return tx
+  const rows = await tx
     .select()
     .from(projectVariables)
     .where(
       and(
         eq(projectVariables.projectId, projectId),
         eq(projectVariables.secretScope, VARIABLE_SECRET_SCOPE),
+        held,
       ),
     )
     .orderBy(projectVariables.key, projectVariables.environment);
+  return heldRows(rows);
 }
 
 export async function listAllValues(projectId: string, tx: Tx = db): Promise<VariableRow[]> {
-  return tx
+  const rows = await tx
     .select()
     .from(projectVariables)
-    .where(eq(projectVariables.projectId, projectId))
+    .where(and(eq(projectVariables.projectId, projectId), held))
     .orderBy(projectVariables.key, projectVariables.environment);
+  return heldRows(rows);
 }
 
 export async function sensitiveStored(projectId: string): Promise<{ name: string; enc: Buffer }[]> {
@@ -96,7 +105,8 @@ export async function holdNamedSecret(
       ],
       set: {
         fingerprint: row.fingerprint,
-        version: sql`${projectVariables.version} + 1`,
+        // a requested entry taken over is its first value, not a change of one (ISS-2411)
+        version: sql`CASE WHEN ${projectVariables.fingerprint} IS NULL THEN ${projectVariables.version} ELSE ${projectVariables.version} + 1 END`,
         updatedBy: row.userId,
         updatedAt: new Date(),
       },
@@ -116,10 +126,11 @@ export async function namedSecretRow(
         eq(projectVariables.projectId, projectId),
         eq(projectVariables.secretScope, scope),
         eq(projectVariables.secretName, name),
+        held,
       ),
     )
     .limit(1);
-  return row ?? null;
+  return (row as VariableRow | undefined) ?? null;
 }
 
 export async function releaseNamedSecret(
@@ -157,10 +168,10 @@ export async function variableById(
   const q = tx
     .select()
     .from(projectVariables)
-    .where(and(eq(projectVariables.projectId, projectId), eq(projectVariables.id, id)))
+    .where(and(eq(projectVariables.projectId, projectId), eq(projectVariables.id, id), held))
     .limit(1);
   const [row] = lock ? await q.for('update') : await q;
-  return row ?? null;
+  return (row as VariableRow | undefined) ?? null;
 }
 
 export async function variableAt(
@@ -179,11 +190,12 @@ export async function variableAt(
         environment === null
           ? isNull(projectVariables.environment)
           : eq(projectVariables.environment, environment),
+        held,
       ),
     )
     .limit(1)
     .for('update');
-  return row ?? null;
+  return (row as VariableRow | undefined) ?? null;
 }
 
 export async function keysHeld(projectId: string, keys: readonly string[]): Promise<Set<string>> {
@@ -192,7 +204,11 @@ export async function keysHeld(projectId: string, keys: readonly string[]): Prom
     .select({ key: projectVariables.key })
     .from(projectVariables)
     .where(
-      and(eq(projectVariables.projectId, projectId), inArray(projectVariables.key, [...keys])),
+      and(
+        eq(projectVariables.projectId, projectId),
+        inArray(projectVariables.key, [...keys]),
+        held,
+      ),
     );
   return new Set(rows.map((r) => r.key));
 }
@@ -253,6 +269,11 @@ export async function valuesOf(
   return new Map(rows.map((r) => [r.name, r.valueEnc]));
 }
 
+/**
+ * A new variable's row, its value already stored under `valueNameOf('v', row.id)`. An entry asked for
+ * at the same key and scope is taken over in place (ISS-2411): it moves from requested to set, keeping
+ * its id and the asks still to hear of it, so a fill never leaves a second row beside the request.
+ */
 export async function insertVariable(
   tx: Tx,
   row: {
@@ -266,6 +287,28 @@ export async function insertVariable(
     userId: string | null;
   },
 ): Promise<VariableRow> {
+  const values = {
+    secret: row.secret,
+    protected: row.protected,
+    secretName: valueNameOf('v', row.id),
+    fingerprint: row.fingerprint,
+    updatedBy: row.userId,
+  };
+  const [taken] = await tx
+    .update(projectVariables)
+    .set({ ...values, createdBy: row.userId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(projectVariables.projectId, row.projectId),
+        eq(projectVariables.key, row.key),
+        row.environment === null
+          ? isNull(projectVariables.environment)
+          : eq(projectVariables.environment, row.environment),
+        isNull(projectVariables.fingerprint),
+      ),
+    )
+    .returning();
+  if (taken) return taken as VariableRow;
   const [inserted] = await tx
     .insert(projectVariables)
     .values({
@@ -273,16 +316,12 @@ export async function insertVariable(
       projectId: row.projectId,
       key: row.key,
       environment: row.environment,
-      secret: row.secret,
-      protected: row.protected,
-      secretName: valueNameOf('v', row.id),
-      fingerprint: row.fingerprint,
+      ...values,
       createdBy: row.userId,
-      updatedBy: row.userId,
     })
     .returning();
   if (!inserted) throw new Error('variables: the insert returned no row');
-  return inserted;
+  return inserted as VariableRow;
 }
 
 export async function updateVariable(
@@ -309,7 +348,7 @@ export async function updateVariable(
     .where(eq(projectVariables.id, id))
     .returning();
   if (!updated) throw new Error(`variables: variable ${id} vanished inside its own update`);
-  return updated;
+  return updated as VariableRow;
 }
 
 export async function deleteVariable(tx: Tx, row: VariableRow): Promise<void> {

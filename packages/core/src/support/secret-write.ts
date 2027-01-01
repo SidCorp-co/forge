@@ -157,7 +157,7 @@ secretWriteRoutes.put(
     const ask = await claimWrite(token, from);
     if (!ask) return unusable(c, token);
     if (value === '' || value === FILTERED) {
-      await releaseWrite(ask.id);
+      await releaseWrite(ask);
       return refuse(
         c,
         'SUPPORT_SECRET_WRITE_EMPTY',
@@ -175,7 +175,7 @@ secretWriteRoutes.put(
       });
     } catch (err) {
       // the slot's own door refused it, or it failed: nothing was set, so the URL still holds
-      await releaseWrite(ask.id);
+      await releaseWrite(ask);
       throw err;
     }
   },
