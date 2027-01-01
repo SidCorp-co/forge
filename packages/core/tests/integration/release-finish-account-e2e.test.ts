@@ -100,6 +100,10 @@ async function cut(): Promise<{ runId: string; version: string; issueId: string 
       sql`UPDATE jobs SET status = 'done', finished_at = now() WHERE pipeline_run_id = ${runId}`,
     ),
   );
+  // the job deployed before it ended: a done job that deployed nothing finishes nothing (ISS-2403 c16)
+  await db.execute(sql`
+    INSERT INTO release_attempts (run_id, stage, idempotency_key, verdict)
+    VALUES (${runId}, 'deploy', 'deployed-by-its-job', 'ok')`);
   return { runId, version: String(version), issueId };
 }
 

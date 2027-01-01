@@ -133,6 +133,12 @@ async function cut(): Promise<{ runId: string; version: string; issueId: string 
   return { runId, version: String(version), issueId };
 }
 
+/** The deploy a release job made before it ended done: one that deployed nothing finishes nothing (ISS-2403 c16). */
+const deployedByItsJob = (runId: string) =>
+  db.execute(sql`
+    INSERT INTO release_attempts (run_id, stage, idempotency_key, verdict)
+    VALUES (${runId}, 'deploy', 'deployed-by-its-job', 'ok')`);
+
 const deploy = (runId: string) =>
   call('POST', '/integrations/coolify/deploy', { pipelineRunId: runId });
 const confirm = (bindingId: string) =>
@@ -229,6 +235,7 @@ describe('a release over a production of two sites (ISS-1077)', () => {
 
   it('refuses a record naming a site production does not declare', async () => {
     const { runId, version } = await cut();
+    await deployedByItsJob(runId);
     const refused = await refusedFinish(runId, {
       sites: [
         { name: 'live', serves: version },
@@ -279,6 +286,7 @@ describe('a release over a production of two sites (ISS-1077)', () => {
       },
     });
     const { runId, version, issueId } = await cut();
+    await deployedByItsJob(runId);
 
     await call('POST', `/release-batches/${runId}/finish`, { commit: COMMIT });
     const { finishReleaseBatch } = await import('../../src/release-batch/finish.js');
