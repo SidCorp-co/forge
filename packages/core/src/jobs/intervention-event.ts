@@ -6,7 +6,7 @@ import { lockXact } from '../lib/advisory-lock.js';
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** What the operator did. Widen this, never the `kind` — see the edge below. */
-type InterventionAction = 'cancel' | 'resume' | 'answer' | 'inject';
+type InterventionAction = 'cancel' | 'resume' | 'answer' | 'inject' | 'retry';
 
 export interface InterventionEventInput {
   jobId: string;
@@ -16,6 +16,7 @@ export interface InterventionEventInput {
   reason: string;
   source: 'rest' | 'mcp';
   previousStatus: string;
+  link?: { retries: string } | { retriedBy: string };
 }
 
 /**
@@ -48,5 +49,6 @@ export async function insertInterventionEvent(
     source: input.source,
     previousStatus: input.previousStatus,
     issueId: input.issueId,
+    ...input.link,
   });
 }

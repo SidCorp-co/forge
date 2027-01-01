@@ -4,6 +4,7 @@
 // store and every surface; lane B builds the runtime and the acts against these types alone.
 
 import { z } from "zod";
+import type { JobRetryLinks } from "./jobs.js";
 import type { RefusalStatuses } from "./refusal.js";
 import type { Said } from "./said.js";
 import type { StandingGroup, WaitingKind, WaitingOn } from "./standing.js";
@@ -1005,6 +1006,7 @@ export interface StewardRunView {
 	failure: string | null;
 	/** The job a runner act ran as, or the assistant turn a gateway act ran as. */
 	jobId: string | null;
+	jobRetry: JobRetryLinks | null;
 	turnId: string | null;
 	queuedAt: string;
 	startedAt: string | null;

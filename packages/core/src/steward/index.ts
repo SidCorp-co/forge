@@ -13,6 +13,7 @@ export { dispatchStewardRuns } from './dispatch.js';
 export { stewardFactsVersion } from './facts-version.js';
 export { breakdownsHeldBySteward } from './holds.js';
 export { revokeUnstartedJobTokens, stewardJobCredential } from './job.js';
+export { retryStewardJob } from './job-retry.js';
 export { type LessonsPassTally, runLessonsPass } from './lessons-pass.js';
 export { type MasterAccounts, provideStewardPorts, provideStewardStandings } from './ports.js';
 export { runStewardReaskOnce } from './reask-once.js';

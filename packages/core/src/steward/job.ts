@@ -13,7 +13,7 @@ import { ROLE_RUBRICS } from '@forge/contracts/support-reply-audit';
 import { and, eq, like, or, sql } from 'drizzle-orm';
 import { lockPatName, revokeLiveTokens } from '../credentials/pat.js';
 import { turnAuthorityRefusalOf } from '../credentials/turn-credential.js';
-import { db, type Tx } from '../db/client.js';
+import { db, type Tx, type TxOnly } from '../db/client.js';
 import { jobs, personalAccessTokens, runners } from '../db/schema.js';
 import { finalizeJobDone, PANE_LOST_REPEATEDLY } from '../jobs/index.js';
 import { env } from '../lib/env.js';
@@ -113,6 +113,7 @@ export async function enqueueStewardJob(
   run: RunRow,
   acts: readonly StewardAct[],
   placing: JobPlacing = { kind: 'now' },
+  retry?: { of: string; alongside: (tx: TxOnly, jobId: string) => Promise<void> },
 ): Promise<JobStart> {
   if ((await boxesOf(run.projectId)).length === 0) {
     return {
@@ -143,6 +144,7 @@ export async function enqueueStewardJob(
     },
     ...(placing.kind === 'after' ? { retryAfterAt: placing.at } : {}),
     ...(placing.kind === 'held' ? { heldFor: PANE_LOST_REPEATEDLY } : {}),
+    ...(retry ? { retry } : {}),
   });
   if (placing.kind === 'held') await tellHeld(run, jobId, placing.said);
   return { ok: true, jobId };

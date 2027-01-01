@@ -69,6 +69,7 @@ export { resolveSessionMcpServers } from './resolve-job-mcp-servers.js';
 export { RESTART_NEVER_TYPES, restartStalledJob } from './restart-stalled.js';
 export { resumeHeldJob } from './resume-job.js';
 export { jobEventsRetention } from './retention.js';
+export { retryLinksOf } from './retry-links.js';
 export { heartbeatBeatSql, heartbeatReapedSql } from './session-kinds.js';
 export { runStaleSweep } from './stale-detector.js';
 export { insertJobRow } from './writes.js';

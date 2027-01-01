@@ -169,6 +169,13 @@ interface JobsPorts {
    * retry copies its payload, so without this a brief its tools outlived is replayed every attempt.
    */
   currentBrief(job: { type: string; projectId: string; payload: unknown }): Promise<string | null>;
+  retryStewardJob(
+    job: { id: string; projectId: string; payload: unknown; status: string },
+    alongside: (tx: Tx, jobId: string) => Promise<void>,
+  ): Promise<
+    | { ok: true; jobId: string }
+    | { ok: false; code: 'JOB_RETRY_SUBJECT_BUSY' | 'JOB_RETRY_NOT_RETRIED_HERE'; detail: string }
+  >;
   /** Re-dispatches a schedule's session on another box after a failover-class failure. */
   redispatchScheduleSessionOnFailover(
     sessionId: string,

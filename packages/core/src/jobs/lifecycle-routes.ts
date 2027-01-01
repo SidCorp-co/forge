@@ -2,6 +2,7 @@ import { REASON_LINE_MAX } from '@forge/contracts/comments';
 import { OCCUPYING_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { currentPatScope } from '../credentials/pat-scope.js';
 import { loadProjectAccess } from '../lib/authz.js';
 import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../middleware/auth.js';
 import { assertInstanceAdmin } from '../middleware/require-admin.js';
@@ -20,6 +21,7 @@ import { jobsPorts } from './ports.js';
 import { salvageSchema } from './prior-attempts.js';
 import { refuseJob } from './refusals.js';
 import { resumeHeldJob } from './resume-job.js';
+import { retryStoppedJob } from './retry-asked.js';
 import { failJobFromRunner } from './runner-finish.js';
 import { ackJob, confirmJobKill } from './service.js';
 
@@ -49,6 +51,12 @@ const cancelBodySchema = z
   })
   .strict();
 
+const retryBodySchema = z
+  .object({
+    reason: z.string().trim().min(1).max(REASON_LINE_MAX),
+  })
+  .strict();
+
 const killAckBodySchema = z
   .object({
     outcome: z.enum(['killed', 'not_found']),
@@ -70,6 +78,17 @@ export function assertJobOnDevice(job: { deviceId: string | null }, deviceId: st
 export async function assertMayCancelJob(projectId: string, userId: string): Promise<void> {
   if (holds(await loadProjectAccess(projectId, userId), 'project.write')) return;
   await assertInstanceAdmin(userId);
+}
+
+export async function assertMayRetryJob(projectId: string, userId: string): Promise<void> {
+  const seat = currentPatScope()?.seat;
+  if (seat?.kind === 'master' && seat.projectId === projectId) return;
+  const person = seat === undefined || seat.kind === 'person';
+  if (person && holds(await loadProjectAccess(projectId, userId), 'project.admin')) return;
+  throw refuseJob(
+    'JOB_RETRY_FORBIDDEN',
+    `a retry of a job of project ${projectId} is its placed master's, from its own pane, or a project admin's; this is ${seat ? seat.what : 'a person who does not hold project.admin there'}. Nothing was written.`,
+  );
 }
 
 const ON_DEVICE = requiresByRule(
@@ -292,5 +311,29 @@ jobLifecycleUserRoutes.post(
       source: 'rest',
     });
     return c.json(result);
+  },
+);
+
+jobLifecycleUserRoutes.post(
+  '/:id/retry',
+  requireAuth(),
+  assertEmailVerified(),
+  zValidator('param', jobIdParamSchema),
+  requiresByRule(
+    'jobs/lifecycle-routes.ts:assertMayRetryJob',
+    "the project's placed master, or a person holding project.admin on the job's project",
+  ),
+  zValidator('json', retryBodySchema),
+  async (c) => {
+    const { id } = c.req.valid('param');
+    const userId = c.get('userId');
+    const job = await loadJob(id);
+    await assertMayRetryJob(job.projectId, userId);
+    const result = await retryStoppedJob(id, {
+      actorUserId: userId,
+      reason: c.req.valid('json').reason,
+      source: 'rest',
+    });
+    return c.json(result, 201);
   },
 );

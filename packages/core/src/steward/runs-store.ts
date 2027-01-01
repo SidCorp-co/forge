@@ -20,7 +20,7 @@ import { NOT_AN_END_DOORS } from './acts-store.js';
 
 export type RunRow = typeof stewardRuns.$inferSelect;
 
-const LIVE = ['queued', 'running'] as const;
+export const LIVE_RUN_STATES = ['queued', 'running'] as const;
 
 export function orderedActs(acts: Iterable<StewardAct>): StewardAct[] {
   const held = new Set(acts);
@@ -67,7 +67,7 @@ export async function foldTrigger(tx: Tx, t: TriggerIn): Promise<Folded> {
       and(
         eq(stewardRuns.subjectKind, t.subject.kind),
         eq(stewardRuns.subjectId, t.subject.id),
-        inArray(stewardRuns.state, [...LIVE]),
+        inArray(stewardRuns.state, [...LIVE_RUN_STATES]),
       ),
     )
     .limit(1);
@@ -261,7 +261,7 @@ export async function endRun(
         failure: end.state === 'failed' ? end.failure : null,
         failureKind: end.state === 'failed' ? end.kind : null,
       })
-      .where(and(eq(stewardRuns.id, runId), inArray(stewardRuns.state, [...LIVE])))
+      .where(and(eq(stewardRuns.id, runId), inArray(stewardRuns.state, [...LIVE_RUN_STATES])))
       .returning();
     if (!ended || ended.followUp.length === 0) return null;
     const first = ended.followUpEvents[0];

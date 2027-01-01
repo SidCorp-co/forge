@@ -15,6 +15,7 @@ import { readJob } from './job-queries.js';
 import { noPromptMessage, poolPrompt } from './pool-served.js';
 import { issueProjectId, jobDeviceSummary, listProjectJobs } from './read.js';
 import { refuseJob } from './refusals.js';
+import { retryLinksOf } from './retry-links.js';
 import { createQueuedJob, patchJob } from './service.js';
 
 const jobCreateSchema = z
@@ -131,7 +132,9 @@ jobProjectRoutes.get(
       { limit: q.limit, offset: q.offset },
     );
 
-    return c.json(listResponse(c, rows, total, q));
+    const retry = await retryLinksOf(rows.map((r) => r.id));
+    const items = rows.map((r) => ({ ...r, retry: retry.get(r.id) ?? null }));
+    return c.json(listResponse(c, items, total, q));
   },
 );
 
@@ -155,8 +158,9 @@ jobRoutes.get(
     requireDeclared(await loadProjectAccess(job.projectId, userId));
 
     const device = job.deviceId ? await jobDeviceSummary(job.deviceId) : null;
+    const retry = (await retryLinksOf([job.id])).get(job.id) ?? null;
 
-    return c.json({ ...job, device });
+    return c.json({ ...job, device, retry });
   },
 );
 

@@ -14,6 +14,12 @@ export const JOB_REFUSAL_CODES = [
 	"JOB_CONTEXT_REFUSED",
 	"CONTRACT_CONTEXT_UNLOADABLE",
 	"ARTIFACT_CONTEXT_UNLOADABLE",
+	"JOB_RETRY_FINISHED",
+	"JOB_RETRY_STILL_LIVE",
+	"JOB_RETRY_EXISTS",
+	"JOB_RETRY_SUBJECT_BUSY",
+	"JOB_RETRY_FORBIDDEN",
+	"JOB_RETRY_NOT_RETRIED_HERE",
 ] as const;
 
 export type JobRefusalCode = (typeof JOB_REFUSAL_CODES)[number];
@@ -74,6 +80,18 @@ export const OWN_CREDENTIAL_JOB_TYPES = {
 /** Whether a job of this type runs on the claiming box's own credential. */
 export function actsAsTheBox(type: string): boolean {
 	return !Object.hasOwn(OWN_CREDENTIAL_JOB_TYPES, type);
+}
+
+export interface JobRetryEnd {
+	jobId: string;
+	reason: string;
+	askedBy: string;
+	at: string;
+}
+
+export interface JobRetryLinks {
+	retries: JobRetryEnd | null;
+	retriedBy: JobRetryEnd | null;
 }
 
 /** Payload key carrying the hold bookkeeping on the successor row. */

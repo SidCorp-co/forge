@@ -13,5 +13,6 @@ export const RESUME_DROP_REASONS = [
 	"rotation",
 	"failure_action",
 	"pin_stale",
+	"retry_asked",
 ] as const;
 export type ResumeDropReason = (typeof RESUME_DROP_REASONS)[number];

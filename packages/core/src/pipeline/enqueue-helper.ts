@@ -1,10 +1,12 @@
-import { db } from '../db/client.js';
-import type { JobType } from '../db/schema.js';
+import { db, type TxOnly } from '../db/client.js';
+import type { JobType, jobs } from '../db/schema.js';
 import { isUniqueViolation } from '../lib/db-errors.js';
 import { AUTONOMOUS_ENTRY_STATUS } from './autonomous-mode.js';
 import { insertJobRow, wakeMastersForProject } from './ports.js';
 import { refusePipeline } from './refuse.js';
 import { setCurrentStep } from './runs.js';
+
+type JobRow = typeof jobs.$inferSelect;
 
 interface InsertAndEnqueueArgs {
   projectId: string;
@@ -24,6 +26,8 @@ interface InsertAndEnqueueArgs {
   retryAfterAt?: Date;
   /** Placed held, for a person's resume, naming why: the pool offers it to no box until then. */
   heldFor?: string;
+  modelTier?: JobRow['modelTier'];
+  retry?: { of: string; alongside: (tx: TxOnly, jobId: string) => Promise<void> };
 }
 
 /**
@@ -34,8 +38,8 @@ interface InsertAndEnqueueArgs {
 export async function insertAndEnqueueJob(args: InsertAndEnqueueArgs): Promise<{ jobId: string }> {
   let insertedId: string | null = null;
   try {
-    const inserted = await db.transaction((tx) =>
-      insertJobRow(tx, {
+    const inserted = await db.transaction(async (tx) => {
+      const row = await insertJobRow(tx, {
         projectId: args.projectId,
         issueId: args.issueId,
         pipelineRunId: args.pipelineRunId,
@@ -49,8 +53,12 @@ export async function insertAndEnqueueJob(args: InsertAndEnqueueArgs): Promise<{
         status: args.heldFor ? 'held' : 'queued',
         ...(args.heldFor ? { failureReason: args.heldFor } : {}),
         ...(args.retryAfterAt ? { retryAfterAt: args.retryAfterAt } : {}),
-      }),
-    );
+        ...(args.modelTier ? { modelTier: args.modelTier } : {}),
+        ...(args.retry ? { retryOf: args.retry.of } : {}),
+      });
+      if (args.retry) await args.retry.alongside(tx, row.id);
+      return row;
+    });
     insertedId = inserted.id;
   } catch (err) {
     if (isUniqueViolation(err)) {

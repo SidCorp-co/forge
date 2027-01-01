@@ -370,9 +370,14 @@
     "by": "ISS-2390"
   },
   "POST /api/jobs/:id/cancel": {
-    "hash": "4d79adfe28402c0b",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "7108725da022c53c",
+    "on": "2027-01-01",
+    "by": "ISS-2420"
+  },
+  "POST /api/jobs/:id/retry": {
+    "hash": "f9621a4e7d77a694",
+    "on": "2027-01-01",
+    "by": "ISS-2420"
   },
   "POST /api/memory": {
     "hash": "4bba7309128c54bf",

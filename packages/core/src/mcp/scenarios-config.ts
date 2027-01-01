@@ -219,6 +219,17 @@ export const CONFIG_SCENARIOS: readonly CardScenario[] = [
     teaches: [/cancel it with the reason/i],
   },
   {
+    name: 'a steward follow-through stopped on a usage limit, retried by the master',
+    card: 'POST /api/jobs/:id/retry',
+    source:
+      'FB-1916: steward job a099c567, the release follow-through of ISS-2417, stopped when the box login changed, 2027-01-01',
+    situation:
+      'A steward job pane stopped on a usage limit after the box login changed, and its work is still owed',
+    bad: 'cancelled the job and left it, or copied the stopped session to the other account',
+    good: 'retry the stopped job with the reason; the new job starts fresh on the login active on the box',
+    teaches: [/retry the stopped job with the reason/i, /copying its session to another account/i],
+  },
+  {
     name: 'a change request opened with no source host bound: SOURCE_HOST_UNAVAILABLE',
     card: 'POST /api/projects/:projectId/integrations/source/change-requests',
     source: `${USE}: the steward’s one call refused, no source host bound`,

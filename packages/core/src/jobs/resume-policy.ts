@@ -4,6 +4,7 @@ import { db } from '../db/client.js';
 import { agentSessions, jobs } from '../db/schema.js';
 import { traceStep } from '../lib/error-tracking.js';
 import { logger } from '../lib/logger.js';
+import { isAskedRetry } from './retry-links.js';
 import { estimateIssueContextTokens, MAX_RESUME_TOKENS } from './session-resume.js';
 
 /** What this attempt did with the prior session, durable on `agent_sessions.metadata.resume`. */
@@ -107,7 +108,13 @@ export async function resolveResumePolicy(args: {
   // A retry may continue its parent's CLI session only on the box holding that session's file and
   // only after a plain `retry` failure. Nothing routes the retry there: whichever box claims it
   // decides, and finalizeResumeForDevice records `pin_stale` when it is another one.
-  if (isRetry) {
+  if (isRetry && (await isAskedRetry(job.id))) {
+    const parent = await loadParentAttempt(job);
+    offeredClaudeSessionId = parent?.claudeSessionId ?? null;
+    offeredDeviceId = parent?.deviceId ?? null;
+    parentFailureAction = parent?.failureAction ?? null;
+    if (parent) dropReason = 'retry_asked';
+  } else if (isRetry) {
     const parent = await loadParentAttempt(job);
     offeredClaudeSessionId = parent?.claudeSessionId ?? null;
     offeredDeviceId = parent?.deviceId ?? null;
