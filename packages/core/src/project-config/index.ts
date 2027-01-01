@@ -55,12 +55,12 @@ export {
   lookSignIn,
 } from './look-sign-in.js';
 export { readMasterMode } from './master-mode.js';
+export { namedSecretWriteDoor } from './named-secret-door.js';
 export { declaredSharedSecrets, orgSecretValuesForScrub } from './org-secrets-store.js';
 export { readOwedPolicy } from './owed-policy.js';
 export type { TestingProfile } from './policy-schema.js';
 export { provideProjectConfigPorts } from './ports.js';
 export { type ProductionActDetail, recordProductionAct } from './production-acts.js';
-export { namedSecretWriteDoor } from './named-secret-door.js';
 export { requireProfileWriter } from './profile-writer.js';
 export {
   approvalRequired,
