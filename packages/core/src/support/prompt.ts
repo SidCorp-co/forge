@@ -140,7 +140,7 @@ const grantsOfConfig = (config: SupportRoomConfig | null): SupportGrants => gran
 export function toolsLine(tools: readonly BoundSupportTool[]): string {
   const lines = tools.length
     ? tools.map((t) => `- ${t.name} (${t.kind}) on ${t.binding}: ${t.summary}`).join('\n')
-    : '- none: this project grants no tools yet; answer and record only';
+    : '- none: this project binds no product API yet; your room acts (support.look, support.render, support.reply and the others your guide names) stand';
   return `The tools this project grants, each on the support API it reads:\n${lines}`;
 }
 

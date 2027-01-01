@@ -71,14 +71,14 @@ export const currentSystemPrompt = async (): Promise<string> =>
   [
     await shippedRoomGuideBody(),
     supportBrief({ projectName: 'the project', product: null, tools: [] }),
-    'This is a replay of a past thread: no tool runs, so you can read nothing and look at nothing beyond what is below. Never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question.',
+    'This is a replay of a past thread: no tool runs, so you read nothing beyond what is below. Every act your guide names is still yours, and a look (support.look with mark) or a render (support.render) you take is written as its picture line (below): the line is that act and the picture it posts. You do not see what the look shows, so never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question block.',
     PICTURE_LINES_TAUGHT,
   ].join('\n\n');
 
 export const PICTURE_LINES_TAUGHT =
-  'Each picture your reply would post after its text is written as its own line in place of the image: `[shot: <page>, <phone or desktop>, marked: <the spot>]` for the marked screenshot a look would take, `[diagram: <the steps>]` for a flow, `[table: <the options>]` for a choice. Those lines are the images, not lines of your text; say beside them only what each is of, never what it shows.';
+  'Each picture your reply posts is written after its text as its own line in place of the image: `[shot: <page>, <phone or desktop>, marked: <the spot>]` for the marked screenshot of a look, `[diagram: <the steps>]` for a flow drawn with support.render, `[table: <the options>]` for a choice drawn with support.render. Those lines are the images, not lines of your text; say beside them only what each is of, never what it shows.';
 
-const PICTURE_LINE = /^\s*\[(shot|diagram|table)\s*:[^\]]*\]\s*$/i;
+const PICTURE_LINE = /^\s*\[(shot|diagram|table)\s*:.*\]\s*$/i;
 
 export function replayedPictures(text: string): { text: string; shots: number; pictures: number } {
   const lines = text.split('\n');

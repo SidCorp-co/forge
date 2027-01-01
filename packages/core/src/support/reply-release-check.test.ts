@@ -445,6 +445,12 @@ describe("the replay counts a reply's pictures and each thread's own figures", (
   it('a diagram line does not picture a screen, and the audit still reads a replayed reply as taking no look', async () => {
     const drawn = replayedPictures('The sign-in button is visible again.\n[diagram: sign in]');
     expect(drawn).toEqual({ text: 'The sign-in button is visible again.', shots: 0, pictures: 1 });
+    // ISS-2398: a fixture masks a name as [name], and the line naming that page keeps it inside
+    expect(
+      replayedPictures(
+        'Tick it, then save.\n[shot: supplier [name], desktop, marked: the [name] box]\n[diagram: tick [name] → save → map]',
+      ),
+    ).toEqual({ text: 'Tick it, then save.', shots: 1, pictures: 2 });
     const report = await releaseReplayCheck({
       changedFiles: touching,
       fixtures,
