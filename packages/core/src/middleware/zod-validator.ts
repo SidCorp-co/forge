@@ -36,14 +36,30 @@ export function hideSecretKeys(error: z.core.$ZodError | undefined): void {
     const path = issue.path.map(hide);
     if (path.some((k, i) => k !== issue.path[i])) (issue as { path: PropertyKey[] }).path = path;
     if (issue.code === 'unrecognized_keys') {
-      const keys = issue.keys.map((k) => (keyIsHidden(k) ? `<key #${n++}>` : k));
-      if (keys.some((k, i) => k !== issue.keys[i])) {
+      const sent = issue.keys;
+      const keys = sent.map((k) => (keyIsHidden(k) ? `<key #${n++}>` : k));
+      if (keys.some((k, i) => k !== sent[i])) {
         (issue as { keys: string[] }).keys = keys;
-        (issue as { message: string }).message =
-          `Unrecognized key${keys.length > 1 ? 's' : ''}: ${keys.map((k) => `"${k}"`).join(', ')}`;
+        (issue as { message: string }).message = messageWithout(issue.message, sent, keys);
       }
     }
   }
+}
+
+/**
+ * The schema's own message with each hidden key put as its placeholder, so a refusal keeps what the
+ * schema says (where the field is written instead). Where a hidden key could still be read in it,
+ * the message is the bare list of keys, placeholders and all.
+ */
+function messageWithout(message: string, sent: readonly string[], shown: readonly string[]): string {
+  let kept = message;
+  sent.forEach((k, i) => {
+    if (k !== shown[i]) kept = kept.split(k).join(shown[i]);
+  });
+  const leaks = sent.some((k, i) => k !== shown[i] && kept.includes(k));
+  return leaks
+    ? `Unrecognized key${shown.length > 1 ? 's' : ''}: ${shown.map((k) => `"${k}"`).join(', ')}`
+    : kept;
 }
 
 // a query key a route refuses because another route reads it: the refusal names that route

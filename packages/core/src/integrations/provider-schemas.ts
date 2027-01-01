@@ -119,7 +119,7 @@ export const connectionCreateSchema = z
   .strictObject(connectionCreateShape, {
     error: (iss) =>
       iss.code === 'unrecognized_keys'
-        ? `a connection create takes no ${iss.keys.map((k) => `\`${k}\``).join(', ')}; it takes ${Object.keys(connectionCreateShape).join(', ')}`
+        ? `a connection create takes no ${iss.keys.map((k) => `\`${k}\``).join(', ')}; it takes ${Object.keys(connectionCreateShape).join(', ')}${iss.keys.includes('bindingConfig') ? '; a binding is sent in `bindings` here, or written with PUT /api/projects/:projectId/bindings/:bindingId' : ''}`
         : undefined,
   })
   .transform((value, ctx) => {

@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/src/servers/order-shapes.ts
 // @direct-test-of packages/core/src/servers/screen-text.ts
+// @direct-test-of packages/core/src/servers/order-values.ts
 // ISS-1889: the order door decides by the shape each (kind, action) allows. Every rule below has a
 // case that goes red without it, and every seeded shape has its own test.
 import { describe, expect, it } from 'vitest';
@@ -9,6 +10,7 @@ import {
   isHostname,
   isImageRef,
   isPlainUrl,
+  keyShown,
   NOTE_MAX,
   orderParamsFault,
   proseFault,
@@ -53,6 +55,21 @@ describe('structured actions take no free text (criterion 1)', () => {
       expect(refusal?.detail, action).toContain('note');
       expect(refusal?.detail, action).toContain('takes no free text');
       expect(refusal?.path).toBe('/params/note');
+    }
+  });
+
+  it('names a field-name key of any length and hides a key that reads as a generated token (ISS-2421)', () => {
+    for (const key of ['bindingConfig', 'installationId', 'DATABASE_URL', 'x']) {
+      expect(keyShown(key, 0), key).toBe(key);
+    }
+    for (const key of [
+      'k7Qz2mXp9LwR4tVb8NcY3hJd6FsG1aEu5oKi0TyW',
+      'qwrtypsdfghjklzxcvbn',
+      'aBcDeFgHiJkLmNoP',
+      'kQzxwvRtbnmPlkjh',
+      'bindingConfig2b9f',
+    ]) {
+      expect(keyShown(key, 3), key).toBe('<key #3>');
     }
   });
 
