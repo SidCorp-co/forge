@@ -73,9 +73,9 @@ export const ALLOWED: readonly Allowed[] = [
   },
   {
     file: 'support/health.ts',
-    phrase: "the master's owed list holds them",
+    phrase: "each sits on the owed list of the named project's master",
     reason:
-      'the same operator health line (ISS-2193, MASTER_WAIT): it names the owed list the wait sits in, read at the health door and never relayed to a room',
+      'the same operator health line (ISS-2193, ISS-2288 c178, MASTER_WAIT): it names whose owed list each wait sits in, read at the health door and never relayed to a room',
   },
   {
     file: 'support/access.ts',

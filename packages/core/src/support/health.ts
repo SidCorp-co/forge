@@ -5,14 +5,16 @@
 // session is not resident on its box; its recent turns all complete unanswered (ISS-1791). A room nobody can reach reads unhealthy, never silently fine.
 
 import {
+  type MasterVoiceConfig,
   SUPPORT_BOX_CAPABILITIES,
   type SupportHealthCause,
   type SupportRoomHealth,
 } from '@forge/contracts/support';
-import { and, count, desc, eq, gt, max, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, max, or, sql } from 'drizzle-orm';
 import { boxLacks, sessionRowById, turnCredentialChatDevice } from '../agent-sessions/index.js';
 import { db } from '../db/client.js';
-import { supportActions } from '../db/schema-support.js';
+import { projects } from '../db/schema-projects.js';
+import { supportActions, supportRooms } from '../db/schema-support.js';
 import { findBindingWithConnectionById } from '../integrations/index.js';
 import {
   type BotMembership,
@@ -21,8 +23,8 @@ import {
 } from '../integrations/rocketchat/index.js';
 import { grantsOf, supportConfigOf } from './grants.js';
 import { LOGIN_EXPIRED_DETAIL, lastTurnFailedLogin } from './login-failed.js';
-import { masterVoiceOf } from './master-voice.js';
-import { roomMessagesOwedOn } from './master-voice-owed.js';
+import { mastersOfVoicedRoom, masterVoiceOf } from './master-voice.js';
+import { roomMessagesOwed } from './master-voice-owed.js';
 import { agentProjectSlugs } from './ops-scope.js';
 import { proofOf } from './room-probe.js';
 import { titleWords } from './room-read-words.js';
@@ -127,16 +129,71 @@ async function unplacedByReceiverOf(room: RoomRow, now: Date) {
 export const MASTER_WAIT_MINUTES = 10;
 
 export function masterWaitOf(
-  owed: readonly { rid: string; sinceMs: number; core?: boolean }[],
+  owed: readonly { rid: string; sinceMs: number; core?: boolean; answered?: boolean }[],
   rid: string,
   minutes: number = MASTER_WAIT_MINUTES,
 ): { n: number; oldestMin: number } | null {
-  const waiting = owed.filter((m) => m.rid === rid && !m.core && m.sinceMs >= minutes * 60_000);
+  const waiting = owed.filter(
+    (m) => m.rid === rid && !m.core && !m.answered && m.sinceMs >= minutes * 60_000,
+  );
   if (waiting.length === 0) return null;
   return {
     n: waiting.length,
     oldestMin: Math.floor(Math.max(...waiting.map((m) => m.sinceMs)) / 60_000),
   };
+}
+
+export interface ProjectWait {
+  project: string;
+  n: number;
+  oldestMin: number;
+}
+
+/** The MASTER_WAIT line: each project a wait is owed to, with its count and oldest, and that its own master's owed list holds them. */
+export function masterWaitDetail(waits: readonly ProjectWait[]): string {
+  const n = waits.reduce((sum, w) => sum + w.n, 0);
+  const each = waits.map((w) => `${w.n} owed to ${w.project} (the oldest ${w.oldestMin} min)`);
+  return `${n} message(s) placed for a master have waited over ${MASTER_WAIT_MINUTES} min with no answer: ${each.join(', ')}; each sits on the owed list of the named project's master`;
+}
+
+/**
+ * The projects a message of this chat room may be owed to: its binding's home and the masters it voices, and the
+ * project of every other binding of the same chat room.
+ */
+async function projectsOfChatRoom(
+  room: RoomRow,
+  voice: MasterVoiceConfig,
+): Promise<{ id: string; name: string }[]> {
+  const voiced = await mastersOfVoicedRoom(room, voice).catch(() => [room.projectId]);
+  const rows = await db
+    .selectDistinct({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(
+      or(
+        inArray(projects.id, voiced),
+        inArray(
+          projects.id,
+          db
+            .select({ id: supportRooms.projectId })
+            .from(supportRooms)
+            .where(eq(supportRooms.rid, room.rid)),
+        ),
+      ),
+    );
+  return rows.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * What waits on a master in this room, per project, read from each project's own owed list (ISS-2288 c178,
+ * FB-1834): a message that list leaves out is never counted as waiting on that project.
+ */
+async function masterWaitsOf(room: RoomRow, voice: MasterVoiceConfig): Promise<ProjectWait[]> {
+  const out: ProjectWait[] = [];
+  for (const p of await projectsOfChatRoom(room, voice)) {
+    const wait = masterWaitOf(await roomMessagesOwed(p.id), room.rid);
+    if (wait) out.push({ project: p.name, ...wait });
+  }
+  return out;
 }
 
 /** The capabilities the room's box must declare for its turns to run as its grant says. */
@@ -213,13 +270,8 @@ export async function roomHealth(
   // a room its project's master voices runs no session by design (ISS-1885): none is a fault there
   const voice = await masterVoiceOf(room);
   if (voice) {
-    const owed = await roomMessagesOwedOn(room.id);
-    const wait = masterWaitOf(owed, room.rid);
-    if (wait)
-      add(
-        'MASTER_WAIT',
-        `${wait.n} message(s) placed for a master have waited over ${MASTER_WAIT_MINUTES} min with no answer (the oldest ${wait.oldestMin} min); the master's owed list holds them`,
-      );
+    const waits = await masterWaitsOf(room, voice);
+    if (waits.length > 0) add('MASTER_WAIT', masterWaitDetail(waits));
     if (!(await proofOf(room))) add('ROOM_UNPROVEN', unprovenStep(name ?? room.rid));
     return { health: done(causes), name };
   }

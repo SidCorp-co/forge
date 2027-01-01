@@ -46,10 +46,10 @@ async function seedPlaced(o: { text: string; created: Date; handed: Date; projec
   return String(r?.id);
 }
 
-const masterPost = (when: Date, answers: string[]) =>
+const masterPost = (when: Date, answers: string[], project?: string) =>
   db.execute(
     sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, created_at)
-        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: 'answered', answers })}::jsonb, ${sqlTimestamp(when)})`,
+        VALUES (${roomId}::uuid, ${w.projectId}::uuid, ${THREAD}, 'routed', 'session', 'master_post', ${JSON.stringify({ text: 'answered', answers, ...(project ? { for: project } : {}) })}::jsonb, ${sqlTimestamp(when)})`,
   );
 const clear = () => db.execute(sql`DELETE FROM support_actions WHERE room_id = ${roomId}::uuid`);
 const owedTo = async (project: string) => (await roomMessagesOwed(project)).map((m) => m.text);
@@ -151,8 +151,11 @@ describe('ISS-2207 c6: a replayed message keeps its own age, and a bot answer th
 
 describe('ISS-2193: a message waiting on its master past ten minutes is on the room’s health', () => {
   type Health = { causes: { code: string }[] };
-  const codes = async () =>
-    ((await w.rooms())[0]?.health as Health | undefined)?.causes.map((c) => c.code) ?? [];
+  const causes = async () =>
+    ((await w.rooms())[0]?.health as (Health & { causes: { detail: string }[] }) | undefined)
+      ?.causes ?? [];
+  const codes = async () => (await causes()).map((c) => c.code);
+  const waitLine = async () => (await causes()).find((c) => c.code === 'MASTER_WAIT')?.detail;
 
   it('reads MASTER_WAIT while an old placed message is unanswered, and not once a post answers it', async () => {
     await clear();
@@ -165,5 +168,35 @@ describe('ISS-2193: a message waiting on its master past ten minutes is on the r
     expect(await codes()).toContain('MASTER_WAIT');
     await masterPost(at(20), [waiting]);
     expect(await codes()).not.toContain('MASTER_WAIT');
+  });
+
+  // ISS-2288 c178 (FB-1834): red before, the line said 1 message waits and "the master's owed list holds them", naming no project
+  it('in a room two projects share, names the project a message is owed to, by the rule of its owed list, and only that one', async () => {
+    await clear();
+    const [epod] = await rows<{ name: string }>(
+      sql`SELECT name FROM projects WHERE id = ${EPOD}::uuid`,
+    );
+    const [home] = await rows<{ name: string }>(
+      sql`SELECT name FROM projects WHERE id = ${w.projectId}::uuid`,
+    );
+    const waiting = await seedPlaced({
+      text: 'about epod',
+      created: at(10),
+      handed: at(11),
+      projects: [EPOD],
+    });
+    expect(await owedTo(w.projectId)).toEqual([]);
+    expect(await owedTo(EPOD)).toEqual(['about epod']);
+    const line = await waitLine();
+    expect(line).toContain(`1 owed to ${String(epod?.name)} (the oldest 50 min)`);
+    expect(line).not.toContain(String(home?.name));
+    await masterPost(at(20), [waiting], EPOD);
+    expect(await waitLine()).toBeUndefined();
+  });
+
+  it('reads no wait for a message the owed lists leave out: a member message voiced on no project', async () => {
+    await clear();
+    await seedPlaced({ text: 'placed on none', created: at(10), handed: at(11), projects: [] });
+    expect(await waitLine()).toBeUndefined();
   });
 });

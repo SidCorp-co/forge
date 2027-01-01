@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/support/one-answerer-placed.ts
 // @direct-test-of packages/core/src/support/master-voice-person.ts
 // @direct-test-of packages/core/src/support/receiver-turn.ts
+// @direct-test-of packages/core/src/support/health.ts
 import { describe, expect, it } from 'vitest';
 import { MASTER_WAIT_MINUTES, masterWaitOf } from './health.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
@@ -65,5 +66,8 @@ describe('a message waiting on its master over ten minutes is a visible wait (IS
   it('says nothing when none waits past N (the answered one is no longer on the owed list)', () => {
     expect(masterWaitOf([{ rid: 'r', sinceMs: min(9) }], 'r')).toBeNull();
     expect(masterWaitOf([], 'r')).toBeNull();
+  });
+  it('counts no message the owed list shows as answered by another project (ISS-2288 c178)', () => {
+    expect(masterWaitOf([{ rid: 'r', sinceMs: min(50), answered: true }], 'r')).toBeNull();
   });
 });
