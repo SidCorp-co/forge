@@ -6,6 +6,7 @@
  * @direct-test-of packages/core/src/project-config/org-secrets.ts
  * @direct-test-of packages/core/src/project-config/owed-slots.ts
  * @direct-test-of packages/core/src/project-config/look-sign-in.ts
+ * @direct-test-of packages/core/src/jobs/job-secret-scrub.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -22,6 +23,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
+import { recordSecretResolve } from '../../src/jobs/index.js';
 import { parseActorSecret } from '../../src/project-config/actor-sign-in.js';
 import { lookSignIn } from '../../src/project-config/look-sign-in.js';
 import { api, userToken } from '../helpers/api.js';
@@ -115,6 +117,34 @@ const masterReads = (projectId: string) =>
     'GET',
     `/api/jobs/self/testing-profiles/stg/secrets?actor=owner&environment=stg&project=${projectId}`,
   );
+
+/** A job on the box that resolved `ref`, printing each of `lines` as the box posts them; what is stored. */
+async function jobPrints(projectId: string, ref: string, lines: string[]): Promise<string> {
+  const runId = randomUUID();
+  const jobId = randomUUID();
+  await db.execute(sql`
+    INSERT INTO pipeline_runs (id, project_id, kind, status)
+    VALUES (${runId}, ${projectId}, 'interactive', 'running')`);
+  await db.execute(sql`
+    INSERT INTO jobs (id, project_id, pipeline_run_id, created_by, type, status, device_id, payload, dispatched_at)
+    VALUES (${jobId}, ${projectId}, ${runId}, ${world.ownerId}, 'smoke', 'dispatched', ${world.box}, '{}'::jsonb, now())`);
+  await recordSecretResolve(jobId, {
+    environment: 'stg',
+    profile: 'stg',
+    refs: [ref],
+    tokenId: randomUUID(),
+    deviceId: world.box,
+  });
+  await ok(
+    api(world.boxToken, 'POST', `/api/jobs/${jobId}/events`, {
+      events: lines.map((text) => ({ kind: 'stdout', data: { text } })),
+    }),
+  );
+  const stored = await rows<{ data: { text: string } }>(
+    sql`SELECT data FROM job_events WHERE job_id = ${jobId} AND kind = 'stdout' ORDER BY seq`,
+  );
+  return stored.map((r) => r.data.text).join('\n');
+}
 
 const setValue = (body: unknown) =>
   (body as { secrets: { ref: string; value: string }[] }).secrets.find((s) => s.ref === REF)?.value;
@@ -270,5 +300,39 @@ describe('an org account set, stored once and signed in with by each declaring p
     expect(res.status).toBe(403);
     expect(JSON.stringify(res.body)).toContain('ACTING_SECRET_ORG_ACCOUNT_SET');
     expect(JSON.stringify(res.body)).not.toContain('org-judge-');
+  });
+
+  it('c4: a job printing an account field by field has each one masked, its route and plain words kept', async () => {
+    const own = {
+      email: 'own-judge@acme.test',
+      password: 'own-Pa55-Xw3kR7tL',
+      loginRoute: 'POST /api/auth/login',
+    };
+    await ok(
+      writeNamedSecret(world.projectAdmin, world.a, 'test', 'own-admin', JSON.stringify(own)),
+    );
+    await ok(storeSet(FIRST));
+    await ok(declareSet(world.b));
+    const org = JSON.parse(FIRST) as typeof own;
+    for (const [projectId, ref, held] of [
+      [world.a, 'secret://test/own-admin', own],
+      [world.b, REF, org],
+    ] as const) {
+      const whole = JSON.stringify(held);
+      const printed = await jobPrints(projectId, ref, [
+        `password ${held.password}`,
+        held.email,
+        held.password,
+        whole,
+        `signing in at ${held.loginRoute}`,
+        `${held.email}:${held.password}`,
+        'the judge signed in and judged the page',
+      ]);
+      for (const value of [held.password, held.email, whole]) {
+        expect.soft(printed, ref).not.toContain(value);
+      }
+      expect(printed, ref).toContain('signing in at POST /api/auth/login');
+      expect(printed, ref).toContain('the judge signed in and judged the page');
+    }
   });
 });
