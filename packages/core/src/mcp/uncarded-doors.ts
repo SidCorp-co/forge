@@ -255,6 +255,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/agent-sessions/:id/inbox/:seq/applied',
     'POST /api/agent-sessions/:id/live',
     'POST /api/agent-sessions/:sessionId/attachments',
+    'POST /api/schedules/sessions/:sessionId/left-work',
     'POST /api/devices/heartbeat',
     'POST /api/devices/me/adopted-sessions',
     'POST /api/devices/me/registered-agents',
