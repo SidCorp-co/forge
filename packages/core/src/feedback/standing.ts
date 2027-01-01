@@ -168,7 +168,9 @@ export interface FeedbackTimesFacts {
   settled?: boolean;
 }
 
-export type Owed = { wait: FeedbackWaitingOn; yours: boolean };
+export type CarrierHold = { key: string; why: string; until: string };
+
+export type Owed = { wait: FeedbackWaitingOn; yours: boolean; carrierHeld?: CarrierHold };
 
 const TRIAGER = say('standing.who.holderOf', { perm: 'feedback.approve' });
 const routerOf = (viewer: StandingViewer) =>
@@ -377,11 +379,12 @@ function revisionWait(revision: RevisionStage | null): FeedbackWaitingOn {
 function heldOwed(
   phase: FeedbackPhase,
   route: FeedbackRoute | null,
-  held: { key: string; why: string; until: string } | null,
+  requirementHeld: CarrierHold | null,
   owed: Owed,
 ): Owed & { held: boolean } {
   const onRequirement = route === 'revision' || route === 'new_requirement';
-  if (!held || !onRequirement || (phase !== 'triaged' && phase !== 'planned')) {
+  const held = onRequirement ? requirementHeld : route === 'issue' ? owed.carrierHeld : null;
+  if (!held || (phase !== 'triaged' && phase !== 'planned')) {
     return { ...owed, held: false };
   }
   const w = owed.wait;

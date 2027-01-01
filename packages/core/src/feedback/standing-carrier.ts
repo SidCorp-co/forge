@@ -16,7 +16,7 @@ import { addWorkingDays } from '../lib/working-days.js';
 import type { CarryingRelease } from './dependents.js';
 import type { Linked } from './list-read.js';
 import type { Row } from './read.js';
-import type { Owed, PhaseFacts, StandingFacts, StandingViewer } from './standing.js';
+import type { CarrierHold, Owed, PhaseFacts, StandingFacts, StandingViewer } from './standing.js';
 
 type FeedbackWaitingOn = WaitingOn<FeedbackWaitingKind>;
 
@@ -92,7 +92,22 @@ const parkedSays = (kind: IssueWaitingKind, key: string) =>
 
 const MASTER = say('standing.who.projectMaster');
 
-/** The carrier's own wait, said as the item's: who it names, its act on the carrier, its rule. */
+const HELD_BY_DECISION = 'requirements.rule.heldByDecision';
+const PARK_HELD_ON_PERSON = 'issues.rule.parkHeldOnPerson';
+
+function carrierHeldByDecision(c: CarrierStanding): CarrierHold | null {
+  const rule = c.waitingOn.says.rule;
+  if (rule.key !== HELD_BY_DECISION && rule.key !== PARK_HELD_ON_PERSON) return null;
+  const { until, why } = rule.vars ?? {};
+  return typeof until === 'string' && typeof why === 'string' ? { key: c.key, until, why } : null;
+}
+
+const ruleWithoutItsHold = (rule: Said): Said =>
+  rule.key === HELD_BY_DECISION && rule.vars?.rule && typeof rule.vars.rule === 'object'
+    ? (rule.vars.rule as Said)
+    : rule;
+
+/** The carrier's own wait, said as the item's, with the decision holding it passed on (ISS-2283 c139). */
 export function carrierWait(
   c: CarrierStanding | null,
   carriers: readonly string[],
@@ -113,6 +128,8 @@ export function carrierWait(
     };
   }
   const w = c.waitingOn;
+  const held = carrierHeldByDecision(c);
+  const carried = held ? { carrierHeld: held } : {};
   if (PERSON_KINDS.has(w.kind)) {
     const parked = parkedSays(w.kind, c.key);
     return {
@@ -121,6 +138,7 @@ export function carrierWait(
         dueAt: w.dueAt,
       }),
       yours: false,
+      ...carried,
     };
   }
   return {
@@ -128,10 +146,11 @@ export function carrierWait(
       KIND_OF[w.kind],
       w.says.who,
       say('standing.act.onIssue', { act: w.says.act, issue: issuesNamed([c.title]) }),
-      say('feedback.rule.carrierWaits', { key: c.key, rule: w.says.rule }),
+      say('feedback.rule.carrierWaits', { key: c.key, rule: ruleWithoutItsHold(w.says.rule) }),
       { ref: c.key, dueAt: w.dueAt },
     ),
     yours: false,
+    ...carried,
   };
 }
 
