@@ -11,6 +11,7 @@ import { RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { api, userToken } from '../helpers/api.js';
 import {
   closeWorld,
   type Doc,
@@ -20,7 +21,6 @@ import {
   startQueue,
   testEnv,
 } from '../helpers/ecosystem-world.js';
-import { api, userToken } from '../helpers/api.js';
 import {
   bindTestRunner,
   createTestDevice,
@@ -260,7 +260,8 @@ describe('a free builder slot beside a waiting queue prompts the master (REQ-148
   });
 
   describe('the board the live judge read on 0.4.0-dev.1201: 1 builder and 1 judge run live, the last builder ended 14 minutes ago', () => {
-    const LINE = /(\d) of \d+ builder runs of its max are in use while (\d) admissible rows? waits?, and a slot has stood free for (\d+) minutes/;
+    const LINE =
+      /(\d) of \d+ builder runs of its max are in use while (\d) admissible rows? waits?, and a slot has stood free for (\d+) minutes/;
 
     async function judgedBoard(rows = JUDGED.rows) {
       const b = await board({ ...JUDGED, rows });
