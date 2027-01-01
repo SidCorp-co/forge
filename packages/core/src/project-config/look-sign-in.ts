@@ -182,7 +182,6 @@ export async function lookSignIn(
   environment: string,
   asked: string | undefined,
   by: { userId: string; agency: 'human' | 'agent' },
-  /** The door the sign-in came through, as its audit row names it: a box's sign-in or a room's look. */
   via: 'box' | 'look',
   run?: string,
 ): Promise<LookSignIn> {
@@ -206,7 +205,6 @@ export async function lookSignIn(
   if (!values.ok) return unsigned(values.refusal.message);
   const ref = values.secrets[0]?.ref ?? '';
   const orgSecretId = values.shared[ref];
-  // a sign-in with the org's account set is audited on this project, as a read of it is (REQ-155 BC-14)
   if (orgSecretId) {
     await insertEvents(db, [
       {

@@ -128,7 +128,6 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
   ]);
   const environments = document ? environmentsOf(document.document) : [];
   const standings = await signInStandings(projectId, profiles);
-  // an org account set the project declares holds the actor's value (REQ-155 BC-13)
   const valued = new Set([
     ...stored.map((s) => s.ref),
     ...sharedSets.map((s) => secretRefOf(s.scope, s.name)),

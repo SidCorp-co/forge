@@ -68,7 +68,6 @@ export function judgedDeployment(
 
 export type Refused = { ok: false; refusal: TestingSecretsRefusal };
 
-/** The org secret each ref a read resolved from the organization was, by ref: never a value. */
 export type SharedRefs = Record<string, string>;
 
 export interface TestingReader {
@@ -236,7 +235,6 @@ export async function decryptedValues(
   };
 }
 
-/** The org account sets and shared secrets the project declares behind `refs` (REQ-155 BC-13). */
 async function sharedValues(projectId: string, refs: readonly string[]) {
   const found = new Map<string, DeclaredSharedSecret>();
   for (const ref of refs) {

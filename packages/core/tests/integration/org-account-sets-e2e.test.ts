@@ -1,11 +1,11 @@
 /**
- * A reusable test account stored once by an org admin as an org account set, named by each declaring
- * project's testing profile and read at the testing door judge-login signs in through (REQ-155
- * BC-13 to BC-15, ISS-2413). Against real Postgres.
+ * An org account set, stored once and read through each declaring project's testing profile (REQ-155
+ * BC-13 to BC-15). Against real Postgres.
  *
  * @direct-test-of packages/core/src/project-config/testing-secret-values.ts
  * @direct-test-of packages/core/src/project-config/org-secrets.ts
  * @direct-test-of packages/core/src/project-config/owed-slots.ts
+ * @direct-test-of packages/core/src/project-config/look-sign-in.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -60,7 +60,6 @@ const profile = {
   limits: [],
 };
 
-/** Project `id` judges `stg`, deployed from release/stg, with the profile naming the org set. */
 async function judgesWithTheSet(id: string): Promise<Record<string, unknown>> {
   await seedProjectDocument(id, world.ownerId, {
     defaultBranch: 'main',
@@ -85,7 +84,6 @@ async function judgesWithTheSet(id: string): Promise<Record<string, unknown>> {
   );
 }
 
-/** A judge: a run the box's master declared over an issue of `projectId` landed on release/stg. */
 async function judgeRun(projectId: string): Promise<string> {
   const { id: issueId } = await createTestIssue(projectId, world.ownerId, 7, {
     status: 'awaiting_release',

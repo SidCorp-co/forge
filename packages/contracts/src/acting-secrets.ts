@@ -30,7 +30,6 @@ export const ACTING_SECRET_REFUSAL_CODES = [
 	"ACTING_SECRET_RUN_NO_ISSUE",
 	/** A testing profile names the secret: it is read at the testing door, under its rule. */
 	"ACTING_SECRET_TESTING_PROFILE_NAMES",
-	/** The ref is the org's account set, a test account signed in with, never an acting credential. */
 	"ACTING_SECRET_ORG_ACCOUNT_SET",
 	/** The project stores no value under the declared ref. */
 	"ACTING_SECRET_VALUE_MISSING",
