@@ -261,9 +261,15 @@ describe('a handoff no channel carries is refused by name, with nothing written'
       },
     );
     expect(r.status, JSON.stringify(r.json)).toBe(400);
-    expect(r.json.detail).toContain(
-      'That list is empty: forge-internal is in no ecosystem: an org admin creates one (`POST /api/ecosystems`) and invites both projects, each accepting as its own admin',
-    );
+    expect(r.json.detail).toContain('That list is empty: forge-internal is in no ecosystem:');
+    for (const call of [
+      '`POST /api/ecosystems`',
+      '`POST /api/ecosystems/<ecosystem>/invitations` { "project": <its uuid> }',
+      '`POST /api/memberships/<membership>/accept`',
+    ]) {
+      expect(r.json.detail).toContain(call);
+    }
+    expect(r.json.detail).toMatch(/org\.admin.*org\.admin.*project\.admin/s);
   });
 });
 

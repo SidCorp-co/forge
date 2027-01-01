@@ -85,8 +85,11 @@ export function whoLinksSaid(fromSlugs: string[], stewards: FenceSteward[]): str
         .join('; ')}) invites that project (\`POST /api/ecosystems/<ecosystem>/invitations\` ` +
         `{ "project": <its uuid> }) and an admin of that project accepts ` +
         '(`POST /api/memberships/<membership>/accept`)'
-    : `${fromSlugs.join(' and ')} ${fromSlugs.length === 1 ? 'is' : 'are'} in no ecosystem: an org admin creates one ` +
-        '(`POST /api/ecosystems`) and invites both projects, each accepting as its own admin';
+    : `${fromSlugs.join(' and ')} ${fromSlugs.length === 1 ? 'is' : 'are'} in no ecosystem: an admin of the ` +
+        'organization that is to steward one creates it (`POST /api/ecosystems`, org.admin) and invites ' +
+        'each project (`POST /api/ecosystems/<ecosystem>/invitations` { "project": <its uuid> }, org.admin ' +
+        "on that organization; the answer's `id` is the membership), and an admin of each project " +
+        'accepts its own (`POST /api/memberships/<membership>/accept`, project.admin)';
 }
 
 function unlinkedSaid(fromSlugs: string[], named: string, stewards: FenceSteward[]): string {
