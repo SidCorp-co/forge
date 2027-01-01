@@ -1,1 +1,0 @@
-**A token sent in a room's Sentry settings is never kept.** A secret anywhere in a Sentry connection change, a target included, is refused by name and stored nowhere; link and source binding refusals now name their calls.

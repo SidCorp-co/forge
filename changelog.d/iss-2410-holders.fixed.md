@@ -1,1 +1,0 @@
-**A lease names someone Forge knows, whoever writes it.** A token that belongs to no box leases under a declared run, an open session or its own seat, `user:<account id>`; a box cannot reuse a word it once leased under.

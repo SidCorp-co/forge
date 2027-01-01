@@ -9,6 +9,24 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1201] - 2027-01-01
+
+Releases, leases and guides say truthfully who acts, and stopped jobs can be retried
+
+### Added
+
+- **A stopped job can be retried.** `POST /api/jobs/:id/retry` with a reason queues a new job of the same kind for the same work, naming the stopped one, and starts it fresh on the active login.
+
+### Fixed
+
+- **Release holds, drafts, cuts and room goes now do what they say.** A dated hold holds later landings, a settled draft asks nothing again, two simultaneous cuts open one release, and a linked approver's room go decides as them.
+- **A writer's own blockquote no longer reads as a person's quote, and action cards count as teaching.** The teaching check now reads card files, and the intake assistant's prompt is taught from knowledge.
+- **A token sent in a room's Sentry settings is never kept.** A secret anywhere in a Sentry connection change, a target included, is refused by name and stored nowhere; link and source binding refusals now name their calls.
+- **A release job that ended without deploying no longer lets a finish mark it shipped.** A release awaiting approval also counts a later pass at its reported head, or at a merge request's head, over an earlier fail.
+- **A free builder slot beside waiting work now prompts the master.** After 10 minutes it asks once, even when the board looks unchanged, and asks again only when another slot frees.
+- **A lease names someone Forge knows, whoever writes it.** A token that belongs to no box leases under a declared run, an open session or its own seat, `user:<account id>`; a box cannot reuse a word it once leased under.
+- **An integration PATCH or connection create refuses a key it does not take, by name.** `bindingConfig` answered 200 and wrote nothing; it now names PUT /api/projects/:projectId/bindings/:bindingId.
+
 ## [0.4.0-dev.1200] - 2027-01-01
 
 Agents act on production with every act recorded, and shared rooms name who is owed
