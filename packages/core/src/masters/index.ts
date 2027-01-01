@@ -19,6 +19,7 @@ export {
   type MastersPorts,
   provideMastersPorts,
   type RoomAskOwed,
+  type SlotShortfallOwed,
 } from './ports.js';
 export {
   PROMISE_WAIT_FORMS,

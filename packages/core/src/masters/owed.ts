@@ -34,6 +34,7 @@ import { requestSlipsLine } from './owed-request-slips.js';
 import { reviewsLine } from './owed-reviews.js';
 import { roomAsksLine } from './owed-room-asks.js';
 import { type RoomIncidentOwed, roomIncidentsLine } from './owed-room-incidents.js';
+import { slotShortfallLine, slotShortfallWork } from './owed-slot-shortfall.js';
 import { personQuestionsLine, staleWorkLine, unaskedWaitLine } from './owed-stale.js';
 import { standingActsLine } from './owed-standings.js';
 import { stewardAsksLine } from './owed-steward-asks.js';
@@ -66,6 +67,7 @@ import type {
   ReviewOwed,
   RoomAskOwed,
   RuleFindingOwed,
+  SlotShortfallOwed,
   StaleWorkOwed,
   StandingActOwed,
   StewardAsk,
@@ -162,6 +164,7 @@ export interface Owed {
   /** The same waits once raised: held on him, said on every pass, never counted. */
   ownerWaitsHeld?: OwnerWaitOwed[];
   idle?: IdleOwed[];
+  slotShortfall?: SlotShortfallOwed[];
   /** Incidents of the rooms this master voices: said, never counted (REQ-138). */
   roomIncidents?: RoomIncidentOwed[];
   unprovenRooms?: UnprovenRoomOwed[];
@@ -216,6 +219,7 @@ function masterQuestionsLine(questions: Owed['questions']): string {
 export function owedLine(owed: Owed): string {
   let line =
     idleLine(owed.idle) +
+    slotShortfallLine(owed.slotShortfall) +
     casesLine(owed.cases) +
     casesUntoldLine(owed.casesUntold) +
     roomIncidentsLine(owed.roomIncidents) +
@@ -375,9 +379,11 @@ function deltaNudge(
   const added = addedSince(before, workLines(admissible, owed, slotWait));
   if (added.size === 0) return '';
   const newIssues = admissible.filter((a) => added.has(issueLine(a)));
+  // a free slot names the queue to refill it from, not only what is new on it
+  const short = (owed.slotShortfall ?? []).some((s) => added.has(slotShortfallWork(s)));
   const issues =
-    newIssues.length > 0 || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
-      ? admissibleLine(direct ? admissible : newIssues, slots)
+    newIssues.length > 0 || short || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)
+      ? admissibleLine(direct || short ? admissible : newIssues, slots)
       : '';
   return `Pass. New since your last pass (the method you hold stands, ${method('dispatch')}):${issues}${owedLine({ ...onlyAdded(owed, added), roomIncidents: owed.roomIncidents ?? [], unprovenRooms: owed.unprovenRooms ?? [], ownerWaitsHeld: owed.ownerWaitsHeld ?? [] })}`;
 }

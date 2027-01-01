@@ -2,6 +2,7 @@ import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import type { Admissible, Owed } from './owed.js';
 import { holdEnds } from './owed-held.js';
 import { endedRunHoldsWork } from './owed-release-gate.js';
+import { slotShortfallWork } from './owed-slot-shortfall.js';
 import { standingActsWork } from './owed-standings.js';
 
 /** The edge kind that gates dispatch, the one whose blocker's state changes what a master can take. */
@@ -56,6 +57,7 @@ const OWED_KEYS: OwedKeys = {
   unprovenRooms: (r) => `room-unproven:${r.bindingId}|${r.rid}`,
   parkAnswers: (p) => `park-answer:${p.issueId}|${p.lastCommentAt}`,
   idle: (i) => `idle:${i.idleSince}`,
+  slotShortfall: slotShortfallWork,
   unaskedWaits: (u) => `unasked-wait:${u.issueId}|${u.since}`,
   staleWork: (s) => `stale-work:${s.issueId}|${s.lastActivityAt}`,
   ruleFindings: (r) => `rule-card:${r.slug}`,

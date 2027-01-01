@@ -11,6 +11,10 @@ export interface RunsInUse {
   builders: number;
 }
 
+/** A run declared as `qa` or `reviewer` judges; every other run of `pipeline_runs` alias `r` builds (ISS-1662). */
+export const builderRunSql = (r: 'r' | 'pr') =>
+  sql.raw(`COALESCE(${r}.metadata ->> 'role', '') !~ '^([a-z][a-z0-9-]*:)?(qa|reviewer)$'`);
+
 export async function runsInUse(
   executor: Pick<Tx, 'execute'>,
   deviceId: string,
@@ -18,8 +22,7 @@ export async function runsInUse(
   const rows = rowsOf<{ project_id: string; runs: number; builders: number }>(
     await executor.execute(sql`
       SELECT s.project_id::text AS project_id, count(*)::int AS runs,
-             (count(*) FILTER (WHERE COALESCE(r.metadata ->> 'role', '')
-                !~ '^([a-z][a-z0-9-]*:)?(qa|reviewer)$'))::int AS builders
+             (count(*) FILTER (WHERE ${builderRunSql('r')}))::int AS builders
         FROM agent_sessions s LEFT JOIN pipeline_runs r ON r.id = s.pipeline_run_id
        WHERE s.device_id = ${deviceId}
          AND s.kind = ${RUN_SESSION_KIND}

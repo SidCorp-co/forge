@@ -18,6 +18,7 @@ import {
 import { readGateProfile } from './project-config/index.js';
 import { questionsOwedToPerson } from './questions/index.js';
 import { releasesNamed } from './release-batch/index.js';
+import { slotShortfallOf } from './slot-refill-sweep.js';
 import {
   casesUntold,
   masterProductDebtOwed,
@@ -77,6 +78,7 @@ export const casesOwedPorts: Pick<
   | 'staleWorkOwed'
   | 'parkAnswersOwed'
   | 'idleStretch'
+  | 'slotShortfallOwed'
   | 'unaskedWaitsOwed'
   | 'personQuestionsOwed'
   | 'eventsNamed'
@@ -108,6 +110,7 @@ export const casesOwedPorts: Pick<
   productDebtOwed: (projectId) => masterProductDebtOwed(projectId),
   parkAnswersOwed: (projectId) => parksAnsweredByComment(projectId),
   idleStretch: (projectId) => idleStretchOf(projectId),
+  slotShortfallOwed: (deviceId, projectId) => slotShortfallOf(deviceId, projectId),
   staleWorkOwed: async (projectId) =>
     (await staleIssuesOf(projectId)).map((s) => ({
       issueId: s.issueId,

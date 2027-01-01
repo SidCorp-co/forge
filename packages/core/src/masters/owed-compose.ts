@@ -162,6 +162,11 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
     releaseActs: take('releaseActs', 'release-acts', () => releaseActsRead(ports, projectId)),
     standings: standingsRead,
     slots: take('slots', 'run-slots', () => runSlotsOf(deviceId, projectId)),
+    slotShortfall: take(
+      'slotShortfall',
+      'slot-shortfall',
+      async () => (await ports.slotShortfallOwed?.(deviceId, projectId)) ?? [],
+    ),
     held: take('held', 'held', () => ports.breakdownsHeldBySteward(projectId)),
     carriers: carriersRead,
     intakeFailures: take('intakeFailures', 'intake-failures', () =>
@@ -335,6 +340,7 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
     ownerWaitsToRaise: p.ownerWaits.filter((o) => !o.raisedAt),
     ownerWaitsHeld: p.ownerWaits.filter((o) => o.raisedAt),
     idle: await part('idle', () => idleOwed(projectId, admissibleNow)),
+    slotShortfall: p.slotShortfall,
     ...p.roomsSaid,
     staleWork: p.staleWork,
     unaskedWaits: p.unaskedWaits,

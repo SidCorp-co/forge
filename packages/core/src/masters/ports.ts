@@ -246,6 +246,17 @@ export interface UnaskedWaitOwed {
   rule: string;
 }
 
+/** A slot left free beside the queue past 10 minutes (REQ-148 BC-2): `since` is when the count last moved. */
+export interface SlotShortfallOwed {
+  live: number;
+  max: number;
+  queued: number;
+  /** `builders` against the project's `delivery.builders` max, or every run slot where it sets none. */
+  counts: 'builders' | 'slots';
+  since: string;
+  minutes: number;
+}
+
 export interface IdleOwed {
   idleSince: string;
   minutes: number;
@@ -464,6 +475,7 @@ export interface MastersPorts {
   staleWorkOwed?(projectId: string): Promise<StaleWorkOwed[]>;
   unaskedWaitsOwed?(projectId: string): Promise<UnaskedWaitOwed[]>;
   idleStretch?(projectId: string): Promise<Pick<IdleOwed, 'idleSince' | 'minutes'> | null>;
+  slotShortfallOwed?(deviceId: string, projectId: string): Promise<SlotShortfallOwed[]>;
   ruleFindingsOwed?(projectId: string): Promise<RuleFindingOwed[]>;
   stoppedDeploysOwed?(projectId: string): Promise<StoppedDeployOwed[]>;
   releaseRunsEndedOwed?(projectId: string, since: Date): Promise<ReleaseRunEndedOwed[]>;
