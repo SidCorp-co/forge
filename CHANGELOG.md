@@ -9,6 +9,14 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1199] - 2027-01-01
+
+A service on a shared docker machine can carry its own scope
+
+### Fixed
+
+- **A service on a shared docker machine can carry its own scope.** Its orders then run inside that compose project instead of the machine's, so another project's service is no longer refused AGENT_TARGET_OUT_OF_SCOPE.
+
 ## [0.4.0-dev.1198] - 2027-01-01
 
 Questions, promises and finished work reach the right person, and their status tells the truth
