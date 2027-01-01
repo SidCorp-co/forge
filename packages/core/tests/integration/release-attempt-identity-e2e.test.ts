@@ -26,12 +26,12 @@ import { declareProductionDocument, releaseWorld } from '../helpers/release-worl
 const METHOD = { skill: 'release-flow', loaded: true };
 
 /** A job status the box's and core's own paths write, set here as they would leave it. */
-const setStatus = (jobId: string, status: 'queued' | 'dispatched' | 'failed') =>
+const setStatus = (jobId: string, status: 'queued' | 'dispatched' | 'failed' | 'done') =>
   withKernelMarker(db, (tx) =>
     tx.execute(sql`
       UPDATE jobs SET status = ${status},
              dispatched_at = coalesce(dispatched_at, now()),
-             finished_at = CASE WHEN ${status} = 'failed' THEN now() END
+             finished_at = CASE WHEN ${status} IN ('failed', 'done') THEN now() END
        WHERE id = ${jobId}
     `),
   );
@@ -322,19 +322,22 @@ describe('a finish on a run whose release job has not deployed (ISS-2403)', () =
     expect((await api(token, 'POST', at, {})).status).toBe(202);
   });
 
-  it('a release whose job failed with nothing deployed or tagged is never recorded shipped (ISS-2403)', async () => {
-    const { runId, first } = await cut();
-    await setStatus(first, 'failed');
-    const at = `/api/projects/${projectId}/release-batches/${runId}/finish`;
-    for (const head of [{}, { [JOB_ACT_HEADER]: first }]) {
-      const r = await api(token, 'POST', at, { note: 'shipped' }, head);
-      expect(codeOf(r.body), JSON.stringify(r.body)).toBe('RELEASE_NOT_DEPLOYED');
-      expect(detailOf(r.body)).toContain(`${first} of this run ended failed`);
-    }
-    const [run] = await rows<{ status: string; finish: unknown }>(sql`
+  it.each(['failed', 'done'] as const)(
+    'a release whose job ended %s with nothing deployed or tagged is never recorded shipped (ISS-2403 c16)',
+    async (ended) => {
+      const { runId, first } = await cut();
+      await setStatus(first, ended);
+      const at = `/api/projects/${projectId}/release-batches/${runId}/finish`;
+      for (const head of [{}, { [JOB_ACT_HEADER]: first }]) {
+        const r = await api(token, 'POST', at, { note: 'shipped' }, head);
+        expect(codeOf(r.body), JSON.stringify(r.body)).toBe('RELEASE_NOT_DEPLOYED');
+        expect(detailOf(r.body)).toContain(`${first} of this run ended ${ended}`);
+      }
+      const [run] = await rows<{ status: string; finish: unknown }>(sql`
       SELECT status, metadata -> 'finish' AS finish FROM pipeline_runs WHERE id = ${runId}`);
-    expect(run).toMatchObject({ status: 'running', finish: null });
-    const read = await api(token, 'GET', `/api/projects/${projectId}/releases`);
-    expect(JSON.stringify(read.body)).not.toMatch(/"(shipped|deployed|current)":true/);
-  });
+      expect(run).toMatchObject({ status: 'running', finish: null });
+      const read = await api(token, 'GET', `/api/projects/${projectId}/releases`);
+      expect(JSON.stringify(read.body)).not.toMatch(/"(shipped|deployed|current)":true/);
+    },
+  );
 });

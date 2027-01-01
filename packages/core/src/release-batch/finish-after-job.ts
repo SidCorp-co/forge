@@ -1,4 +1,5 @@
-// A finish on a run a release job holds is refused while it has deployed and tagged nothing (ISS-2403).
+// A finish on a run a release job holds is refused while it has deployed and tagged nothing, the job
+// live or ended, done included (ISS-2403 c16).
 
 import { LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
@@ -37,9 +38,8 @@ export async function assertJobDeployed(runId: string, header: string | undefine
     .orderBy(desc(jobs.queuedAt));
   if (held.length === 0) return;
   const named = header?.trim() ? held.find((j) => j.id === header.trim()) : undefined;
-  const job =
-    named ?? held.find((j) => isLive(j.status)) ?? held.find((j) => j.status === 'done') ?? held[0];
-  if (!job || job.status === 'done') return;
+  const job = named ?? held.find((j) => isLive(j.status)) ?? held[0];
+  if (!job) return;
   const [run] = await db
     .select({ projectId: pipelineRuns.projectId, metadata: pipelineRuns.metadata })
     .from(pipelineRuns)

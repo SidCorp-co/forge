@@ -28,9 +28,12 @@ export function headsOf(p: {
   approvals: readonly { evidence: { commit?: string | null } }[];
   attempts: readonly { commit: string | null }[];
   mergeSteps?: readonly { headSha: string }[] | null | undefined;
+  tag?: { commit: string | null } | null;
 }): Set<string> {
+  // the owed tag's commit is the head its range reported, past the build approval was asked at
   const heads = [
     p.commit,
+    p.tag?.commit,
     ...p.approvals.map((a) => a.evidence.commit),
     ...p.attempts.map((a) => a.commit),
     ...(p.mergeSteps ?? []).map((step) => step.headSha),

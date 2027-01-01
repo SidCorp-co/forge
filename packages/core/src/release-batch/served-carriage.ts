@@ -10,7 +10,8 @@ import { LIVE_PIPELINE_RUN_STATUSES, type PipelineRunStatus } from '@forge/contr
 import type { JudgedBuildIssue, ServedBuild } from '@forge/contracts/verdict-identity';
 import { memoizedPerId } from '../db/read-memo.js';
 import { type Carriage, carriageKey } from '../issues/index.js';
-import { releaseReadRuns } from '../pipeline/index.js';
+import { type ReleaseReadRun, releaseReadRuns } from '../pipeline/index.js';
+import { mergeStepsOf } from './change-request-roster.js';
 import type { IssueFact } from './release-facts.js';
 import { tagOwedOf } from './release-tag-record.js';
 import { persistedCarriage } from './served-ancestry.js';
@@ -76,7 +77,8 @@ function earlierOf(
 export interface OpenReleaseRun {
   runId: string;
   version: string;
-  head: string | null;
+  /** The heads it records before shipping: its owed tag's commit, and each merge step's head. */
+  heads: string[];
   issueIds: string[];
 }
 
@@ -85,15 +87,28 @@ export interface ServedCarriageDeps extends ServedOverDeps {
   open?(projectId: string): Promise<OpenReleaseRun[]>;
 }
 
+/** A release run as the open lineage reads it, or null where it shipped, ended or is no release batch. */
+export function openReleaseOf(
+  r: Pick<ReleaseReadRun, 'id' | 'version' | 'status' | 'releasedAt' | 'metadata' | 'roster'>,
+): OpenReleaseRun | null {
+  const live = LIVE_PIPELINE_RUN_STATUSES.includes(r.status as PipelineRunStatus);
+  if (r.metadata.source !== 'release-batch' || r.releasedAt || !live) return null;
+  const issueIds = issueIdsOf((r.roster ?? {}) as Record<string, unknown>);
+  // a release that merges requests runs no job and reports no range: its steps name its heads
+  const heads = [
+    tagOwedOf(r.metadata)?.commit,
+    ...(mergeStepsOf(r.metadata) ?? []).map((step) => step.headSha),
+  ].flatMap((h) => (h && WHOLE.test(h.toLowerCase()) ? [h.toLowerCase()] : []));
+  return { runId: r.id, version: r.version, heads: [...new Set(heads)], issueIds };
+}
+
 async function openReleaseRuns(projectId: string): Promise<OpenReleaseRun[]> {
-  return (await releaseReadRuns(projectId)).flatMap((r) => {
-    const live = LIVE_PIPELINE_RUN_STATUSES.includes(r.status as PipelineRunStatus);
-    if (r.metadata.source !== 'release-batch' || r.releasedAt || !live) return [];
-    const issueIds = issueIdsOf((r.roster ?? {}) as Record<string, unknown>);
-    return [
-      { runId: r.id, version: r.version, head: tagOwedOf(r.metadata)?.commit ?? null, issueIds },
-    ];
-  });
+  return (await releaseReadRuns(projectId)).flatMap((r) => openReleaseOf(r) ?? []);
+}
+
+function headsOfOpen(run: OpenReleaseRun, ranges: ReadonlyMap<string, KeptRange>): string[] {
+  const reported = ranges.get(run.runId)?.head.toLowerCase();
+  return [...new Set([...run.heads, ...(reported ? [reported] : [])])];
 }
 
 function openLineage(
@@ -104,30 +119,31 @@ function openLineage(
 ): { issueId: string; key: string; held: EarlierBuild }[] {
   return judged.flatMap(({ issue, shas }) =>
     open.flatMap((run) => {
-      const head = run.head ?? ranges.get(run.runId)?.head.toLowerCase();
-      if (!head || !run.issueIds.includes(issue.id)) return [];
+      if (!run.issueIds.includes(issue.id)) return [];
       const range = ranges.get(run.runId);
       const commits = range?.commits ?? [];
-      return shas.flatMap((sha) => {
-        if (sha === head) return [];
-        const own = commits.findIndex((c) => c.sha.toLowerCase() === sha);
-        const listed = own >= 0;
-        const held = kept?.get(carriageKey(sha, head));
-        if (!listed && held?.kind !== 'descends') return [];
-        const by = listed
-          ? `release ${run.version} lists it among the commits it cuts`
-          : (held as { by?: string }).by;
-        const read = listed && range?.head.toLowerCase() === head;
-        const paths = read
-          ? [...new Set(commits.slice(0, own).flatMap((c) => c.paths))].sort()
-          : undefined;
-        const earlier: Carriage = {
-          kind: 'descends',
-          ...(by ? { by } : {}),
-          ...(paths ? { paths } : {}),
-        };
-        return [{ issueId: issue.id, key: carriageKey(head, sha), held: { earlier } }];
-      });
+      return headsOfOpen(run, ranges).flatMap((head) =>
+        shas.flatMap((sha) => {
+          if (sha === head) return [];
+          const own = commits.findIndex((c) => c.sha.toLowerCase() === sha);
+          const listed = own >= 0;
+          const held = kept?.get(carriageKey(sha, head));
+          if (!listed && held?.kind !== 'descends') return [];
+          const by = listed
+            ? `release ${run.version} lists it among the commits it cuts`
+            : (held as { by?: string }).by;
+          const read = listed && range?.head.toLowerCase() === head;
+          const paths = read
+            ? [...new Set(commits.slice(0, own).flatMap((c) => c.paths))].sort()
+            : undefined;
+          const earlier: Carriage = {
+            kind: 'descends',
+            ...(by ? { by } : {}),
+            ...(paths ? { paths } : {}),
+          };
+          return [{ issueId: issue.id, key: carriageKey(head, sha), held: { earlier } }];
+        }),
+      );
     }),
   );
 }
@@ -217,12 +233,7 @@ export async function servedCarriagesOf(
     ? await deps.heldAncestry(
         projectId,
         [...new Set([...asked.map((a) => a.sha), ...openShas])],
-        [
-          ...new Set([
-            ...asked.map((a) => a.head),
-            ...open.flatMap((r) => (r.head ? [r.head] : [])),
-          ]),
-        ],
+        [...new Set([...asked.map((a) => a.head), ...open.flatMap((r) => r.heads)])],
       )
     : undefined;
   const index = new Map(releases.map((r, i) => [r.commit, i]));

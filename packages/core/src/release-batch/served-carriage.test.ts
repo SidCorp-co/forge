@@ -7,9 +7,15 @@
 // were placed on it by shipped-in records after the cut, so its roster names them as these fixtures do.
 
 import { describe, expect, it } from 'vitest';
-import { type CriterionReading, criterionReadingsAt } from './criterion-reading.js';
+import { type Carriage, carriageKey } from '../issues/index.js';
+import { type CriterionReading, criterionReadingsAt, headsOf } from './criterion-reading.js';
 import type { CarriedVerdict, IssueFact } from './release-facts.js';
-import { type ServedCarriageDeps, servedCarriagesOf } from './served-carriage.js';
+import {
+  type OpenReleaseRun,
+  openReleaseOf,
+  type ServedCarriageDeps,
+  servedCarriagesOf,
+} from './served-carriage.js';
 import type { KeptRange } from './shipped-range.js';
 import type { ShippedReleaseRun } from './shipped-releases.js';
 
@@ -330,13 +336,19 @@ describe('a pass at the release head supersedes a fail, where the judged build i
 describe('a later pass at an ancestor of the head counts before the release ships (ISS-2403 c17)', () => {
   const FAILED_AT = `60d795a99${'0'.repeat(31)}`;
   const PASSED_AT = `716f3a94e${'0'.repeat(31)}`;
-  const OPEN = { runId: 'run-0.91.0', version: '0.91.0', head: null, issueIds: [ISSUE_ID] };
+  const OPEN = { runId: 'run-0.91.0', version: '0.91.0', heads: [], issueIds: [ISSUE_ID] };
   const listing = (sha: string): KeptRange => ({
     ...changedIn([FILE], FAILED_AT, HEAD),
     commits: [{ sha, subject: 'fix: the failing criterion', paths: [FILE] }],
   });
 
-  async function unshipped(build: string, range: KeptRange, heads: Set<string> = new Set()) {
+  async function unshipped(
+    build: string,
+    range: KeptRange | null,
+    heads: Set<string> = new Set(),
+    open: OpenReleaseRun = OPEN,
+    kept: Map<string, Carriage> = new Map(),
+  ) {
     const issue = issueJudgedAt(PASSED_AT);
     const failed: CarriedVerdict = {
       ...pass(FAILED_AT),
@@ -346,10 +358,10 @@ describe('a later pass at an ancestor of the head counts before the release ship
     issue.verdicts = new Map([[1, [issue.verdicts.get(1)?.[0] as CarriedVerdict, failed]]]);
     const served = await servedCarriagesOf('sidpeak', new Map([[issue.id, issue]]), null, {
       releases: async () => [],
-      open: async () => [OPEN],
-      heldAncestry: async () => new Map(),
+      open: async () => [open],
+      heldAncestry: async () => kept,
       ranges: async (ids) =>
-        new Map(ids.includes(OPEN.runId) ? [[OPEN.runId, range] as const] : []),
+        new Map(range && ids.includes(OPEN.runId) ? [[OPEN.runId, range] as const] : []),
     });
     const [reading] = criterionReadingsAt(
       issue,
@@ -372,6 +384,44 @@ describe('a later pass at an ancestor of the head counts before the release ship
   it('and read at the older build, where the release records the head beside it', async () => {
     const view = await unshipped(FAILED_AT, listing(PASSED_AT), new Set([HEAD]));
     expect(view).toMatchObject({ standing: 'pass', proven: true });
+  });
+
+  it('a release merging requests, which reports no range: the kept host answer that its head descends from the pass counts it', async () => {
+    const merging = { ...OPEN, heads: [HEAD] };
+    const kept = new Map([
+      [carriageKey(PASSED_AT, HEAD), { kind: 'descends' as const, by: 'the source host' }],
+    ]);
+    const view = await unshipped(HEAD, null, new Set([HEAD]), merging, kept);
+    expect(view).toMatchObject({ standing: 'pass', proven: true });
+    expect((await unshipped(HEAD, null, new Set([HEAD]), merging))?.proven).toBe(false);
+  });
+
+  it('a release merging requests names the head of each step as one it records, beside its owed tag', () => {
+    const run = {
+      id: OPEN.runId,
+      version: OPEN.version,
+      status: 'running',
+      releasedAt: null,
+      roster: { issueIds: [ISSUE_ID] },
+      metadata: {
+        source: 'release-batch',
+        changeRequests: [
+          { pullRequestId: 'pr-1', host: 'github', number: 7, headSha: HEAD, issueIds: [ISSUE_ID] },
+        ],
+      },
+    };
+    expect(openReleaseOf(run)?.heads).toEqual([HEAD]);
+    expect(openReleaseOf({ ...run, releasedAt: new Date() })).toBeNull();
+  });
+
+  it('approval asked at the older build that failed: the head its range reported, carried on its owed tag, is one of its heads', () => {
+    const reported = headsOf({
+      commit: null,
+      approvals: [{ evidence: { commit: FAILED_AT } }],
+      attempts: [],
+      tag: { commit: HEAD },
+    });
+    expect(reported).toEqual(new Set([FAILED_AT, HEAD]));
   });
 
   it('a pass at a commit the release does not show it holds supersedes nothing', async () => {
