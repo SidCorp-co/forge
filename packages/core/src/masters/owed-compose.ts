@@ -83,6 +83,16 @@ async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId
   return [...owed, ...lapsed];
 }
 
+async function shortfallRead(
+  ports: ReturnType<typeof mastersPorts>,
+  deviceId: string,
+  projectId: string,
+  admissible: Promise<{ items: readonly unknown[] }>,
+) {
+  const queued = (await admissible).items.length;
+  return (await ports.slotShortfallOwed?.(deviceId, projectId, queued)) ?? [];
+}
+
 async function roomsSaid(projectId: string) {
   const [roomIncidents, unprovenRooms] = await Promise.all([
     readRoomIncidents(projectId),
@@ -163,17 +173,8 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
     releaseActs: take('releaseActs', 'release-acts', () => releaseActsRead(ports, projectId)),
     standings: standingsRead,
     slots: take('slots', 'run-slots', () => runSlotsOf(deviceId, projectId)),
-    slotShortfall: take(
-      'slotShortfall',
-      'slot-shortfall',
-      async () =>
-        (await ports.slotShortfallOwed?.(
-          deviceId,
-          projectId,
-          (
-            await admissibleRead
-          ).items.length,
-        )) ?? [],
+    slotShortfall: take('slotShortfall', 'slot-shortfall', () =>
+      shortfallRead(ports, deviceId, projectId, admissibleRead),
     ),
     held: take('held', 'held', () => ports.breakdownsHeldBySteward(projectId)),
     carriers: carriersRead,
