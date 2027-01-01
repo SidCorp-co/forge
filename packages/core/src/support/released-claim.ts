@@ -20,6 +20,7 @@ import { LIVE_CLAIM_RE } from './live-claims.js';
 import { assertedClauses } from './not-checked.js';
 import { no, type Outcome } from './outcome.js';
 import { asksIn, optionLinesIn, wordsOnly } from './reply-shape.js';
+import { folded, SOURCE_ACT_RE, sourceActAsserted } from './source-act-claim.js';
 
 const RELEASED_RE = /\breleased\b/i;
 const SHIPPED_RE =
@@ -87,7 +88,15 @@ const approvalAsked = ({ clause, end, asked }: { clause: string; end: number; as
 
 export function releasedClaimsIn(text: string, elsewhere: readonly string[] = []): string[] {
   const other = new Set(['staging', ...elsewhere].map((n) => n.toLowerCase()));
-  return assertedClauses(withoutChoiceOutcomes(wordsOnly(text)), RELEASED_FORMS)
+  const said = withoutChoiceOutcomes(wordsOnly(text));
+  const sourceActs = assertedClauses(folded(said), [SOURCE_ACT_RE])
+    .map((c) => ({ ...c, clause: said.slice(c.start, c.start + c.clause.length) }))
+    .filter((c) => sourceActAsserted(c.clause));
+  const byStart = new Map(
+    [...assertedClauses(said, RELEASED_FORMS), ...sourceActs].map((c) => [c.start, c]),
+  );
+  return [...byStart.values()]
+    .sort((a, b) => a.start - b.start)
     .filter((found) => {
       const { clause, end } = found;
       if (approvalAsked(found)) return false;

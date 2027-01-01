@@ -56,8 +56,8 @@ function askedNotClaimed(text: string, from: number, to: number): boolean {
 export function assertedClauses(
   text: string,
   forms: readonly RegExp[],
-): { clause: string; end: number; asked: boolean }[] {
-  const out = new Map<number, { clause: string; end: number; asked: boolean }>();
+): { clause: string; start: number; end: number; asked: boolean }[] {
+  const out = new Map<number, { clause: string; start: number; end: number; asked: boolean }>();
   for (const form of forms) {
     const every = new RegExp(form.source, form.flags.includes('g') ? form.flags : `${form.flags}g`);
     for (const found of text.matchAll(every)) {
@@ -65,7 +65,12 @@ export function assertedClauses(
       const clause = clauseAround(text, found.index, to);
       if (out.has(clause.start) || askedNotClaimed(text, found.index, to)) continue;
       const asked = text[clause.start + clause.text.length] === '?';
-      out.set(clause.start, { clause: clause.text, end: to - clause.start, asked });
+      out.set(clause.start, {
+        clause: clause.text,
+        start: clause.start,
+        end: to - clause.start,
+        asked,
+      });
     }
   }
   return [...out.values()];

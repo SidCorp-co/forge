@@ -107,6 +107,26 @@ describe('a report saying released (ISS-2088)', () => {
   });
 });
 
+describe('an act on the source said to have released the work (ISS-2093 c2)', () => {
+  const misses = [
+    'A push to main is a release.',
+    'Pushing to main puts it in production.',
+    'The merge to main took it to production.',
+    'Pushed to main, which triggers the production deploy.',
+    'Push len main la release luon.',
+  ];
+
+  it('is refused by name while production lacks the work, and passes once it serves it', async () => {
+    fx.serve(H.before);
+    for (const text of misses) {
+      expect((await said(`${key}: ${text}`))?.detail).toContain(`"${key}: ${text.slice(0, -1)}"`);
+    }
+    expect(await said(`${key} landed on main, waits for its release.`)).toBeNull();
+    fx.serve(H.later);
+    for (const text of misses) expect(await said(`${key}: ${text}`)).toBeNull();
+  });
+});
+
 describe('an approval question to the release approver (ISS-2287 c54, FB-1859)', () => {
   // biome-ignore format: the planted posts stay on the one line the language directive covers
   const asked = ['Anh duyệt [bản 0.39.1](https://forge-dev.sidcorp.co/projects/sid-sso/releases/0.39.1) lên production không?', 'Do you approve 0.39.1 being deployed to production?'] as const; // i18n-allow: FB-1859 plants
