@@ -75,6 +75,7 @@ export async function resolveForReviewRun(args: {
   );
   return {
     ok: true,
+    shared: values.shared,
     reader: {
       projectId: run.projectId,
       reader: 'run',

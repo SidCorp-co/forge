@@ -30,6 +30,8 @@ export const ACTING_SECRET_REFUSAL_CODES = [
 	"ACTING_SECRET_RUN_NO_ISSUE",
 	/** A testing profile names the secret: it is read at the testing door, under its rule. */
 	"ACTING_SECRET_TESTING_PROFILE_NAMES",
+	/** The ref is the org's account set, a test account signed in with, never an acting credential. */
+	"ACTING_SECRET_ORG_ACCOUNT_SET",
 	/** The project stores no value under the declared ref. */
 	"ACTING_SECRET_VALUE_MISSING",
 	/** The stored value does not decrypt under this core's key. */
@@ -54,6 +56,7 @@ export const ACTING_SECRET_REFUSAL_STATUSES = {
 	ACTING_SECRET_RUN_NOT_ADMITTED: 403,
 	ACTING_SECRET_RUN_OTHER_PROJECT: 403,
 	ACTING_SECRET_RUN_NOT_RECORDED: 409,
+	ACTING_SECRET_ORG_ACCOUNT_SET: 403,
 	ACTING_SECRET_VALUE_MISSING: 404,
 	ACTING_SECRET_VAULT_NOT_CONFIGURED: 503,
 	ACTING_SECRET_READ_ELSEWHERE: 404,

@@ -17,7 +17,7 @@ import {
   type ActingSecretRefusalCode,
   type ActingSecretsView,
 } from '@forge/contracts/acting-secrets';
-import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
+import { parseSecretRef, secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -185,6 +185,12 @@ async function sharedValueOf(projectId: string, ref: string) {
   const named = parseSecretRef(ref);
   const shared = named && (await declaredSharedByName(projectId, named.scope, named.name));
   if (!shared) return null;
+  if (shared.scope === TEST_SECRET_SCOPE) {
+    throw refuse(
+      'ACTING_SECRET_ORG_ACCOUNT_SET',
+      `${ref} is the organization's account set, a test account a testing profile names and forge-runner judge-login signs in with, so it is never handed out for acting (REQ-155 BC-15). A brand or social account the project acts as is its own, written with ${namedSecretWriteDoor(projectId, '<its ref>')}. Nothing was read.`,
+    );
+  }
   try {
     return { value: decryptSecret(shared.valueEnc), orgSecretId: shared.id };
   } catch {

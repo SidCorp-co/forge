@@ -54,7 +54,7 @@ export {
   lookSignIn,
 } from './look-sign-in.js';
 export { readMasterMode } from './master-mode.js';
-export { orgSecretValuesForScrub } from './org-secrets-store.js';
+export { declaredSharedSecrets, orgSecretValuesForScrub } from './org-secrets-store.js';
 export { readOwedPolicy } from './owed-policy.js';
 export type { TestingProfile } from './policy-schema.js';
 export { provideProjectConfigPorts } from './ports.js';

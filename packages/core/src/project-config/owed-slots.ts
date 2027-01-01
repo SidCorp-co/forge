@@ -1,6 +1,7 @@
 // ISS-2095 c62: a testing slot declared before its value is owed, never held, until a value is written.
 import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
 import { namedSecretWriteDoor } from './named-secret-door.js';
+import { declaredSharedSecrets } from './org-secrets-store.js';
 import type { TestingProfile } from './policy-schema.js';
 import { type ConfigWarning, TESTING_SECRET_OWED } from './production-gap.js';
 import type { ActorStanding, ProfileStanding } from './secret-write.js';
@@ -9,7 +10,10 @@ import { drizzleConfigStore } from './store.js';
 export async function owedRefs(projectId: string, refs: readonly string[]): Promise<Set<string>> {
   const secrets = refs.filter((ref) => parseSecretRef(ref) !== null);
   if (secrets.length === 0) return new Set();
-  const stored = await drizzleConfigStore.listSecretNames(projectId);
+  const stored = [
+    ...(await drizzleConfigStore.listSecretNames(projectId)),
+    ...(await declaredSharedSecrets(projectId)),
+  ];
   const held = new Set(stored.map((s) => secretRefOf(s.scope, s.name)));
   return new Set(secrets.filter((ref) => !held.has(ref)));
 }

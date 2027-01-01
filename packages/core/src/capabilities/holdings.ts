@@ -5,12 +5,13 @@
 
 import type { ActingSecretReader } from '@forge/contracts/acting-secrets';
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
-import { parseSecretRef, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
+import { parseSecretRef, secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
 import { readSourceAccess, type SourceAccess } from '../integrations/source-host/index.js';
 import {
   actingDeclarations,
+  declaredSharedSecrets,
   environmentsOf,
   listSecretNames,
   listTestingProfiles,
@@ -112,6 +113,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     storeTracks,
     acting,
     source,
+    sharedSets,
   ] = await Promise.all([
     readProjectDocument(projectId),
     listTestingProfiles(projectId),
@@ -122,10 +124,15 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     capabilityPorts().storeTracksOf(projectId),
     actingDeclarations(projectId),
     readSourceAccess(projectId),
+    declaredSharedSecrets(projectId),
   ]);
   const environments = document ? environmentsOf(document.document) : [];
   const standings = await signInStandings(projectId, profiles);
-  const valued = new Set(stored.map((s) => s.ref));
+  // an org account set the project declares holds the actor's value (REQ-155 BC-13)
+  const valued = new Set([
+    ...stored.map((s) => s.ref),
+    ...sharedSets.map((s) => secretRefOf(s.scope, s.name)),
+  ]);
   const unaddressed = await unaddressedOf(
     projectId,
     profiles.flatMap((p) =>

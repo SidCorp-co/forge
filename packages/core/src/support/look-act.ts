@@ -160,7 +160,7 @@ export async function lookAct(
     }
     const target = new URL(input.path ?? '/', base).toString();
     url = target;
-    signIn = await lookSignIn(room.projectId, environment ?? '', input.as);
+    signIn = await lookSignIn(room.projectId, environment ?? '', input.as, actor, 'look');
     if (signIn.kind === 'unknown-actor') {
       return no(
         'SUPPORT_LOOK_ACTOR_UNKNOWN',

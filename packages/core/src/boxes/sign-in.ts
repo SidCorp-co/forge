@@ -346,7 +346,14 @@ export async function signInBoxAs(
       '/path',
     );
   }
-  const signIn: LookSignIn = await lookSignIn(row.projectId, req.environment, req.as);
+  const signIn: LookSignIn = await lookSignIn(
+    row.projectId,
+    req.environment,
+    req.as,
+    actor,
+    'box',
+    runId,
+  );
   if (signIn.kind === 'none') {
     throw refuse(
       'BOX_SIGN_IN_NOT_HELD',

@@ -117,6 +117,7 @@ export async function resolveForMaster(args: {
   );
   return {
     ok: true,
+    shared: values.shared,
     reader: {
       projectId,
       reader: 'master',

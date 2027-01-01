@@ -95,7 +95,7 @@ export async function resolveTestingSecrets(args: TestingRead): Promise<TestingS
   const outcome = await resolveRead(args);
   if (!outcome.ok) return outcome;
   const { principal } = args;
-  const { resolved, reader } = outcome;
+  const { resolved, reader, shared } = outcome;
   const { projectId, ...who } = reader;
   await insertEvents(
     db,
@@ -115,6 +115,7 @@ export async function resolveTestingSecrets(args: TestingRead): Promise<TestingS
           profile: resolved.profileId,
           environment: resolved.environment,
         },
+        ...(shared[ref] ? { shared: { orgSecretId: shared[ref] } } : {}),
       },
     })),
   );
@@ -207,6 +208,7 @@ async function resolveRead(args: TestingRead): Promise<TestingSecretsOutcome> {
   );
   return {
     ok: true,
+    shared: values.shared,
     reader: {
       projectId: job.projectId,
       reader: 'job',
@@ -393,6 +395,7 @@ async function resolveForDeclaredRun(args: {
   );
   return {
     ok: true,
+    shared: values.shared,
     reader: {
       projectId: run.projectId,
       reader: 'run',

@@ -12,6 +12,7 @@ export const ORG_SECRET_REFUSAL_CODES = [
 	"ORG_SECRET_NAME_HELD",
 	"ORG_SECRET_AGENT_REFUSED",
 	"ORG_SECRET_VAULT_NOT_CONFIGURED",
+	"ORG_ACCOUNT_SET_NOT_A_SIGN_IN",
 ] as const;
 export type OrgSecretRefusalCode = (typeof ORG_SECRET_REFUSAL_CODES)[number];
 
@@ -30,8 +31,13 @@ export const orgSecretWriteSchema = (secretMax: number) =>
 export const ORG_SECRET_EVENT_ACTS = ["created", "updated", "deleted"] as const;
 export type OrgSecretEventAct = (typeof ORG_SECRET_EVENT_ACTS)[number];
 
+/** An org secret under the test-account scope is an org account set (REQ-155 BC-13). */
+export const ORG_SECRET_KINDS = ["secret", "account-set"] as const;
+export type OrgSecretKind = (typeof ORG_SECRET_KINDS)[number];
+
 export interface OrgSecretView {
 	ref: string;
+	kind: OrgSecretKind;
 	scope: string;
 	name: string;
 	fingerprint: string;

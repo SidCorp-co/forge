@@ -1,10 +1,11 @@
 // The halves of a testing-secrets read every judge shares (`testing-secrets.ts`, `review-run-secrets.ts`):
 // the refusal shape, the one ref a read names, and the value decrypted from the project's vault.
 
-import type { TestingSecretsRefusalCode } from '@forge/contracts/project-config';
+import { parseSecretRef, type TestingSecretsRefusalCode } from '@forge/contracts/project-config';
 import { parseVariableRef } from '@forge/contracts/variables';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { decryptSecret, isVaultConfigured } from '../integrations/index.js';
+import { type DeclaredSharedSecret, declaredSharedByName } from './org-secrets-store.js';
 import type { TestingProfile } from './policy-schema.js';
 import type { projectConfigPorts } from './ports.js';
 import type { ProjectDocument } from './schema.js';
@@ -67,6 +68,9 @@ export function judgedDeployment(
 
 export type Refused = { ok: false; refusal: TestingSecretsRefusal };
 
+/** The org secret each ref a read resolved from the organization was, by ref: never a value. */
+export type SharedRefs = Record<string, string>;
+
 export interface TestingReader {
   projectId: string;
   reader: 'job' | 'run' | 'master';
@@ -77,7 +81,7 @@ export interface TestingReader {
 }
 
 export type TestingSecretsOutcome =
-  | { ok: true; resolved: ResolvedTestingSecrets; reader: TestingReader }
+  | { ok: true; resolved: ResolvedTestingSecrets; reader: TestingReader; shared: SharedRefs }
   | Refused;
 
 export const refuse = (
@@ -183,17 +187,22 @@ export async function decryptedValues(
   profileId: string,
   wanted: string[],
   environment: string | null,
-): Promise<Refused | { ok: true; secrets: { ref: string; value: string }[] }> {
+): Promise<Refused | { ok: true; secrets: { ref: string; value: string }[]; shared: SharedRefs }> {
   const variables = await variableValues(projectId, wanted, environment);
   if (!variables.ok) return variables;
   const stored = await drizzleConfigStore.secretValues(projectId, wanted);
   for (const [ref, enc] of variables.stored) stored.set(ref, enc);
+  const shared = await sharedValues(
+    projectId,
+    wanted.filter((r) => !stored.has(r)),
+  );
+  for (const [ref, held] of shared) stored.set(ref, held.valueEnc);
   const missing = wanted.filter((r) => !stored.has(r));
   if (missing.length > 0) {
     return refuse(
       422,
       'SECRET_VALUE_MISSING',
-      `testing profile \`${profileId}\` names ${missing.join(', ')}, and this project stores no value for it yet: the slot is owed. The master asks for its first value with POST /api/projects/${projectId}/support/master-secret-links; a person writes it with POST /api/projects/${projectId}/variables {"key":"secret://<scope>/<name>","value":…,"environment":null,"secret":true,"protected":false}. Nothing was read.`,
+      `testing profile \`${profileId}\` names ${missing.join(', ')}, and this project stores no value for it yet: the slot is owed. The master asks for its first value with POST /api/projects/${projectId}/support/master-secret-links; a person writes it with POST /api/projects/${projectId}/variables {"key":"secret://<scope>/<name>","value":…,"environment":null,"secret":true,"protected":false}, or a project admin declares the org's account set of that name with PUT /api/projects/${projectId}/org-secrets/<scope>/<name>. Nothing was read.`,
       { missing },
     );
   }
@@ -220,7 +229,22 @@ export async function decryptedValues(
     secrets.push({ ref, value });
   }
 
-  return { ok: true, secrets };
+  return {
+    ok: true,
+    secrets,
+    shared: Object.fromEntries([...shared].map(([ref, held]) => [ref, held.id])),
+  };
+}
+
+/** The org account sets and shared secrets the project declares behind `refs` (REQ-155 BC-13). */
+async function sharedValues(projectId: string, refs: readonly string[]) {
+  const found = new Map<string, DeclaredSharedSecret>();
+  for (const ref of refs) {
+    const named = parseSecretRef(ref);
+    const held = named && (await declaredSharedByName(projectId, named.scope, named.name));
+    if (held) found.set(ref, held);
+  }
+  return found;
 }
 
 /** The encrypted values behind the `var://` refs among `wanted`, on the environment judged. */

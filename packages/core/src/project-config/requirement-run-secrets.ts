@@ -185,6 +185,7 @@ export async function resolveForRequirementRun(args: {
   );
   return {
     ok: true,
+    shared: values.shared,
     reader: { projectId: run.projectId, reader: 'run', session: run.sessionId, run: run.runId },
     resolved: {
       jobId: null,

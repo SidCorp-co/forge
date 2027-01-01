@@ -7,7 +7,7 @@ import {
   type OrgSecretRefusalCode,
   type OrgSecretView,
 } from '@forge/contracts/org-secrets';
-import { secretRefOf } from '@forge/contracts/project-config';
+import { secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { and, eq } from 'drizzle-orm';
@@ -19,6 +19,7 @@ import { lockXact } from '../lib/advisory-lock.js';
 import { projectOrgOf } from '../lib/authz.js';
 import { refuser } from '../lib/refusal.js';
 import { actorFor } from '../permissions/index.js';
+import { ACCOUNT_FIELDS, parseActorSecret } from './actor-sign-in.js';
 import {
   declarationsOf,
   holdsOwnSecret,
@@ -47,6 +48,7 @@ function personOf(userId: string, act: string) {
 
 const viewOf = (row: OrgSecretRow, declaredBy: string[]): OrgSecretView => ({
   ref: secretRefOf(row.scope, row.name),
+  kind: row.scope === TEST_SECRET_SCOPE ? 'account-set' : 'secret',
   scope: row.scope,
   name: row.name,
   fingerprint: row.fingerprint,
@@ -75,6 +77,30 @@ async function recordChange(
     actorId: by.userId,
     actorTokenId: by.tokenId,
   });
+}
+
+/**
+ * An org account set (REQ-155 BC-13) is a test account's sign-in fields held under one name, read as
+ * `forge-runner judge-login` reads an actor's secret; its route is a path, so each declaring
+ * project's judged deployment answers it. A brand or social account stays per product (BC-15).
+ */
+function accountSetRefusal(ref: string, value: string): void {
+  const read = routeless(value) ? { why: 'it names no `loginRoute`' } : parseActorSecret(value);
+  if (!('why' in read)) return;
+  throw refuse(
+    'ORG_ACCOUNT_SET_NOT_A_SIGN_IN',
+    `${ref} is an org account set, a test account judge-login signs in with, and ${read.why}. Send one JSON object naming the account under one of ${ACCOUNT_FIELDS.join(', ')}, a \`password\` and a \`loginRoute\` (\`[POST ]/path\`, answered by the deployment each declaring project judges). A brand or social account is no account set: it stays in the project that uses it. Nothing was written.`,
+    '/value',
+  );
+}
+
+function routeless(value: string): boolean {
+  try {
+    const o: unknown = JSON.parse(value);
+    return !!o && typeof o === 'object' && !Array.isArray(o) && !('loginRoute' in o);
+  } catch {
+    return false;
+  }
 }
 
 export async function writeOrgSecret(input: {
@@ -108,6 +134,7 @@ export async function writeOrgSecret(input: {
       '/value',
     );
   }
+  if (scope === TEST_SECRET_SCOPE) accountSetRefusal(ref, input.value);
   if (!isVaultConfigured()) {
     throw refuse(
       'ORG_SECRET_VAULT_NOT_CONFIGURED',

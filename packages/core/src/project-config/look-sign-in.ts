@@ -11,6 +11,7 @@
  */
 
 import { parseSecretRef } from '@forge/contracts/project-config';
+import { db } from '../db/client.js';
 import {
   originHint,
   type SignInAnswer,
@@ -22,6 +23,7 @@ import { type ActorSecret, parseActorSecret, signInUrl } from './actor-sign-in.j
 import type { TestingProfile } from './policy-schema.js';
 import { readProjectDocument, readTestingProfile } from './service.js';
 import { decryptedValues, judgedDeployment, profileRefs } from './testing-secret-values.js';
+import { insertEvents } from './variables-store.js';
 
 /** One cookie as a browser is told to hold it, read from a `Set-Cookie` line. */
 export interface BrowserCookie {
@@ -179,6 +181,10 @@ export async function lookSignIn(
   projectId: string,
   environment: string,
   asked: string | undefined,
+  by: { userId: string; agency: 'human' | 'agent' },
+  /** The door the sign-in came through, as its audit row names it: a box's sign-in or a room's look. */
+  via: 'box' | 'look',
+  run?: string,
 ): Promise<LookSignIn> {
   const document = (await readProjectDocument(projectId))?.document;
   const profileId = document?.environments[environment]?.testing;
@@ -198,8 +204,29 @@ export async function lookSignIn(
   if (!refs.ok) return unsigned(refs.refusal.message);
   const values = await decryptedValues(projectId, profileId, refs.wanted, environment);
   if (!values.ok) return unsigned(values.refusal.message);
+  const ref = values.secrets[0]?.ref ?? '';
+  const orgSecretId = values.shared[ref];
+  // a sign-in with the org's account set is audited on this project, as a read of it is (REQ-155 BC-14)
+  if (orgSecretId) {
+    await insertEvents(db, [
+      {
+        projectId,
+        variableId: null,
+        act: 'delivered',
+        key: ref,
+        environment,
+        actorId: by.userId,
+        actorTokenId: null,
+        agency: by.agency,
+        detail: {
+          signedIn: { actor, profile: profileId, via, ...(run ? { run } : {}) },
+          shared: { orgSecretId },
+        },
+      },
+    ]);
+  }
   const value = values.secrets[0]?.value ?? '';
-  const stored = parseSecretRef(values.secrets[0]?.ref ?? '');
+  const stored = parseSecretRef(ref);
   const parsed = parseActorSecret(value, stored ? { projectId, ...stored } : undefined);
   if ('why' in parsed) return unsigned(parsed.why);
   const deployment = judgedDeployment(document, environment);
