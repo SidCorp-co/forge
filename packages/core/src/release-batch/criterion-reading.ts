@@ -61,7 +61,6 @@ export function criterionView(
   };
 }
 
-/** What `served` holds of `sha` over the release's build, else over another head the release records. */
 function overOf(
   served: ReleaseProof['served'],
   issueId: string,

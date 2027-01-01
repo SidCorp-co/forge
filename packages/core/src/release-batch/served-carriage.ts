@@ -63,7 +63,6 @@ function earlierOf(
   return descends([...changed].sort());
 }
 
-/** A release cut and not shipped yet, at the head its tag is owed on, else the one its range reported. */
 export interface OpenReleaseRun {
   runId: string;
   version: string;
@@ -87,10 +86,6 @@ async function openReleaseRuns(projectId: string): Promise<OpenReleaseRun[]> {
   });
 }
 
-/**
- * Before a release ships, which is when its approver reads it (ISS-2403 c17): a commit its own kept
- * range lists, or the host's kept answer says its head descends from, is an ancestor of that head.
- */
 async function openLineage(
   projectId: string,
   judged: readonly { issue: IssueFact; shas: string[] }[],

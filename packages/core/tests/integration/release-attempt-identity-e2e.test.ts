@@ -306,7 +306,6 @@ describe('a finish on a run whose release job has not deployed (ISS-2403)', () =
       expect(run).toMatchObject({ status: 'running', finish: null, note: null });
     }
 
-    // the live job's own finish is held to the same record, even naming the commit it says it shipped
     const own = await api(
       token,
       'POST',

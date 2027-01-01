@@ -1,5 +1,4 @@
-// A finish on a run a release job holds is refused while that job has deployed and tagged nothing,
-// whether or not the finish names it; a run no job ever held stays the agent's own record (ISS-2403).
+// A finish on a run a release job holds is refused while it has deployed and tagged nothing (ISS-2403).
 
 import { LIVE_JOB_STATUSES } from '@forge/contracts/job-machine';
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
@@ -13,7 +12,6 @@ import { releaseTagOf } from './release-tag-record.js';
 
 const isLive = (status: string) => (LIVE_JOB_STATUSES as readonly string[]).includes(status);
 
-/** Forge holds a deploy act, an open deploy, or the release's tag for the run. */
 async function deployedOrTagged(runId: string, metadata: unknown): Promise<boolean> {
   if (releaseTagOf(metadata)?.state === 'tagged') return true;
   if (Object.keys(deployHoldsOf(metadata)).length > 0) return true;
