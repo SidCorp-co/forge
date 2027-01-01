@@ -81,8 +81,8 @@ async function recordChange(
 
 /**
  * An org account set (REQ-155 BC-13) is a test account's sign-in fields held under one name, read as
- * `forge-runner judge-login` reads an actor's secret; its route is a path, so each declaring
- * project's judged deployment answers it. A brand or social account stays per product (BC-15).
+ * `forge-runner judge-login` reads an actor's secret; a path route is answered by each declaring
+ * project's judged deployment. A brand or social account stays per product (BC-15).
  */
 function accountSetRefusal(ref: string, value: string): void {
   const read = routeless(value) ? { why: 'it names no `loginRoute`' } : parseActorSecret(value);
