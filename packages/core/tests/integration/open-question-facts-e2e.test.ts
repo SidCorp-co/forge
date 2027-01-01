@@ -136,6 +136,24 @@ beforeAll(async () => {
     ],
     3,
   );
+  // ISS-2395 c17 (FB-1913, catalog-fe ISS-58, question 3a5ac0b9, decision 85965e08): a decision that
+  // names the question only to restate its wait answers nothing
+  await plant('gitlabWait', 'Will the owner create GitLab project sidcorp-it/catalog-workspace?', {
+    hoursAgo: 7,
+    askedOf: owner.id,
+    onIssue: true,
+  });
+  await decide(
+    issueId,
+    [
+      {
+        key: 'decision',
+        value: `ISS-1 stays needs_info waiting on the owner to create GitLab project sidcorp-it/catalog-workspace (question ${ids.gitlabWait?.slice(0, 8)}); do not ask again`,
+      },
+      { key: 'why', value: 'asked in chat on 2026-12-31; the project does not exist yet' },
+    ],
+    2,
+  );
   closedIssueId = (
     await createTestIssue(projectId, owner.id, 2, { status: 'dropped', createdAt: new Date() })
   ).id;
@@ -198,6 +216,10 @@ describe('the master reads the open questions as facts; core posts none', () => 
     });
     expect(facts.get(ids.held as string)?.answeredOnRecord, 'a hold is no answer').toBeNull();
     expect(
+      facts.get(ids.gitlabWait as string)?.answeredOnRecord,
+      'a decision restating the wait is no answer',
+    ).toBeNull();
+    expect(
       facts.get(ids.fresh as string)?.answeredOnRecord,
       'answered before it was asked',
     ).toBeNull();
@@ -214,6 +236,7 @@ describe('the master reads the open questions as facts; core posts none', () => 
       expect(toAsk).not.toContain(ids[k] as string);
     expect(toAsk).toContain(`${ids.fresh} (`);
     expect(toAsk).toContain(`${ids.held} (`);
+    expect(toAsk, 'held on its person, never stale').toContain(`${ids.gitlabWait} (`);
     expect(line).not.toContain(ids.criterion as string);
   });
 });

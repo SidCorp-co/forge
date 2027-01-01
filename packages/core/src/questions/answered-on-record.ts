@@ -21,6 +21,8 @@ export interface OpenOnRecord {
   issueKey: string | null;
   issueStatus: string | null;
   issueUpdatedAt: string | null;
+  /** A choice question's option labels: a decision naming one answers it. */
+  options?: readonly string[];
 }
 
 const ENDED: ReadonlySet<string> = new Set(ISSUE_TERMINAL_STATUSES);
@@ -29,6 +31,18 @@ const names = (text: string, id: string) => {
   const t = text.toLowerCase();
   return t.includes(id) || new RegExp(`\\b${id.slice(0, 8)}\\b`).test(t);
 };
+
+// ISS-2395 c17 (FB-1913): a decision that names the question only to say it still waits (needs_info on
+// the owner, do not ask again) restates the wait and answers nothing
+const RESTATES_WAIT =
+  /\b(?:waits?|waiting|held|holds?|stays?|remains?)\s+(?:on|for|in|open)\b|\bneeds_info\b|\b(?:do\s+not|don't|never)\s+(?:re-?)?ask\b/i;
+
+function answers(text: string, q: OpenOnRecord): boolean {
+  const said = text.toLowerCase();
+  if ((q.options ?? []).some((o) => o.trim().length > 2 && said.includes(o.trim().toLowerCase())))
+    return true;
+  return !RESTATES_WAIT.test(text);
+}
 
 async function answeredSince(projectId: string, open: readonly OpenOnRecord[]) {
   const since = new Date(Math.min(...open.map((q) => q.createdAt.getTime())));
@@ -82,7 +96,8 @@ export async function answeredOnRecordOf(
         !d.until &&
         !d.condition &&
         !d.askedOutside &&
-        names([d.decision ?? '', d.why].join('\n'), q.id),
+        names([d.decision ?? '', d.why].join('\n'), q.id) &&
+        answers([d.decision ?? '', d.why].join('\n'), q),
     );
     if (q.issueStatus && ENDED.has(q.issueStatus) && q.issueKey)
       out.set(q.id, { by: 'issue', ref: q.issueKey, at: q.issueUpdatedAt ?? '' });
