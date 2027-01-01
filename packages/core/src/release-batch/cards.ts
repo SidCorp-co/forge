@@ -202,7 +202,7 @@ export const RELEASE_REST_CARDS = {
       },
       {
         when: 'work whose landing names no commit changed no code: a draft holds it, or its approval is held for want of a commit',
-        do: 'send `{ issueId, version: null, evidence }`, the evidence saying what you read to know it changed no code: it leaves every draft, and no later one takes it back',
+        do: 'send `{ issueId, version: null, evidence }`, the evidence saying what you read to know it changed no code. A closed issue leaves every draft and no later one takes it back. One still waiting keeps a person’s wait an ended release named (its abort owed a human), and no automatic or scheduled release cuts it until they act; with no such wait the next automatic release takes it. The answer’s `next` says which',
       },
     ],
     practice: [

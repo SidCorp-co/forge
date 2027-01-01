@@ -97,3 +97,13 @@ describe('the proving and judging guides name the ops reading an observable verd
     expect(guide('qa')).toContain('or the forge-ops reading it rests on');
   });
 });
+
+describe('the no-release record card says what holds the issue next, before the call (ISS-2279 c52, FB-1502)', () => {
+  const text = card('POST /api/projects/:projectId/shipped-in-records');
+
+  it('names the person’s wait an ended release named as kept, and the next automatic release otherwise', () => {
+    expect(text).toContain('keeps a person’s wait an ended release named');
+    expect(text).toContain('no automatic or scheduled release cuts it until they act');
+    expect(text).toContain('with no such wait the next automatic release takes it');
+  });
+});
