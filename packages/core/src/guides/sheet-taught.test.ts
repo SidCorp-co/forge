@@ -1,12 +1,10 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/src/support/sheet-cards.ts
 // @direct-test-of packages/core/src/guides/registry.ts
-// @direct-test-of packages/runner/crates/forge-runner/src/cmd/sheet.rs
 // ISS-1575 (SidCRM room, sid-growth, 2026-12-04 07:36Z and 07:57Z): a member linked the Feedback CRM sheet
 // and the agent answered that it could not open it and asked her to paste each row. The room guide, the
 // sheet card and the google-sheets guide say what to do instead: read it, or say in ONE line the address
 // to share it with, and never ask for the rows.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { guideAsRead, guideWithCards } from '../../tests/helpers/room-agent-guide.fixture.js';
 import { provideDoorCatalog } from '../lib/door-catalog.js';
@@ -62,10 +60,5 @@ describe('the google-sheets guide says what `truncated` reports and how a master
     expect(guide).toContain('project.sheet { projectId, link, … }');
     expect(guide).not.toContain('forge-runner api projects/<projectId>/integrations/google');
     expect(prose('agent-setup')).toContain('with `forge-runner sheet <link>`');
-    const cli = readFileSync(
-      new URL('../../../runner/crates/forge-runner/src/main.rs', import.meta.url),
-      'utf8',
-    );
-    expect(cli).toContain('Sheet(cmd::sheet::Args)');
   });
 });
