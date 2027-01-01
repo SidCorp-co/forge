@@ -325,7 +325,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:head field:json:repoPath field:json:sha`,
   'what a box says about itself: its name, its platform, a machine id core hashes': words`
     field:json:device_hostname field:json:device_label field:json:device_platform
-    field:json:machine_id field:json:box`,
+    field:json:machine_id field:json:box field:json:trees field:json:unread`,
   'a third party’s token core stores or forwards to that service; it checks no caller': words`
     field:json:apiToken field:json:authToken field:json:clientSecret field:json:headers field:json:oauth
     field:json:secrets`,
