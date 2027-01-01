@@ -86,6 +86,7 @@ describe('a stuck draft requirement is the steward’s to ask (the stale-draft s
       'Drops the requirement as you, with your reason.',
       `Proposes the requirement as a revision of ${target.key}, then drops the requirement. Both are about exporting the call list.`,
       'Keeps the requirement as it is until its standing moves.',
+      'Answers none of the options; your reason goes to whoever asked.',
     ]);
     ok(await answer(q?.id ?? '', { optionId: IDS.drop, note: 'Nobody faxes any more.' }));
     const move = await lastMove('requirement', req.id);

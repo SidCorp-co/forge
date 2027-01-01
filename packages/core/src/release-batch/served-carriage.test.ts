@@ -386,13 +386,13 @@ describe('a later pass at an ancestor of the head counts before the release ship
     expect(view).toMatchObject({ standing: 'pass', proven: true });
   });
 
-  it('a release merging requests, which reports no range: the kept host answer that its head descends from the pass counts it', async () => {
+  it('a release merging requests, which reports no range: the kept host answer that its head descends from the pass, with no files read between them, carries nothing', async () => {
     const merging = { ...OPEN, heads: [HEAD] };
     const kept = new Map([
       [carriageKey(PASSED_AT, HEAD), { kind: 'descends' as const, by: 'the source host' }],
     ]);
     const view = await unshipped(HEAD, null, new Set([HEAD]), merging, kept);
-    expect(view).toMatchObject({ standing: 'pass', proven: true });
+    expect(view?.proven).toBe(false);
     expect((await unshipped(HEAD, null, new Set([HEAD]), merging))?.proven).toBe(false);
   });
 

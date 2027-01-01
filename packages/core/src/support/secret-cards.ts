@@ -10,7 +10,7 @@ import type { SupportAction } from './act-cards.js';
 export const SECRET_ACT_CARDS = {
   secret_link: {
     purpose:
-      'Gives a person the one Forge link to the field where a secret you need is entered, and a one-time write URL where asked; the value never passes through chat.',
+      'Gives a person the one Forge link to the field where a secret you need is entered, and a one-time write URL if asked; the value never passes through chat.',
     situations: [
       {
         when: 'you need a secret a person holds: a production or staging variable, a test account, an integration’s key',
