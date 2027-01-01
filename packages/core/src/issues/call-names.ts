@@ -1,6 +1,7 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { organizationMembers, projectMembers, projects, users } from '../db/schema.js';
+import { chatNamesOfProject } from './chat-names-port.js';
 import type { DrizzleTx } from './dependency-executor.js';
 
 type Person = { userId: string; name: string | null; email: string; kind: string };
@@ -68,10 +69,20 @@ export async function projectCallNamesOf(
     [...members, ...owner, ...org].map((p) => [p.userId, p]),
   );
   const everyone = [...byId.values()];
+  // c138: "waits on digital" names a chat member of the project's bound room, no Forge account of it
+  const chat = await chatNamesOfProject(projectId);
   return {
-    people: [...new Set(everyone.filter((p) => p.kind !== 'agent').flatMap(namesGoneBy))],
-    agents: everyone
-      .filter((p) => p.kind === 'agent')
-      .map((p) => p.name?.trim() || (p.email.split('@')[0] ?? '')),
+    people: [
+      ...new Set([
+        ...everyone.filter((p) => p.kind !== 'agent').flatMap(namesGoneBy),
+        ...chat.people.filter((n) => n.length >= 3),
+      ]),
+    ],
+    agents: [
+      ...everyone
+        .filter((p) => p.kind === 'agent')
+        .map((p) => p.name?.trim() || (p.email.split('@')[0] ?? '')),
+      ...chat.bots,
+    ],
   };
 }

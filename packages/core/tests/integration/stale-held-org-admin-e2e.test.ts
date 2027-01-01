@@ -1,12 +1,15 @@
 // ISS-2283 c136 (FB-1877, 1882, 1889, 1891): gwork's "waits on chuongld: ..." holds listed as naming nobody,
-// chuongld owning the org but neither a member of the project nor its creator.
+// chuongld owning the org but neither a member of the project nor its creator. c138 (FB-1895): sidpeak's
+// "waits on digital: ..." the same, digital a chat member of its bound room and no Forge account.
 // @direct-test-of packages/core/src/issues/call-names.ts
 // @direct-test-of packages/core/src/issues/stale.ts
 // @direct-test-of packages/core/src/masters/owed-stale.ts
+// @direct-test-of packages/core/src/support/chat-names.ts
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { encryptJson } from '../../src/integrations/vault.js';
 import {
   closeWorld,
   ok,
@@ -42,6 +45,35 @@ const namesNobody = {
     'Landed on dev at 9833db52a and rides draft 0.90.0, which moves it to awaiting_release at its cut.',
   why: 'Nothing left to build: the work is merged on dev and only a release moves it on.',
 };
+
+// sidpeak ISS-263, decision 7b72cf0e (2026-12-31 19:40Z, until 2027-01-07)
+const sidpeakHold = {
+  decision:
+    'waits on digital: captures from iPhone build 10 of the attendance screen, asked for in #SIDPEAK-Dev.',
+  why: 'The fix is on TestFlight build 10; only his captures from a real iPhone confirm it.',
+};
+
+/** A Rocket.Chat binding naming one room, whose channel record holds `members` (username to roles). */
+async function bindRoom(rid: string, members: Record<string, string[]>): Promise<void> {
+  const connectionId = randomUUID();
+  await db.execute(sql`
+    INSERT INTO integration_connections (id, owner_type, owner_id, provider, active, config, secrets_enc)
+    VALUES (${connectionId}, 'user', ${creatorId}, 'rocketchat', true,
+            ${JSON.stringify({ serverUrl: 'https://chat.invalid' })}::jsonb,
+            ${encryptJson({ authToken: 'x', userId: 'bot' })})`);
+  await db.execute(sql`
+    INSERT INTO integration_bindings (id, connection_id, project_id, provider, role, active, config)
+    VALUES (${randomUUID()}, ${connectionId}, ${projectId}, 'rocketchat', 'service', true,
+            ${JSON.stringify({ rids: [rid] })}::jsonb)`);
+  const channelId = randomUUID();
+  await db.execute(sql`
+    INSERT INTO support_channels (id, project_id, rid) VALUES (${channelId}, ${projectId}, ${rid})`);
+  for (const [username, roles] of Object.entries(members)) {
+    await db.execute(sql`
+      INSERT INTO support_channel_members (channel_id, username, roles, state)
+      VALUES (${channelId}, ${username}, ${sql.raw(`ARRAY[${roles.map((r) => `'${r}'`).join(',')}]`)}::text[], 'inferred')`);
+  }
+}
 
 async function issue(silentHours: number): Promise<{ id: string; key: string }> {
   seq += 1;
@@ -157,6 +189,21 @@ describe("a hold that waits on the org's owner by his handle leaves the unnamed-
     expect(listed).toContain(nobody.key);
   });
 
+  it('c138: reads "waits on digital: ..." as naming him once the bound room records him, and a bot named so stays unnamed', async () => {
+    const held = await issue(13);
+    const before = await decide(held.id, sidpeakHold);
+    // red before: digital is no Forge account, so the hold named nobody at the door and on the list
+    expect(String(before.warnings)).toContain('DECISION_HOLD_NAMES_NO_WAITER');
+    expect(await heldNamingNobody()).toContain(held.key);
+    await bindRoom('SIDPEAK-Dev-rid', { digital: ['user'], sidbot: ['bot'] });
+    const after = await decide(held.id, sidpeakHold);
+    expect(after.warnings).toBeUndefined();
+    expect(await heldNamingNobody()).not.toContain(held.key);
+    const bot = await issue(13);
+    await decide(bot.id, { ...sidpeakHold, decision: 'waits on sidbot: its nightly export.' });
+    expect(await heldNamingNobody()).toContain(bot.key);
+  });
+
   it("the master's brief names only the hold that names nobody", async () => {
     const answer = ok(
       await say('box', 'POST', '/api/devices/me/master-session/verdict', {
@@ -185,6 +232,6 @@ describe("a hold that waits on the org's owner by his handle leaves the unnamed-
       }),
     );
     const line = String(answer.work.owedLine);
-    expect(line).toContain('2 issues are held by a dated decision that does not say whom');
+    expect(line).toContain('3 issues are held by a dated decision that does not say whom');
   });
 });

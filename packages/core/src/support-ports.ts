@@ -3,11 +3,12 @@
 // from its owner's face (ISS-1516).
 
 import { provideCaseOrderPort, provideCaseSeatAbsence } from './cases/index.js';
-import { reopenOnCheckFail } from './issues/index.js';
+import { provideChatNamesPort, reopenOnCheckFail } from './issues/index.js';
 import { provideRoomIncidents, provideUnprovenRooms } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
 import { caseOrderReach, readServerData, serviceDeployStates } from './servers/index.js';
 import {
+  chatNamesOfProject,
   incidentsOwedTo,
   provideSupportLivePorts,
   provideSupportReplayPorts,
@@ -27,6 +28,7 @@ export function provideSupportPorts(): void {
   });
   provideSupportReplayPorts({ reopenOnCheckFail });
   provideRoomIncidents(incidentsOwedTo);
+  provideChatNamesPort({ chatNamesOfProject });
   provideUnprovenRooms(unprovenRoomsOf);
   provideCaseSeatAbsence(roomAgentAbsence);
   provideCaseOrderPort(caseOrderReach);
