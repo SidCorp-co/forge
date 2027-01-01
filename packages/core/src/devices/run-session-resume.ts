@@ -1,7 +1,7 @@
 // A master resumes a live box run whose core session failed: same run, lease and in_progress back, tree kept (ISS-2396 c24).
 
 import { RUN_ISSUES_METADATA_KEY, RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
-import type { IssueStatus } from '@forge/contracts/issue-machine';
+import { type IssueStatus, TAKEABLE_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentSessions, issues, pipelineRuns, terminalAgentSessionStatuses } from '../db/schema.js';
@@ -10,9 +10,6 @@ import { seqOfCanonicalIssueKey } from '../lib/issue-ref.js';
 import { isRefusal } from '../lib/refusal.js';
 import { refuseDevice } from './refusals.js';
 import { BOX_RUN_ID_METADATA_KEY, openRunSession } from './run-session.js';
-
-// The statuses `run.claimed` leaves for `in_progress`.
-const CLAIMED_FROM: readonly IssueStatus[] = ['open', 'reopen', 'approved'];
 
 type OpenArgs = Parameters<typeof openRunSession>[0];
 
@@ -74,7 +71,7 @@ async function reclaim(
     .where(and(eq(issues.projectId, projectId), inArray(issues.issSeq, seqs)));
   const moved: string[] = [];
   for (const issue of rows) {
-    if (!CLAIMED_FROM.includes(issue.status as IssueStatus)) continue;
+    if (!TAKEABLE_STATUSES.includes(issue.status as IssueStatus)) continue;
     try {
       await transitionIssueStatus(
         {
