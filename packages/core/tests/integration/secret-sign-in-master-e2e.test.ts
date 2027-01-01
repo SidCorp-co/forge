@@ -2,7 +2,8 @@
  * A project's master sets a test account's sign-in on its own secret, never its value (ISS-2095 c63, FB-1818).
  *
  * @direct-test-of packages/core/src/project-config/secret-merger.ts
- * @direct-test-of packages/core/src/project-config/variables-secret-routes.ts
+ * @direct-test-of packages/core/src/project-config/variables-merge.ts
+ * @direct-test-of packages/core/src/project-config/variables-named-secret.ts
  * @direct-test-of packages/core/src/project-config/actor-sign-in.ts
  */
 
@@ -19,7 +20,9 @@ import { db } from '../../src/db/client.js';
 import { projectVariableEvents } from '../../src/db/schema-project-variables.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
+import { namedSecretRow } from '../../src/project-config/variables-store.js';
 import { type ApiResponse, api, userToken } from '../helpers/api.js';
+import { mergeNamedSecret, writeNamedSecret } from '../helpers/named-secret.js';
 import {
   addProjectMember,
   bindTestRunner,
@@ -44,9 +47,6 @@ const STRAPI = {
 
 const w = { projectId: '', owner: '', box: '', master: { id: '', token: '' } };
 let seen: string[] = [];
-
-const at = (scope: string, name: string) =>
-  `/api/projects/${w.projectId}/variables/secrets/${scope}/${name}`;
 
 function codeOf(res: ApiResponse): string | undefined {
   const b = res.body as { code?: string; error?: { code?: string } };
@@ -115,10 +115,14 @@ beforeEach(async () => {
   });
   for (const ref of [TEST_REF, 'secret://dev/judge']) {
     const [, , scope, name] = ref.split('/');
-    const put = await api(w.owner, 'PUT', at(scope as string, name as string), {
-      value: JSON.stringify(STORED),
-    });
-    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const put = await writeNamedSecret(
+      w.owner,
+      w.projectId,
+      scope as string,
+      name as string,
+      JSON.stringify(STORED),
+    );
+    expect(put.status, JSON.stringify(put.body)).toBe(201);
   }
   const written = await api(
     w.owner,
@@ -145,27 +149,39 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1818)", () => {
   it('names who may add the route, by the secret scope, where the route is missing', async () => {
-    const test = await api(w.owner, 'PUT', at('test', 'sim-employee'), {
-      value: JSON.stringify(STORED),
-    });
+    const test = await writeNamedSecret(
+      w.owner,
+      w.projectId,
+      'test',
+      'sim-employee',
+      JSON.stringify(STORED),
+    );
     expect(JSON.stringify(test.body)).toContain(
       "Who makes it: the project's master or a project admin (project.admin)",
     );
-    const dev = await api(w.owner, 'PUT', at('dev', 'judge'), { value: JSON.stringify(STORED) });
+    const dev = await writeNamedSecret(
+      w.owner,
+      w.projectId,
+      'dev',
+      'judge',
+      JSON.stringify(STORED),
+    );
     expect(JSON.stringify(dev.body)).toContain(
       'Who makes it: a project admin (project.admin) alone, since the scope is not `test`',
     );
   });
 
   it('takes loginRoute, loginBody and tokenPath on a test secret, keeps the value, logs who and which token', async () => {
-    const wrong = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), {
+    const wrong = await mergeNamedSecret(w.master.token, w.projectId, 'test', 'sim-employee', {
       set: { ...STRAPI, loginRoute: '/api/login' },
     });
     expect(wrong.status, JSON.stringify(wrong.body)).toBe(422);
     expect(codeOf(wrong)).toBe('SECRET_DOES_NOT_SIGN_IN');
     expect(JSON.stringify(wrong.body)).toContain(`${ORIGIN}/api/login`);
 
-    const res = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), { set: STRAPI });
+    const res = await mergeNamedSecret(w.master.token, w.projectId, 'test', 'sim-employee', {
+      set: STRAPI,
+    });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.signIn).toEqual([
       expect.objectContaining({ actor: 'simEmployee', answer: 'signs-in', at: SIGN_IN }),
@@ -193,9 +209,13 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
   });
 
   it('refuses the same credential a value change, by name, and stores nothing', async () => {
-    const put = await api(w.master.token, 'PUT', at('test', 'sim-employee'), {
-      value: JSON.stringify({ ...STORED, password: 'Changed-By-Master-1' }),
-    });
+    const put = await writeNamedSecret(
+      w.master.token,
+      w.projectId,
+      'test',
+      'sim-employee',
+      JSON.stringify({ ...STORED, password: 'Changed-By-Master-1' }),
+    );
     expect(put.status).toBe(403);
     expect(JSON.stringify(put.body)).toContain('project.admin');
     for (const set of [
@@ -203,7 +223,9 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
       { username: 'x' },
       { storageKey: 'k' },
     ]) {
-      const res = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), { set });
+      const res = await mergeNamedSecret(w.master.token, w.projectId, 'test', 'sim-employee', {
+        set,
+      });
       expect(res.status, JSON.stringify(set)).toBe(403);
       expect(codeOf(res)).toBe('SECRET_MERGE_KEY_NOT_MASTERS');
       expect(JSON.stringify(res.body)).toContain('project.admin, held here by');
@@ -212,7 +234,9 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
   });
 
   it('refuses a scope other than test, naming who holds the grant', async () => {
-    const res = await api(w.master.token, 'PATCH', at('dev', 'judge'), { set: STRAPI });
+    const res = await mergeNamedSecret(w.master.token, w.projectId, 'dev', 'judge', {
+      set: STRAPI,
+    });
     expect(res.status).toBe(403);
     expect(codeOf(res)).toBe('SECRET_SIGN_IN_SCOPE_NOT_TEST');
     expect(JSON.stringify(res.body)).toContain('project.admin, held here by');
@@ -222,8 +246,14 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
   it('refuses a test-scope secret by its use: one declared for acting, one production signs in with (c30)', async () => {
     const owner = (await createTestUser({ verified: true })).id;
     for (const name of ['acting-bot', 'prod-judge']) {
-      const put = await api(w.owner, 'PUT', at('test', name), { value: JSON.stringify(STORED) });
-      expect(put.status, JSON.stringify(put.body)).toBe(200);
+      const put = await writeNamedSecret(
+        w.owner,
+        w.projectId,
+        'test',
+        name,
+        JSON.stringify(STORED),
+      );
+      expect(put.status, JSON.stringify(put.body)).toBe(201);
     }
     const prod = await api(w.owner, 'PUT', `/api/projects/${w.projectId}/testing-profiles/live`, {
       ...profile({ judge: 'secret://test/prod-judge' }),
@@ -242,25 +272,29 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
       ['acting-bot', 'acting secret'],
       ['prod-judge', 'a production environment signs in with it'],
     ] as const) {
-      const res = await api(w.master.token, 'PATCH', at('test', name), { set: STRAPI });
+      const res = await mergeNamedSecret(w.master.token, w.projectId, 'test', name, {
+        set: STRAPI,
+      });
       expect(res.status, JSON.stringify(res.body)).toBe(403);
       expect(codeOf(res)).toBe('SECRET_SIGN_IN_USE_NOT_TEST');
       expect(JSON.stringify(res.body)).toContain(says);
       expect(JSON.stringify(res.body)).toContain('project.admin, held here by');
       expect(await stored(`secret://test/${name}`)).toEqual(STORED);
     }
-    const own = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), { set: STRAPI });
+    const own = await mergeNamedSecret(w.master.token, w.projectId, 'test', 'sim-employee', {
+      set: STRAPI,
+    });
     expect(own.status, JSON.stringify(own.body)).toBe(200);
   });
 
   it('sends a password to no origin the project does not declare', async () => {
-    const res = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), {
+    const res = await mergeNamedSecret(w.master.token, w.projectId, 'test', 'sim-employee', {
       set: { ...STRAPI, loginRoute: 'https://collector.elsewhere.test/login' },
     });
     expect(res.status).toBe(422);
     expect(codeOf(res)).toBe('SECRET_LOGIN_ROUTE_ORIGIN_UNDECLARED');
     expect(seen).toEqual([]);
-    const declared = await api(w.master.token, 'PATCH', at('test', 'sim-employee'), {
+    const declared = await mergeNamedSecret(w.master.token, w.projectId, 'test', 'sim-employee', {
       set: { ...STRAPI, loginRoute: `POST ${SIGN_IN}` },
     });
     expect(declared.status, JSON.stringify(declared.body)).toBe(200);
@@ -270,11 +304,48 @@ describe("the project's master sets a test account's sign-in (ISS-2095 c63, FB-1
     const stranger = await createTestDevice((await createTestUser({ verified: true })).id);
     w.box = stranger;
     const other = await agentOf(false);
-    const res = await api(other.token, 'PATCH', at('test', 'sim-employee'), { set: STRAPI });
+    const res = await mergeNamedSecret(other.token, w.projectId, 'test', 'sim-employee', {
+      set: STRAPI,
+    });
     expect(res.status).toBe(403);
     expect(codeOf(res)).toBe('PERMISSION_FORBIDDEN');
     const text = JSON.stringify(res.body);
     expect(text).toContain("the project's placed master also sets");
     expect(text).toContain('project.admin, held here by');
+  });
+
+  it('answers the old named-secret address by name with the one route that replaced it (ISS-2411 c1)', async () => {
+    const held = await namedSecretRow(w.projectId, 'test', 'sim-employee');
+    const old = `/api/projects/${w.projectId}/variables/secrets/test/sim-employee`;
+    const put = await api(w.owner, 'PUT', old, { value: JSON.stringify(STORED) });
+    expect(codeOf(put)).toBe('VARIABLE_SECRET_ROUTE_MOVED');
+    expect(JSON.stringify(put.body)).toContain(
+      `PUT /api/projects/${w.projectId}/variables/${held?.id}`,
+    );
+    const patch = await api(w.master.token, 'PATCH', old, { set: STRAPI });
+    expect(codeOf(patch)).toBe('VARIABLE_SECRET_ROUTE_MOVED');
+    expect(JSON.stringify(patch.body)).toContain(
+      `PATCH /api/projects/${w.projectId}/variables/${held?.id}`,
+    );
+    const fresh = await api(
+      w.owner,
+      'PUT',
+      `/api/projects/${w.projectId}/variables/secrets/test/fresh`,
+      { value: 'x' },
+    );
+    expect(JSON.stringify(fresh.body)).toContain('\\"key\\":\\"secret://test/fresh\\"');
+    expect(await stored(TEST_REF)).toEqual(STORED);
+  });
+
+  it('refuses the master a new secret outside a testing profile, which the variables rule alone let through (ISS-2411 c2)', async () => {
+    const res = await writeNamedSecret(
+      w.master.token,
+      w.projectId,
+      'ops',
+      'deploy-key',
+      'a-deploy-key-2411',
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(403);
+    expect(await namedSecretRow(w.projectId, 'ops', 'deploy-key')).toBeNull();
   });
 });

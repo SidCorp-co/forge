@@ -27,6 +27,7 @@ import { refuser } from '../lib/refusal.js';
 import type { PatPrincipal } from '../middleware/require-pat.js';
 import { type ActingSecretDeclaration, productionReadDropped } from './acting-secrets-schema.js';
 import { projectTestingSecretRefsOfSession } from './master-testing-secrets.js';
+import { namedSecretWriteDoor } from './named-secret-door.js';
 import { declaredSharedByName } from './org-secrets-store.js';
 import { type DeclaredRunRead, projectConfigPorts } from './ports.js';
 import { readProjectSecrets } from './secret-read.js';
@@ -211,7 +212,7 @@ async function storedValueOf(
   if (!read.ok && !shared && read.code === 'SECRET_VALUE_MISSING') {
     throw refuse(
       'ACTING_SECRET_VALUE_MISSING',
-      `${ref} is declared for acting, and this project stores no value for it and declares no shared secret of that name; PUT /api/projects/${projectId}/variables/secrets/<scope>/<name>, or declare the org's with PUT /api/projects/${projectId}/org-secrets/<scope>/<name>.`,
+      `${ref} is declared for acting, and this project stores no value for it and declares no shared secret of that name; ${namedSecretWriteDoor(projectId, ref)}, or declare the org's with PUT /api/projects/${projectId}/org-secrets/<scope>/<name>.`,
     );
   }
   if (!read.ok && !shared) {

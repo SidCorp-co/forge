@@ -122,7 +122,7 @@ describe("a link lands on the request it names", () => {
 
 describe("a value is given in one step, in a form fit for its shape", () => {
 	it("writes a mailbox's labelled boxes as one JSON object at the slot's own door", async () => {
-		const calls = fakeCore((c) => (c.method === "PUT" ? { body: { ref: "x", scope: "stg", name: "mail-support", updatedAt: "2026-11-19T07:00:00.000Z" } } : { hang: true }));
+		const calls = fakeCore((c) => (c.method === "POST" ? { status: 201, body: { ref: "x", scope: "stg", name: "mail-support", updatedAt: "2026-11-19T07:00:00.000Z" } } : { hang: true }));
 		renderPage(readOf([request({ slot: MAILBOX })]));
 		toRequests();
 		const box = requestNamed("Mail support");
@@ -138,9 +138,10 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 		expect(within(box).getByLabelText("Password")).toHaveAttribute("type", "password");
 		expect(within(box).queryByRole("textbox", { name: /json/i }), "a box to type JSON into").toBeNull();
 		fireEvent.click(within(box).getByRole("button", { name: "Save" }));
-		await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
-		const put = calls.find((c) => c.method === "PUT");
-		expect(put?.path).toBe(`/projects/${P}/variables/secrets/stg/mail-support`);
+		await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+		const put = calls.find((c) => c.method === "POST");
+		expect(put?.path).toBe(`/projects/${P}/variables`);
+		expect((put?.body as { key: string }).key).toBe("secret://stg/mail-support");
 		expect(JSON.parse((put?.body as { value: string }).value)).toEqual({
 			username: "support@example.test",
 			password: "fake-mailbox-pass-0004",
@@ -152,7 +153,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 	});
 
 	it("saves with an optional box left empty, writing no key for it, and not with a needed one empty (ISS-1393)", async () => {
-		const calls = fakeCore((c) => (c.method === "PUT" ? { body: { ref: "x", scope: "stg", name: "proxy", updatedAt: "2026-11-21T07:00:00.000Z" } } : { hang: true }));
+		const calls = fakeCore((c) => (c.method === "POST" ? { status: 201, body: { ref: "x", scope: "stg", name: "proxy", updatedAt: "2026-11-21T07:00:00.000Z" } } : { hang: true }));
 		const PROXY = slot({
 			...MAILBOX,
 			label: "Proxy pool",
@@ -177,8 +178,8 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 		fireEvent.change(within(box).getByLabelText("API key"), { target: { value: "fake-proxy-key-1393" } });
 		expect(save).toBeEnabled();
 		fireEvent.click(save);
-		await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1));
-		const put = calls.find((c) => c.method === "PUT");
+		await waitFor(() => expect(calls.filter((c) => c.method === "POST")).toHaveLength(1));
+		const put = calls.find((c) => c.method === "POST");
 		expect(JSON.parse((put?.body as { value: string }).value)).toEqual({ apiKey: "fake-proxy-key-1393" });
 	});
 

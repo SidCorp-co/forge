@@ -1,5 +1,6 @@
 // ISS-2095 c62: a testing slot declared before its value is owed, never held, until a value is written.
 import { parseSecretRef, secretRefOf } from '@forge/contracts/project-config';
+import { namedSecretWriteDoor } from './named-secret-door.js';
 import type { TestingProfile } from './policy-schema.js';
 import { type ConfigWarning, TESTING_SECRET_OWED } from './production-gap.js';
 import type { ActorStanding, ProfileStanding } from './secret-write.js';
@@ -26,7 +27,7 @@ export async function owedWarnings(
     .map(({ path, ref }) => ({
       code: TESTING_SECRET_OWED,
       path,
-      detail: `${ref} holds no value yet, so this slot is owed: never held, and read as missing, until its first value is written. The master asks for it with POST /api/projects/${projectId}/support/master-secret-links (kind testing); a person writes it with PUT /api/projects/${projectId}/variables/secrets/<scope>/<name>.`,
+      detail: `${ref} holds no value yet, so this slot is owed: never held, and read as missing, until its first value is written. The master asks for it with POST /api/projects/${projectId}/support/master-secret-links (kind testing); a person writes it with ${namedSecretWriteDoor(projectId, ref)}.`,
     }));
 }
 

@@ -517,7 +517,7 @@ async fn a_missing_route_names_the_secret_and_who_may_add_it_by_its_scope() {
         (
             "no sign-in route on a test-scope secret: the master may add it",
             in_test_scope(answer(&api, &routeless)),
-            "secrets/test/sim-employee {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}; a sign-in that is no `{<account field>, password}` POST also sets `loginBody` and `tokenPath`, a GraphQL one as PATCH /api/projects/7c1e0f2a-2095-4c60-9d11-5a1d6e0b2c60/variables/secrets/test/sim-employee {\"set\":{\"loginRoute\":\"https://<host>/graphql\",\"loginBody\":{\"query\":\"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }\",\"variables\":{\"email\":\"$account\",\"password\":\"$password\"}},\"tokenPath\":\"/data/login/access_token\"}}. Who makes it: the project's master or a project admin (project.admin); a run asks its master.",
+            "<the id of secret://test/sim-employee> {\"set\":{\"loginRoute\":\"<https URL or /path>\"}}; a sign-in that is no `{<account field>, password}` POST also sets `loginBody` and `tokenPath`, a GraphQL one as PATCH /api/projects/7c1e0f2a-2095-4c60-9d11-5a1d6e0b2c60/variables/<the id of secret://test/sim-employee> {\"set\":{\"loginRoute\":\"https://<host>/graphql\",\"loginBody\":{\"query\":\"mutation Login($email: String!, $password: String!) { login(email: $email, password: $password) { access_token } }\",\"variables\":{\"email\":\"$account\",\"password\":\"$password\"}},\"tokenPath\":\"/data/login/access_token\"}}. Who makes it: the project's master or a project admin (project.admin); a run asks its master.",
         ),
     ];
     for (i, (case, answered, says)) in cases.into_iter().enumerate() {

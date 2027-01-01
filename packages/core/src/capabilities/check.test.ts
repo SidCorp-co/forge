@@ -458,7 +458,7 @@ describe('a test account with no sign-in address (ISS-2095 c60)', () => {
     expect(account?.what).toContain('names no sign-in address');
     expect(account?.what).not.toContain('signs in on');
     expect(account?.door).toContain(
-      `PATCH /api/projects/${PROJECT}/variables/secrets/test/sim-employee {"set":{"loginRoute"`,
+      `PATCH /api/projects/${PROJECT}/variables/<the id of secret://test/sim-employee> {"set":{"loginRoute"`,
     );
     expect(account?.door).toContain("Who makes it: the project's master or a project admin");
     const [room] = heldOf(held, PROJECT, 'room').filter((h) => h.kind === 'account');

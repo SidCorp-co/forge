@@ -27,13 +27,14 @@
  */
 
 import { serviceRouting } from '@forge/contracts/criterion-probes';
-import { TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
+import { secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import {
   keySaid,
   parseSecondFactor,
   type SignInBody,
   shown,
 } from '../integrations/deploy/index.js';
+import { namedSecretMergeDoor } from './named-secret-door.js';
 import type { JudgedDeployment } from './testing-secret-values.js';
 
 /** The fields an account may be named by, each also the field its sign-in route reads. judge-login
@@ -262,9 +263,8 @@ function accountOf(o: Record<string, unknown>, at?: SecretAt): OneOf {
   }
   const found = oneOf(o, ACCOUNT_FIELDS);
   if (!('why' in found)) return found;
-  const [id, scope, name] = at ? [at.projectId, at.scope, at.name] : ['<id>', '<scope>', '<name>'];
   return {
-    why: `${found.why}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/${id}/variables/secrets/${scope}/${name} {"set":{"${ACCOUNT_FIELD_KEY}":"<the field the sign-in route reads>"}}. ${loginRouteWho(at?.scope)}`,
+    why: `${found.why}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: ${mergeDoorAt(at)} {"set":{"${ACCOUNT_FIELD_KEY}":"<the field the sign-in route reads>"}}. ${loginRouteWho(at?.scope)}`,
   };
 }
 
@@ -294,9 +294,13 @@ export interface SecretAt {
  * The call that adds `loginRoute` to a stored secret without anyone reading or retyping its value
  * (ISS-1140); placeholders where the secret's place is not known. judge-login names the same door.
  */
+const mergeDoorAt = (at?: SecretAt) =>
+  at
+    ? namedSecretMergeDoor(at.projectId, secretRefOf(at.scope, at.name))
+    : 'PATCH /api/projects/<id>/variables/<the id of secret://<scope>/<name>>';
+
 export function loginRouteDoor(at?: SecretAt): string {
-  const [id, scope, name] = at ? [at.projectId, at.scope, at.name] : ['<id>', '<scope>', '<name>'];
-  const door = `PATCH /api/projects/${id}/variables/secrets/${scope}/${name}`;
+  const door = mergeDoorAt(at);
   return `${door} {"set":{"loginRoute":"<https URL or /path>"}}; a sign-in that is no \`{<account field>, password}\` POST also sets \`loginBody\` and \`tokenPath\`, a GraphQL one as ${door} ${GRAPHQL_SET}. ${loginRouteWho(at?.scope, at?.adminOnly)}`;
 }
 

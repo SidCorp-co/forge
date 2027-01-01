@@ -187,8 +187,10 @@ describe("the Values list", () => {
 		expect(within(form).queryByRole("combobox")).toBeNull();
 		fireEvent.change(form.querySelector('input[type="password"]') as HTMLInputElement, { target: { value: "v".repeat(20) } });
 		fireEvent.click(within(form).getByRole("button", { name: "Add variable" }));
-		await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toBeDefined());
-		expect(calls.find((c) => c.method === "PUT")?.path).toMatch(/\/variables\/secrets\/epod\/token$/);
+		await waitFor(() => expect(calls.find((c) => c.method === "POST")).toBeDefined());
+		const post = calls.find((c) => c.method === "POST");
+		expect(post?.path).toMatch(/\/variables$/);
+		expect(post?.body).toMatchObject({ key: "secret://epod/token", secret: true, environment: null });
 	});
 
 	it("offers Reveal only on a sensitive row, and no value to a reader without env.manage", async () => {

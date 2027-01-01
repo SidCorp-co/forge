@@ -71,7 +71,7 @@ describe('the signInOrigin hint (ISS-1718)', () => {
     expect(r.answer).toMatchObject({ answer: 'refused', status });
     const look = unsignedWhy(r.answer, undefined);
     expect(look).toContain('`signInOrigin`');
-    expect(look).toContain('PATCH /api/projects/<id>/variables/secrets/<scope>/<name>');
+    expect(look).toContain('PATCH /api/projects/<id>/variables/<its variable id>');
     expect(look).toContain(
       "made by the project's master on a test-scope secret, else by a project admin",
     );

@@ -248,7 +248,7 @@ pub(crate) fn state_says(session: &Session) -> String {
             "nothing a browser signs in with: the sign-in set no cookie and the secret \
              names no `storage`; add the localStorage keys the app restores its session from, each \
              a JSON pointer into the sign-in's answer, without retyping the value: PATCH \
-             /api/projects/<id>/variables/secrets/<scope>/<name> \
+             /api/projects/<id>/variables/<the secret's variable id> \
              {\"set\":{\"storage\":{\"<key>\":\"/data/login/access_token\"}}}, which a project \
              admin (project.admin) makes; a master or run asks them"
                 .to_string()

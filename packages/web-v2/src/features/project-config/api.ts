@@ -49,10 +49,10 @@ export const configApi = {
 		}),
 
 	putSecret: (id: string, scope: string, name: string, value: string) =>
-		apiClient<SecretName>(
-			`/projects/${id}/variables/secrets/${encodeURIComponent(scope)}/${encodeURIComponent(name)}`,
-			{ method: "PUT", body: JSON.stringify({ value }) },
-		),
+		apiClient<SecretName>(`/projects/${id}/variables`, {
+			method: "POST",
+			body: JSON.stringify({ key: `secret://${scope}/${name}`, value, environment: null, secret: true, protected: false }),
+		}),
 
 	listBindings: (id: string) => apiClient<BindingList>(`/projects/${id}/bindings`),
 

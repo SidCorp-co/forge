@@ -5,6 +5,7 @@ import { loadProjectAccess } from '../lib/authz.js';
 import { RefusalError } from '../lib/refusal.js';
 import { actsAsMaster, permissionRefusal } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
+import { namedSecretMergeDoor, namedSecretWriteDoor } from './named-secret-door.js';
 import { adminsSaid } from './secret-merger.js';
 import { readProjectConfig } from './service.js';
 import { secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
@@ -18,6 +19,8 @@ export async function requireSecretWriter(input: {
   agency: 'human' | 'agent';
   scope: string;
   name: string;
+  /** The stored entry's id, where the write changes one. */
+  variable?: string;
 }): Promise<'admin' | 'master'> {
   const { projectId, scope, name } = input;
   const ref = secretRefOf(scope, name);
@@ -25,7 +28,7 @@ export async function requireSecretWriter(input: {
   const act = `writing ${ref}`;
   const denied = permissionRefusal(access, ADMIN, act);
   const admins = await adminsSaid(projectId);
-  const same = `this same PUT /api/projects/${projectId}/variables/secrets/${scope}/${name}`;
+  const same = `this same ${namedSecretWriteDoor(projectId, ref, input.variable)}`;
   const tierRefusal = async () =>
     signInTierRefusal({
       projectId,
@@ -52,7 +55,7 @@ export async function requireSecretWriter(input: {
   const held = await drizzleConfigStore.secretValues(projectId, [ref]);
   if (held.has(ref)) {
     refuse(
-      `${ref} is already stored, and the project's master changes no stored value: it sets only the sign-in fields of a test account's secret (PATCH with { set: { loginRoute, loginBody, tokenPath } }), and a new value is written by ${admins} with ${same}. Nothing was written.`,
+      `${ref} is already stored, and the project's master changes no stored value: it sets only the sign-in fields of a test account's secret (${namedSecretMergeDoor(projectId, ref, input.variable)} with { set: { loginRoute, loginBody, tokenPath } }), and a new value is written by ${admins} with ${same}. Nothing was written.`,
     );
   }
   const document = (await readProjectConfig(projectId))?.document;

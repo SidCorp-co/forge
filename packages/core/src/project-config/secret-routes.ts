@@ -52,7 +52,7 @@ const paramOf = <T extends z.ZodType>(schema: T) =>
 const variablesDoor = (id: string) => `/api/projects/${id}/variables`;
 const revealDoor = (id: string, variable: string) => `GET ${variablesDoor(id)}/${variable}/reveal`;
 const MOVED_SAYS =
-  'a project secret is a sensitive value of the one store project variables live in: it is listed at GET /api/projects/<id>/variables (with its ref and the doors its value is read at), written at PUT /api/projects/<id>/variables/secrets/<scope>/<name>, and revealed by a project admin at GET /api/projects/<id>/variables/<variable>/reveal, audited with who, when and from where.';
+  'a project secret is a sensitive value of the one store project variables live in: it is listed at GET /api/projects/<id>/variables (with its ref and the doors its value is read at), written at POST /api/projects/<id>/variables with the key secret://<scope>/<name> (a stored one at PUT …/variables/<variable>), and revealed by a project admin at GET /api/projects/<id>/variables/<variable>/reveal, audited with who, when and from where.';
 const successorHeader = (c: Context, id: string) => {
   c.header('Deprecation', 'true');
   c.header('Link', `<${variablesDoor(id)}>; rel="successor-version"`);

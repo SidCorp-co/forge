@@ -1,5 +1,5 @@
 // The capability cards of the project-config doors agents call over REST (ISS-1251): the secret a
-// master patches to finish a testing actor's sign-in, a testing profile, and the project's variables,
+// master merges into to finish a testing actor's sign-in, a testing profile, and the project's variables,
 // which an agent proposes and a person writes. Each sits beside its route (`secret-routes.ts`,
 // `routes.ts`, `variables-routes.ts`), keyed by the door as the published contract lists it and built
 // into the door catalog by `mcp/rest-cards.ts`. The project document and gate
@@ -10,9 +10,9 @@
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const PROJECT_CONFIG_REST_CARDS = {
-  'PATCH /api/projects/:id/variables/secrets/:scope/:name': {
+  'PATCH /api/projects/:id/variables/:variable': {
     purpose:
-      'Adds named non-secret keys to a stored secret’s value without the value leaving core.',
+      'Adds named non-secret keys to a stored named secret’s value without the value leaving core.',
     situations: [
       {
         when: 'judge-login is refused because a testing actor’s secret lacks how the app signs in',
@@ -20,6 +20,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
       },
     ],
     practice: [
+      'The secret is addressed by its variable id, the entry GET …/variables lists with its ref.',
       'Only the keys the door names are taken; the password is never retyped or read back.',
       'The project master sets loginRoute, loginBody, tokenPath and signInOrigin on secret://test/<name> of its own project, a URL route only on an origin an environment declares; any other scope or key is asked of the project admin the refusal names.',
     ],
@@ -43,7 +44,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     practice: [
       'Its document names references, never values; the id in the document is the one in the URL.',
       'Write it whole with the baseRevision you read, as a project admin, or as the project’s master where every environment using the profile is of a tier its policy opens for configuring.',
-      'An actor whose secret is still owed is declared now, never with a placeholder: the write answers TESTING_SECRET_OWED; the master stores its first value at PUT …/variables/secrets/:scope/:name where the profile’s tier is open to it, else its secret link asks a person.',
+      'An actor whose secret is still owed is declared now, never with a placeholder: the write answers TESTING_SECRET_OWED; the master stores its first value at POST …/variables {"key":"secret://<scope>/<name>",…} where the profile’s tier is open to it, else its secret link asks a person.',
     ],
     example: {
       baseRevision: 3,

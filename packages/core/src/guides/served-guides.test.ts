@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0902_the_release_flow_guide_shows_the_version_a_batch_cuts.sql
 // @direct-test-of packages/core/drizzle/migrations/0957_the_release_flow_guide_teaches_when_a_landed_release_is_promoted.sql
 // @direct-test-of packages/core/drizzle/migrations/0904_a_sensitive_value_takes_no_approval_step.sql
+// @direct-test-of packages/core/drizzle/migrations/0989_the_master_access_guide_teaches_the_secret_flag_and_named_secrets.sql
 // @direct-test-of packages/core/src/project-config/cards.ts
 // What a reader holding only REST learns from the guides core serves with no credential: how to
 // judge an issue (ISS-612), and the whole shape of a design write and its trace (ISS-579). Each
@@ -289,6 +290,11 @@ describe('a door is taught on its card, and every page that names it renders tha
       expect(body, slug).not.toMatch(/approveUrl|approved in one tap|you propose and a holder/);
       expect(body, slug).toContain('no approval step');
     }
+    // the variables body lost `type` (ISS-2407), and a named secret is an entry of it (ISS-2411)
+    const access = seeded.get('guide-forge-master-access')?.body ?? '';
+    expect(access).not.toMatch(/environment, type, protected/);
+    expect(access).toContain('secret: true | false');
+    expect(access).toContain('A named secret (`secret://<scope>/<name>`');
   });
 
   it('refuses a door it does not serve by name, saying how a door is named', async () => {

@@ -229,7 +229,7 @@ describe('the capability index (ISS-1693)', () => {
     const master = holdingsLines(held, 'master').join('\n');
     expect(master).toContain('tester (project-member, cannot sign in yet)');
     expect(master).toContain(
-      'PATCH /api/projects/p-2095/variables/secrets/test/sim-hr {"set":{"loginRoute"',
+      'PATCH /api/projects/p-2095/variables/<the id of secret://test/sim-hr> {"set":{"loginRoute"',
     );
     expect(master).toContain(
       "Who makes it: the project's master or a project admin (project.admin)",

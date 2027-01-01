@@ -148,7 +148,7 @@ function originWanted(holdings: Holdings, kinds: readonly CapabilityKind[]): str
   const wanting = holdings.accounts.filter((a) => a.needsOrigin);
   if (wanting.length === 0 || !(kinds.includes('account') || kinds.includes('other'))) return '';
   const names = wanting.map((a) => `${a.profile}/${a.actor}`).join(', ');
-  return ` Test account ${names} is stored but not usable: its last sign-in was refused, and its secret names no \`signInOrigin\` the app may need. Set it with PATCH …/variables/secrets/<scope>/<name> {"set":{"signInOrigin":"<web origin>"}}.`;
+  return ` Test account ${names} is stored but not usable: its last sign-in was refused, and its secret names no \`signInOrigin\` the app may need. Set it with PATCH …/variables/<its variable id> {"set":{"signInOrigin":"<web origin>"}}.`;
 }
 
 /** What Forge holds of each kind, with the door that serves it for the agent that asked. */

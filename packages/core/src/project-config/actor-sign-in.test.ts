@@ -73,7 +73,7 @@ describe('a secret naming its account under two fields (FB-1680, ISS-2284 c83)',
     const why = 'why' in parsed ? parsed.why : '';
     expect(why).toContain('the secret names `email` and `login` at once');
     expect(why).toContain(
-      `PATCH /api/projects/p-1/variables/secrets/test/growth-admin {"set":{"${ACCOUNT_FIELD_KEY}":"<the field the sign-in route reads>"}}`,
+      `PATCH /api/projects/p-1/variables/<the id of secret://test/growth-admin> {"set":{"${ACCOUNT_FIELD_KEY}":"<the field the sign-in route reads>"}}`,
     );
     expect(why).toContain("Who makes it: the project's master or a project admin");
     for (const v of Object.values(two).filter((v) => !v.startsWith('/'))) {
@@ -265,7 +265,7 @@ describe('the keys a secret describes its sign-in with (ISS-1141)', () => {
     const door = loginRouteDoor({ projectId: 'p', scope: 'test-store', name: 'forge-bot' });
     expect(door).toContain('`loginBody` and `tokenPath`');
     expect(door).toContain(
-      `PATCH /api/projects/p/variables/secrets/test-store/forge-bot ${GRAPHQL_SET}`,
+      `PATCH /api/projects/p/variables/<the id of secret://test-store/forge-bot> ${GRAPHQL_SET}`,
     );
     // the example is itself a merge the door takes
     const set = (JSON.parse(GRAPHQL_SET) as { set: Record<string, unknown> }).set;

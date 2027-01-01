@@ -8,6 +8,7 @@ import {
   decideVariableProposalRequestSchema,
   ENV_MANAGE,
   forgeOpsDeployRequestSchema,
+  mergeVariableRequestSchema,
   proposeVariableRequestSchema,
   updateVariableRequestSchema,
   VARIABLE_KEY,
@@ -23,6 +24,7 @@ import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-vali
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import { storedWhere } from './stored-where.js';
 import { jobCredential } from './testing-secrets-routes.js';
+import { mergeVariable } from './variables-merge.js';
 import {
   decideVariableProposal,
   proposeVariable,
@@ -67,7 +69,7 @@ const MANAGE = requiresOnParam(ENV_MANAGE, 'id');
 /** A direct write: a holder of env.manage, person or agent, or the project's master outside strict (`requireWriter`). */
 const WRITER = requiresByRule(
   'project-config/variables-service.ts:requireWriter',
-  `env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); the service refuses every other write by name`,
+  `env.manage, person or agent (ISS-2359); or the project's own master outside strict, a secret or file value on any environment it declares and a plain one where its tier policy lets an agent configure (REQ-129 BC-1, ISS-2034); a named secret (secret://<scope>/<name>) also passes the secret rule, project-config/secret-writer.ts:requireSecretWriter on a value and project-config/secret-merger.ts:requireSecretMerger on a merge, the stricter of the two (ISS-2411); the service refuses every other write by name`,
   { permission: 'project.write', param: 'id' },
 );
 
@@ -81,7 +83,7 @@ variableRoutes.post(
   WRITER,
   strictBody(
     createVariableRequestSchema,
-    '{ key, value, environment: <declared environment> | null, secret: true | false, protected, issue? } adds a variable (REQ-80 BC-2)',
+    '{ key, value, environment: <declared environment> | null, secret: true | false, protected, issue? } adds a variable (REQ-80 BC-2); a named secret is the key secret://<scope>/<name>, secret, on every environment and unprotected (ISS-2411)',
   ),
   async (c) =>
     c.json(
@@ -163,6 +165,20 @@ variableRoutes.put(
   async (c) => {
     const { id, variable } = c.req.valid('param');
     return c.json(await changeVariable(id, c.get('userId'), variable, c.req.valid('json')));
+  },
+);
+
+variableRoutes.patch(
+  '/:id/variables/:variable',
+  variableParam,
+  WRITER,
+  strictBody(
+    mergeVariableRequestSchema,
+    "{ set: { <key>: <value>, ... }, issue? } merges keys into a named secret's JSON value, its sign-in fields among them, without retyping it (ISS-2411)",
+  ),
+  async (c) => {
+    const { id, variable } = c.req.valid('param');
+    return c.json(await mergeVariable(id, c.get('userId'), variable, c.req.valid('json')));
   },
 );
 

@@ -129,10 +129,10 @@
     "on": "2026-12-16",
     "by": "ISS-1855"
   },
-  "PATCH /api/projects/:id/variables/secrets/:scope/:name": {
-    "hash": "f04513d96047a100",
-    "on": "2026-12-30",
-    "by": "ISS-2095"
+  "PATCH /api/projects/:id/variables/:variable": {
+    "hash": "d421aad6d8970c14",
+    "on": "2027-01-01",
+    "by": "ISS-2411"
   },
   "PATCH /api/projects/:projectId/integrations/:id": {
     "hash": "fa54380c26a7d84a",
@@ -1195,9 +1195,9 @@
     "by": "ISS-2035"
   },
   "PUT /api/projects/:id/testing-profiles/:profileId": {
-    "hash": "41f437e8441df44a",
-    "on": "2026-12-30",
-    "by": "ISS-2321"
+    "hash": "1dca593c4e1d28fb",
+    "on": "2027-01-01",
+    "by": "ISS-2411"
   },
   "PUT /api/projects/:id/variables/:variable": {
     "hash": "ecc63aac2cd0ded6",

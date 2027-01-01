@@ -143,7 +143,7 @@ export type SecretWriteOutcome =
   | { ok: false; refusals: ApiRefusal[] };
 
 /**
- * `PUT /api/projects/:id/variables/secrets/:scope/:name`: the value is tried at every environment whose
+ * A named secret's write (`POST /api/projects/:id/variables` or `PUT …/variables/:variable`): the value is tried at every environment whose
  * testing profile names it as an actor's credential, refused where one answers no session, and
  * otherwise stored with its check in the write's audit row (see the module's doc).
  */
@@ -235,7 +235,7 @@ export async function writeSecret(input: {
 export type SecretMergeOutcome = SecretWriteOutcome | { ok: false; code: 'SECRET_NOT_FOUND' };
 
 /**
- * `PATCH /api/projects/:id/variables/secrets/:scope/:name`: the stored value, a JSON object, gains the keys
+ * `PATCH /api/projects/:id/variables/:variable` on a named secret: the stored value, a JSON object, gains the keys
  * in `set` and is written back through `writeSecret`, so it is checked as a PUT's value is and
  * answered the same. Every other key keeps its value; nothing of the value leaves in an answer.
  */
@@ -259,7 +259,7 @@ export async function mergeSecret(input: {
         {
           code: 'SECRET_MERGE_UNREADABLE',
           path: '',
-          detail: `${ref} does not decrypt with this core's INTEGRATION_MASTER_KEY, so there is nothing to merge into; nothing was written. Write the whole value with PUT /api/projects/${input.projectId}/variables/secrets/${input.scope}/${input.name}`,
+          detail: `${ref} does not decrypt with this core's INTEGRATION_MASTER_KEY, so there is nothing to merge into; nothing was written. Write the whole value with PUT /api/projects/${input.projectId}/variables/<its id> { baseVersion, value }`,
         },
       ],
     };
@@ -277,7 +277,7 @@ export async function mergeSecret(input: {
         {
           code: 'SECRET_NOT_JSON_OBJECT',
           path: '',
-          detail: `${ref} holds no JSON object, so there are no keys to merge into; nothing was written. Write the whole value with PUT /api/projects/${input.projectId}/variables/secrets/${input.scope}/${input.name}`,
+          detail: `${ref} holds no JSON object, so there are no keys to merge into; nothing was written. Write the whole value with PUT /api/projects/${input.projectId}/variables/<its id> { baseVersion, value }`,
         },
       ],
     };

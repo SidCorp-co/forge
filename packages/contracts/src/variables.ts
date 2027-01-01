@@ -52,6 +52,8 @@ export const VARIABLE_REFUSAL_CODES = [
 	/** A run asked for a protected key it is not given (BC-8). */
 	"VARIABLE_PROTECTED_WITHHELD",
 	"VARIABLE_NAMED_SECRET",
+	/** A named secret's old address (`variables/secrets/:scope/:name`): it is an entry of /variables now (ISS-2411). */
+	"VARIABLE_SECRET_ROUTE_MOVED",
 	"VARIABLE_SHARED_SECRET",
 	/** A stored value does not decrypt under this core's key. */
 	"VARIABLE_VALUE_UNREADABLE",
@@ -98,6 +100,11 @@ export const VARIABLE_REFUSAL_STATUSES = {
 } as const satisfies RefusalStatuses<VariableRefusalCode>;
 
 const key = z.string().regex(VARIABLE_KEY, "a key is a letter or underscore, then letters, digits or underscores, at most 255 characters");
+/** A named secret's key: `secret://<scope>/<name>`, each matching ^[a-z][a-z0-9-]{0,62}$ (ISS-2411). */
+export const NAMED_SECRET_KEY = /^secret:\/\/[a-z][a-z0-9-]{0,62}\/[a-z][a-z0-9-]{0,62}$/;
+const entryKey = z.union([key, z.string().regex(NAMED_SECRET_KEY)], {
+	error: "a key is an environment variable name (a letter or underscore, then letters, digits or underscores, at most 255 characters) or a named secret's secret://<scope>/<name>",
+});
 const value = z.string().max(VARIABLE_VALUE_MAX);
 /** null: every environment; a name: the one environment the project document declares under it. */
 const environment = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/).nullable();
@@ -113,7 +120,7 @@ const typeRetired = z
 
 /** `POST /api/projects/:id/variables`. */
 export const createVariableRequestSchema = z.strictObject({
-	key,
+	key: entryKey,
 	value,
 	environment,
 	/** A secret value is masked in every list, revealed one at a time and cut from what a run prints. */
@@ -134,6 +141,13 @@ export const updateVariableRequestSchema = z.strictObject({
 	issue: issueRef,
 });
 export type UpdateVariableRequest = z.infer<typeof updateVariableRequestSchema>;
+
+/** `PATCH /api/projects/:id/variables/:variable`: keys merged into a named secret's JSON value (ISS-2411). */
+export const mergeVariableRequestSchema = z.strictObject({
+	set: z.record(z.string(), z.unknown()),
+	issue: issueRef,
+});
+export type MergeVariableRequest = z.infer<typeof mergeVariableRequestSchema>;
 
 /** `request` names a credential, which is sensitive: it is refused VARIABLE_PROPOSAL_SENSITIVE (ISS-2359). */
 export const VARIABLE_PROPOSAL_ACTS = ["set", "delete", "request"] as const;

@@ -14,7 +14,7 @@ import {
 } from './actor-sign-in.js';
 import { type ApiRefusal, pointer } from './documents.js';
 
-/** The keys `PATCH …/variables/secrets/:scope/:name` may set on a stored secret, and each one's check. */
+/** The keys `PATCH …/variables/:variable` may set on a stored secret, and each one's check. */
 export const MERGEABLE_SECRET_KEYS = [
   'loginRoute',
   ...SIGN_IN_KEYS,

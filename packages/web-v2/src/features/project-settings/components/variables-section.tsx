@@ -183,9 +183,15 @@ function ValueCell({ projectId, variable, canManage }: { projectId: string; vari
 	return (
 		<span className="flex items-center gap-2">
 			<span className="font-mono text-subtle">••••••••</span>
-			<span translate="no" className="font-mono text-12 text-subtle" title={variable.fingerprint} data-testid="fingerprint">
-				{variable.fingerprint.slice(0, 8)}
-			</span>
+			{/^[0-9a-f]+$/i.test(variable.fingerprint) ? (
+				<span translate="no" className="font-mono text-12 text-subtle" title={variable.fingerprint} data-testid="fingerprint">
+					{variable.fingerprint.slice(0, 8)}
+				</span>
+			) : (
+				<span className="text-12 text-subtle" data-testid="fingerprint">
+					{t("settings.project.variables.noFingerprint")}
+				</span>
+			)}
 			{canManage && variable.secret && (
 				<Button
 					variant="ghost"

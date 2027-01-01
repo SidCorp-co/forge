@@ -29,9 +29,9 @@ export const secretSlotsApi = {
 					});
 		}
 		if (door.kind === "secret") {
-			return apiClient(`/projects/${id}/variables/secrets/${encodeURIComponent(door.scope)}/${encodeURIComponent(door.name)}`, {
-				method: "PUT",
-				body: JSON.stringify({ value }),
+			return apiClient(`/projects/${id}/variables`, {
+				method: "POST",
+				body: JSON.stringify({ key: `secret://${door.scope}/${door.name}`, value, environment: null, secret: true, protected: false }),
 			});
 		}
 		return apiClient(`/integration-connections/${door.connection}`, {

@@ -243,7 +243,7 @@ fn account_of<'a>(
     one_of(o, &ACCOUNT_FIELDS).map_err(|both| {
         let (project, scope, name) = place.unwrap_or(("<id>", "<scope>", "<name>"));
         format!(
-            "{both}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/{project}/variables/secrets/{scope}/{name} {{\"set\":{{\"{ACCOUNT_FIELD_KEY}\":\"<the field the sign-in route reads>\"}}}}. {}",
+            "{both}, and nothing says which the sign-in sends. Settle it without reading or retyping the value: PATCH /api/projects/{project}/variables/<the id of secret://{scope}/{name}> {{\"set\":{{\"{ACCOUNT_FIELD_KEY}\":\"<the field the sign-in route reads>\"}}}}. {}",
             login_route_who(place.map(|(_, scope, _)| scope))
         )
     })
@@ -314,7 +314,7 @@ pub(crate) fn parse_secret(
     };
     let Some(route) = route else {
         let (project, scope, name) = place.unwrap_or(("<id>", "<scope>", "<name>"));
-        let door = format!("PATCH /api/projects/{project}/variables/secrets/{scope}/{name}");
+        let door = format!("PATCH /api/projects/{project}/variables/<the id of secret://{scope}/{name}>");
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
@@ -574,7 +574,7 @@ pub(crate) async fn sign_in(
         format!(
             "{why}. The route is the path of the secret's `loginUrl`, as it names no `loginRoute`; \
              where the sign-in is another route, set it without reading or retyping the value: \
-             PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {{\"set\":{{\"loginRoute\":\"</path>\"}}}}"
+             PATCH /api/projects/<id>/variables/<the secret's variable id> {{\"set\":{{\"loginRoute\":\"</path>\"}}}}"
         )
     })
 }
@@ -694,7 +694,7 @@ pub(crate) fn csrf_hint(session: &Session) -> Option<String> {
     Some(format!(
         "no CSRF header was written: the secret declares no `csrf`.{seen} If the app refuses a \
          POST with this session, declare {{\"csrf\":{{\"header\":\"<header name>\",\"tokenPath\":\"{at}\"}}}} \
-         with PATCH /api/projects/<id>/variables/secrets/<scope>/<name> {{\"set\":…}}, made by a \
+         with PATCH /api/projects/<id>/variables/<the secret's variable id> {{\"set\":…}}, made by a \
          project admin (project.admin)"
     ))
 }
@@ -832,7 +832,7 @@ mod tests {
             "{refused}"
         );
         assert!(
-            refused.contains("projects/p-1680/variables/secrets/test/growth-admin"),
+            refused.contains("projects/p-1680/variables/<the id of secret://test/growth-admin>"),
             "{refused}"
         );
         assert!(

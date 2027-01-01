@@ -151,7 +151,7 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
       detail: true,
       line: at(
         audience === 'master'
-          ? `- ${a.actor} cannot sign in yet: its secret names no sign-in address. ${loginRouteWho(scope, adminOnly)} It is added without reading the password: \`PATCH /api/projects/${projectId}/variables/secrets/${scope}/${name} {"set":{"loginRoute":"<https URL or /path>"}}\`.`
+          ? `- ${a.actor} cannot sign in yet: its secret names no sign-in address. ${loginRouteWho(scope, adminOnly)} It is added without reading the password: \`PATCH /api/projects/${projectId}/variables/<the id of secret://${scope}/${name}> {"set":{"loginRoute":"<https URL or /path>"}}\`.`
           : `- ${a.actor} cannot sign in yet: its secret names no sign-in address; support.ask_master to add it.`,
       ),
     });

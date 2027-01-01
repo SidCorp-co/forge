@@ -4,12 +4,12 @@
 // (ISS-2359): it leaves the one store only on a logged reveal or at the run door (`variables-run-door.ts`).
 
 import { randomUUID } from 'node:crypto';
+import { parseSecretRef } from '@forge/contracts/project-config';
 import {
   type CreateVariableRequest,
   ENV_MANAGE,
   type UpdateVariableRequest,
   type VariableRefusalCode,
-  type VariableView,
 } from '@forge/contracts/variables';
 import { db, type Tx } from '../db/client.js';
 import {
@@ -34,7 +34,11 @@ import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import { tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
-import { refuseNamedSecretRemoval, writeNamedSecret } from './variables-named-secret.js';
+import {
+  createNamedSecret,
+  refuseNamedSecretRemoval,
+  writeNamedSecret,
+} from './variables-named-secret.js';
 import { type DeclaredEnvironment, writeRefusals } from './variables-rules.js';
 import { refuseSharedSecretWrite, sharedSecretViews } from './variables-shared.js';
 import {
@@ -54,6 +58,7 @@ import {
   variableById,
 } from './variables-store.js';
 import { withValueDoors } from './variables-value-doors.js';
+import { view } from './variables-view.js';
 import { callerWrites, refuseSensitiveWriter } from './variables-writes.js';
 
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
@@ -206,22 +211,6 @@ export async function heldValue(row: VariableRow, tx: Tx = db): Promise<string> 
   return decrypted(row, values.get(row.secretName));
 }
 
-function view(row: VariableRow, value: string | null): VariableView {
-  return {
-    id: row.id,
-    key: row.key,
-    ref: namedSecretRefOf(row),
-    environment: row.environment,
-    secret: row.secret,
-    protected: row.protected,
-    fingerprint: row.fingerprint,
-    version: row.version,
-    value,
-    updatedAt: row.updatedAt.toISOString(),
-    updatedBy: row.updatedBy,
-  };
-}
-
 /** Every variable of the project: names to any reader, plain values to a person holding env.manage (BC-1, BC-6). */
 export async function readVariables(projectId: string, userId: string) {
   const caller = await callerOf(projectId, userId);
@@ -255,7 +244,7 @@ export async function readVariables(projectId: string, userId: string) {
     groups,
     writes,
     proposalsWaiting: proposals.filter((p) => p.status === 'proposed').length,
-    says: `${says} \`writes\` is what you may write, per environment; \`canManage\` answers ${ENV_MANAGE} alone, never whether you can store a secret. A secret value (secret: true, every project secret among them, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, secret, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is written at PUT /api/projects/${projectId}/variables/secrets/<scope>/<name> and lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
+    says: `${says} \`writes\` is what you may write, per environment; \`canManage\` answers ${ENV_MANAGE} alone, never whether you can store a secret. A secret value (secret: true, every project secret among them, listed with its ref) is never listed and never proposed: a credential holding ${ENV_MANAGE}, a person's or an agent's, writes it directly with POST /api/projects/${projectId}/variables and reads it with GET /api/projects/${projectId}/variables/<variable>/reveal, each write and read logged with who, which credential and when at GET /api/projects/${projectId}/variables/events, never the value. Outside strict the project's own master writes a secret value on any environment it declares, and a plain one where its tier policy lets an agent configure it (the org's starting policy: sandbox and development); name the issue that needs it ({ key, value, environment, secret, protected, issue }; PUT and DELETE take issue too) and core notes the write there. Any other plain change by an agent without ${ENV_MANAGE} is proposed at POST /api/projects/${projectId}/variables/proposals. A named secret is an entry of this same route, keyed secret://<scope>/<name>: added by POST with that key, its value changed by PUT /api/projects/${projectId}/variables/<variable>, its sign-in keys merged by PATCH there with { set } (the project-admin rule of a secret applies on top), and it lists in \`valueAt\` the doors its value is read at; a run reads the variables of the environment it targets at ${RUN_DOOR}. An environment on a forge-ops compose target gets its variables in that target's env file, server-side, from POST /api/projects/${projectId}/environments/<environment>/variables/sync or a deploy through POST /api/projects/${projectId}/environments/<environment>/forge-ops/deploy: never copy a value by hand. A key not listed here may be stored in another project you can read: GET /api/projects/${projectId}/variables/stored-where?q=<its name> looks across them before you call it missing.`,
   };
 }
 
@@ -326,14 +315,18 @@ export async function createVariable(
   req: CreateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'adding a variable', {
-    environment: req.environment,
-    sensitive: req.secret,
-  });
+  const variablesRule = () =>
+    requireWriter(caller, 'adding a variable', {
+      environment: req.environment,
+      sensitive: req.secret,
+    });
+  const named = parseSecretRef(req.key);
+  if (!named) await variablesRule();
   requireVault();
   const { issue: issueRef, ...input } = req;
-  throwAll(writeRefusals(input, await declaredEnvironments(projectId)));
   const issueId = issueRef === undefined ? null : await issueOf(projectId, issueRef);
+  if (named) return createNamedSecret(caller, projectId, named, req, issueId, variablesRule);
+  throwAll(writeRefusals(input, await declaredEnvironments(projectId)));
   try {
     const row = await db.transaction(async (tx) => {
       if (await variableAt(tx, projectId, req.key, req.environment)) {
@@ -398,18 +391,21 @@ export async function changeVariable(
   req: UpdateVariableRequest,
 ) {
   const caller = await callerOf(projectId, userId);
-  await requireWriter(caller, 'changing a variable', await targetOf(projectId, id, req.secret));
+  const peeked = await variableById(db, projectId, id, false);
+  const named = peeked !== null && namedSecretRefOf(peeked) !== null;
+  const variablesRule = async () =>
+    requireWriter(caller, 'changing a variable', await targetOf(projectId, id, req.secret));
+  if (!named) await variablesRule();
   requireVault();
   const environments = await declaredEnvironments(projectId);
   const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
-  const peeked = await variableById(db, projectId, id, false);
-  if (peeked && namedSecretRefOf(peeked) !== null) {
+  if (peeked && named) {
     staleOrNot(peeked, req.baseVersion);
-    await writeNamedSecret(caller, peeked, req, issueId);
+    const signIn = await writeNamedSecret(caller, peeked, req, issueId, variablesRule);
     return db.transaction(async (tx) => {
       const written = await heldOrRefuse(tx, projectId, id);
       await noteOnIssue(tx, caller, issueId, 'changed', written, written.fingerprint);
-      return view(written, null);
+      return { ...view(written, null), signIn };
     });
   }
   const row = await db.transaction(async (tx) => {

@@ -393,6 +393,7 @@
     "settings.project.variables.fromFile": "Value from a file",
     "settings.project.variables.reveal": "Reveal",
     "settings.project.variables.hide": "Hide value",
+    "settings.project.variables.noFingerprint": "Not recorded",
     "settings.project.variables.copy": "Copy",
     "settings.project.variables.copied": "Copied",
     "settings.project.variables.copyFailed": "Could not copy",
