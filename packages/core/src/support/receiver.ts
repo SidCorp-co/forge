@@ -11,6 +11,7 @@ import { forgeReads } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { readContentLanguage } from '../project-config/index.js';
 import { deliverWaiting, SUPPORT_SESSION_GRANT } from './dispatch.js';
+import { raisedByHoldOf } from './hold-waiter-owed.js';
 import { mastersOfVoicedRoom, masterVoiceOf, wakeMasters } from './master-voice.js';
 import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
@@ -93,6 +94,12 @@ async function handOn(
 ): Promise<void> {
   const facts = as.state === 'placed' ? await factsOf(rows) : new Map();
   const reach = as.state === 'placed' ? await ownProjectsOf(room) : [];
+  const targetsOf = (r: ActionRow) =>
+    wakeTargetsOf(facts.get(keyOf(r))?.projects ?? [], reach, voicedProjectsOf(r));
+  const heldFor = await holdsWaitingOnExchangeAuthors(
+    rows.filter((r) => facts.get(keyOf(r))?.exchange),
+    targetsOf,
+  );
   const moved = await db.transaction(async (tx) => {
     const taken = await moveReceived(
       tx,
@@ -100,10 +107,14 @@ async function handOn(
       as,
     );
     for (const r of taken) {
-      // placed only as an exchange between people: nobody owes it, so no master is woken (ISS-2207)
-      if (facts.get(keyOf(r))?.exchange || fromBacklog(r)) continue;
+      if (fromBacklog(r)) continue;
+      // an exchange between people wakes no master (ISS-2207) but one whose hold waits on its author (ISS-2288 c179)
+      if (facts.get(keyOf(r))?.exchange) {
+        await wakeMasters(tx, heldFor.get(r.id) ?? [], r.id);
+        continue;
+      }
       const placedOn = facts.get(keyOf(r))?.projects ?? [];
-      const wake = wakeTargetsOf(placedOn, reach, voicedProjectsOf(r));
+      const wake = targetsOf(r);
       const named = placedOn.some((p: string) => reach.includes(p)) ? wake : [];
       if (named.length > 0 && isVoicedRow(r)) {
         // the placed projects are the voiced ones and the answerer follows them: one fact (ISS-2193)
@@ -144,6 +155,21 @@ async function handOn(
     }
   }
   if (moved.some((r) => !isVoicedRow(r))) await deliverWaiting(room.id);
+}
+
+async function holdsWaitingOnExchangeAuthors(
+  rows: readonly ActionRow[],
+  targetsOf: (r: ActionRow) => string[],
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  for (const project of new Set(rows.flatMap(targetsOf))) {
+    const raised = await raisedByHoldOf(
+      project,
+      rows.filter((r) => targetsOf(r).includes(project)),
+    );
+    for (const id of raised) out.set(id, [...(out.get(id) ?? []), project]);
+  }
+  return out;
 }
 
 // the receiver is offered every project of the chat room (candidatesOfChatRoom), so a placement on any of them is honoured
