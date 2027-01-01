@@ -130,7 +130,6 @@ export async function reserveAsk(
             and(
               eq(conversationAsks.nodeId, req.node),
               eq(conversationAsks.personKey, who.person.key),
-              // ISS-2288 c51: another project's ask never holds this project's
               eq(conversationAsks.projectId, project.project),
               inArray(conversationAsks.state, ['reserved', 'sent']),
             ),

@@ -74,7 +74,6 @@ export interface PromiseWarning {
   detail: string;
 }
 
-/** ISS-2288 c135: a joined wait whose part Forge cannot read is taken, and the answer names that part. */
 export function unreadPartWarning(
   waitsOn: string | undefined,
   path: PromiseWarning['path'],
@@ -100,13 +99,11 @@ export async function heldPrefixesOf(projectId: string): Promise<Set<string>> {
   );
 }
 
-/** The first key of the project's own issues a promise's words name, or null. */
 export function issueKeyNamed(what: string, held: ReadonlySet<string>): string | null {
   const m = [...what.matchAll(KEY_IN_TEXT)].find((k) => held.has((k[1] ?? '').toUpperCase()));
   return m ? `${(m[1] ?? '').toUpperCase()}-${m[2]}` : null;
 }
 
-/** What the open list and the post's answer say of a promise that names an issue and waits on nothing. */
 export const waitsOnNothingSaid = (projectId: string, promiseId: string, key: string) =>
   `promise ${promiseId} names ${key} but waits on nothing, so it comes due only at its time, even after ${key} ships. To have it due the moment ${key} ships, make it wait: \`POST /api/projects/${projectId}/support/master-promises/${promiseId}\` with \`{"waitsOn":"issue ${key} live","reason":"…"}\` (or \`issue ${key} closed\`).`;
 

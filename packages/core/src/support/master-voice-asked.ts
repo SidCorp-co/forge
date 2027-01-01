@@ -383,7 +383,6 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
       if (!r.raised) unreadable.push(r.id);
       continue;
     }
-    // an ask of the owner himself waits on him: telling him to chase his own answer is no fact (ISS-2395 c16)
     if (await askedOfTheOwner(of, r)) {
       if (!r.raised) onOwner.push(r.id);
       continue;

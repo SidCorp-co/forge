@@ -386,8 +386,6 @@ describe('c53 (FB-1762): an ask put to him outside his thread, by the master of 
     expect((await settle(row.id, ByDecision)).status).toBe(201);
   });
 
-  // gwork ISS-647 (FB-1909): bfcb074b was asked by M5vKuYaMi8eMKHL9e and recorded so, but no word of its
-  // record cited that id, and the settle naming it was refused SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN
   it('ISS-2395 c16: the post a question was recorded as asked by settles its wait, no citation in words needed', async () => {
     const asked = 'M5vKuYaMi8eMKHL9e';
     await masterPost('gwork-thread', asked, 5);
