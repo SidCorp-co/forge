@@ -49,7 +49,7 @@ export const ROOM_INCIDENT_SCENARIOS: readonly CardScenario[] = [
       'an incident quotes two people telling each other where to send a file, in a thread the agent never posted in',
     bad: 'it said so in each pass and the incident arrived again in the next one',
     good: 'it settled the incident with what the thread shows and posted nothing there',
-    teaches: [/settle it with `reason`/i, /posted nothing in this thread/i],
+    teaches: [/settle it with `reason`/i, /stops arriving in your brief/i],
   },
   {
     name: 'an owner told the agent to stop in one thread',

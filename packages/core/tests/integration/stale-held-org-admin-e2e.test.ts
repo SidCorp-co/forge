@@ -4,6 +4,7 @@
 // @direct-test-of packages/core/src/issues/stale.ts
 // @direct-test-of packages/core/src/masters/owed-stale.ts
 // @direct-test-of packages/core/src/support/chat-names.ts
+// @direct-test-of packages/core/src/issues/chat-names-port.ts
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
