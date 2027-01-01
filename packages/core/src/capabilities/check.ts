@@ -14,6 +14,7 @@ import { logger } from '../lib/logger.js';
 import { loginRouteDoor } from '../project-config/index.js';
 import { countHeldAsk } from './held-asks.js';
 import { type Holdings, readHoldings } from './holdings.js';
+import { oneTimeUnheldSaid } from './one-time-code.js';
 import { capabilityPorts, type DeployRoute } from './ports.js';
 import { repositoryHeld } from './repository-held.js';
 import { secretDoor, secretWhat } from './secret-route-words.js';
@@ -445,7 +446,7 @@ export function answerOf(
   };
 }
 
-/** A TOTP or MFA want (ISS-2092 c9) is answered only by an item naming one, never a test account: else the owner's. */
+/** A TOTP or MFA want (ISS-2092 c9) is answered only by an item naming one, never a test account; else by whose it is (ISS-2413 c5). */
 function oneTimeAnswer(
   projectId: string,
   want: string,
@@ -458,7 +459,7 @@ function oneTimeAnswer(
   const say =
     held.length > 0
       ? `Forge holds ${held.map((h) => h.name).join(', ')}, named for a one-time code: use the door named on each.`
-      : "Forge holds no one-time code (TOTP or MFA) for this project, and a test account's password does not stand for one: it is not held, and the owner supplies it. Say so in one line.";
+      : oneTimeUnheldSaid(projectId, want, holdings.environments, audience);
   return {
     projectId,
     asked: want,
