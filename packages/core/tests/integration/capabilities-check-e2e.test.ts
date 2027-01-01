@@ -181,7 +181,7 @@ describe('a deploy want names the route the project holds (ISS-2095 c18, FB-1365
     return added;
   };
 
-  it('names its own service and cluster, the ordering door and the wait, and no other project’s service', async () => {
+  it('names its own service and cluster, the ordering door and whether it waits, and no other project’s service', async () => {
     const added = await declare('rke2-probe', 'prod', 'stg-hub-frontend', world.projectId);
     expect(added.status, JSON.stringify(added.body)).toBeLessThan(300);
     await rows(sql`INSERT INTO server_services (server_id, project_id, name)
@@ -191,7 +191,7 @@ describe('a deploy want names the route the project holds (ISS-2095 c18, FB-1365
     const c = (res.body as { check: Check }).check;
     const route = c.held.find((h) => h.name === 'service://rke2-probe/stg-hub-frontend');
     expect(route?.door).toContain(`POST /api/projects/${world.projectId}/servers/commands`);
-    expect(c.say).toContain('restart waits for an approval');
+    expect(c.say).toContain('restart runs at once');
     expect(JSON.stringify(res.body)).not.toContain('other-api');
   });
 
