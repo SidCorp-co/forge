@@ -42,6 +42,8 @@ const NOT_AN_ANSWER_READER: Record<string, string> = {
     'finds the master post that raised a day-old owner wait by naming its row (ISS-1603 c6)',
   'reply-coordination.ts': 'counts master posts into rooms users read (a bar), not answers',
   'report-post.ts': 'finds the report a later report updates in place',
+  'room-incident-note.ts':
+    'says whether the master has posted in an incident’s thread at all (the care fact postedInThread), not whether a request there was answered',
   'room-incident-store.ts':
     'lists what the agent and the members said, to find a question the agent asked twice, not a request it answered',
   'tell-outcome.ts':
