@@ -9,6 +9,15 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1203] - 2027-01-01
+
+Refusals name the field you sent, and masters wake only for work they can take
+
+### Fixed
+
+- **A free builder slot wakes the master only when it owes a row.** The free-slot line and its sweep count the same rows: those no decision holds, plus held ones no finished pass has read.
+- **A refusal names an unknown camelCase field of any length.** `bindingConfig` was shown as `<key #0>` and lost the pointer to PUT /api/projects/:projectId/bindings/:bindingId; a secret-looking key stays masked, inside the schema's own message.
+
 ## [0.4.0-dev.1202] - 2027-01-01
 
 Agents act on production with every act recorded, and waiting questions reach the right person
