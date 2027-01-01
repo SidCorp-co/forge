@@ -8,7 +8,6 @@ import type { ConfigRefusalCode } from '@forge/contracts/project-config';
 import { STEWARD_BUDGET_RETIRED_DETAIL } from '@forge/contracts/steward-runtime';
 import { type PolicyTiers, previewTierOn } from '@forge/contracts/tiers';
 import { resolveProjectTemplates } from '@forge/contracts/workflow-templates';
-import { secretSpans } from '@forge/observability';
 import { productionReadDropped } from './acting-secrets-schema.js';
 import { checkChangeRequestRelease } from './change-request-rule.js';
 import {
@@ -17,6 +16,7 @@ import {
   checkTrigger,
   deploymentsOf,
 } from './deployment-rules.js';
+import { checkHolders } from './holders-rule.js';
 import type { PolicyDocument } from './policy-schema.js';
 import { MAX_PERFORMED_CROSSINGS, releaseLandingOf } from './promotion-path.js';
 import type { BindingRole, ProjectDocument } from './schema.js';
@@ -494,25 +494,4 @@ export function checkContentLanguage(
   return problem === null
     ? []
     : [{ code: 'CONTENT_LANGUAGE_INVALID', path: pointer('contentLanguage'), detail: problem }];
-}
-
-const PASSWORD_LIKE = /(?=\S*[a-z])(?=\S*\d)\S*[!#$%^&*+=?~]\S*/iu;
-
-export function checkHolders(doc: Pick<ProjectDocument, 'holders'>): ConfigRefusal[] {
-  const out: ConfigRefusal[] = [];
-  (doc.holders ?? []).forEach((h, i) => {
-    for (const field of ['who', 'what', 'ask'] as const) {
-      const text = h[field];
-      const span = secretSpans(text)[0];
-      const read = span ? `a ${span.shape} value` : PASSWORD_LIKE.test(text) ? 'a password-like word' : null;
-      if (!read) continue;
-      out.push({
-        code: 'HOLDER_CARRIES_VALUE',
-        path: pointer('holders', String(i), field),
-        detail: `holder ${i}'s ${field} carries what reads as a password, key or token (${read}): a holder names who holds it and how to ask them, never the value. Store a value the project may hold as a secret or a testing profile's actor; if it is no value, reword it.`,
-      });
-      break;
-    }
-  });
-  return out;
 }

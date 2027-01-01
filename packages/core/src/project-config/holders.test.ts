@@ -41,7 +41,14 @@ describe('a project records who holds an account or takes a human step (ISS-2396
   it('takes a holder named with what they hold or do and how to ask them', () => {
     expect(refusalsOf([STEP])).toEqual([]);
     expect(
-      refusalsOf([{ kind: 'account', who: 'the epod master', what: 'the EPOD admin account', ask: 'a handoff to epod' }]),
+      refusalsOf([
+        {
+          kind: 'account',
+          who: 'the epod master',
+          what: 'the EPOD admin account',
+          ask: 'a handoff to epod',
+        },
+      ]),
     ).toEqual([]);
   });
 
@@ -52,14 +59,19 @@ describe('a project records who holds an account or takes a human step (ISS-2396
     ] as const) {
       const refusals = refusalsOf([STEP, { ...STEP, [field]: value }]);
       expect(refusals, value).toHaveLength(1);
-      expect(refusals[0]).toMatchObject({ code: 'HOLDER_CARRIES_VALUE', path: `/holders/1/${field}` });
+      expect(refusals[0]).toMatchObject({
+        code: 'HOLDER_CARRIES_VALUE',
+        path: `/holders/1/${field}`,
+      });
       expect(refusals[0]?.detail).toContain('never the value');
       expect(refusals[0]?.detail).not.toContain(value);
     }
   });
 
   it('refuses a holder shape that is no holder, by the schema', () => {
-    const parsed = projectDocumentSchema.safeParse({ holders: [{ kind: 'step', who: 'Tuyen', password: 'x' }] });
+    const parsed = projectDocumentSchema.safeParse({
+      holders: [{ kind: 'step', who: 'Tuyen', password: 'x' }],
+    });
     expect(parsed.success).toBe(false);
   });
 });

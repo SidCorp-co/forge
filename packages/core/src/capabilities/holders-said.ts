@@ -10,14 +10,26 @@ export function wantsHumanStep(want: string): boolean {
   return HUMAN_STEP.test(want);
 }
 
-const FILLER = new Set(['the', 'and', 'for', 'with', 'when', 'into', 'from', 'person', 'someone', 'account', 'accounts', 'test']);
+const FILLER = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'when',
+  'into',
+  'from',
+  'person',
+  'someone',
+  'account',
+  'accounts',
+  'test',
+]);
 const wordsOf = (s: string) =>
   s
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length > 2 && !FILLER.has(w));
 
-// A human step no holder names is answered by every step holder: whoever takes the project's human steps.
 export function holdersFor(
   holders: readonly ProjectHolder[],
   kind: HolderKind,
@@ -50,7 +62,8 @@ export function holdersSaid(
     return `Forge knows of no holder: this project records nobody as ${what}, so ${nobodyAsk(projectId, audience)}.${tail}`;
   }
   const named = holders.map(
-    (h) => `${kind === 'step' ? `${h.who} (${h.what})` : `${h.who} holds ${h.what}`}: ask them through ${h.ask}`,
+    (h) =>
+      `${kind === 'step' ? `${h.who} (${h.what})` : `${h.who} holds ${h.what}`}: ask them through ${h.ask}`,
   );
   return `This project records who to ask: ${named.join('; ')}.${tail}`;
 }

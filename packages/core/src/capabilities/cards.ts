@@ -16,7 +16,7 @@ export const CAPABILITY_REST_CARDS = {
     ],
     practice: [
       'Name `kind` (account, browser, key, environment) where you know it; left out, Forge reads it from your words and says what it read.',
-      'A sentence naming no kind is told everything held: read the whole list. Who holds an account on the product or takes a human step is the project document\'s `holders` ({ kind: account|step, who, what, ask }, never a value).',
+      "A sentence naming no kind is told everything held: read the whole list. Who holds an account on the product or takes a human step is the project document's `holders` ({ kind: account|step, who, what, ask }, never a value).",
       'A key or account this project holds none of may stand in another: GET …/variables/stored-where?q=<its name> looks across every project you can read before you call it missing.',
     ],
     example: { want: 'a browser and a login to test the dashboard as a user', kind: 'account' },

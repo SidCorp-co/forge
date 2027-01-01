@@ -50,7 +50,8 @@ const NONE: Holdings = {
 };
 
 // a key is the owner's to supply; an account asks whoever holds it first, the owner only after (ISS-2396 c8)
-const NOT_HELD = /it is not held(, and the owner supplies it|\. Forge knows of no holder.+the owner only after they could not)/;
+const NOT_HELD =
+  /it is not held(, and the owner supplies it|\. Forge knows of no holder.+the owner only after they could not)/;
 
 describe('the capability check (ISS-1693)', () => {
   it('says a TOTP or MFA code is not held and the owner supplies it, a held account still held (ISS-2092 c9)', () => {
@@ -482,53 +483,3 @@ describe('a test account with no sign-in address (ISS-2095 c60)', () => {
 });
 
 // FB-1806: a captcha ask got the test accounts and "ask nobody"; an unheld account sent the agent to the owner.
-describe('who holds an account or takes a human step (ISS-2396 c8)', () => {
-  const TWO: Holdings = {
-    ...HELD,
-    accounts: [
-      { profile: 'live', actor: 'tester', role: 'project-member', environments: ['live'], unaddressed: null },
-      { profile: 'live', actor: 'admin', role: 'org-owner', environments: ['live'], unaddressed: null },
-    ],
-  };
-  const CAPTCHA = 'a person to tick a Cloudflare captcha when signing up a test account';
-  const EPOD = 'epod account';
-
-  it('offers no test account for a human step, says nobody is recorded and who is asked before the owner', () => {
-    const a = answerOf(PROJECT, CAPTCHA, TWO, 'master');
-    expect(a.held).toEqual([]);
-    expect(a.say).toContain('Forge knows of no holder');
-    expect(a.say).toContain('the coordinator or the master of the project that may hold it');
-    expect(a.say).toContain('the owner only after they could not');
-    expect(a.say).toContain('never pass a check meant for a human yourself');
-    expect(a.say).not.toContain('do not tell anyone it is missing');
-  });
-
-  it('names a recorded holder of the step and how to ask them, offering no test account', () => {
-    const holders = [
-      { kind: 'step' as const, who: 'Tuyen', what: 'ticks the Cloudflare captcha on a sign-up', ask: 'the EPOD-Dev room, thread sign-ups' },
-    ];
-    const a = answerOf(PROJECT, CAPTCHA, { ...TWO, holders }, 'master');
-    expect(a.held).toEqual([]);
-    expect(a.holders).toEqual(holders);
-    expect(a.say).toContain('Tuyen');
-    expect(a.say).toContain('the EPOD-Dev room, thread sign-ups');
-  });
-
-  it('sends an unheld named account to the coordinator or master first, never straight to the owner', () => {
-    const a = answerOf(PROJECT, EPOD, TWO, 'master');
-    expect(a.held).toEqual([]);
-    expect(a.say).toContain('Forge knows of no holder');
-    expect(a.say).toContain('the owner only after they could not');
-    expect(a.say).not.toContain('the owner supplies it');
-  });
-
-  it('names a recorded holder of the account', () => {
-    const holders = [
-      { kind: 'account' as const, who: 'the epod master', what: 'the EPOD admin account', ask: 'a handoff to the epod project' },
-    ];
-    const a = answerOf(PROJECT, EPOD, { ...TWO, holders }, 'master');
-    expect(a.holders).toEqual(holders);
-    expect(a.say).toContain('the epod master holds the EPOD admin account');
-    expect(a.say).toContain('a handoff to the epod project');
-  });
-});

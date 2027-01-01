@@ -8,8 +8,8 @@ import { agentSessions, issues, pipelineRuns, terminalAgentSessionStatuses } fro
 import { transitionIssueStatus } from '../issues/index.js';
 import { seqOfCanonicalIssueKey } from '../lib/issue-ref.js';
 import { isRefusal } from '../lib/refusal.js';
-import { BOX_RUN_ID_METADATA_KEY, openRunSession } from './run-session.js';
 import { refuseDevice } from './refusals.js';
+import { BOX_RUN_ID_METADATA_KEY, openRunSession } from './run-session.js';
 
 // The statuses `run.claimed` leaves for `in_progress`.
 const CLAIMED_FROM: readonly IssueStatus[] = ['open', 'reopen', 'approved'];
@@ -77,7 +77,12 @@ async function reclaim(
     if (!CLAIMED_FROM.includes(issue.status as IssueStatus)) continue;
     try {
       await transitionIssueStatus(
-        { id: issue.id, projectId, status: issue.status as IssueStatus, reopenCount: issue.reopenCount },
+        {
+          id: issue.id,
+          projectId,
+          status: issue.status as IssueStatus,
+          reopenCount: issue.reopenCount,
+        },
         'in_progress',
         { type: 'device', ...actor },
         { transitionReason: reason, reason },
@@ -98,10 +103,19 @@ export async function resumeRunSession(
   const { failedSessionId, ownerId, ...open } = args;
   const opened = await openRunSession(open);
   const [run] = await db
-    .select({ keys: sql<string[]>`COALESCE(${pipelineRuns.metadata} -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb)` })
+    .select({
+      keys: sql<
+        string[]
+      >`COALESCE(${pipelineRuns.metadata} -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb)`,
+    })
     .from(pipelineRuns)
     .where(eq(pipelineRuns.id, opened.runId));
   const reason = `run ${args.boxRunId} resumed by its master: its core session ${failedSessionId} had failed while the run stayed live on its box, and session ${opened.sessionId} holds it again`;
-  const resumed = await reclaim(args.projectId, run?.keys ?? [], { id: args.deviceId, ownerId }, reason);
+  const resumed = await reclaim(
+    args.projectId,
+    run?.keys ?? [],
+    { id: args.deviceId, ownerId },
+    reason,
+  );
   return { ...opened, resumed };
 }
