@@ -8,6 +8,7 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { FORGE_RECORD_FIELD_BUDGET } from '../messaging/forge-record.js';
 import { MERGE_CHECK_CARDS } from './merge-check-cards.js';
 import { SETTLE_CARDS } from './settle-cards.js';
+import { DATE_ONLY_WORDS, WAITER_WHO } from './wait-words.js';
 
 const SHA = 'c82e7d7c3a339c5035efea3bcbb8b6f45c9510ee';
 /** One check as a run records it, the example of both the check and the merge-check doors. */
@@ -158,6 +159,7 @@ export const ISSUE_REST_CARDS = {
     ],
     practice: [
       `One record per fact, in the closed set of kinds, never repeated in a comment. Each field value, a decision and its why included, is at most ${FORGE_RECORD_FIELD_BUDGET} characters. A decision’s \`until\` takes the issue off the admissible list until it lapses: for a side act (a drawing, a follow-up), leave \`until\` out.`,
+      `A dated hold names what it waits on, or the master's pass lists it as naming nobody: \`waits on <who>\`, ${WAITER_WHO}; or \`${DATE_ONLY_WORDS}\`.`,
     ],
     example: {
       kind: 'decision',

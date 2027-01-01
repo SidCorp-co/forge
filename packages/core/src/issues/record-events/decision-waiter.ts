@@ -7,6 +7,7 @@ import {
   DATE_ONLY_WORDS,
   holdSaysWhatItWaitsOn,
   STATUSES_THAT_HOLD_A_WAIT,
+  WAITER_WHO,
 } from '../wait-words.js';
 import { readDecisionUntil } from './decision-until.js';
 
@@ -41,6 +42,6 @@ export async function holdWaiterWarnings(
   const { people, agents } = await projectCallNamesOf(projectId);
   if (holdSaysWhatItWaitsOn(d, people, agents)) return [];
   return [
-    `DECISION_HOLD_NAMES_NO_WAITER: this decision is kept, but its words name neither a person nor anything else it waits on, so the next pass lists the issue among holds that do not say whom they wait on, and only the newest decision is read. Say it in the decision or its why: \`waits on <who>\` (a person, the owner, a role), or \`${DATE_ONLY_WORDS}\` where only its date ends it`,
+    `DECISION_HOLD_NAMES_NO_WAITER: this decision is kept, but its words name neither a person nor anything else it waits on, so the next pass lists the issue among holds that do not say whom they wait on, and only the newest decision is read. Say it in the decision or its why: \`waits on <who>\` (${WAITER_WHO}), or \`${DATE_ONLY_WORDS}\` where only its date ends it`,
   ];
 }
