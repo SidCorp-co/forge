@@ -32,6 +32,10 @@ describe('heldEventsOf (FB-1543)', () => {
     await db.execute(sql`
       INSERT INTO cases (id, project_id, title, opened_by_role, follow_up_at)
       VALUES (${caseId}, ${projectId}, 'credentials', 'master', '2026-12-27T03:00:00Z')`);
+    // an entry asked for and holding no value is not set (ISS-2411 c4)
+    await db.execute(sql`
+      INSERT INTO project_variables (project_id, key, secret, protected, secret_name, requested)
+      VALUES (${projectId}, 'NOT_A_TABLE', true, false, 'v-asked', '{"asks": []}'::jsonb)`);
     const named = {
       question: [question.slice(0, 8)],
       case: [caseId.slice(0, 8)],

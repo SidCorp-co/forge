@@ -54,6 +54,7 @@ function readOf(kind: DbKind, projectId: string, refs: readonly string[], now: D
     FROM unnest(${exact}) AS r(ref)
     CROSS JOIN LATERAL (SELECT count(*)::int AS n FROM project_variables
                          WHERE project_id = ${projectId}::uuid AND key = split_part(r.ref, ' in ', 1)
+                           AND fingerprint IS NOT NULL
                            AND (split_part(r.ref, ' in ', 2) = '' OR environment IS NULL
                                 OR environment = split_part(r.ref, ' in ', 2))) v`;
 }
