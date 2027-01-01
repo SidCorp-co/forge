@@ -5,16 +5,19 @@ import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 export const MASTER_VOICED_RECORD_REST_CARDS = {
   'POST /api/projects/:id/support/master-release-decisions': {
     purpose:
-      'Records a declared decider’s go or hold on a release said in a room you voice, citing their own message; the release moves as a session’s record moves it.',
+      'Records a declared decider’s or a linked approver’s go or hold on a release said in a room you voice, citing their message; the release then moves.',
     situations: [
       {
-        when: 'a decider the project declares says go, approved or hold on a release in a room you voice, and no room session is there to record it',
+        when: 'a decider the project declares, or a release approver whose chat account is linked to their Forge account, says go, approved or hold on a release in a room you voice, and no room session is there to record it',
         do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, the whole `version` and `decision` (`approve` or `return`); your reply then reports what the answer says moved',
         watch:
-          'a message not a member’s own in that room is refused SUPPORT_RELEASE_DECISION_NOT_HIS_MESSAGE, an undeclared speaker SUPPORT_DECIDER_NOT_DECLARED, a room you do not voice SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED; nothing is recorded then',
+          'a message not a member’s own in that room is refused SUPPORT_RELEASE_DECISION_NOT_HIS_MESSAGE, a speaker neither linked nor declared SUPPORT_DECIDER_NOT_DECLARED with SUPPORT_DECIDER_NOT_LINKED, naming the admin’s link and the owner’s declaration that would admit them, a room you do not voice SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED; nothing is recorded then',
       },
     ],
-    practice: ['The record names you as recorder and quotes their message as its source.'],
+    practice: [
+      'The record names you as recorder and quotes their message as its source.',
+      'A linked approver’s go is decided as their Forge account, named in `approver`.',
+    ],
     example: {
       rid: 'GENERAL',
       thread: 'a1b2c3',

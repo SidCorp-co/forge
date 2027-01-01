@@ -10,7 +10,12 @@ import { outsideTokenScope } from '../credentials/pat-scope.js';
 import type { RulingDeciderRead } from '../knowledge/index.js';
 import { logger } from '../lib/logger.js';
 import { isRefusal } from '../lib/refusal.js';
-import { actorFor, permissionRefusalFor, projectResource } from '../permissions/index.js';
+import {
+  actorFor,
+  permissionRefusalFor,
+  personBesideHolders,
+  projectResource,
+} from '../permissions/index.js';
 import {
   decideApprovalOfVersion,
   decideApprovalOfVersionBy,
@@ -156,6 +161,8 @@ export async function decideAs(
     input.decision === 'approve'
       ? await goToProduction(room, input, project.id, person, asHim)
       : null;
+  // the approver whose Forge account the chat account is linked to, named (ISS-2279 c73)
+  const approver = (await personBesideHolders(project.id, person.userId))?.name ?? null;
   return {
     ok: true,
     value: {
@@ -163,6 +170,7 @@ export async function decideAs(
       version: input.version,
       project: project.slug,
       decidedBy: person.label ?? person.key,
+      approver,
       approval: decided.value,
       ...(deploy ? { productionDeploy: deploy } : {}),
     },

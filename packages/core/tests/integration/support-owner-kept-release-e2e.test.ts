@@ -269,9 +269,10 @@ describe("ISS-1432: an undeclared speaker's go asks once whether to declare them
     expect(said).toContain('as a yes or no');
     expect(said).toContain("Declare @bob to decide a release's go or no here?");
     expect(said).toContain('metadata.deciders[].speaker');
-    expect(said).not.toMatch(
-      /speaker-links|link (her|his|their) account|names (her|his|their) Forge account/,
-    );
+    // ISS-2279 c73: beside it, the link an admin names where bob holds an approving Forge account;
+    // nobody is asked to link anything
+    expect(said).toContain('SUPPORT_DECIDER_NOT_LINKED');
+    expect(said).not.toMatch(/ask (him|her|them|@bob) to link|link (her|his|their) account/);
     expect(said).toContain('Never ask anyone to link, invite or make an account for them');
     expect((await keptGoes()).length).toBe(before);
   });

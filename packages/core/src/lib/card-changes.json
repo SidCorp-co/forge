@@ -815,9 +815,9 @@
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-release-decisions": {
-    "hash": "b5c9b059db078900",
-    "on": "2026-12-25",
-    "by": "ISS-2199"
+    "hash": "266745903c01b3c3",
+    "on": "2027-01-01",
+    "by": "ISS-2279"
   },
   "POST /api/projects/:id/support/master-rulings": {
     "hash": "cf655ec8fe4d8926",

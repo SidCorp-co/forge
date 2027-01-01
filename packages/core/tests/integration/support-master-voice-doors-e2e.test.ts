@@ -7,7 +7,8 @@ vi.hoisted(() => {
 });
 
 import { getStorage } from '../../src/integrations/index.js';
-import { api } from '../helpers/api.js';
+import { holderNames } from '../../src/permissions/index.js';
+import { api, patToken } from '../helpers/api.js';
 import { createTestIssue, rows } from '../helpers/factories.js';
 import { cutAndAsk } from '../helpers/release-approval.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -162,12 +163,55 @@ describe("ISS-2199: a declared decider's go in a room the master voices is recor
     expect(await decidedRow(approvalId)).toMatchObject({ decision: 'returned' });
   });
 
-  it('refuses a message from someone the project does not declare, by name, recording nothing', async () => {
+  it('refuses a message from someone neither linked nor declared, naming the link and the declaration, recording nothing (ISS-2279 c73)', async () => {
     const { approvalId } = await cutAndAsk(w.projectId, w.ownerId, '0.82.0');
     const message = await said(chat.carol, 'cho lên 0.82.0 luôn');
     const out = await decide(message, '0.82.0');
-    expect(refusalCodes(out.body)).toEqual(['SUPPORT_DECIDER_NOT_DECLARED']);
+    expect(refusalCodes(out.body), JSON.stringify(out.body)).toEqual([
+      'SUPPORT_DECIDER_NOT_DECLARED',
+      'SUPPORT_DECIDER_NOT_LINKED',
+    ]);
+    const told = JSON.stringify(out.body);
+    expect(told).toContain('metadata.deciders[].speaker');
+    expect(told).toContain('speaker-links/named');
+    expect(told).toContain('a project admin');
+    for (const name of await holderNames('releases.approve', w.projectId))
+      expect(told).toContain(name);
+    expect(told).not.toContain('holds no Forge account');
     expect(await decidedRow(approvalId)).toMatchObject({ decision: null });
+  });
+
+  it('sidpeak 0.93.1: a go from a chat account linked to a release approver decides as that approver, named (ISS-2279 c73)', async () => {
+    const named = await api(w.owner, 'POST', `/api/projects/${w.projectId}/speaker-links/named`, {
+      source: 'rocketchat',
+      externalId: chat.alice.userId,
+      userId: w.ownerId,
+      reason: 'FB-1898: roto holds the approving Forge account',
+    });
+    expect(named.status, JSON.stringify(named.body)).toBe(201);
+    const { approvalId } = await cutAndAsk(w.projectId, w.ownerId, '0.84.0');
+    const message = await said(chat.alice, 'go 0.84.0');
+    // a master calls with its checkout credential, a token the act then runs on for the approver
+    const master = await patToken(w.ownerId, [w.projectId], 'master');
+    const out = await api(
+      master,
+      'POST',
+      `/api/projects/${w.projectId}/support/master-release-decisions`,
+      {
+        rid: chat.rid,
+        thread: message,
+        message,
+        project: slug,
+        version: '0.84.0',
+        decision: 'approve',
+      },
+    );
+    expect(out.status, JSON.stringify(out.body)).toBe(201);
+    const approver = (out.body as { approver?: string }).approver;
+    expect(await holderNames('releases.approve', w.projectId)).toContain(approver);
+    const [row] = await rows<{ decision: string | null; decided_by_user: string | null }>(sql`
+      SELECT decision, decided_by_user FROM release_approvals WHERE id = ${approvalId}`);
+    expect(row).toMatchObject({ decision: 'approved', decided_by_user: w.ownerId });
   });
 
   it('refuses a message id that is no member’s message of the room, deciding nothing', async () => {

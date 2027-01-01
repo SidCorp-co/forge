@@ -17,6 +17,7 @@
 
 import type { SupportReleaseDecisionRequest } from '@forge/contracts/support-channel';
 import { isRefusal } from '../lib/refusal.js';
+import { holderNames } from '../permissions/index.js';
 import { listReleases, parseReleaseVersion } from '../release-batch/index.js';
 import { memberMessage } from './channel-store.js';
 import { actsWords, declarationQuestion, declarationsOf } from './deciders.js';
@@ -27,6 +28,7 @@ import { projectInScope } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
 import { asAsker } from './ops-writes.js';
 import { no } from './outcome.js';
+import { refusalOf } from './refusals.js';
 import { decideAs, decideAsDeclared, type Said } from './release-decide-as.js';
 import { namingStep } from './setup-step.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -124,11 +126,7 @@ async function byDeclaration(
         `${who} is declared on ${project.slug} by chat identity to decide ${actsWords(acts)} [knowledge:${declared[0]?.ruling}], not ${actsWords(['release'])}${declared.some((d) => d.targets) ? ` on ${project.slug}` : ''}: a declaration lends the acts it names and no other. ${await declarationQuestion(project.id, who, ['release'])}. Nothing was decided`,
       );
     }
-    return no(
-      'SUPPORT_DECIDER_NOT_DECLARED',
-      '/message',
-      `${who} holds no Forge account and is not declared to decide ${project.slug}'s releases, so their word decides none. ${await declarationQuestion(project.id, who, ['release'])}. Nothing was decided`,
-    );
+    return notLinkedNorDeclared(project, who);
   }
   // the declaration is the project's own: it lends the act to the speaker's word in that project's
   // room (or its technical channel), never in another project's room that follows it
@@ -140,6 +138,36 @@ async function byDeclaration(
     );
   }
   return decideAsDeclared(room, input, project, said, covering);
+}
+
+/**
+ * An unlinked speaker no declaration covers (ISS-2279 c73, FB-1898): refused naming both ways in,
+ * the link an admin names where they are one of the release's approvers, and the declaration.
+ */
+async function notLinkedNorDeclared(
+  project: { id: string; slug: string },
+  who: string,
+): Promise<OpsOutcome<unknown>> {
+  const [approvers, question] = await Promise.all([
+    holderNames('releases.approve', project.id),
+    declarationQuestion(project.id, who, ['release']),
+  ]);
+  const among = approvers.length > 0 ? ` (${approvers.join(', ')})` : '';
+  return {
+    ok: false,
+    refusals: [
+      refusalOf(
+        'SUPPORT_DECIDER_NOT_DECLARED',
+        '/message',
+        `${who} is linked to no Forge account and is not declared to decide ${project.slug}'s releases, so their word decides none. ${question}. Nothing was decided`,
+      ),
+      refusalOf(
+        'SUPPORT_DECIDER_NOT_LINKED',
+        '/message',
+        `Where ${who} is one of the Forge accounts approving ${project.slug}'s releases${among}, their go decides as that approver once their chat account is linked to it: ${await namingStep(project.id, 'their')}. The admin names it: ${who} is never asked to link it. Nothing was decided`,
+      ),
+    ],
+  };
 }
 
 async function decide(

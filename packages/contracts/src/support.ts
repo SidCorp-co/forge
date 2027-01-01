@@ -8,12 +8,12 @@
 // connection holds the product API's base URL, the hosts it grants and the scoped credential, and
 // its binding declares the tools. The refusals below are the kernel.
 
-import { REASON_NOTE_MAX } from "./reason-text.js";
 import { z } from "zod";
 import { ISSUE_STATUSES } from "./issue-machine.js";
 import { refusePrivateHostPort, refusePrivateUrl } from "./public-url.js";
 import {
 	REASON_LINE_MAX,
+	REASON_NOTE_MAX,
 	REASON_PARAGRAPH_MAX,
 	REASON_SENTENCE_MAX,
 } from "./reason-text.js";
@@ -296,13 +296,17 @@ export const supportReadProposalSchema = z.strictObject({
 	read: supportReadSchema,
 	reason: z.string().trim().min(3).max(REASON_NOTE_MAX),
 });
-export type SupportReadProposalRequest = z.infer<typeof supportReadProposalSchema>;
+export type SupportReadProposalRequest = z.infer<
+	typeof supportReadProposalSchema
+>;
 
 export const supportReadDecisionSchema = z.strictObject({
 	decision: z.enum(["approve", "reject"]),
 	reason: z.string().trim().min(3).max(REASON_NOTE_MAX),
 });
-export type SupportReadDecisionRequest = z.infer<typeof supportReadDecisionSchema>;
+export type SupportReadDecisionRequest = z.infer<
+	typeof supportReadDecisionSchema
+>;
 
 /**
  * A room's grant (BC-27): the abilities, and what the targeted ones reach. `deploy` names the
@@ -2462,6 +2466,8 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RULING_ROOM_NOT_VOICED",
 	/** An unmapped speaker's decision the project declares them for no act at all (REQ-90 BC-15, ISS-1432). */
 	"SUPPORT_DECIDER_NOT_DECLARED",
+	/** Beside SUPPORT_DECIDER_NOT_DECLARED: the link to a release approver's Forge account that would admit the go (ISS-2279 c73). */
+	"SUPPORT_DECIDER_NOT_LINKED",
 	/** A declared speaker's decision of an act their declaration does not cover (REQ-90 BC-15). */
 	"SUPPORT_DECIDER_ACT_NOT_DECLARED",
 	/** A declared speaker's word said outside the declaring project's own room (REQ-90 BC-15). */
@@ -2842,6 +2848,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_RELEASE_DECISION_ROOM_NOT_VOICED: 409,
 	SUPPORT_RULING_ROOM_NOT_VOICED: 409,
 	SUPPORT_DECIDER_NOT_DECLARED: 403,
+	SUPPORT_DECIDER_NOT_LINKED: 403,
 	SUPPORT_DECIDER_ACT_NOT_DECLARED: 403,
 	SUPPORT_DECIDER_OUTSIDE_PROJECT_ROOM: 403,
 	SUPPORT_FORGE_ACT_NOT_HIS_MESSAGE: 403,
