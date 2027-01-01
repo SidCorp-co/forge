@@ -1,8 +1,4 @@
-// Whom a project's standing holds wait on, by the name their words give (ISS-2288 c179, FB-1897): sidchat ISS-744
-// held on "waits on Jarvis: merged APK on .30", and Jarvis's "@babo ... installed on .30" is what the hold waited for.
-// A hold is an issue's newest reasoned decision, on a status that holds a wait, whose date has not passed; its words
-// are read by the rule the stale list and the events door read (`wait-words.ts:namesWhatItWaitsOn`).
-
+// Whom a project's standing holds wait on, by the name their words give (ISS-2288 c179): the stale list's rule (`wait-words.ts`).
 import { recordAction } from '@forge/contracts/record-events';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -14,7 +10,6 @@ import { namesWhatItWaitsOn, STATUSES_THAT_HOLD_A_WAIT } from './wait-words.js';
 
 export interface HoldWaiter {
   issueId: string;
-  /** The person the hold's words say it waits on, as they name them ("Jarvis", "anh Thanh"). */
   who: string;
 }
 
@@ -49,10 +44,6 @@ export async function holdWaitersOf(
   ).map(({ issueId, who }) => ({ issueId, who }));
 }
 
-/**
- * Each of `items` whose words say they wait on a person, with whom they name; the one reading a hold's and a
- * master's room promise's words both take (ISS-2288 c179).
- */
 export async function waitersNamedIn<T extends { words: string }>(
   projectId: string,
   items: readonly T[],

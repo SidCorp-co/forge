@@ -149,17 +149,12 @@ export interface ProjectWait {
   oldestMin: number;
 }
 
-/** The MASTER_WAIT line: each project a wait is owed to, with its count and oldest, and that its own master's owed list holds them. */
 export function masterWaitDetail(waits: readonly ProjectWait[]): string {
   const n = waits.reduce((sum, w) => sum + w.n, 0);
   const each = waits.map((w) => `${w.n} owed to ${w.project} (the oldest ${w.oldestMin} min)`);
   return `${n} message(s) placed for a master have waited over ${MASTER_WAIT_MINUTES} min with no answer: ${each.join(', ')}; each sits on the owed list of the named project's master`;
 }
 
-/**
- * The projects a message of this chat room may be owed to: its binding's home and the masters it voices, and the
- * project of every other binding of the same chat room.
- */
 async function projectsOfChatRoom(
   room: RoomRow,
   voice: MasterVoiceConfig,
@@ -183,10 +178,6 @@ async function projectsOfChatRoom(
   return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/**
- * What waits on a master in this room, per project, read from each project's own owed list (ISS-2288 c178,
- * FB-1834): a message that list leaves out is never counted as waiting on that project.
- */
 async function masterWaitsOf(room: RoomRow, voice: MasterVoiceConfig): Promise<ProjectWait[]> {
   const out: ProjectWait[] = [];
   for (const p of await projectsOfChatRoom(room, voice)) {
