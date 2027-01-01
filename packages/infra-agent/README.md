@@ -133,8 +133,9 @@ list of targets for every command: list services on any machine two projects sha
 The agent of the project responsible for a machine also runs the approved orders of another project's
 service on it while that project's own agent does not pass (ISS-2417): its pass, claim and report go
 through its own project's door, and the result lands on the other project's record. So list every
-service the machine carries, with its containers, in the responsible project's config, and re-render
-the proxy allowlist. Core hands it nothing else of that project: not its orders on other machines, and
+service the machine carries, with its containers, in the responsible project's config, give each
+other project's service on a scoped docker machine its own `scope` (*A compose or plain docker host*),
+and re-render the proxy allowlist. Core hands it nothing else of that project: not its orders on other machines, and
 not an order that hands that project's secrets or relays its access grant, which waits for that
 project's own agent (`SERVER_ORDER_OWN_AGENT_ONLY`). Where neither agent passes, core refuses adding
 a service and ordering on it as `SERVER_NO_INFRA_AGENT`, and fails an order already queued by that name.
@@ -361,6 +362,15 @@ A `docker` machine shared by projects carries `"scope": { "composeProject": "<na
 `{ "label": "forge.project=<slug>" }`. Every action checks the container's own labels first and refuses
 `AGENT_TARGET_OUT_OF_SCOPE`. On a scoped machine `deploy` pulls and brings up the container's compose
 service (files from the container's labels) and `exec` runs an argv in it.
+
+A service on that machine may carry its own `scope`, the same shape, which replaces the machine's for every
+order of that service (`status`, `logs`, `read`, `set_env`, `deploy`, `rollback`, `add_service` and the rest):
+`"services": { "sidchat-stg": { "targets": ["sidchat-stg-rocketchat-1"], "scope": { "composeProject": "sidchat-stg" } } }`.
+A service without one keeps the machine's, and a service scope gives the scoped writes to that service even on a
+machine with none. A compose-project scope that names none of its service's targets (compose names a container
+`<project>-<service>-<n>`) is refused when the agent loads its config, naming the service and the project; a label
+scope is read from the container at each order. A target outside the service's scope is still refused
+`AGENT_TARGET_OUT_OF_SCOPE`. A service an `add_service` creates under a service scope keeps that scope.
 
 ### Environment and versions of a compose service
 

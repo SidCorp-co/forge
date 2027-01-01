@@ -74,6 +74,22 @@ const SERVICE_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+function checkScope(at, s) {
+  const keys = isObject(s) ? Object.keys(s) : [];
+  if (keys.length !== 1 || !['composeProject', 'label'].includes(keys[0])) fail(at, 'must be exactly one of { "composeProject": "<name>" } or { "label": "forge.project=<slug>" }');
+  if (keys[0] === 'composeProject' && !(typeof s.composeProject === 'string' && /^[a-z0-9][a-z0-9_-]*$/.test(s.composeProject))) fail(`${at}.composeProject`, 'must be a compose project name');
+  if (keys[0] === 'label' && !(typeof s.label === 'string' && /^forge\.project=[a-z0-9][a-z0-9-]*$/.test(s.label))) fail(`${at}.label`, 'must be forge.project=<project slug>');
+}
+
+function serviceScopeOf(at, kind, service) {
+  if (kind !== 'docker') fail(`${at}.scope`, 'only a service of a docker machine is scoped by compose project or label');
+  checkScope(`${at}.scope`, service.scope);
+  const project = service.scope.composeProject;
+  if (project && !service.targets.some((t) => t.startsWith(`${project}-`) || t.startsWith(`${project}_`))) {
+    fail(`${at}.scope`, `compose project ${project} matches none of this service's targets (${service.targets.join(', ')}); compose names a container ${project}-<service>-<n>, so name the project the containers belong to`);
+  }
+}
+
 function serverOf(where, name, raw) {
   if (!isObject(raw)) fail(where, 'must be an object');
   if (!SERVER_KINDS.includes(raw.kind)) fail(`${where}.kind`, `must be one of ${SERVER_KINDS.join(', ')}`);
@@ -100,11 +116,7 @@ function serverOf(where, name, raw) {
   if (raw.shell !== undefined && raw.kind !== 'coolify') fail(`${where}.shell`, 'only a coolify machine opens shells through its host docker socket');
   if (raw.scope !== undefined) {
     if (raw.kind !== 'docker') fail(`${where}.scope`, 'only a docker machine is scoped by compose project or label');
-    const s = raw.scope;
-    const keys = isObject(s) ? Object.keys(s) : [];
-    if (keys.length !== 1 || !['composeProject', 'label'].includes(keys[0])) fail(`${where}.scope`, 'must be exactly one of { "composeProject": "<name>" } or { "label": "forge.project=<slug>" }');
-    if (keys[0] === 'composeProject' && !(typeof s.composeProject === 'string' && /^[a-z0-9][a-z0-9_-]*$/.test(s.composeProject))) fail(`${where}.scope.composeProject`, 'must be a compose project name');
-    if (keys[0] === 'label' && !(typeof s.label === 'string' && /^forge\.project=[a-z0-9][a-z0-9-]*$/.test(s.label))) fail(`${where}.scope.label`, 'must be forge.project=<project slug>');
+    checkScope(`${where}.scope`, raw.scope);
   }
   if (raw.envDir !== undefined) {
     if (raw.kind !== 'docker') fail(`${where}.envDir`, 'only a docker machine keeps service environments and pinned versions in an envDir');
@@ -177,6 +189,7 @@ function serverOf(where, name, raw) {
         const fault = commandTableFault(s[key], `${at}.${key}`, key === 'scripts');
         if (fault) fail(fault[0], fault[1]);
       }
+      if (s.scope !== undefined) serviceScopeOf(at, raw.kind, s);
       if (s.dataReads !== undefined && raw.kind !== 'k8s') fail(`${at}.dataReads`, 'only a k8s machine runs the typed data reads');
       const readsFault = dataReadsFault(s.dataReads, s.targets);
       if (readsFault) fail(`${at}.dataReads`, readsFault);

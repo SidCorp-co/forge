@@ -321,7 +321,7 @@ async function scopedLabels(ctx, target) {
   const { scope } = ctx.server;
   const [key, want] = scope.label ? scope.label.split('=') : ['com.docker.compose.project', scope.composeProject];
   if (labels[key] !== want) {
-    throw new AgentRefusal('AGENT_TARGET_OUT_OF_SCOPE', `${target} is not in ${scope.label ? `label ${scope.label}` : `compose project ${scope.composeProject}`} on ${ctx.server.name}; this machine is shared and the agent acts only inside that scope`);
+    throw new AgentRefusal('AGENT_TARGET_OUT_OF_SCOPE', `${target} is not in ${scope.label ? `label ${scope.label}` : `compose project ${scope.composeProject}`} on ${ctx.server.name}${ctx.server.service ? ` for service ${ctx.server.service}` : ''}; this machine is shared and the agent acts only inside that scope`);
   }
   return labels;
 }

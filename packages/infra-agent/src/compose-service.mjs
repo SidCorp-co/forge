@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PROJECT_REF_IN_TEXT } from './handed-values.mjs';
-import { AgentRefusal, unsupported } from './params.mjs';
+import { AgentRefusal, effectiveScope, unsupported } from './params.mjs';
 
 const SERVICE = /^[a-z0-9][a-z0-9_-]{0,62}$/;
 const IMAGE = /^[a-z0-9][a-z0-9._/-]*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[a-f0-9]{64})$/;
@@ -29,9 +29,9 @@ function paramsOfService(params) {
   return { name, image, ports, volumes, files };
 }
 
-function projectOf(server) {
-  if (server.scope.composeProject) return { project: server.scope.composeProject, labels: {} };
-  const [key, value] = server.scope.label.split('=');
+function projectOf(scope) {
+  if (scope.composeProject) return { project: scope.composeProject, labels: {} };
+  const [key, value] = scope.label.split('=');
   return { project: `forge-${value}`, labels: { [key]: value } };
 }
 
@@ -47,16 +47,25 @@ function scopedWithDir(ctx, action) {
   }
 }
 
+function scopesOf(server) {
+  const scopes = new Map();
+  for (const scope of [server.scope, ...Object.values(server.services ?? {}).map((s) => effectiveScope(server, s))]) {
+    if (scope && !scopes.has(projectOf(scope).project)) scopes.set(projectOf(scope).project, scope);
+  }
+  return scopes;
+}
+
 function addedOn(server) {
-  if (server.kind !== 'docker' || !server.scope || !server.envDir) return [];
+  if (server.kind !== 'docker' || !server.envDir) return [];
   const root = join(server.envDir, 'services');
-  if (!existsSync(root)) return [];
-  const { project } = projectOf(server);
+  const scopes = scopesOf(server);
+  if (scopes.size === 0 || !existsSync(root)) return [];
   return readdirSync(root).flatMap((dir) => {
     try {
       const held = JSON.parse(readFileSync(join(root, dir, LEDGER), 'utf8'));
-      const ok = SERVICE.test(held.service) && held.project === project && dir === `${project}-${held.service}`;
-      return ok ? [{ service: held.service, container: `${project}-${held.service}-1` }] : [];
+      const scope = scopes.get(held.project);
+      const ok = scope && SERVICE.test(held.service) && dir === `${held.project}-${held.service}`;
+      return ok ? [{ service: held.service, project: held.project, scope, container: `${held.project}-${held.service}-1` }] : [];
     } catch {
       return [];
     }
@@ -68,8 +77,10 @@ export function withAddedServices(server) {
   if (added.length === 0) return server;
   const targets = [...new Set([...server.targets, ...added.map((a) => a.container)])];
   if (!server.services) return { ...server, targets };
+  const machineProject = server.scope ? projectOf(server.scope).project : null;
   const own = added.filter((a) => !Object.hasOwn(server.services, a.service));
-  return { ...server, targets, services: { ...server.services, ...Object.fromEntries(own.map((a) => [a.service, { targets: [a.container] }])) } };
+  const entry = (a) => ({ targets: [a.container], ...(a.project === machineProject ? {} : { scope: a.scope }) });
+  return { ...server, targets, services: { ...server.services, ...Object.fromEntries(own.map((a) => [a.service, entry(a)])) } };
 }
 
 export async function addService(ctx, docker) {
@@ -79,7 +90,7 @@ export async function addService(ctx, docker) {
   if (unhanded.length) {
     throw new AgentRefusal('AGENT_PROJECT_VALUE_NOT_HANDED', `${unhanded.join(', ')} still name a project secret core did not hand with the claim, so nothing was written`);
   }
-  const { project, labels } = projectOf(ctx.server);
+  const { project, labels } = projectOf(ctx.server.scope);
   const standing = await docker(ctx, containersOf(project, p.name));
   if (standing.code !== 0) throw new AgentRefusal('AGENT_COMMAND_FAILED', `docker ps exited ${standing.code}: ${standing.stderr.trim()}`);
   const dir = serviceDir(ctx.server, project, p.name);
@@ -129,10 +140,10 @@ export async function removeService(ctx, docker) {
   const { name } = ctx.params;
   if (typeof name !== 'string' || !SERVICE.test(name)) throw new AgentRefusal('AGENT_PARAM_INVALID', 'remove_service needs "name", a compose service name');
   scopedWithDir(ctx, 'remove_service');
-  if (!addedOn(ctx.server).some((a) => a.service === name)) {
-    throw new AgentRefusal('AGENT_SERVICE_NOT_ADDED', `${name} was not added by this agent on ${ctx.server.name}, so nothing of it is removed; an order removes only a service an add_service created`);
+  const { project } = projectOf(ctx.server.scope);
+  if (!addedOn(ctx.server).some((a) => a.service === name && a.project === project)) {
+    throw new AgentRefusal('AGENT_SERVICE_NOT_ADDED', `${name} was not added by this agent in compose project ${project} on ${ctx.server.name}, so nothing of it is removed; an order removes only a service an add_service created`);
   }
-  const { project } = projectOf(ctx.server);
   const dir = serviceDir(ctx.server, project, name);
   const gone = await docker(ctx, composeOf(project, dir, name, 'rm', '--stop', '--force'), { timeoutMs: 120_000 });
   if (gone.code !== 0) {

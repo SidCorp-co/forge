@@ -145,6 +145,10 @@ export function targetAllowed(server, target) {
   return target;
 }
 
+export function effectiveScope(server, held) {
+  return held?.scope ?? server.scope;
+}
+
 /**
  * The machine as one command may see it. Where the host listed the machine's services, the command's
  * service must be one of them and only that service's targets are reachable; the machine's own list
@@ -165,10 +169,12 @@ export function scopeToService(server, service) {
       `${service} is not a service this agent was configured to serve on ${server.name} (${Object.keys(server.services).join(', ')})`,
     );
   }
+  const scope = effectiveScope(server, held);
   return {
     ...server,
     targets: held.targets,
     service,
+    ...(scope ? { scope } : {}),
     // a service's own scripts and reads replace the machine's, never add to them
     ...(held.scripts ? { scripts: held.scripts } : {}),
     ...(held.reads ? { reads: held.reads } : {}),
