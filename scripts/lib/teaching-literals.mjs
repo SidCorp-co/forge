@@ -7,6 +7,15 @@ export const RULE_NEW = 'TEACHING_LITERAL_IN_CORE';
 export const RULE_GREW = 'TEACHING_LITERAL_GREW';
 export const RULE_STALE = 'TEACHING_BASELINE_STALE';
 
+/** The rule `checkers["teaching-literals"]` declares: where teaching lives, and what it is named. */
+export function ruleOf(cfg) {
+  return {
+    minChars: cfg.minChars,
+    teachingPaths: new RegExp(cfg.teachingPaths),
+    teachingNames: new RegExp(cfg.teachingNames, 'i'),
+  };
+}
+
 function declaredName(node) {
   for (let up = node.parent; up; up = up.parent) {
     if (

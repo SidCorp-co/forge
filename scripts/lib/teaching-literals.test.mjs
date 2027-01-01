@@ -1,6 +1,7 @@
 // @direct-test-of scripts/check-teaching-literals.mjs
 // @direct-test-of .forge/conformance.json
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   judge,
@@ -8,6 +9,7 @@ import {
   RULE_GREW,
   RULE_NEW,
   RULE_STALE,
+  ruleOf,
   seeded,
   teachingLiteralsOf,
 } from './teaching-literals.mjs';
@@ -86,5 +88,31 @@ describe('lowered and seeded', () => {
     const seed = seeded(held);
     expect(seed).toEqual(held);
     expect(seed['a.ts']).not.toBe(held['a.ts']);
+  });
+});
+
+describe('the declared rule reads every kind of served teaching (ISS-2286 c23)', () => {
+  const manifest = JSON.parse(
+    readFileSync(new URL('../../.forge/conformance.json', import.meta.url), 'utf8'),
+  );
+  const declared = ruleOf(manifest.checkers['teaching-literals']);
+  const WORDS = `${LONG} `.repeat(4);
+  const src = `export const NOTE = '${WORDS}';`;
+
+  it.each([
+    'packages/core/src/support/ops-prompt.ts',
+    'packages/core/src/guides/room-reply-shape.ts',
+    'packages/core/src/issues/cards.ts',
+    'packages/core/src/support/act-cards.ts',
+    'packages/core/src/ecosystem/tool.cards.ts',
+    'packages/core/src/support/reply-card.ts',
+  ])('counts the same words in %s', (path) => {
+    expect(teachingLiteralsOf(path, src, declared)?.literals).toBe(1);
+  });
+
+  it('counts a card field written in a tool file, and leaves the same words in plain code', () => {
+    const card = `export const cards = { d: { purpose: 'p', practice: ['${WORDS}'] } };`;
+    expect(teachingLiteralsOf('packages/core/src/boxes/tool.ts', card, declared)?.literals).toBe(1);
+    expect(teachingLiteralsOf('packages/core/src/boxes/tool.ts', src, declared)).toBeNull();
   });
 });

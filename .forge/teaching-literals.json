@@ -1,5 +1,21 @@
 {
   "files": {
+    "packages/core/src/boxes/tool.ts": {
+      "literals": 3,
+      "bytes": 877
+    },
+    "packages/core/src/conversations/cards.ts": {
+      "literals": 2,
+      "bytes": 536
+    },
+    "packages/core/src/ecosystem/tool.cards.ts": {
+      "literals": 2,
+      "bytes": 561
+    },
+    "packages/core/src/feedback/cards.ts": {
+      "literals": 1,
+      "bytes": 252
+    },
     "packages/core/src/guides/screen-report-rule.ts": {
       "literals": 1,
       "bytes": 822
@@ -8,21 +24,137 @@
       "literals": 4,
       "bytes": 2922
     },
+    "packages/core/src/integration-door/cards.ts": {
+      "literals": 2,
+      "bytes": 765
+    },
+    "packages/core/src/issues/cards.ts": {
+      "literals": 1,
+      "bytes": 292
+    },
+    "packages/core/src/issues/merge-check-cards.ts": {
+      "literals": 1,
+      "bytes": 496
+    },
+    "packages/core/src/issues/watches/watch-cards.ts": {
+      "literals": 1,
+      "bytes": 272
+    },
     "packages/core/src/onboarding/prompt.ts": {
       "literals": 8,
       "bytes": 9787
+    },
+    "packages/core/src/product-door/design-tool.cards.ts": {
+      "literals": 2,
+      "bytes": 864
+    },
+    "packages/core/src/product-door/project-tool.ts": {
+      "literals": 1,
+      "bytes": 270
+    },
+    "packages/core/src/project-config/cards.ts": {
+      "literals": 1,
+      "bytes": 289
     },
     "packages/core/src/prompt/facts/affordance-cards.ts": {
       "literals": 7,
       "bytes": 2152
     },
+    "packages/core/src/questions/cards.ts": {
+      "literals": 2,
+      "bytes": 680
+    },
+    "packages/core/src/release-batch/cards.ts": {
+      "literals": 4,
+      "bytes": 1222
+    },
+    "packages/core/src/schedules/cards.ts": {
+      "literals": 3,
+      "bytes": 806
+    },
+    "packages/core/src/servers/cards.ts": {
+      "literals": 6,
+      "bytes": 1987
+    },
+    "packages/core/src/support/case-cards.ts": {
+      "literals": 7,
+      "bytes": 2070
+    },
+    "packages/core/src/support/file-cards.ts": {
+      "literals": 2,
+      "bytes": 588
+    },
+    "packages/core/src/support/look-cards.ts": {
+      "literals": 2,
+      "bytes": 612
+    },
+    "packages/core/src/support/master-fix-cards.ts": {
+      "literals": 3,
+      "bytes": 878
+    },
+    "packages/core/src/support/master-ledger-cards.ts": {
+      "literals": 4,
+      "bytes": 1271
+    },
+    "packages/core/src/support/master-voiced-record-cards.ts": {
+      "literals": 2,
+      "bytes": 675
+    },
     "packages/core/src/support/ops-prompt.ts": {
       "literals": 5,
       "bytes": 2737
     },
+    "packages/core/src/support/owner-ask-cards.ts": {
+      "literals": 1,
+      "bytes": 296
+    },
     "packages/core/src/support/prompt.ts": {
       "literals": 3,
       "bytes": 1081
+    },
+    "packages/core/src/support/react-cards.ts": {
+      "literals": 1,
+      "bytes": 270
+    },
+    "packages/core/src/support/render-cards.ts": {
+      "literals": 1,
+      "bytes": 288
+    },
+    "packages/core/src/support/reply-card.ts": {
+      "literals": 6,
+      "bytes": 1778
+    },
+    "packages/core/src/support/rest-cards.ts": {
+      "literals": 21,
+      "bytes": 6800
+    },
+    "packages/core/src/support/room-cards.ts": {
+      "literals": 13,
+      "bytes": 3834
+    },
+    "packages/core/src/support/room-incident-cards.ts": {
+      "literals": 2,
+      "bytes": 543
+    },
+    "packages/core/src/support/secret-cards.ts": {
+      "literals": 3,
+      "bytes": 1078
+    },
+    "packages/core/src/support/store-track-cards.ts": {
+      "literals": 1,
+      "bytes": 443
+    },
+    "packages/core/src/support/system-cards.ts": {
+      "literals": 5,
+      "bytes": 1643
+    },
+    "packages/core/src/support/tree-cards.ts": {
+      "literals": 2,
+      "bytes": 577
+    },
+    "packages/core/src/support/work-cards.ts": {
+      "literals": 21,
+      "bytes": 7105
     }
   }
 }

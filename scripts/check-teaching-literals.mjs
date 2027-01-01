@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readManifest } from './lib/checker-config.mjs';
 import { dieAs, gitOut, ROOT } from './lib/gate.mjs';
-import { judge, lowered, seeded, teachingLiteralsOf } from './lib/teaching-literals.mjs';
+import { judge, lowered, ruleOf, seeded, teachingLiteralsOf } from './lib/teaching-literals.mjs';
 
 const die = dieAs('teaching-literals');
 const { manifest, error } = readManifest(ROOT);
@@ -19,11 +19,7 @@ if (!Number.isInteger(cfg.minChars) || cfg.minChars < 1)
   die('checkers["teaching-literals"].minChars is not a positive integer');
 if (!Number.isInteger(cfg.fileBudgetBytes) || cfg.fileBudgetBytes < 1)
   die('checkers["teaching-literals"].fileBudgetBytes is not a positive integer');
-const rule = {
-  minChars: cfg.minChars,
-  teachingPaths: new RegExp(cfg.teachingPaths),
-  teachingNames: new RegExp(cfg.teachingNames, 'i'),
-};
+const rule = ruleOf(cfg);
 const skip = new RegExp(cfg.skip);
 
 const listed = gitOut(['ls-files', '-z', '--', ...cfg.scan]);
