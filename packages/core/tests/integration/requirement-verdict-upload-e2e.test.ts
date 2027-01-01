@@ -1,11 +1,6 @@
+// ISS-2396 c7: a requirement verdict cites a file kept on a requirement comment, and reads answer it;
+// an unheld file or a machine path is refused by name. Through the app's own routes, on real Postgres.
 /**
- * ISS-2396 c7 (FB-1711): a judge recording a verdict at a requirement, with no issue behind it, keeps
- * its screenshots and clips in Forge. The file goes on a comment of the requirement through the
- * comment attachment door; the verdict cites it by its id, its name or its download address; the
- * verdict list and the requirement's coverage answer the file so a reader opens it. A citation naming
- * a file the requirement does not hold, or a path on the machine that took it, is refused by name.
- * Through the app's own routes, against real Postgres.
- *
  * @direct-test-of packages/core/src/comments/attachment-routes.ts
  * @direct-test-of packages/core/src/comments/read.ts
  * @direct-test-of packages/core/src/requirements/verdict-files.ts

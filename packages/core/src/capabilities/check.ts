@@ -454,7 +454,6 @@ export function answerOf(
   };
 }
 
-/** A step only a person may take (ISS-2396 c8): answered by who the project records as taking it, never a test account. */
 function humanStepAnswer(
   projectId: string,
   want: string,

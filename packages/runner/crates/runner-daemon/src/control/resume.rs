@@ -1,9 +1,5 @@
-//! `run resume`: a master resumes a run whose core session failed while the run stays live on this
-//! box (ISS-2396 c24, FB-1854). A builder's session failed while its master stood at a dialog; core
-//! gave the issue back with no holder, a new declare over the tree was refused as held, and closing
-//! the run would have given back a tree holding the builder's uncommitted work. The resume asks core
-//! for a session for the same run again, which takes the lease back and the issue to `in_progress`,
-//! and writes the new session onto the row. The tree is not touched.
+//! `run resume` (ISS-2396 c24): a live run whose core session failed gets a new session from core,
+//! which takes the lease back and the issue to `in_progress`; the tree is not touched.
 
 use std::sync::Arc;
 
@@ -18,8 +14,7 @@ pub(crate) async fn run_resume(ctl: &Arc<Control>, run_id: &str, session_id: &st
     }
 }
 
-/// What the resume sends core, read off the run's row, or the refusal saying why there is nothing
-/// to resume. The ledger is not held while core answers.
+/// What the resume sends core, read off the run's row; the ledger is not held while core answers.
 fn resumable(
     ctl: &Arc<Control>,
     run_id: &str,

@@ -76,9 +76,7 @@ export const DEVICE_REFUSAL_CODES = [
 	/** A login poll named a pairing code past its expiry. */
 	"PAIRING_CODE_EXPIRED",
 	"MACHINE_HOLD_HELD",
-	/** A resume named a run session this box's run never had (ISS-2396 c24, FB-1854). */
 	"RUN_RESUME_SESSION_UNKNOWN",
-	/** A resume named a run session core still holds open: there is nothing to resume. */
 	"RUN_RESUME_SESSION_LIVE",
 	...POOL_CLAIM_REFUSAL_CODES,
 ] as const;

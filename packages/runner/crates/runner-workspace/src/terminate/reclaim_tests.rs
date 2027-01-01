@@ -509,17 +509,13 @@ async fn a_cut_tree_landed_by_a_rebase_is_removed_at_its_close() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// FB-1920 (ISS-2396 c26): a tree cut from a local batch branch (`--from refs/heads/<batch>`) whose
-/// work landed on origin's default branch, the batch branch deleted since. With its base gone the
-/// release reads its commits against origin's default branch, fetched first, and the tree goes when
-/// every change is there. Before, a base that was no ref kept it for ever, however landed.
+/// FB-1920 (ISS-2396 c26): a landed tree whose batch branch was deleted is read against origin's default and goes.
 #[tokio::test]
 async fn a_cut_tree_whose_batch_branch_is_gone_is_removed_once_its_work_landed_on_the_default() {
     let (base, root, wt, mut led) = a_repo_with_an_origin("created-base-gone").await;
     git(&root, &["branch", "batch-7", "iss-23"]).await;
     git(&wt, &["push", "-q", "origin", "iss-23:main"]).await;
     git(&root, &["branch", "-D", "batch-7"]).await;
-    // ignored build output holds nothing, a linked one included (orvio's node_modules link)
     std::fs::write(wt.join(".gitignore"), "node_modules\n").unwrap();
     git(&wt, &["add", ".gitignore"]).await;
     git(&wt, &["commit", "-q", "-m", "ignore"]).await;
@@ -546,8 +542,7 @@ async fn a_cut_tree_whose_batch_branch_is_gone_is_removed_once_its_work_landed_o
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// The same tree whose commit is on neither its gone base nor origin's default branch is kept, and
-/// the reason names the default branch it was read against.
+/// A commit on neither its gone base nor origin's default keeps the tree, naming the default read.
 #[tokio::test]
 async fn a_cut_tree_whose_batch_branch_is_gone_keeps_work_the_default_does_not_hold() {
     let (base, root, wt, mut led) = a_repo_with_an_origin("created-base-gone-unlanded").await;

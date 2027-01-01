@@ -59,7 +59,6 @@ impl SessionOpener for CoreSessions<'_> {
     }
 }
 
-/// Core's resume of a run whose session failed there while the run stayed live here (ISS-2396 c24).
 #[expect(
     async_fn_in_trait,
     reason = "a test seam implemented only inside this workspace; no caller needs its future to be Send"

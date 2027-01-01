@@ -1,13 +1,8 @@
-// Who holds an account on the product, or takes a step an agent must leave to a person (ISS-2396 c8,
-// FB-1806, REQ-129 BC-2). A project asked for a person to tick a sign-up captcha answered with its test
-// accounts and "ask nobody", and one asked for an account it did not hold sent the agent to the owner:
-// a recorded holder is named with how to ask them, and with none, the coordinator or the master of the
-// project that may hold it is asked before the owner.
+// Who holds a product account or takes a human step: named with how to ask, else a coordinator before the owner (ISS-2396 c8).
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { HolderKind, ProjectHolder } from '@forge/contracts/project-holders';
 
-/** A want for a step only a person may take: a human check no agent passes itself. */
 const HUMAN_STEP =
   /\b(captchas?|recaptcha|hcaptcha|turnstile|human (check|verification|step)|not a robot|(a|another) (person|human|someone) to)\b/i;
 
@@ -22,11 +17,7 @@ const wordsOf = (s: string) =>
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length > 2 && !FILLER.has(w));
 
-/**
- * The recorded holders of `kind` that name one of `things` in who they are or what they hold or do. A
- * human step with no holder named for it is answered by every step holder recorded: whoever takes the
- * project's human steps is the one to ask.
- */
+// A human step no holder names is answered by every step holder: whoever takes the project's human steps.
 export function holdersFor(
   holders: readonly ProjectHolder[],
   kind: HolderKind,
@@ -47,7 +38,6 @@ function nobodyAsk(projectId: string, audience: CapabilityAudience): string {
     : 'support.ask_master, whose master asks the coordinator or the master of the project that may hold it, and the owner only after they could not';
 }
 
-/** The sentence naming each holder and how to ask them, or saying none is recorded and who is asked next. */
 export function holdersSaid(
   holders: readonly ProjectHolder[],
   kind: HolderKind,

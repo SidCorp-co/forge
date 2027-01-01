@@ -145,7 +145,6 @@ describe("a criterion judged at the requirement", () => {
     expect(row).toHaveTextContent("docs/catalog.md");
   });
 
-  // ISS-2396 c7: a screenshot kept on a comment of the requirement opens from the verdict that cites it
   it("opens a file the verdict cites from the requirement, in place of its bare name", async () => {
     const withFile = structuredClone(shipped) as unknown as { standing: { coverage: Array<{ verdicts: Array<Record<string, unknown>> }> } };
     const [bc] = withFile.standing.coverage;

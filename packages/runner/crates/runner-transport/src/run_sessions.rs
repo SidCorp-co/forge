@@ -178,10 +178,6 @@ pub async fn open(
     .await
 }
 
-/// Open run `run_id` a core session again after its session `failed_session_id` failed at core
-/// while the run stayed live on this box (`run resume`, ISS-2396 c24): the open's own body and the
-/// failed session, to core's resume route, which takes the lease back and the issue to
-/// `in_progress`. A core older than that route answers 404 naming no such route.
 pub async fn resume(
     client: &CoreClient,
     project_id: &str,

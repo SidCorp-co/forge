@@ -174,7 +174,6 @@ enum Request {
         #[serde(default)]
         cut_off: bool,
     },
-    /// "That run's core session failed while the run is still live here": open it one again.
     #[serde(rename_all = "camelCase")]
     RunResume { token: String, run_id: String },
     /// "My own project refused this pane's credential": sent by the pane's `forge-runner api`,

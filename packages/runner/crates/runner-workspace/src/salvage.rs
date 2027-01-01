@@ -329,11 +329,9 @@ const COMMITS_NAMED: usize = 3;
 ///   and asking by sha kept every such tree for ever.
 ///
 /// A remote-tracking base is fetched first, that one ref alone, so a landing pushed from another
-/// clone counts. A base this repository no longer holds, the local batch branch deleted once its
-/// work landed, is read as origin's default branch, fetched first (ISS-2396 c26). A base that
-/// cannot be read — none recorded, a fetch that failed or did not answer, or a gone one with no
-/// default to read instead — keeps the directory too, and says so: not knowing whether work
-/// landed is not knowing it did.
+/// clone counts. A base no longer held (its batch branch deleted once landed) is read as origin's
+/// default branch, fetched first (ISS-2396 c26). One that cannot be read (none recorded, a fetch
+/// failed or silent, no default) keeps the directory: not knowing whether work landed is not knowing it did.
 pub async fn work_only_here(worktree: &Path, base: Option<&str>) -> Option<String> {
     match git(
         worktree,
@@ -461,9 +459,6 @@ async fn unlanded(worktree: &Path, base: &str) -> Option<String> {
     cherry(worktree, &against, base).await
 }
 
-/// Origin's default branch, fetched, read in place of `base`, a ref this repository no longer
-/// holds: the local batch branch a tree was cut from and deleted once its work landed (FB-1920,
-/// ISS-2396 c26). Origin names it at `refs/remotes/origin/HEAD`, else origin is asked.
 async fn default_in_place_of(worktree: &Path, base: &str) -> Result<String, String> {
     let gone = format!("its base {base} is no ref this repository holds");
     let default = match git(
@@ -488,8 +483,6 @@ async fn default_in_place_of(worktree: &Path, base: &str) -> Result<String, Stri
     Ok(default)
 }
 
-/// Origin's default branch as origin answers it (`git ls-remote --symref origin HEAD`), as
-/// `origin/<branch>`, or why it could not be read.
 async fn asked_default(worktree: &Path) -> Result<String, String> {
     let cred = RepoCred::of(worktree).await;
     let args = ["ls-remote", "--symref", "origin", "HEAD"];
@@ -516,8 +509,6 @@ async fn asked_default(worktree: &Path) -> Result<String, String> {
         .ok_or_else(|| "origin names no default branch".into())
 }
 
-/// The commits at HEAD whose patch `against` does not hold; `base` is what the tree was cut from,
-/// named where `against` stands in for it.
 async fn cherry(worktree: &Path, against: &str, base: &str) -> Option<String> {
     let read = if against == base {
         base.to_string()

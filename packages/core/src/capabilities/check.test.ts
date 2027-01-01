@@ -481,10 +481,7 @@ describe('a test account with no sign-in address (ISS-2095 c60)', () => {
   });
 });
 
-// ISS-2396 c8 (FB-1806, REQ-129 BC-2): a project with two test accounts was asked for a person to tick a
-// Cloudflare captcha and answered with its test accounts and "ask nobody"; asked for an epod account it
-// sent the agent to the owner. A recorded holder is named with how to ask them; with none recorded, the
-// coordinator or the master of the project that may hold it is asked first, the owner only after.
+// FB-1806: a captcha ask got the test accounts and "ask nobody"; an unheld account sent the agent to the owner.
 describe('who holds an account or takes a human step (ISS-2396 c8)', () => {
   const TWO: Holdings = {
     ...HELD,

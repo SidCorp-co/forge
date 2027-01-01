@@ -1,11 +1,4 @@
-/**
- * A box run whose core session failed while the run stays live on its box is resumed by its master
- * (ISS-2396 c24, FB-1854): core opens a session for the same box run again, the issue's lease returns
- * to it, and each issue the failed session's end handed back goes to `in_progress` again. A builder
- * run's session failed while its master stood at a dialog; core moved the issue back to `open` with no
- * holder, the box refused a new declare over the held tree, and the master wrote the lease by hand.
- * The tree and its uncommitted work are the box's and stay where they are.
- */
+// A master resumes a live box run whose core session failed: same run, lease and in_progress back, tree kept (ISS-2396 c24).
 
 import { RUN_ISSUES_METADATA_KEY, RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import type { IssueStatus } from '@forge/contracts/issue-machine';
@@ -18,7 +11,7 @@ import { isRefusal } from '../lib/refusal.js';
 import { BOX_RUN_ID_METADATA_KEY, openRunSession } from './run-session.js';
 import { refuseDevice } from './refusals.js';
 
-/** Where a run's claim takes an issue from: the statuses `run.claimed` leaves for `in_progress`. */
+// The statuses `run.claimed` leaves for `in_progress`.
 const CLAIMED_FROM: readonly IssueStatus[] = ['open', 'reopen', 'approved'];
 
 type OpenArgs = Parameters<typeof openRunSession>[0];
@@ -26,11 +19,9 @@ type OpenArgs = Parameters<typeof openRunSession>[0];
 export interface ResumedRunSession {
   sessionId: string;
   runId: string;
-  /** The issues moved back to `in_progress` under the new session. */
   resumed: string[];
 }
 
-/** The failed session named, as one of this box's sessions for this box run; refused by name otherwise. */
 async function failedSessionOf(args: {
   deviceId: string;
   boxRunId: string;
@@ -64,7 +55,6 @@ async function failedSessionOf(args: {
   }
 }
 
-/** Move each issue the resumed session holds back to `in_progress` from where its failed session's end left it. */
 async function reclaim(
   projectId: string,
   keys: readonly string[],
@@ -101,10 +91,6 @@ async function reclaim(
   return moved;
 }
 
-/**
- * Resume box run `boxRunId` whose core session `failedSessionId` failed: open it a session again (the
- * open takes the leases), then put its issues back at `in_progress`.
- */
 export async function resumeRunSession(
   args: OpenArgs & { boxRunId: string; failedSessionId: string; ownerId: string },
 ): Promise<ResumedRunSession> {

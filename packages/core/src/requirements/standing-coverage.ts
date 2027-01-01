@@ -59,7 +59,6 @@ export interface StandingRequirementVerdict {
   verdictAt: Date;
   note: string | null;
   evidence: readonly string[];
-  /** The files its evidence names which the requirement keeps (`verdict-files.ts:filesCited`). */
   files?: readonly RequirementVerdictFile[];
   commit: string | null;
   release?: string | null;

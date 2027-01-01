@@ -59,10 +59,6 @@ impl Ledger {
         Ok(())
     }
 
-    /// Put open run `run_id` under core session `session_id` again, its last one having failed at
-    /// core while the run stayed live here (`run resume`, ISS-2396 c24): what this box recorded of
-    /// the failed session and of a refused open or close goes with it. An ended run is left as it
-    /// is; answers whether the row was written.
     pub fn resume_session(&self, run_id: &str, session_id: &str) -> Result<bool> {
         let n = self
             .conn

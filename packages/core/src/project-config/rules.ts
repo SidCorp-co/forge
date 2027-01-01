@@ -496,8 +496,6 @@ export function checkContentLanguage(
     : [{ code: 'CONTENT_LANGUAGE_INVALID', path: pointer('contentLanguage'), detail: problem }];
 }
 
-// a holder names who holds an account or takes a step, and how to ask them; a password or key written
-// into the record would be served to every agent that asks the capability check (ISS-2396 c8)
 const PASSWORD_LIKE = /(?=\S*[a-z])(?=\S*\d)\S*[!#$%^&*+=?~]\S*/iu;
 
 export function checkHolders(doc: Pick<ProjectDocument, 'holders'>): ConfigRefusal[] {

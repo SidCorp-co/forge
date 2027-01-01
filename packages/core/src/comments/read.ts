@@ -117,11 +117,9 @@ export async function listReplies(parentId: string, limit: number, offset: numbe
   return { rows, total: Number(n) };
 }
 
-// a file is kept on a comment of an issue or of a requirement (ISS-2396 c7: a verdict at the
-// requirement, with no issue behind it, cites one); the comment's project is read through whichever holds it
+// a file is kept on a comment of an issue or of a requirement (ISS-2396 c7); the project is read through either
 const commentProject = sql<string | null>`coalesce(${issues.projectId}, ${requirements.projectId})`;
 
-/** A comment of an issue or a requirement with its project, as an attachment target; null when absent or on another entity. */
 export async function commentForAttachment(commentId: string): Promise<{
   id: string;
   issueId: (typeof comments.$inferSelect)['issueId'];

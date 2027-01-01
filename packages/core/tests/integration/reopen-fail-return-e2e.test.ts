@@ -139,7 +139,6 @@ async function failAtRequirement(req: string): Promise<string> {
     verdict: 'fail',
     reason: 'the running build answers no version',
     identity: { kind: 'commit', sha: NEW },
-    // a bare file name at the requirement names a file it keeps (ISS-2396 c7); a link names none
     evidence: ['https://forge-dev.example/healthz'],
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);

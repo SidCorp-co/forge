@@ -315,7 +315,6 @@ const projectDocumentObject = z.strictObject({
   technicalChannel: technicalChannelSchema.optional(),
   testProject: z.boolean().optional(),
   productDecider: productDeciderSchema.optional(),
-  /** Who, besides the owner, holds an account on the product or takes a step an agent may not (ISS-2396 c8). */
   holders: projectHoldersSchema.optional(),
   decisionVenue: decisionVenueSchema.optional(),
   waitReminder: waitReminderSchema.optional(),

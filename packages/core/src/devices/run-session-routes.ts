@@ -117,10 +117,6 @@ deviceRunSessionRoutes.post(
   },
 );
 
-/**
- * A box run whose core session failed while the run stays live on the box, resumed by its master
- * (`forge-runner run resume`, ISS-2396 c24): the open's body, and the failed session the run's row names.
- */
 deviceRunSessionRoutes.post(
   '/me/run-sessions/resume',
   requireDevice(),

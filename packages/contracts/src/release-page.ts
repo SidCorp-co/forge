@@ -52,7 +52,6 @@ const ATTACHMENT_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTACHMENT_DOWNLOAD =
 	/(?:^|\/)api\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/download\/?(?:[?#].*)?$/i;
-/** A file kept on a comment (an issue's, or a requirement's: ISS-2396 c7) is served at `/api/comments/attachments/:id`. */
 const COMMENT_ATTACHMENT =
 	/(?:^|\/)api\/comments\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?(?:[?#].*)?$/i;
 

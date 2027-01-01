@@ -1,10 +1,5 @@
+// ISS-2396 c24: a resume reopens a failed session's live box run, lease and in_progress back; a live or unknown session is refused.
 /**
- * ISS-2396 c24 (FB-1854): a box run whose core session failed while the run stays live on its box is
- * resumed by its master. A builder run's session failed while its master stood at a dialog; core moved
- * the issue back to `open` with no holder, and the master wrote the lease by hand. The resume opens a
- * session for the same box run again, its lease returns to it and the issue to `in_progress`; a session
- * still open, or one the run never had, is refused by name.
- *
  * @direct-test-of packages/core/src/devices/run-session-resume.ts
  */
 
@@ -79,7 +74,6 @@ const leaseOf = async (key: string) =>
     )
   )[0]?.session_id ?? null;
 
-/** A run over a fresh issue its builder took to `in_progress`, then its core session failed. */
 async function failedUnderLiveRun(): Promise<{ key: string; runId: string; failed: string }> {
   seq += 1;
   const key = `ISS-${seq}`;

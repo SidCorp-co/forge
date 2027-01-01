@@ -86,7 +86,6 @@ export async function loadAttachment(
       mime: commentAttachments.mime,
       size: commentAttachments.size,
       path: commentAttachments.path,
-      // a comment of an issue or of a requirement (ISS-2396 c7)
       projectId: sql<string | null>`coalesce(${issues.projectId}, ${requirements.projectId})`,
     })
     .from(commentAttachments)

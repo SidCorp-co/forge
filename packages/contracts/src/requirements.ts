@@ -375,9 +375,7 @@ export interface CoverageFile {
 	mime: string;
 }
 
-/** A file kept on a comment of the requirement that a verdict at the requirement cites (ISS-2396 c7). */
 export interface RequirementVerdictFile extends CoverageFile {
-	/** Where it is read: `/api/comments/attachments/:id`. */
 	url: string;
 }
 
@@ -451,8 +449,6 @@ export interface CoverageRequirementVerdict {
 	note: string | null;
 	/** What it cites: files kept on the requirement, links or repository paths at its commit. */
 	evidence: string[];
-	/** The files its evidence names which the requirement keeps on its comments (ISS-2396 c7), each
-	 *  opened at its `url`. */
 	files: RequirementVerdictFile[];
 	commit: string | null;
 	/** Whether the live build holds that commit (`CoverageIssue.inLiveBuild`), or, for a verdict on a
@@ -739,7 +735,6 @@ export interface RequirementVerdictRow {
 	verdict: "pass" | "short" | "fail" | "skipped";
 	reason: string | null;
 	evidence: string[];
-	/** The files its evidence names which the requirement keeps (ISS-2396 c7). */
 	files: RequirementVerdictFile[];
 	commit: string | null;
 	/** The release version it was judged on, where it names one instead of a commit (ISS-900). */
@@ -877,7 +872,6 @@ export const REQUIREMENT_REFUSAL_CODES = [
 	"REQUIREMENT_VERDICT_NOT_DELIVERING",
 	/** A requirement-level pass, short or fail that cites nothing. */
 	"REQUIREMENT_VERDICT_UNCITED",
-	/** It cites a file the requirement does not keep, or a path on the machine that took it (ISS-2396 c7). */
 	"REQUIREMENT_VERDICT_EVIDENCE_UNHELD",
 	/** A requirement-level verdict names a release version that is no release version (ISS-900). */
 	"REQUIREMENT_VERDICT_RELEASE_SHAPE",

@@ -1,7 +1,4 @@
-// A project records who, besides its owner, holds an account on its product or takes a step an agent must
-// leave to a person (ISS-2396 c8, FB-1806, REQ-129 BC-2): the holder, what they hold or do and how to ask
-// them. A record that carries a password, key or token is refused by name; it would be served to every
-// agent that asks the capability check.
+// A holder record carrying a password, key or token is refused: it would be served to every agent asking (ISS-2396 c8).
 
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import { describe, expect, it } from 'vitest';

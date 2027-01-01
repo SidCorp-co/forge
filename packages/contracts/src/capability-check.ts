@@ -84,7 +84,6 @@ export interface CapabilityCheckAnswer {
 	counted: boolean;
 	/** Grants the want names that no held item answers: each with its door and a ready skip reason. */
 	missingGrants?: CapabilityMissingGrant[];
-	/** Who the project records as holding the account or taking the human step asked for, and how to ask them (ISS-2396 c8). */
 	holders?: ProjectHolder[];
 	say: string;
 }

@@ -32,9 +32,9 @@ pub enum Command {
     Choice(ChoiceArgs),
     /// Say a declared run is finished, or never started.
     Close(CloseArgs),
-    /// Resume a run whose core session failed while the run is still live on this box: core
-    /// opens it a session again, the issue's lease returns to it and the issue to in_progress,
-    /// and its tree with its uncommitted work is kept.
+    #[command(
+        about = "Resume a run whose core session failed while the run is still live on this box: core opens it a session again, the issue's lease returns to it and the issue to in_progress, and its tree with its uncommitted work is kept"
+    )]
     Resume(ResumeArgs),
     /// Have the next sweep try again to release a run whose release this box
     /// gave up on.
@@ -158,7 +158,7 @@ pub struct CloseArgs {
 
 #[derive(ClapArgs)]
 pub struct ResumeArgs {
-    /// The run id `run declare` answered.
+    #[arg(help = "The run id `run declare` answered")]
     pub run_id: String,
 }
 

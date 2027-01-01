@@ -80,7 +80,6 @@ export interface Holdings {
   boxes: HeldBoxMode[];
   storeTracks: StoreTrackState[];
   source?: SourceAccess | null;
-  /** Who, besides the owner, holds an account or takes a step an agent may not (ISS-2396 c8); never a value. */
   holders?: ProjectHolder[];
 }
 
