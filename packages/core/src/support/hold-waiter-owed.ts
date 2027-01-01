@@ -23,10 +23,7 @@ function namesOf(r: HeardAuthor): string[] {
 export const waitsOnAuthor = (waiters: readonly { who: string }[], r: HeardAuthor): boolean =>
   mentionsTheBot(r) && waiters.some((w) => personNamedBy(w.who, namesOf(r)) !== null);
 
-export async function waitersOf(
-  projectId: string,
-  now: Date = new Date(),
-): Promise<{ who: string }[]> {
+async function waitersOf(projectId: string, now: Date = new Date()): Promise<{ who: string }[]> {
   const [holds, promises] = await Promise.all([
     holdWaitersOf(projectId, now),
     openPromisesOf(projectId).then((open) =>

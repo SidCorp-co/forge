@@ -150,10 +150,8 @@ describe('ISS-2207 c6: a replayed message keeps its own age, and a bot answer th
 });
 
 describe('ISS-2193: a message waiting on its master past ten minutes is on the room’s health', () => {
-  type Health = { causes: { code: string }[] };
-  const causes = async () =>
-    ((await w.rooms())[0]?.health as (Health & { causes: { detail: string }[] }) | undefined)
-      ?.causes ?? [];
+  type Health = { causes: { code: string; detail: string }[] };
+  const causes = async () => ((await w.rooms())[0]?.health as Health | undefined)?.causes ?? [];
   const codes = async () => (await causes()).map((c) => c.code);
   const waitLine = async () => (await causes()).find((c) => c.code === 'MASTER_WAIT')?.detail;
 
