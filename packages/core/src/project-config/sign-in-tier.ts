@@ -10,6 +10,7 @@ import {
   tierOfResource,
 } from '@forge/contracts/tiers';
 import { RefusalError } from '../lib/refusal.js';
+import { recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './promotion-path.js';
 import { credentialRefs, listTestingProfiles, readProjectConfig } from './service.js';
 import { readTierFacts } from './tiers.js';
@@ -101,4 +102,25 @@ export function signInTierRefusal(input: {
     [{ code: 'TIER_ACT_EXCEEDS', path: '/secret', detail }],
     'TIER_ACT_EXCEEDS',
   );
+}
+
+export async function admitSignInAct(
+  input: Parameters<typeof signInTierRefusal>[0] & {
+    agency: 'human' | 'agent';
+    door: string;
+    resource: { kind: string; name: string };
+    ref?: string;
+  },
+): Promise<void> {
+  const refused = signInTierRefusal(input);
+  if (refused) throw refused;
+  await recordProductionAct({
+    projectId: input.projectId,
+    tier: input.read.tier,
+    act: 'configure',
+    door: input.door,
+    resource: input.resource,
+    agency: input.agency,
+    ...(input.ref ? { detail: { ref: input.ref } } : {}),
+  });
 }

@@ -22,6 +22,7 @@ import {
 } from '@forge/contracts/tiers';
 import { type Refusal, RefusalError } from '../lib/refusal.js';
 import { projectConfigPorts } from './ports.js';
+import { type ProductionActDetail, recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
 import {
@@ -118,16 +119,51 @@ export async function requireAgentTier(
   act: TierAct,
   grantors: string,
   instead?: string | ((tier: TierDecision['tier']) => string),
+  door: string | null = `${resource.kind}.${act}`,
 ): Promise<void> {
   if (agency !== 'agent') return;
   const decision = await tierDecisionOf(projectId, resource, act);
-  if (decision.reach === 'allow') return;
+  if (decision.reach === 'allow') {
+    if (door === null) return;
+    await recordProductionAct({
+      projectId,
+      tier: decision.tier,
+      act,
+      door,
+      resource: { kind: resource.kind, name: resource.name ?? null },
+      agency,
+    });
+    return;
+  }
   throw tierActExceeds(
     decision,
     grantors,
     typeof instead === 'function' ? instead(decision.tier) : instead,
     resource.unnamed,
   );
+}
+
+export async function recordAgentAct(input: {
+  projectId: string;
+  agency: 'human' | 'agent' | string | null | undefined;
+  resource: TierResource;
+  act: TierAct;
+  door: string;
+  userId?: string | null;
+  detail?: ProductionActDetail;
+}): Promise<void> {
+  if (input.agency !== 'agent') return;
+  const { tier } = await tierDecisionOf(input.projectId, input.resource, input.act);
+  await recordProductionAct({
+    projectId: input.projectId,
+    tier,
+    act: input.act,
+    door: input.door,
+    resource: { kind: input.resource.kind, name: input.resource.name ?? null },
+    agency: input.agency,
+    ...(input.userId !== undefined ? { userId: input.userId } : {}),
+    ...(input.detail ? { detail: input.detail } : {}),
+  });
 }
 
 export async function boxWriteTier(

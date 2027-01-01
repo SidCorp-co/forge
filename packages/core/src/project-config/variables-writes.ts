@@ -1,5 +1,6 @@
 // ISS-2374: what the list's caller may write, as `variables-service.ts:requireWriter` decides it.
 
+import { parseSecretRef } from '@forge/contracts/project-config';
 import { ENV_MANAGE } from '@forge/contracts/variables';
 import { RefusalError } from '../lib/refusal.js';
 import {
@@ -10,8 +11,8 @@ import {
   permissionRefusal,
 } from '../permissions/index.js';
 import { readGateProfile } from './gates.js';
-import { tierDecisionOf } from './tiers.js';
-import type { Caller } from './variables-service.js';
+import { recordAgentAct, tierDecisionOf } from './tiers.js';
+import type { Caller, WriteTarget } from './variables-service.js';
 
 type Reach = 'write' | 'propose' | 'none';
 
@@ -104,4 +105,21 @@ export async function refuseSensitiveWriter(caller: Caller, act: string): Promis
       : `nobody on this project holds ${ENV_MANAGE} yet; an org owner or admin grants it`;
   const detail = `${denied.detail} ${who}. A holder, person or agent, makes this same write directly, with no approval: POST /api/projects/${projectId}/variables { key, value, environment, secret: true, protected } adds it, PUT or DELETE /api/projects/${projectId}/variables/<variable> changes it. Nothing was written.`;
   throw new RefusalError([{ ...denied, detail }], denied.code);
+}
+
+export async function recordWriter(caller: Caller, act: string, target?: WriteTarget) {
+  if (!target || 'absent' in target) return;
+  const named = target.key !== undefined && parseSecretRef(target.key) !== null;
+  await recordAgentAct({
+    projectId: caller.access.projectId,
+    agency: caller.agency,
+    userId: caller.userId,
+    resource: { kind: 'environment', name: target.environment },
+    act: 'configure',
+    door: `variables: ${act}`,
+    detail: {
+      ...(target.key !== undefined ? { [named ? 'ref' : 'key']: target.key } : {}),
+      sensitive: target.sensitive,
+    },
+  });
 }

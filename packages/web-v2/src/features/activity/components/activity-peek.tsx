@@ -81,6 +81,12 @@ function useEventLine() {
         return t("activity.event.dialogStarted");
       case "dialog_ended":
         return t("activity.event.dialogEnded");
+      case "production_act": {
+        const a = e.production;
+        if (!a) return t("activity.event.productionAct");
+        const on = a.resource.name ? `${a.resource.kind} ${a.resource.name}` : a.resource.kind;
+        return `${t("activity.event.productionAct")} · ${a.actor ?? "—"} · ${a.door} · ${on}`;
+      }
     }
   };
 }

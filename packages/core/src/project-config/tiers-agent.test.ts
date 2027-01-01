@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const policy = vi.hoisted(() => ({ tiers: undefined as unknown }));
 vi.mock('./service.js', () => ({ readProjectConfig: async () => null }));
+vi.mock('./production-acts.js', () => ({ recordProductionAct: async () => true }));
 vi.mock('./ports.js', () => ({
   projectConfigPorts: () => ({
     tierPolicyInForce: async () =>

@@ -59,7 +59,7 @@ import {
 } from './variables-store.js';
 import { withValueDoors } from './variables-value-doors.js';
 import { view } from './variables-view.js';
-import { callerWrites, refuseSensitiveWriter } from './variables-writes.js';
+import { callerWrites, recordWriter, refuseSensitiveWriter } from './variables-writes.js';
 
 export const refuse = refuser<VariableRefusalCode>('VARIABLE_REFUSED');
 
@@ -90,7 +90,9 @@ export async function callerOf(projectId: string, userId: string): Promise<Calle
 }
 
 /** Where a write lands: an environment scope and whether its value is sensitive, or a variable not found. */
-export type WriteTarget = { environment: string | null; sensitive: boolean } | { absent: true };
+export type WriteTarget =
+  | { environment: string | null; sensitive: boolean; key?: string }
+  | { absent: true };
 
 /**
  * A credential holding env.manage writes directly, a person's or an agent's (ISS-2359: the right is
@@ -98,7 +100,12 @@ export type WriteTarget = { environment: string | null; sensitive: boolean } | {
  * writes a sensitive value anywhere declared, and a plain one where its tier lets an agent (ISS-2034).
  * Past that tier a plain change is proposed (BC-6); a sensitive value never is.
  */
-export async function requireWriter(
+export async function requireWriter(caller: Caller, act: string, target?: WriteTarget) {
+  await admitWriter(caller, act, target);
+  await recordWriter(caller, act, target);
+}
+
+export async function admitWriter(
   caller: Caller,
   act: string,
   target?: WriteTarget,
@@ -319,6 +326,7 @@ export async function createVariable(
     requireWriter(caller, 'adding a variable', {
       environment: req.environment,
       sensitive: req.secret,
+      key: req.key,
     });
   const named = parseSecretRef(req.key);
   if (!named) await variablesRule();
@@ -380,6 +388,7 @@ async function targetOf(projectId: string, id: string, secret?: boolean): Promis
   return {
     environment: row.environment,
     sensitive: row.secret || secret === true,
+    key: row.key,
   };
 }
 

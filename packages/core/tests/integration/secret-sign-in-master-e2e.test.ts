@@ -17,6 +17,7 @@ vi.hoisted(() => {
 import { mintPat } from '../../src/credentials/pat.js';
 import { workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { db } from '../../src/db/client.js';
+import { productionActs } from '../../src/db/schema-production-acts.js';
 import { projectVariableEvents } from '../../src/db/schema-project-variables.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
 import { readProjectSecrets } from '../../src/project-config/secret-read.js';
@@ -339,7 +340,7 @@ describe('a named secret is an entry of the one variables route (ISS-2411)', () 
     expect(await stored(TEST_REF)).toEqual(STORED);
   });
 
-  it('refuses the master a new secret outside a testing profile, which the variables rule alone let through (ISS-2411 c2)', async () => {
+  it('stores the master a new secret outside a testing profile, read as production and recorded there (ISS-2418 c1, c2)', async () => {
     const res = await writeNamedSecret(
       w.master.token,
       w.projectId,
@@ -347,7 +348,13 @@ describe('a named secret is an entry of the one variables route (ISS-2411)', () 
       'deploy-key',
       'a-deploy-key-2411',
     );
-    expect(res.status, JSON.stringify(res.body)).toBe(403);
-    expect(await namedSecretRow(w.projectId, 'ops', 'deploy-key')).toBeNull();
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(await namedSecretRow(w.projectId, 'ops', 'deploy-key')).not.toBeNull();
+    const acts = await db
+      .select()
+      .from(productionActs)
+      .where(eq(productionActs.projectId, w.projectId));
+    expect(acts.filter((a) => a.detail.ref === 'secret://ops/deploy-key')).toHaveLength(1);
+    expect(JSON.stringify(acts)).not.toContain('a-deploy-key-2411');
   });
 });

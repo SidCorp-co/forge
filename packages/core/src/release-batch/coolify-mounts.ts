@@ -70,6 +70,8 @@ export async function writeCoolifyMount(input: MountWriteInput) {
     { kind: 'environment', name: row.environment, unnamed: COOLIFY_UNNAMED },
     'configure',
     COOLIFY_TIER_GRANTORS,
+    undefined,
+    'coolify.file-mount.write',
   );
   const mounts = await client.listApplicationFileMounts(target.resourceUuid);
   const mount = mounts.find((m) => m.mountPath === input.mountPath);

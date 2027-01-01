@@ -134,6 +134,7 @@ export async function planOf(
       'a project admin who is a person',
       (tier) =>
         `To open it: a project admin who is a person opens the preview, or sets \`allows.${tier}.write\` to \`allow\` in the tier policy text and activates it.`,
+      'preview.open',
     );
   }
   return planned.plan;

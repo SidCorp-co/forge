@@ -8,7 +8,7 @@ import { readGateProfile } from './gates.js';
 import { namedSecretMergeDoor, namedSecretWriteDoor } from './named-secret-door.js';
 import { adminsSaid } from './secret-merger.js';
 import { readProjectConfig } from './service.js';
-import { secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
+import { admitSignInAct, secretSignInTier } from './sign-in-tier.js';
 import { drizzleConfigStore } from './store.js';
 
 const ADMIN = 'project.admin';
@@ -28,19 +28,22 @@ export async function requireSecretWriter(input: {
   const denied = permissionRefusal(access, ADMIN, act);
   const admins = await adminsSaid(projectId);
   const same = `this same ${namedSecretWriteDoor(projectId, ref, input.variable)}`;
-  const tierRefusal = async () =>
-    signInTierRefusal({
+  const admitTier = async () =>
+    admitSignInAct({
       projectId,
       read: await secretSignInTier(projectId, ref),
       what: ref,
       none: `no environment's testing profile names it (name it as an actor's credential in the profile of the environment it signs in to first: PUT /api/projects/${projectId}/testing-profiles/<profile>)`,
       act,
       grantors: `${admins}, a person, with ${same}`,
+      agency: input.agency,
+      door: 'secret.write',
+      resource: { kind: 'secret', name: ref },
+      ref,
     });
   if (denied === null) {
     if (input.agency !== 'agent') return 'admin';
-    const tier = await tierRefusal();
-    if (tier) throw tier;
+    await admitTier();
     return 'admin';
   }
   const refuse = (why: string): never => {
@@ -63,7 +66,6 @@ export async function requireSecretWriter(input: {
       `${ref} is declared an acting secret (\`actingSecrets\`), not a test account's, so it is written by ${admins} with ${same}. Nothing was written.`,
     );
   }
-  const tier = await tierRefusal();
-  if (tier) throw tier;
+  await admitTier();
   return 'master';
 }

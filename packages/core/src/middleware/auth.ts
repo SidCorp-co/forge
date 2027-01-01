@@ -8,7 +8,12 @@ import { clearSessionCookies } from '../credentials/cookie.js';
 import { verifyDeviceCredential } from '../credentials/device-credential.js';
 import { verifyUserToken } from '../credentials/jwt.js';
 import { isPatLike } from '../credentials/pat-format.js';
-import { type NamedRun, runWithPatScope } from '../credentials/pat-scope.js';
+import {
+  type NamedRun,
+  openActSettlement,
+  runWithPatScope,
+  settleActs,
+} from '../credentials/pat-scope.js';
 import { callerSeatOf, runNamedByCall } from '../credentials/ports.js';
 import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
@@ -127,10 +132,17 @@ async function admitPat(
   });
   const scoped =
     seat || run ? { ...scope, ...(seat ? { seat } : {}), ...(run ? { run } : {}) } : scope;
+  openActSettlement(scoped);
   return runWithPatScope(scoped, async () => {
-    // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
-    await admitChatWrite(c);
-    await recordingPatAct(c, principal, next);
+    let made = false;
+    try {
+      // a chat credential's write is held, passed or refused here, before any route sees it (REQ-30 BC-4)
+      await admitChatWrite(c);
+      await recordingPatAct(c, principal, next);
+      made = c.res.status < 400;
+    } finally {
+      await settleActs(scoped, made);
+    }
   });
 }
 

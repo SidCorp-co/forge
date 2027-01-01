@@ -1,6 +1,6 @@
 // The one read of what core recorded on a workspace's projects (ISS-951 round 3): their masters'
 // passes opened and settled, issues' status moves, merge marks, change requests, runs started and
-// ended, and the dialogs a master's pane stopped on. The peek's Recent list reads a project's newest
+// ended, the dialogs a master's pane stopped on, and agents' production acts. The peek's Recent list reads a project's newest
 // of them (`recent.ts`), and each row's timeline lane reads the last two hours of them
 // (`lane.ts:laneOf`): one statement for every project asked, and no second path for either.
 //
@@ -20,7 +20,7 @@ import {
   RUN_ISSUES_METADATA_KEY,
   RUN_SESSION_KIND,
 } from '@forge/contracts/agent-sessions';
-import type { OrgActivityEvent } from '@forge/contracts/org-activity';
+import type { OrgActivityEvent, ProductionActEvent } from '@forge/contracts/org-activity';
 import { withoutRecordKeys } from '@forge/contracts/record-keys';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -57,6 +57,7 @@ interface EventRow {
   ref: string | null;
   span: string | null;
   issue_title: string | null;
+  production: ProductionActEvent | null;
 }
 
 /**
@@ -80,7 +81,8 @@ export async function readProjectEvents(
   );
   const rows = rowsOf<EventRow>(
     await db.execute(sql`
-      SELECT p.id AS project_id, p.issue_prefix AS prefix, e.*, it.title AS issue_title
+      SELECT p.id AS project_id, p.issue_prefix AS prefix, e.*, it.title AS issue_title,
+             pa.production
         FROM (SELECT id, issue_prefix FROM projects WHERE id IN (${ids})) p
         CROSS JOIN LATERAL (
           (SELECT q.started_at AS at, 'pass_opened'::text AS kind, NULL::int AS seq,
@@ -153,6 +155,10 @@ export async function readProjectEvents(
             WHERE s.project_id = p.id AND s.kind = ${MASTER_SESSION_KIND}
               AND d ->> 'to' IS NOT NULL AND (d ->> 'to')::timestamptz >= ${since}
             ORDER BY 1 DESC LIMIT ${limit})
+          UNION ALL
+          (SELECT a.at, 'production_act', NULL, NULL, NULL, NULL, NULL, NULL, NULL, a.id::text
+             FROM production_acts a WHERE a.project_id = p.id AND a.at >= ${since}
+            ORDER BY a.at DESC LIMIT ${limit})
         ) e
         LEFT JOIN LATERAL (
           SELECT i.title FROM issues i
@@ -162,6 +168,14 @@ export async function readProjectEvents(
                    CASE WHEN e.key ~ ('^(ISS|' || COALESCE(p.issue_prefix, 'ISS') || ')-[0-9]{1,9}$')
                         THEN substring(e.key FROM '([0-9]+)$')::int END)
         ) it ON true
+        LEFT JOIN LATERAL (
+          SELECT jsonb_build_object(
+                   'actor', u.display_name, 'act', a.act, 'door', a.door,
+                   'resource', jsonb_build_object('kind', a.resource_kind, 'name', a.resource_name),
+                   'tokenId', a.token_id, 'seat', a.seat, 'runId', a.run_id) AS production
+            FROM production_acts a LEFT JOIN users u ON u.id = a.actor_id
+           WHERE e.kind = 'production_act' AND a.id::text = e.span
+        ) pa ON true
        WHERE e.at IS NOT NULL
        ORDER BY e.at DESC`),
   );
@@ -182,7 +196,7 @@ export async function readProjectEvents(
       ...(r.to_status ? { to: r.to_status } : {}),
       ...(r.from_status ? { from: r.from_status } : {}),
       ...(r.ref ? { ref: r.ref } : {}),
-      ...(r.span ? { span: r.span } : {}),
+      ...(r.production ? { production: r.production } : r.span ? { span: r.span } : {}),
     });
   }
   return out;

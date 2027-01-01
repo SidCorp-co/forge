@@ -13,7 +13,12 @@ import {
   tierOfResource,
 } from '@forge/contracts/tiers';
 import type { Refusal } from '../lib/refusal.js';
-import { type TierDecision, tierActRefusal, tierDecisionFrom } from '../project-config/index.js';
+import {
+  recordProductionAct,
+  type TierDecision,
+  tierActRefusal,
+  tierDecisionFrom,
+} from '../project-config/index.js';
 
 const ITS_OWN_TIER: readonly string[] = ['deploy', 'restart'];
 
@@ -78,5 +83,27 @@ export function serviceActions(
     const machine = tierDecisionFrom(facts, resource, entry.writes ? 'write' : 'read');
     const reached = orderReach(facts, machine, entry, service, server.environment);
     return 'refusal' in reached ? [] : [reached.entry];
+  });
+}
+
+export async function recordApprovedOrder(input: {
+  projectId: string;
+  decision: TierDecision;
+  route: { state: string };
+  request: { action: string };
+  server: { name: string };
+  service: { name: string };
+  actor: { id: string; agency: 'human' | 'agent' };
+}): Promise<void> {
+  if (input.route.state !== 'approved') return;
+  await recordProductionAct({
+    projectId: input.projectId,
+    tier: input.decision.tier,
+    act: input.decision.act,
+    door: `server.${input.request.action}`,
+    resource: { kind: 'server', name: input.server.name },
+    userId: input.actor.id,
+    agency: input.actor.agency,
+    detail: { service: input.service.name },
   });
 }

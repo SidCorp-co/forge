@@ -73,3 +73,24 @@ export function delegationOf(userId: string | null | undefined): Delegation {
     onBehalfOf: scope.onBehalfOf ?? null,
   };
 }
+
+const settlements = new WeakMap<PatScope, Array<() => Promise<void>>>();
+
+export function openActSettlement(scope: PatScope): void {
+  settlements.set(scope, []);
+}
+
+export function holdUntilSettled(write: () => Promise<void>): boolean {
+  const scope = storage.getStore();
+  const held = scope ? settlements.get(scope) : undefined;
+  if (!held) return false;
+  held.push(write);
+  return true;
+}
+
+export async function settleActs(scope: PatScope, made: boolean): Promise<void> {
+  const held = settlements.get(scope);
+  settlements.delete(scope);
+  if (!made || !held) return;
+  for (const write of held) await write();
+}

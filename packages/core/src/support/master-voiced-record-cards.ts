@@ -31,13 +31,13 @@ export const MASTER_VOICED_RECORD_REST_CARDS = {
   },
   'POST /api/projects/:id/support/master-rulings': {
     purpose:
-      'Records a ruling said in a room you voice as the speaker’s own on the issue, citing their message; a production ruling lets the issue’s run read protected keys.',
+      'Records a ruling said in a room you reach as the speaker’s own on the issue, citing their message; a production ruling lets the issue’s run read protected keys.',
     situations: [
       {
-        when: 'in a room you voice, a project admin says a run may do a production act (use a protected key on production), or the owner says an act on another environment may be done, and no room session is there to record it',
+        when: 'in a room your project reaches, a project admin says a run may do a production act (use a protected key on production), or the owner says an act on another environment may be done, and no room session is there to record it',
         do: 'record it at once: `rid` of the room, `thread` and `message` of their own message, `project`, `act` (`issue.rule_production` for a production-tier environment, `issue.rule` for any other), `item` the open issue and `ruling` { act in their words, environment }; your reply then says what the answer recorded',
         watch:
-          'the room act’s checks hold: a message not theirs SUPPORT_FORGE_ACT_NOT_HIS_MESSAGE, a writer not the grant’s owner SUPPORT_FORGE_ACT_NOT_THE_OWNER, no project.admin (project.write for issue.rule) PERMISSION_FORBIDDEN, a room you do not voice SUPPORT_RULING_ROOM_NOT_VOICED, production sent as issue.rule SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION; nothing is recorded',
+          'the room act’s checks hold: a message not theirs SUPPORT_FORGE_ACT_NOT_HIS_MESSAGE, a writer not the grant’s owner SUPPORT_FORGE_ACT_NOT_THE_OWNER, no project.admin (project.write for issue.rule) PERMISSION_FORBIDDEN, production sent as issue.rule SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION; nothing is recorded',
       },
     ],
     practice: [
@@ -56,7 +56,7 @@ export const MASTER_VOICED_RECORD_REST_CARDS = {
       },
     },
     redFlag:
-      'Calling support.owner_forge_act from your own session, or asking an admin again for a ruling they already typed in a room you voice.',
+      'Calling support.owner_forge_act from your own session, or asking an admin again for a ruling they already typed in a room your project reaches.',
     family: 'rooms',
     audience: ['master'],
     scenarios: [

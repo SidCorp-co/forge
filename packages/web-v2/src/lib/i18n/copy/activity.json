@@ -21,6 +21,7 @@
     "activity.event.merged": "Merged",
     "activity.event.passOpened": "Pass opened",
     "activity.event.passSettled": "Pass settled",
+    "activity.event.productionAct": "Production act",
     "activity.event.runEnded": "Run ended",
     "activity.event.runStarted": "Run started",
     "activity.group.idle": "Idle",

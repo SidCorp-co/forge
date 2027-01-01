@@ -28,7 +28,7 @@ import {
 } from '../integrations/deploy/index.js';
 import { buildContextFromBinding } from '../integrations/index.js';
 import type { Refusal } from '../lib/refusal.js';
-import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
+import { readTierFacts, recordAgentAct, tierDecisionFrom } from '../project-config/index.js';
 import { activeCoolifyIntegrations } from '../release-batch/index.js';
 import { orderReach } from './approval.js';
 import type { CommandActor } from './commands.js';
@@ -251,6 +251,15 @@ export async function callCoolify(
   if (parsed.route === 'restart' || parsed.route === 'deploy') {
     const held = await writeFault(projectId, server, found.service, parsed.route);
     if (held) return fail(held);
+    await recordAgentAct({
+      projectId,
+      agency: actor.agency,
+      userId: actor.id,
+      resource: { kind: 'server', name: server.name, serverEnvironment: server.environment },
+      act: 'write',
+      door: `server.coolify.${parsed.route}`,
+      detail: { service: found.service.name },
+    });
   }
   const client = buildClient(buildContextFromBinding<CoolifyConfig, CoolifySecrets>(row.pair));
   try {

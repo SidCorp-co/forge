@@ -1,4 +1,4 @@
-// The master's door for a ruling said in a room it voices, under the session act's checks (ISS-2354, FB-1750).
+// The master's door for a ruling said in a room it reaches, voiced or not (ISS-2418 c3), under the session act's checks (ISS-2354, FB-1750).
 
 import {
   SUPPORT_MASTER_RULING_ACTS,
@@ -11,10 +11,8 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import { RefusalError } from '../lib/refusal.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { roomRefusal } from './master-post.js';
-import { masterVoiceOf } from './master-voice.js';
 import { projectInScope } from './ops-scope.js';
 import type { OpsOutcome } from './ops-types.js';
-import { no } from './outcome.js';
 import { ownerForgeAct } from './owner-forge-act.js';
 import { masterReach } from './post-reach.js';
 
@@ -26,13 +24,6 @@ export async function ruleAsMaster(
   const { rooms } = await masterReach(actor.projectId, input.rid);
   const at = rooms.find((r) => r.room.rid === input.rid);
   if (!at) return roomRefusal(actor.projectId, input.rid, rooms, 'Nothing was recorded.');
-  if (!(await masterVoiceOf(at.room))) {
-    return no(
-      'SUPPORT_RULING_ROOM_NOT_VOICED',
-      '/rid',
-      `${input.rid} is no room whose binding carries \`masterVoice\`: its own session records a ruling there (support.owner_forge_act, act ${input.act}), and this door records none. Nothing was recorded`,
-    );
-  }
   const project = await projectInScope(at.room, input.project);
   if (!project.ok) return project;
   await requireCan(actorFor(actor.userId), 'project.write', projectResource(project.value.id));
@@ -58,8 +49,8 @@ export function rulingRefusalForMaster(
     item: input.item,
     ruling: input.ruling ?? { act: '<the act, in their words>', environment: '<environment>' },
   });
-  const call = `POST /api/projects/${projectId}/support/master-rulings { "rid": "<the room you voice>", ${fields.slice(1)}`;
-  const lead = `In a room your binding converted, record ${input.act} at your own door, citing the same message: ${call}.`;
+  const call = `POST /api/projects/${projectId}/support/master-rulings { "rid": "<the room it was said in>", ${fields.slice(1)}`;
+  const lead = `In a room your project reaches, record ${input.act} at your own door, citing the same message: ${call}.`;
   return new RefusalError(
     err.refusals.map((r) =>
       r.code === 'SUPPORT_NOT_THE_ROOM_SESSION' ? { ...r, detail: `${lead} ${r.detail}` } : r,

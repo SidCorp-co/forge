@@ -32,7 +32,7 @@ import {
   reachOf,
   servedRow,
 } from './agent-reach.js';
-import { orderReach } from './approval.js';
+import { orderReach, recordApprovedOrder } from './approval.js';
 import { approverFault } from './approvers.js';
 import { brokerGrantRefusal } from './broker-relay.js';
 import { cursorFor, cursorOf } from './command-cursor.js';
@@ -256,6 +256,7 @@ export async function orderCommand(
         )
       : null;
   const route = routeOf(entry, grant !== null, declared.approvedIn !== undefined);
+  await recordApprovedOrder({ projectId, decision, route, request, server, service, actor });
   const [row] = await db
     .insert(serverCommands)
     .values({

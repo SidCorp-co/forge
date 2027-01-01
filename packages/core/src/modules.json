@@ -67,10 +67,12 @@
         "kernelTransitions",
         "masterPasses",
         "pipelineRuns",
+        "productionActs",
         "projects",
         "releaseAttempts",
         "repoPullRequestIssues",
-        "repoPullRequests"
+        "repoPullRequests",
+        "users"
       ],
       "serves": ["REQ-15"]
     },
@@ -1141,6 +1143,7 @@
         "orgSecretDeclarations",
         "orgSecretEvents",
         "orgSecrets",
+        "productionActs",
         "projectConfigChanges",
         "projectConfigDocuments",
         "projectGateChanges",

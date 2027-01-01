@@ -333,16 +333,13 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
     expect(after.body).toMatchObject({ variables: [{ key: 'RELAY_PW', value: SECRET }] });
   });
 
-  it('c3: a room the master does not voice is refused by name, its own session recording there', async () => {
+  it('ISS-2418 c3: a room the master does not voice takes its ruling too, recorded as the master', async () => {
     const message = await said(chat.alice, 'ok relay lần nữa');
     const moved = await w.retarget({ masterVoice: undefined, support: { readers: 'users' } });
     expect(moved.status, JSON.stringify(moved.body)).toBeLessThan(300);
     const before = (await decisions(issueId)).length;
     const out = await rule(message, 'issue.rule_production', 'production');
-    expect(refusalCodes(out.body), JSON.stringify(out.body)).toEqual([
-      'SUPPORT_RULING_ROOM_NOT_VOICED',
-    ]);
-    expect(JSON.stringify(out.body)).toContain('support.owner_forge_act');
-    expect(await decisions(issueId)).toHaveLength(before);
+    expect(out.status, JSON.stringify(out.body)).toBeLessThan(300);
+    expect(await decisions(issueId)).toHaveLength(before + 1);
   });
 });

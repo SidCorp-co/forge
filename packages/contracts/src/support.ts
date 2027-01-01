@@ -2315,7 +2315,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	/** A request of the Secrets page naming no ask of the project (ISS-1348). */
 	"SUPPORT_SECRET_ASK_UNKNOWN",
 	/** A one-time write URL asked by an agent credential: a person mints one on the page (ISS-1348). */
-	"SUPPORT_SECRET_ASK_PERSON_ONLY",
 	/** A secret link naming an actor or service its profile does not declare (ISS-1328). */
 	"SUPPORT_SECRET_SLOT_UNKNOWN",
 	/** A testing secret link naming a service whose credential is a stored variable: a variable link (ISS-1328). */
@@ -2762,7 +2761,6 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_SECRET_ASK_HOLDS_SECRET: 400,
 	SUPPORT_SECRET_ASK_FILLED: 409,
 	SUPPORT_SECRET_ASK_UNKNOWN: 404,
-	SUPPORT_SECRET_ASK_PERSON_ONLY: 403,
 	SUPPORT_SECRET_SLOT_UNKNOWN: 404,
 	SUPPORT_SECRET_SLOT_VARIABLE: 409,
 	SUPPORT_SECRET_LINK_NO_WEB: 503,

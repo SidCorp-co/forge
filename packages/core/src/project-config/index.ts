@@ -58,6 +58,7 @@ export { declaredSharedSecrets, orgSecretValuesForScrub } from './org-secrets-st
 export { readOwedPolicy } from './owed-policy.js';
 export type { TestingProfile } from './policy-schema.js';
 export { provideProjectConfigPorts } from './ports.js';
+export { type ProductionActDetail, recordProductionAct } from './production-acts.js';
 export {
   approvalRequired,
   bindingOf,
@@ -113,6 +114,7 @@ export {
   SECRET_VALUE_MAX,
   writeProjectConfig,
 } from './service.js';
+export { secretSignInTier } from './sign-in-tier.js';
 export {
   hostOf,
   parseRepository,
@@ -129,6 +131,7 @@ export { isTestProject, TEST_PROJECT_ROOM, testProjectRoomRefusal } from './test
 export {
   boxWriteTier,
   readTierFacts,
+  recordAgentAct,
   requireAgentTier,
   serverLooseningRefusals,
   type TierDecision,

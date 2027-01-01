@@ -8,17 +8,12 @@ import { RefusalError } from '../lib/refusal.js';
 import { mergeSetRefusals } from './secret-merge-set.js';
 import { adminsSaid, requireSecretMerger } from './secret-merger.js';
 import { mergeSecret } from './secret-write.js';
-import { secretSignInTier, signInTierRefusal } from './sign-in-tier.js';
+import { admitSignInAct, secretSignInTier } from './sign-in-tier.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
-import {
-  callerOf,
-  heldOrRefuse,
-  refuse,
-  requireVault,
-  requireWriter,
-} from './variables-service.js';
+import { admitWriter, callerOf, heldOrRefuse, refuse, requireVault } from './variables-service.js';
 import { namedSecretRefOf } from './variables-store.js';
 import { view } from './variables-view.js';
+import { recordWriter } from './variables-writes.js';
 
 export async function mergeVariable(
   projectId: string,
@@ -47,22 +42,24 @@ export async function mergeVariable(
     ...at,
     set: req.set,
   });
-  await requireWriter(caller, 'merging into a variable', {
-    environment: row.environment,
-    sensitive: true,
-  });
+  const target = { environment: row.environment, sensitive: true, key: ref };
+  await admitWriter(caller, 'merging into a variable', target);
   requireVault();
   if (lane === 'admin' && caller.agency === 'agent') {
-    const denied = signInTierRefusal({
+    await admitSignInAct({
       projectId,
       read: await secretSignInTier(projectId, ref),
       what: ref,
       none: "no environment's testing profile names it",
       act: 'setting its sign-in fields',
       grantors: `${await adminsSaid(projectId)}, a person, with this same PATCH`,
+      agency: caller.agency,
+      door: 'secret.sign-in-fields',
+      resource: { kind: 'secret', name: ref },
+      ref,
     });
-    if (denied) throw denied;
   }
+  await recordWriter(caller, 'merging into a variable', target);
   const bad = mergeSetRefusals(req.set);
   if (bad.length > 0) throw new RefusalError(bad, 'VARIABLE_REFUSED');
   const outcome = await mergeSecret({

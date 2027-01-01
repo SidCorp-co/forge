@@ -332,6 +332,7 @@ export const ORG_ACTIVITY_EVENT_KINDS = [
 	"run_ended",
 	"dialog_started",
 	"dialog_ended",
+	"production_act",
 ] as const;
 export type OrgActivityEventKind = (typeof ORG_ACTIVITY_EVENT_KINDS)[number];
 
@@ -351,6 +352,17 @@ export interface OrgActivityEvent {
 	to?: IssueStatus;
 	/** A change request: its number as its host writes it (`!135`, `#12`). */
 	ref?: string;
+	production?: ProductionActEvent;
+}
+
+export interface ProductionActEvent {
+	actor: string | null;
+	act: "read" | "write" | "configure";
+	door: string;
+	resource: { kind: string; name: string | null };
+	tokenId: string | null;
+	seat: string | null;
+	runId: string | null;
 }
 
 /** `GET /api/orgs/:orgId/activity/:projectId/recent`: read by the peek only, never by the list. */

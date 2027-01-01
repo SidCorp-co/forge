@@ -23,7 +23,7 @@ import {
   coolifyAbilityForRoute,
 } from '../integrations/deploy/index.js';
 import { buildContextFromBinding, recordDelivery, updateDelivery } from '../integrations/index.js';
-import { readVariableForApp, requireAgentTier } from '../project-config/index.js';
+import { readVariableForApp, recordAgentAct, requireAgentTier } from '../project-config/index.js';
 import {
   activeCoolifyIntegrations,
   type CoolifyIntegrationRow,
@@ -205,6 +205,8 @@ async function copiedValue(
     { kind: 'environment', name: holder.environment, unnamed: COOLIFY_UNNAMED },
     'read',
     COOLIFY_TIER_GRANTORS,
+    undefined,
+    'coolify.env.copy-from',
   );
   const target = requireTarget(holder, from.resourceUuid);
   const client = buildClient(buildContextFromBinding<CoolifyConfig, CoolifySecrets>(holder.pair));
@@ -244,6 +246,8 @@ export async function setCoolifyEnv(input: EnvSetInput) {
       { kind: 'environment', name: row.environment, unnamed: COOLIFY_UNNAMED },
       'configure',
       COOLIFY_TIER_GRANTORS,
+      undefined,
+      null,
     );
   }
   const source = await sourceOf(input, row);
@@ -313,6 +317,15 @@ async function audited(
   fingerprint: string | null = null,
   from: CopiedFrom | null = null,
 ): Promise<void> {
+  await recordAgentAct({
+    projectId: input.projectId,
+    agency: input.agency,
+    userId: input.actorId,
+    resource: { kind: 'environment', name: row.environment },
+    act: 'configure',
+    door: eventName,
+    detail: { key: input.key, application: target.label },
+  });
   const deliveryId = await recordDelivery({
     bindingId: row.id,
     direction: 'outbound',

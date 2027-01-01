@@ -191,8 +191,8 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'PUT /api/projects/:id/support/owner-credentials/:bindingId',
     // ISS-1353: a project admin redacts a secret a room kept as written; the master does not run it
     'POST /api/projects/:id/support/rooms/:roomId/actions/:actionId/redaction',
-    // ISS-1348: the Secrets page mints a person's one-time write URL (an agent is refused
-    // SUPPORT_SECRET_ASK_PERSON_ONLY), and the person PUTs the value to it with the token as credential
+    // ISS-1348: the Secrets page mints a one-time write URL (an agent too for a testing credential,
+    // ISS-2418), and the person PUTs the value to it with the token as credential
     'POST /api/projects/:id/support/secrets/requests/:ask/write-url',
     'DELETE /api/projects/:id/testing-profiles/:profileId',
     'POST /api/projects/:id/variables/:variable/copy',

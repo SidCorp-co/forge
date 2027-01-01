@@ -20,6 +20,7 @@ vi.mock('./service.js', () => ({
 }));
 vi.mock('../project-config/index.js', async (original) => ({
   ...(await original<object>()),
+  recordAgentAct: async () => undefined,
   readTierFacts: async () => ({
     environments: {},
     declared: {},
