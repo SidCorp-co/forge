@@ -161,7 +161,6 @@ export async function decideAs(
     input.decision === 'approve'
       ? await goToProduction(room, input, project.id, person, asHim)
       : null;
-  // the approver whose Forge account the chat account is linked to, named (ISS-2279 c73)
   const approver = (await personBesideHolders(project.id, person.userId))?.name ?? null;
   return {
     ok: true,

@@ -77,7 +77,6 @@ function earlierOf(
 export interface OpenReleaseRun {
   runId: string;
   version: string;
-  /** The heads it records before shipping: its owed tag's commit, and each merge step's head. */
   heads: string[];
   issueIds: string[];
 }
@@ -87,14 +86,12 @@ export interface ServedCarriageDeps extends ServedOverDeps {
   open?(projectId: string): Promise<OpenReleaseRun[]>;
 }
 
-/** A release run as the open lineage reads it, or null where it shipped, ended or is no release batch. */
 export function openReleaseOf(
   r: Pick<ReleaseReadRun, 'id' | 'version' | 'status' | 'releasedAt' | 'metadata' | 'roster'>,
 ): OpenReleaseRun | null {
   const live = LIVE_PIPELINE_RUN_STATUSES.includes(r.status as PipelineRunStatus);
   if (r.metadata.source !== 'release-batch' || r.releasedAt || !live) return null;
   const issueIds = issueIdsOf((r.roster ?? {}) as Record<string, unknown>);
-  // a release that merges requests runs no job and reports no range: its steps name its heads
   const heads = [
     tagOwedOf(r.metadata)?.commit,
     ...(mergeStepsOf(r.metadata) ?? []).map((step) => step.headSha),

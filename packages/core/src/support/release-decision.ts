@@ -140,10 +140,6 @@ async function byDeclaration(
   return decideAsDeclared(room, input, project, said, covering);
 }
 
-/**
- * An unlinked speaker no declaration covers (ISS-2279 c73, FB-1898): refused naming both ways in,
- * the link an admin names where they are one of the release's approvers, and the declaration.
- */
 async function notLinkedNorDeclared(
   project: { id: string; slug: string },
   who: string,

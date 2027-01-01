@@ -133,7 +133,6 @@ async function cut(): Promise<{ runId: string; version: string; issueId: string 
   return { runId, version: String(version), issueId };
 }
 
-/** The deploy a release job made before it ended done: one that deployed nothing finishes nothing (ISS-2403 c16). */
 const deployedByItsJob = (runId: string) =>
   db.execute(sql`
     INSERT INTO release_attempts (run_id, stage, idempotency_key, verdict)
