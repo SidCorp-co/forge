@@ -2466,7 +2466,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RULING_ROOM_NOT_VOICED",
 	/** An unmapped speaker's decision the project declares them for no act at all (REQ-90 BC-15, ISS-1432). */
 	"SUPPORT_DECIDER_NOT_DECLARED",
-	/** Beside SUPPORT_DECIDER_NOT_DECLARED: the link to a release approver's Forge account that would admit the go (ISS-2279 c73). */
 	"SUPPORT_DECIDER_NOT_LINKED",
 	/** A declared speaker's decision of an act their declaration does not cover (REQ-90 BC-15). */
 	"SUPPORT_DECIDER_ACT_NOT_DECLARED",
