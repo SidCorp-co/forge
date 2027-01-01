@@ -33,8 +33,50 @@ const NAMED = 5;
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 
 const QUOTED_LINE = /^\s*>/;
-const ATTRIBUTION = /^\s*(?:>+\s*)?(?:[—–]|--|~)\s*\S|^\s*>+\s*[\p{Lu}@][^:\n]{0,60}:\s/u;
-const HANDED = /\b(?:said|wrote|asked|says|writes|asks)\s*:\s*$/i;
+const SIGNED = /^\s*(?:>+\s*)?(?:[—–]|--|~)\s*\S/;
+const SAID_EN = 'said|wrote|asked|says|writes|asks|replied|answered|commented|posted';
+const SAID_VI = 'nói|viết|hỏi|bảo|nhắn|trả lời|yêu cầu|góp ý|phản hồi|chia sẻ|đề xuất|kể'; // i18n-allow: speech verbs read
+const HANDED = new RegExp(`(?:^|[\\s,])(?:${SAID_EN}|${SAID_VI})(?=[\\s:,]).{0,60}:\\s*$`, 'iu');
+const SPEAKER = /^\s*(?:>+\s*)?([^:\n]{1,60}):(?:\s|$)/u;
+const set = (w: string): Set<string> => new Set(w.split(' '));
+const ROLE = set(
+  'owner user customer member admin operator decider lead manager pm ba client person',
+);
+const ROLE_VI = set('khách chủ'); // i18n-allow: role words read
+const KIN = set('anh chị em cô chú bác bạn ông bà'); // i18n-allow: kinship words that open a Vietnamese name
+const ARTICLE = set('a an the this that một các những'); // i18n-allow: articles read
+const LABEL = set(
+  'problem note outcome context why what how symptom evidence cause fix goal summary expected actual ' +
+    'observed rule question answer finding result example scope impact background update decision ' +
+    'reason warning tip important step steps hint criteria criterion plan todo',
+);
+const LABELS_VI =
+  'vấn đề|lưu ý|kết quả|nguyên nhân|bối cảnh|mục tiêu|ví dụ|tóm tắt|ghi chú|lý do|yêu cầu'; // i18n-allow: labels read
+const LABEL_VI = new RegExp(`^(?:${LABELS_VI})(?=\\s|$)`, 'iu');
+const isRole = (w: string): boolean => ROLE.has(w) || ROLE_VI.has(w);
+
+/** Whether `line` opens on who speaks ("Lan (owner, 12-31):"), not a label or the writer's own sentence. */
+function namesSpeaker(line: string): boolean {
+  const who =
+    (SPEAKER.exec(line)?.[1] ?? '')
+      .replace(/\([^)]*\)/g, ' ')
+      .split(',')[0]
+      ?.trim() ?? '';
+  const ws = who.split(/\s+/).filter(Boolean);
+  const first = ws[0]?.toLowerCase() ?? '';
+  if (ws.length === 0 || ws.length > 3 || LABEL_VI.test(who)) return false;
+  if (ws.some((w) => LABEL.has(w.toLowerCase()))) return false;
+  if (ARTICLE.has(first)) return isRole(ws[1]?.toLowerCase() ?? '');
+  return /^[\p{Lu}@]/u.test(ws[0] ?? '') || KIN.has(first) || isRole(first);
+}
+
+/** The nearest line from `from` stepping by `step` that is not blank. */
+function nearestText(lines: readonly string[], from: number, step: 1 | -1): string {
+  for (let j = from; j >= 0 && j < lines.length; j += step) {
+    if ((lines[j] ?? '').trim()) return lines[j] ?? '';
+  }
+  return '';
+}
 
 /**
  * Whether `text` carries a span in double quotes (straight, curly or guillemets), or a markdown
@@ -52,9 +94,14 @@ export function hasLongQuote(text: string): boolean {
     while (QUOTED_LINE.test(lines[end + 1] ?? '')) end++;
     const run = lines.slice(i, end + 1);
     const said = run.reduce((n, l) => n + words(l.replace(/^\s*>+/, '')), 0);
+    const before = nearestText(lines, i - 1, -1);
+    const handed =
+      !QUOTED_LINE.test(before) &&
+      (HANDED.test(before) || (/:\s*$/.test(before) && namesSpeaker(before)));
     const ofPerson =
-      HANDED.test(lines[i - 1] ?? '') ||
-      [...run, lines[end + 1] ?? ''].some((l) => ATTRIBUTION.test(l));
+      handed ||
+      SIGNED.test(nearestText(lines, end + 1, 1)) ||
+      run.some((l) => SIGNED.test(l) || namesSpeaker(l));
     if (said > LONG_QUOTE_WORDS && ofPerson) return true;
     i = end;
   }
