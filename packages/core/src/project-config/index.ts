@@ -109,11 +109,14 @@ export {
   listSecretNames,
   listTestingProfiles,
   readConfigChanges,
+  readTestingProfile,
   readPolicy as readEffectivePolicy,
   readProductionGap,
   readProjectDocument,
   SECRET_VALUE_MAX,
+  writeTestingProfile,
 } from './service.js';
+export { requireProfileWriter } from './profile-writer.js';
 export { secretSignInTier } from './sign-in-tier.js';
 export {
   hostOf,

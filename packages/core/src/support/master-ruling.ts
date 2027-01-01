@@ -47,7 +47,14 @@ export function rulingRefusalForMaster(
     project: input.project,
     act: input.act,
     item: input.item,
-    ruling: input.ruling ?? { act: '<the act, in their words>', environment: '<environment>' },
+    ...(input.act === 'testing_profile.declare'
+      ? { testing: input.testing ?? { environment: '<environment>', actors: {} } }
+      : {
+          ruling: input.ruling ?? {
+            act: '<the act, in their words>',
+            environment: '<environment>',
+          },
+        }),
   });
   const call = `POST /api/projects/${projectId}/support/master-rulings { "rid": "<the room it was said in>", ${fields.slice(1)}`;
   const lead = `In a room your project reaches, record ${input.act} at your own door, citing the same message: ${call}.`;

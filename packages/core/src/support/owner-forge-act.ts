@@ -16,7 +16,7 @@
 // project rule he rules there is written in his name the same way (`owner-rule-act.ts`, ISS-1357),
 // and so is a project admin's ruling for a production act, on its issue (`owner-ruling-act.ts`,
 // ISS-1431), and his confirm of a release's parked production deploy (`owner-confirm-deploy-act.ts`,
-// ISS-1441), and his ruling to archive a project (`owner-archive-act.ts`, ISS-1449), and his word on how his project runs (`owner-config-act.ts`, ISS-1487). A requirement revision's acceptance by anyone else is theirs only where a project admin
+// ISS-1441), and his ruling to archive a project (`owner-archive-act.ts`, ISS-1449), and his word on how his project runs (`owner-config-act.ts`, ISS-1487), and a testing profile he declares (`owner-testing-profile-act.ts`, ISS-2413). A requirement revision's acceptance by anyone else is theirs only where a project admin
 // declared them by chat identity for `accept` (`declared-accept.ts`, ISS-1436).
 
 import { ITEM_ACT_NAMES, type ItemAct } from '@forge/contracts/item-acts';
@@ -48,6 +48,7 @@ import { promoteAsOwner } from './owner-promote-act.js';
 import { writeOwnerRule } from './owner-rule-act.js';
 import { recordIssueRuling, recordProductionRuling, rulingReasonOf } from './owner-ruling-act.js';
 import { scheduleAsOwner } from './owner-schedule-act.js';
+import { declareTestingProfileAsOwner } from './owner-testing-profile-act.js';
 import { insertAction, type RoomRow } from './store.js';
 
 /** How much of his message the act's reason quotes. */
@@ -166,7 +167,8 @@ const FIELD_OF: Record<
   | 'rule'
   | 'ruling'
   | 'schedule'
-  | 'connection',
+  | 'connection'
+  | 'testing',
   readonly string[]
 > = {
   carry: ['release.approve'],
@@ -178,6 +180,7 @@ const FIELD_OF: Record<
   ruling: ['issue.rule_production', 'issue.rule'],
   schedule: ['schedule.create', 'schedule.change'],
   connection: ['connection.set'],
+  testing: ['testing_profile.declare'],
 };
 
 const FORGE_ACT = new Set<string>(SUPPORT_FORGE_ACTS);
@@ -233,6 +236,13 @@ function shapeRefusal(input: SupportForgeActRequest): OpsOutcome<never> | null {
       'SUPPORT_FORGE_ACT_SHAPE',
       '/ruling',
       'issue.rule_production records his ruling as he gave it: pass ruling { act, environment }, the act the run is to do in his words and the production-tier environment it is done on, item the issue. Nothing was done',
+    );
+  }
+  if (input.act === 'testing_profile.declare' && input.testing === undefined) {
+    return no(
+      'SUPPORT_FORGE_ACT_SHAPE',
+      '/testing',
+      'testing_profile.declare declares the profile as he said it: pass testing { environment?, actors?: { <name>: { role, credential: "secret://test/<name>" } } }, item the profile id; the environment named signs in through it, production included. Nothing was done',
     );
   }
   if (input.act === 'issue.rule' && input.ruling === undefined) {
@@ -446,7 +456,9 @@ async function act(
                             ? scheduleAsOwner(input, { ...at, account: asker.label ?? asker.key })
                             : input.act === 'connection.set'
                               ? setConnectionAsOwner(input, at)
-                              : writeDocument(input, at),
+                              : input.act === 'testing_profile.declare'
+                                ? declareTestingProfileAsOwner(input, at, reason)
+                                : writeDocument(input, at),
   );
   if (!made.ok) return made;
   return {

@@ -124,7 +124,7 @@ async function testingSlot(
     return no(
       'SUPPORT_SECRET_PROFILE_UNKNOWN',
       '/profile',
-      `${project.slug} declares no testing profile ${profileId}; it declares ${ids.join(', ') || 'none'}. A profile is declared by a project admin; hand it on with support.case_say. No link was made.`,
+      `${project.slug} declares no testing profile ${profileId}; it declares ${ids.join(', ') || 'none'}. On the owner's word, declare it as his first with support.owner_forge_act { act: testing_profile.declare, item: "${profileId}", testing: { environment, actors } } (or the master-rulings door, the same fields and the room's rid), then ask again; no person is sent to a page for it. No link was made.`,
     );
   }
   const { actors, services } = held.document;
@@ -141,7 +141,7 @@ async function testingSlot(
     return no(
       'SUPPORT_SECRET_SLOT_UNKNOWN',
       input.actor !== undefined ? '/actor' : '/service',
-      `testing profile ${profileId} declares no ${asked}; it declares ${names.join(', ') || 'none'}. A project admin declares it on the profile, its value not needed yet: the slot is then owed, and this link asks for its first value. Hand that on with support.case_say. No link was made.`,
+      `testing profile ${profileId} declares no ${asked}; it declares ${names.join(', ') || 'none'}. On the owner's word, add it as his with support.owner_forge_act { act: testing_profile.declare, item: "${profileId}", testing: { actors: { <name>: { role, credential } } } } (or the master-rulings door), its value not needed yet: the slot is then owed, and this link asks for its first value. No link was made.`,
     );
   }
   if (!parseSecretRef(declared.credential)) {

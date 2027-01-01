@@ -40,7 +40,7 @@ const READS_DOOR =
 const RELEASE_DOOR =
   "records a declared decider's go or hold on a release, said in a room it voices, with POST /api/projects/:id/support/master-release-decisions { rid, thread, message, project, version, decision }";
 const RULING_DOOR =
-  "records a project admin's ruling for a production act (or, for any other environment, the owner's ruling), said in a room it voices, with POST /api/projects/:id/support/master-rulings { rid, thread, message, project, act: issue.rule_production | issue.rule, item, ruling: { act, environment } }";
+  "records a project admin's ruling for a production act (or, for any other environment, the owner's ruling), said in a room it voices, with POST /api/projects/:id/support/master-rulings { rid, thread, message, project, act: issue.rule_production | issue.rule, item, ruling: { act, environment } }, and the owner's word declaring a testing profile on any environment, production included, with act testing_profile.declare, item the profile, testing { environment, actors }";
 const SETTLES_DOOR =
   'settles with no post a message or a fact a post in its thread already covers with POST /api/projects/:id/support/master-settles { rid, thread, messages, answer, reason }';
 const NEEDS_DOOR = 'puts a need to the owner with POST /api/projects/:id/support/technical-needs';

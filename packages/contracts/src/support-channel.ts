@@ -433,6 +433,8 @@ export const SUPPORT_FORGE_ACTS = [
 	"schedule.create",
 	"schedule.change",
 	"connection.set",
+	// a testing profile he declares in the room, attached to an environment, production included (ISS-2413 c6)
+	"testing_profile.declare",
 ] as const;
 export type SupportForgeAct = (typeof SUPPORT_FORGE_ACTS)[number];
 
@@ -567,6 +569,27 @@ export const supportForgeActRequestSchema = z.strictObject({
 		.describe(
 			"connection.set, item the Sentry connection's label or id: only what he changed of its non-secret fields, { label?: the connection's name, targets?: the whole list as it is to stand, [{ label, organizationSlug, projectSlug, environment? }] }; checked by the connection's own door, as him, and he must admin the organization. A secret (its auth token) is refused SUPPORT_CONNECTION_SECRET and never kept: the owner sets it on the Integrations page himself",
 		),
+	testing: z
+		.strictObject({
+			environment: z
+				.string()
+				.regex(/^[a-z][a-z0-9-]{0,62}$/, "an environment the project declares")
+				.optional(),
+			actors: z
+				.record(
+					z.string(),
+					z.strictObject({
+						role: z.string().trim().min(1).max(64),
+						credential: z.string().trim().min(1).max(200),
+						scope: z.array(z.string()).max(20).optional(),
+					}),
+				)
+				.optional(),
+		})
+		.optional()
+		.describe(
+			"testing_profile.declare only, item the profile's id: { environment?: the environment whose `testing` it becomes, production included; actors?: { <name>: { role, credential: secret://test/<name> } } }. An actor named is added or replaced, every other part of a profile already held kept; a credential not stored yet is owed, and its value is then written by the master (a new test secret) or through support.secret_link. Written through the profile's own door as him: his own account needs project.admin, else PERMISSION_FORBIDDEN and nothing written",
+		),
 	ruling: z
 		.strictObject({
 			act: z.string().trim().min(3).max(300),
@@ -584,6 +607,7 @@ export type SupportForgeActRequest = z.infer<
 export const SUPPORT_MASTER_RULING_ACTS = [
 	"issue.rule_production",
 	"issue.rule",
+	"testing_profile.declare",
 ] as const;
 
 export const supportMasterRulingRequestSchema = supportForgeActRequestSchema
@@ -593,6 +617,7 @@ export const supportMasterRulingRequestSchema = supportForgeActRequestSchema
 		project: true,
 		item: true,
 		reason: true,
+		testing: true,
 	})
 	.extend({
 		rid: z
@@ -604,13 +629,11 @@ export const supportMasterRulingRequestSchema = supportForgeActRequestSchema
 		act: z
 			.enum(SUPPORT_MASTER_RULING_ACTS)
 			.describe(
-				"issue.rule_production for a production-tier environment, issue.rule for any other",
+				"issue.rule_production for a production-tier environment, issue.rule for any other; testing_profile.declare for a testing profile the owner declares, item its id, with testing",
 			),
-		ruling: supportForgeActRequestSchema.shape.ruling
-			.unwrap()
-			.describe(
-				"{ act: what is to be done, in their words; environment: the project's environment it is done on }",
-			),
+		ruling: supportForgeActRequestSchema.shape.ruling.describe(
+			"issue.rule and issue.rule_production: { act: what is to be done, in their words; environment: the project's environment it is done on }",
+		),
 	});
 export type SupportMasterRulingRequest = z.infer<
 	typeof supportMasterRulingRequestSchema
