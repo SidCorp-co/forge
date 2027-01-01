@@ -359,8 +359,10 @@ export interface ProductionActEvent {
 	actor: string | null;
 	act: "read" | "write" | "configure";
 	door: string;
+	doorLabel: string;
 	resource: { kind: string; name: string | null };
 	tokenId: string | null;
+	credentialLabel: string | null;
 	seat: string | null;
 	runId: string | null;
 }
@@ -369,4 +371,40 @@ export interface ProductionActEvent {
 export interface OrgActivityRecent {
 	projectId: string;
 	items: OrgActivityEvent[];
+}
+
+export const PRODUCTION_ACTS_PAGE = 50;
+export const PRODUCTION_ACTS_PAGE_MAX = 200;
+
+export interface ProductionActItem {
+	id: string;
+	at: string;
+	actor: string | null;
+	actorId: string | null;
+	agency: string;
+	credential: { id: string; label: string | null } | null;
+	act: ProductionActEvent["act"];
+	door: string;
+	doorLabel: string;
+	resource: { kind: string; name: string | null };
+	seat: string | null;
+	runId: string | null;
+}
+
+export interface ProductionActFacet {
+	value: string;
+	label: string;
+	n: number;
+}
+
+export interface ProductionActsPage {
+	projectId: string;
+	total: number;
+	items: ProductionActItem[];
+	next: string | null;
+	facets: {
+		doors: ProductionActFacet[];
+		resources: ProductionActFacet[];
+		actors: ProductionActFacet[];
+	};
 }

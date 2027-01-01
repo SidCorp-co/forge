@@ -32,7 +32,7 @@ import { readGateProfile } from './gates.js';
 import { projectConfigPorts } from './ports.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
-import { tierActExceeds, tierDecisionOf } from './tiers.js';
+import { admittedAt, tierActExceeds, tierDecisionOf } from './tiers.js';
 import { issueOf, noteOnIssue } from './variables-issue.js';
 import {
   createNamedSecret,
@@ -133,12 +133,12 @@ export async function admitWriter(
         { kind: 'environment', name: target.environment },
         'configure',
       );
-      if (decision.reach === 'allow') return;
+      if (await admittedAt(projectId, decision, [target.key ?? null, target.environment])) return;
       throw tierActExceeds(
         decision,
         `a holder of ${ENV_MANAGE}`,
         decision.reach === 'approval'
-          ? `Propose this plain change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals; it takes effect when a holder of ${ENV_MANAGE} approves it. A secret or file value you write here directly.`
+          ? `Or propose this plain change on the issue that needs it with POST /api/projects/${projectId}/variables/proposals. A secret or file value you write here directly.`
           : undefined,
       );
     }

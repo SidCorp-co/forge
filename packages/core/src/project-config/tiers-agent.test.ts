@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 const policy = vi.hoisted(() => ({ tiers: undefined as unknown }));
 vi.mock('./service.js', () => ({ readProjectConfig: async () => null }));
 vi.mock('./production-acts.js', () => ({ recordProductionAct: async () => true }));
+vi.mock('./tier-approvals.js', () => ({
+  approvalFor: async () => null,
+  approvalDetail: () => ({}),
+}));
 vi.mock('./ports.js', () => ({
   projectConfigPorts: () => ({
     tierPolicyInForce: async () =>
@@ -34,7 +38,7 @@ describe('an agent act on a secret is held at its tier (ISS-2034)', () => {
       refusals: [
         {
           detail: expect.stringMatching(
-            /secret `probe` is production tier .*not declared.*`configure`.*waits for a person only because this project's own tier policy chooses `approval`.*nothing was written or queued: a person may make the change.*GET \/api\/projects\/:id\/tiers/s,
+            /secret `probe` is production tier .*not declared.*`configure`.*takes a person's word only because this project's own tier policy chooses `approval`.*nothing was written or queued: ask a person in the room for their word naming `probe`, record it with POST \/api\/projects\/:id\/support\/tier-approvals .*never send them to a page.*GET \/api\/projects\/:id\/tiers/s,
           ),
         },
       ],

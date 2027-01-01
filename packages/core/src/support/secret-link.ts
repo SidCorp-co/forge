@@ -50,7 +50,9 @@ export interface SecretLink {
   says: string;
 }
 
-/** The write URL a token opens, with the command that PUTs a file's contents there. */
+/** The write URL a token opens, and the command that PUTs a file's contents to it; only `url` holds the token. */
+export const SECRET_WRITE_URL_SLOT = '<url>';
+
 export function secretWriteOf(web: string, token: string, expiresAt: Date): SecretWrite {
   const url = `${web}/api/secret-writes/${token}`;
   return {
@@ -58,7 +60,7 @@ export function secretWriteOf(web: string, token: string, expiresAt: Date): Secr
     method: 'PUT',
     expiresAt: expiresAt.toISOString(),
     minutes: SECRET_WRITE_TTL_MINUTES,
-    command: `curl -X PUT --data-binary @<file holding the value> '${url}'`,
+    command: `curl -X PUT --data-binary @<file holding the value> '${SECRET_WRITE_URL_SLOT}'`,
   };
 }
 
@@ -86,7 +88,7 @@ export function slotSays(
       ? 'This slot already holds a value: its page says so and that nothing is to do. Ask the person only whether it is to be replaced, and give the link for that.'
       : 'Give this link as the place to enter the value: it opens that one request, with your reason and the value’s shape, and the value is kept in Forge’s vault, never in chat.',
     write
-      ? `Where the value sits in a file or a terminal, give the command too: it sets the slot once and only within ${SECRET_WRITE_TTL_MINUTES} minutes, and reads nothing.`
+      ? `Where the value sits in a file or a terminal, give the command too, \`write.url\` in place of ${SECRET_WRITE_URL_SLOT}: it sets the slot once and only within ${SECRET_WRITE_TTL_MINUTES} minutes, and reads nothing.`
       : 'Where the value sits in a file or a terminal, ask again with presign: true for a one-time write URL.',
     'You will be told in this thread once it holds a value; say which secret arrived and never post its fingerprint; never ask for the value in chat, never write a settings address by hand, and never ask anyone to rotate it.',
   ].join(' ');

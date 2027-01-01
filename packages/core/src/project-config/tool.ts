@@ -24,6 +24,7 @@ import { need } from '../lib/tool-args.js';
 import { envelopeOf } from '../lib/write-envelope.js';
 import { onArg, requireDeclaredOn } from '../permissions/index.js';
 import { listBindings, readBinding, writeBinding } from './bindings.js';
+import { writeProjectConfig } from './config-acts.js';
 import {
   GATES_WRITE_SHAPE,
   gateCatalog,
@@ -31,7 +32,7 @@ import {
   readGatesWithChanges,
   writeGates,
 } from './gates.js';
-import { type Held, readProjectConfig, writeProjectConfig } from './service.js';
+import { type Held, readProjectConfig } from './service.js';
 import { storedWhere } from './stored-where.js';
 import { BINDINGS_CARDS, CARDS } from './tool.cards.js';
 

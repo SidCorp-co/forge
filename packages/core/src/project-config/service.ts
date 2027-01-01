@@ -214,19 +214,6 @@ function repoPathOf(config: unknown): { repoPath?: string } {
   return typeof path === 'string' && path ? { repoPath: path } : {};
 }
 
-/** The project document's own door: every key but `gates`, which only its door changes. */
-export function writeProjectConfig(input: {
-  projectId: string;
-  userId: string;
-  agency: ActorAgency;
-  baseRevision: number | null;
-  raw: unknown;
-  /** Why it is written, with the places it changes: kept with the revision it writes (ISS-1487). */
-  change?: ConfigChangeRecord;
-}): Promise<WriteOutcome<ProjectDocument>> {
-  return writeProjectDocument(input);
-}
-
 /**
  * The gates a document holds, in key order (ISS-963): the stored document comes back from jsonb in
  * its key order and the write's parse re-emits the schema's, so only a canonical form says whether

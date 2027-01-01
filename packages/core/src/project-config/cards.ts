@@ -77,7 +77,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     ],
     practice: [
       'A secret, a file or a credential you need is never proposed (VARIABLE_PROPOSAL_SENSITIVE): a credential holding env.manage, or the project master outside strict, writes it directly at POST …/variables, logged with who and which credential.',
-      'The project master writes a plain value directly where its tier policy lets an agent configure (org start: sandbox, development); past it, it proposes (TIER_ACT_EXCEEDS names the tier).',
+      'The project master writes a plain value directly on every tier, recorded as its act; where the project’s own tier policy holds one (TIER_ACT_EXCEEDS), ask the person in the room for their word naming it and record it at POST …/support/tier-approvals, never a page, or propose it.',
       'A set left without `protected` keeps the variable’s own; no proposal turns protection off (VARIABLE_PROPOSAL_UNPROTECTS).',
     ],
     example: {
@@ -125,7 +125,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     },
     // forge 2026-10-17..11-16: 3 of 5 creates forbidden to agents; galewshot 2026-12-29: ISS-2374
     redFlag:
-      'Asking a person for env.manage to store a secret without reading `writes`; an agent without env.manage writing a plain variable past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'Asking a person for env.manage to store a secret without reading `writes`; an agent without env.manage writing a plain variable past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master the project’s policy holds, TIER_ACT_EXCEEDS: ask the person in the room for their word naming it and record it at POST …/support/tier-approvals, never a page).',
     family: 'setup',
     audience: ['person', 'master'],
     scenarios: [
@@ -145,7 +145,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: { baseVersion: 2, value: '600' },
     // forge: both writes in the window were the steward's, forbidden
     redFlag:
-      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master the project’s policy holds, TIER_ACT_EXCEEDS: ask the person in the room for their word naming it and record it at POST …/support/tier-approvals, never a page).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward writing a variable’s value, forbidden'],
@@ -161,7 +161,7 @@ export const PROJECT_CONFIG_REST_CARDS = {
     example: {},
     // forge: 2 of 3 deletes, the steward's, forbidden
     redFlag:
-      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master past its tier: TIER_ACT_EXCEEDS).',
+      'An agent without env.manage writing a plain variable directly past its tier: it is refused VARIABLE_AGENT_PROPOSES and proposes instead (a master the project’s policy holds, TIER_ACT_EXCEEDS: ask the person in the room for their word naming it and record it at POST …/support/tier-approvals, never a page).',
     family: 'setup',
     audience: ['person'],
     scenarios: ['the steward deleting a variable, forbidden: a person decides'],

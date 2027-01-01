@@ -4,6 +4,7 @@ import { fingerprintSecret } from '../integrations/index.js';
 import { logger } from '../lib/logger.js';
 import { requireDeclaredOn } from '../permissions/index.js';
 import { declaredSharedById } from './org-secrets-store.js';
+import { recordAgentAct } from './tiers.js';
 import {
   callerOf,
   decrypted,
@@ -60,6 +61,15 @@ async function readValueFor(
     return { id: held.id, key: held.key, environment: held.environment, value };
   });
   const { id: variableId, key, environment } = read;
+  await recordAgentAct({
+    projectId,
+    agency: caller.agency,
+    userId,
+    resource: { kind: 'environment', name: environment },
+    act: 'read',
+    door: act === 'copied' ? 'variables.copy' : 'secret.reveal',
+    detail: { [key.startsWith('secret://') ? 'ref' : 'key']: key },
+  });
   logger.info(
     {
       projectId,

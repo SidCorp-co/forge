@@ -133,7 +133,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         when: 'the value lives in another of the project’s Coolify apps (a token the bot app holds that the server app needs)',
         do: 'send fromApplication { resourceUuid, key } of that app instead of value: core reads it and writes it here, and you get the keys and the outcome, never the value',
         watch:
-          'an app no Coolify binding of this project names is refused COOLIFY_APPLICATION_NOT_BOUND; a key it does not hold COOLIFY_ENV_KEY_UNKNOWN; past your tier on either app’s environment TIER_ACT_EXCEEDS names who grants it',
+          'an app no Coolify binding of this project names is refused COOLIFY_APPLICATION_NOT_BOUND; a key it does not hold COOLIFY_ENV_KEY_UNKNOWN; a write on production is made and recorded; where the project’s tier policy holds it, TIER_ACT_EXCEEDS: ask the person in the room for their word naming it and record it at POST …/support/tier-approvals, never a page',
       },
     ],
     practice: [
@@ -156,7 +156,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         when: 'a mounted configuration file of the app must change (`/etc/gwork/server.yaml`)',
         do: 'put mountPath and the whole new content, with redeploy where the app must read it now; check the answer’s size and sha256 against what you sent',
         watch:
-          'a path the app holds no file mount at, or a directory, is refused COOLIFY_MOUNT_UNKNOWN naming the file mounts it holds, and nothing is created; past your tier on the binding’s environment TIER_ACT_EXCEEDS names who grants it',
+          'a path the app holds no file mount at, or a directory, is refused COOLIFY_MOUNT_UNKNOWN naming the file mounts it holds, and nothing is created; a write on production is made and recorded; where the project’s tier policy holds it, TIER_ACT_EXCEEDS: ask the person in the room for their word naming it and record it at POST …/support/tier-approvals, never a page',
       },
     ],
     practice: [

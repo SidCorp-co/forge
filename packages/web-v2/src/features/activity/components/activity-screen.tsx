@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils/cn";
 import { useOrgActivity } from "../hooks";
 import { ActivityPeek } from "./activity-peek";
 import { ActivityLanes, type LaneGroup } from "./lanes";
+import { ProductionActs } from "./production-acts";
 
 export const ACTIVITY_LIST = "/activity";
 export const projectHref = (slug: string) => `/projects/${encodeURIComponent(slug)}`;
@@ -45,7 +46,8 @@ const GROUP_TONE: Record<OrgActivityGroup, LegendTone> = { you: "you", working: 
 
 type Show = "all" | OrgActivityGroup;
 const SHOWS: readonly Show[] = ["all", ...ORG_ACTIVITY_GROUPS];
-type View = "batches" | "releases";
+type View = "batches" | "releases" | "production";
+const VIEWS: readonly View[] = ["batches", "releases", "production"];
 
 function groupsOf(data: OrgActivity, show: Show, t: Copy): LaneGroup[] {
   return ORG_ACTIVITY_GROUPS.filter((g) => show === "all" || show === g).map((g) => ({
@@ -168,6 +170,7 @@ function ViewSwitch({ view, onView, t }: { view: View; onView: (v: View) => void
           options={[
             { value: "batches", label: t("activity.view.batches") },
             { value: "releases", label: t("activity.view.releases") },
+            { value: "production", label: t("activity.view.production") },
           ]}
         />
       </span>
@@ -183,7 +186,8 @@ export function ActivityScreen(): ReactNode {
   const { activeOrgId } = useActiveOrg();
   const q = useOrgActivity(activeOrgId);
   const [params, setParams] = useUrlParams();
-  const view: View = params.get("view") === "releases" ? "releases" : "batches";
+  const raw = params.get("view");
+  const view: View = (VIEWS as readonly string[]).includes(raw ?? "") ? (raw as View) : "batches";
   const updating = q.isFetching && !q.isLoading;
   const title = (live?: string) => <PageTitle after={live ? <Live at={live} updating={updating} /> : undefined}>{t("activity.title")}</PageTitle>;
   if (!activeOrgId) {
@@ -201,8 +205,8 @@ export function ActivityScreen(): ReactNode {
       {(data) => (
         <div className="grid min-h-full grid-cols-1 content-start bg-app" data-testid="activity-screen">
           {title(data.generatedAt)}
-          <ViewSwitch view={view} onView={(v) => setParams({ view: v === "batches" ? null : v })} t={t} />
-          <ActivityList data={data} orgId={activeOrgId} view={view} />
+          <ViewSwitch view={view} onView={(v) => setParams({ view: v === "batches" ? null : v, ...(v === "production" ? {} : { project: null, door: null, resource: null, actor: null }) })} t={t} />
+          {view === "production" ? <ProductionActs orgId={activeOrgId} projects={data.projects} /> : <ActivityList data={data} orgId={activeOrgId} view={view} />}
         </div>
       )}
     </QueryBoundary>

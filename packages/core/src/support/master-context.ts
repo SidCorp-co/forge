@@ -58,6 +58,7 @@ import { sharedReach } from './shared-thread.js';
 import { STALL_THREAD_PREFIX } from './stall-wake.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { projectThreadOfRoom, TOP_LEVEL } from './thread.js';
+import { mountTierApprovalRoutes } from './tier-approval.js';
 
 /** How many recent threads of each other group are shown, with how many of their newest lines. */
 const GROUP_THREADS = 5;
@@ -397,6 +398,7 @@ export function mountMasterReadRoutes(routes: Hono<{ Variables: AuthVars }>): vo
   mountMasterThreadFileRoute(routes);
   mountCarryRoute(routes);
   mountMasterRecordRoutes(routes);
+  mountTierApprovalRoutes(routes);
   mountMasterFixRoutes(routes);
   mountMasterLedgerRoutes(routes);
   mountMasterDraftRoutes(routes);

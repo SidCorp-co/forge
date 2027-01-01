@@ -1,10 +1,10 @@
 import { ORG_ACTIVITY_GROUPS, type OrgActivity, type OrgActivityGroup, orgRoom } from "@forge/contracts/org-activity";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useActiveOrg } from "@/features/orgs";
 import { pacedPoll } from "@/lib/api/poll-pace";
 import { useRoom } from "@/lib/ws/use-room";
-import { activityApi } from "./api";
+import { activityApi, type ProductionActsFilter } from "./api";
 
 /** The root the event router invalidates on `org.activity.changed` (`lib/ws/event-router.ts`). */
 export const ORG_ACTIVITY_ROOT = "org-activity";
@@ -128,4 +128,20 @@ export function useProjectCleanup(projectId: string, open: boolean) {
     enabled: open,
   });
   return { ledger, reports };
+}
+
+export const ORG_ACTIVITY_PRODUCTION_ROOT = "org-activity-production";
+
+export function useProductionActs(orgId: string | null, projectId: string | null, filter: ProductionActsFilter) {
+  const door = filter.door ?? "";
+  const resource = filter.resource ?? "";
+  const actor = filter.actor ?? "";
+  return useInfiniteQuery({
+    queryKey: [ORG_ACTIVITY_PRODUCTION_ROOT, orgId ?? "", projectId ?? "", door, resource, actor],
+    queryFn: ({ pageParam }) => activityApi.productionActs(orgId as string, projectId as string, { door, resource, actor, before: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next,
+    enabled: Boolean(orgId && projectId),
+    placeholderData: keepPreviousData,
+  });
 }

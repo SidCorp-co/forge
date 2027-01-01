@@ -26,6 +26,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { formatIssueRef } from '../lib/issue-ref.js';
+import { credentialLabelOf, doorLabelOf } from './production-acts.js';
 
 const rowsOf = <T>(r: unknown) => [...(r as Iterable<T>)];
 const list = (values: readonly string[]) =>
@@ -57,8 +58,19 @@ interface EventRow {
   ref: string | null;
   span: string | null;
   issue_title: string | null;
-  production: ProductionActEvent | null;
+  production: HeldProductionAct | null;
 }
+
+type HeldProductionAct = Omit<ProductionActEvent, 'doorLabel' | 'credentialLabel'> & {
+  tokenName: string | null;
+  deviceName: string | null;
+};
+
+const productionOf = ({ tokenName, deviceName, ...a }: HeldProductionAct): ProductionActEvent => ({
+  ...a,
+  doorLabel: doorLabelOf(a.door),
+  credentialLabel: credentialLabelOf(tokenName, deviceName),
+});
 
 /**
  * Each project's events at or after `since` (all of them where null), newest first: at most `limit`
@@ -170,10 +182,14 @@ export async function readProjectEvents(
         ) it ON true
         LEFT JOIN LATERAL (
           SELECT jsonb_build_object(
-                   'actor', u.display_name, 'act', a.act, 'door', a.door,
+                   'actor', COALESCE(NULLIF(u.display_name, ''), NULLIF(split_part(u.email, '@', 1), '')),
+                   'act', a.act, 'door', a.door,
                    'resource', jsonb_build_object('kind', a.resource_kind, 'name', a.resource_name),
-                   'tokenId', a.token_id, 'seat', a.seat, 'runId', a.run_id) AS production
+                   'tokenId', a.token_id, 'seat', a.seat, 'runId', a.run_id,
+                   'tokenName', t.name, 'deviceName', d.name) AS production
             FROM production_acts a LEFT JOIN users u ON u.id = a.actor_id
+            LEFT JOIN personal_access_tokens t ON t.id = a.token_id
+            LEFT JOIN devices d ON d.id = t.device_id
            WHERE e.kind = 'production_act' AND a.id::text = e.span
         ) pa ON true
        WHERE e.at IS NOT NULL
@@ -196,7 +212,11 @@ export async function readProjectEvents(
       ...(r.to_status ? { to: r.to_status } : {}),
       ...(r.from_status ? { from: r.from_status } : {}),
       ...(r.ref ? { ref: r.ref } : {}),
-      ...(r.production ? { production: r.production } : r.span ? { span: r.span } : {}),
+      ...(r.production
+        ? { production: productionOf(r.production) }
+        : r.span
+          ? { span: r.span }
+          : {}),
     });
   }
   return out;

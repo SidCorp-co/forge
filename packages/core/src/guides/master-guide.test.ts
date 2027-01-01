@@ -66,8 +66,10 @@ describe('the master skill is a map, its method served by core (ISS-1251)', () =
     expect(SKILL).toContain('A person\'s "is it done?" is read, not asked.');
     expect(MASTER).toContain('Whether work is done is read from production, not asked of a person');
     expect(MASTER).toContain(
-      'a read that would need a write, a sign-up, a reset or a payment is a question',
+      "A sign-up, a reset or a payment on someone's account stays a question",
     );
+    expect(MASTER).toContain('ask the person in the room for their word naming the act');
+    expect(MASTER).not.toContain('Production holds a write');
     expect(MASTER).toContain('one word reopens it');
   });
 

@@ -308,6 +308,17 @@ export const ROOM_WORK_SCENARIOS: readonly CardScenario[] = [
     teaches: [/record it at once/i, /issue\.rule_production/],
   },
   {
+    name: 'a production act the project’s policy holds, sent to a page for approval: ISS-2418',
+    card: 'POST /api/projects/:id/support/tier-approvals',
+    source:
+      'ISS-2418 judge at 0.4.0-dev.1200: an admin named the acts in a room, the agent recorded a ruling, and both acts were still refused TIER_ACT_EXCEEDS',
+    situation:
+      'A production act is refused TIER_ACT_EXCEEDS under a project policy that asks approval',
+    bad: 'the agent sent the person to the approvals page, or recorded a ruling the tier check never read',
+    good: 'ask the person in the room for their word naming the resource, record it at tier-approvals, and make the call again',
+    teaches: [/ask them in the room/i, /make the same call again/i],
+  },
+  {
     name: 'what a room told a master kept in a memory no later turn read: BC-10',
     card: 'POST /api/projects/:id/support/master-notes',
     source:

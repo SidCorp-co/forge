@@ -4,6 +4,8 @@
 // by name, a secret value never in a record or an answer, and reach past a caller's grants.
 // @direct-test-of packages/core/src/project-config/production-acts.ts
 // @direct-test-of packages/core/src/activity/events.ts
+// @direct-test-of packages/core/src/project-config/config-acts.ts
+// @direct-test-of packages/core/src/project-config/variables-read.ts
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,6 +174,67 @@ describe('orvio’s case: a master signs in to production with no approval, and 
   });
 });
 
+describe('c2 (1200’s judge): the acts that left no record now leave one', () => {
+  it('records an agent admin’s change to production in the project document, its profile delete and its secret reveal', async () => {
+    const admin = await createTestUser({ kind: 'agent' });
+    await addProjectMember(w.projectId, admin.id, 'admin');
+    const token = await patToken(admin.id, [w.projectId]);
+    const m = await master();
+    const made = await api(m.token, 'PUT', profileAt(w.projectId, 'prod'), profileBody('prod', {}));
+    expect(made.status, said(made)).toBe(200);
+
+    const held = await api(token, 'GET', `/api/projects/${w.projectId}/config`);
+    const document = structuredClone(held.body.document) as {
+      environments: Record<string, Record<string, unknown>>;
+    };
+    for (const env of Object.values(document.environments)) delete env.testing;
+    const written = await api(token, 'PUT', `/api/projects/${w.projectId}/config`, {
+      baseRevision: held.body.revision,
+      document,
+    });
+    expect(written.status, said(written)).toBeLessThan(300);
+
+    // unnamed by any environment, the profile reads as the strictest tier, so its delete is recorded
+    const gone = await api(token, 'DELETE', profileAt(w.projectId, 'prod'));
+    expect(gone.status, said(gone)).toBeLessThan(300);
+
+    const stored = await api(token, 'POST', `/api/projects/${w.projectId}/variables`, {
+      key: 'PAY_KEY',
+      value: PLANTED,
+      environment: 'production',
+      secret: true,
+      protected: false,
+    });
+    expect(stored.status, said(stored)).toBe(201);
+    const vid = String((stored.body as { id?: string }).id);
+    const revealed = await api(
+      token,
+      'POST',
+      `/api/projects/${w.projectId}/variables/${vid}/reveal`,
+    );
+    expect(revealed.status, said(revealed)).toBe(200);
+
+    const acts = await actsOf(w.projectId);
+    const mine = acts.filter((a) => a.actorId === admin.id);
+    expect(mine.find((a) => a.door === 'config.write')).toMatchObject({
+      tier: 'production',
+      resourceKind: 'environment',
+      resourceName: 'production',
+      detail: { change: 'changed' },
+    });
+    expect(mine.find((a) => a.door === 'testing-profile.delete')).toMatchObject({
+      resourceKind: 'testing-profile',
+      resourceName: 'prod',
+    });
+    expect(mine.find((a) => a.door === 'secret.reveal')).toMatchObject({
+      act: 'read',
+      resourceName: 'production',
+      detail: { key: 'PAY_KEY' },
+    });
+    expect(JSON.stringify(acts)).not.toContain(PLANTED);
+  });
+});
+
 describe('c3: a testing credential’s write URL is any agent’s of the project, and recorded', () => {
   it('mints it for an agent member, records the act on production, and refuses an agent outside', async () => {
     const m = await master();
@@ -204,6 +267,11 @@ describe('c3: a testing credential’s write URL is any agent’s of the project
     const minted = await api(m.token, 'POST', at);
     expect(minted.status, said(minted)).toBe(201);
     expect(minted.body).toMatchObject({ method: 'PUT' });
+    const token = String(minted.body.url).split('/').pop() ?? '';
+    expect(token.length).toBeGreaterThan(20);
+    for (const [field, value] of Object.entries(minted.body)) {
+      if (field !== 'url') expect(JSON.stringify(value), field).not.toContain(token);
+    }
     const [act] = await actsOf(w.projectId);
     expect(act).toMatchObject({
       door: 'secret.write-url',

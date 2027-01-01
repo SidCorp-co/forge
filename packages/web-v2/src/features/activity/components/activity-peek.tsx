@@ -6,7 +6,7 @@
 
 import type { OrgActivityEvent, OrgActivityProject, OrgActivityRelease, OrgActivityReleasingStage } from "@forge/contracts/org-activity";
 import { type ReactNode, useState } from "react";
-import { EnumBadge, enumLabel, type FullPage, LEGEND, PeekHead, PeekPanel, type PeekState, RowItem, RowList, StatusBadge, statusReading } from "@/design";
+import { EnumBadge, enumLabel, type FullPage, LEGEND, PeekHead, PeekPanel, type PeekState, RowItem, RowList, StatusBadge, statusReading, useUrlParams } from "@/design";
 import { useCopy, useCopyLocale, useInterfaceLanguage } from "@/lib/i18n/interface-language";
 import { issueHref } from "@/lib/routes/issues";
 import { formatAge } from "@/lib/utils/format";
@@ -85,7 +85,7 @@ function useEventLine() {
         const a = e.production;
         if (!a) return t("activity.event.productionAct");
         const on = a.resource.name ? `${a.resource.kind} ${a.resource.name}` : a.resource.kind;
-        return `${t("activity.event.productionAct")} · ${a.actor ?? "—"} · ${a.door} · ${on}`;
+        return [a.actor ?? "—", a.doorLabel, on, a.credentialLabel].filter(Boolean).join(" · ");
       }
     }
   };
@@ -122,6 +122,18 @@ function Recent({ orgId, projectId }: { orgId: string; projectId: string }) {
         </RowList>
       )}
     </details>
+  );
+}
+
+function ProductionLink({ slug }: { slug: string }) {
+  const t = useCopy();
+  const [, setParams] = useUrlParams();
+  return (
+    <div className="px-4.5 pt-4" data-testid="activity-production-link">
+      <RowList label={t("activity.prod.title")}>
+        <RowItem rowKey="production-acts" title={t("activity.prod.title")} onClick={() => setParams({ view: "production", project: slug, peek: null })} />
+      </RowList>
+    </div>
   );
 }
 
@@ -235,6 +247,7 @@ export function ActivityPeek({ row, orgId, peek, full, now }: { row: OrgActivity
       ) : null}
       <CleanupPart projectId={row.projectId} now={now} />
       <Recent orgId={orgId} projectId={row.projectId} />
+      <ProductionLink slug={row.slug} />
       <div className="pb-4" />
     </PeekPanel>
   );

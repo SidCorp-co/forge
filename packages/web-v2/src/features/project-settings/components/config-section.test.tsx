@@ -214,7 +214,7 @@ describe("a value is given in one step, in a form fit for its shape", () => {
 			c.method === "POST"
 				? {
 						status: 201,
-						body: { url: "https://forge.test/api/secret-writes/t", method: "PUT", expiresAt: "2026-11-19T07:15:00.000Z", minutes: 15, command: "curl -X PUT --data-binary @<file holding the value> 'https://forge.test/api/secret-writes/t'" },
+						body: { url: "https://forge.test/api/secret-writes/t", method: "PUT", expiresAt: "2026-11-19T07:15:00.000Z", minutes: 15, command: "curl -X PUT --data-binary @<file holding the value> '<url>'" },
 					}
 				: { hang: true },
 		);

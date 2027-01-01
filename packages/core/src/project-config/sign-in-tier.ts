@@ -13,6 +13,7 @@ import { RefusalError } from '../lib/refusal.js';
 import { recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './promotion-path.js';
 import { credentialRefs, listTestingProfiles, readProjectConfig } from './service.js';
+import { approvalDetail, approvalFor } from './tier-approvals.js';
 import { readTierFacts } from './tiers.js';
 
 export interface SignInTier {
@@ -83,8 +84,8 @@ function whereSaid(read: SignInTier, none: string): string {
   return read.environments.map((e) => `\`${e.name}\` (${e.tier}: ${e.via})`).join(', ');
 }
 
-function openingLine(projectId: string, tier: ResourceTier): string {
-  return `Core forces no approval on any tier (ISS-2418); this project's own \`${TIER_POLICY_SLUG}\` text chooses \`approval\` here, and the one line that opens it is \`"allows": { "${tier}": { "configure": "allow" } }\` in that text (PUT /api/projects/${projectId}/teaching/${TIER_POLICY_SLUG}), activated by a person holding project.admin; until then a person makes this same call.`;
+function openingLine(projectId: string, tier: ResourceTier, name: string): string {
+  return `Core forces no approval on any tier; this project's own \`${TIER_POLICY_SLUG}\` text chooses \`approval\` on ${tier}. Ask the person in the room for their word naming \`${name}\`, record it with POST /api/projects/${projectId}/support/tier-approvals { rid, thread, message, act: "configure", resource: { kind, name: "${name}" } }, then make this same call, recorded with their word; never send them to a page.`;
 }
 
 export function signInTierRefusal(input: {
@@ -97,7 +98,7 @@ export function signInTierRefusal(input: {
 }): RefusalError | null {
   const { projectId, read, what, none, act, grantors } = input;
   if (read.reach === 'allow') return null;
-  const detail = `${what} takes the strictest tier of the environments that sign in through it and of a \`secret:<name>\` line the tier policy declares for it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} waits for a person: ${grantors} may make it. ${openingLine(projectId, read.tier)} Nothing was written.`;
+  const detail = `${what} takes the strictest tier of the environments that sign in through it and of a \`secret:<name>\` line the tier policy declares for it: ${whereSaid(read, none)}. It is ${read.tier} tier, where this project's policy lets an agent configure as \`${read.reach}\`, so ${act} takes the word of ${grantors}. ${openingLine(projectId, read.tier, what.replace(/^testing profile |`/g, ''))} Nothing was written.`;
   return new RefusalError(
     [{ code: 'TIER_ACT_EXCEEDS', path: '/secret', detail }],
     'TIER_ACT_EXCEEDS',
@@ -113,7 +114,10 @@ export async function admitSignInAct(
   },
 ): Promise<void> {
   const refused = signInTierRefusal(input);
-  if (refused) throw refused;
+  const word = refused
+    ? await approvalFor(input.projectId, [input.resource.name, input.ref ?? null], 'configure')
+    : null;
+  if (refused && !word) throw refused;
   await recordProductionAct({
     projectId: input.projectId,
     tier: input.read.tier,
@@ -121,6 +125,6 @@ export async function admitSignInAct(
     door: input.door,
     resource: input.resource,
     agency: input.agency,
-    ...(input.ref ? { detail: { ref: input.ref } } : {}),
+    detail: { ...(input.ref ? { ref: input.ref } : {}), ...(word ? approvalDetail(word) : {}) },
   });
 }

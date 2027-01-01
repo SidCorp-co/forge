@@ -15,6 +15,7 @@ import { listIssues, writeScreenedRecordEvent } from '../issues/index.js';
 import { FORGE_RECORD_FIELD_BUDGET } from '../messaging/forge-record.js';
 import { actorFor, permissionRefusalFor, projectResource } from '../permissions/index.js';
 import { declaredEnvironments } from '../project-config/index.js';
+import { namesRuling } from './names-the-act.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
 
@@ -34,6 +35,13 @@ export function rulingReasonOf(
   byMaster = false,
 ): OpsOutcome<string> {
   const who = said.author ? `@${said.author}` : `account ${said.authorKey}`;
+  if (input.ruling && !namesRuling(quotedText, input.ruling)) {
+    return no(
+      'SUPPORT_RULING_MESSAGE_NOT_THE_ACT',
+      '/message',
+      `${input.message} names neither the environment \`${input.ruling.environment}\` nor the act (${input.ruling.act}) in ${who}'s own words, so it is no ruling for it: ask them in the room for their word naming the act, then cite that message. Nothing was recorded`,
+    );
+  }
   const lead = input.reason ? `${input.reason.trim()}. ` : '';
   const recorder = byMaster ? ', recorded by master-rulings for the voiced room' : '';
   const cite = `${who} asked for it in the room, message ${input.message} in thread ${input.thread} of group ${rid}${recorder}`;

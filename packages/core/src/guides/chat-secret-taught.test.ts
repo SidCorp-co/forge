@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/drizzle/migrations/0796_a_secret_sent_in_chat_is_taught_at_the_room_path_the_code_serves.sql
+// @direct-test-of packages/core/drizzle/migrations/0998_a_persons_word_in_a_room_approves_a_tier_act.sql
 import { describe, expect, it } from 'vitest';
 import {
   FORGE_MASTER_GUIDE,
@@ -35,7 +36,7 @@ describe('a secret sent in chat is taught at the path the code serves', () => {
       '/secrets/room/<name>',
       "secret://room/<name> in the project document's actingSecrets",
       '/acting-secrets/room/<name>',
-      "TIER_ACT_EXCEEDS unless the project's tier policy declares secret:<name>",
+      'the master asks the person named for their word in the room and records it, never a page',
     ]) {
       expect(room, said).toContain(said);
     }
@@ -47,7 +48,7 @@ describe('a secret sent in chat is taught at the path the code serves', () => {
       'projects/<projectId>/secrets/room/<name> -X PUT',
       "`secret://room/<name>` in the project document's `actingSecrets`",
       'projects/<projectId>/acting-secrets/room/<name>',
-      '`TIER_ACT_EXCEEDS` unless the tier policy declares `secret:<name>`',
+      "record the person's word from the room at `support/tier-approvals`",
     ]) {
       expect(master, said).toContain(said);
     }

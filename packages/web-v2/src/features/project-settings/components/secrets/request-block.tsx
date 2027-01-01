@@ -12,6 +12,10 @@ import { useFillSlot, useMintWriteUrl } from "../../secret-slots";
 import { ValueForm } from "./value-form";
 
 /** Where a slot is used, as a badge: its environment (amber where it is production), a test account or a connection. */
+function commandOf(minted: { command: string; url: string }): string {
+	return minted.command.replace("<file holding the value>", "secret.txt").replace("<url>", minted.url);
+}
+
 export function UseBadge({ slot }: { slot: SecretSlotView }) {
 	const t = useCopy();
 	if (slot.environment) return <Badge tone={slot.tier === "production" ? "amber" : "neutral"}>{sentenceCase(slot.environment)}</Badge>;
@@ -55,13 +59,13 @@ function TerminalCommand({ projectId, ask }: { projectId: string; ask: string })
 				<div data-testid="secret-command">
 					<div className="flex items-center gap-2 rounded-md bg-sunken px-3 py-2">
 						<code translate="no" className="min-w-0 flex-1 break-all font-mono text-12">
-							{minted.command.replace("<file holding the value>", "secret.txt")}
+							{commandOf(minted)}
 						</code>
 						<Button
 							variant="secondary"
 							size="sm"
 							onClick={() =>
-								void navigator.clipboard?.writeText(minted.command.replace("<file holding the value>", "secret.txt")).then(() => setCopied(true))
+								void navigator.clipboard?.writeText(commandOf(minted)).then(() => setCopied(true))
 							}
 						>
 							{copied ? t("settings.project.secrets.copied") : t("settings.project.secrets.copy")}

@@ -215,7 +215,7 @@ export function tierActRefusalDetail(input: {
 	const { kind, name, tier, act, reach, grantors, via, instead, subject } = input;
 	const left =
 		reach === "approval"
-			? `${act} there waits for a person only because this project's own tier policy chooses \`approval\` for it (core forces none), and nothing was written or queued: ${grantors} may make the change, or a person holding project.admin sets \`allows.${tier}.${act}\` to \`allow\` in that text and activates it`
+			? `${act} there takes a person's word only because this project's own tier policy chooses \`approval\` for it (core forces none), and nothing was written or queued: ${subject ? `${grantors} may make it` : `ask ${grantors} in the room for their word naming \`${name}\`, record it with POST /api/projects/:id/support/tier-approvals { rid, thread, message, act: "${act}", resource: { kind: "${kind}", name: "${name}" } } and make this same call again; never send them to a page`}`
 			: `${act} on it is not open to an agent: ${grantors} may change that`;
 	return `${subject ?? `${kind} \`${name}\``} is ${tier} tier (${via}), and the act needs \`${act}\`, which this project's policy allows an agent there as \`${reach}\`; ${left}. What each tier allows and which resource is which tier, under the policy in force: GET /api/projects/:id/tiers (the project's \`${TIER_POLICY_SLUG}\` text, where it has written one).${instead ? ` ${instead}` : ""}`;
 }

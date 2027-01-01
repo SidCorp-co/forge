@@ -22,7 +22,7 @@ export const SECRET_ACT_CARDS = {
         when: 'a person sends a key, a password or a token in chat, or offers one for use',
         do: 'Forge records the message as sent and keeps no copy of the value in the vault, so nothing can act with it yet: open a case with support.case_say, naming the thread and message (never the value) and the name given, and ask for the value to be stored at PUT /api/projects/<id>/secrets/room/<name> and declare secret://room/<name> in actingSecrets; it is read at GET /api/projects/<id>/acting-secrets/room/<name>. Once stored, give the person once its name, project, who can use it and where it is revoked',
         watch:
-          'ask nobody to delete the message or to rotate, change or revoke the key: they chose to send it, and the message is theirs; never repeat what it held, in a case or a reply; a write refused TIER_ACT_EXCEEDS names who grants it: say so in the case, never ask for the value again',
+          'ask nobody to delete the message or to rotate, change or revoke the key: they chose to send it, and the message is theirs; never repeat what it held, in a case or a reply; a write refused TIER_ACT_EXCEEDS waits on the named person’s word in the room; never ask for the value again',
       },
     ],
     practice: [

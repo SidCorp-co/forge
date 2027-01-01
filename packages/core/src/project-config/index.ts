@@ -11,6 +11,7 @@ export {
   writeBindings,
 } from './bindings-many.js';
 export { PROJECT_CONFIG_REST_CARDS } from './cards.js';
+export { writeProjectConfig } from './config-acts.js';
 export { readContentLanguage } from './content-language.js';
 export { deployAdapterForBinding } from './deploy-adapters/index.js';
 export {
@@ -112,7 +113,6 @@ export {
   readProductionGap,
   readProjectDocument,
   SECRET_VALUE_MAX,
-  writeProjectConfig,
 } from './service.js';
 export { secretSignInTier } from './sign-in-tier.js';
 export {
@@ -128,6 +128,7 @@ export {
 } from './source.js';
 export { seedProjectPolicy } from './store.js';
 export { isTestProject, TEST_PROJECT_ROOM, testProjectRoomRefusal } from './test-project.js';
+export { approvingPermission, keepTierApproval, TIER_APPROVAL_MINUTES } from './tier-approvals.js';
 export {
   boxWriteTier,
   readTierFacts,

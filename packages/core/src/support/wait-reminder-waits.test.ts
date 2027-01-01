@@ -103,7 +103,9 @@ describe('whether work is done is read from production before a person is asked'
     'a new expectation no requirement holds',
     'their own account or device',
     'your read attached as the proposed answer',
-    'a read that would need a write, a sign-up, a reset or a payment is a question',
+    'A production write is yours to make, recorded as your act',
+    'ask the person in the room for their word naming the act',
+    'never sending them to a page',
   ];
   const note = reminderNote(
     'check:waits-shop:2026-11-19',

@@ -25,6 +25,7 @@ import { projectConfigPorts } from './ports.js';
 import { type ProductionActDetail, recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
+import { approvalDetail, approvalFor } from './tier-approvals.js';
 import {
   looseningRefusals,
   policyLoosenings,
@@ -112,6 +113,16 @@ export type HeldResource = TierResource & {
   unnamed?: string;
 };
 
+export async function admittedAt(
+  projectId: string,
+  decision: TierDecision,
+  names: (string | null)[],
+) {
+  if (decision.reach === 'allow') return true;
+  if (decision.reach !== 'approval') return false;
+  return (await approvalFor(projectId, names, decision.act)) !== null;
+}
+
 export async function requireAgentTier(
   projectId: string,
   agency: 'human' | 'agent' | string,
@@ -123,7 +134,9 @@ export async function requireAgentTier(
 ): Promise<void> {
   if (agency !== 'agent') return;
   const decision = await tierDecisionOf(projectId, resource, act);
-  if (decision.reach === 'allow') {
+  const word =
+    decision.reach === 'approval' ? await approvalFor(projectId, [resource.name], act) : null;
+  if (decision.reach === 'allow' || word) {
     if (door === null) return;
     await recordProductionAct({
       projectId,
@@ -132,6 +145,7 @@ export async function requireAgentTier(
       door,
       resource: { kind: resource.kind, name: resource.name ?? null },
       agency,
+      ...(word ? { detail: approvalDetail(word) } : {}),
     });
     return;
   }

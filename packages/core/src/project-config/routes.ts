@@ -9,6 +9,7 @@ import { parseBearerHeader } from '../middleware/bearer.js';
 import { invalid, noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresByRule, requiresOnParam } from '../permissions/index.js';
 import { listBindings, readBinding, removeBinding, writeBinding } from './bindings.js';
+import { writeProjectConfig } from './config-acts.js';
 import { buildEffectiveConfig } from './effective.js';
 import {
   GATES_WRITE_SHAPE,
@@ -18,6 +19,7 @@ import {
   writeGates,
 } from './gates.js';
 import { withOwed } from './owed-slots.js';
+import { recordProductionAct } from './production-acts.js';
 import { requireProfileWriter } from './profile-writer.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
 import { signInStandings } from './secret-write.js';
@@ -31,9 +33,9 @@ import {
   readTestingProfile,
   type WriteOutcome,
   writePolicy,
-  writeProjectConfig,
   writeTestingProfile,
 } from './service.js';
+import { profileSignInTier } from './sign-in-tier.js';
 import { readTierView } from './tiers.js';
 
 export const projectConfigRoutes = new Hono<{ Variables: AuthVars }>();
@@ -285,8 +287,19 @@ projectConfigRoutes.delete(
   ADMIN,
   async (c) => {
     const { id, profileId } = c.req.valid('param');
+    const { tier } = await profileSignInTier(id, profileId);
     const outcome = await deleteTestingProfile(id, profileId);
-    if (outcome.ok) return c.json({ deleted: true, profileId });
+    if (outcome.ok) {
+      await recordProductionAct({
+        projectId: id,
+        tier,
+        act: 'configure',
+        door: 'testing-profile.delete',
+        resource: { kind: 'testing-profile', name: profileId },
+        agency: restActor(c).agency,
+      });
+      return c.json({ deleted: true, profileId });
+    }
     if (outcome.notFound) {
       throw new HTTPException(404, {
         message: `testing profile "${profileId}" is not declared on this project`,
