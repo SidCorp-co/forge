@@ -63,7 +63,7 @@ async function askedPersonOf(
 }
 
 const ISSUE_KEY = /\b[A-Z][A-Z0-9]*-\d+\b/g;
-const BARE_WORDS = 4;
+const BARE_WORDS = 6;
 const tokensOf = (text: string): string[] =>
   text.toLocaleLowerCase('vi').match(/[\p{L}\p{N}]+/gu) ?? [];
 /** The ask's subject as word pairs (a Vietnamese word is two syllables) and long single words. */

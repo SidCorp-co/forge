@@ -8,7 +8,7 @@ import { agentQuestions } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
-import { questionAsksOf } from '../questions/index.js';
+import { questionAskPostsOf, questionAsksOf } from '../questions/index.js';
 import { MASTER_POST } from './thread-answer.js';
 
 export interface OwnerAsked {
@@ -179,7 +179,12 @@ export async function waitRecordCitesPost(
     .limit(1);
   if (!post) return 'no_post';
   const [record] = await recordsOfWaits([wait]);
-  return citedChatIds((record?.words ?? []).join('\n')).includes(answer) ? 'cited' : 'not_cited';
+  if (citedChatIds((record?.words ?? []).join('\n')).includes(answer)) return 'cited';
+  // ISS-2395 c16 (FB-1909): the post a question was recorded as asked by is its record's own citation
+  const asked = await questionAskPostsOf(record?.questions ?? []);
+  return [...asked.values()].some((posts) => posts.some((p) => p.messageId === answer))
+    ? 'cited'
+    : 'not_cited';
 }
 
 export async function ownerAskedIn(

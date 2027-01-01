@@ -67,6 +67,7 @@ export {
   askableQuestion,
   QUESTION_ASKED_TOOL,
   type QuestionAsked,
+  questionAskPostsOf,
   questionAsksOf,
 } from './open-facts.js';
 export { decisionOwedBy } from './owed.js';

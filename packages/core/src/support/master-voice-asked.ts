@@ -18,6 +18,7 @@ import { deliverWaiting } from './dispatch.js';
 import { recordQuestionAsked } from './master-post-asks.js';
 import { answeredSince, answerTo } from './master-voice-answered.js';
 import {
+  askedOfTheOwner,
   askedPersonOf,
   lastMemberIn,
   mentionedMemberIn,
@@ -371,6 +372,7 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
     );
   const byProject = new Map<string, (UnansweredAsk & { id: string })[]>();
   const unreadable: string[] = [];
+  const onOwner: string[] = [];
   for (const r of found) {
     if (await answeredSince(r)) continue;
     // where the record holds no words or no named person, nothing goes to the owner: he would be handed a
@@ -379,6 +381,11 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
     const text = r.text?.trim();
     if (!of || !text) {
       if (!r.raised) unreadable.push(r.id);
+      continue;
+    }
+    // an ask of the owner himself waits on him: telling him to chase his own answer is no fact (ISS-2395 c16)
+    if (await askedOfTheOwner(of, r)) {
+      if (!r.raised) onOwner.push(r.id);
       continue;
     }
     byProject.set(r.projectId, [
@@ -398,6 +405,13 @@ export async function escalateUnansweredAsks(now: Date = new Date()): Promise<st
       })
       .where(inArray(supportActions.id, unreadable));
   }
+  if (onOwner.length > 0)
+    await db
+      .update(supportActions)
+      .set({
+        output: sql`COALESCE(${supportActions.output}, '{}'::jsonb) || ${JSON.stringify({ raised: { at: now.toISOString(), to: 'none', why: 'asked of the owner: it waits on him' } })}::jsonb`,
+      })
+      .where(inArray(supportActions.id, onOwner));
   const raised: string[] = [];
   for (const [projectId, asks] of byProject) {
     try {

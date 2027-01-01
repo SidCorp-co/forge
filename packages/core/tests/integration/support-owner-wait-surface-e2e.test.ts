@@ -385,6 +385,26 @@ describe('c53 (FB-1762): an ask put to him outside his thread, by the master of 
     expect(unheld.body.code).toBe('SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN');
     expect((await settle(row.id, ByDecision)).status).toBe(201);
   });
+
+  // gwork ISS-647 (FB-1909): bfcb074b was asked by M5vKuYaMi8eMKHL9e and recorded so, but no word of its
+  // record cited that id, and the settle naming it was refused SUPPORT_MASTER_SETTLE_ANSWER_UNKNOWN
+  it('ISS-2395 c16: the post a question was recorded as asked by settles its wait, no citation in words needed', async () => {
+    const asked = 'M5vKuYaMi8eMKHL9e';
+    await masterPost('gwork-thread', asked, 5);
+    const { question } = await onOwnIssue(7955, 'Where does the new gwork repo live?');
+    const at = await sharedThreadOf(w.projectId, '/test');
+    if (!at.ok || at.value.kind !== 'thread') throw new Error(JSON.stringify(at));
+    await rows(sql`INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, created_at)
+      VALUES (${at.value.room.id}::uuid, ${w.projectId}::uuid, 'gwork-thread', 'routed', 'session', 'question_asked',
+              ${JSON.stringify({ of: question })}::jsonb, ${JSON.stringify({ messageId: asked })}::jsonb, now() - interval '5 hours')
+      RETURNING id`);
+    await surfaceOwnerWaits(new Date());
+    const row = await handOver('Where does the new gwork repo live');
+    if (!row) throw new Error('the wait was not surfaced');
+    await voiced(row.id);
+    const settled = await settle(row.id, asked);
+    expect(settled.status, `red: ${JSON.stringify(settled.body)}`).toBe(201);
+  });
 });
 
 describe('ISS-2304 r12: the owner waits past a day read whether each was asked once for them all', () => {

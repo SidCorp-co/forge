@@ -252,6 +252,13 @@ export async function questionAsksOf(
   return (await asksAndPostsOf(questionIds)).asked;
 }
 
+/** Every chat post recorded as putting each question, oldest first: the ask a settle may cite (ISS-2395 c16). */
+export async function questionAskPostsOf(
+  questionIds: readonly string[],
+): Promise<Map<string, AskPost[]>> {
+  return (await asksAndPostsOf(questionIds)).posts;
+}
+
 async function asksAndPostsOf(questionIds: readonly string[]) {
   const out = new Map<string, QuestionAsked>();
   const posts = new Map<string, AskPost[]>();

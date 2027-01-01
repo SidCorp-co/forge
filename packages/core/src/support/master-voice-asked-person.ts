@@ -3,6 +3,7 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { projectOwnerOf } from '../issues/index.js';
 import { supportConfigOf } from './grants.js';
 
 export async function roomOwnerLabel(roomId: string): Promise<string | null> {
@@ -37,6 +38,17 @@ export async function askedPersonOf(m: {
     (m.ofKind === 'member' ? m.ofLabel?.trim() : null) ||
     (await roomOwnerLabel(m.roomId))
   );
+}
+
+/** Whether the person an ask was put to is the owner the unanswered asks go to: the room's or the project's (ISS-2395 c16). */
+export async function askedOfTheOwner(
+  person: string,
+  at: { roomId: string; projectId: string },
+): Promise<boolean> {
+  const who = person.replace(/^@/, '').trim().toLowerCase();
+  const owner = await projectOwnerOf(at.projectId);
+  const names = [await roomOwnerLabel(at.roomId), owner?.handle, owner?.name];
+  return names.some((n) => n?.replace(/^@/, '').trim().toLowerCase() === who);
 }
 
 export async function lastMemberIn(rid: string, thread: string): Promise<string | null> {

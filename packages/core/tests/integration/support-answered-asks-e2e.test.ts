@@ -57,8 +57,11 @@ const owed = async () => {
 };
 const ago = (ms: number) => sqlTimestamp(new Date(Date.now() - ms));
 
-async function waiting(text: string): Promise<{ thread: string; id: string }> {
-  const thread = await chat.say(chat.bob, text);
+async function waiting(
+  text: string,
+  who: { userId: string; username: string } = chat.bob,
+): Promise<{ thread: string; id: string }> {
+  const thread = await chat.say(who, text);
   await expect.poll(async () => (await recorded(thread)).length, { timeout: 15_000 }).toBe(1);
   await untilReceived();
   const id = String((await recorded(thread))[0]?.id);
@@ -115,6 +118,30 @@ describe('criterion 1 and 3: a post that asks nothing is no ask owed', () => {
     );
     expect(digest?.note).toContain('khách cần hàng vào ngày nào');
     expect(digest?.note).toContain('asked of bob');
+  });
+});
+
+// gwork ISS-647 (FB-1909): question bfcb074b, asked of chuongld, who owns the project; the fact told the
+// master to tell the owner and ask whether anyone should chase it, while not posting to the person asked
+describe('ISS-2395 c16: an ask of the owner himself waits on him and is never raised to him', () => {
+  it('records the ask, raises nothing, and marks it held on the owner', async () => {
+    const [{ email = '' } = {}] = await rows<{ email: string }>(
+      sql`SELECT email FROM users WHERE id = ${w.ownerId}::uuid`,
+    );
+    const owner = { userId: 'u-owner', username: email.split('@')[0] ?? '' };
+    const m = await waiting('Repo gwork mới tạo ở đâu vậy em?', owner);
+    const ask = 'Anh muốn repo gwork đặt ở GitLab hay GitHub ạ?';
+    expect((await post({ rid: chat.rid, text: ask, asks: m.id })).status).toBe(201);
+    const [mark] = await marks(m.id);
+    await aged(String(mark?.id), m.id, ASKED_NO_ANSWER_AFTER_MS + 60_000);
+    expect(
+      await escalateUnansweredAsks(),
+      'red: the owner is told to chase his own answer',
+    ).not.toContain(String(mark?.id));
+    const [held] = await rows<{ raised: { to?: string; why?: string } | null }>(
+      sql`SELECT output->'raised' AS raised FROM support_actions WHERE id = ${String(mark?.id)}::uuid`,
+    );
+    expect(held?.raised).toMatchObject({ to: 'none', why: 'asked of the owner: it waits on him' });
   });
 });
 
