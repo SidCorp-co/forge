@@ -13,6 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
+import { AFTER_RELEASE_FIELD, recordAction } from '@forge/contracts/record-events';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
@@ -437,5 +438,22 @@ describe("a reopen whose remaining work is a person's answer or its release is n
     const failing = await reopened('fail');
     await landedNow(failing.id);
     expect(await failing.listed()).toEqual(['ISS-1']);
+  });
+
+  it('withholds a landed reopen whose criterion is recorded judged after the release (ISS-2276 c88)', async () => {
+    const held = await reopened('fail');
+    await landedNow(held.id);
+    const decide = (value: string) =>
+      db.execute(sql`
+        INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload)
+        VALUES (${held.id}, 'user', ${ownerId}, 'human', ${recordAction('decision')},
+                ${JSON.stringify({ fields: [{ key: AFTER_RELEASE_FIELD, value }] })}::jsonb)`);
+    await decide('2');
+    expect(await held.listed(), 'another criterion judged after release frees none').toEqual([
+      'ISS-1',
+    ]);
+    await decide(' 1, 2');
+    expect(await held.listed(), 'a reopen waiting on its release read as work to take').toEqual([]);
+    expect(await held.idleSentence()).toBe('');
   });
 });
