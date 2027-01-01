@@ -255,13 +255,15 @@ describe('BC-5: the old routes answer naming the new door', () => {
     expect((await theVariable()).valueAt).toEqual([]);
   });
 
-  it('redirects the old write (308) to the variables secret door, and writes nothing itself', async () => {
+  it('refuses the old write by name with the one route that replaced it, and writes nothing (ISS-2411)', async () => {
     const old = `/api/projects/${w.projectId}/secrets/cloudflare/epod-token`;
     for (const method of ['PUT', 'PATCH'] as const) {
       const res = await api(w.owner, method, old, { value: VALUE });
-      expect(res.status, method).toBe(308);
-      expect(res.headers.get('location')).toBe(`${base()}/secrets/cloudflare/epod-token`);
-      expect(res.body).toMatchObject({ code: 'SECRET_MOVED' });
+      expect(res.headers.get('location'), method).toBeNull();
+      expect(JSON.stringify(res.body)).toContain('VARIABLE_SECRET_ROUTE_MOVED');
+      expect(JSON.stringify(res.body)).toContain(
+        method === 'PUT' ? `POST /api/projects/${w.projectId}/variables` : 'PATCH /api/projects/',
+      );
       expect(JSON.stringify(res.body)).not.toContain(VALUE);
     }
     const read = await readProjectSecrets(w.projectId, [REF]);
