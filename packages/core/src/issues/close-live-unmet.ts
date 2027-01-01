@@ -18,9 +18,10 @@
 // 0.4.0-dev.972 stayed `awaiting_release` on such notes, each of them a live criterion that is a
 // watch.
 //
-// An unjudged criterion is no fault, but after a reopen with nothing landed (`reopen-standing.ts`).
+// An unjudged criterion is no fault, but after a reopen with nothing landed, read under any skip (c36).
 
 import { sql } from 'drizzle-orm';
+import { uuidArray } from '../db/raw-sql.js';
 import { readAdoptionDelivery } from './adoption-delivery.js';
 import { listCriteria } from './criteria/store.js';
 import { criterionRoutesOf } from './design-record.js';
@@ -57,6 +58,7 @@ export async function liveUnmetFault(
     ?.getTime();
   const standing = await standingReopenOf(ctx.executor, ctx.issue.id);
   const rejected = standing.landedSince ? null : standing.reopenedAt;
+  const underSkip = rejected ? await verdictsUnderSkipOf(ctx, live) : new Map<string, string>();
   const unmet = new Map<number, string>();
   let unproven = false;
   for (const c of live) {
@@ -72,7 +74,7 @@ export async function liveUnmetFault(
       continue;
     }
     if (rejected) {
-      const why = unprovenOf(latest);
+      const why = unprovenOf(latest, underSkip.get(c.id));
       if (why) {
         unmet.set(c.n, why);
         unproven = true;
@@ -133,9 +135,28 @@ export async function liveUnmetFault(
   };
 }
 
-function unprovenOf(latest: { verdict?: unknown } | null): string | null {
+function unprovenOf(latest: { verdict?: unknown } | null, underSkip?: string): string | null {
   if (latest === null) return 'it has no verdict';
+  if (latest.verdict === 'skipped' && underSkip !== undefined)
+    return underSkip === 'pass' ? null : `its newest verdict under a skip is \`${underSkip}\``;
   return latest.verdict === 'pass' ? null : `its newest verdict is \`${String(latest.verdict)}\``;
+}
+
+async function verdictsUnderSkipOf(
+  ctx: GuardContext,
+  live: readonly { id: string; latest: { verdict?: unknown } | null }[],
+): Promise<Map<string, string>> {
+  const skipped = live.filter((c) => c.latest?.verdict === 'skipped').map((c) => c.id);
+  if (skipped.length === 0) return new Map();
+  const rows = (await ctx.executor.execute(sql`
+    SELECT DISTINCT ON (v.criterion_id) v.criterion_id::text AS id, v.verdict
+      FROM criterion_verdicts v
+     WHERE v.criterion_id = ANY(${uuidArray(skipped)}) AND v.verdict <> 'skipped'
+     ORDER BY v.criterion_id, v.created_at DESC, v.id DESC`)) as unknown as Array<{
+    id: string;
+    verdict: string;
+  }>;
+  return new Map(rows.map((r) => [r.id, r.verdict]));
 }
 
 /**

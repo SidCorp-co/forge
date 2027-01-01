@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { CLOSE_VERDICT_REASON } from '../../src/issues/criteria/close-verdicts.js';
 import { mergeSinceLastReopenSql } from '../../src/issues/host-landing.js';
 import {
   standingReopenOf,
@@ -32,10 +33,15 @@ const CRITERIA = ['the list opens', 'the card shows the total', 'the card forms 
 const PASSED = '2026-12-24T09:00:00Z';
 const REOPENED = '2026-12-25T17:32:00Z';
 
-async function passBefore(issueId: string, n: number, at = PASSED): Promise<void> {
+async function passBefore(
+  issueId: string,
+  n: number,
+  at = PASSED,
+  { verdict = 'pass', reason = 'read on the running build' } = {},
+): Promise<void> {
   await rows(sql`
     INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha, created_at)
-    SELECT id, issue_id, 'pass', 'read on the running build', 'agent', 'commit', ${BUILD}, ${at}::timestamptz
+    SELECT id, issue_id, ${verdict}, ${reason}, 'agent', 'commit', ${BUILD}, ${at}::timestamptz
       FROM issue_criteria WHERE issue_id = ${issueId} AND n = ${n} AND retired_at IS NULL`);
 }
 
@@ -199,5 +205,41 @@ describe('ISS-2093 c35 every reader of a pass across a reopen answers as standsA
         expect(standsAcrossReopen(standing, at)).toBe(true);
       }
     }
+  });
+});
+
+describe('ISS-2093 c36 a skip the door takes is never then read as unmet by the close', () => {
+  // c3 holds `beneath` (or nothing) before the 17:32Z reopen, nothing landed after it, then a skip
+  async function skippedOver(beneath: { verdict: string; reason?: string } | null) {
+    const { id } = await landed(CRITERIA, 'awaiting_release', { live: true });
+    for (const n of [1, 2]) await passBefore(id, n);
+    if (beneath) await passBefore(id, 3, PASSED, beneath);
+    await reopenedAndBack(id);
+    await markedAt(id, '2026-12-24T08:00:00Z');
+    await lease(id);
+    const door = await skip(id);
+    expect(door.status, JSON.stringify(door.json)).toBe(201);
+    return { id, shut: await close(id) };
+  }
+
+  it("reads past the skip to the close's own pass beneath it, which the door did not count", async () => {
+    const { id, shut } = await skippedOver({ verdict: 'pass', reason: CLOSE_VERDICT_REASON });
+    expect(shut.status, JSON.stringify(shut.json)).toBe(200);
+    expect(await statusOf(id)).toBe('closed');
+  });
+
+  it('a skip with no verdict beneath it is still unmet, and a fail beneath it still reads as a fail', async () => {
+    const alone = await skippedOver(null);
+    expect(alone.shut.status, JSON.stringify(alone.shut.json)).toBe(422);
+    expect(refusalsOf(alone.shut)[0]?.detail).toContain(
+      'criterion 3: its newest verdict is `skipped`',
+    );
+    expect(await statusOf(alone.id)).toBe('awaiting_release');
+
+    const failed = await skippedOver({ verdict: 'fail', reason: 'the card shows no total' });
+    expect(failed.shut.status, JSON.stringify(failed.shut.json)).toBe(422);
+    const detail = refusalsOf(failed.shut)[0]?.detail ?? '';
+    expect(detail).toContain('criterion 3: its newest verdict under a skip is `fail`');
+    expect(detail).not.toContain('criterion 1:');
   });
 });
