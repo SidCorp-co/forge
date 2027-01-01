@@ -314,7 +314,8 @@ pub(crate) fn parse_secret(
     };
     let Some(route) = route else {
         let (project, scope, name) = place.unwrap_or(("<id>", "<scope>", "<name>"));
-        let door = format!("PATCH /api/projects/{project}/variables/<the id of secret://{scope}/{name}>");
+        let door =
+            format!("PATCH /api/projects/{project}/variables/<the id of secret://{scope}/{name}>");
         return Err(format!(
             "the secret{kind} names no sign-in route (it holds {}), and a testing profile declares \
              none, so where to sign in is not known and nothing is guessed; add `loginRoute` \
