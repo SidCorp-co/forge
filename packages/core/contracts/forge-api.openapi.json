@@ -14070,10 +14070,34 @@
                                   }
                                 ]
                               },
+                              "changedFiles": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 1000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "commitAgoMs": {
                                 "anyOf": [
                                   {
                                     "maximum": 315360000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "unpushedCommits": {
+                                "anyOf": [
+                                  {
+                                    "maximum": 1000000,
                                     "minimum": 0,
                                     "type": "integer"
                                   },
@@ -15178,6 +15202,45 @@
       }
     },
     "/api/devices/{id}/runners": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "self": "the caller acts on a device they own; another’s answers not the device owner"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      }
+    },
+    "/api/devices/{id}/runs": {
       "get": {
         "parameters": [
           {
