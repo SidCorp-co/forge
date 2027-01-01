@@ -1,5 +1,4 @@
-// The release row, its version and its name opened in one transaction, then its roster claimed
-// (split from `create.ts`).
+// Row, version and name in ONE transaction, so no release row is ever without its identity.
 
 import type { ReleaseNaming } from '@forge/contracts/release-notes';
 import type { ReleaseBump, ReleaseCutAs } from '@forge/contracts/releases';
@@ -24,20 +23,13 @@ async function markReleaseSteps(issueIds: string[], runId: string): Promise<void
   }
 }
 
-/**
- * The release row, its version and its name in ONE transaction, then the roster claimed onto it. Cutting the
- * number after the row committed would leave a window in which a release row has no identity; a
- * roster another caller claimed first cancels the row and refuses by name.
- */
 export async function openClaimedRun(args: {
   projectId: string;
   issueIds: string[];
   metadata: Record<string, unknown>;
   naming: ReleaseNaming | null;
   userId: string;
-  /** How it is cut, recorded on the run as the cut's own fact (`metadata.cutAs`); absent, `person`. */
   cutAs?: ReleaseCutAs | undefined;
-  /** The version the agent named, in the stored shape; null lets the rule decide. */
   version: string | null;
   bump?: ReleaseBump | undefined;
 }) {
@@ -69,14 +61,12 @@ export async function openRunOrSame(args: Parameters<typeof openClaimedRun>[0], 
       by: args.userId,
       roster: issueIds,
     });
-    // every cut is named (REQ-40 BC-14): one nobody named is drafted off this event, never left bare
     await emitEvent(tx, 'release.cut', { projectId, runId: row.id, version: cut });
     return { run: row, version: cut, chose };
   });
   if ('same' in opened) return opened;
   const { run, version, chose } = opened;
   const claimed = await claimRoster(projectId, issueIds, run.id, args.userId);
-  // a closed issue the release carries has no work left to step through: its status stays `closed`
   const stepping = claimed.filter((r) => r.status !== 'closed').map((r) => r.id);
   await markReleaseSteps(stepping, run.id);
   return { run, version, chose };
