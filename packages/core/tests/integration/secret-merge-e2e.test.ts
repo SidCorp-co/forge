@@ -108,7 +108,6 @@ async function stored(ref: string): Promise<unknown> {
   return JSON.parse(read.values.get(ref) as string);
 }
 
-// a merge answers what the variables list shows of the entry, with the sign-in check, never its value
 const MERGE_ANSWER_KEYS = [
   'environment',
   'fingerprint',

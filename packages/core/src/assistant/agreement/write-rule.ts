@@ -225,7 +225,6 @@ export const REFUSED_FROM_CHAT: readonly RefusedFamily[] = [
     family: 'secret write',
     why: "a secret's value must never pass through a chat or a card",
     where: "in the project's settings",
-    // a variable is a value of the one store secrets live in, a named secret among them (ISS-2411)
     rest: [/secret/i, /git-credential/, /^\S+ \/api\/projects\/:id\/variables\b/],
     tools: [],
   },

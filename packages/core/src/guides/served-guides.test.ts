@@ -290,7 +290,6 @@ describe('a door is taught on its card, and every page that names it renders tha
       expect(body, slug).not.toMatch(/approveUrl|approved in one tap|you propose and a holder/);
       expect(body, slug).toContain('no approval step');
     }
-    // the variables body lost `type` (ISS-2407), and a named secret is an entry of it (ISS-2411)
     const access = seeded.get('guide-forge-master-access')?.body ?? '';
     expect(access).not.toMatch(/environment, type, protected/);
     expect(access).toContain('secret: true | false');
