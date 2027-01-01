@@ -13186,6 +13186,264 @@
         ]
       }
     },
+    "/api/devices/me/registered-agents": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "agents": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "callerLog": {
+                          "anyOf": [
+                            {
+                              "maxLength": 1000,
+                              "minLength": 1,
+                              "type": "string",
+                              "x-forge-refinements": [
+                                "an absolute path on the box"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastTurn": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "maximum": 8640000000000000,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "by": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 100,
+                                      "minLength": 1,
+                                      "type": "string",
+                                      "x-forge-refinements": [
+                                        "one line: a line break is never recorded"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "summary": {
+                                  "anyOf": [
+                                    {
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "type": "string",
+                                      "x-forge-refinements": [
+                                        "one line: a line break is never recorded"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "by",
+                                "summary"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "manager": {
+                          "enum": [
+                            "master",
+                            "owner"
+                          ],
+                          "type": "string"
+                        },
+                        "name": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+                          "type": "string"
+                        },
+                        "program": {
+                          "enum": [
+                            "codex"
+                          ],
+                          "type": "string"
+                        },
+                        "project": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "reason": {
+                          "anyOf": [
+                            {
+                              "maxLength": 300,
+                              "minLength": 1,
+                              "type": "string",
+                              "x-forge-refinements": [
+                                "one line: a line break is never recorded"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sessionId": {
+                          "anyOf": [
+                            {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "sessionIdFile": {
+                          "maxLength": 1000,
+                          "minLength": 1,
+                          "type": "string",
+                          "x-forge-refinements": [
+                            "an absolute path on the box"
+                          ]
+                        },
+                        "state": {
+                          "enum": [
+                            "idle",
+                            "working",
+                            "failed",
+                            "stale",
+                            "gone"
+                          ],
+                          "type": "string"
+                        },
+                        "transcript": {
+                          "anyOf": [
+                            {
+                              "maxLength": 1000,
+                              "minLength": 1,
+                              "type": "string",
+                              "x-forge-refinements": [
+                                "an absolute path on the box"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "project",
+                        "manager",
+                        "program",
+                        "sessionIdFile",
+                        "sessionId",
+                        "transcript",
+                        "callerLog",
+                        "state",
+                        "reason",
+                        "lastTurn"
+                      ],
+                      "type": "object",
+                      "x-forge-refinements": [
+                        "a failed, stale or gone session names its reason, and no other does"
+                      ]
+                    },
+                    "maxItems": 32,
+                    "minItems": 1,
+                    "type": "array",
+                    "x-forge-refinements": [
+                      "each session is named once"
+                    ]
+                  }
+                },
+                "required": [
+                  "agents"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireDevice"
+        ],
+        "x-forge-permission": {
+          "none": "a paired box acts for its own master session, on a project it serves; the service refuses one it does not hold"
+        },
+        "x-forge-validated": [
+          "json"
+        ]
+      }
+    },
+    "/api/devices/me/registered-agents/{name}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireDevice"
+        ],
+        "x-forge-permission": {
+          "none": "a paired box acts for its own master session, on a project it serves; the service refuses one it does not hold"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      }
+    },
     "/api/devices/me/run-sessions": {
       "post": {
         "requestBody": {
@@ -49048,6 +49306,58 @@
             "required": true,
             "schema": {
               "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireAuth",
+          "assertEmailVerified"
+        ],
+        "x-forge-permission": {
+          "on": {
+            "param": "id"
+          },
+          "permission": "project.read"
+        },
+        "x-forge-query-closed": true,
+        "x-forge-validated": [
+          "param",
+          "query"
+        ]
+      }
+    },
+    "/api/projects/{id}/registered-agents": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
               "minLength": 1,
               "type": "string"
             }
