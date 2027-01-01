@@ -27,6 +27,7 @@ export {
   reportedBindingIdentities,
 } from './binding-name.js';
 export { heldBindingWithConnection } from './binding-read.js';
+export { type ConnectionConfigPatch, patchedConnectionConfig } from './connection-config-patch.js';
 export {
   connectionCredentialFilled,
   connectionSlotKey,
@@ -92,7 +93,6 @@ export {
   openDeployBreakers,
 } from './open-breakers.js';
 export { listConnectionsOfOrg } from './org-connections.js';
-export { type ConnectionConfigPatch, patchedConnectionConfig } from './connection-config-patch.js';
 export { raceWithTimeout } from './probe.js';
 export {
   applySecretsPatch,

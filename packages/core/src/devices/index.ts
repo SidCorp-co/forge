@@ -4,6 +4,7 @@ export { modeReportOf, readStoredBoxHealth, type StoredBoxHealth } from './box-h
 export { DEVICE_REST_CARDS } from './cards.js';
 export { assertMasterSessionHeld } from './claim.js';
 export { readOwedComments } from './comment-inbox.js';
+export { type BoxConnectorReport, connectorReportsOf } from './connector-reports.js';
 export {
   type DeclaredRunElsewhere,
   type DeclaredRunRead,
@@ -12,7 +13,6 @@ export {
   runNamedByCall,
   runWorkInProject,
 } from './declared-run-of-call.js';
-export { type BoxConnectorReport, connectorReportsOf } from './connector-reports.js';
 export { assertDeviceBoundToProject } from './device-project.js';
 export { readDialogsAnswered, readRunGate } from './gate-report.js';
 export { OCCUPYING } from './load.js';
