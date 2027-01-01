@@ -12,9 +12,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 /// The screen the runner attaches with: wide enough that a dialog's lines do not wrap.
-#[cfg(unix)]
 const ROWS: u16 = 50;
-#[cfg(unix)]
 const COLS: u16 = 200;
 
 /// How long an attach is read for before the screen is taken as drawn.
@@ -101,6 +99,12 @@ pub fn dialog_text(screen: &str) -> String {
         .position(|l| l.starts_with("Esc to cancel"))
         .map_or(lines.len(), |i| from + i + 1);
     lines[from..to].join("\n")
+}
+
+pub fn drawn(raw: &str) -> String {
+    let mut parser = vt100::Parser::new(ROWS, COLS, 0);
+    parser.process(raw.as_bytes());
+    parser.screen().contents()
 }
 
 /// What Claude Code's own record of a background session says it waits on: `jobs/<id>/state.json`

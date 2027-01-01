@@ -48,3 +48,74 @@ fn the_account_switch_dialog_reads_as_a_stall_with_its_options() {
     assert_eq!(stop.options, ["Change login", "Continue"]);
     assert!(stalls(&stop.kind));
 }
+
+fn asset(name: &str) -> String {
+    let at = format!(
+        "{}/../runner-workspace/assets/composer/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    std::fs::read_to_string(&at).unwrap_or_else(|e| panic!("{at}: {e}"))
+}
+
+#[test]
+fn a_captured_dialog_is_quoted_from_its_own_head_without_colour_codes_or_the_talk_above_it() {
+    for (file, head, tail, above) in [
+        (
+            "permission-bash-2.1.292.txt",
+            "Bash command",
+            "Do you want to proceed?",
+            "I'll confirm",
+        ),
+        (
+            "permission-create-2.1.283.txt",
+            "Create file",
+            "Do you want to create hello.txt?",
+            "I used the Write tool",
+        ),
+        (
+            "permission-overwrite-2.1.292.txt",
+            "Overwrite file",
+            "Do you want to overwrite victim.txt?",
+            "Error writing file",
+        ),
+        (
+            "trust-dialog.txt",
+            "Accessing workspace:",
+            "Yes, I trust this folder",
+            "Claude Code v",
+        ),
+        (
+            "rewind-picker.txt",
+            "Rewind",
+            "(current)",
+            "wizard has been removed",
+        ),
+    ] {
+        let stop = on_screen(&asset(file)).unwrap_or_else(|| panic!("{file} read as no dialog"));
+        let text = &stop.text;
+        assert!(
+            !text.contains('\u{1b}'),
+            "{file} quotes colour codes: {text}"
+        );
+        assert!(
+            text.starts_with(head),
+            "{file} does not open on its head: {text}"
+        );
+        assert!(text.contains(tail), "{file} lost its question: {text}");
+        assert!(
+            !text.contains(above),
+            "{file} quotes the talk above it: {text}"
+        );
+        assert!(
+            !text.contains('\u{276f}'),
+            "{file} quotes the highlight: {text}"
+        );
+        if stop.kind == "permission" {
+            assert_eq!(
+                stop.options.last().map(String::as_str),
+                Some("No"),
+                "{file}"
+            );
+        }
+    }
+}

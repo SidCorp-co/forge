@@ -78,7 +78,7 @@ export async function recordActs(
 
 export async function recordStanding(tx: Tx, s: SessionRef, stop: SessionStop | null, now: Date) {
   const [held] = await tx.select().from(sessionStops).where(open(s)).limit(1);
-  if (held && held.kind === stop?.kind) return;
+  if (held && stop && held.kind === stop.kind && held.text === scrubSecretsDeep(stop).text) return;
   await closeOpen(tx, s, now);
   if (stop) await recordEpisodes(tx, s, [{ ...stop, firstSeenAt: now.getTime(), clearedAt: null }]);
 }

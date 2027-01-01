@@ -102,16 +102,17 @@ impl Ledger {
         stop: Option<(&str, &str, &[String])>,
         now_ms: i64,
     ) -> Result<bool> {
-        let open: Option<String> = self
+        let open: Option<(String, String)> = self
             .conn
             .query_row(
-                "SELECT kind FROM adopted_stops WHERE name = ?1 AND cleared_at IS NULL",
+                "SELECT kind, text FROM adopted_stops WHERE name = ?1 AND cleared_at IS NULL",
                 params![name],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()
             .map_err(sql_err)?;
-        if open.as_deref() == stop.map(|s| s.0) {
+        // a different dialog of one kind is a new record, so the first is not read as stuck
+        if open.as_ref().map(|(k, t)| (k.as_str(), t.as_str())) == stop.map(|s| (s.0, s.1)) {
             return Ok(false);
         }
         self.conn

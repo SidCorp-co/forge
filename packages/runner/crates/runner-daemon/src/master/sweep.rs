@@ -449,13 +449,17 @@ pub(crate) async fn report_pane_dialog(
 }
 
 pub(crate) fn master_stop(dialog: Option<&str>, printed: Option<&str>) -> Option<Stop> {
-    printed.and_then(crate::stop::on_screen).or_else(|| {
-        dialog.map(|text| Stop {
-            kind: "dialog".to_string(),
-            text: composer::excerpt(text, 400),
-            options: Vec::new(),
+    let drawn = printed.map(runner_workspace::bg_session::prompt::drawn);
+    drawn
+        .as_deref()
+        .and_then(crate::stop::on_screen)
+        .or_else(|| {
+            dialog.map(|text| Stop {
+                kind: "dialog".to_string(),
+                text: composer::excerpt(text, 400),
+                options: Vec::new(),
+            })
         })
-    })
 }
 
 pub(crate) fn claimed(dialog: Option<&str>, stop: Option<&Stop>, now_ms: i64) -> Option<String> {
@@ -480,12 +484,23 @@ mod tests {
         serde_json::from_str(json).unwrap()
     }
 
+    const LOGGED_OUT: &str =
+        include_str!("../../../runner-workspace/assets/composer/logged-out-bg-logs-2.1.354.txt");
+
     #[test]
     fn a_master_stopped_on_a_login_change_is_read_off_its_output_and_said_again_each_minute() {
-        let printed = "\u{25cf} Done.\n  \u{23bf}  Automatic continue stopped \u{b7} your login changed or ended\n";
+        assert!(
+            !LOGGED_OUT.contains('\n'),
+            "the planted stream is the raw one"
+        );
+        let stop = master_stop(None, Some(LOGGED_OUT)).expect("the logged-out master read as idle");
+        assert_eq!(stop.kind, "login_required");
+        assert!(stop.text.starts_with("Not logged in"), "{}", stop.text);
+        assert!(!stop.text.contains('\u{1b}'), "{}", stop.text);
+        let printed = "\u{25cf} Done.\r\n  \u{23bf}  Automatic continue stopped \u{b7} your login changed or ended\r\n";
         let stop = master_stop(None, Some(printed)).expect("the stopped master read as idle");
         assert_eq!(stop.kind, "auto_continue_stopped");
-        assert_eq!(master_stop(None, Some("\u{25cf} Done.\n")), None);
+        assert_eq!(master_stop(None, Some("\u{25cf} Done.\r\n")), None);
         let said = claimed(None, Some(&stop), 0);
         assert_eq!(claimed(None, Some(&stop), 59_000), said);
         assert_ne!(claimed(None, Some(&stop), 60_000), said);

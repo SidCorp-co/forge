@@ -228,3 +228,60 @@ async fn a_killed_managed_session_on_a_real_server_stands_again_resuming_its_con
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn a_second_dialog_of_the_same_kind_is_a_record_of_its_own_and_a_moved_highlight_is_not() {
+    const OVERWRITE: &str = include_str!(
+        "../../../../runner-workspace/assets/composer/permission-overwrite-2.1.292.txt"
+    );
+    let tmux = Fake::showing(DIALOG);
+    let mut led = ledger();
+    adopted(&mut led, &tmux).await;
+    let (hands, core, mut w) = (Acted::default(), Told::default(), Watch::default());
+    tick(&mut led, &tmux, &hands, &core, &mut w, NOW_MS).await;
+    *tmux.screen.borrow_mut() = OVERWRITE.into();
+    tick(&mut led, &tmux, &hands, &core, &mut w, NOW_MS + 15_000).await;
+    let moved = OVERWRITE.replacen("\u{276f}", " ", 1).replacen(
+        "   \u{1b}[38;5;246m3.",
+        " \u{276f} \u{1b}[38;5;246m3.",
+        1,
+    );
+    assert_ne!(moved, OVERWRITE, "the highlight was not moved");
+    *tmux.screen.borrow_mut() = moved;
+    tick(&mut led, &tmux, &hands, &core, &mut w, NOW_MS + 30_000).await;
+    let told = |look: usize| -> Vec<(String, i64, Option<i64>, String)> {
+        core.reports.borrow()[look][0]
+            .episodes
+            .iter()
+            .map(|e| {
+                (
+                    e.stop.kind.clone(),
+                    e.first_seen_at,
+                    e.cleared_at,
+                    e.stop.text.clone(),
+                )
+            })
+            .collect()
+    };
+    let second = told(1);
+    let at: Vec<_> = second
+        .iter()
+        .map(|(k, f, c, _)| (k.as_str(), *f, *c))
+        .collect();
+    assert_eq!(
+        at,
+        [
+            ("permission", NOW_MS, Some(NOW_MS + 15_000)),
+            ("permission", NOW_MS + 15_000, None)
+        ]
+    );
+    assert!(second[0].3.starts_with("Bash command"), "{}", second[0].3);
+    assert!(second[1].3.starts_with("Overwrite file"), "{}", second[1].3);
+    let third = told(2);
+    assert_eq!(
+        third.len(),
+        1,
+        "a moved highlight opened a record: {third:?}"
+    );
+    assert_eq!((third[0].1, third[0].2), (NOW_MS + 15_000, None));
+}

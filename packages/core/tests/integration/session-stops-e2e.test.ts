@@ -175,5 +175,19 @@ describe('a stop on a master pane nobody adopted (ISS-2408 c6)', () => {
     await tell(null);
     expect((await held())?.cleared_at).not.toBeNull();
     expect((await caseOf(caseId)).state).toBe('resolved');
+
+    const ask = (text: string) => ({ kind: 'permission', text, options: ['Yes', 'No'] });
+    await tell(ask('Bash command ⏎ rm -f a.txt'));
+    await tell(ask('Overwrite file ⏎ b.txt'));
+    await tell(ask('Overwrite file ⏎ b.txt'));
+    const kept = await rows<{ text: string; cleared_at: string | null }>(
+      sql`SELECT text, cleared_at FROM session_stops
+          WHERE session_name = ${`master:${sessionId}`} AND kind = 'permission'
+          ORDER BY first_seen_at`,
+    );
+    expect(kept.map((r) => [r.text, r.cleared_at === null])).toEqual([
+      ['Bash command ⏎ rm -f a.txt', false],
+      ['Overwrite file ⏎ b.txt', true],
+    ]);
   });
 });

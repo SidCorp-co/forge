@@ -1,7 +1,6 @@
 //! What a Claude Code screen shows it has stopped on (ISS-2408).
 
 use runner_transport::adopted::Stop;
-use runner_workspace::bg_session::prompt;
 use runner_workspace::composer::{self, Standing};
 
 const TEXT_CHARS: usize = 400;
@@ -25,7 +24,7 @@ pub fn on_screen(screen: &str) -> Option<Stop> {
     if standing == Standing::Nothing {
         return banner(screen);
     }
-    let text = prompt::dialog_text(screen);
+    let text = dialog_of(screen);
     let kind = match standing {
         Standing::UsageLimit { .. } => "usage_limit",
         _ if crate::prompt_watch::account_dialog(&text) => "account_switch",
@@ -45,6 +44,31 @@ pub fn on_screen(screen: &str) -> Option<Stop> {
         text: composer::excerpt(&text, TEXT_CHARS),
         options,
     })
+}
+
+/// From the dialog's border to its footer, rules and highlight dropped: a moved highlight is one dialog.
+fn dialog_of(screen: &str) -> String {
+    let plain = composer::plain_lines(screen);
+    let lines: Vec<&str> = plain
+        .iter()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
+    let ruled = |l: &str, of: &[char]| l.chars().all(|c| of.contains(&c));
+    let from = lines
+        .iter()
+        .rposition(|l| l.chars().count() >= 8 && ruled(l, &['\u{2500}', '\u{2594}']))
+        .map_or(lines.len().saturating_sub(20), |i| i + 1);
+    let to = lines[from..]
+        .iter()
+        .position(|l| l.contains("Esc to cancel"))
+        .map_or(lines.len(), |i| from + i + 1);
+    lines[from..to]
+        .iter()
+        .filter(|l| !ruled(l, &['\u{2500}', '\u{254c}', '\u{2594}']))
+        .map(|l| l.trim_start_matches('\u{276f}').trim())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn banner_kind(line: &str) -> Option<&'static str> {
