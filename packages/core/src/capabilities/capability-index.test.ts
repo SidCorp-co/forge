@@ -8,8 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { getGuideMeta, listGuides } from '../guides/index.js';
 import { INDEX_GIVES_MAX, INDEX_WHEN_MAX } from '../guides/types.js';
 import { agentGuides } from './for-prompt.js';
-import type { Holdings } from './holdings.js';
+import type { HeldAccount, Holdings } from './holdings.js';
 import {
+  CAPABILITY_HOLDINGS_MAX_CHARS,
+  CAPABILITY_INDEX_GUIDES_MAX_CHARS,
   CAPABILITY_INDEX_MAX_CHARS,
   capabilityIndexText,
   capabilityIndexUnavailable,
@@ -57,6 +59,36 @@ const build = (
     depth: 2,
     ...over,
   });
+
+// The real shape of forge, epod, agenfold, sid-desk and adminhub-api (2026-12-10): many environments,
+// many accounts across profiles, many stored secrets. Built from fixed small holdings the index
+// passed at 4590-4969 and threw 5007/5047 on these.
+const HEAVY: Holdings = {
+  intakeKeys: [],
+  variables: [],
+  accounts: Array.from({ length: 12 }, (_, i) => ({
+    profile: `profile-${i % 4}`,
+    actor: `tester-account-${i}`,
+    role: i % 2 ? 'project-member' : 'organization-administrator',
+    environments: ['development', 'staging', 'production'],
+    unaddressed: null,
+  })),
+  strayTestSecrets: Array.from({ length: 9 }, (_, i) => `growth-admin-credential-${i}`),
+  secrets: Array.from({ length: 30 }, (_, i) => `deploy/coolify-application-token-${i}`),
+  secretRoutes: {},
+  environments: Array.from({ length: 10 }, (_, i) => ({
+    name: `environment-number-${i}`,
+    tier: i === 0 ? 'production' : 'staging',
+    url: `https://environment-number-${i}.projects.example-company.test`,
+    testing: 'profile-0',
+  })),
+  boxes: [
+    { mode: 'browser', devices: 3, online: 2 },
+    { mode: 'android', devices: 1, online: 1 },
+    { mode: 'desktop', devices: 2, online: 0 },
+  ],
+  storeTracks: ORVIO_TRACKS,
+};
 
 describe('the capability index (ISS-1693)', () => {
   for (const audience of ['master', 'room'] as const) {
@@ -131,7 +163,9 @@ describe('the capability index (ISS-1693)', () => {
       when: 'you need it',
     }));
     expect(() => build('master', { guides: many })).toThrow(
-      new RegExp(`over its budget of ${CAPABILITY_INDEX_MAX_CHARS}`),
+      new RegExp(
+        `own text takes \\d+ characters, over its budget of ${CAPABILITY_INDEX_GUIDES_MAX_CHARS}`,
+      ),
     );
   });
 
@@ -143,36 +177,6 @@ describe('the capability index (ISS-1693)', () => {
     expect(lines).toContain('growth-admin');
     expect(lines).not.toContain('growth.example.test');
   });
-
-  // The real shape of forge, epod, agenfold, sid-desk and adminhub-api (2026-12-10): many environments,
-  // many accounts across profiles, many stored secrets. Built from fixed small holdings the index
-  // passed at 4590-4969 and threw 5007/5047 on these.
-  const HEAVY: Holdings = {
-    intakeKeys: [],
-    variables: [],
-    accounts: Array.from({ length: 12 }, (_, i) => ({
-      profile: `profile-${i % 4}`,
-      actor: `tester-account-${i}`,
-      role: i % 2 ? 'project-member' : 'organization-administrator',
-      environments: ['development', 'staging', 'production'],
-      unaddressed: null,
-    })),
-    strayTestSecrets: Array.from({ length: 9 }, (_, i) => `growth-admin-credential-${i}`),
-    secrets: Array.from({ length: 30 }, (_, i) => `deploy/coolify-application-token-${i}`),
-    secretRoutes: {},
-    environments: Array.from({ length: 10 }, (_, i) => ({
-      name: `environment-number-${i}`,
-      tier: i === 0 ? 'production' : 'staging',
-      url: `https://environment-number-${i}.projects.example-company.test`,
-      testing: 'profile-0',
-    })),
-    boxes: [
-      { mode: 'browser', devices: 3, online: 2 },
-      { mode: 'android', devices: 1, online: 1 },
-      { mode: 'desktop', devices: 2, online: 0 },
-    ],
-    storeTracks: ORVIO_TRACKS,
-  };
 
   for (const audience of ['master', 'room'] as const) {
     it(`carries the whole index for a ${audience} of a project holding the most, inside the budget`, () => {
@@ -243,5 +247,91 @@ describe('the capability index (ISS-1693)', () => {
 
   it('says holdings it could not read rather than leaving them out', () => {
     expect(build('master', { holdings: null })).toContain('could not be read');
+  });
+});
+
+const sign = (name: string, adminOnly?: true) => ({
+  projectId: '315dd421-40ad-418d-8b43-c8a48555e61a',
+  scope: 'test',
+  name,
+  ...(adminOnly ? { adminOnly } : {}),
+});
+const HRM: Holdings = {
+  ...HEAVY,
+  accounts: [
+    ['hr-manager-simulated-account', sign('sim-hr-manager-credential', true)],
+    ['employee-simulated-account', sign('sim-employee-credential', true)],
+    ['payroll-officer-simulated-account', sign('sim-payroll-officer-credential')],
+  ].map(([actor, at]) => ({
+    profile: 'hrm-staging-testing-profile',
+    actor: actor as string,
+    role: 'organization-administrator',
+    environments: ['staging'],
+    unaddressed: at as ReturnType<typeof sign>,
+  })),
+  source: {
+    projectId: '315dd421-40ad-418d-8b43-c8a48555e61a',
+    repository: 'github.com/SidCorp-co/sid-hrm-human-resources-management-platform',
+    bound: [],
+    covering: [
+      {
+        connectionId: 'e993dfe5-6a8d-4a88-8e3f-a99f983af353',
+        provider: 'github',
+        name: 'App',
+        evidence: 'installation 1',
+      },
+    ],
+    admins: [
+      { name: 'roto', kind: 'agent', owner: false },
+      { name: 'chuongld', kind: 'human', owner: true },
+      { name: 'hrm-product-owner', kind: 'human', owner: false },
+    ],
+  },
+};
+
+const heldOf = (text: string) => text.slice(text.indexOf('Held ('), text.indexOf('\nGuides ('));
+
+describe('the held block keeps its own budget (ISS-2286 c86, Sentry FORGE-DEV-CORE-4T: 5591 over 5450)', () => {
+  for (const audience of ['master', 'room'] as const) {
+    it(`planted: a ${audience} of a project holding sid-hrm's shape gets the whole index, never the unavailable one`, () => {
+      const guides = agentGuides();
+      const text = build(audience, { holdings: HRM });
+      expect(indexGaps(text, guides)).toEqual([]);
+      expect(text.length).toBeLessThanOrEqual(CAPABILITY_INDEX_MAX_CHARS);
+      expect(heldOf(text).length).toBeLessThanOrEqual(CAPABILITY_HOLDINGS_MAX_CHARS);
+      expect(text).toContain('- Test accounts: 3: hr-manager-simulated-account');
+      expect(text).toContain('- Environments: 10: ');
+      expect(text).toContain('- Forge Box: ');
+    });
+  }
+
+  it('planted: holdings of any size or name length never throw the index away, the block keeping its own budget', () => {
+    const huge = (what: string) =>
+      Array.from({ length: 50 }, (_, i) => `${what}-${i}-${'x'.repeat(500)}`);
+    const held: Holdings = {
+      ...HRM,
+      accounts: huge('actor').map((actor, i) => ({
+        ...(HRM.accounts[i % 3] as HeldAccount),
+        actor,
+      })),
+      strayTestSecrets: huge('stray'),
+      secrets: huge('secret'),
+      environments: huge('environment').map((name) => ({
+        name,
+        tier: 'staging',
+        url: null,
+        testing: null,
+      })),
+    };
+    for (const audience of ['master', 'room'] as const) {
+      const text = build(audience, { holdings: held });
+      expect(indexGaps(text, agentGuides())).toEqual([]);
+      expect(text.length).toBeLessThanOrEqual(CAPABILITY_INDEX_MAX_CHARS);
+      expect(heldOf(text).length).toBeLessThanOrEqual(CAPABILITY_HOLDINGS_MAX_CHARS);
+      expect(text).toContain('- Other secrets (names only): 50.');
+      expect(text).toMatch(
+        /- \d+ more held lines left out for length: the check above lists them\./,
+      );
+    }
   });
 });
