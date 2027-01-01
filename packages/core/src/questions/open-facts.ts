@@ -290,10 +290,13 @@ async function asksAndPostsOf(questionIds: readonly string[]) {
         { at: m.at.toISOString(), rid: m.rid, thread: m.thread, messageId: m.messageId },
       ]);
   }
-  // an outstanding tree ask is the question's ask while it stands; else the first post that put it
-  const outstanding = (m: (typeof marks)[number]) =>
+  const standingTreeAsk = (m: (typeof marks)[number]) =>
     'state' in m && (m.state === 'reserved' || m.state === 'sent');
-  for (const m of [...marks.filter(outstanding), ...marks.filter((x) => !outstanding(x))]) {
+  const standingFirst = [
+    ...marks.filter(standingTreeAsk),
+    ...marks.filter((x) => !standingTreeAsk(x)),
+  ];
+  for (const m of standingFirst) {
     if (out.has(m.of) || (!m.messageId && !('ask' in m))) continue;
     const to = m.to ?? (m.messageId ? (postedTo.get(m.messageId) ?? null) : null);
     const ask = 'ask' in m && m.ask ? m.ask : undefined;
