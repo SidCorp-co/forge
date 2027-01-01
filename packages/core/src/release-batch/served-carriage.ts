@@ -86,38 +86,29 @@ async function openReleaseRuns(projectId: string): Promise<OpenReleaseRun[]> {
   });
 }
 
-async function openLineage(
-  projectId: string,
+function openLineage(
   judged: readonly { issue: IssueFact; shas: string[] }[],
-  deps: ServedCarriageDeps,
-): Promise<{ issueId: string; key: string; held: EarlierBuild }[]> {
-  const open = ((await deps.open?.(projectId)) ?? []).filter((r) =>
-    judged.some(({ issue }) => r.issueIds.includes(issue.id)),
-  );
-  if (open.length === 0) return [];
-  const ranges = (await deps.ranges?.(open.map((r) => r.runId))) ?? new Map<string, KeptRange>();
-  const asked = judged.flatMap(({ issue, shas }) =>
+  open: readonly OpenReleaseRun[],
+  ranges: ReadonlyMap<string, KeptRange>,
+  kept: ReadonlyMap<string, Carriage> | undefined,
+): { issueId: string; key: string; held: EarlierBuild }[] {
+  return judged.flatMap(({ issue, shas }) =>
     open.flatMap((run) => {
       const head = run.head ?? ranges.get(run.runId)?.head.toLowerCase();
       if (!head || !run.issueIds.includes(issue.id)) return [];
-      return shas.filter((sha) => sha !== head).map((sha) => ({ issue, run, head, sha }));
+      return shas.flatMap((sha) => {
+        if (sha === head) return [];
+        const listed = ranges.get(run.runId)?.commits?.some((c) => c.sha.toLowerCase() === sha);
+        const held = kept?.get(carriageKey(sha, head));
+        if (!listed && held?.kind !== 'descends') return [];
+        const by = listed
+          ? `release ${run.version} lists it among the commits it cuts`
+          : (held as { by?: string }).by;
+        const earlier: Carriage = { kind: 'descends', ...(by ? { by } : {}) };
+        return [{ issueId: issue.id, key: carriageKey(head, sha), held: { earlier } }];
+      });
     }),
   );
-  const kept = await deps.heldAncestry?.(
-    projectId,
-    [...new Set(asked.map((a) => a.sha))],
-    [...new Set(asked.map((a) => a.head))],
-  );
-  return asked.flatMap(({ issue, run, head, sha }) => {
-    const listed = ranges.get(run.runId)?.commits?.some((c) => c.sha.toLowerCase() === sha);
-    const held = kept?.get(carriageKey(sha, head));
-    if (!listed && held?.kind !== 'descends') return [];
-    const by = listed
-      ? `release ${run.version} lists it among the commits it cuts`
-      : (held as { by?: string }).by;
-    const earlier: Carriage = { kind: 'descends', ...(by ? { by } : {}) };
-    return [{ issueId: issue.id, key: carriageKey(head, sha), held: { earlier } }];
-  });
 }
 
 const LIVE_DEPS: ServedCarriageDeps = {
@@ -168,6 +159,15 @@ export async function servedCarriagesOf(
   });
   if (judged.length === 0) return null;
   const releases = await deps.releases(projectId);
+  const open = ((await deps.open?.(projectId)) ?? []).filter((r) =>
+    judged.some(
+      ({ issue, shas }) =>
+        r.issueIds.includes(issue.id) && shas.some((sha) => passedOverFail(issue, sha)),
+    ),
+  );
+  const openShas = judged.flatMap(({ issue, shas }) =>
+    open.some((r) => r.issueIds.includes(issue.id)) ? shas : [],
+  );
   const asked = judged.flatMap(({ issue, shas }) => {
     const heads = releases.filter((r) => r.issueIds.includes(issue.id)).map((r) => r.commit);
     return heads.flatMap((head) =>
@@ -195,8 +195,13 @@ export async function servedCarriagesOf(
   const earlierKept = deps.heldAncestry
     ? await deps.heldAncestry(
         projectId,
-        [...new Set(asked.map((a) => a.sha))],
-        [...new Set(asked.map((a) => a.head))],
+        [...new Set([...asked.map((a) => a.sha), ...openShas])],
+        [
+          ...new Set([
+            ...asked.map((a) => a.head),
+            ...open.flatMap((r) => (r.head ? [r.head] : [])),
+          ]),
+        ],
       )
     : undefined;
   const index = new Map(releases.map((r, i) => [r.commit, i]));
@@ -209,6 +214,7 @@ export async function servedCarriagesOf(
     if (from < 0 && to >= 0 && passedOverFail(issue, sha))
       between.add((releases[to] as ShippedReleaseRun).runId);
   }
+  for (const r of open) between.add(r.runId);
   const earlierRanges =
     (between.size > 0 ? await deps.ranges?.([...between]) : undefined) ??
     new Map<string, KeptRange>();
@@ -233,7 +239,7 @@ export async function servedCarriagesOf(
   asked.forEach(({ issue, head, sha }, i) => {
     put(issue.id, carriageKey(head, sha), answers[i] as ServedBuild | EarlierBuild);
   });
-  for (const { issueId, key, held } of await openLineage(projectId, judged, deps)) {
+  for (const { issueId, key, held } of openLineage(judged, open, earlierRanges, earlierKept)) {
     put(issueId, key, held);
   }
   return out;
