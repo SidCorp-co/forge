@@ -843,7 +843,7 @@
         "masterWorkSeen",
         "registeredAgents"
       ],
-      "serves": ["REQ-15", "REQ-172", "agent-run-standing#master"]
+      "serves": ["REQ-15", "agent-run-standing#master"]
     },
     "mcp": {
       "kind": "door",
