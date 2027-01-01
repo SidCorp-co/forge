@@ -138,7 +138,7 @@ describe('the repeat ask (FB-1203, ISS-1977 shape), replayed in time order', () 
         });
         expect([again.status, code(again)], `${conv} ${s}`).toEqual([409, 'TREE_ASK_OUTSTANDING']);
         expect(detail(again)).toContain(ask);
-        expect(detail(again)).toMatch(/sent at 2026-\d\d-\d\dT/);
+        expect(detail(again)).toMatch(/sent at \d{4}-\d\d-\d\dT/);
       }
     }
   });
@@ -163,7 +163,7 @@ describe('the repeat ask (FB-1203, ISS-1977 shape), replayed in time order', () 
     });
     expect([reworded.status, code(reworded)]).toEqual([409, 'TREE_ASK_OUTSTANDING']);
     expect(detail(reworded)).toContain(ask);
-    expect(detail(reworded)).toMatch(/sent at 2026-\d\d-\d\dT/);
+    expect(detail(reworded)).toMatch(/sent at \d{4}-\d\d-\d\dT/);
     expect(await countNodes(w.groupA)).toBe(before);
     const open = await call(w.memberTok, 'GET', room(w.groupA, '/asks'));
     expect((open.body.asks as Doc[]).map((a) => a.id)).toEqual([ask]);
