@@ -236,7 +236,6 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
     );
     expect(b?.waitsOnNothing).toContain('"waitsOn":"issue ISS-9330 live"');
     expect(listed.find((p) => p.id === late)?.waitsOnNothing).toBeUndefined();
-    // the same for one naming a release, shipped or still to come; an address is no release
     for (const [id, version] of [
       [shipped, '0.52.0'],
       [coming, '0.60.0'],

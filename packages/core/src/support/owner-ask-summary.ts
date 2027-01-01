@@ -18,9 +18,8 @@ const DAY_MS = 86_400_000;
 export interface OwnerAskSummary {
   projectId: string;
   title: string;
-  /** Null where nothing slipped: the title is the whole message. What the owner's bell shows. */
+  /** Null where nothing slipped: the title is the whole message. */
   body: string | null;
-  /** The body's lines as the master's notice hands them, each open ask's with what settling it takes (ISS-2288 c180). */
   lines: string[];
   asks: number;
   slipped: number;
@@ -99,7 +98,6 @@ function personLineOf(a: OwnerAskRow, now: Date): string {
   return parts.filter(Boolean).join('; ');
 }
 
-/** An ask's line in the master's notice: an open one carries its id, its source and the call that settles it. */
 function lineOf(a: OwnerAskRow, now: Date): string {
   return `${personLineOf(a, now)}${a.status === 'open' ? askTailOf(a) : ''}`;
 }

@@ -152,7 +152,6 @@ describe('FB-1739: a promise naming an issue is made to wait on it', () => {
       });
       expect(made.status, JSON.stringify(made.body)).toBe(201);
       const body = made.body as { promise?: string; warnings?: { code: string; detail: string }[] };
-      // red before: a release named in the promise drew no warning at all
       expect(
         body.warnings?.map((x) => x.code),
         version,

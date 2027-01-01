@@ -1,5 +1,4 @@
-// FB-1682: every promise still open on a project, whatever its time; one kept or released is not listed. One whose
-// words name an issue or a release and that waits on nothing is marked so (ISS-2288 c135).
+// FB-1682: every promise still open on a project, whatever its time; one kept or released is not listed.
 
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';

@@ -168,7 +168,6 @@ export async function checkResult(
           null,
           [],
           input.master ? 'master' : 'session',
-          // an ask's id and settling call are no figure the notice handed (ISS-2288 c180)
           firing.ownerNotice?.lines?.map(withoutAskTail),
         );
   if (admitted && !admitted.ok) return admitted;

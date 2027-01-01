@@ -31,7 +31,6 @@ export async function tellOwnerSummaries(now: Date = new Date()): Promise<number
       slipped: asks?.slipped ?? 0,
       body: [asks?.body, runs].filter(Boolean).join('\n') || null,
     };
-    // the master's notice carries each open ask's id, source and settling call; the bell does not (ISS-2288 c180)
     const notice = [...(asks?.lines ?? []), ...(runs ? [runs] : [])];
     await emitNotification({
       userId: owner,

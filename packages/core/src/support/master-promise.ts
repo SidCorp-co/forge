@@ -105,10 +105,8 @@ export function issueKeyNamed(what: string, held: ReadonlySet<string>): string |
   return m ? `${(m[1] ?? '').toUpperCase()}-${m[2]}` : null;
 }
 
-// a version standing alone: never a part of an address or a longer dotted number
 const VERSION_IN_TEXT = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)(?!\.?\d)/;
 
-/** What a promise's words name that it could wait on: an issue of the project, else a release by its version (ISS-2288 c135). */
 export type WaitNamed = { issue: string } | { release: string };
 
 export function waitNamed(what: string, held: ReadonlySet<string>): WaitNamed | null {

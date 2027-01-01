@@ -4,7 +4,7 @@
 // the record cannot stand (a due time already past, an ask already settled); it asks nothing of the
 // agent's words and moves no issue.
 
-import { and, desc, eq, gte, or } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, ne, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { type OwnerAskStatus, supportOwnerAsks } from '../db/schema-support-owner-asks.js';
 import { no, type Outcome } from './outcome.js';
@@ -130,8 +130,6 @@ export const slippedAsk = (a: Pick<OwnerAskRow, 'status' | 'dueAt' | 'lastUpdate
   a.dueAt.getTime() < now.getTime() &&
   a.lastUpdateAt.getTime() <= a.dueAt.getTime();
 
-// ISS-2288 c180: an open ask's line in the evening notice ends with what settling it takes, so a master that finds
-// its work done settles it and leaves it out; the draft check and the screen read the line's figures without it.
 const ASK_TAIL = /\s\[ask ([0-9a-f-]{36}), from .*\]$/;
 
 export const askTailOf = (a: Pick<OwnerAskRow, 'id' | 'projectId' | 'source'>): string =>
@@ -140,3 +138,14 @@ export const askTailOf = (a: Pick<OwnerAskRow, 'id' | 'projectId' | 'source'>): 
 export const askIdOfLine = (line: string): string | null => line.match(ASK_TAIL)?.[1] ?? null;
 
 export const withoutAskTail = (line: string): string => line.replace(ASK_TAIL, '');
+
+export async function withoutSettledAsks(lines: readonly string[]): Promise<string[]> {
+  const asks = [...new Set(lines.flatMap((l) => askIdOfLine(l) ?? []))];
+  if (asks.length === 0) return [...lines];
+  const settled = await db
+    .select({ id: supportOwnerAsks.id })
+    .from(supportOwnerAsks)
+    .where(and(inArray(supportOwnerAsks.id, asks), ne(supportOwnerAsks.status, 'open')));
+  const gone = new Set(settled.map((r) => r.id));
+  return lines.filter((l) => !gone.has(askIdOfLine(l) ?? ''));
+}
