@@ -178,6 +178,30 @@ describe('a rule break goes red naming the thread and the rule', () => {
     ]);
   });
 
+  it("ISS-2404 r73: a restart of the person's own product is no hand; a restart of ours still is", () => {
+    const r73 =
+      'Lesmers lacks 2 keys. Set them, restart `worker-order` and `cron-main`, then tell me and I will check the 75 waiting orders.';
+    expect(rulesOf(broken(r73))).toEqual([]);
+    for (const ours of [
+      'A restart will bring it back.',
+      'It came back after the session restarted.',
+      'Was it restarted?',
+      'I will restart the master.',
+      'I will restart `forge-runner` now.',
+    ]) {
+      expect(rulesOf(broken(ours)), ours).toEqual(['one_voice']);
+    }
+  });
+
+  it('ISS-2404 r139: a link to a secret slot naming a `curl` credential is no workaround; a parameter typed into the URL is', () => {
+    const r139 =
+      'The new key is kept on [the secrets page](https://forge-dev.example.com/projects/forge/settings?tab=secrets#slot-f3a0ee0b74f5) under the name `curl-s-h-authorization-credential`, usable now.';
+    expect(rulesOf(broken(r139))).toEqual([]);
+    expect(rulesOf(broken('Add ?tab=secrets to the end of the URL and reload.'))).toEqual([
+      'no_ui_directions',
+    ]);
+  });
+
   it('no path on the box', () => {
     expect(rulesOf(broken('The picture is at /home/dev/shots/login.png.'))).toEqual([
       'no_box_path',

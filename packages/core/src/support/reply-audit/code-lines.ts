@@ -254,7 +254,7 @@ export function correctionIn(text: string): string | null {
 }
 
 const WORKAROUNDS: readonly RegExp[] = [
-  /\?[\w-]+=[\w-]+[^.!?\n]{0,60}?(?:thanh\s+địa\s+chỉ|address\s+bar|URL)/iu, // i18n-allow: the Vietnamese phrasing being recorded
+  /\?[\w-]+=[\w-]+[^.!?\n]{0,60}?(?:thanh\s+địa\s+chỉ|address\s+bar|(?<![\p{L}\p{N}_])URL(?![\p{L}\p{N}_]))/iu, // i18n-allow: the Vietnamese phrasing being recorded
   /(?:thanh\s+địa\s+chỉ|address\s+bar)[^.!?\n]{0,60}?\?[\w-]+=[\w-]+/iu, // i18n-allow: the Vietnamese phrasing being recorded
   /\b(?:add|append|type)\s+[`'"“]?\?[\w-]+=[\w-]+/i,
   new RegExp(`${START}(?:thêm|gõ|nhập)\\s+[\`'"“]?\\?[\\w-]+=[\\w-]+`, 'iu'), // i18n-allow: the Vietnamese phrasing being recorded
