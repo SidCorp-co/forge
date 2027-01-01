@@ -40,7 +40,6 @@ export async function askedPersonOf(m: {
   );
 }
 
-/** Whether the person an ask was put to is the project's owner, whom the unanswered asks go to (ISS-2395 c16); a room's owner is not him. */
 export async function askedOfTheOwner(person: string, at: { projectId: string }): Promise<boolean> {
   const who = person.replace(/^@/, '').trim().toLowerCase();
   const owner = await projectOwnerOf(at.projectId);

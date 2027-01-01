@@ -21,7 +21,6 @@ export interface OpenOnRecord {
   issueKey: string | null;
   issueStatus: string | null;
   issueUpdatedAt: string | null;
-  /** A choice question's option labels: a decision naming one answers it. */
   options?: readonly string[];
 }
 
@@ -32,8 +31,6 @@ const names = (text: string, id: string) => {
   return t.includes(id) || new RegExp(`\\b${id.slice(0, 8)}\\b`).test(t);
 };
 
-// ISS-2395 c17 (FB-1913): a decision that names the question only to say it still waits (needs_info on
-// the owner, do not ask again) restates the wait and answers nothing
 const RESTATES_WAIT =
   /\b(?:waits?|waiting|held|holds?|stays?|remains?)\s+(?:on|for|in|open)\b|\bneeds_info\b|\b(?:do\s+not|don't|never)\s+(?:re-?)?ask\b/i;
 

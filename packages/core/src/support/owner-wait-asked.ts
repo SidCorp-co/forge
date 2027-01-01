@@ -180,7 +180,6 @@ export async function waitRecordCitesPost(
   if (!post) return 'no_post';
   const [record] = await recordsOfWaits([wait]);
   if (citedChatIds((record?.words ?? []).join('\n')).includes(answer)) return 'cited';
-  // ISS-2395 c16 (FB-1909): the post a question was recorded as asked by is its record's own citation
   const asked = await questionAskPostsOf(record?.questions ?? []);
   return [...asked.values()].some((posts) => posts.some((p) => p.messageId === answer))
     ? 'cited'

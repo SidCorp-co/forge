@@ -285,8 +285,7 @@ describe('ISS-2395 c13, c14: a reply is offered as the answer only where it answ
     expect((await facts(a.q)).asked?.reply?.message).toBe('pwdQuotedReply226');
   });
 
-  // sidpeak ISS-226 (FB-1896): roto's yNj2Z3zw65T5LZebm, agreeing to Mailpit for ISS-223, came right after the
-  // ba9b76ac ask with no post between, and the brief still named it the password answer
+  // sidpeak ISS-226 (FB-1896): a Mailpit reply for ISS-223 right after the ask was named its answer
   it('c15: a message right after the ask about another issue is no answer; one on the ask’s subject is', async () => {
     const a = await asked(
       '@roto mật khẩu tạm có gửi qua email cho từng tài khoản không ạ? (ISS-226)',

@@ -136,8 +136,7 @@ beforeAll(async () => {
     ],
     3,
   );
-  // ISS-2395 c17 (FB-1913, catalog-fe ISS-58, question 3a5ac0b9, decision 85965e08): a decision that
-  // names the question only to restate its wait answers nothing
+  // ISS-2395 c17 (FB-1913, catalog-fe ISS-58): a decision restating the wait answers nothing
   await plant('gitlabWait', 'Will the owner create GitLab project sidcorp-it/catalog-workspace?', {
     hoursAgo: 7,
     askedOf: owner.id,

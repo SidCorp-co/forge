@@ -12,14 +12,6 @@ export function promiseWaitReadable(condition: string): boolean {
   return versionsNamed(condition).length > 0 || Object.values(named).some((r) => r.length > 0);
 }
 
-/** ISS-2288 c135: the parts of a wait joined with `or` that name nothing Forge reads, so the answer names them. */
-export function unreadWaitParts(condition: string): string[] {
-  return condition
-    .split(/\s+or\s+/i)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0 && !promiseWaitReadable(part));
-}
-
 export function promiseWaitsRead(conditions: readonly string[]): {
   versions: string[];
   events: HeldEvents | null;

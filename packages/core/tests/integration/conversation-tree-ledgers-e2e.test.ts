@@ -222,9 +222,7 @@ describe('asks in a room two projects share (FB-1418)', () => {
     expect(detail(named)).toContain(a.body.id as string);
     expect(detail(named)).toContain('in this project');
     expect(detail(named)).toContain('opensPoint: true');
-    // ISS-2288 c114: the refusal names the read that shows its own project's ask
     expect(detail(named)).toContain(`GET /api/conversations/${rid}/tree/asks lists it`);
-    // ISS-2288 c51: naming the point that holds the other project's ask is no refusal either
     const onPoint = await asked(w.otherProject, 'Courier for the May returns', {
       node: a.body.node,
     });

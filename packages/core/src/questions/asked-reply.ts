@@ -66,13 +66,11 @@ const ISSUE_KEY = /\b[A-Z][A-Z0-9]*-\d+\b/g;
 const BARE_WORDS = 6;
 const tokensOf = (text: string): string[] =>
   text.toLocaleLowerCase('vi').match(/[\p{L}\p{N}]+/gu) ?? [];
-/** The ask's subject as word pairs (a Vietnamese word is two syllables) and long single words. */
 const subjectOf = (text: string): string[] => {
   const t = tokensOf(text);
   return [...t.slice(1).map((w, i) => `${t[i]} ${w}`), ...t.filter((w) => w.length >= 5)];
 };
 
-/** Whether a line that only follows the ask is about it: it names no other issue, and is a bare answer or shares the ask's words. */
 function aboutTheAsk(line: string, ask: string): boolean {
   const own = new Set(ask.match(ISSUE_KEY) ?? []);
   const named = line.match(ISSUE_KEY) ?? [];

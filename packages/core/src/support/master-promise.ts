@@ -10,12 +10,7 @@ import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { activeIssuePrefix, heldIssuePrefixes, issueIdOfKey } from '../issues/index.js';
-import {
-  eventsNamed,
-  PROMISE_WAIT_FORMS,
-  promiseWaitReadable,
-  unreadWaitParts,
-} from '../masters/index.js';
+import { eventsNamed, PROMISE_WAIT_FORMS, promiseWaitReadable } from '../masters/index.js';
 import { orgSiblingProjects } from '../projects/index.js';
 import { no, type Outcome } from './outcome.js';
 import { insertAction, type RoomRow } from './store.js';
@@ -73,6 +68,12 @@ export interface PromiseWarning {
   path: '/promise/waitsOn' | '/waitsOn';
   detail: string;
 }
+
+const unreadWaitParts = (condition: string): string[] =>
+  condition
+    .split(/\s+or\s+/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !promiseWaitReadable(part));
 
 export function unreadPartWarning(
   waitsOn: string | undefined,

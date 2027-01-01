@@ -153,7 +153,6 @@ export async function writableAsk(
     throw err;
   }
   if (!own || (placed?.projects.includes(own) ?? false) || (await writes(userId, own))) return;
-  // ISS-2288 c38, c40: a writer of the room whose credential does not write the ask's project is refused it too
   if (!placed)
     throw forbidden(`conversation ${id}: ${notOurs}; settle only your project's asks here`);
   outsidePlacement(id, placed, notOurs);

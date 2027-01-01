@@ -27,7 +27,6 @@ export interface OpenPromise {
   what: string;
   dueAt: string;
   waitsOn: string | null;
-  /** ISS-2288 c135: set where its words name an issue of the project and it waits on nothing. */
   waitsOnNothing?: string;
   moves: PromiseMove[];
 }

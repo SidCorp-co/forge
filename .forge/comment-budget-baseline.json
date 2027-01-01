@@ -4191,7 +4191,6 @@
     "packages/core/tests/integration/support-owner-forge-act-e2e.test.ts": 29,
     "packages/core/tests/integration/support-owner-kept-release-e2e.test.ts": 40,
     "packages/core/tests/integration/support-owner-named-link-e2e.test.ts": 27,
-    "packages/core/tests/integration/support-owner-wait-surface-e2e.test.ts": 8,
     "packages/core/tests/integration/support-production-ruling-e2e.test.ts": 19,
     "packages/core/tests/integration/support-production-ruling-ops-e2e.test.ts": 9,
     "packages/core/tests/integration/support-promise-watch-e2e.test.ts": 28,
