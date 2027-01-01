@@ -1,7 +1,6 @@
 /**
  * What the intake assistant is told (REQ-34 BC-4, BC-11..BC-16): who it drafts for, the answer shape,
- * and the record it may draw on, each record under the ref a link or a source names it by. The words are
- * taught texts; this file fills them.
+ * and the record it may draw on, each record under the ref a link or a source names it by.
  */
 
 import {
@@ -44,10 +43,6 @@ const FIELD_MEANING: Record<IntakeItemKind, Record<string, string>> = {
   },
 };
 
-/**
- * The system prompt, taught from knowledge (ISS-2286 c20): `intake-system-prompt` with its kind's triage line,
- * the project's own text first, each `{placeholder}` filled from the contracts core enforces.
- */
 export async function intakeSystemPrompt(
   kind: IntakeItemKind,
   language: ContentLanguageView,

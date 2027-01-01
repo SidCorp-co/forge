@@ -1,10 +1,11 @@
 // @direct-test-of packages/core/src/support/record-bars.ts
 // @direct-test-of packages/core/src/support/owner-ideas.ts
-// ISS-1541 (REQ-117 BC-5, BC-6): the long-quote bar and the working-day bar, each planted and seen red.
 import { describe, expect, it } from 'vitest';
 import { ideaFindings, ideaOwedNote, workingDayCutoff } from './owner-ideas.js';
 import { hasLongQuote, LONG_QUOTE_WORDS, quoteFinding } from './record-bars.js';
 
+const [VI_LABEL, VI_WROTE, VI_SENT, VI_NAME, VI_ROLE] =
+  'Vấn đề;Anh Lan viết;Chị Tuyền nhắn lúc;chị Tuyền;chủ shop'.split(';'); // i18n-allow: Vietnamese name lines under test
 const sentence = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
 
 describe('a long quoted utterance', () => {
@@ -89,17 +90,17 @@ describe('a blockquote counts only where it quotes a person', () => {
     expect(hasLongQuote(`> Problem: ${forty}`)).toBe(false);
     expect(hasLongQuote(`> Root cause: ${forty}`)).toBe(false);
     expect(hasLongQuote(`> A room hears: ${forty}`)).toBe(false);
-    expect(hasLongQuote(`> Vấn đề: ${forty}`)).toBe(false); // i18n-allow: a Vietnamese line under test
+    expect(hasLongQuote(`> ${VI_LABEL}: ${forty}`)).toBe(false);
     expect(hasLongQuote(`Context:\n> ${forty}`)).toBe(false);
   });
 
   it('names a person across a blank line and in a Vietnamese name line', () => {
     expect(hasLongQuote(`The owner wrote:\n\n> ${forty}`)).toBe(true);
     expect(hasLongQuote(`> ${forty}\n\n— Lan (owner), 2026-12-31`)).toBe(true);
-    expect(hasLongQuote(`Anh Lan viết:\n> ${forty}`)).toBe(true); // i18n-allow: a Vietnamese line under test
-    expect(hasLongQuote(`Chị Tuyền nhắn lúc 10:30:\n\n> ${forty}`)).toBe(true); // i18n-allow: a Vietnamese line under test
-    expect(hasLongQuote(`chị Tuyền:\n> ${forty}`)).toBe(true); // i18n-allow: a Vietnamese line under test
-    expect(hasLongQuote(`> chị Tuyền (chủ shop): ${forty}`)).toBe(true); // i18n-allow: a Vietnamese line under test
+    expect(hasLongQuote(`${VI_WROTE}:\n> ${forty}`)).toBe(true);
+    expect(hasLongQuote(`${VI_SENT} 10:30:\n\n> ${forty}`)).toBe(true);
+    expect(hasLongQuote(`${VI_NAME}:\n> ${forty}`)).toBe(true);
+    expect(hasLongQuote(`> ${VI_NAME} (${VI_ROLE}): ${forty}`)).toBe(true);
     expect(hasLongQuote(`> Owner chuongld, 2026-12-23: ${forty}`)).toBe(true);
   });
 });
