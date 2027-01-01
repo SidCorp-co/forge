@@ -969,7 +969,7 @@ fn end_by_master(
     }
 }
 
-fn closes_as_successor(
+pub(super) fn closes_as_successor(
     ctl: &Arc<Control>,
     run: &runner_core::ledger::Run,
     session_id: &str,
@@ -1037,7 +1037,11 @@ fn builder_still_writing(run: &runner_core::ledger::Run, now: i64) -> Option<Sti
     })
 }
 
-fn another_master(ctl: &Arc<Control>, run_id: &str, run: &runner_core::ledger::Run) -> String {
+pub(super) fn another_master(
+    ctl: &Arc<Control>,
+    run_id: &str,
+    run: &runner_core::ledger::Run,
+) -> String {
     let live = run
         .project_id
         .as_deref()

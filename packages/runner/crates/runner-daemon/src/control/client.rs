@@ -95,6 +95,28 @@ pub async fn request_run_close(
     .await
 }
 
+#[cfg(unix)]
+pub async fn request_run_resume(
+    path: &std::path::Path,
+    token: &str,
+    run_id: &str,
+) -> std::io::Result<ClaimReply> {
+    ask(
+        path,
+        serde_json::json!({ "op": "run_resume", "token": token, "runId": run_id }),
+    )
+    .await
+}
+
+#[cfg(not(unix))]
+pub async fn request_run_resume(
+    _path: &std::path::Path,
+    _token: &str,
+    _run_id: &str,
+) -> std::io::Result<ClaimReply> {
+    Err(no_socket())
+}
+
 #[cfg(not(unix))]
 pub async fn request_run_declare(
     _path: &std::path::Path,

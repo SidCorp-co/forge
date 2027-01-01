@@ -59,6 +59,24 @@ impl Ledger {
         Ok(())
     }
 
+    /// Put open run `run_id` under core session `session_id` again, its last one having failed at
+    /// core while the run stayed live here (`run resume`, ISS-2396 c24): what this box recorded of
+    /// the failed session and of a refused open or close goes with it. An ended run is left as it
+    /// is; answers whether the row was written.
+    pub fn resume_session(&self, run_id: &str, session_id: &str) -> Result<bool> {
+        let n = self
+            .conn
+            .execute(
+                "UPDATE runs SET session_id = ?2, session_terminal_at = NULL,
+                        close_refused_at = NULL, close_refusal = NULL,
+                        session_refused_at = NULL, session_refusal = NULL, session_retry_at = NULL
+                  WHERE run_id = ?1 AND ended_by IS NULL",
+                params![run_id, session_id],
+            )
+            .map_err(sql_err)?;
+        Ok(n == 1)
+    }
+
     /// Bind open run `run_id` to subagent `agent_id`, which has answered to
     /// no run before, open or ended. A subagent that already answered to one
     /// and starts again is its master waking it (`SendMessage`), which makes

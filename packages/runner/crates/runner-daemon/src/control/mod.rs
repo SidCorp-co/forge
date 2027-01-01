@@ -20,6 +20,8 @@ mod hooks;
 #[cfg(unix)]
 mod pair;
 #[cfg(unix)]
+mod resume;
+#[cfg(unix)]
 mod runs;
 pub const RESUME_CHOICES: &[&str] = &["continue", "restart", "leave"];
 #[cfg(unix)]
@@ -172,6 +174,9 @@ enum Request {
         #[serde(default)]
         cut_off: bool,
     },
+    /// "That run's core session failed while the run is still live here": open it one again.
+    #[serde(rename_all = "camelCase")]
+    RunResume { token: String, run_id: String },
     /// "My own project refused this pane's credential": sent by the pane's `forge-runner api`,
     /// the one process that read the answer, so the job ends on the refusal by name instead of on
     /// the silence after its agent stops (`runner_core::job_exit::CREDENTIAL_REFUSED`).
@@ -192,6 +197,7 @@ impl Request {
             | Request::RunChoice { token, .. }
             | Request::DispatchGate { token, .. }
             | Request::RunClose { token, .. }
+            | Request::RunResume { token, .. }
             | Request::CredentialRefused { token, .. } => token,
             Request::AdoptedEvent { .. } => "",
         }
@@ -552,6 +558,7 @@ async fn serve_request(
             cut_off,
             ..
         } => run_close_cutting(ctl, &run_id, reason.as_deref(), session_id, cut_off).await,
+        Request::RunResume { run_id, .. } => resume::run_resume(ctl, &run_id, session_id).await,
         Request::CredentialRefused { code, detail, .. } => {
             credential_refused(ctl, &code, &detail, session_id)
         }

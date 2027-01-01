@@ -98,7 +98,7 @@
   "info": {
     "description": "Every route packages/core/src/index.ts mounts, generated from the running app. A request part is described where a zod validator holds it, and `x-forge-validated` on each operation lists which parts those are. The generator refuses a route whose handlers read a body or a query no validator declares, so a part missing from that list is one the route does not read: a path parameter with no validator is any string, a body declared with rawBody() is not JSON and carries its media type and description only, and `x-forge-input: none` marks an operation that reads no input at all. `x-forge-query-closed` marks a read whose query refuses a key it does not take; every GET carries it, or carries `x-forge-query-open` naming why a third party chooses its keys. `x-forge-refinements` on a schema names each refine() by the message it refuses with; the predicate itself is not described. `x-forge-auth` lists, in the order they run, the gate middlewares mounted on the route, each defined under `x-forge-auth-gates`; an empty list means no gate middleware, and the operation says why in `x-forge-permission`: `public`, `ownCredential` (the handler checks that credential) or a named `rule`; the generator refuses one that does not. Every 4XX and 5XX answers `application/problem+json` (`components.responses.Problem`). A success response is undeclared, but where an operation declares one under its status: that answer names the credential it is given under, and its schema is anyOf that body and the answer to every other caller, which stays undeclared: Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers.",
     "title": "forge-api",
-    "version": "66.2.0",
+    "version": "66.3.0",
     "x-forge-generator": "packages/core/src/contracts-generate.ts"
   },
   "openapi": "3.1.0",
@@ -13762,6 +13762,278 @@
                 "required": [
                   "projectId",
                   "issueKeys"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "4XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "default": {
+            "description": "Undeclared. forge-core holds no response schema for this route, so this contract does not describe what it answers."
+          }
+        },
+        "x-forge-auth": [
+          "requireDevice"
+        ],
+        "x-forge-permission": {
+          "none": "a paired box’s device credential admits it; each read and write is selected by that device, which the service holds to the projects, sessions and requests it serves"
+        },
+        "x-forge-validated": [
+          "json"
+        ]
+      }
+    },
+    "/api/devices/me/run-sessions/resume": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "failedSessionId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "gate": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "byReason": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "count": {
+                              "maximum": 9007199254740991,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "reason": {
+                              "type": "string",
+                              "x-forge-refinements": [
+                                "must be at most 420 UTF-16 code units"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 24,
+                        "type": "array"
+                      },
+                      "count": {
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "firstAt": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "last": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "agent": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              },
+                              "detail": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              },
+                              "role": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              },
+                              "run": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              },
+                              "runUnknown": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              },
+                              "source": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              },
+                              "toolUse": {
+                                "type": "string",
+                                "x-forge-refinements": [
+                                  "must be at most 420 UTF-16 code units"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "detail"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "lastAt": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "perDay": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "sinceLastMs": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "trimmed": {
+                        "type": "boolean"
+                      },
+                      "verdict": {
+                        "enum": [
+                          "clear",
+                          "marked",
+                          "failing_open"
+                        ],
+                        "type": "string"
+                      },
+                      "windowMs": {
+                        "anyOf": [
+                          {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "verdict",
+                      "count",
+                      "trimmed",
+                      "firstAt",
+                      "lastAt",
+                      "windowMs",
+                      "perDay",
+                      "sinceLastMs",
+                      "last",
+                      "byReason"
+                    ],
+                    "type": "object"
+                  },
+                  "issueKeys": {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 16,
+                    "type": "array"
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-forge-refinements": [
+                      "must be at most 60 UTF-16 code units"
+                    ]
+                  },
+                  "projectId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "request": {
+                    "minLength": 1,
+                    "type": "string",
+                    "x-forge-refinements": [
+                      "must be at most 120 UTF-16 code units"
+                    ]
+                  },
+                  "requirement": {
+                    "pattern": "^REQ-[1-9][0-9]{0,9}$",
+                    "type": "string"
+                  },
+                  "requirements": {
+                    "items": {
+                      "pattern": "^REQ-[1-9][0-9]{0,9}$",
+                      "type": "string"
+                    },
+                    "maxItems": 32,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "role": {
+                    "maxLength": 60,
+                    "pattern": "^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)?$",
+                    "type": "string"
+                  },
+                  "runId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "runName": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "projectId",
+                  "runId",
+                  "issueKeys",
+                  "name",
+                  "failedSessionId"
                 ],
                 "type": "object"
               }

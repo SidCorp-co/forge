@@ -32,6 +32,10 @@ pub enum Command {
     Choice(ChoiceArgs),
     /// Say a declared run is finished, or never started.
     Close(CloseArgs),
+    /// Resume a run whose core session failed while the run is still live on this box: core
+    /// opens it a session again, the issue's lease returns to it and the issue to in_progress,
+    /// and its tree with its uncommitted work is kept.
+    Resume(ResumeArgs),
     /// Have the next sweep try again to release a run whose release this box
     /// gave up on.
     Release(ReleaseArgs),
@@ -150,6 +154,12 @@ pub struct CloseArgs {
         help = "End a run a replaced master session declared although its builder is still writing, once a close without it named that builder"
     )]
     pub cut_off: bool,
+}
+
+#[derive(ClapArgs)]
+pub struct ResumeArgs {
+    /// The run id `run declare` answered.
+    pub run_id: String,
 }
 
 #[derive(ClapArgs)]
@@ -356,6 +366,10 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
             control::request_run_close(&sock, &token, &run_id, c.reason.as_deref(), c.cut_off)
                 .await?
         }
+        Command::Resume(r) => {
+            let run_id = named_on_this_box(&r.run_id)?;
+            control::request_run_resume(&sock, &token, &run_id).await?
+        }
         Command::Release(_) | Command::Brief(_) | Command::Owner(_) => {
             unreachable!("answered above, before the socket is opened")
         }
@@ -409,6 +423,9 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
                 );
                 std::process::exit(1);
             }
+        }
+        Command::Resume(_) => {
+            println!("{}", reply.reason.as_deref().unwrap_or("resumed"));
         }
         Command::Release(_) | Command::Brief(_) | Command::Owner(_) => {
             unreachable!("answered above, before the socket is opened")
