@@ -435,7 +435,7 @@
     "by": "ISS-1251"
   },
   "POST /api/projects/:id/capabilities/check": {
-    "hash": "6c53888e4b7a92a3",
+    "hash": "3497aefe966d9a36",
     "on": "2027-01-01",
     "by": "ISS-2396"
   },
