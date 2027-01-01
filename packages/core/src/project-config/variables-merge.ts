@@ -1,5 +1,4 @@
-// `PATCH /api/projects/:id/variables/:variable`: sign-in keys merged into a named secret's JSON value,
-// under the variables write rule and the secret merge rule both (ISS-2411 c1, c2).
+// `PATCH …/variables/:variable`: keys merged into a named secret, under its merge rule and the variables rule (ISS-2411).
 
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';

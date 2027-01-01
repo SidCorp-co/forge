@@ -19,7 +19,6 @@ export async function requireSecretWriter(input: {
   agency: 'human' | 'agent';
   scope: string;
   name: string;
-  /** The stored entry's id, where the write changes one. */
   variable?: string;
 }): Promise<'admin' | 'master'> {
   const { projectId, scope, name } = input;

@@ -1,5 +1,4 @@
-// A named secret (`secret://<scope>/<name>`) as an entry of the one variables route (ISS-2411): added
-// by POST, its value changed by PUT, its sign-in keys merged by PATCH, under the secret rules.
+// A named secret (`secret://<scope>/<name>`) as an entry of the one variables route (ISS-2411).
 
 import { secretRefOf } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
@@ -46,7 +45,6 @@ function refuseShape(row: VariableRow, req: UpdateVariableRequest): void {
 
 type NamedCaller = { userId: string; tokenId: string | null; agency: 'human' | 'agent' };
 
-/** The secret rule, then the variables rule: a named secret's write passes both, the stricter (ISS-2411 c2). */
 async function requireNamedWriter(
   caller: NamedCaller,
   projectId: string,

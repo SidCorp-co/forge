@@ -1,5 +1,4 @@
-// A named secret's old address, `variables/secrets/:scope/:name` (ISS-2321): an entry of the one
-// variables route since ISS-2411, so a write here is refused by name with the call that replaces it.
+// A named secret's old write addresses, refused by name with the one variables route's call (ISS-2411).
 
 import { secretRefOf } from '@forge/contracts/project-config';
 import { type Context, Hono } from 'hono';
@@ -22,7 +21,6 @@ const secretParam = zValidator(
   ),
 );
 
-/** The refusal an old named-secret write address answers, naming the call that replaced it. */
 export async function secretRouteMoved(
   c: Context,
   id: string,
