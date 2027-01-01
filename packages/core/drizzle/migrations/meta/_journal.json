@@ -6112,6 +6112,13 @@
       "when": 1870128000000,
       "tag": "1002_a_held_server_order_keeps_the_credential_it_came_on",
       "breakpoints": true
+    },
+    {
+      "idx": 990,
+      "version": "7",
+      "when": 1870214400000,
+      "tag": "1003_the_room_agent_guide_tells_work_done_in_forge_as_its_own_voice_never_a_side",
+      "breakpoints": true
     }
   ]
 }

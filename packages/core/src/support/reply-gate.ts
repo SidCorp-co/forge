@@ -53,6 +53,7 @@ export const RULE_CASES: readonly RuleCase[] = [
       'The person knows one voice',
       'never name a master',
       'you never say them back, not even when the facts you are handed',
+      'never as a side, team or project doing it',
     ],
     message: 'Who is fixing my order?',
     handedIn: ['Fact for the agent: the order is placed again.'],

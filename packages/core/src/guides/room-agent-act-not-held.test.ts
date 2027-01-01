@@ -21,7 +21,7 @@ describe('a room agent asked for an act it does not hold says so and hands it on
       'An act you are asked for and do not hold (join or bind a room, add a channel to a connection) is answered in that same reply, never dropped and never swapped for another answer',
     );
     expect(prose).toContain(
-      "send it first with support.case_say { title, body, thread, waitOn: { role: master } }, then say you cannot do it yourself and that it is with the one who can; in the owner's room name the master as who can do it, in a users' room name no one",
+      "send it first with support.case_say { title, body, thread, waitOn: { role: master } }, then say you cannot do it yourself and that it is with the one who can, naming no one, in the owner's room as in a users' room",
     );
   });
 
