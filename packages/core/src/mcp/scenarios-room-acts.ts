@@ -135,8 +135,8 @@ export const ROOM_ACT_SCENARIOS: readonly CardScenario[] = [
       'ISS-1522 note: the room agent was taught numbered steps for a process past 3 steps because no render tool existed; owner 2026-12-03: a screen, logic or workflow is shown as an image in the thread (ISS-1526)',
     situation: 'A user asks how an order moves from payment to shipment, a flow of five steps',
     bad: 'a text list of five steps and a line of explanation under each',
-    good: 'render the flow with support.render { form: diagram } and post one short line with the picture in shots; text alone for three steps or fewer',
-    teaches: [/support\.render/, /past 3 steps/i],
+    good: 'render the flow with support.render { form: diagram } and post one short line with the picture in shots; only one fact stays text',
+    teaches: [/support\.render/, /a flow of any length is drawn/i],
   },
   {
     name: 'three posts in eleven minutes for one matter: checking, unclear, cause',
