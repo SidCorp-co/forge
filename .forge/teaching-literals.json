@@ -21,8 +21,8 @@
       "bytes": 822
     },
     "packages/core/src/integration-door/cards.ts": {
-      "literals": 2,
-      "bytes": 765
+      "literals": 4,
+      "bytes": 1488
     },
     "packages/core/src/issues/cards.ts": {
       "literals": 1,
@@ -49,8 +49,8 @@
       "bytes": 270
     },
     "packages/core/src/project-config/cards.ts": {
-      "literals": 1,
-      "bytes": 289
+      "literals": 6,
+      "bytes": 1849
     },
     "packages/core/src/prompt/facts/affordance-cards.ts": {
       "literals": 7,
@@ -90,11 +90,11 @@
     },
     "packages/core/src/support/master-ledger-cards.ts": {
       "literals": 4,
-      "bytes": 1271
+      "bytes": 1325
     },
     "packages/core/src/support/master-voiced-record-cards.ts": {
       "literals": 3,
-      "bytes": 985
+      "bytes": 1074
     },
     "packages/core/src/support/ops-prompt.ts": {
       "literals": 5,
@@ -134,7 +134,7 @@
     },
     "packages/core/src/support/secret-cards.ts": {
       "literals": 3,
-      "bytes": 1078
+      "bytes": 1085
     },
     "packages/core/src/support/store-track-cards.ts": {
       "literals": 1,
