@@ -1,1 +1,0 @@
-**The owner's evening message no longer repeats an ask whose work is done.** The master reads each open ask's thread first and settles a finished one; a promise naming a release now says only its time brings it back.

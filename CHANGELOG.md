@@ -9,6 +9,16 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1204] - 2027-01-01
+
+Masters restart once an old process ends, and server orders follow the tier policy
+
+### Fixed
+
+- **The owner's evening message no longer repeats an ask whose work is done.** The master reads each open ask's thread first and settles a finished one; a promise naming a release now says only its time brings it back.
+- **Server orders follow the tier policy, and a room word approves only its own act.** An approved held order is recorded with who approved it; a word opens a held order; a question approves nothing.
+- **A master refused only because its old process still ran starts again once that process ends.** Reaching the start bound now alerts the owner even while a stale session still reads as serving.
+
 ## [0.4.0-dev.1203] - 2027-01-01
 
 Refusals name the field you sent, and masters wake only for work they can take
