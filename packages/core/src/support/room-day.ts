@@ -4,13 +4,14 @@
 // carried a look, and each owner message left 30 minutes or more without an answer. Read from the
 // room's own record: the reply rows (`screen-claims.ts` marks), the reply verdicts (a re-ask is a
 // reply its audit failed on `used_context`, the line for what the thread already holds), and the
-// member messages and answers of each thread. The daily review points its master here. It writes
-// nothing and decides nothing.
+// member messages and answers of each thread, an agent on a member account's included (ISS-1535 c11).
+// The daily review points its master here. It writes nothing and decides nothing.
 
 import { and, eq, gte, inArray, lt } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
+import { agentWritersOfBindings } from './agent-writers.js';
 import { owedBy } from './question-task.js';
 import type { ReplyMarks } from './screen-claims.js';
 import type { RoomRow } from './store.js';
@@ -79,7 +80,10 @@ export function roomDayOf(input: {
   reAsked: ReadonlySet<string>;
   owner: readonly DayMessage[];
   answers: readonly DayMessage[];
+  agentAnswers?: readonly DayMessage[];
 }): RoomDay {
+  const agentAnswers = input.agentAnswers ?? [];
+  const answers = [...input.answers, ...agentAnswers];
   const item = (r: DayReply, words: string): DayTurnItem => ({
     thread: r.thread,
     message: r.message,
@@ -97,7 +101,7 @@ export function roomDayOf(input: {
     r.marks?.screen && r.marks.screen.looks.length === 0 ? [item(r, r.marks.screen.claim)] : [],
   );
   const ownerWaiting = input.owner.flatMap((m) => {
-    const answer = input.answers
+    const answer = answers
       .filter((a) => answersOwner(a, m))
       .sort((a, b) => a.at.getTime() - b.at.getTime())[0];
     const end = answer && answer.at < input.until ? answer.at : input.until;
@@ -116,7 +120,7 @@ export function roomDayOf(input: {
   return {
     since: input.since.toISOString(),
     until: input.until.toISOString(),
-    replies: input.replies.length,
+    replies: input.replies.length + agentAnswers.length,
     corrections: { count: corrections.length, items: corrections },
     reAsks: { count: reAsks.length, items: reAsks },
     screenClaims: { count: claims.length, looked: claims.length - unseen.length, unseen },
@@ -195,5 +199,38 @@ export async function readRoomDay(room: RoomRow, since: Date, until: Date): Prom
               gte(supportActions.createdAt, since),
             ),
           );
-  return roomDayOf({ since, until, replies, reAsked, owner: ownerRows, answers });
+  return roomDayOf({
+    since,
+    until,
+    replies,
+    reAsked,
+    owner: ownerRows,
+    answers,
+    agentAnswers: await agentAnswersOf(room, since, until),
+  });
+}
+
+async function agentAnswersOf(room: RoomRow, since: Date, until: Date): Promise<DayMessage[]> {
+  const isAgent = await agentWritersOfBindings([room.bindingId]);
+  const written = await db
+    .select({
+      thread: supportActions.thread,
+      message: supportActions.externalId,
+      at: supportActions.createdAt,
+      key: supportActions.actorKey,
+      label: supportActions.actorLabel,
+    })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.roomId, room.id),
+        eq(supportActions.kind, 'message_in'),
+        eq(supportActions.actorKind, 'member'),
+        gte(supportActions.createdAt, since),
+        lt(supportActions.createdAt, until),
+      ),
+    );
+  return written.flatMap((w) =>
+    isAgent(w.key, w.label) ? [{ thread: w.thread, message: w.message, at: w.at }] : [],
+  );
 }

@@ -31,6 +31,7 @@ import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportReplyVerdicts } from '../db/schema-support-verdicts.js';
 import { UNREACHABLE_PLACE_PATTERN } from '../messaging/internal-codes.js';
+import { agentWritersOfBindings } from './agent-writers.js';
 import { maxInWindow, median, percentile } from './reply-burst.js';
 import {
   type CaseFigures,
@@ -73,7 +74,7 @@ export {
 } from './reply-patterns.js';
 
 export interface ReplyMetrics {
-  /** Messages members wrote, and replies the room agents posted, in the window. */
+  /** Messages members wrote, and replies the room agents and agents on member accounts posted, in the window. */
   messages: number;
   replies: number;
   /** Reply length in characters: the median and the longest; zero with no reply. */
@@ -139,8 +140,12 @@ export async function readReplyMetrics(
   until: Date,
 ): Promise<ReplyMetrics> {
   const window = (col: AnyPgColumn) => and(gte(col, since), lt(col, until));
-  const [{ n: messages } = { n: 0 }] = await db
-    .select({ n: sql<number>`count(*)::int` })
+  const written = await db
+    .select({
+      key: supportActions.actorKey,
+      label: supportActions.actorLabel,
+      length: sql<number>`coalesce(char_length(${supportActions.input}->>'text'), 0)::int`,
+    })
     .from(supportActions)
     .where(
       and(
@@ -150,7 +155,13 @@ export async function readReplyMetrics(
         window(supportActions.createdAt),
       ),
     );
-  const replies = await db
+  const bindings = await db
+    .selectDistinct({ id: supportRooms.bindingId })
+    .from(supportRooms)
+    .where(eq(supportRooms.projectId, projectId));
+  const isAgent = await agentWritersOfBindings(bindings.map((b) => b.id));
+  const byAgent = written.filter((w) => isAgent(w.key, w.label));
+  const sessionReplies = await db
     .select({
       length: sql<number>`coalesce(char_length(${supportActions.input}->>'text'), 0)::int`,
       screen: sql<{ looks: unknown[] } | null>`${supportActions.output}->'screen'`,
@@ -174,8 +185,8 @@ export async function readReplyMetrics(
       ),
     );
   return replyMetricsOf({
-    messages,
-    replies,
+    messages: written.length - byAgent.length,
+    replies: [...sessionReplies, ...byAgent.map((w) => ({ length: w.length, screen: null }))],
     verdicts,
     rooms: await readRoomReplyMetrics(since, until, projectId),
   });

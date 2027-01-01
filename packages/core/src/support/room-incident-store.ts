@@ -25,8 +25,7 @@ import { db, type Tx } from '../db/client.js';
 import { organizationMembers, projects } from '../db/schema.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { supportRoomIncidents } from '../db/schema-support-room-incidents.js';
-import { supportChannelSwitches } from '../db/schema-support-switches.js';
-import { writerRoles } from './channel-read.js';
+import { agentWritersAt, type WriterTest } from './agent-writers.js';
 import { isBotShaped, isMachineNotice } from './master-voice-person.js';
 import { ownerBellOf } from './owner-notice.js';
 import { REPEAT_WINDOW_MS, type RoomLine } from './room-incident-read.js';
@@ -151,13 +150,8 @@ export async function postsBefore(roomId: string, exec: Exec = db): Promise<Room
   });
 }
 
-export async function botWriters(
-  room: Pick<RoomRow, 'projectId' | 'rid'>,
-): Promise<(key: string | null, label: string | null) => boolean> {
-  const outside = await db
-    .select({ key: supportChannelSwitches.outsideBotUserId })
-    .from(supportChannelSwitches)
-    .where(eq(supportChannelSwitches.rid, room.rid));
+export async function botWriters(room: Pick<RoomRow, 'projectId' | 'rid'>): Promise<WriterTest> {
+  const agent = await agentWritersAt({ projectIds: [room.projectId], rids: [room.rid] });
   const marked = await db
     .selectDistinct({ key: supportActions.actorKey })
     .from(supportActions)
@@ -169,11 +163,8 @@ export async function botWriters(
         sql`${supportActions.input}->>'bot' = 'true'`,
       ),
     );
-  const keys = new Set([...outside, ...marked].flatMap((b) => (b.key ? [b.key] : [])));
-  const roles = await writerRoles(room.projectId, room.rid);
-  return (key, label) =>
-    (key !== null && keys.has(key)) ||
-    (label !== null && (roles.get(label.toLowerCase())?.includes('bot') ?? false));
+  const keys = new Set(marked.flatMap((b) => (b.key ? [b.key] : [])));
+  return (key, label) => (key !== null && keys.has(key)) || agent(key, label);
 }
 
 export async function keepIncident(
