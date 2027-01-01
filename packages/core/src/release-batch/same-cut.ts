@@ -10,7 +10,7 @@ import { RELEASE_GATE_STATUS } from './gate.js';
 import { RECORDED_VERIFICATION } from './recorded.js';
 import { rosterKey } from './version-rule.js';
 
-interface LiveCut {
+export interface LiveCut {
   id: string;
   release_version: string | null;
   metadata: Record<string, unknown> | null;

@@ -5,6 +5,7 @@ const headHeldBy = vi.fn();
 vi.mock('./head-already-tagged.js', () => ({
   headHeldBy: (...a: unknown[]) => headHeldBy(...a),
   landedAfter: (...a: unknown[]) => landedAfter(...(a as [])),
+  recordedInNoRelease: async () => false,
 }));
 const landedAfter = vi.fn(async () => false);
 const residueReleasesOf = vi.fn(async (_p: string, _ids: readonly string[]) => new Map());

@@ -1,11 +1,8 @@
 // The release holding a draft's head or its residue (ISS-1645, FB-1630) and a landed release's promotion (ISS-1731).
 
-import { sql } from 'drizzle-orm';
-import { db } from '../db/client.js';
-import { SHIPPED_IN_NONE } from '../issues/index.js';
 import { releaseReadRuns } from '../pipeline/index.js';
 import { readReleasePath } from '../project-config/index.js';
-import { headHeldBy, landedAfter } from './head-already-tagged.js';
+import { headHeldBy, landedAfter, recordedInNoRelease } from './head-already-tagged.js';
 import { mergedPromotionOf } from './promotion-standing.js';
 import type { Part } from './release-read-views.js';
 import { residueOf, residueReleasesOf } from './residue.js';
@@ -33,24 +30,6 @@ async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promi
     (a, b) => (a?.releasedAt.getTime() ?? 0) - (b?.releasedAt.getTime() ?? 0),
   );
   return oldest?.version ?? null;
-}
-
-/** Every issue here is recorded as shipped in no release since its newest landing (ISS-2279 c29). */
-async function recordedInNoRelease(issueIds: readonly string[]): Promise<boolean> {
-  if (issueIds.length === 0) return false;
-  const rows = (await db.execute(sql`
-    SELECT count(*)::int AS n FROM issues i
-     WHERE i.id IN (${sql.join(
-       issueIds.map((id) => sql`${id}`),
-       sql`, `,
-     )})
-       AND NOT EXISTS (
-         SELECT 1 FROM activity_log a
-          WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}
-            AND a.created_at >= coalesce(i.merged_at, '-infinity'::timestamptz))`)) as unknown as {
-    n: number;
-  }[];
-  return rows[0]?.n === 0;
 }
 
 export async function heldFactsOf(
