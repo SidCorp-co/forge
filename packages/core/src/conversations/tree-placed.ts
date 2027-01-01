@@ -1,12 +1,13 @@
 // ISS-2227: a project a message was placed on reads that message, its branch and its decisions, and places it on, by its own credential.
 import { and, eq, inArray, isNotNull, notInArray } from 'drizzle-orm';
+import { HTTPException } from 'hono/http-exception';
 import { db } from '../db/client.js';
 import {
   conversationAsks,
   conversationNodes,
   conversationPlacements,
 } from '../db/schema-conversation-tree.js';
-import { forbidden } from '../middleware/route-errors.js';
+import { forbidden, notFound } from '../middleware/route-errors.js';
 import { actorFor, can, type ProjectPermission, projectResource } from '../permissions/index.js';
 import { readableConversation, writableConversation } from './access.js';
 import { type ConversationRow, getConversation } from './store.js';
@@ -68,10 +69,19 @@ async function reachOf(
   } catch (err) {
     const row = userId ? await getConversation(id) : null;
     const placed = row && userId ? await placedReachOf(row, userId, permission) : null;
-    if (!row || !placed) throw err;
+    if (!row || !placed)
+      throw row && userId && err instanceof HTTPException && err.status === 404
+        ? noStanding(id)
+        : err;
     return { row, placed };
   }
 }
+
+/** ISS-2288 c114, c133: a credential the room is not about, placed on nothing, is told so by name, never a bare `project not found`. */
+const noStanding = (id: string) =>
+  notFound(
+    `conversation ${id} gives this credential no standing: the room is not about its project and no message of it is placed on its project's points, so it reads and writes nothing here and nothing was written. A master reaches a shared room's thread once a message of it is placed on its project's point; read this room with a credential of the projects it is about.`,
+  );
 
 export const readableOrPlaced = (
   id: string,

@@ -17,7 +17,7 @@ export function outstandingDetail(
 ): string {
   const here = earlier.conversationId === conversationId;
   const held = earlier.projectId === projectId ? 'in this project' : 'by another project';
-  return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" ${held}: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room'}${here ? ` (${earlier.statement})` : ''}. Do not ask it again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle. ${TREE_ASK_OTHER_MATTER}`;
+  return `${label ?? 'this person'} holds an outstanding ask on "${earlier.subject}" ${held}: ask ${earlier.id}, ${earlier.state === 'sent' ? `sent at ${when(earlier.sentAt)}` : `reserved at ${when(earlier.reservedAt)} and not yet sent`}, in ${here ? 'this room' : earlier.visibility === 'private' ? 'a one-to-one room' : 'another room'}${here ? ` (${earlier.statement})` : ''}. Do not ask it again: wait for the answer. If the earlier question is dead, settle it first with POST /api/conversations/${earlier.conversationId}/tree/asks/${earlier.id}/settle${earlier.projectId === projectId ? `; GET /api/conversations/${earlier.conversationId}/tree/asks lists it with your project's other asks and their points` : ''}. ${TREE_ASK_OTHER_MATTER}`;
 }
 
 export async function outstandingInRoom(

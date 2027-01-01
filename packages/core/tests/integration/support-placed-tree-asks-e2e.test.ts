@@ -161,7 +161,8 @@ describe('ISS-2288 c132: a seat that may place also reads precedents and asks, a
     ] as const) {
       const r = await api(thirdToken, method, path, body);
       expect(r.status, `${method} ${path} ${JSON.stringify(r.body)}`).toBe(404);
-      expect(JSON.stringify(r.body)).toMatch(/not found/);
+      // ISS-2288 c114, c133: refused by name, never a bare `project not found`
+      expect(JSON.stringify(r.body)).toContain('gives this credential no standing');
     }
     const after = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM conversation_asks WHERE conversation_id = ${conv}::uuid`,
