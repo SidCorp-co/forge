@@ -1,5 +1,4 @@
-// Two asks for the same roster that both waited out the declared check open one release, and the
-// later one answers with it: no second run, no second version (ISS-2279 c51, FB-1481).
+// Asks for one roster that waited out the declared check together open one release (ISS-2279 c51).
 
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
@@ -19,10 +18,6 @@ export interface LiveCut {
 const idsIn = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
 
-/**
- * The live release-batch run already cut for exactly `issueIds`, read under the project's version
- * lock, so an ask that opens a run after it is never racing one that is opening it.
- */
 export async function sameCutUnderLock(
   tx: Tx,
   projectId: string,
@@ -40,7 +35,6 @@ export async function sameCutUnderLock(
   return rows.find((r) => rosterKey(idsIn(r.metadata?.issueIds)) === key) ?? null;
 }
 
-/** The answer an ask for a roster a live cut already holds gets: that cut, as its first ask got it. */
 export async function sameCutAnswer(cut: LiveCut): Promise<CreateReleaseBatchResult> {
   const metadata = cut.metadata ?? {};
   const [job] = (await db.execute(sql`
