@@ -35,7 +35,7 @@ export const SUPPORT_REST_CARDS = {
       },
       {
         when: 'a post in a thread of a room you voice promises something (“I will ask you X”, “I will send Y”)',
-        do: 'name it in `promise` (`what`, `dueInHours`, default 24, and `waitsOn` where it waits on an issue: `issue <key> live`, else warned SUPPORT_PROMISE_WAITS_ON_NOTHING); core stores it before the words go out and the answer’s `promise` is its id. When you do it, post the result naming that id in `closes`',
+        do: 'name it in `promise` (`what`, `dueInHours`, and `waitsOn` where it waits on an issue or a release: `issue <key> live`, `release <version>`, else warned SUPPORT_PROMISE_WAITS_ON_NOTHING); the answer’s `promise` is its id. When you do it, post the result naming that id in `closes`',
         watch:
           'only a post the chat server delivered closes it, so a prepared question never sent leaves it open and it comes back in your pass once due; a promise or `closes` in any room you do not voice is refused SUPPORT_PROMISE_NOT_VOICED, an id that is no promise of that thread SUPPORT_PROMISE_UNKNOWN, one already kept SUPPORT_PROMISE_CLOSED',
       },

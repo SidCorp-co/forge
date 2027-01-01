@@ -1,4 +1,5 @@
-// FB-1682: every promise still open on a project, whatever its time; one kept or released is not listed.
+// FB-1682: every promise still open on a project, whatever its time; one kept or released is not listed. One whose
+// words name an issue or a release and that waits on nothing is marked so (ISS-2288 c135).
 
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -6,9 +7,9 @@ import { supportActions, supportRooms } from '../db/schema-support.js';
 import {
   chargedTo,
   heldPrefixesOf,
-  issueKeyNamed,
   PROMISE_TOOL,
   stillOpen,
+  waitNamed,
   waitsOnNothingSaid,
 } from './master-promise.js';
 
@@ -63,7 +64,7 @@ export async function openPromisesOf(projectId: string): Promise<OpenPromise[]> 
   return rows.map((r) => {
     const input = (r.input ?? {}) as Record<string, unknown>;
     const moves = (r.output as { moves?: unknown } | null)?.moves;
-    const key = str(input.waitsOn) ? null : issueKeyNamed(str(input.what) ?? '', held);
+    const named = str(input.waitsOn) ? null : waitNamed(str(input.what) ?? '', held);
     return {
       id: r.id,
       rid: r.rid,
@@ -71,7 +72,7 @@ export async function openPromisesOf(projectId: string): Promise<OpenPromise[]> 
       what: str(input.what) ?? '',
       dueAt: str(input.dueAt) ?? '',
       waitsOn: str(input.waitsOn) ?? null,
-      ...(key ? { waitsOnNothing: waitsOnNothingSaid(projectId, r.id, key) } : {}),
+      ...(named ? { waitsOnNothing: waitsOnNothingSaid(projectId, r.id, named) } : {}),
       moves: Array.isArray(moves) ? moves.map(moveOf) : [],
     };
   });

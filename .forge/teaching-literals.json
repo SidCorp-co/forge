@@ -122,7 +122,7 @@
     },
     "packages/core/src/support/rest-cards.ts": {
       "literals": 21,
-      "bytes": 6800
+      "bytes": 6779
     },
     "packages/core/src/support/room-cards.ts": {
       "literals": 13,

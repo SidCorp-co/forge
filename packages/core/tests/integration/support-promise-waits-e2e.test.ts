@@ -216,6 +216,10 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
       reason: 'only the owner merges !351',
     });
     const bare = await promise({ what: 'tell them when ISS-9330 is live', dueInH: 48 });
+    await createTestRelease(project, '0.52.0', [], new Date());
+    const shipped = await promise({ what: 'tell them 0.52.0 is out', dueInH: 50 });
+    const coming = await promise({ what: 'tell them when v0.60.0 ships.', dueInH: 52 });
+    const address = await promise({ what: 'tell them 10.0.0.12 answers again', dueInH: 54 });
     const released = await promise({ what: 'released one', dueInH: -5, released: true });
     const theirs = await promise({ what: 'another project’s', dueInH: -5, projectId: other });
 
@@ -224,7 +228,7 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const listed = read.body.promises as Array<Record<string, unknown>>;
     const ids = listed.map((p) => p.id);
-    expect(ids).toEqual([waiting, late, tomorrow, bare]);
+    expect(ids).toEqual([waiting, late, tomorrow, bare, shipped, coming, address]);
     // ISS-2288 c135: one that names an issue and waits on nothing is marked so, with the words that make it wait
     const b = listed.find((p) => p.id === bare);
     expect(b?.waitsOnNothing, 'red: no mark on a promise waiting on nothing').toContain(
@@ -232,6 +236,18 @@ describe('ISS-2283 c117: a master reads every open promise of its project', () =
     );
     expect(b?.waitsOnNothing).toContain('"waitsOn":"issue ISS-9330 live"');
     expect(listed.find((p) => p.id === late)?.waitsOnNothing).toBeUndefined();
+    // the same for one naming a release, shipped or still to come; an address is no release
+    for (const [id, version] of [
+      [shipped, '0.52.0'],
+      [coming, '0.60.0'],
+    ] as const) {
+      const said = String(listed.find((p) => p.id === id)?.waitsOnNothing);
+      expect(said, `red: no mark on release ${version}`).toContain(
+        `names release ${version} but waits on nothing`,
+      );
+      expect(said).toContain(`"waitsOn":"release ${version}"`);
+    }
+    expect(listed.find((p) => p.id === address)?.waitsOnNothing).toBeUndefined();
     expect(ids).not.toContain(released);
     expect(ids).not.toContain(theirs);
     const w8 = listed.find((p) => p.id === waiting);

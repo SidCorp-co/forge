@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
-import { createTestIssue, rows } from '../helpers/factories.js';
+import { createTestIssue, createTestRelease, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -138,6 +138,31 @@ describe('FB-1739: a promise naming an issue is made to wait on it', () => {
       sql`SELECT input->>'waitsOn' AS waits FROM support_actions WHERE id = ${body.promise ?? ''}::uuid`,
     );
     expect(row?.waits, 'warned, never guessed').toBeNull();
+  });
+
+  it('ISS-2288 c135: a promise naming a release, to come or already shipped, with no `waitsOn` is warned the same way', async () => {
+    await createTestRelease(w.projectId, '0.53.0', [], new Date());
+    for (const version of ['0.99.0', '0.53.0']) {
+      const t = await chat.say(chat.bob, `Bản ${version} lên thì báo anh nhé.`);
+      const made = await post({
+        thread: t,
+        rid: chat.rid,
+        text: 'Lên bản đó em báo anh.',
+        promise: { what: `tell the room once release ${version} is out.`, dueInHours: 72 },
+      });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      const body = made.body as { promise?: string; warnings?: { code: string; detail: string }[] };
+      // red before: a release named in the promise drew no warning at all
+      expect(
+        body.warnings?.map((x) => x.code),
+        version,
+      ).toEqual(['SUPPORT_PROMISE_WAITS_ON_NOTHING']);
+      const said = body.warnings?.[0]?.detail ?? '';
+      expect(said).toContain(`names release ${version} but waits on nothing`);
+      expect(said).toContain('only its stated time brings it back');
+      expect(said).toContain(`"waitsOn":"release ${version}"`);
+      expect(said).toContain(String(body.promise));
+    }
   });
 
   it('records the wait it names, with no warning', async () => {

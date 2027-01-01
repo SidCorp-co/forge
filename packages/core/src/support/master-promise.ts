@@ -105,8 +105,28 @@ export function issueKeyNamed(what: string, held: ReadonlySet<string>): string |
   return m ? `${(m[1] ?? '').toUpperCase()}-${m[2]}` : null;
 }
 
-export const waitsOnNothingSaid = (projectId: string, promiseId: string, key: string) =>
-  `promise ${promiseId} names ${key} but waits on nothing, so it comes due only at its time, even after ${key} ships. To have it due the moment ${key} ships, make it wait: \`POST /api/projects/${projectId}/support/master-promises/${promiseId}\` with \`{"waitsOn":"issue ${key} live","reason":"…"}\` (or \`issue ${key} closed\`).`;
+// a version standing alone: never a part of an address or a longer dotted number
+const VERSION_IN_TEXT = /(?<![\w.])v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)(?!\.?\d)/;
+
+/** What a promise's words name that it could wait on: an issue of the project, else a release by its version (ISS-2288 c135). */
+export type WaitNamed = { issue: string } | { release: string };
+
+export function waitNamed(what: string, held: ReadonlySet<string>): WaitNamed | null {
+  const issue = issueKeyNamed(what, held);
+  if (issue) return { issue };
+  const release = what.match(VERSION_IN_TEXT)?.[1];
+  return release ? { release } : null;
+}
+
+export function waitsOnNothingSaid(projectId: string, promiseId: string, named: WaitNamed): string {
+  const door = `\`POST /api/projects/${projectId}/support/master-promises/${promiseId}\``;
+  if ('issue' in named) {
+    const key = named.issue;
+    return `promise ${promiseId} names ${key} but waits on nothing, so only its stated time brings it back, even after ${key} ships. To have it due the moment ${key} ships, make it wait: ${door} with \`{"waitsOn":"issue ${key} live","reason":"…"}\` (or \`issue ${key} closed\`).`;
+  }
+  const v = named.release;
+  return `promise ${promiseId} names release ${v} but waits on nothing, so only its stated time brings it back, never release ${v} shipping. To have it due the moment ${v} ships (at once, where it already has), make it wait: ${door} with \`{"waitsOn":"release ${v}","reason":"…"}\`.`;
+}
 
 export async function promiseWaitWarning(
   projectId: string,
@@ -115,12 +135,12 @@ export async function promiseWaitWarning(
 ): Promise<PromiseWarning | null> {
   if (!promise) return null;
   if (promise.waitsOn) return unreadPartWarning(promise.waitsOn, '/promise/waitsOn');
-  const key = issueKeyNamed(promise.what, await heldPrefixesOf(projectId));
-  if (!key) return null;
+  const named = waitNamed(promise.what, await heldPrefixesOf(projectId));
+  if (!named) return null;
   return {
     code: 'SUPPORT_PROMISE_WAITS_ON_NOTHING',
     path: '/promise/waitsOn',
-    detail: `It is recorded as sent. ${waitsOnNothingSaid(projectId, promiseId, key)} Give \`waitsOn\` on the next such promise.`,
+    detail: `It is recorded as sent. ${waitsOnNothingSaid(projectId, promiseId, named)} Give \`waitsOn\` on the next such promise.`,
   };
 }
 

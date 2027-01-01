@@ -800,9 +800,9 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/support/master-posts": {
-    "hash": "f1e7e4b18bc4d0f3",
+    "hash": "d6037bb6c0226bc7",
     "on": "2027-01-01",
-    "by": "ISS-2397"
+    "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-posts/:messageId/asks": {
     "hash": "938c2e2f520476ad",
