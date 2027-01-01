@@ -153,6 +153,11 @@ const RAW_READS: { file: string; at: string; why: string }[] = [
     why: "the master's own context read (ISS-1885): the title is data the master reasons from and answers in its own words, never a line a room reads (the pushed owed context, ISS-1885)",
   },
   {
+    file: 'health.ts',
+    at: '.selectDistinct({ id: projects.id, name: projects.name })',
+    why: "the room's health read (roomHealth, MASTER_WAIT, ISS-2288 c178): a project's own display name says whose master owes a waiting message, on the health an admin or a master reads, never a line posted into a room",
+  },
+  {
     file: 'master-voice-reach.ts',
     at: 'name: projects.name,',
     why: 'the project name the master reach reads to decide whose master a note is owed to (ISS-1885, ISS-1965): matching data, never a line a room reads',

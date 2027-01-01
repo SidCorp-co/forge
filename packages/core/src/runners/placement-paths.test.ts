@@ -44,6 +44,8 @@ const PLACES_NOTHING: Record<string, string> = {
     'the project a device is bound to, whose room hears its offline notice',
   'devices/admissible.ts': 'the projects a device is bound to, for the issues a master may open',
   'devices/box-devices.ts': 'the devices a Forge Box may be hosted on, which runs no job',
+  'devices/connector-reports.ts':
+    'the connector names each box bound to a project last reported (ISS-2114); it places nothing',
   'devices/declared-run-of-call.ts': 'whether a device is bound, for a run it declares',
   'devices/device-project.ts': 'whether a device is bound to a project',
   'devices/machine-hold.ts': 'the boxes of a project, for the holds that stand on them',
@@ -69,6 +71,8 @@ const PLACES_NOTHING: Record<string, string> = {
   'jobs/kill-gate.ts': 'the heartbeat of the box a job already ran on',
   'jobs/prepare-claimed-job.ts': 'the checkout of a claimed job, after the claim checked the rule',
   'masters/read.ts': 'whether a standing master has a closed runner, which places none',
+  'masters/registered-agents.ts':
+    'the projects a box serves, to refuse a registered agent session naming one it does not (ISS-2414); it places nothing',
   'me/pulse-liveness.ts': 'the liveness figures of a workspace',
   'pipeline/idle-issues.ts': 'whether a project has a runner bound',
   'pipeline/one-shot-reap.ts': 'reaping runs nothing will finish',

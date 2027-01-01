@@ -66,6 +66,6 @@ describe('the triage routing page routes a lesson-born item as work (c33)', () =
     ]) {
       expect(page, said).toContain(said);
     }
-    expect(seededTeaching().get('guide-feedback-triage-routing')?.version).toBe(8);
+    expect(seededTeaching().get('guide-feedback-triage-routing')?.version).toBe(9);
   });
 });
