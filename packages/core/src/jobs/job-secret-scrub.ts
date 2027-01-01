@@ -91,9 +91,7 @@ async function currentValues(projectId: string, refs: ReadonlySet<string>): Prom
   ].map((enc) => jobsPorts().vault.decryptSecret(enc));
 }
 
-// the fields of a stored credential that say where and how to sign in rather than who: the
-// runner leaves the same ones unredacted in what `judge-login exec` prints (`exec.rs:NOT_SECRET`).
-const NOT_SECRET_FIELDS = new Set([
+const RUNNER_NOT_SECRET_FIELDS = new Set([
   'kind',
   'host',
   'port',
@@ -107,12 +105,7 @@ const NOT_SECRET_FIELDS = new Set([
 ]);
 const ACCOUNT_FIELDS = ['username', 'email', 'login', 'user'];
 
-/**
- * A held value and, where it is a JSON document (an account set, a project's own JSON account),
- * every string inside it but a `NOT_SECRET_FIELDS` one, and `<account>:<password>`, as the runner
- * redacts them; a part shorter than `SCRUB_MIN_SECRET_LENGTH` the scrubber itself passes over.
- */
-function partsOf(value: string): string[] {
+function fieldsOfHeld(value: string): string[] {
   const out = [value];
   let parsed: unknown;
   try {
@@ -122,7 +115,7 @@ function partsOf(value: string): string[] {
   }
   const walk = (v: unknown, key: string): void => {
     if (typeof v === 'string') {
-      if (!NOT_SECRET_FIELDS.has(key)) out.push(v);
+      if (!RUNNER_NOT_SECRET_FIELDS.has(key)) out.push(v);
     } else if (Array.isArray(v)) {
       for (const inner of v) walk(inner, key);
     } else if (v && typeof v === 'object') {
@@ -138,9 +131,8 @@ function partsOf(value: string): string[] {
   return out;
 }
 
-/** The values to take out, each with its parts, the longest first so a whole one goes whole. */
-const withParts = (values: Iterable<string>): string[] =>
-  [...new Set([...values].flatMap(partsOf))].sort((a, b) => b.length - a.length);
+const wholeFirstWithFields = (values: Iterable<string>): string[] =>
+  [...new Set([...values].flatMap(fieldsOfHeld))].sort((a, b) => b.length - a.length);
 
 // testing-secrets/scrub after:audit — the values a job was handed are taken back out of
 // everything its box posts, before the row is stored or broadcast
@@ -156,7 +148,7 @@ async function secretsHeldByJobs(jobIds: readonly string[]): Promise<string[]> {
 
 /** Everything a box posts, through the whole secret scrubber plus the testing-secret values its jobs were handed. */
 export async function scrubJobOutput<T>(jobIds: readonly string[], data: T): Promise<T> {
-  return scrubSecretsDeep(data, withParts(await secretsHeldByJobs(jobIds)));
+  return scrubSecretsDeep(data, wholeFirstWithFields(await secretsHeldByJobs(jobIds)));
 }
 
 /**
@@ -176,7 +168,7 @@ export async function scrubSessionSecrets<T>(
   for (const { projectId, refs } of session.read) {
     for (const v of await currentValues(projectId, new Set(refs))) values.add(v);
   }
-  return scrubSecretsDeep(data, withParts(values));
+  return scrubSecretsDeep(data, wholeFirstWithFields(values));
 }
 
 export async function jobsOfSession(sessionId: string): Promise<string[]> {
