@@ -9,6 +9,28 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1197] - 2027-01-01
+
+Intake and release doors answer truthfully, and room asks and leases name their real owner
+
+### Fixed
+
+- **Room reply metrics now count what internal events start.** Each room reports turns internal events started and how many posted, investigations per outcome post, the hedge or waiting share and reuse per case, naming a waiting post.
+- **A report saying a push, merge or landing put the work in production is refused while production lacks it.** The claim is read by its shape, in English and Vietnamese with or without diacritics, not by a list of sentences.
+- **A reopen waiting only on its release is no longer offered as work.** A landed reopen whose unpassed criteria are all recorded as judged after the release is withheld from the admissible list and raises no idle stretch.
+- **The no-release record card says what holds the issue next.** It names the person's wait an ended release left as kept, and says the next automatic release takes the issue where none stands.
+- **A dated hold that waits on an owner or admin of the project's organization, by name or handle, no longer sits on the master's list of holds that name nobody.**
+- **A project holding many accounts or secrets keeps its capability index.** What it holds is compacted to a budget of its own, so a master or room no longer reads "index unavailable".
+- **An issue's opening blockquote owes no rewrite.** The quoted-utterance bar counts a blockquote only where it quotes a named person, so the opening line the issue guide asks for is no longer read as a long quote.
+- **Runs report what they did after they end.** A cleanup run left without its report gives its id, names a box gone down, and shows a later report; a judge's verdict reopening a closed issue lists under its run.
+- **Intake and integration doors name the way out.** Feedback names each wrong field; a slug handoff names who links projects; connector names are checked against what boxes report; owners set Sentry targets from rooms; `forge-runner sheet` reads Sheets.
+- **A room agent can no longer post an unmasked signed-in production screenshot.** The reply is refused until the look blurs personal data or names the shot free of it; the release replay counts pictures a reply carries, per thread.
+- **A tree door naming an unknown room answers `TREE_ROOM_UNKNOWN` at `/conversation` on Forge and the local store.** Each release serves the argument tree toolset as one versioned file with its sha256; an ask names its question, refusing a second ask.
+- **A release whose job never deployed no longer reads shipped.** Its finish is refused while the job, named or not, has deployed and tagged nothing; a pass at an ancestor of an unshipped release's head supersedes an earlier fail.
+- **Handoff and app-changing calls are taught as served.** Dispatch and master guides name a handoff path that answers and where the peer id is read; the suggestions guide says what a diagnosis takes; Coolify cards name the app.
+- **A master stopped on a login prompt is now noticed.** Its background output is drawn as a screen before it is read; a stuck dialog's case quotes the dialog itself, and a second dialog opens its own record.
+- **A box leases only under its own seat.** A lease naming another box's seat or a stray word is refused with the seat that box holds, and an admin's move under someone else's lease is recorded on the issue.
+
 ## [0.4.0-dev.1196] - 2026-12-31
 
 Agents reach what they need, and issue and release status reads true
