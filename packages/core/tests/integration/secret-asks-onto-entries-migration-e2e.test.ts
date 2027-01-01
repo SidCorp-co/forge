@@ -1,6 +1,4 @@
 // @direct-test-of packages/core/drizzle/migrations/0990_a_secret_ask_is_a_state_of_its_entry.sql
-// ISS-2411 c4: every open secret ask moves onto the entry it asks for, grouped by slot, and the store of
-// asks is gone; the counts before and after are said by the migration and checked here.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';

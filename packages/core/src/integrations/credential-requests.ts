@@ -1,5 +1,4 @@
-// The asks a room agent made for a connection's credential (ISS-2411): a state of the connection
-// itself, as a variable's asks are of its entry, cleared once the asking threads are told it was set.
+// ISS-2411: a room's secret asks for a connection's credential are a state of the connection.
 
 import type { SecretRequest } from '@forge/contracts/secret-slots';
 import { eq, sql } from 'drizzle-orm';
@@ -16,7 +15,6 @@ const connectionOf = (row: typeof integrationConnections.$inferSelect): Requeste
   requested: row.requested as SecretRequest,
 });
 
-/** The connections whose request contains `match`, locked for the caller's transaction where `lock`. */
 export async function requestedConnections(
   match: Record<string, unknown>,
   tx: Tx = db,
@@ -29,7 +27,6 @@ export async function requestedConnections(
   return (lock ? await q.for('update') : await q).map(connectionOf);
 }
 
-/** Connection `id` given `change`'s request, in `tx`; null where the connection is gone. */
 export async function requestConnection(
   tx: Tx,
   id: string,
@@ -50,7 +47,6 @@ export async function requestConnection(
   return changed ? connectionOf(changed) : null;
 }
 
-/** Connection `id`'s request replaced, in `tx`; null clears it. */
 export async function setConnectionRequest(
   tx: Tx,
   id: string,

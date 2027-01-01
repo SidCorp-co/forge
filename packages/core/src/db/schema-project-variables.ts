@@ -35,9 +35,7 @@ export const NAMED_SECRET_KEY_PREFIX = 'secret://';
  * A project's environment variable (REQ-80 BC-1, BC-2): a key at a scope (every environment, or one
  * the project document declares), its secret and protected flags. Its value is never here: it is the
  * `project_secrets` row `(project_id, 'var', secret_name)`, encrypted by the same vault, and the
- * fingerprint is a keyed digest of it. An entry a room agent asked for and nobody filled yet holds no
- * value: its fingerprint is null and `requested` names the asks waiting on it (ISS-2411); a fill moves
- * the same entry to set, and the asks clear once their threads are told.
+ * fingerprint is a keyed digest of it; null on an entry asked for and not set (ISS-2411).
  */
 export const projectVariables = pgTable(
   'project_variables',
@@ -53,7 +51,6 @@ export const projectVariables = pgTable(
     secretScope: text('secret_scope').notNull().default(VARIABLE_SECRET_SCOPE),
     secretName: text('secret_name').notNull(),
     fingerprint: text('fingerprint'),
-    /** The value's name while it holds one: the value FK reads it, so a requested entry needs no value row. */
     valueName: text('value_name').generatedAlwaysAs(
       sql`CASE WHEN fingerprint IS NOT NULL THEN secret_name END`,
     ),

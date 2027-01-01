@@ -1,8 +1,7 @@
 // The rows behind a project's environment variables (REQ-80): the variable, its value in the one
 // secret store (`project_secrets` under the reserved scope), the proposals agents make and the audit.
 // Every write here runs inside the caller's transaction, so a value and the row naming it land
-// together or not at all. An entry asked for and holding no value yet (ISS-2411) is read by no value
-// read here: `variables-requests.ts` reads it, and the first value written at its key takes it over.
+// together or not at all.
 
 import type { VariableEventAct } from '@forge/contracts/variables';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
@@ -18,7 +17,6 @@ import {
 import { emitEvents } from '../outbox/index.js';
 
 type EntryRow = typeof projectVariables.$inferSelect;
-/** An entry holding a value: every read here answers these alone. */
 export type VariableRow = EntryRow & { fingerprint: string };
 export type ProposalRow = typeof projectVariableProposals.$inferSelect;
 export type EventRow = typeof projectVariableEvents.$inferSelect;
@@ -105,7 +103,6 @@ export async function holdNamedSecret(
       ],
       set: {
         fingerprint: row.fingerprint,
-        // a requested entry taken over is its first value, not a change of one (ISS-2411)
         version: sql`CASE WHEN ${projectVariables.fingerprint} IS NULL THEN ${projectVariables.version} ELSE ${projectVariables.version} + 1 END`,
         updatedBy: row.userId,
         updatedAt: new Date(),
@@ -269,11 +266,6 @@ export async function valuesOf(
   return new Map(rows.map((r) => [r.name, r.valueEnc]));
 }
 
-/**
- * A new variable's row, its value already stored under `valueNameOf('v', row.id)`. An entry asked for
- * at the same key and scope is taken over in place (ISS-2411): it moves from requested to set, keeping
- * its id and the asks still to hear of it, so a fill never leaves a second row beside the request.
- */
 export async function insertVariable(
   tx: Tx,
   row: {

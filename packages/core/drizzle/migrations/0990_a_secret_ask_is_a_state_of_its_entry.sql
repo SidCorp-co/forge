@@ -1,16 +1,5 @@
--- ISS-2411 c4: a value a room agent asked for is a state of the entry it asks for, not a row in a
--- separate store of asks joined at read time. An entry asked for and holding no value has a null
--- fingerprint and its asks in `requested`; the value FK reads the generated `value_name`, so such an
--- entry needs no `project_secrets` row. A connection's credential keeps its asks on the connection.
---
--- Every ask of the last week (the week an ask lives, waiting or told) moves onto its entry, grouped by
--- slot, a told one keeping its fill; a variable or named secret not held yet gets a requested entry
--- where an ask still waits on it. An ask past the week goes with the table, counted, as does a told
--- ask whose slot holds no entry any more and an ask for a connection that is gone. A testing ask
--- naming no secret://<scope>/<name>, or a variable ask naming no key, aborts the deploy, naming the row.
---
--- ROLLBACK: none by hand; the asks live on their entries from here.
--- The `when` is taken from `node scripts/check-migration-order.mjs`; re-derive it at rebase.
+-- ISS-2411 c4: each secret ask of the week moves onto the entry it asks for (made requested where none is held), told
+-- ones keeping their fill; older asks, asks whose slot is gone and the table go, counted. `when` from check-migration-order.
 ALTER TABLE "project_variables" ALTER COLUMN "fingerprint" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "project_variables" ADD COLUMN IF NOT EXISTS "requested" jsonb;--> statement-breakpoint
 ALTER TABLE "project_variables" ADD COLUMN IF NOT EXISTS "value_name" text GENERATED ALWAYS AS (CASE WHEN fingerprint IS NOT NULL THEN secret_name END) STORED;--> statement-breakpoint

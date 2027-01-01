@@ -1,10 +1,6 @@
 // The asks a room agent made through the one secret door (ISS-1348), and their one-time write URLs.
-// An ask is kept on the entry it asks for (ISS-2411): a variable's or named secret's entry in the one
-// variables store, or the connection whose credential it names; no store of asks stands beside them.
-// A write URL's token is kept as its SHA-256 alone; it is claimed under the entry's row lock, so two
-// PUTs never both win, and released where the write it carried was refused, so a person can fix the
-// file and try again before it expires. An ask lives a week: told its slot was filled, it stays on the
-// entry marked so, for the page; past the week it is dropped at the entry's next change.
+// Each is kept a week on the entry it asks for (ISS-2411); a write URL's token as its SHA-256 alone,
+// claimed under the entry's row lock so two PUTs never both win, and released where its write was refused.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { OutboxEventPayload } from '@forge/contracts/outbox-events';
@@ -20,7 +16,6 @@ import { isUniqueViolation } from '../lib/db-errors.js';
 import { emitEvent } from '../outbox/index.js';
 import { requestEntry, requestedEntries, setEntryRequest } from '../project-config/index.js';
 
-/** What holds an ask: a variables entry, or an integration connection. */
 interface Holder {
   kind: 'entry' | 'connection';
   id: string;
@@ -128,7 +123,6 @@ function rowOf(h: Held, a: SecretAsk): AskRow {
   };
 }
 
-/** Every holder whose request contains `match`: entries first, then connections. */
 async function holders(match: Record<string, unknown>, tx: Tx = db, lock = false) {
   const entries = await requestedEntries(match, tx, lock);
   const connections = await requestedConnections(match, tx, lock);
@@ -143,7 +137,6 @@ async function holders(match: Record<string, unknown>, tx: Tx = db, lock = false
 const asksOf = async (match: Record<string, unknown>) =>
   (await holders(match)).flatMap((h) => h.requested.asks.map((a) => rowOf(h, a)));
 
-/** `h`'s asks replaced by those of `asks` still in their week, in `tx`; none left clears its request. */
 async function keepAsks(tx: Tx, h: Held, asks: SecretAsk[]): Promise<void> {
   const since = openSince().toISOString();
   const live = asks.filter((a) => a.at >= since);
@@ -208,7 +201,6 @@ export async function recordAsk(
   try {
     h = await requestSlot(ask, change);
   } catch (err) {
-    // two first asks of one slot raced to make its entry; the second joins the one made
     if (!isUniqueViolation(err)) throw err;
     h = await requestSlot(ask, change);
   }

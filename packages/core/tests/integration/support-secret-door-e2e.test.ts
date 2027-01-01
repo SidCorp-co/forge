@@ -365,7 +365,6 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
       new_fingerprint: set.body.fingerprint,
       detail: { via: 'presigned', from: '203.0.113.7 curl/8.5.0' },
     });
-    // the fill moved the requested entry to set: the same one row, its URL spent from that address
     const from = '203.0.113.7 curl/8.5.0';
     expect(
       await rows(sql`

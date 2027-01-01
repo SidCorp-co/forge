@@ -852,7 +852,6 @@
     "packages/core/src/db/schema-support-judge.ts": 11,
     "packages/core/src/db/schema-support-owner-asks.ts": 13,
     "packages/core/src/db/schema-support-replay.ts": 28,
-    "packages/core/src/db/schema-support-secrets.ts": 12,
     "packages/core/src/db/schema-support-switches.ts": 12,
     "packages/core/src/db/schema-support-verdicts.ts": 20,
     "packages/core/src/db/schema-transcript-index.ts": 9,

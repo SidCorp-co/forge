@@ -97,7 +97,6 @@ const toldIn = async (thread: string) =>
     .map((r) => r.note)
     .filter((n) => n.includes('now holds a value'));
 
-/** When ask `id` was marked filled on its entry (ISS-2411 c4); null while it waits. */
 const filledAt = async (id: string) =>
   (
     await rows<{ at: string | null }>(sql`

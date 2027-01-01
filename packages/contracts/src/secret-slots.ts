@@ -104,7 +104,6 @@ export interface SecretRequestView {
 	filled: SecretHeld | null;
 }
 
-/** One ask for a slot (ISS-1348), kept on the entry it asks for (ISS-2411): which thread, why, the value's shape, and its one-time write URL by hash. */
 export interface SecretAsk {
 	id: string;
 	projectId: string;
@@ -118,11 +117,9 @@ export interface SecretAsk {
 	example: string | null;
 	at: string;
 	write: { hash: string; expiresAt: string; usedAt: string | null; usedFrom: string | null } | null;
-	/** Set once its thread was told the slot holds a value; kept the week an ask lives, for the page. */
 	filled: { at: string; fingerprint: string; via: "page" | "presigned"; by: string | null } | null;
 }
 
-/** An entry's request: the slot as every write of it names it, and each ask of the last week, waiting or told. */
 export interface SecretRequest {
 	kind: SecretSlotKind;
 	slot: Record<string, string | null>;

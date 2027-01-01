@@ -1,7 +1,4 @@
-// A value a room agent asked for is a state of the entry it asks for (ISS-2411): `requested` on the
-// entry names each ask still to hear that it was filled, and an entry nobody has filled yet holds no
-// value (its fingerprint is null). The first value written at its key takes the entry over
-// (`variables-store.ts:insertVariable`, `holdNamedSecret`); the asks clear once their threads are told.
+// ISS-2411: a secret asked for is a state of its entry, with no value until a write takes it over.
 
 import { randomUUID } from 'node:crypto';
 import { parseSecretRef } from '@forge/contracts/project-config';
@@ -23,7 +20,6 @@ const entryOf = (row: typeof projectVariables.$inferSelect): RequestedEntry => (
   requested: row.requested as SecretRequest,
 });
 
-/** The entries whose request contains `match`, locked for the caller's transaction where `lock`. */
 export async function requestedEntries(
   match: Record<string, unknown>,
   tx: Tx = db,
@@ -36,10 +32,6 @@ export async function requestedEntries(
   return (lock ? await q.for('update') : await q).map(entryOf);
 }
 
-/**
- * The entry at `key` and `environment` given `change`'s request, in `tx`: an entry not held yet is
- * made, requested and holding no value. A named secret's key (`secret://scope/name`) is its entry.
- */
 export async function requestEntry(
   tx: Tx,
   at: { projectId: string; key: string; environment: string | null },
@@ -87,10 +79,6 @@ export async function requestEntry(
   return entryOf(made);
 }
 
-/**
- * Entry `id`'s request replaced, in `tx`; null clears it. An entry left holding neither a value nor a
- * request is removed: nothing asks for it and nothing is stored.
- */
 export async function setEntryRequest(
   tx: Tx,
   id: string,
