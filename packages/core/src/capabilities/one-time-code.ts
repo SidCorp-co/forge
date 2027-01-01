@@ -2,7 +2,7 @@
 
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import { secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
-import { namedSecretWriteDoor } from '../project-config/named-secret-door.js';
+import { namedSecretWriteDoor } from '../project-config/index.js';
 import type { HeldEnvironment } from './holdings.js';
 
 export type OneTimeTier = 'production' | 'other' | null;
