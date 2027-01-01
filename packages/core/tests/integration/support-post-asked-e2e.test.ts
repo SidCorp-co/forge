@@ -285,6 +285,32 @@ describe('ISS-2395 c13, c14: a reply is offered as the answer only where it answ
     expect((await facts(a.q)).asked?.reply?.message).toBe('pwdQuotedReply226');
   });
 
+  // sidpeak ISS-226 (FB-1896): roto's yNj2Z3zw65T5LZebm, agreeing to Mailpit for ISS-223, came right after the
+  // ba9b76ac ask with no post between, and the brief still named it the password answer
+  it('c15: a message right after the ask about another issue is no answer; one on the ask’s subject is', async () => {
+    const a = await asked(
+      '@roto mật khẩu tạm có gửi qua email cho từng tài khoản không ạ? (ISS-226)',
+      'Is the temporary password mailed to each account holder?',
+      'ba9b76ac-0000-4000-8000-000000000228',
+    );
+    await said(a, roto, 'mailpitOk223', 'Ok anh đồng ý dùng Mailpit trên staging cho ISS-223', 4);
+    await said(a, roto, 'mailpitOk224', 'Dùng Mailpit trên staging luôn, khỏi gửi mail thật', 5);
+    const before = await line();
+    expect(before, 'red: a message about Mailpit is named the password answer').not.toContain(
+      'answered there by roto in message mailpitOk22',
+    );
+    expect((await facts(a.q)).asked?.reply).toBeUndefined();
+
+    await said(
+      a,
+      roto,
+      'pwdSubject228',
+      'Mật khẩu tạm gửi qua email cho từng người, hết hạn sau 24 giờ',
+      8,
+    );
+    expect(await line()).toContain('answered there by roto in message pwdSubject228');
+  });
+
   it('c14: a later message placed on the ask’s point is its answer, whatever was posted between', async () => {
     const a = await asked(
       '@roto anh cho em biết mật khẩu tạm hết hạn sau bao lâu ạ?',
