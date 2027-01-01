@@ -158,7 +158,6 @@ async function holdToDate(issueId: string): Promise<void> {
   expect(res.status, JSON.stringify(res.body)).toBeLessThan(300);
 }
 
-/** A finished pass after the holds: each one is read, as on 1201 where passes ended hours after them. */
 const passReadsTheHolds = (b: Board) =>
   db.execute(sql`INSERT INTO master_passes (project_id, master_session_id, verb, started_at, ended_at)
     SELECT ${b.projectId}, s.id, 'dispatch', now(), now() FROM agent_sessions s

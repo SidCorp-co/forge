@@ -83,7 +83,6 @@ async function releaseActsRead(ports: ReturnType<typeof mastersPorts>, projectId
   return [...owed, ...lapsed];
 }
 
-// a held row counts until a finished pass read its hold, as the idle line and the sweep count it (ISS-2404 c4)
 async function shortfallRead(
   ports: ReturnType<typeof mastersPorts>,
   ids: { deviceId: string; projectId: string },

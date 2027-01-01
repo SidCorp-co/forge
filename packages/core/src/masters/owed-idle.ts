@@ -5,7 +5,7 @@ import type { Admissible } from './owed.js';
 import { holdEnds } from './owed-held.js';
 import { type IdleOwed, type IssueHold, mastersPorts } from './ports.js';
 
-// REQ-130 BC-6: the nudge names the first row no hold keeps; a row waiting on an event, or held to a date a finished pass has read (FB-1548 c1), is skipped by the nudge and the sweep alike (ISS-2283).
+// REQ-130 BC-6: the nudge names the first row no hold keeps; a row waiting on an event, or held to a date a finished pass has read (FB-1548 c1), is skipped by the nudge, the free-slot line and both sweeps alike (ISS-2283, ISS-2404).
 export async function idleOwed(
   projectId: string,
   admissible: readonly Admissible[],
@@ -17,7 +17,6 @@ export async function idleOwed(
   return [{ ...stretch, top: { issueId, key: issueKey ?? issueId, title, ...(hold && { hold }) } }];
 }
 
-/** The rows a master may take now: none waiting on an event, none held to a date a finished pass read. */
 export const takeableRows = <A extends { hold?: IssueHold }>(rows: readonly A[]): A[] =>
   rows.filter((a) => !heldQuiet(a));
 
@@ -26,7 +25,6 @@ function idleTopOf(admissible: readonly Admissible[]): Admissible | undefined {
   return takeable.find((a) => !a.hold) ?? takeable[0];
 }
 
-/** Whether each project has a row it may take now, by the rule the idle and free-slot lines read (REQ-148 BC-2). */
 export async function takeableOf(projectIds: readonly string[]): Promise<Map<string, number>> {
   const rows = await heldRowsOf(projectIds);
   return new Map(projectIds.map((p) => [p, takeableRows(rows.get(p) ?? []).length]));
