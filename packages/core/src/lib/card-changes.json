@@ -130,9 +130,9 @@
     "by": "ISS-1855"
   },
   "PATCH /api/projects/:id/variables/:variable": {
-    "hash": "d421aad6d8970c14",
+    "hash": "3b3f2395302f3646",
     "on": "2027-01-01",
-    "by": "ISS-2411"
+    "by": "ISS-2413"
   },
   "PATCH /api/projects/:projectId/integrations/:id": {
     "hash": "fa54380c26a7d84a",
@@ -820,9 +820,9 @@
     "by": "ISS-2279"
   },
   "POST /api/projects/:id/support/master-rulings": {
-    "hash": "cf655ec8fe4d8926",
+    "hash": "dd0805aea507a9b9",
     "on": "2027-01-01",
-    "by": "ISS-2418"
+    "by": "ISS-2413"
   },
   "POST /api/projects/:id/support/master-secret-links": {
     "hash": "baf042a1b9c8c3cc",

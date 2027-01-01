@@ -65630,10 +65630,11 @@
                 "additionalProperties": false,
                 "properties": {
                   "act": {
-                    "description": "issue.rule_production for a production-tier environment, issue.rule for any other",
+                    "description": "issue.rule_production for a production-tier environment, issue.rule for any other; testing_profile.declare for a testing profile the owner declares, item its id, with testing",
                     "enum": [
                       "issue.rule_production",
-                      "issue.rule"
+                      "issue.rule",
+                      "testing_profile.declare"
                     ],
                     "type": "string"
                   },
@@ -65670,7 +65671,7 @@
                   },
                   "ruling": {
                     "additionalProperties": false,
-                    "description": "{ act: what is to be done, in their words; environment: the project's environment it is done on }",
+                    "description": "issue.rule and issue.rule_production: { act: what is to be done, in their words; environment: the project's environment it is done on }",
                     "properties": {
                       "act": {
                         "maxLength": 300,
@@ -65689,6 +65690,50 @@
                     ],
                     "type": "object"
                   },
+                  "testing": {
+                    "additionalProperties": false,
+                    "description": "testing_profile.declare only, item the profile's id: { environment?: the environment whose `testing` it becomes, production included; actors?: { <name>: { role, credential: secret://test/<name> } } }. An actor named is added or replaced, every other part of a profile already held kept; a credential not stored yet is owed, and its value is then written by the master (a new test secret) or through support.secret_link. Written through the profile's own door as him: his own account needs project.admin, else PERMISSION_FORBIDDEN and nothing written",
+                    "properties": {
+                      "actors": {
+                        "additionalProperties": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "credential": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "role": {
+                              "maxLength": 64,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "scope": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 20,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "credential"
+                          ],
+                          "type": "object"
+                        },
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "environment": {
+                        "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
                   "thread": {
                     "description": "the thread: the id the message you answer carries as `thread` in what you were handed",
                     "maxLength": 64,
@@ -65703,8 +65748,7 @@
                   "project",
                   "item",
                   "rid",
-                  "act",
-                  "ruling"
+                  "act"
                 ],
                 "type": "object"
               }
@@ -70839,7 +70883,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "act": {
-                    "description": "the act, as the item's page names it: requirement.propose, requirement.agree, requirement.accept, requirement.return, requirement.defer, requirement.undefer, requirement.drop, requirement.accept_delivery, workflow.propose, workflow.approve, workflow.return, release.cut, release.approve, release.return, release.promote, release.confirmDeploy, project.archive, issue.merge, config.write, config.set, binding.write, rule.write, issue.rule_production, issue.rule, membership.invite, membership.accept, membership.decline, membership.leave, feedback.verify, feedback.reopen, suggestion.accept, suggestion.reject, mockup.accept, mockup.return, schedule.create, schedule.change, connection.set; any other is refused by name, saying where it is made",
+                    "description": "the act, as the item's page names it: requirement.propose, requirement.agree, requirement.accept, requirement.return, requirement.defer, requirement.undefer, requirement.drop, requirement.accept_delivery, workflow.propose, workflow.approve, workflow.return, release.cut, release.approve, release.return, release.promote, release.confirmDeploy, project.archive, issue.merge, config.write, config.set, binding.write, rule.write, issue.rule_production, issue.rule, membership.invite, membership.accept, membership.decline, membership.leave, feedback.verify, feedback.reopen, suggestion.accept, suggestion.reject, mockup.accept, mockup.return, schedule.create, schedule.change, connection.set, testing_profile.declare; any other is refused by name, saying where it is made",
                     "maxLength": 64,
                     "minLength": 1,
                     "type": "string"
@@ -71084,6 +71128,50 @@
                     "maxItems": 20,
                     "minItems": 1,
                     "type": "array"
+                  },
+                  "testing": {
+                    "additionalProperties": false,
+                    "description": "testing_profile.declare only, item the profile's id: { environment?: the environment whose `testing` it becomes, production included; actors?: { <name>: { role, credential: secret://test/<name> } } }. An actor named is added or replaced, every other part of a profile already held kept; a credential not stored yet is owed, and its value is then written by the master (a new test secret) or through support.secret_link. Written through the profile's own door as him: his own account needs project.admin, else PERMISSION_FORBIDDEN and nothing written",
+                    "properties": {
+                      "actors": {
+                        "additionalProperties": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "credential": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "role": {
+                              "maxLength": 64,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "scope": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "maxItems": 20,
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "role",
+                            "credential"
+                          ],
+                          "type": "object"
+                        },
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "environment": {
+                        "pattern": "^[a-z][a-z0-9-]{0,62}$",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
                   },
                   "thread": {
                     "description": "the thread: the id the message you answer carries as `thread` in what you were handed",

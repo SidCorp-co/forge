@@ -301,6 +301,7 @@ const inputSchema = z.strictObject({
   set: supportForgeActRequestSchema.shape.set,
   rule: supportForgeActRequestSchema.shape.rule,
   ruling: supportForgeActRequestSchema.shape.ruling,
+  testing: supportForgeActRequestSchema.shape.testing,
   schedule: supportForgeActRequestSchema.shape.schedule,
   connection: supportForgeActRequestSchema.shape.connection,
   // a picture's place in its message; the message is the agreement's own field (ISS-1010)

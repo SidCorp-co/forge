@@ -42,6 +42,12 @@ export const MASTER_VOICED_RECORD_REST_CARDS = {
         watch:
           'the room act’s checks hold: a message not theirs SUPPORT_FORGE_ACT_NOT_HIS_MESSAGE, a writer not the grant’s owner SUPPORT_FORGE_ACT_NOT_THE_OWNER, no project.admin (project.write for issue.rule) PERMISSION_FORBIDDEN, production sent as issue.rule SUPPORT_RULING_ENVIRONMENT_IS_PRODUCTION, a message naming neither the act nor its environment SUPPORT_RULING_MESSAGE_NOT_THE_ACT; nothing is recorded',
       },
+      {
+        when: 'the owner asks in a room for a test account on an environment, production included, and no testing profile holds it yet',
+        do: 'declare it as his: `act` `testing_profile.declare`, `item` the profile id, `testing` { environment, actors: { <name>: { role, credential: secret://test/<name> } } }; then store the account as a new test secret or open its secret link',
+        watch:
+          'his own account needs project.admin; an environment the project does not declare is SUPPORT_FORGE_ACT_SHAPE; never send him to a page to declare it',
+      },
     ],
     practice: [
       'The ruling is theirs, written as a person’s; its why and the room’s record name you as recorder. Never ask them again or send them to the issue page.',

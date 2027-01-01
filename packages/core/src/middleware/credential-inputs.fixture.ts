@@ -273,7 +273,7 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
   'a structured part of a record core validates and stores; it admits nobody': words`
     field:json:log
     field:json:releaseVisual field:json:other field:json:output field:json:answers field:json:artifact field:json:attachments
-    field:json:duties field:json:outsideBot field:json:ruling field:json:ruleCard field:json:ruleCardWhy
+    field:json:duties field:json:outsideBot field:json:ruling field:json:testing field:json:ruleCard field:json:ruleCardWhy
     field:json:resolve field:json:seat field:json:seats field:json:waitOn
     field:json:awaitsDesign field:json:awaitsMerge field:json:askedOf field:json:waitsOn field:json:who field:json:bindings field:json:block field:json:blocker
     field:json:build field:json:capabilities field:json:carried field:json:carry field:json:category field:json:shippedIn

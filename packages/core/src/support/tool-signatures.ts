@@ -58,7 +58,7 @@ export const SIGNATURES = [
   'asker { thread, message }',
   'guide {}',
   'audit { thread, message, failed: [{ line, why }], missed?: [{ door, why }] }',
-  `owner_forge_act { thread, message, project, act: ${SUPPORT_FORGE_ACTS.join(' | ')}, item, reason?, carry?, commit?, baseRevision?, document?, set?, rule?, ruling?, schedule?, connection? }`,
+  `owner_forge_act { thread, message, project, act: ${SUPPORT_FORGE_ACTS.join(' | ')}, item, reason?, carry?, commit?, baseRevision?, document?, set?, rule?, ruling?, schedule?, connection?, testing? }`,
   'references { project?, area?, q? }',
   `reference_add { thread, message, project?, kind: ${REFERENCE_KINDS.join(' | ')}, url, why, areas, title?, priority?, followReleases?, shared? }`,
   'reference_cite { source, ref, verdict: take | reject, why, about?, project? }',
