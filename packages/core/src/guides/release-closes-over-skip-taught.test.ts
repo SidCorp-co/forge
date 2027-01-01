@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/drizzle/migrations/0964_the_guides_say_a_release_closes_over_a_skip_and_an_open_question_keeps_an_issue_open.sql
+// @direct-test-of packages/core/drizzle/migrations/0991_the_guides_read_a_pass_before_a_reopen_as_the_verdict_door_and_the_close_do.sql
 // @direct-test-of packages/core/src/release-batch/cards.ts
 // @direct-test-of packages/core/src/issues/criteria/probe-rules.ts
 // ISS-2093 c12, c30, c32 (FB-1679, FB-1817; sid-growth ISS-210, Proxy ISS-31): what a close reads.
@@ -30,7 +31,7 @@ describe('the judging guide says what a close reads (ISS-2093 c32)', () => {
       'A skip holds no close: the release that ships an issue closes it, and only a newest verdict of `fail` or `short`, an open question on the issue, or a wait still pending on it keeps it open.',
     );
     expect(qa).toContain(
-      'The one case where a close asks a pass is an issue reopened with nothing landed since: it closes once each live criterion holds a pass recorded after the reopen.',
+      'The one case where a close asks a pass is an issue reopened with nothing landed since: it closes once each live criterion holds one, a pass recorded before the reopen included, and a skip over that pass is refused. Once something lands after the reopen, a pass recorded before it is stale: a skip over it is taken, and the close waits on a new verdict.',
     );
     expect(qa).toContain(
       'a release closes the issues it carries over a skip as over an unjudged criterion',
