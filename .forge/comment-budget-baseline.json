@@ -1831,7 +1831,6 @@
     "packages/core/src/masters/pass-end.ts": 16,
     "packages/core/src/masters/passed-over.ts": 6,
     "packages/core/src/masters/read.ts": 50,
-    "packages/core/src/masters/routes.ts": 2,
     "packages/core/src/masters/rules.test.ts": 6,
     "packages/core/src/masters/rules.ts": 7,
     "packages/core/src/masters/service.ts": 41,

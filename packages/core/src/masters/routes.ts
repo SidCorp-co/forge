@@ -110,8 +110,6 @@ masterStandingRoutes.get(
 export { adoptedSessionRoutes } from './adopted-routes.js';
 export { deviceMasterRoutes } from './device-routes.js';
 
-// the agent sessions that are not Claude Code its boxes registered (ISS-2414), by name or all of the
-// project's: who each is, whom it serves, its last turn and state, read by members and agents only
 masterStandingRoutes.get(
   '/:id/registered-agents',
   zValidator(

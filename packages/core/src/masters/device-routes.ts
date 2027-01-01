@@ -202,8 +202,6 @@ deviceMasterRoutes.get('/me/adopted-sessions', requireDevice(), BOX_OWN, noQuery
   return c.json({ sessions } satisfies AdoptedSessionsList);
 });
 
-// the agent sessions that are not Claude Code this box registered (ISS-2414): the first report is
-// the registration, each later one keeps its last turn and state current
 deviceMasterRoutes.post(
   '/me/registered-agents',
   requireDevice(),

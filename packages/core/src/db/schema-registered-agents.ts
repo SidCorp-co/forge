@@ -11,9 +11,7 @@ import { projects } from './schema-projects.js';
 
 const listed = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 
-// An agent session that is not Claude Code, registered on a box (ISS-2414): one row per project and
-// name, written only by the box that registered it. It holds paths and a one-line summary, never
-// transcript text.
+// A non-Claude agent session a box registered (ISS-2414): paths and a one-line summary, no transcript.
 export const registeredAgents = pgTable(
   'registered_agents',
   {

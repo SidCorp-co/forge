@@ -1,5 +1,5 @@
-//! Keeps each registered agent session's record current on core (ISS-2414): every look reads the
-//! session's own files and tells core what changed. Nothing here runs, restarts or deletes a session.
+//! Keeps each registered agent session's record current on core (ISS-2414); nothing here runs,
+//! restarts or deletes a session.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -12,7 +12,6 @@ use runner_workspace::codex_session::{self, Seen, Where};
 
 pub const EVERY: Duration = Duration::from_secs(15);
 
-/// Resent while unchanged, so core's `reportedAt` says the box still looks.
 pub const RESEND_EVERY_MS: i64 = 10 * 60_000;
 
 pub fn look(r: &Registered, known: Option<&Path>, now_ms: i64) -> Seen {
@@ -73,7 +72,6 @@ pub struct Watch {
 }
 
 impl Watch {
-    /// One look over every registration; answers the reports it built, sent or not.
     pub async fn pass(
         &mut self,
         rows: &[Registered],

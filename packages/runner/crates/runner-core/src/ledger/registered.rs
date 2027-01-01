@@ -1,5 +1,4 @@
-//! Agent sessions that are not Claude Code, registered on this box by their owner (ISS-2414): a row
-//! says where the session's own files are and whom it serves; the session is never run from here.
+//! Agent sessions that are not Claude Code, registered here by their owner (ISS-2414).
 
 use super::*;
 
@@ -31,7 +30,7 @@ fn map_registered(row: &rusqlite::Row<'_>) -> rusqlite::Result<Registered> {
 }
 
 impl Ledger {
-    /// A name registered again takes the new paths and keeps when it was first registered.
+    /// A name registered again keeps when it was first registered.
     pub fn register_agent(&self, r: &Registered) -> Result<()> {
         self.conn
             .execute(
@@ -72,7 +71,6 @@ impl Ledger {
         Ok(rows)
     }
 
-    /// Answers whether a row was there to drop.
     pub fn forget_agent(&self, name: &str) -> Result<bool> {
         let n = self
             .conn

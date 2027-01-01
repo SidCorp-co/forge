@@ -1,10 +1,7 @@
-// An agent session a box runs that is not Claude Code (ISS-2414, REQ-172), such as a Codex
-// conversation a wrapper script resumes per call: registered once by its owner on the box, kept
-// current by the box reading the session's own files, and read by the project's members and agents.
+// A non-Claude agent session a box registered (ISS-2414); `stale`: a started turn went quiet.
 
 import { z } from "zod";
 
-/** `stale`: a turn started and its transcript has not moved for the registration's set time. */
 export const REGISTERED_AGENT_STATES = [
 	"idle",
 	"working",
@@ -14,14 +11,11 @@ export const REGISTERED_AGENT_STATES = [
 ] as const;
 export type RegisteredAgentState = (typeof REGISTERED_AGENT_STATES)[number];
 
-/** The states its manager is told of, once per fall. */
 export const REGISTERED_AGENT_DOWN_STATES = ["stale", "gone"] as const;
 
-/** The programs a box knows how to read; Claude Code is adopted, not registered. */
 export const REGISTERED_AGENT_PROGRAMS = ["codex"] as const;
 export type RegisteredAgentProgram = (typeof REGISTERED_AGENT_PROGRAMS)[number];
 
-/** Whom it serves: the project's master, or its owner (a person). */
 export const REGISTERED_AGENT_MANAGERS = ["master", "owner"] as const;
 export type RegisteredAgentManager = (typeof REGISTERED_AGENT_MANAGERS)[number];
 
@@ -104,9 +98,7 @@ export interface RegisteredAgent {
 	lastTurn: { at: string; by: string | null; summary: string | null } | null;
 	registeredAt: string;
 	reportedAt: string;
-	/** When its manager was told of the current fall, once; null while it is up. */
 	managerToldAt: string | null;
-	/** Why its manager could not be told, where the telling failed. */
 	managerTellError: string | null;
 }
 

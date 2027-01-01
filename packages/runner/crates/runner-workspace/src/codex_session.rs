@@ -1,12 +1,10 @@
-//! Reads a registered Codex session's own files (ISS-2414): the id its wrapper keeps, the rollout
-//! Codex writes under `$CODEX_HOME/sessions/**/rollout-*-<id>.jsonl`, and the wrapper's markdown
-//! log of who called it. Nothing here writes to any of them or runs the session.
+//! Reads a registered Codex session's own files, never writing them (ISS-2414): its id file, the
+//! rollout under `$CODEX_HOME/sessions/**/rollout-*-<id>.jsonl`, and its wrapper's caller log.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-/// The one-line summary core keeps (`REGISTERED_AGENT_SUMMARY_MAX`).
 pub const SUMMARY_CHARS: usize = 200;
 const REASON_CHARS: usize = 300;
 const FIRST_WINDOW: u64 = 256 * 1024;
@@ -16,7 +14,6 @@ pub struct Where<'a> {
     pub session_id_file: &'a Path,
     pub caller_log: Option<&'a Path>,
     pub codex_home: &'a Path,
-    /// A transcript found at an earlier look, tried before the sessions folder is walked.
     pub known_transcript: Option<&'a Path>,
     pub stale_after_ms: i64,
 }
@@ -57,7 +54,6 @@ pub fn clip(text: &str, max: usize) -> String {
     cut
 }
 
-/// The first line that says something, with markdown's heading and emphasis marks taken off.
 pub fn summary_of(message: &str) -> Option<String> {
     let line = message
         .lines()
@@ -179,7 +175,6 @@ fn is_rollout_of(path: &Path, sid: &str) -> bool {
         .is_some_and(|n| n.starts_with("rollout-") && n.ends_with(&format!("-{sid}.jsonl")))
 }
 
-/// Codex files a rollout by day, `sessions/YYYY/MM/DD/`; the newest days are looked at first.
 pub fn find_rollout(dir: &Path, sid: &str) -> Option<PathBuf> {
     let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
         .ok()?
@@ -251,7 +246,6 @@ fn turn_event_of(line: &str) -> Option<TurnEvent> {
     }
 }
 
-/// The lines of the file's last `window` bytes, the first dropped where it may be cut.
 fn tail_lines(path: &Path, window: u64) -> Option<(Vec<String>, bool)> {
     let mut f = File::open(path).ok()?;
     let len = f.metadata().ok()?.len();
@@ -267,8 +261,7 @@ fn tail_lines(path: &Path, window: u64) -> Option<(Vec<String>, bool)> {
     Some((lines, from == 0))
 }
 
-/// The rollout's last turn event, read from its end: a long file is never read whole unless no
-/// turn event stands in a window nearer the end.
+/// Read from the end: a long rollout is read whole only when no window nearer the end holds a turn.
 pub fn last_turn_event(path: &Path) -> Option<TurnEvent> {
     let mut window = FIRST_WINDOW;
     loop {
@@ -285,14 +278,11 @@ pub fn last_turn_event(path: &Path) -> Option<TurnEvent> {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Calls {
-    /// The last heading the session itself did not write.
     pub caller: Option<String>,
-    /// Where the log's last entry is a failure: when, and its first line.
     pub failed: Option<(i64, String)>,
 }
 
-/// `### 2026-12-31 20:28:02Z — who`; the session's own headings are its program's name, alone or
-/// followed by a word (`codex`, `codex (error)`, `codex-qa`), and one ending `(error)` is a failed call.
+/// `### 2026-12-31 20:28:02Z — who`; a `codex…` heading is the session's own, one ending `(error)` a failed call.
 pub fn read_calls(path: &Path) -> Calls {
     let Some((lines, _)) = tail_lines(path, FIRST_WINDOW) else {
         return Calls::default();
@@ -327,7 +317,6 @@ fn heading_of(line: &str) -> Option<(i64, String)> {
     Some((ms_of(stamp)?, who.trim().to_string()))
 }
 
-/// `YYYY-MM-DD HH:MM:SSZ` in UTC, as unix milliseconds.
 fn ms_of(stamp: &str) -> Option<i64> {
     if stamp.len() != 20 || stamp.as_bytes()[10] != b' ' {
         return None;
@@ -335,7 +324,6 @@ fn ms_of(stamp: &str) -> Option<i64> {
     runner_platform::clock::rfc3339_ms(&stamp.replacen(' ', "T", 1))
 }
 
-/// Unix milliseconds as `YYYY-MM-DDTHH:MM:SSZ`.
 pub fn iso_of(ms: i64) -> String {
     let secs = ms.div_euclid(1000);
     let days = secs.div_euclid(86_400);
