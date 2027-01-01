@@ -47,7 +47,7 @@ export async function questionsOwedToPerson(projectId: string): Promise<PersonOw
     if (!f) return [];
     const asked = f.asked ?? cited.get(r.id) ?? null;
     const posts =
-      asked && !f.posts.some((p) => p.messageId === asked.messageId)
+      asked?.messageId && !f.posts.some((p) => p.messageId === asked.messageId)
         ? [
             ...f.posts,
             { at: asked.at, rid: asked.rid, thread: asked.thread, messageId: asked.messageId },

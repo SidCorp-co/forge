@@ -321,7 +321,7 @@ export function askedOf(
     thread: string;
     messageId: string | null;
     to: string | null;
-    ask?: string;
+    ask?: string | undefined;
   },
   read: AskedReplyRead | null,
 ): QuestionAsked {
