@@ -1,9 +1,4 @@
-// A slot left free beside a waiting queue (REQ-148 BC-2, ISS-2404 c4). Past 10 minutes it is a line of
-// the master's owed work (`masters/owed-slot-shortfall.ts`), keyed by when the stretch began, so it
-// moves the digest a verdict weighs and the master is prompted on a board whose rows did not change;
-// the same stretch never moves it again, and a slot freeing later starts a new one. The wake below
-// only brings that verdict sooner. Under `delivery.builders` the count is builder runs against that
-// max: a steward job or a judge holds no builder slot (ISS-1662).
+// A slot free beside the queue past 10 minutes is an owed line keyed by its stretch (REQ-148 BC-2); the wake only brings the verdict sooner.
 
 import { MASTER_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import type { BuilderLimit } from '@forge/contracts/delivery-policy';
@@ -20,13 +15,10 @@ export const SLOT_REFILL_MINUTES = 10;
 
 export interface SlotReading {
   projectId: string;
-  /** Rows a master may dispatch now. */
   queued: number;
-  /** Live declared builder runs, or every slot in use where the project sets no builder max. */
   live: number;
   max: number;
   counts: SlotShortfallOwed['counts'];
-  /** ISO 8601: since when `live` has stood as it is. */
   since: string;
 }
 
@@ -80,7 +72,6 @@ async function readingFor(
   return readingOf({ projectId, queued, slots, limit, stretch });
 }
 
-/** The line a master is owed while a slot stands free beside its queue past 10 minutes, or none. */
 export async function slotShortfallOf(
   deviceId: string,
   projectId: string,
@@ -97,7 +88,6 @@ export async function slotShortfallOf(
 
 const stretchOf = (r: SlotReading) => `${r.projectId}|${r.since}`;
 
-/** The due stretches no box has heard a wake for; `woken` forgets every stretch that ended. */
 export function shortfallsDue(
   readings: readonly SlotReading[],
   woken: Set<string>,

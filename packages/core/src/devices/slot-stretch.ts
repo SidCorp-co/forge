@@ -1,8 +1,4 @@
-// How long a project's run slots on its master's box have stood as they are now (REQ-148 BC-2,
-// ISS-2404 c4). A slot frees only when something holding it ends, so the stretch a count has held
-// begins at the latest end, or at the master's own start where nothing ended since. `builders` reads
-// builder runs alone, for a project whose `delivery.builders` caps them: a judge ending frees no
-// builder slot there, and a steward job holds none.
+// A count of slots moves only when a holder ends, so its stretch starts at the latest end, else the master's start (REQ-148 BC-2).
 
 import { MASTER_SESSION_KIND, RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
 import { STARTED_SESSION_STATUSES } from '@forge/contracts/session-machine';
@@ -13,11 +9,8 @@ import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { builderRunSql } from './runs-in-use.js';
 
 export interface SlotStretch {
-  /** Live builder runs of the project on the box. */
   builders: number;
-  /** ISO 8601: since when every slot's count has held, counting runs and steward jobs. */
   since: string;
-  /** ISO 8601: the same, counting builder runs alone. */
   buildersSince: string;
 }
 

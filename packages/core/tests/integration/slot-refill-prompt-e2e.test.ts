@@ -1,9 +1,5 @@
 /**
- * REQ-148 BC-2 (ISS-2404 c4): a builder slot left free beside a waiting queue for more than 10 minutes
- * prompts the master, even on a board whose rows are the ones its last prompt was about; the same free
- * slot prompts nothing again, a slot freeing later prompts again 10 minutes on, and every slot in use
- * prompts nothing. Judged at 0.4.0-dev.1197: the wake reached the box, and the verdict answered it with
- * no prompt ('its last nudge read ran'), since nothing in the owed work had moved.
+ * REQ-148 BC-2 (ISS-2404 c4): a free builder slot beside waiting rows prompts the master once per stretch.
  *
  * @direct-test-of packages/core/src/slot-refill-sweep.ts
  * @direct-test-of packages/core/src/devices/slot-stretch.ts
@@ -81,7 +77,6 @@ async function board(): Promise<Board> {
   };
 }
 
-/** A builder run on the board's box, live or ended `minutesAgo`. */
 async function builder(b: Board, minutesAgo: number | null): Promise<string> {
   const run = randomUUID();
   await db.execute(sql`INSERT INTO pipeline_runs (id, project_id, kind, status, started_at, metadata)
@@ -95,7 +90,6 @@ async function builder(b: Board, minutesAgo: number | null): Promise<string> {
   return id;
 }
 
-/** Ended `minutesAgo`: written as the kernel writes a status, since the test stands in for it. */
 async function end(sessionId: string, minutesAgo: number): Promise<void> {
   const { withKernelMarker } = await import('../../src/db/kernel-marker.js');
   await withKernelMarker(db, (tx) =>
@@ -104,7 +98,6 @@ async function end(sessionId: string, minutesAgo: number): Promise<void> {
   );
 }
 
-/** The verdict on a live pane the box last prompted about `last`, whose turn since then ran. */
 async function judged(b: Board, last: string | null) {
   const { resetOwedCache } = await import('../../src/masters/owed-cache.js');
   const { refreshBoxSlots } = await import('../../src/devices/run-slots-work.js');
@@ -179,12 +172,10 @@ describe('a free builder slot beside a waiting queue prompts the master (REQ-148
     const again = await judged(b, eleven.digest);
     expect(again.prompted, `nothing changed since that prompt: ${again.because}`).toBe(false);
 
-    // the master refills one slot: a count rising frees nothing, so the same stretch stays quiet
     const second = await builder(b, null);
     const refilled = await judged(b, eleven.digest);
     expect(refilled.prompted, refilled.because).toBe(false);
 
-    // 2 of 3 drops to 1 of 3: quiet as it drops, prompted 10 minutes on
     await end(second, 0);
     const dropped = await judged(b, eleven.digest);
     expect(dropped.prompted, dropped.because).toBe(false);

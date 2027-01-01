@@ -11,7 +11,6 @@ export interface RunsInUse {
   builders: number;
 }
 
-/** A run declared as `qa` or `reviewer` judges; every other run of `pipeline_runs` alias `r` builds (ISS-1662). */
 export const builderRunSql = (r: 'r' | 'pr') =>
   sql.raw(`COALESCE(${r}.metadata ->> 'role', '') !~ '^([a-z][a-z0-9-]*:)?(qa|reviewer)$'`);
 

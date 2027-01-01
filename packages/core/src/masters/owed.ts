@@ -379,7 +379,6 @@ function deltaNudge(
   const added = addedSince(before, workLines(admissible, owed, slotWait));
   if (added.size === 0) return '';
   const newIssues = admissible.filter((a) => added.has(issueLine(a)));
-  // a free slot names the queue to refill it from, not only what is new on it
   const short = (owed.slotShortfall ?? []).some((s) => added.has(slotShortfallWork(s)));
   const issues =
     newIssues.length > 0 || short || added.has(SLOT_WAIT_LINE) || added.has(SLOT_FREED)

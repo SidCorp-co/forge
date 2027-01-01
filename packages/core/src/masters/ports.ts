@@ -251,7 +251,6 @@ export interface SlotShortfallOwed {
   live: number;
   max: number;
   queued: number;
-  /** `builders` against the project's `delivery.builders` max, or every run slot where it sets none. */
   counts: 'builders' | 'slots';
   since: string;
   minutes: number;
