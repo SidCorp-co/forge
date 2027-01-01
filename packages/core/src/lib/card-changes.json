@@ -715,7 +715,7 @@
     "by": "ISS-2038"
   },
   "POST /api/projects/:id/servers/commands": {
-    "hash": "36332113c07f13a8",
+    "hash": "8d8b0e4445e900da",
     "on": "2027-01-01",
     "by": "ISS-2418"
   },
@@ -885,7 +885,7 @@
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/tier-approvals": {
-    "hash": "c4261f0c5e012273",
+    "hash": "0982f2e96b1cdfa9",
     "on": "2027-01-01",
     "by": "ISS-2418"
   },

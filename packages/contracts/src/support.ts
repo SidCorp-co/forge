@@ -2497,7 +2497,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_RULING_MESSAGE_NOT_THE_ACT",
 	"SUPPORT_TIER_APPROVAL_MESSAGE_UNKNOWN",
 	"SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE",
-	/** A tier word cited from a message that asks a question (ISS-2418 c4): a question approves nothing. */
 	"SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION",
 	/** An issue.rule reason too long to leave room for the citation of the owner's message in the ruling. */
 	"SUPPORT_RULING_REASON_TOO_LONG",

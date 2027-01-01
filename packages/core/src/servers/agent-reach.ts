@@ -83,7 +83,6 @@ export function ownAgentOnlyRefusal(id: string, server: string): Refusal {
   };
 }
 
-/** No live agent would take the order: neither its service's own project's, nor, where it may, the machine's (ISS-2417). */
 export async function unreachedFault(
   projectId: string,
   server: ServerView,

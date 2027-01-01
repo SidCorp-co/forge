@@ -14,15 +14,10 @@ export type SignedCommand = {
   params: Record<string, unknown>;
 };
 
-/** The fields of a command row core signs, and nothing else of it. */
-export const signedOf = (row: SignedCommand): SignedCommand => ({
-  id: row.id,
-  projectId: row.projectId,
-  serverName: row.serverName,
-  environment: row.environment,
-  action: row.action,
-  params: row.params,
-});
+export const signedOf = (row: SignedCommand): SignedCommand => {
+  const { id, projectId, serverName, environment, action, params } = row;
+  return { id, projectId, serverName, environment, action, params };
+};
 
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;

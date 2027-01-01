@@ -45,13 +45,11 @@ export async function keepTierApproval(input: {
 
 export type ApprovedResource = { kind: string; name: string | null } | null;
 
-/** A variable write is opened by a word on the variable or on its environment, each by its own kind. */
 export const variableWords = (t: { key?: string | null; environment: string | null }) => [
   { kind: 'variable', name: t.key ?? null },
   { kind: 'environment', name: t.environment },
 ];
 
-/** The live word on one of these resources, matched on kind and name both (ISS-2418 c4). */
 export async function approvalFor(
   projectId: string,
   resources: readonly ApprovedResource[],

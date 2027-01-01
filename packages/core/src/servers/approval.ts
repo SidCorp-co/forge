@@ -121,7 +121,6 @@ export async function recordApprovedOrder(input: {
 type CommandRow = typeof serverCommands.$inferSelect;
 export type OrderWord = { approvedBy: string; messageId: string };
 
-/** The credential an order comes on, where the caller's own: kept so a later approval's record names it. */
 export const ordererToken = (actorId: string) => {
   const scope = currentPatScope();
   return scope?.userId === actorId ? scope.tokenId : null;
@@ -129,10 +128,7 @@ export const ordererToken = (actorId: string) => {
 
 type Order = { actorId: string; server: string; service: string; action: string };
 
-/**
- * A person's live word on this machine for the act, recorded in the room (ISS-2418 c4), decides an
- * order the policy holds; it opens the same order by the same actor still waiting, if one is.
- */
+/** ISS-2418 c4: a person's word on this machine decides a held order, the same one still waiting if any. */
 export async function wordedOrder(
   projectId: string,
   route: { state: string },
@@ -171,14 +167,12 @@ async function waitingTwin(
   return row ?? null;
 }
 
-/** A word that could not decide the order it opened leaves it waiting: the refusal says so. */
 export const wordRefused = (refusals: Refusal[], id: string): Refusal[] =>
   refusals.map((r) => ({
     ...r,
     detail: `${r.detail}. The word recorded for this machine did not decide order ${id}, which waits for a person's decision`,
   }));
 
-/** An order a person or their word approved is a production act once approved (ISS-2418 c2). */
 export async function recordDecidedOrder(
   projectId: string,
   row: CommandRow,

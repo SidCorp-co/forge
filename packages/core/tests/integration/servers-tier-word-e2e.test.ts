@@ -1,7 +1,5 @@
-// ISS-2418 c1, c2, c4 (1202's judge): a server order follows the tier policy like every other act.
-// Under the starting policy a migration exec, a scale, a pod delete and a delete run at once; an
-// order a project's own policy holds and a person then approves leaves its production act with who
-// approved it; and a person's word recorded for the machine opens the order that waited for it.
+// ISS-2418 c1, c2, c4 (1202's judge): a server order runs at once unless the project's own policy
+// holds it; a held order approved leaves its act with who approved it, and a word opens it.
 // @direct-test-of packages/core/src/servers/approval.ts
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/exec-argv.ts

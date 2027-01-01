@@ -42,7 +42,7 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'an order answers waiting_approval: the project’s own tier policy holds it',
-        do: 'ask an approver of the machine in the room for their word naming it, record it at POST …/support/tier-approvals { act: "write", resource: { kind: "server", name } }, then order the same again: the waiting order runs with their word; never send them to a page',
+        do: 'ask an approver of the machine in the room for their word naming it, record it at POST …/support/tier-approvals { act: "write", resource: { kind: "server", name } }, then order the same again; never send them to a page',
       },
       {
         when: 'the project needs a new service on a docker machine (a monitoring agent)',

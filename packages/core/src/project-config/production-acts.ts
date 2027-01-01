@@ -15,7 +15,6 @@ export interface ProductionActInput {
   resource: { kind: string; name: string | null };
   userId?: string | null;
   agency?: string | null;
-  /** The credential, where the act is not made on the caller's own (an order a person approved later). */
   tokenId?: string | null;
   detail?: ProductionActDetail;
 }
