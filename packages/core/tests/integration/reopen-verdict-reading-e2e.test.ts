@@ -2,9 +2,17 @@
 // @direct-test-of packages/core/src/issues/reopen-standing.ts
 // @direct-test-of packages/core/src/issues/close-live-unmet.ts
 // @direct-test-of packages/core/src/issues/criteria/verdict-release-build.ts
+// @direct-test-of packages/core/src/issues/host-landing.ts
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
+import { mergeSinceLastReopenSql } from '../../src/issues/host-landing.js';
+import {
+  standingReopenOf,
+  standsAcrossReopen,
+  standsAcrossReopenSql,
+} from '../../src/issues/reopen-standing.js';
 import {
   call,
   close,
@@ -125,5 +133,71 @@ describe('ISS-2093 c34 a pass recorded before a reopen reads one way at the door
       'criterion 1: its newest verdict (`pass`)',
     );
     expect(refusalsOf(inSecond.shut)[0]?.detail).not.toContain('criterion 3:');
+  });
+});
+
+describe('ISS-2093 c35 every reader of a pass across a reopen answers as standsAcrossReopen', () => {
+  const LANDINGS = {
+    before: '2026-12-24T08:00:00Z',
+    atInstant: REOPENED,
+    inSecond: '2026-12-25T17:32:00.500Z',
+    after: '2026-12-26T10:00:00Z',
+  };
+  const JUDGED = [
+    '2026-12-24T09:00:00Z',
+    REOPENED,
+    '2026-12-25T17:32:00.000400Z',
+    '2026-12-25T17:32:00.001Z',
+    '2026-12-26T11:00:00Z',
+  ];
+
+  async function sqlReads(id: string, at: string) {
+    const [row] = await rows<{ stands: boolean; merged_since: boolean }>(sql`
+      SELECT ${standsAcrossReopenSql(sql`i`, sql`${at}::timestamptz`)} AS stands,
+             ${mergeSinceLastReopenSql(sql`i`)} AS merged_since
+        FROM issues i WHERE i.id = ${id}`);
+    return row;
+  }
+
+  it('the SQL twin and the TS reading agree on every landing and verdict time, the reopen instant and its millisecond included', async () => {
+    const seen: string[] = [];
+    for (const [name, landing] of Object.entries(LANDINGS)) {
+      const id = await world(landing);
+      const standing = await standingReopenOf(db, id);
+      for (const at of JUDGED) {
+        const read = await sqlReads(id, at);
+        expect(read?.stands, `${name} landing, verdict at ${at}`).toBe(
+          standsAcrossReopen(standing, at),
+        );
+        expect(read?.merged_since, `${name} landing: merged since the reopen`).toBe(
+          standing.landedSince,
+        );
+        if (!read?.stands) seen.push(`${name}@${at}`);
+      }
+    }
+    // the rule is not vacuous: a landing after the reopen makes the verdicts at or before it stale
+    expect(seen).toEqual([
+      `inSecond@${JUDGED[0]}`,
+      `inSecond@${JUDGED[1]}`,
+      `inSecond@${JUDGED[2]}`,
+      `after@${JUDGED[0]}`,
+      `after@${JUDGED[1]}`,
+      `after@${JUDGED[2]}`,
+    ]);
+  });
+
+  it('with no reopen, or one undone straight back, every verdict stands in both readings', async () => {
+    const { id } = await landed(CRITERIA, 'awaiting_release', { live: true });
+    const undone = await world('2026-12-26T10:00:00Z');
+    await rows(sql`
+      INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, actor_type, actor_agency, source, created_at)
+      VALUES ('issue', ${undone}, 'reopen', 'awaiting_release', 'system', 'agent', 'fixture', ${REOPENED}::timestamptz + interval '1 second')`);
+    for (const issue of [id, undone]) {
+      const standing = await standingReopenOf(db, issue);
+      for (const at of JUDGED) {
+        expect((await sqlReads(issue, at))?.stands).toBe(standsAcrossReopen(standing, at));
+        expect(standsAcrossReopen(standing, at)).toBe(true);
+      }
+    }
   });
 });

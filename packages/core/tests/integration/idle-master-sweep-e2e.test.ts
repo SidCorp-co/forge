@@ -386,7 +386,8 @@ describe('a master that ended over a board its own read holds keep is no outage 
 });
 
 describe("a reopen whose remaining work is a person's answer or its release is no work to take (ISS-2093 c13)", () => {
-  const reopened = async (verdict: 'pass' | 'fail') => {
+  const REOPENED = new Date(T0 - 60 * 60_000).toISOString();
+  const reopened = async (verdict: 'pass' | 'fail', judgedAt?: string) => {
     const { idleSentence, p } = await idleProject(0);
     const { id } = await createTestIssue(p, ownerId, 1, {
       status: 'reopen',
@@ -396,12 +397,13 @@ describe("a reopen whose remaining work is a person's answer or its release is n
       INSERT INTO kernel_transitions (entity, entity_id, from_status, to_status, machine_version,
                                       actor_type, actor_agency, actor_id, source, created_at)
       VALUES ('issue', ${id}, 'closed', 'reopen', ${ISSUE_MACHINE.shapes.length},
-              'user', 'human', ${ownerId}, 'test', now() - interval '60 minutes')`);
+              'user', 'human', ${ownerId}, 'test', ${REOPENED}::timestamptz)`);
     await db.execute(sql`
       INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${id}, 1, 'it exports', 0)`);
     await db.execute(sql`
-      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha)
-      SELECT c.id, c.issue_id, ${verdict}, 'judged', 'agent', 'commit', ${'ef56'.repeat(10)}
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, reason, author_agency, identity_kind, commit_sha, created_at)
+      SELECT c.id, c.issue_id, ${verdict}, 'judged', 'agent', 'commit', ${'ef56'.repeat(10)},
+             coalesce(${judgedAt ?? null}::timestamptz, now())
         FROM issue_criteria c WHERE c.issue_id = ${id}`);
     const { readAdmissibleForProjects } = await import('../../src/devices/index.js');
     const listed = async () =>
@@ -455,5 +457,23 @@ describe("a reopen whose remaining work is a person's answer or its release is n
     await decide(' 1, 2');
     expect(await held.listed(), 'a reopen waiting on its release read as work to take').toEqual([]);
     expect(await held.idleSentence()).toBe('');
+  });
+
+  it('lists a reopen whose round landed over a pass recorded before the reopen, which the close holds (c35)', async () => {
+    const before = new Date(T0 - 90 * 60_000).toISOString();
+    const stale = await reopened('pass', before);
+    await landedNow(stale.id);
+    expect(await stale.listed(), 'a pass the landing made stale read as release-only').toEqual([
+      'ISS-1',
+    ]);
+
+    const atInstant = await reopened('pass', before);
+    await db.execute(
+      sql`UPDATE issues SET merged_at = ${REOPENED}::timestamptz WHERE id = ${atInstant.id}`,
+    );
+    expect(
+      await atInstant.listed(),
+      'a mark at the reopen instant read as a round landed after it',
+    ).toEqual(['ISS-1']);
   });
 });

@@ -1,1 +1,1 @@
-**A pass recorded before a reopen now reads the same at the verdict door and the close.** It stands where nothing landed after the reopen, and is stale, taking a skip and awaiting a new verdict, where something did.
+**A pass recorded before a reopen now reads the same at the verdict door, the close and the masters' work list.** It stands unless a change landed strictly after the reopen, and then awaits a new verdict.
