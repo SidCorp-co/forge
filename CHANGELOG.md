@@ -9,6 +9,19 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1200] - 2027-01-01
+
+Agents act on production with every act recorded, and shared rooms name who is owed
+
+### Changed
+
+- **An agent acts on production with no person's approval, and each act is recorded.** The activity feed shows who, which credential, which act and resource; a project's own tier policy may still choose approval.
+
+### Fixed
+
+- **A shared room's health names whom each waiting message is owed to.** Counts follow each project's owed list, and a message mentioning the master from whom its open room promise waits on is owed and wakes it.
+- **The room agent asks each question as one block and shows a screen, flow or choice as a picture.** Its guide teaches the block and the picture, and the replay reads a picture line naming a masked page.
+
 ## [0.4.0-dev.1199] - 2027-01-01
 
 A service on a shared docker machine can carry its own scope
