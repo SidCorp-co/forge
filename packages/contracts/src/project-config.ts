@@ -74,7 +74,6 @@ const STORED_REFUSAL_CODES = [
 	"VARIABLE_REF_UNKNOWN",
 	/** `secret://var/…` is the variables' own store, reached only through a variable (REQ-80). */
 	"SECRET_SCOPE_RESERVED",
-	/** An `execution.connectors` name no bound box reports, once every bound box has reported (ISS-2114). */
 	"CONNECTOR_NAME_UNKNOWN",
 ] as const;
 

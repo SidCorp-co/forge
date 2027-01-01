@@ -3,7 +3,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
-  // the bot's token is sealed in the integration vault
   process.env.INTEGRATION_MASTER_KEY ??= Buffer.alloc(32, 5).toString('base64');
 });
 
@@ -16,10 +15,8 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 // @direct-test-of packages/core/src/support/owner-connection-act.ts
 // @direct-test-of packages/core/src/support/owner-forge-act.ts
 // @direct-test-of packages/core/src/integrations/connection-config-patch.ts
-//
-// ISS-1456 (ISS-2397 c1): the owner's word about which Sentry projects his errors come from was
-// answered with "the Integrations page sets them". connection.set sets a Sentry connection's label
-// and targets as him through the connection's own check; a secret is refused by name and not kept.
+// ISS-1456 (ISS-2397 c1): connection.set sets a Sentry connection's label and targets as the owner,
+// through the connection's own check; a secret is refused by name and not kept.
 
 const w = new AgentWorld();
 let chat: StandInRocketChat;

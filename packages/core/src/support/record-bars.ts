@@ -33,17 +33,12 @@ const NAMED = 5;
 const words = (s: string): number => s.split(/\s+/).filter(Boolean).length;
 
 const QUOTED_LINE = /^\s*>/;
-/** A line naming who spoke: `— Lan, 12-31` under a quote, or `Lan (owner, 12-31): …` opening one. */
 const ATTRIBUTION = /^\s*(?:>+\s*)?(?:[—–]|--|~)\s*\S|^\s*>+\s*[\p{Lu}@][^:\n]{0,60}:\s/u;
-/** The line before a quote that hands it to a person: `Lan wrote:`, `the owner said:`. */
 const HANDED = /\b(?:said|wrote|asked|says|writes|asks)\s*:\s*$/i;
 
 /**
  * Whether `text` carries a span in double quotes (straight, curly or guillemets), or a markdown
- * blockquote quoting a person, of more than `LONG_QUOTE_WORDS` words. Code (fenced or inline) is no
- * quote. A blockquote counts only where it names who spoke (`ATTRIBUTION`, `HANDED`): the opening
- * line the writing-an-issue guide asks every issue for is the writer's own words in a blockquote, and
- * quotes nobody (ISS-2286, FB-1883).
+ * blockquote naming who spoke (ISS-2286), of more than `LONG_QUOTE_WORDS` words. Code is no quote.
  */
 export function hasLongQuote(text: string): boolean {
   const plain = text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');

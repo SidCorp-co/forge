@@ -185,7 +185,6 @@ describe('a reporter-data deletion takes every text the item holds about them', 
     await db.execute(sql`
       INSERT INTO feedback_occurrences (feedback_id, reported_by, reporter_agency, said)
       VALUES ((${item}), ${reporter.id}, 'agent', 'Lan saw it again.')`);
-    // ISS-2397 c9 (ISS-59 c6): the attachments with their bytes, and the embedding, go too
     const picture = await attach(w.token, fb, 'reporter.png');
     const [stored] = await rows<{ path: string }>(
       sql`SELECT storage_path AS path FROM feedback_attachments WHERE id = ${picture}::uuid`,

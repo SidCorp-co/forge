@@ -2476,7 +2476,6 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_FORGE_ACT_SHAPE",
 	/** A secret field sent to connection.set from a room, refused without being kept (ISS-1456). */
 	"SUPPORT_CONNECTION_SECRET",
-	/** connection.set naming no Sentry connection of the project's organization (ISS-1456). */
 	"SUPPORT_CONNECTION_UNKNOWN",
 	/** An act the owner asks for that Forge makes as him from chat through no door (ISS-1243). */
 	"SUPPORT_FORGE_ACT_NO_CONSENT_PATH",

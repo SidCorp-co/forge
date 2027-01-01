@@ -83,7 +83,9 @@ enum Command {
     Question(cmd::question::Args),
     /// Report to Forge what a release's commit range ships, from the checkout that cut it.
     Release(cmd::release::Args),
-    /// Read a Google Sheet a person linked, through the project's Google binding (read-only).
+    #[command(
+        about = "Read a Google Sheet a person linked, through the project's Google binding (read-only)."
+    )]
     Sheet(cmd::sheet::Args),
     /// Pull the latest skills and write the orientation core serves into bound checkouts now (on-demand, one-shot).
     Sync(cmd::sync::Args),

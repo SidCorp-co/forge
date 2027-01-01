@@ -432,7 +432,6 @@ export const SUPPORT_FORGE_ACTS = [
 	"mockup.return",
 	"schedule.create",
 	"schedule.change",
-	// a Sentry connection's organization, project targets and label, set as he said through the connection's own check; a secret never (ISS-1456)
 	"connection.set",
 ] as const;
 export type SupportForgeAct = (typeof SUPPORT_FORGE_ACTS)[number];

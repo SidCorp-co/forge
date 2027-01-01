@@ -85,7 +85,6 @@ interface ProjectConfigPorts {
     document: { serviceReads?: readonly ServerDeclaredRead[] | undefined },
   ): Promise<ApiRefusal[]>;
   serversHeld(projectId: string): Promise<{ name: string; environment: string }[]>;
-  /** The connector names each box bound to the project last reported (devices, ISS-2114). */
   connectorReportsOf(projectId: string): Promise<BoxConnectors[]>;
   askOf(
     projectId: string,

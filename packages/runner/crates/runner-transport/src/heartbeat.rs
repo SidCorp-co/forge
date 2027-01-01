@@ -106,9 +106,6 @@ pub struct Conditions {
     /// `masterPlacements` key, which core reads as "changes nothing"; a list, even an empty one,
     /// is the box's whole picture, and the empty one is what clears a failure core holds.
     pub master_placements: Option<runner_proto::master_placement::Report>,
-    /// The exact names of the claude.ai connectors and installed plugin servers this box knows
-    /// (ISS-2114), as `capabilities.connectors`, which core checks a project's connector policy
-    /// against. `None` where the Claude config directory cannot be resolved, which says nothing.
     pub connectors: Option<Vec<String>>,
 }
 
@@ -492,8 +489,6 @@ mod tests {
         assert!(none.get("box").is_none(), "{none}");
     }
 
-    /// ISS-946, ISS-1268 BR: core prints a channel agent's attach command from what the box says
-    /// here, so each room's project rides on the beat, and a box running no rooms says nothing.
     #[test]
     fn a_box_s_connector_names_ride_in_its_capabilities_and_a_box_without_says_nothing() {
         let names = vec!["claude.ai Gmail".to_string(), "plugin:x:notion".to_string()];
@@ -505,11 +500,17 @@ mod tests {
                 ..Conditions::default()
             },
         );
-        assert_eq!(body["capabilities"]["connectors"], serde_json::json!(names), "{body}");
+        assert_eq!(
+            body["capabilities"]["connectors"],
+            serde_json::json!(names),
+            "{body}"
+        );
         let none = heartbeat_body("1.0.0", None, &Conditions::default());
         assert!(none["capabilities"].get("connectors").is_none(), "{none}");
     }
 
+    /// ISS-946, ISS-1268 BR: core prints a channel agent's attach command from what the box says
+    /// here, so each room's project rides on the beat, and a box running no rooms says nothing.
     #[test]
     fn a_box_s_chat_rooms_ride_in_its_capabilities_and_a_box_without_says_nothing() {
         let rooms = serde_json::json!({ "sessions": { "s1": "p" } });

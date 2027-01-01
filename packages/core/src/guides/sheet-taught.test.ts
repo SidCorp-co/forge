@@ -55,7 +55,6 @@ describe('the google-sheets guide says what `truncated` reports and how a master
     expect(guide).not.toContain('says how many rows were left');
   });
 
-  // ISS-2397 c7, c8 (ISS-1589 c2, c3): a CLI command reads it, so no master makes a raw REST call
   it('gives a master the CLI command and the MCP action, here and in agent-setup', () => {
     expect(guide).toContain(
       '`forge-runner sheet <link> [--tab <tab>] [--range <A1>] [--rows <n>]`',

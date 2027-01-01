@@ -71,8 +71,6 @@ describe('one working day', () => {
   });
 });
 
-// ISS-2286 c85 (FB-1883): the opening blockquote the writing-an-issue guide asks for is the writer's
-// own words and quotes nobody, so it owes no rewrite; a long quote of a named person still does
 describe('a blockquote counts only where it quotes a person', () => {
   const forty = sentence(40);
   it('lets an issue opening with a 40-word blockquote of its own words through', () => {

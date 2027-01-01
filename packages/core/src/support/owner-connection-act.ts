@@ -1,9 +1,5 @@
-// The owner's word about which Sentry projects his project's errors come from (ISS-1456): the act's
-// card sent him to the Integrations page, the one Forge act a room had no door to. This act sets a
-// Sentry connection's non-secret fields, its label and its project targets, as he said them, through
-// the check the connection's own PATCH makes (`integrations/connection-config-patch.ts`), as him: his
-// account must admin the organization holding it. A secret is never taken from a room: any other
-// field is refused by name, and a secret's value is not kept on the room's record (`keptConnectionInput`).
+// ISS-1456: the owner sets a Sentry connection's label and targets from his room, as him, through the connection
+// PATCH's own check (`integrations/connection-config-patch.ts`); a secret is refused by name and never kept.
 
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
 import {
@@ -20,7 +16,6 @@ import { no } from './outcome.js';
 const SETTABLE = new Set(['label', 'targets']);
 const SECRET = /token|secret|password|key|credential|dsn/i;
 
-/** What the room's record keeps of `connection`: the settable fields, and every other field's name alone. */
 export function keptConnectionInput(input: SupportForgeActRequest): SupportForgeActRequest {
   if (!input.connection) return input;
   const kept = Object.fromEntries(
@@ -83,7 +78,6 @@ export async function setConnectionAsOwner(
       `${JSON.stringify(input.item)} names no Sentry connection of this project's organization (it holds: ${held}); send its label or id. Nothing was done`,
     );
   }
-  // the connection PATCH's own gate: an admin of the organization holding it
   await requireOrgCan(actorFor(at.userId), 'org.admin', orgResource(head.orgId));
   const label = typeof fields.label === 'string' ? fields.label.trim() : undefined;
   if (fields.label !== undefined && (!label || label.length > 120)) {

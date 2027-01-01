@@ -5,10 +5,8 @@ import { projectConfigPorts } from './ports.js';
  * Which MCP connectors a session on a runner box carries, as the project declares it
  * (`execution.connectors`, REQ-142). The project's policy replaces the runner's whole; the runner
  * holds its own default and reads this at every pane placement, so a change here reaches the next
- * placed pane with no core release. Which connector names exist is a fact of each box (the
- * claude.ai connectors its account exposes, the plugins installed on it), which each bound box
- * reports (`connectorNameCheck`). The shape rules below are the same ones
- * `runner-platform/src/connector_policy.rs:check_shape` holds.
+ * placed pane with no core release. Which connector names exist each bound box reports
+ * (`connectorNameCheck`); the shape rules below are `runner-platform/src/connector_policy.rs:check_shape`'s.
  */
 const NAME_MAX = 200;
 const ENTRIES_MAX = 200;
@@ -82,7 +80,6 @@ interface ConnectorFinding<C extends string> {
   detail: string;
 }
 
-/** What each bound box last reported (`devices/connector-reports.ts:connectorReportsOf`). */
 export interface BoxConnectors {
   box: string;
   names: readonly string[] | null;
@@ -124,12 +121,7 @@ function knownSaid(known: readonly string[]): string {
   return `known: ${shown.join(', ')}${more}`;
 }
 
-/**
- * Each bound box reports the exact connector names it knows on its heartbeat (ISS-2114). A name or
- * pattern any box reported a match for is known. Once every bound box has reported, one none matches
- * refuses the whole write, as the runner's own `check_known` does; while a box has not, the name
- * cannot be judged, so the write keeps it and says which report is missing.
- */
+// once every bound box has reported (ISS-2114), a name none matched refuses the write, as the runner's `check_known` does
 export function connectorNameCheck(
   policy: ConnectorPolicy | undefined,
   boxes: readonly BoxConnectors[],
@@ -170,7 +162,6 @@ export function connectorNameCheck(
   return out;
 }
 
-/** The check of one write, reading the boxes' reports once for both its refusals and its warnings. */
 export function connectorChecker(projectId: string) {
   let reported: Promise<readonly BoxConnectors[]> | undefined;
   return async (document: { execution: { connectors?: ConnectorPolicy | undefined } }) => {

@@ -24,7 +24,6 @@ vi.mock('../link-store.js', () => ({
     { id: q.consumerId, providerProjectId: 'admin', contractSlug: 'admin-api-v1' },
   ],
 }));
-// the third consumer's link calls only an operation the breaking entry leaves alone
 vi.mock('../link-service.js', () => ({
   impactLink: (row: { id: string }) => ({
     id: row.id,
@@ -37,7 +36,6 @@ vi.mock('../link-service.js', () => ({
   }),
 }));
 const filed: { consumerId: string; weighed: { lead: string; entries: readonly string[] } }[] = [];
-// a twin for one consumer and version is the one already filed, as `fileContractChangeIn`'s key makes it
 vi.mock('../../feedback/index.js', () => ({
   fileContractChangeIn: async (_tx: unknown, f: (typeof filed)[number]) => {
     const twin = filed.findIndex((x) => x.consumerId === f.consumerId);
@@ -88,8 +86,6 @@ describe('a breaking approval weighs each consumer before it files', () => {
   });
 });
 
-// ISS-2397 c10 (ISS-61 c6): one contract_change item per consumer a breaking version reaches, none
-// twice, and every consumer of the contract told by the approval's notice
 describe('a breaking version across several consumers', () => {
   it('files one item for each consumer it reaches, none for one it does not, and none twice', async () => {
     filed.length = 0;

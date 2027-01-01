@@ -1,7 +1,5 @@
-//! `forge-runner sheet <link>` — read a Google Sheet a person linked, through the project's Google
-//! binding, without a raw REST call (ISS-1589). It is `forge-runner api` on
-//! `projects/<id>/integrations/google/sheet-reads` with the body built here, so the credential,
-//! the project fence and every refusal are that command's: core resolves the binding and reads.
+//! `forge-runner sheet <link>` (ISS-1589) is `forge-runner api` on `projects/<id>/integrations/google/sheet-reads`:
+//! the credential, the fence and every refusal are that command's; core resolves the binding and reads.
 
 use clap::Args as ClapArgs;
 use serde_json::{json, Map, Value};
@@ -10,29 +8,38 @@ use super::Ctx;
 
 #[derive(ClapArgs)]
 pub struct Args {
-    /// The sheet's address as it was posted; with a `#gid` it names the tab too.
+    #[arg(help = "The sheet's address as it was posted; with a `#gid` it names the tab too.")]
     pub link: Option<String>,
-    /// The spreadsheet's id (between `/d/` and `/edit`), in place of the link.
-    #[arg(long = "spreadsheet-id", conflicts_with = "link")]
+    #[arg(
+        long = "spreadsheet-id",
+        conflicts_with = "link",
+        help = "The spreadsheet's id (between `/d/` and `/edit`), in place of the link."
+    )]
     pub spreadsheet_id: Option<String>,
-    /// The tab to read; the link's tab, else the first, when left out.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "The tab to read; the link's tab, else the first, when left out."
+    )]
     pub tab: Option<String>,
-    /// An A1 range, `Sheet1!A1:D50`.
-    #[arg(long)]
+    #[arg(long, help = "An A1 range, `Sheet1!A1:D50`.")]
     pub range: Option<String>,
-    /// At most this many rows (core reads 100 by default, 500 at most).
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "At most this many rows (core reads 100 by default, 500 at most)."
+    )]
     pub rows: Option<u32>,
-    /// The project's id; `$FORGE_PROJECT_ID` (set in every pane a box starts) when left out.
-    #[arg(long = "project-id")]
+    #[arg(
+        long = "project-id",
+        help = "The project's id; `$FORGE_PROJECT_ID` (set in every pane a box starts) when left out."
+    )]
     pub project_id: Option<String>,
-    /// Project slug for the call's fence, as `forge-runner api --project`.
-    #[arg(long)]
+    #[arg(
+        long,
+        help = "Project slug for the call's fence, as `forge-runner api --project`."
+    )]
     pub project: Option<String>,
 }
 
-/// The request body, holding only what was given: core reads the rest from the link or the binding.
 pub fn body(a: &Args) -> Value {
     let mut out = Map::new();
     for (k, v) in [
@@ -52,11 +59,11 @@ pub fn body(a: &Args) -> Value {
 }
 
 pub async fn run(ctx: Ctx, a: Args) -> anyhow::Result<()> {
-    let Some(project_id) = a
-        .project_id
-        .clone()
-        .or_else(|| std::env::var("FORGE_PROJECT_ID").ok().filter(|v| !v.is_empty()))
-    else {
+    let Some(project_id) = a.project_id.clone().or_else(|| {
+        std::env::var("FORGE_PROJECT_ID")
+            .ok()
+            .filter(|v| !v.is_empty())
+    }) else {
         anyhow::bail!(
             "no project to read the sheet through: pass --project-id <id> (in a pane a box started, $FORGE_PROJECT_ID holds it)"
         );
@@ -92,7 +99,9 @@ mod tests {
 
     #[test]
     fn the_body_holds_only_what_was_given_under_the_route_s_own_names() {
-        let mut a = args(Some("https://docs.google.com/spreadsheets/d/abc/edit#gid=7"));
+        let mut a = args(Some(
+            "https://docs.google.com/spreadsheets/d/abc/edit#gid=7",
+        ));
         a.range = Some("Sheet1!A1:D50".into());
         a.rows = Some(20);
         assert_eq!(
