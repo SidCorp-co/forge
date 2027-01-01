@@ -59,19 +59,20 @@ export async function landedAfter(issueIds: readonly string[], cutAt: Date): Pro
 /** Every issue here is recorded as shipped in no release since its newest landing (ISS-2279 c29). */
 export async function recordedInNoRelease(issueIds: readonly string[]): Promise<boolean> {
   if (issueIds.length === 0) return false;
-  const rows = (await db.execute(sql`
-    SELECT count(*)::int AS n FROM issues i
-     WHERE i.id IN (${sql.join(
-       issueIds.map((id) => sql`${id}`),
-       sql`, `,
-     )})
-       AND NOT EXISTS (
-         SELECT 1 FROM activity_log a
-          WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}
-            AND a.created_at >= coalesce(i.merged_at, '-infinity'::timestamptz))`)) as unknown as {
-    n: number;
-  }[];
-  return rows[0]?.n === 0;
+  // one statement a read for every project's draft, as the landing times are read
+  const held = await memoizedPerId('issueRecordedInNoRelease', issueIds, async (ids) => {
+    const rows = (await db.execute(sql`
+      SELECT i.id::text AS id, EXISTS (
+               SELECT 1 FROM activity_log a
+                WHERE a.issue_id = i.id AND a.action = ${SHIPPED_IN_NONE}
+                  AND a.created_at >= coalesce(i.merged_at, '-infinity'::timestamptz)) AS recorded
+        FROM issues i WHERE i.id IN (${sql.join(
+          ids.map((id) => sql`${id}`),
+          sql`, `,
+        )})`)) as unknown as { id: string; recorded: boolean }[];
+    return new Map(rows.map((r) => [r.id, { recorded: r.recorded }]));
+  });
+  return issueIds.every((id) => held.get(id)?.recorded === true);
 }
 
 /** The shipped release whose commit is the head a cut would carry, and how it holds it. */
