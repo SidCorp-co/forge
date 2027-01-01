@@ -148,8 +148,12 @@ describe('personQuestionsLine: the gwork iPhone agreement case is one pending de
 
   it('lists the original once, naming its repeat question and both chat posts, as put already', () => {
     const line = personQuestionsLine([
-      q('437091ec', { posts: [p1], asked: { ...p1, replied: false } }),
-      q('d086a8b5', { duplicateOf: '437091ec', posts: [p2], asked: { ...p2, replied: false } }),
+      q('437091ec', { posts: [p1], asked: { ...p1, to: null, replied: false } }),
+      q('d086a8b5', {
+        duplicateOf: '437091ec',
+        posts: [p2],
+        asked: { ...p2, to: null, replied: false },
+      }),
       q('price000'),
     ]);
     expect(line).toContain('1 open question was already put to its person (437091ec (');
