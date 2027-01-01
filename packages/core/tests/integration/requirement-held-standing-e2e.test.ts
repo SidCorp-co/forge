@@ -92,8 +92,10 @@ async function waitsOf(key: string): Promise<{ page: Wait; standings: Wait }> {
 }
 
 const OVERDUE = /\bnow\b|overdue/i;
-const REQ158_UNTIL =
-  '2027-01-06: if no requirement verdict has been recorded by then, undo the drop of ISS-2334 (issues.undo) and remove c56-c62 from ISS-2276';
+// REQ-158's decision shape (a date, then what happens if nothing is recorded by it), dated on the
+// test clock so the decision is live whatever day the suite runs
+const req158Until = (on: string) =>
+  `${on}: if no requirement verdict has been recorded by then, undo the drop of ISS-2334 (issues.undo) and remove c56-c62 from ISS-2276`;
 
 describe('an agreed requirement a live decision holds (ISS-2096 c34)', () => {
   it('reads break down now, overdue, with no decision', async () => {
@@ -105,9 +107,10 @@ describe('an agreed requirement a live decision holds (ISS-2096 c34)', () => {
 
   it('leads with the decision and when it lapses, on its page and in the standings read', async () => {
     const key = await agreedLongAgo();
-    await decide(key, REQ158_UNTIL);
+    const on = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
+    await decide(key, req158Until(on));
     const { page, standings } = await waitsOf(key);
-    expect(page.act).toMatch(/^held by a decision while 2027-01-06: if no requirement verdict/);
+    expect(page.act).toMatch(new RegExp(`^held by a decision while ${on}: if no requirement verdict`));
     expect(page.act).toMatch(/; then break down$/);
     expect(page.act).not.toMatch(OVERDUE);
     expect(page.rule).not.toMatch(OVERDUE);
