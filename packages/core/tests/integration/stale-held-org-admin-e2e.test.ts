@@ -52,16 +52,20 @@ const sidpeakHold = {
   why: 'The fix is on TestFlight build 10; only his captures from a real iPhone confirm it.',
 };
 
-async function bindRoom(rid: string, members: Record<string, string[]>): Promise<void> {
+async function bindRoom(
+  rid: string,
+  members: Record<string, string[]>,
+): Promise<{ connectionId: string; bindingId: string }> {
   const connectionId = randomUUID();
+  const bindingId = randomUUID();
   await db.execute(sql`
     INSERT INTO integration_connections (id, owner_type, owner_id, provider, active, config, secrets_enc)
     VALUES (${connectionId}, 'user', ${creatorId}, 'rocketchat', true,
             ${JSON.stringify({ serverUrl: 'https://chat.invalid' })}::jsonb,
             ${encryptJson({ authToken: 'x', userId: 'bot' })})`);
   await db.execute(sql`
-    INSERT INTO integration_bindings (id, connection_id, project_id, provider, role, active, config)
-    VALUES (${randomUUID()}, ${connectionId}, ${projectId}, 'rocketchat', 'service', true,
+    INSERT INTO integration_bindings (id, connection_id, project_id, provider, role, active, label, config)
+    VALUES (${bindingId}, ${connectionId}, ${projectId}, 'rocketchat', 'service', true, ${rid},
             ${JSON.stringify({ rids: [rid] })}::jsonb)`);
   const channelId = randomUUID();
   await db.execute(sql`
@@ -71,6 +75,24 @@ async function bindRoom(rid: string, members: Record<string, string[]>): Promise
       INSERT INTO support_channel_members (channel_id, username, roles, state)
       VALUES (${channelId}, ${username}, ${sql.raw(`ARRAY[${roles.map((r) => `'${r}'`).join(',')}]`)}::text[], 'inferred')`);
   }
+  return { connectionId, bindingId };
+}
+
+/** A member heard writing in the bound room, under the display name the chat server gave them. */
+async function heard(
+  rid: string,
+  bound: { connectionId: string; bindingId: string },
+  username: string,
+  displayName: string,
+): Promise<void> {
+  const [room] = await db.execute<{ id: string }>(sql`
+    INSERT INTO support_rooms (project_id, binding_id, connection_id, rid, principal_user_id)
+    VALUES (${projectId}, ${bound.bindingId}, ${bound.connectionId}, ${rid}, ${creatorId})
+    RETURNING id`);
+  await db.execute(sql`
+    INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, actor_label, input)
+    VALUES (${String(room?.id)}, ${projectId}, 't-heard', 'message_in', 'member', ${`rc:${username}`}, ${username},
+            ${JSON.stringify({ text: 'build 12 is on my phone', displayName })}::jsonb)`);
 }
 
 async function issue(silentHours: number): Promise<{ id: string; key: string }> {
@@ -202,6 +224,36 @@ describe("a hold that waits on the org's owner by his handle leaves the unnamed-
     expect(await heldNamingNobody()).toContain(bot.key);
   });
 
+  // FB-1923: sidchat's 13 rows held "waits on Jarvis: ..." or "waits on Jarvis, then Lucy: ..." were listed as
+  // naming nobody; Jarvis is a chat member of #sidchat-ai with no Forge account
+  it('c138: reads a member the record also infers a bot as a person, by username or display name', async () => {
+    const byName = await issue(13);
+    const byShown = await issue(13);
+    const jarvisHold = {
+      decision: 'waits on Jarvis: his look at build 12 on a real phone.',
+      why: 'Only his look confirms the fix.',
+    };
+    await decide(byName.id, jarvisHold);
+    await decide(byShown.id, { ...jarvisHold, decision: 'waits on khoa: his look at build 12.' });
+    // red before: jarvis carried 'bot' beside a person role, so he read as an agent and both were listed
+    const bound = await bindRoom('sidchat-ai-rid', { jarvis: ['technical', 'bot'] });
+    expect(await heldNamingNobody()).not.toContain(byName.key);
+    expect(await heldNamingNobody()).toContain(byShown.key);
+    // red before: a writer was read by username alone, never by the display name the server gave them
+    await heard('sidchat-ai-rid', bound, 'hieu.tm', 'Khoa');
+    expect(await heldNamingNobody()).not.toContain(byShown.key);
+  });
+
+  it('c138: reads a later waiter in a list, "waits on A, then B"', async () => {
+    const listed = await issue(13);
+    // red before: sidbot is a bot, and Lucy after "then" was never read
+    await decide(listed.id, { ...sidpeakHold, decision: 'waits on Sidbot, then Lucy: the export, then her review.' });
+    expect(await heldNamingNobody()).not.toContain(listed.key);
+    const botsOnly = await issue(13);
+    await decide(botsOnly.id, { ...sidpeakHold, decision: 'waits on sidbot, then the next batch: its export.' });
+    expect(await heldNamingNobody()).toContain(botsOnly.key);
+  });
+
   it("the master's brief names only the hold that names nobody", async () => {
     const answer = ok(
       await say('box', 'POST', '/api/devices/me/master-session/verdict', {
@@ -230,6 +282,6 @@ describe("a hold that waits on the org's owner by his handle leaves the unnamed-
       }),
     );
     const line = String(answer.work.owedLine);
-    expect(line).toContain('3 issues are held by a dated decision that does not say whom');
+    expect(line).toContain('4 issues are held by a dated decision that does not say whom');
   });
 });

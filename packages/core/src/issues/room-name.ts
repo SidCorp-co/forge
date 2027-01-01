@@ -20,6 +20,11 @@ const ROOM_NAME = [
     `\\b(?:[Ww]ait(?:s|ing)?|[Pp]arked|[Hh]eld|[Hh]olds?) (?:on|for) (?:the |an? )?(${NAME})`,
     'gu',
   ),
+  // a later waiter in a list: "waits on Jarvis, then Lucy" (FB-1923)
+  new RegExp(
+    `\\b[Ww]ait(?:s|ing)? (?:on|for) [^.;:,]{1,30}?(?:,\\s*(?:then |and |or )?|\\s+(?:then|and|or)\\s+)(?:the |an? )?(${NAME})`,
+    'gu',
+  ),
 ];
 const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 

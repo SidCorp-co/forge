@@ -16,6 +16,9 @@ const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 const ACTS =
   'opens?|answers?|decides?|confirms?|approves?|names?|says?|rules|supplies|provides?|gives?|signs?|grants?';
 
+// the waiters ahead in a list ("waits on Jarvis, then Lucy", "on A and B"): a later one is read too (FB-1923)
+const AHEAD = String.raw`(?:[^.;:,]{1,30}?(?:,\s*(?:then |and |or )?|\s+(?:then|and|or)\s+)){0,3}`;
+
 function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp } {
   const names = people
     .map((n) => n.trim())
@@ -25,7 +28,7 @@ function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp }
   const subject = `${person}(?!\\s+(?:rule|ruling|policy)\\b)`;
   return {
     may: new RegExp(
-      `\\bwait(?:s|ing)? (?:on|for) (?:the |an? )?${person}|${subject}[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules|owes?|must|to (?:decide|answer|supply|confirm|rule))\\b`,
+      `\\bwait(?:s|ing)? (?:on|for) ${AHEAD}(?:the |an? )?${person}|${subject}[^.;]{0,30}\\b(?:decides?|answers?|supplies|provides?|confirms?|approves?|rules|owes?|must|to (?:decide|answer|supply|confirm|rule))\\b`,
       'giu',
     ),
     until: new RegExp(
