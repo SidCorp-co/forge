@@ -459,6 +459,11 @@
           "why": "voidReason is the line a question's Activity prints when it dies with its work, so it is a page line wherever a core file writes it, listed or not (ISS-1746); none of core's agent text is written under that name"
         },
         {
+          "file": "packages/core/src/activity/production-acts.ts",
+          "only": ["EXACT_DOORS", "VARIABLE_ACTS", "ACT_WORDS", "HOLDER_WORDS"],
+          "why": "a production act's door and credential in plain words, a row of the activity screen's Production view (ISS-2418)"
+        },
+        {
           "file": "packages/core/src/masters/session-stops.ts",
           "only": ["STOPPED_ON"],
           "why": "what a session is stopped on, inside the case title Needs you shows (ISS-2408)"

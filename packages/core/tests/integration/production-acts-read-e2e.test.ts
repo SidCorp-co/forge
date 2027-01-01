@@ -123,7 +123,7 @@ describe('the judge’s case: a production act pushed out of Recent is still fou
     expect(put.status, said(put)).toBe(200);
 
     const first = await api(w.owner, 'GET', `/api/orgs/${w.orgId}/activity/${w.projectId}/recent`);
-    const fresh = (first.body as OrgActivityRecent).items.find((e) => e.kind === 'production_act');
+    const fresh = (first.body as unknown as OrgActivityRecent).items.find((e) => e.kind === 'production_act');
     expect(fresh?.production).toMatchObject({
       doorLabel: 'Testing profile changed',
       credentialLabel: 'Checkout token · sid-xeon-1',
@@ -132,13 +132,13 @@ describe('the judge’s case: a production act pushed out of Recent is still fou
 
     await newerPasses(12);
     const recent = await api(w.owner, 'GET', `/api/orgs/${w.orgId}/activity/${w.projectId}/recent`);
-    expect((recent.body as OrgActivityRecent).items.map((e) => e.kind)).not.toContain(
+    expect((recent.body as unknown as OrgActivityRecent).items.map((e) => e.kind)).not.toContain(
       'production_act',
     );
 
     const all = await api(w.owner, 'GET', actsAt());
     expect(all.status, said(all)).toBe(200);
-    const page = all.body as ProductionActsPage;
+    const page = all.body as unknown as ProductionActsPage;
     expect(page.total).toBe(1);
     expect(page.next).toBeNull();
     expect(page.items[0]).toMatchObject({
@@ -164,12 +164,12 @@ describe('the judge’s case: a production act pushed out of Recent is still fou
       `?actor=${m.id}`,
     ]) {
       const hit = await api(w.owner, 'GET', actsAt(q));
-      expect((hit.body as ProductionActsPage).total, q).toBe(1);
+      expect((hit.body as unknown as ProductionActsPage).total, q).toBe(1);
     }
     for (const q of ['?door=secret.write', '?resource=staging', `?actor=${randomUUID()}`]) {
       const miss = await api(w.owner, 'GET', actsAt(q));
       expect(miss.status, said(miss)).toBe(200);
-      expect((miss.body as ProductionActsPage).items, q).toEqual([]);
+      expect((miss.body as unknown as ProductionActsPage).items, q).toEqual([]);
     }
   });
 });
@@ -187,14 +187,14 @@ describe('paging and refusals', () => {
         actsAt(`?limit=3${before ? `&before=${encodeURIComponent(before)}` : ''}`),
       );
       expect(res.status, said(res)).toBe(200);
-      const page = res.body as ProductionActsPage;
+      const page = res.body as unknown as ProductionActsPage;
       expect(page.total).toBe(7);
       seen.push(...page.items.map((a) => a.id));
       before = page.next;
     }
     expect(seen).toHaveLength(7);
     expect(new Set(seen).size).toBe(7);
-    const whole = (await api(w.owner, 'GET', actsAt('?limit=200'))).body as ProductionActsPage;
+    const whole = (await api(w.owner, 'GET', actsAt('?limit=200'))).body as unknown as ProductionActsPage;
     expect(whole.items.map((a) => a.id)).toEqual(seen);
     expect(whole.items.map((a) => a.at)).toEqual(
       [...whole.items.map((a) => a.at)].sort().reverse(),

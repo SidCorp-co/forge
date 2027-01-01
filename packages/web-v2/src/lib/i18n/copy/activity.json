@@ -67,7 +67,7 @@
     "activity.prod.anyActor": "Anyone",
     "activity.prod.anyDoor": "Any act",
     "activity.prod.anyResource": "Any resource",
-    "activity.prod.empty": "No production acts",
+    "activity.prod.empty": "No acts",
     "activity.prod.filter.actor": "Who",
     "activity.prod.filter.door": "Act",
     "activity.prod.filter.project": "Project",
