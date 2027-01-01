@@ -118,14 +118,41 @@ describe("a testing secret judge-login cannot use is refused at the declare and 
     expect((read.body as { signIn: unknown }).signIn).toEqual(SIGN_IN);
   });
 
-  it('refuses a bare password stored over an actor whose profile holds no sign-in, keeping the value held', async () => {
+  it('names services for an API token where the declare over a bare value holds no sign-in', async () => {
+    const out = await declare({ owner: { credential: REF } }, null);
+    const refusal = JSON.stringify(out.body);
+    expect(refusal).toContain('bare value');
+    expect(refusal).toContain('`services`');
+  });
+
+  it('keeps a bare password stored over an actor whose profile holds no sign-in, warning that it needs signIn', async () => {
     const usable = JSON.stringify({ ...SIGN_IN, password: BARE });
     expect((await store('clerk', usable)).status).toBeLessThan(300);
     const declared = await declare({ clerk: { credential: 'secret://test/clerk' } }, null);
     expect(declared.status, JSON.stringify(declared.body)).toBeLessThan(300);
     const bare = await store('clerk', BARE);
-    expect(bare.status, JSON.stringify(bare.body)).toBe(422);
-    expect(codes(bare)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    expect(bare.status, JSON.stringify(bare.body)).toBeLessThan(300);
+    const warnings = (bare.body as { warnings?: string[] }).warnings ?? [];
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('actor `clerk`');
+    expect(warnings[0]).toContain('`signIn`');
     expect(JSON.stringify(bare.body)).not.toContain(BARE);
+  });
+
+  it('refuses a sign-in shaped value an actor cannot sign in with, keeping the value held', async () => {
+    const usable = JSON.stringify({ ...SIGN_IN, password: BARE });
+    expect((await store('clerk', usable)).status).toBeLessThan(300);
+    await declare({ clerk: { credential: 'secret://test/clerk' } }, null);
+    const routeless = await store('clerk', JSON.stringify({ email: EMAIL, password: BARE }));
+    expect(routeless.status, JSON.stringify(routeless.body)).toBe(422);
+    expect(codes(routeless)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    expect(JSON.stringify(routeless.body)).not.toContain(BARE);
+  });
+
+  it('gives no warning where the actor holds the sign-in a bare value needs', async () => {
+    await declare({ owner: { credential: REF, signIn: SIGN_IN } }, null);
+    const again = await store('orvio-owner', BARE);
+    expect(again.status, JSON.stringify(again.body)).toBeLessThan(300);
+    expect(again.body).not.toHaveProperty('warnings');
   });
 });

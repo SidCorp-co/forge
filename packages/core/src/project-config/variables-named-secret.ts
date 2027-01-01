@@ -60,8 +60,14 @@ async function requireNamedWriter(
   });
 }
 
-function writtenOrThrow(outcome: SecretWriteOutcome): Extract<SecretWriteOutcome, { ok: true }> {
-  if (outcome.ok) return outcome;
+/** What a named secret's write answers beside its row: its sign-in checks, and any warning (ISS-2413 c8). */
+export type NamedSecretSaid = { signIn: SignInCheck[]; warnings?: string[] };
+
+function writtenOrThrow(outcome: SecretWriteOutcome): NamedSecretSaid {
+  if (outcome.ok) {
+    const { signIn, warnings } = outcome;
+    return warnings.length > 0 ? { signIn, warnings } : { signIn };
+  }
   if ('refusals' in outcome) throw new RefusalError(outcome.refusals, 'VARIABLE_REFUSED');
   throw refuse(
     'VARIABLE_VAULT_NOT_CONFIGURED',
@@ -80,12 +86,12 @@ export async function writeNamedSecret(
   req: UpdateVariableRequest,
   issueId: string | null,
   variablesRule: () => Promise<void>,
-): Promise<SignInCheck[]> {
+): Promise<NamedSecretSaid> {
   refuseShape(row, req);
   const at = { scope: row.secretScope, name: row.secretName };
   const lane = await requireNamedWriter(caller, row.projectId, at, row.id);
   await variablesRule();
-  const { signIn } = writtenOrThrow(
+  return writtenOrThrow(
     await writeSecret({
       projectId: row.projectId,
       ...at,
@@ -94,7 +100,6 @@ export async function writeNamedSecret(
       detail: viaOf(lane, issueId),
     }),
   );
-  return signIn;
 }
 
 function refuseNewShape(
@@ -141,7 +146,7 @@ export async function createNamedSecret(
   req: CreateVariableRequest,
   issueId: string | null,
   variablesRule: () => Promise<void>,
-): Promise<ReturnType<typeof view> & { signIn: SignInCheck[] }> {
+): Promise<ReturnType<typeof view> & NamedSecretSaid> {
   refuseNewShape(projectId, at, req);
   const ref = secretRefOf(at.scope, at.name);
   const held = await namedSecretRow(projectId, at.scope, at.name);
@@ -154,7 +159,7 @@ export async function createNamedSecret(
   }
   const lane = await requireNamedWriter(caller, projectId, at);
   await variablesRule();
-  const { signIn } = writtenOrThrow(
+  const said = writtenOrThrow(
     await writeSecret({
       projectId,
       ...at,
@@ -165,7 +170,7 @@ export async function createNamedSecret(
   );
   const row = (await namedSecretRow(projectId, at.scope, at.name)) as VariableRow;
   await noteOnIssue(db, caller, issueId, 'added', row, row.fingerprint);
-  return { ...view(row, null), signIn };
+  return { ...view(row, null), ...said };
 }
 
 /** A named secret leaves only where no testing profile names it, and never the owner's credential. */

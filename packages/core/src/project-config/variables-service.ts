@@ -410,11 +410,11 @@ export async function changeVariable(
   const issueId = req.issue === undefined ? null : await issueOf(projectId, req.issue);
   if (peeked && named) {
     staleOrNot(peeked, req.baseVersion);
-    const signIn = await writeNamedSecret(caller, peeked, req, issueId, variablesRule);
+    const said = await writeNamedSecret(caller, peeked, req, issueId, variablesRule);
     return db.transaction(async (tx) => {
       const written = await heldOrRefuse(tx, projectId, id);
       await noteOnIssue(tx, caller, issueId, 'changed', written, written.fingerprint);
-      return { ...view(written, null), signIn };
+      return { ...view(written, null), ...said };
     });
   }
   const row = await db.transaction(async (tx) => {

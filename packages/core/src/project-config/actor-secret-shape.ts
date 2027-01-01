@@ -1,8 +1,15 @@
-// ISS-2413 c8 (FB-1917): a profile actor whose stored secret judge-login cannot sign in with is refused at the declare.
+// ISS-2413 c8 (FB-1917): a profile actor whose stored secret judge-login cannot sign in with is refused at the
+// declare; a bare value is usable only beside the actor's `signIn`, and the store keeps one with a warning.
 
 import { decryptSecret } from '../integrations/index.js';
 import { stableStringify } from '../lib/canonical-json.js';
-import { parseActorSecret, SIGN_IN_SHAPES, withProfileSignIn } from './actor-sign-in.js';
+import {
+  BARE_NEEDS_SIGN_IN,
+  isBareSecret,
+  parseActorSecret,
+  SIGN_IN_SHAPES,
+  withProfileSignIn,
+} from './actor-sign-in.js';
 import { type ApiRefusal, pointer } from './documents.js';
 import type { TestingProfile } from './policy-schema.js';
 import { drizzleConfigStore } from './store.js';
@@ -37,10 +44,11 @@ export async function unusableActorRefusals(
     }
     const parsed = parseActorSecret(withProfileSignIn(value, actor.signIn));
     if (!('why' in parsed)) continue;
+    const why = isBareSecret(value) ? `it holds a bare value: ${BARE_NEEDS_SIGN_IN}` : parsed.why;
     refusals.push({
       code: 'TESTING_ACTOR_SECRET_UNUSABLE',
       path: pointer(['actors', name]),
-      detail: `actor \`${name}\` signs in with ${actor.credential}, and ${parsed.why}. ${SIGN_IN_SHAPES}. Nothing was written.`,
+      detail: `actor \`${name}\` signs in with ${actor.credential}, and ${why}. ${SIGN_IN_SHAPES}. Nothing was written.`,
     });
   }
   return refusals;
