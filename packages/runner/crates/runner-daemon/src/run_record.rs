@@ -86,7 +86,9 @@ pub const SESSION_RETRY_MS: i64 = 5 * 60_000;
 
 /// A run's session name: its issues, or for a run over requirements, those (ISS-735).
 fn session_name_of(run: &runner_core::ledger::Run, keys: &[String]) -> String {
-    if run.requirements.is_empty() {
+    if let (Some(_), Some(name)) = (run.request.as_deref(), run.name.as_deref()) {
+        run_sessions::fit(name, run_sessions::MAX_NAME_CODE_UNITS)
+    } else if run.requirements.is_empty() {
         run_sessions::session_name(keys)
     } else {
         run_sessions::session_name(&run.requirements)
@@ -97,6 +99,7 @@ pub(crate) fn said_of(run: &runner_core::ledger::Run) -> run_sessions::Said<'_> 
     run_sessions::Said {
         role: run.role.as_deref(),
         requirements: &run.requirements,
+        request: run.request.as_deref(),
         run_name: run.name.as_deref(),
     }
 }
@@ -193,9 +196,9 @@ pub fn open_of(led: &Ledger, run: &runner_core::ledger::Run) -> Option<Open> {
             return None;
         }
     };
-    if keys.is_empty() && run.requirements.is_empty() {
+    if keys.is_empty() && run.requirements.is_empty() && run.request.is_none() {
         tracing::warn!(
-            "[run-record] run {} carries no issues and no requirement, which the ledger should have refused",
+            "[run-record] run {} carries no issues, no requirement and no request, which the ledger should have refused",
             run.run_id
         );
         return None;
@@ -768,6 +771,7 @@ mod close_refusal_tests {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
@@ -827,6 +831,7 @@ mod close_refusal_tests {
                 issue_keys: vec!["ISS-1".into()],
                 role: None,
                 requirements: Vec::new(),
+                request: None,
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,
@@ -868,6 +873,7 @@ mod close_refusal_tests {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
@@ -977,6 +983,7 @@ mod session_hold_tests {
             issue_keys: vec!["ISS-46".into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,
@@ -1215,6 +1222,7 @@ mod settle_tests {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,

@@ -93,7 +93,12 @@ impl RunCore for Core {
         self.beaten.lock().unwrap().push(session_id.to_string());
         Ok(())
     }
-    async fn verdict(&self, _project_id: Option<&str>, facts: &Facts) -> Result<Verdict> {
+    async fn verdict(
+        &self,
+        _project_id: Option<&str>,
+        _run_id: &str,
+        facts: &Facts,
+    ) -> Result<Verdict> {
         self.asked.lock().unwrap().push(facts.clone());
         self.answers
             .lock()
@@ -119,6 +124,7 @@ fn ledger_with_one_run() -> (Ledger, PathBuf) {
             issue_keys: vec!["ISS-1".into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,

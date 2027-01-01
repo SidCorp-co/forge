@@ -1,5 +1,19 @@
 use super::*;
 
+fn subject_refusal(new: &NewRun) -> Result<()> {
+    let refused = |why: &str| Err(Error::Other(format!("ledger: {why}")));
+    match (new.issue_keys.is_empty(), !new.requirements.is_empty()) {
+        (true, false) if new.request.is_none() => refused(
+            "a run must carry at least one issue, the requirements it works, or the room request it answers",
+        ),
+        (false, _) | (_, true) if new.request.is_some() => {
+            refused("a run over a room request carries no issue and no requirement beside it")
+        }
+        (false, true) => refused("a run over requirements carries no issue beside them"),
+        _ => Ok(()),
+    }
+}
+
 impl Ledger {
     pub fn create_run_group(&mut self, new: NewRun) -> Result<Run> {
         self.create_run_for(new, None, None)
@@ -38,20 +52,7 @@ impl Ledger {
         agent_id: Option<&str>,
         keep: bool,
     ) -> Result<()> {
-        match (new.issue_keys.is_empty(), !new.requirements.is_empty()) {
-            (true, false) => {
-                return Err(Error::Other(
-                    "ledger: a run must carry at least one issue, or the requirements it works"
-                        .into(),
-                ))
-            }
-            (false, true) => {
-                return Err(Error::Other(
-                    "ledger: a run over requirements carries no issue beside them".into(),
-                ))
-            }
-            _ => {}
-        }
+        subject_refusal(&new)?;
         let tx = self.conn.transaction().map_err(sql_err)?;
         for key in &new.issue_keys {
             if let Some(holder) = Self::live_run_holding(
@@ -110,8 +111,8 @@ impl Ledger {
             )));
         }
         tx.execute(
-            "INSERT INTO runs (run_id, project_id, master_session_id, worktree_path, pid, boot_id, incarnation, work, created_at, role, requirement, worktree_origin, worktree_base, name, tree_project)
-             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+            "INSERT INTO runs (run_id, project_id, master_session_id, worktree_path, pid, boot_id, incarnation, work, created_at, role, requirement, worktree_origin, worktree_base, name, tree_project, request)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 new.run_id,
                 new.project_id,
@@ -126,7 +127,8 @@ impl Ledger {
                 new.worktree_origin.wire(),
                 new.worktree_base,
                 new.name,
-                new.tree_project
+                new.tree_project,
+                new.request
             ],
         )
         .map_err(sql_err)?;
@@ -743,6 +745,7 @@ mod role_tests {
             issue_keys: vec![format!("ISS-{id}")],
             role: role.map(str::to_string),
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
@@ -810,6 +813,7 @@ mod role_tests {
             issue_keys,
             role: Some("qa".into()),
             requirements: requirement.into_iter().map(str::to_string).collect(),
+            request: None,
             name: Some("Judge the room chat requirement".into()),
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,
@@ -825,7 +829,7 @@ mod role_tests {
         let neither = led.create_run_group(req(Vec::new(), None)).unwrap_err();
         assert!(neither
             .to_string()
-            .contains("at least one issue, or the requirements"));
+            .contains("at least one issue, the requirements"));
         let both = led
             .create_run_group(req(vec!["ISS-9".into()], Some("REQ-76")))
             .unwrap_err();
@@ -835,6 +839,7 @@ mod role_tests {
             master_session_id: "master-many".into(),
             worktree_path: "/w/req-many".into(),
             requirements: vec!["REQ-1".into(), "REQ-2".into()],
+            request: None,
             ..req(Vec::new(), None)
         };
         let run = led.create_run_group(several).unwrap();
@@ -857,6 +862,7 @@ mod shared_issue_tests {
             issue_keys: vec!["ISS-7".into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: TreeOrigin::Created,
             worktree_base: None,

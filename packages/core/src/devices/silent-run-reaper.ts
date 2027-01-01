@@ -13,7 +13,7 @@ import { agentSessions, pipelineRuns } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { emitPipelineWedge, resolvePipelineWedge, writeRunMetadata } from '../pipeline/index.js';
 import { masterFailurePorts } from './ports.js';
-import { closeRunSession } from './run-session.js';
+import { BOX_RUN_ID_METADATA_KEY, closeRunSession } from './run-session.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import {
   noticeTarget,
@@ -224,20 +224,29 @@ export async function noteWorkSign(args: {
   deviceId: string;
   projectId: string;
   issueKeys: readonly string[];
+  /** The box's own id for the run, which finds a run over no issue (ISS-2396 c6); an older box sends none. */
+  boxRunId?: string;
   sign: { at: Date; kind: WorkSignKind } | null;
   progress?: RunProgress | null;
   now?: Date;
 }): Promise<boolean> {
-  if (args.issueKeys.length === 0) return false;
+  if (args.issueKeys.length === 0 && args.boxRunId === undefined) return false;
   const rows = (await db.execute(sql`
-    SELECT r.id AS run_id, COALESCE(r.metadata -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb) AS issue_keys
+    SELECT r.id AS run_id, COALESCE(r.metadata -> ${RUN_ISSUES_METADATA_KEY}, '[]'::jsonb) AS issue_keys,
+           r.metadata ->> ${BOX_RUN_ID_METADATA_KEY} AS box_run_id
       FROM agent_sessions s
       JOIN pipeline_runs r ON r.id = s.pipeline_run_id
      WHERE s.kind = ${RUN_SESSION_KIND} AND s.status = 'running'
        AND s.device_id = ${args.deviceId} AND s.project_id = ${args.projectId}
        AND r.metadata -> ${REVIEW_RUN_METADATA_KEY} IS NULL
-  `)) as unknown as Array<{ run_id: string; issue_keys: string[] }>;
-  const matching = rows.filter((r) => sameKeys(r.issue_keys ?? [], args.issueKeys));
+  `)) as unknown as Array<{ run_id: string; issue_keys: string[]; box_run_id: string | null }>;
+  const byBoxId = rows.filter((r) => args.boxRunId !== undefined && r.box_run_id === args.boxRunId);
+  const matching =
+    byBoxId.length > 0
+      ? byBoxId
+      : rows.filter(
+          (r) => args.issueKeys.length > 0 && sameKeys(r.issue_keys ?? [], args.issueKeys),
+        );
   const [run] = matching;
   if (!run || matching.length > 1) return false;
   let wrote = false;

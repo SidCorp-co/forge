@@ -127,6 +127,7 @@ impl Box_ {
                 issue_keys: vec!["ISS-2324".into()],
                 role: None,
                 requirements: Vec::new(),
+                request: None,
                 name: None,
                 worktree_origin: origin,
                 worktree_base: (origin == TreeOrigin::Created).then(|| "main".to_string()),

@@ -1,6 +1,6 @@
 use super::*;
 
-pub const DECLARE_NO_SUBJECT: &str = "a run is declared over at least one issue (`--issue`), or over the requirements it works (`--requirement REQ-n --role <role>`). Work no open issue covers (stale designs, draft requirements, links to requirements) is handed over as the Product debt section of `forge-runner api guides/room-agent-record.md` says: stale designs under one design-only issue (`--issue`), links and drafts one run over the requirements it works (`--requirement REQ-n --role <role>`). Nothing was recorded";
+pub const DECLARE_NO_SUBJECT: &str = "a run is declared over at least one issue (`--issue`), over the requirements it works or judges (`--requirement REQ-n --role <role>`), or over the room request it answers (`--request <heard message id> --name <what it delivers>`) for a deliverable that changes no code or config, such as a mockup or a research pack; code still goes through an issue. Work no open issue covers (stale designs, draft requirements, links to requirements) is handed over as the Product debt section of `forge-runner api guides/room-agent-record.md` says: stale designs under one design-only issue (`--issue`), links and drafts one run over the requirements it works (`--requirement REQ-n --role <role>`). Nothing was recorded";
 
 /// What `run declare` asks the daemon to record, as the pane typed it.
 #[derive(Debug, Clone, Copy)]
@@ -10,6 +10,7 @@ pub struct Declare<'a> {
     pub worktree_path: &'a str,
     pub role: Option<&'a str>,
     pub requirements: &'a [String],
+    pub request: Option<&'a str>,
     /// The run's plain-words name (`--name`); core says what it may be.
     pub name: Option<&'a str>,
     /// The branch the box is to cut the tree on (`--cut`); `None` adopts a tree that stands.
@@ -46,6 +47,7 @@ pub async fn request_run_declare(
     }
     for (key, value) in [
         ("role", d.role),
+        ("request", d.request),
         ("name", d.name),
         ("cut", d.cut),
         ("from", d.from),

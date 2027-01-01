@@ -124,6 +124,7 @@ struct OpenReply {
 pub struct Said<'a> {
     pub role: Option<&'a str>,
     pub requirements: &'a [String],
+    pub request: Option<&'a str>,
     pub run_name: Option<&'a str>,
 }
 
@@ -134,7 +135,11 @@ impl Said<'_> {
         if !self.requirements.is_empty() {
             body["requirements"] = serde_json::json!(self.requirements);
         }
-        for (field, said) in [("role", self.role), ("runName", self.run_name)] {
+        for (field, said) in [
+            ("role", self.role),
+            ("request", self.request),
+            ("runName", self.run_name),
+        ] {
             if let Some(said) = said {
                 body[field] = serde_json::json!(said);
             }

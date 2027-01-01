@@ -6098,6 +6098,13 @@
       "when": 1869868800000,
       "tag": "0999_a_confirmers_own_instruction_is_the_agreement_and_a_complaint_of_asking_twice_sets_no_careful_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 987,
+      "version": "7",
+      "when": 1869955200000,
+      "tag": "1000_the_direct_dispatch_page_teaches_a_run_over_a_room_request",
+      "breakpoints": true
     }
   ]
 }

@@ -148,8 +148,9 @@ impl RunCore for CoreBeat<'_> {
     async fn verdict(
         &self,
         project_id: Option<&str>,
+        run_id: &str,
         facts: &run_verdict::Facts,
     ) -> Result<run_verdict::Verdict> {
-        run_verdict::verdict(self.client, project_id, facts).await
+        run_verdict::verdict(self.client, project_id, run_id, facts).await
     }
 }

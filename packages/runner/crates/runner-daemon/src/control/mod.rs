@@ -117,6 +117,8 @@ enum Request {
         /// The requirements the run works, with no issue (ISS-735, ISS-2094).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         requirements: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        request: Option<String>,
         /// The run's plain-words name (`--name`, ISS-2094).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
@@ -487,6 +489,7 @@ async fn serve_request(
             worktree_path,
             role,
             requirements,
+            request,
             name,
             cut,
             from,
@@ -505,6 +508,7 @@ async fn serve_request(
                     worktree_path: &worktree_path,
                     role: role.as_deref(),
                     requirements: &requirements,
+                    request: request.as_deref(),
                     name: name.as_deref(),
                     cut: cut.as_deref().map(|branch| cut::Cut {
                         branch,

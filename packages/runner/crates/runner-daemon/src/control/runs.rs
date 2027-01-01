@@ -146,6 +146,7 @@ pub(crate) struct Declaration<'a> {
     pub role: Option<&'a str>,
     /// The requirements the run works, in place of any issue (ISS-735, ISS-2094).
     pub requirements: &'a [String],
+    pub request: Option<&'a str>,
     /// The run's name in plain words (`--name`), which core's own door reads.
     pub name: Option<&'a str>,
     /// The branch to cut the tree on, where the box is to cut it for the run (`--cut`). `None`
@@ -176,11 +177,10 @@ pub(crate) fn requirement_refusal(
     requirements: &[String],
     issue_keys: &[String],
     role: Option<&str>,
+    over_request: bool,
 ) -> Option<String> {
     if requirements.is_empty() {
-        return issue_keys
-            .is_empty()
-            .then(|| DECLARE_NO_SUBJECT.to_string());
+        return (issue_keys.is_empty() && !over_request).then(|| DECLARE_NO_SUBJECT.to_string());
     }
     let misshapen = requirements.iter().find(|req| {
         !req.to_ascii_uppercase()
@@ -203,6 +203,30 @@ pub(crate) fn requirement_refusal(
     role.is_none().then(|| {
         format!(
             "a run over {named} names the role that does its work (`--role`; `qa` or `reviewer` to judge them). Nothing was recorded"
+        )
+    })
+}
+
+pub(crate) fn request_refusal(
+    request: Option<&str>,
+    requirements: &[String],
+    issue_keys: &[String],
+    name: Option<&str>,
+) -> Option<String> {
+    let request = request?;
+    if request.trim().is_empty() || request.chars().any(char::is_whitespace) {
+        return Some(format!(
+            "`{request}` is not a room request reference — `--request` takes the heard message's id as the owed read lists it, or its chat message id. Nothing was recorded"
+        ));
+    }
+    if !issue_keys.is_empty() || !requirements.is_empty() {
+        return Some(format!(
+            "a run over room request {request} takes no issue and no requirement beside it; code still goes through an issue, declared as a run of its own. Nothing was recorded"
+        ));
+    }
+    name.is_none_or(|n| n.trim().is_empty()).then(|| {
+        format!(
+            "a run over room request {request} names what it delivers in a few plain words (`--name`), which every screen shows it by. Nothing was recorded"
         )
     })
 }
@@ -261,6 +285,7 @@ pub(crate) async fn run_declare_as(
         worktree_path,
         role,
         requirements,
+        request,
         name,
         cut,
         scope,
@@ -292,8 +317,9 @@ pub(crate) async fn run_declare_as(
     if let Some(refused) = draining_refusal(ctl, project_id) {
         return ClaimReply::refused(refused);
     }
-    if let Some(refused) =
-        requirement_refusal(requirements, issue_keys, role).or_else(|| keys_refusal(issue_keys))
+    if let Some(refused) = request_refusal(request, requirements, issue_keys, name)
+        .or_else(|| requirement_refusal(requirements, issue_keys, role, request.is_some()))
+        .or_else(|| keys_refusal(issue_keys))
     {
         return ClaimReply::refused(refused);
     }
@@ -324,6 +350,7 @@ pub(crate) async fn run_declare_as(
     let said = Said {
         role,
         requirements,
+        request,
         run_name: name,
     };
     if let Some(refused) =
@@ -342,6 +369,7 @@ pub(crate) async fn run_declare_as(
         issue_keys: issue_keys.to_vec(),
         role: role.map(str::to_string),
         requirements: requirements.to_vec(),
+        request: request.map(str::to_string),
         name: name.map(str::to_string),
         worktree_origin: match cut_from {
             Some(_) => TreeOrigin::Created,
@@ -814,6 +842,16 @@ async fn close_with<C: crate::run_record::SessionCloser>(
     }
 }
 
+fn undelivered_refusal(run: &runner_core::ledger::Run, reason: Option<&str>) -> Option<String> {
+    let request = run.request.as_deref()?;
+    (run.ended_by.is_none() && reason.is_none_or(|r| r.trim().is_empty())).then(|| {
+        format!(
+            "run {} answers room request {request} and moves no issue, so its close says what was delivered: `forge-runner run close {} --reason \"<what was delivered, and where>\"`. Nothing was recorded",
+            run.run_id, run.run_id
+        )
+    })
+}
+
 /// The run a close acts on, the run now standing in its tree, and who had already ended it.
 type Ending = (runner_core::ledger::Run, Option<String>, Option<String>);
 
@@ -888,6 +926,9 @@ fn end_by_master(
                 return Err(ClaimReply::refused(
                     w.refusal(run_id, &run.master_session_id),
                 ));
+            }
+            if let Some(refused) = undelivered_refusal(&run, ask.reason) {
+                return Err(ClaimReply::refused(refused));
             }
             let mut reason = successor_reason(&run, session_id, ask.reason);
             if let Some(w) = writing {
@@ -1156,6 +1197,7 @@ mod preflight_tests {
                 Said {
                     role: Some("qa"),
                     requirements: &[],
+                    request: None,
                     run_name: Some("Room chat goes through the receiver")
                 }
             )
@@ -1192,6 +1234,7 @@ mod preflight_tests {
             runner_transport::run_sessions::Said {
                 role: Some("qa"),
                 requirements: &[],
+                request: None,
                 run_name: Some("Room chat goes through the receiver"),
             },
         )
@@ -1361,6 +1404,7 @@ mod tree_tests {
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
                 requirements: &[],
+                request: None,
                 name: None,
                 cut: None,
                 scope: None,
@@ -1386,6 +1430,7 @@ mod tree_tests {
                 worktree_path: &tree.to_string_lossy(),
                 role: Some("runner"),
                 requirements: &[],
+                request: None,
                 name: None,
                 cut: None,
                 scope: None,
@@ -1559,6 +1604,105 @@ mod tree_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    async fn declare_request(
+        ctl: &Arc<Control>,
+        tree: &Path,
+        issues: &[String],
+        name: Option<&str>,
+    ) -> ClaimReply {
+        run_declare_as(
+            ctl,
+            &Holder::Legacy {
+                session: MASTER.into(),
+            },
+            Declaration {
+                project_id: PROJECT,
+                issue_keys: issues,
+                worktree_path: &tree.to_string_lossy(),
+                role: Some("general-purpose"),
+                requirements: &[],
+                request: Some("msg-catalog-1"),
+                name,
+                cut: None,
+                scope: None,
+                agent: None,
+                seated: true,
+                dry_run: false,
+            },
+            MASTER,
+            None,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_run_over_a_room_request_is_declared_with_no_issue_and_closes_saying_what_it_delivered(
+    ) {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        let unnamed = declare_request(&ctl, &tree, &[], None).await;
+        assert!(
+            !unnamed.ok && unnamed.reason.as_deref().unwrap_or("").contains("`--name`"),
+            "{unnamed:?}"
+        );
+        let with_issue =
+            declare_request(&ctl, &tree, &["ISS-1".to_string()], Some("Mockups")).await;
+        assert!(
+            !with_issue.ok
+                && with_issue
+                    .reason
+                    .as_deref()
+                    .unwrap_or("")
+                    .contains("takes no issue and no requirement"),
+            "{with_issue:?}"
+        );
+        let declared = declare_request(&ctl, &tree, &[], Some("Catalog shot mockups")).await;
+        assert!(
+            declared.ok,
+            "a run over a room request was refused: {declared:?}"
+        );
+        let run_id = declared.job_id.expect("declared");
+        {
+            let held = ctl.ledger.lock().unwrap();
+            let run = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+            assert_eq!(run.request.as_deref(), Some("msg-catalog-1"));
+            assert!(held.as_ref().unwrap().issues(&run_id).unwrap().is_empty());
+        }
+        let bare = run_close(&ctl, &run_id, None, MASTER).await;
+        let why = bare.reason.clone().unwrap_or_default();
+        assert!(!bare.ok && why.contains("says what was delivered"), "{why}");
+        let said = run_close(
+            &ctl,
+            &run_id,
+            Some("mockups in Drive, linked in the room"),
+            MASTER,
+        )
+        .await;
+        assert!(said.ok, "{said:?}");
+        let held = ctl.ledger.lock().unwrap();
+        let ended = held.as_ref().unwrap().run(&run_id).unwrap().unwrap();
+        assert!(ended
+            .ended_reason
+            .unwrap_or_default()
+            .contains("mockups in Drive"));
+        drop(held);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_declare_naming_no_subject_names_all_three_ways() {
+        let none: Vec<String> = Vec::new();
+        let why = requirement_refusal(&none, &none, None, false).expect("refused");
+        assert!(
+            why.contains("`--issue`")
+                && why.contains("`--requirement REQ-n")
+                && why.contains("`--request <heard message id>"),
+            "{why}"
+        );
+        assert_eq!(requirement_refusal(&none, &none, None, true), None);
+    }
+
     async fn declare_over(ctl: &Arc<Control>, tree: &Path, session: &str) -> ClaimReply {
         run_declare_as(
             ctl,
@@ -1571,6 +1715,7 @@ mod tree_tests {
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
                 requirements: &[],
+                request: None,
                 name: None,
                 cut: None,
                 scope: None,
@@ -1773,14 +1918,14 @@ mod tree_tests {
         let reqs = |r: &[&str]| r.iter().map(|k| k.to_string()).collect::<Vec<_>>();
         for role in ["qa", "forge:reviewer", "general-purpose"] {
             assert_eq!(
-                requirement_refusal(&reqs(&["REQ-76", "req-77"]), &none, Some(role)),
+                requirement_refusal(&reqs(&["REQ-76", "req-77"]), &none, Some(role), false),
                 None,
                 "{role}"
             );
         }
-        assert_eq!(requirement_refusal(&none, &keys(), None), None);
+        assert_eq!(requirement_refusal(&none, &keys(), None, false), None);
         let why = |r: &[&str], k: &[String], role: Option<&str>| {
-            requirement_refusal(&reqs(r), k, role).expect("refused")
+            requirement_refusal(&reqs(r), k, role, false).expect("refused")
         };
         assert!(why(&["REQ-76"], &none, None).contains("`--role`"));
         assert!(why(&["REQ-76"], &keys(), Some("qa")).contains("takes no issue"));
@@ -2064,6 +2209,7 @@ mod tree_tests {
                 worktree_path: &tree.to_string_lossy(),
                 role: None,
                 requirements: &[],
+                request: None,
                 name: None,
                 cut: None,
                 scope: None,

@@ -64,6 +64,13 @@ pub struct DeclareArgs {
     /// does the work; only a `qa` or `reviewer` run judges them and reads testing secrets.
     #[arg(long, value_delimiter = ',', conflicts_with = "issue")]
     pub requirement: Vec<String>,
+    #[arg(
+        long,
+        value_name = "ID",
+        conflicts_with_all = ["issue", "requirement"],
+        help = "The room request the run answers in place of any issue: the heard message's id as the owed read lists it, or its chat message id. For a deliverable that changes no code or config, such as a mockup or a research pack; code still goes through an issue. Takes `--name`, and its close says what was delivered (`run close --reason`)"
+    )]
+    pub request: Option<String>,
     /// What this run does, in a few plain words of the project's language ("Room chat goes through
     /// the receiver"), at most 80 characters: the name every screen shows it by. Never its issue
     /// keys, which it already carries: core refuses an empty name, a longer one and a list of keys.
@@ -280,6 +287,7 @@ async fn declare(
             worktree_path: &o.worktree,
             role: o.role.as_deref(),
             requirements: &o.requirement,
+            request: o.request.as_deref(),
             name: o.name.as_deref(),
             cut: o.cut.as_deref(),
             from: o.from.as_deref(),
@@ -329,7 +337,7 @@ pub async fn run(ctx: super::Ctx, args: Args) -> anyhow::Result<()> {
         return Ok(());
     }
     if let Command::Declare(o) = &args.cmd {
-        if o.issue.is_empty() && o.requirement.is_empty() {
+        if o.issue.is_empty() && o.requirement.is_empty() && o.request.is_none() {
             anyhow::bail!("{}", control::DECLARE_NO_SUBJECT);
         }
     }
@@ -597,6 +605,7 @@ mod tests {
                 issue_keys: vec![format!("ISS-{n}")],
                 role: None,
                 requirements: Vec::new(),
+                request: None,
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Adopted,
                 worktree_base: None,

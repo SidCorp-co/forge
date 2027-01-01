@@ -158,9 +158,10 @@ pub enum Verdict {
 pub async fn verdict(
     client: &CoreClient,
     project_id: Option<&str>,
+    run_id: &str,
     facts: &Facts,
 ) -> Result<Verdict> {
-    let body = serde_json::json!({ "projectId": project_id, "facts": facts });
+    let body = serde_json::json!({ "projectId": project_id, "runId": run_id, "facts": facts });
     let req = client
         .post("/api/devices/me/run-sessions/verdict")
         .json(&body);

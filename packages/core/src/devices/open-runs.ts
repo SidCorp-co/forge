@@ -1,6 +1,11 @@
 // A device's open runs with their checkout counts and newest sign of work (ISS-2396 c1).
 
-import { RUN_ISSUES_METADATA_KEY, RUN_SESSION_KIND } from '@forge/contracts/agent-sessions';
+import {
+  RUN_ISSUES_METADATA_KEY,
+  RUN_REQUEST_METADATA_KEY,
+  RUN_SESSION_KIND,
+  runRequestOf,
+} from '@forge/contracts/agent-sessions';
 import { type DeviceOpenRun, RUN_PROGRESS_METADATA_KEY } from '@forge/contracts/run-verdict';
 import { STARTED_SESSION_STATUSES } from '@forge/contracts/session-machine';
 import { sql } from 'drizzle-orm';
@@ -16,6 +21,7 @@ interface OpenRunRow extends Record<string, unknown> {
   slug: string;
   project_name: string;
   issue_keys: string[] | null;
+  request: unknown;
   created_at: string;
   progress: {
     unpushedCommits?: number | null;
@@ -31,11 +37,13 @@ export function openRunOf(row: OpenRunRow): DeviceOpenRun {
   const sign = signOfRow(row);
   if (!sign) throw new Error(`run ${row.run_id} has no declaration time`);
   const p = row.progress;
+  const request = runRequestOf(row.request);
   return {
     runId: row.run_id,
     name: row.name ?? (issueKeys.length > 0 ? issueKeys.join(', ') : 'Unnamed run'),
     project: { id: row.project_id, slug: row.slug, name: row.project_name },
     issueKeys,
+    request: request && { id: request.id, rid: request.rid, thread: request.thread },
     declaredAt: iso(row.created_at),
     progress:
       p?.readAt === undefined
@@ -55,6 +63,7 @@ export async function listDeviceOpenRuns(deviceId: string): Promise<DeviceOpenRu
       SELECT r.id::text AS run_id, COALESCE(s.run_name, s.title) AS name,
              p.id::text AS project_id, p.slug, p.name AS project_name,
              r.metadata -> ${RUN_ISSUES_METADATA_KEY} AS issue_keys,
+             r.metadata -> ${RUN_REQUEST_METADATA_KEY} AS request,
              r.metadata -> ${RUN_PROGRESS_METADATA_KEY} AS progress,
              s.created_at, s.started_at,
              (SELECT max(t.created_at) FROM agent_session_turns t WHERE t.agent_session_id = s.id) AS last_turn_at,

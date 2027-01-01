@@ -112,6 +112,7 @@ const openRun = (n: number, over: Partial<DeviceOpenRun>): DeviceOpenRun => ({
   name: `Muc ${n}`,
   project: { id: P, slug: "hop", name: "Hop" },
   issueKeys: [`ISS-${n}`],
+  request: null,
   declaredAt: ago(90),
   progress: { unpushedCommits: 2, changedFiles: 5, readAt: ago(3) },
   lastActivity: { at: ago(3), kind: "commit" },
@@ -120,6 +121,7 @@ const openRun = (n: number, over: Partial<DeviceOpenRun>): DeviceOpenRun => ({
 export const OPEN_RUNS: DeviceOpenRun[] = [
   openRun(1, {}),
   openRun(2, { progress: null, lastActivity: { at: ago(70), kind: "declaration" } }),
+  openRun(3, { name: "Catalog shot mockups", issueKeys: [], request: { id: "a3", rid: "room-3", thread: "t3" }, progress: { unpushedCommits: null, changedFiles: 4, readAt: ago(2) } }),
 ];
 
 const fleet = (): [QueryKey, unknown][] => [[["devices", "me", null], DEVICES]];

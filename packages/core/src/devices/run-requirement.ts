@@ -3,6 +3,9 @@
 import { RefusalError } from '../lib/refusal.js';
 import { devicesPorts } from './ports.js';
 
+export const RUN_SUBJECTS_SAID =
+  'a run is declared over at least one issue (`issueKeys`, `--issue`), over the requirements it works or judges (`requirements`, `--requirement REQ-n --role <role>`), or over the room request it answers (`request`, `--request <heard message id>`) for a deliverable that changes no code or config';
+
 /**
  * A run over requirements rather than issues (ISS-735, ISS-2094): it takes no issue, so it holds
  * no lease and moves no step; it must name its role, no issue beside them, and only requirements
@@ -13,15 +16,16 @@ export async function requirementSubject(args: {
   issueKeys: string[];
   requirement?: string;
   requirements?: string[];
+  request?: string;
   role?: string;
 }): Promise<string[]> {
   const asked = args.requirements ?? (args.requirement === undefined ? [] : [args.requirement]);
   if (asked.length === 0) {
-    if (args.issueKeys.length === 0) {
+    if (args.issueKeys.length === 0 && args.request === undefined) {
       throw refused(
         'RUN_SESSION_REFUSED',
         '/issueKeys',
-        'a run carries at least one issue, or the requirements it works (`requirements`). Product debt no open issue covers is handed over as the Product debt section of `forge-runner api guides/room-agent-record.md` says: stale designs under one design-only issue, links and drafts one run over the requirements it works, naming its role. Nothing was recorded',
+        `${RUN_SUBJECTS_SAID}. Product debt no open issue covers is handed over as the Product debt section of \`forge-runner api guides/room-agent-record.md\` says: stale designs under one design-only issue, links and drafts one run over the requirements it works, naming its role. Nothing was recorded`,
       );
     }
     return [];

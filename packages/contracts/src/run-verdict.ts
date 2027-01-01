@@ -142,10 +142,11 @@ export type RunFacts = z.infer<typeof runFactsSchema>;
 
 export const runVerdictRequestSchema = z.strictObject({
 	projectId: z.uuid().nullable(),
+	runId: z.string().trim().min(1).max(120).optional(),
 	facts: runFactsSchema,
 });
 export const RUN_VERDICT_SHAPE =
-	"{ projectId: uuid | null, facts: { issueKeys, parkedOnHuman, master, liveMasterInProject, thisBoot, bootEnded, bound, process, ledgerDead, host, hostEnded, ended, declaredAgoMs, checkoutGone, hasSession, activity, sessionOverForMs, subagent, transcript, worktree?, releaseDecided, releaseRefused, close } } — see @forge/contracts/run-verdict runFactsSchema";
+	"{ projectId: uuid | null, runId?: string, facts: { issueKeys, parkedOnHuman, master, liveMasterInProject, thisBoot, bootEnded, bound, process, ledgerDead, host, hostEnded, ended, declaredAgoMs, checkoutGone, hasSession, activity, sessionOverForMs, subagent, transcript, worktree?, releaseDecided, releaseRefused, close } } — see @forge/contracts/run-verdict runFactsSchema";
 
 /** Why a run the close loop could not finish this sweep still stands. */
 export const RUN_STANDINGS = [
@@ -216,6 +217,7 @@ export interface DeviceOpenRun {
 	name: string;
 	project: { id: string; slug: string; name: string };
 	issueKeys: string[];
+	request: { id: string; rid: string; thread: string } | null;
 	declaredAt: string;
 	progress: {
 		unpushedCommits: number | null;

@@ -17,6 +17,7 @@ import {
   RUN_GROUP_METADATA_KEY,
   RUN_ISSUE_STATUSES_METADATA_KEY,
   RUN_ISSUES_METADATA_KEY,
+  RUN_REQUEST_METADATA_KEY,
   RUN_REQUIREMENT_METADATA_KEY,
   RUN_SESSION_KIND,
 } from '@forge/contracts/agent-sessions';
@@ -58,7 +59,7 @@ import { devicesPorts } from './ports.js';
 import { canonicaliseIssueKeys, readIssueStatuses } from './run-issue-keys.js';
 import { declaredRunName } from './run-name.js';
 import { flagReportUnheld } from './run-report-unheld.js';
-import { requirementSubject } from './run-requirement.js';
+import { runSubject } from './run-request.js';
 import {
   type BoxRunSession,
   declarationLockKey,
@@ -128,11 +129,13 @@ export async function preflightRunSession(args: {
   issueKeys: string[];
   requirement?: string;
   requirements?: string[];
+  request?: string;
   runName?: string;
   role?: string;
 }): Promise<number[]> {
   declaredRunName(args.runName);
-  if ((await requirementSubject(args)).length > 0) return [];
+  const subject = await runSubject(args);
+  if (subject.request || subject.requirements.length > 0) return [];
   const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
   const statuses = await readIssueStatuses(args.projectId, canonical.seqs);
   const taken = takenBy(canonical, statuses, args.role);
@@ -157,6 +160,7 @@ export async function openRunSession(args: {
   /** The requirements the run works in place of any issue; `requirement` is an older box's one key (ISS-735, ISS-2094). */
   requirement?: string;
   requirements?: string[];
+  request?: string;
 }): Promise<RunSession> {
   if (args.boxRunId) {
     const existing = await openSessionForBoxRun(db, {
@@ -184,7 +188,7 @@ export async function openRunSession(args: {
   // a run works issues the policy says how to run; a project with none is refused here by
   // the same name the job claim uses, before any run, session or lease is written.
   await devicesPorts().requirePolicy(args.projectId);
-  const requirements = await requirementSubject(args);
+  const { request, requirements } = await runSubject(args);
   // Core issues the owner edge. The box is authenticated as a device and says
   // which project it is running for; which master that is, core already knows.
   // No master registered yet leaves a root rather than a guess.
@@ -248,6 +252,7 @@ export async function openRunSession(args: {
     ...(args.gate ? { [RUN_GATE_METADATA_KEY]: args.gate } : {}),
     ...(args.role ? { role: args.role } : {}),
     ...(requirements.length > 0 ? { [RUN_REQUIREMENT_METADATA_KEY]: requirements } : {}),
+    ...(request ? { [RUN_REQUEST_METADATA_KEY]: request } : {}),
   };
   const spec: OneShotRunSpec = { projectId: args.projectId, kind: 'system', metadata };
   const claimed = await db

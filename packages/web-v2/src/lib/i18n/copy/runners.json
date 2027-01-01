@@ -135,6 +135,7 @@
     "runners.run.commits": "{n} unpushed",
     "runners.run.files": "{n} changed",
     "runners.run.lastSign": "Last: {kind}",
+    "runners.run.request": "Open the room request",
     "runners.run.unread": "Progress unread",
     "runners.scope.counting": "counting…",
     "runners.scope.devices": "{n} devices",

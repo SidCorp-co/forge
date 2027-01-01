@@ -1,4 +1,4 @@
-// ISS-2396 c1: a device's detail lists each open run with its checkout counts and age, no raw id.
+// ISS-2396 c1, c6: a device's detail lists each open run with its checkout counts and age, no raw id; a run over a room request links to its channel.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
@@ -29,6 +29,11 @@ function probe(): string[] {
   if (!working?.includes("2 unpushed · 5 changed")) out.push(`the working run shows no progress: "${working}"`);
   if (!/Active 3m ago/.test(working ?? "")) out.push(`the working run shows no age: "${working}"`);
   if (!quiet?.includes("Progress unread") || !/Active 1h/.test(quiet)) out.push(`the quiet run reads "${quiet}"`);
+  const request = document.querySelector<HTMLAnchorElement>("[data-testid=open-run-request]");
+  if (!request) out.push("the run over a room request has no link to it");
+  else if (request.textContent?.trim() !== "Catalog shot mockups" || !request.href.endsWith("/projects/hop/channels/room-3"))
+    out.push(`the request run links "${request.textContent}" to ${request.href}`);
+  if (!drawn[2]?.innerText.includes("4 changed")) out.push(`the request run shows no progress: "${drawn[2]?.innerText}"`);
   for (const r of drawn) {
     if (/run-\d|ISS-\d/.test(r.innerText)) out.push(`a raw id shows: "${r.innerText}"`);
     if (r.getBoundingClientRect().right > window.innerWidth + 1) out.push("a run runs past the screen");

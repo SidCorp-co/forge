@@ -740,6 +740,7 @@ mod role_tests {
                 issue_keys: vec![format!("ISS-{}", run_id.trim_start_matches("run-"))],
                 role: None,
                 requirements: Vec::new(),
+                request: None,
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,

@@ -186,6 +186,7 @@ async fn declare(ctl: &Arc<Control>, tree: &Path, cut: Option<Cut<'_>>) -> Claim
             worktree_path: &tree.to_string_lossy(),
             role: None,
             requirements: &[],
+            request: None,
             name: None,
             cut,
             scope: None,

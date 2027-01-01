@@ -49,6 +49,7 @@ pub struct Facts {
     pub issues: Vec<(String, String)>,
     /// The requirement a judge run judges at the requirement, in place of any issue (ISS-735).
     pub requirements: Vec<String>,
+    pub request: Option<String>,
     pub project_slug: String,
     pub project_id: String,
     pub base: String,
@@ -118,6 +119,11 @@ pub fn compose(f: &Facts) -> String {
     for req in &f.requirements {
         lines.push(format!(
             "{req} · worked at the requirement: no issue is taken; verdicts on its criteria are a `qa` or `reviewer` run's"
+        ));
+    }
+    if let Some(request) = &f.request {
+        lines.push(format!(
+            "Room request {request} · answered with no issue: the deliverable changes no code or config, and the run's close says what was delivered (`run close <run> --reason`)"
         ));
     }
     lines.push(format!("Project: {} · {}", f.project_slug, f.project_id));
@@ -462,6 +468,7 @@ pub async fn brief(client: &CoreClient, run_id: &str) -> anyhow::Result<String> 
     let led = Ledger::open_read_only(&Ledger::default_path()?)?;
     let run_id = &super::full_id(&led, run_id)?;
     let (worktree, project_id, keys, requirements, tree_origin, paired) = declared(&led, run_id)?;
+    let request = led.run(run_id)?.and_then(|r| r.request);
 
     let project_path = format!("/api/projects/{project_id}");
     let project = get_json(client, &project_path)
@@ -503,6 +510,7 @@ pub async fn brief(client: &CoreClient, run_id: &str) -> anyhow::Result<String> 
         run_id: run_id.to_string(),
         issues,
         requirements,
+        request,
         project_slug,
         project_id,
         base,
@@ -548,6 +556,7 @@ mod tests {
             run_id: "70d69d6e".into(),
             issues: vec![("ISS-294".into(), "6d86898e".into())],
             requirements: Vec::new(),
+            request: None,
             project_slug: "forge".into(),
             project_id: "d1bb4907".into(),
             base: "dev".into(),
@@ -826,6 +835,7 @@ mod tests {
             run_id: "r".into(),
             issues: vec![],
             requirements: Vec::new(),
+            request: None,
             project_slug: "p".into(),
             project_id: "i".into(),
             base: "release".into(),
@@ -877,6 +887,7 @@ mod tests {
                 issue_keys: vec!["ISS-9".into()],
                 role: None,
                 requirements: Vec::new(),
+                request: None,
                 name: None,
                 worktree_origin: runner_core::ledger::TreeOrigin::Created,
                 worktree_base: None,

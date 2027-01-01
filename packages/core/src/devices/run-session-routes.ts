@@ -63,12 +63,16 @@ const requirementsSchema = z.array(requirementKeySchema).min(1).max(32).optional
 
 const runNameSchema = z.string().optional();
 
+const requestSchema = utf16String(120).min(1).optional();
+
 const requirementsOf = (body: {
   requirement?: string | undefined;
   requirements?: string[] | undefined;
+  request?: string | undefined;
 }) => ({
   ...(body.requirement ? { requirement: body.requirement } : {}),
   ...(body.requirements ? { requirements: body.requirements } : {}),
+  ...(body.request ? { request: body.request } : {}),
 });
 
 const runSessionBodySchema = z.object({
@@ -77,6 +81,7 @@ const runSessionBodySchema = z.object({
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
   requirements: requirementsSchema,
+  request: requestSchema,
   name: utf16String(60).min(1),
   runName: runNameSchema,
   // Validated here rather than absorbed: a run is kernel, and a gate condition
@@ -116,6 +121,7 @@ const preflightBodySchema = z.object({
   issueKeys: z.array(z.string().min(1)).max(16),
   requirement: requirementSchema,
   requirements: requirementsSchema,
+  request: requestSchema,
   runName: runNameSchema,
   role: runRoleSchema.optional(),
 });
@@ -252,7 +258,7 @@ deviceRunSessionRoutes.post(
   DEVICE_OWN,
   strictBody(runVerdictRequestSchema, RUN_VERDICT_SHAPE),
   async (c) => {
-    const { projectId, facts } = c.req.valid('json');
+    const { projectId, runId, facts } = c.req.valid('json');
     const issues =
       facts.process === 'none' && facts.issueKeys.length > 0
         ? await readRunIssues({
@@ -270,6 +276,7 @@ deviceRunSessionRoutes.post(
         deviceId: c.get('device').id,
         projectId,
         issueKeys: facts.issueKeys,
+        ...(runId ? { boxRunId: runId } : {}),
         sign,
         progress,
         now,

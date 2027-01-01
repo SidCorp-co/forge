@@ -200,6 +200,7 @@ async fn declare_for(
             worktree_path: &tree.to_string_lossy(),
             role: None,
             requirements: &[],
+            request: None,
             name: None,
             cut,
             scope,

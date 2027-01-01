@@ -214,7 +214,18 @@ function OpenRun({ run }: { run: DeviceOpenRun }) {
 	return (
 		<div className="flex flex-col gap-0.5 py-2" data-testid="open-run">
 			<div className="flex items-center justify-between gap-2">
-				<span className="truncate font-semibold text-fg">{run.name}</span>
+				{run.request ? (
+					<Link
+						href={`/projects/${encodeURIComponent(run.project.slug)}/channels/${encodeURIComponent(run.request.rid)}`}
+						className="truncate font-semibold text-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+						title={t("runners.run.request")}
+						data-testid="open-run-request"
+					>
+						{run.name}
+					</Link>
+				) : (
+					<span className="truncate font-semibold text-fg">{run.name}</span>
+				)}
 				<span className="fg-caption flex-none text-subtle">{run.project.name}</span>
 			</div>
 			<div className="flex items-center justify-between gap-2">

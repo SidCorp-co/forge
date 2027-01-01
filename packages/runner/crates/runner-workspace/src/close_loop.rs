@@ -368,6 +368,7 @@ mod tests {
             issue_keys: vec![key.into()],
             role: None,
             requirements: Vec::new(),
+            request: None,
             name: None,
             worktree_origin: runner_core::ledger::TreeOrigin::Created,
             worktree_base: None,

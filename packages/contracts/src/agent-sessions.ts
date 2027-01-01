@@ -110,6 +110,21 @@ export const RUN_LENT_METADATA_KEY = "runLent";
 export const RUN_REPORT_UNHELD_METADATA_KEY = "reportUnheld";
 /** On a run over requirements rather than issues, their keys (`["REQ-76"]`, ISS-735, ISS-2094). */
 export const RUN_REQUIREMENT_METADATA_KEY = "runRequirement";
+export const RUN_REQUEST_METADATA_KEY = "runRequest";
+
+export interface RunRequest {
+	id: string;
+	messageId: string | null;
+	rid: string;
+	thread: string;
+}
+
+export function runRequestOf(value: unknown): RunRequest | null {
+	if (!value || typeof value !== "object") return null;
+	const v = value as Record<string, unknown>;
+	if (typeof v.id !== "string" || typeof v.rid !== "string" || typeof v.thread !== "string") return null;
+	return { id: v.id, messageId: typeof v.messageId === "string" ? v.messageId : null, rid: v.rid, thread: v.thread };
+}
 
 export function runRequirementsOf(value: unknown): string[] {
 	const said = Array.isArray(value) ? value : [value];

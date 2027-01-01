@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS runs (
   worktree_origin     TEXT,
   worktree_base       TEXT,
   name                TEXT,
-  tree_project        TEXT
+  tree_project        TEXT,
+  request             TEXT
 );
 CREATE TABLE IF NOT EXISTS run_issues (
   run_id            TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
@@ -191,6 +192,7 @@ pub(crate) const ADDED_COLUMNS: &[(&str, &str, &str)] = &[
     ("runs", "worktree_base", "TEXT"),
     ("runs", "name", "TEXT"),
     ("runs", "tree_project", "TEXT"),
+    ("runs", "request", "TEXT"),
     ("masters", "session_id", "TEXT"),
     ("masters", "placed_at", "INTEGER"),
     ("masters", "unattributed", "TEXT"),
@@ -539,6 +541,7 @@ mod tests {
                 issue_keys: vec!["ISS-1".into()],
                 role: None,
                 requirements: Vec::new(),
+                request: None,
                 name: None,
                 worktree_origin: TreeOrigin::Created,
                 worktree_base: None,

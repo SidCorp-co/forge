@@ -72,7 +72,12 @@ pub trait ProcessLiveness: Send + Sync {
 #[async_trait::async_trait]
 pub trait RunCore: Send + Sync {
     async fn beat(&self, session_id: &str) -> Result<()>;
-    async fn verdict(&self, project_id: Option<&str>, facts: &Facts) -> Result<Verdict>;
+    async fn verdict(
+        &self,
+        project_id: Option<&str>,
+        run_id: &str,
+        facts: &Facts,
+    ) -> Result<Verdict>;
 }
 
 /// What a run's own session last reported about itself through its hooks.
@@ -229,7 +234,7 @@ pub async fn reconcile(
         let verdict = ports
             .watch
             .core
-            .verdict(run.project_id.as_deref(), &gathered.facts)
+            .verdict(run.project_id.as_deref(), &run.run_id, &gathered.facts)
             .await;
         let verdict = match verdict {
             Ok(v) => v,
@@ -352,7 +357,7 @@ async fn close_and_settle(
     let answer = ports
         .watch
         .core
-        .verdict(run.project_id.as_deref(), &facts)
+        .verdict(run.project_id.as_deref(), &run.run_id, &facts)
         .await;
     let Verdict::Settle {
         release,
