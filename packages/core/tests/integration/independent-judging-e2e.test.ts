@@ -470,7 +470,7 @@ describe('BC-3: a failing verdict reopens the issue that owns the work', () => {
       verdict: 'fail',
       reason: 'the nurse saw no reminder on the running build',
       identity: { kind: 'commit', sha: NEW },
-      evidence: ['shot.png'],
+      evidence: ['https://forge-dev.example/clips/reminder.webm'],
     });
 
     expect(res.status, JSON.stringify(res.body)).toBe(201);

@@ -1,7 +1,8 @@
 import type { CommentIntent } from '@forge/contracts/record-events';
-import { and, asc, count, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { commentAttachments, comments, issues } from '../db/schema.js';
+import { requirements } from '../db/schema-requirements.js';
 import { commentRowIn, placeOfComment } from './entity-read.js';
 import { commentThreadColumns } from './service.js';
 import type { CommentAttachmentLite } from './tree.js';
@@ -116,19 +117,31 @@ export async function listReplies(parentId: string, limit: number, offset: numbe
   return { rows, total: Number(n) };
 }
 
-/** An issue comment with its project, as an attachment target; null when absent. */
-export async function issueCommentForAttachment(commentId: string): Promise<{
+// a file is kept on a comment of an issue or of a requirement (ISS-2396 c7: a verdict at the
+// requirement, with no issue behind it, cites one); the comment's project is read through whichever holds it
+const commentProject = sql<string | null>`coalesce(${issues.projectId}, ${requirements.projectId})`;
+
+/** A comment of an issue or a requirement with its project, as an attachment target; null when absent or on another entity. */
+export async function commentForAttachment(commentId: string): Promise<{
   id: string;
   issueId: (typeof comments.$inferSelect)['issueId'];
+  requirementId: (typeof comments.$inferSelect)['requirementId'];
   projectId: string;
 } | null> {
   const [comment] = await db
-    .select({ id: comments.id, issueId: comments.issueId, projectId: issues.projectId })
+    .select({
+      id: comments.id,
+      issueId: comments.issueId,
+      requirementId: comments.requirementId,
+      projectId: commentProject,
+    })
     .from(comments)
-    .innerJoin(issues, eq(issues.id, comments.issueId))
+    .leftJoin(issues, eq(issues.id, comments.issueId))
+    .leftJoin(requirements, eq(requirements.id, comments.requirementId))
     .where(eq(comments.id, commentId))
     .limit(1);
-  return comment ?? null;
+  if (!comment?.projectId) return null;
+  return { ...comment, projectId: comment.projectId };
 }
 
 /** A comment attachment's stored file and the project it is read under; null when absent. */
@@ -139,12 +152,14 @@ export async function commentAttachmentFile(id: string) {
       path: commentAttachments.path,
       mime: commentAttachments.mime,
       name: commentAttachments.name,
-      projectId: issues.projectId,
+      projectId: commentProject,
     })
     .from(commentAttachments)
     .innerJoin(comments, eq(comments.id, commentAttachments.commentId))
-    .innerJoin(issues, eq(issues.id, comments.issueId))
+    .leftJoin(issues, eq(issues.id, comments.issueId))
+    .leftJoin(requirements, eq(requirements.id, comments.requirementId))
     .where(eq(commentAttachments.id, id))
     .limit(1);
-  return row ?? null;
+  if (!row?.projectId) return null;
+  return { ...row, projectId: row.projectId };
 }

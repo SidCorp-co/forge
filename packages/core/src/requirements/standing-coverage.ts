@@ -6,6 +6,7 @@ import type {
   CoverageIssue,
   CoverageRequirementVerdict,
   RequirementCoverage,
+  RequirementVerdictFile,
 } from '@forge/contracts/requirements';
 import { landedCommitOf, verdictExercised } from '@forge/contracts/verdict-identity';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
@@ -58,6 +59,8 @@ export interface StandingRequirementVerdict {
   verdictAt: Date;
   note: string | null;
   evidence: readonly string[];
+  /** The files its evidence names which the requirement keeps (`verdict-files.ts:filesCited`). */
+  files?: readonly RequirementVerdictFile[];
   commit: string | null;
   release?: string | null;
   authored: boolean;
@@ -227,6 +230,7 @@ function requirementVerdictsOn(
       identity: r?.countedAs ?? requirementIdentityWords(v),
       note: v.note,
       evidence: [...v.evidence],
+      files: [...(v.files ?? [])],
       commit: r?.commit ?? null,
       inLiveBuild: r?.inLiveBuild ?? null,
       notCounted: judged

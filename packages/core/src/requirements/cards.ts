@@ -180,6 +180,10 @@ export const REQUIREMENT_REST_CARDS = {
         when: 'you judge as a run',
         do: 'declare it over the requirement (forge-runner run declare --requirement REQ-n --role qa) and send its run',
       },
+      {
+        when: 'you took a screenshot or a clip',
+        do: 'upload it to a note on the requirement (POST /api/comments/:commentId/attachments, field file) and cite it by its name, id or url; a file it does not keep, or a path on your machine, is refused REQUIREMENT_VERDICT_EVIDENCE_UNHELD',
+      },
     ],
     practice: [
       'A release judgement counts the commit the live build serves where production declares a source probe, and the release the record says is live where it declares none.',

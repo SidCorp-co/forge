@@ -52,16 +52,20 @@ const ATTACHMENT_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTACHMENT_DOWNLOAD =
 	/(?:^|\/)api\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/download\/?(?:[?#].*)?$/i;
+/** A file kept on a comment (an issue's, or a requirement's: ISS-2396 c7) is served at `/api/comments/attachments/:id`. */
+const COMMENT_ATTACHMENT =
+	/(?:^|\/)api\/comments\/attachments\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?(?:[?#].*)?$/i;
 
 /**
  * The attachment id an evidence line names by id, or by its download URL (`/api/attachments/:id/download`,
- * relative or whole), lower case; null where it names one by name or names none. The same three
+ * or a comment's `/api/comments/attachments/:id`, relative or whole), lower case; null where it names one by name or names none. The same three
  * spellings the attachment door answers with (`name`, `id`, `url`) are one citation of one file.
  */
 export function citedAttachmentId(cited: string): string | null {
 	const line = cited.trim();
 	if (ATTACHMENT_ID.test(line)) return line.toLowerCase();
-	return ATTACHMENT_DOWNLOAD.exec(line)?.[1]?.toLowerCase() ?? null;
+	const url = ATTACHMENT_DOWNLOAD.exec(line) ?? COMMENT_ATTACHMENT.exec(line);
+	return url?.[1]?.toLowerCase() ?? null;
 }
 
 /** Whether an evidence line cites `file`: by its name, its id or its download URL. */

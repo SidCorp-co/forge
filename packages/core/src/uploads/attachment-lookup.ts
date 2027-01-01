@@ -7,7 +7,7 @@
  */
 
 import type { AttachmentRefusalCode } from '@forge/contracts/attachments';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import {
   agentSessions,
@@ -17,6 +17,7 @@ import {
   issues,
   sessionAttachments,
 } from '../db/schema.js';
+import { requirements } from '../db/schema-requirements.js';
 import { getStorage, isEnoent } from '../integrations/index.js';
 import { refuser } from '../lib/refusal.js';
 import type { DownloadTargetType } from './download-ticket-service.js';
@@ -85,15 +86,17 @@ export async function loadAttachment(
       mime: commentAttachments.mime,
       size: commentAttachments.size,
       path: commentAttachments.path,
-      projectId: issues.projectId,
+      // a comment of an issue or of a requirement (ISS-2396 c7)
+      projectId: sql<string | null>`coalesce(${issues.projectId}, ${requirements.projectId})`,
     })
     .from(commentAttachments)
     .innerJoin(comments, eq(comments.id, commentAttachments.commentId))
-    .innerJoin(issues, eq(issues.id, comments.issueId))
+    .leftJoin(issues, eq(issues.id, comments.issueId))
+    .leftJoin(requirements, eq(requirements.id, comments.requirementId))
     .where(eq(commentAttachments.id, attachmentId))
     .limit(1);
-  if (!row) return null;
-  return { ...row, url: `/api/comments/attachments/${attachmentId}` };
+  if (!row?.projectId) return null;
+  return { ...row, projectId: row.projectId, url: `/api/comments/attachments/${attachmentId}` };
 }
 
 /** The stored bytes of an attachment row; a file gone from storage answers 404 ATTACHMENT_FILE_MISSING, naming no path. */

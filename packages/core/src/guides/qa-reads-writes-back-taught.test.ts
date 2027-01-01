@@ -1,6 +1,7 @@
 // @direct-test-of packages/core/drizzle/migrations/0900_the_judging_guide_reads_its_writes_back_before_it_reports.sql
 // @direct-test-of packages/core/drizzle/migrations/0905_the_judging_guide_reads_writes_whole_from_both_doors.sql
 // @direct-test-of packages/core/drizzle/migrations/0933_the_judging_guide_reads_requirement_verdicts_back_from_its_standing.sql
+// @direct-test-of packages/core/drizzle/migrations/1004_the_judging_guide_names_the_upload_a_verdict_at_a_requirement_cites.sql
 // ISS-2351 c1, c2 (FB-1742): a judging run reported verdict ids and files it never wrote. The qa guide
 // tells it to read each verdict and attachment back by id in one call before it reports, and names it.
 import { describe, expect, it } from 'vitest';
@@ -46,5 +47,13 @@ describe('the qa guide has a judge read its writes back before it reports (ISS-2
     );
     expect(qa).toContain('That one read covers both kinds of verdict');
     expect(qa).toContain("never read each requirement's verdict list to confirm your own writes");
+  });
+  // ISS-2396 c7 (FB-1711): a judge at a requirement had nowhere to put its screenshots
+  it('names the upload a verdict at a requirement cites, and the refusal of one it does not keep', () => {
+    const qa = flat('guide-qa');
+    expect(qa).toContain(
+      'upload each file to that note (`POST /api/comments/:commentId/attachments`',
+    );
+    expect(qa).toContain('refused `REQUIREMENT_VERDICT_EVIDENCE_UNHELD`');
   });
 });

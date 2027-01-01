@@ -29,6 +29,7 @@ import { liveAt, type RequirementRefusal } from './rules.js';
 import { counted } from './standing-coverage.js';
 import { requirementVerdictsOf } from './standing-facts.js';
 import { standingsOf } from './standing-read.js';
+import { filesCited, keptFilesOf, unheldEvidenceRefusals } from './verdict-files.js';
 import { requirementVerdictRefusals } from './verdict-rules.js';
 
 /**
@@ -184,6 +185,13 @@ export async function recordRequirementVerdict(input: {
     versionOf: dependents.releaseVersionOf,
   });
   if ('refusals' in judged) return { ok: false, refusals: judged.refusals };
+  const unheld = unheldEvidenceRefusals({
+    reqSeq: row.reqSeq,
+    code: judged.criterion.code,
+    evidence: body.evidence ?? [],
+    kept: (await keptFilesOf([row.id])).get(row.id) ?? [],
+  });
+  if (unheld.length > 0) return { ok: false, refusals: unheld };
   const key = requirementKey(row.reqSeq);
   const bc = `${key} ${judged.criterion.code}`;
   // whether each tracing issue delivered its half is read before the fail is, off the coverage the
@@ -359,10 +367,11 @@ export async function listRequirementVerdicts(input: {
       .from(requirementCriteria)
       .where(eq(requirementCriteria.requirementId, row.id)),
   ]);
-  const [people, standings, runs] = await Promise.all([
+  const [people, standings, runs, kept] = await Promise.all([
     peopleOf(verdicts.map((v) => v.authorUserId)),
     standingsOf(projectId, [row], null),
     runIdsTheStandingTakesOf(verdicts.flatMap((v) => (v.runSession ? [v.runSession] : []))),
+    keptFilesOf([row.id]),
   ]);
   const lines = new Map(
     (standings.get(row.id)?.coverage ?? []).flatMap((c) =>
@@ -376,6 +385,7 @@ export async function listRequirementVerdicts(input: {
     verdict: v.verdict,
     reason: v.note,
     evidence: [...v.evidence],
+    files: filesCited(v.evidence, kept.get(row.id) ?? []),
     commit: v.commit,
     release: v.release ?? null,
     run: v.runSession ? (runs.get(v.runSession) ?? null) : null,

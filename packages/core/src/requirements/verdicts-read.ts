@@ -4,6 +4,7 @@ import { rowsPerProject } from '../db/read-memo.js';
 import { requirementCriterionVerdicts } from '../db/schema-requirement-verdicts.js';
 import { requirements } from '../db/schema-requirements.js';
 import { type RequirementVerdictRead, verdictReadOf } from './standing-facts.js';
+import { filesCited, keptFilesOf } from './verdict-files.js';
 
 /** Every verdict recorded at a requirement of the projects `projectIds`, newest first, in one statement. */
 async function verdictsInProjects(projectIds: readonly string[]) {
@@ -13,7 +14,16 @@ async function verdictsInProjects(projectIds: readonly string[]) {
     .innerJoin(requirements, eq(requirements.id, requirementCriterionVerdicts.requirementId))
     .where(inArray(requirements.projectId, [...projectIds]))
     .orderBy(desc(requirementCriterionVerdicts.createdAt));
-  return rows.map((r) => ({ projectId: r.projectId, ...verdictReadOf(r.verdict) }));
+  // the files each cites that its requirement keeps on a comment (ISS-2396 c7), read once for all
+  const kept = await keptFilesOf([...new Set(rows.map((r) => r.verdict.requirementId))]);
+  return rows.map((r) => {
+    const read = verdictReadOf(r.verdict);
+    return {
+      projectId: r.projectId,
+      ...read,
+      files: filesCited(read.evidence, kept.get(read.requirementId) ?? []),
+    };
+  });
 }
 
 /**
