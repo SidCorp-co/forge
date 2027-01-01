@@ -101,8 +101,9 @@ impl TreeOrigin {
             }
             TreeOrigin::Created => {
                 "it was cut for this run, so the release after the run ends removes it — unless it \
-                 holds uncommitted files or commits whose change the branch it was cut from does \
-                 not hold, which keep it, named in the daemon's journal"
+                 holds uncommitted files or commits whose change the branch it was cut from (that \
+                 branch deleted, origin's default branch) does not hold, which keep it, named in \
+                 the daemon's journal"
             }
         }
     }

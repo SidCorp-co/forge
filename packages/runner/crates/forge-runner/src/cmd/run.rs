@@ -90,7 +90,7 @@ pub struct DeclareArgs {
     /// exist yet. A run declared without it adopts a tree that already stands, and no close,
     /// release or reaper ever removes an adopted tree; a tree cut for the run is removed when the
     /// run ends, unless it holds uncommitted files or commits whose change the branch it was cut
-    /// from does not hold.
+    /// from does not hold (that branch deleted since, origin's default branch, fetched first).
     #[arg(long, value_name = "BRANCH")]
     pub cut: Option<String>,
     /// The branch `--cut` starts from in the path's checkout, and the base its release reads work
