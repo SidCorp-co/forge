@@ -61,6 +61,23 @@ export function criterionView(
   };
 }
 
+/** What `served` holds of `sha` over the release's build, else over another head the release records. */
+function overOf(
+  served: ReleaseProof['served'],
+  issueId: string,
+  build: string,
+  sha: string,
+  heads: ReadonlySet<string>,
+) {
+  const held = served?.get(issueId);
+  if (!held) return undefined;
+  for (const head of [build, ...heads]) {
+    const over = head === sha ? undefined : held.get(carriageKey(head, sha));
+    if (over) return over;
+  }
+  return undefined;
+}
+
 /**
  * How a commit verdict judged at a later build, or an earlier one it descends from (ISS-2379 c6), stands
  * on the release whose build is `build`: `carried` (`served-carriage.ts`), else why not; null otherwise.
@@ -70,10 +87,11 @@ function laterBuildReading(
   issueId: string,
   build: string | null,
   served: ReleaseProof['served'],
+  heads: ReadonlySet<string> = new Set(),
 ): { carried: true; words?: string } | { carried: false; why: string } | null {
   const sha = v.identityKind === 'commit' ? v.commitSha?.trim().toLowerCase() : null;
   if (!sha || build === null || sha === build.trim().toLowerCase()) return null;
-  const over = served?.get(issueId)?.get(carriageKey(build, sha));
+  const over = overOf(served, issueId, build, sha, heads);
   if (!over) return null;
   if ('earlier' in over) {
     const read = carriedToLanding(build, sha, v.covers, over.earlier);
@@ -150,7 +168,7 @@ export function criterionReadingsAt(
     const newestFirst = [...(issue.verdicts.get(c.n) ?? []), ...before].sort((a, b) =>
       b.at.localeCompare(a.at),
     );
-    const later = (v: CarriedVerdict) => laterBuildReading(v, issue.id, build, served);
+    const later = (v: CarriedVerdict) => laterBuildReading(v, issue.id, build, served, heads);
     const atHead = (v: CarriedVerdict) =>
       judgedOn === null &&
       v.identityKind === 'commit' &&
@@ -159,7 +177,7 @@ export function criterionReadingsAt(
       const sha = v.identityKind === 'commit' ? v.commitSha?.trim().toLowerCase() : null;
       if (!sha || build === null || judgedOn !== null) return false;
       if (atHead(v)) return true;
-      const over = served?.get(issue.id)?.get(carriageKey(build, sha));
+      const over = overOf(served, issue.id, build, sha, heads);
       return !!over && 'earlier' in over && over.earlier.kind === 'descends';
     };
     const fixedAt = newestFirst.find(

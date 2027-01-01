@@ -287,9 +287,9 @@ releaseBatchRoutes.post(
     const userId = c.get('userId');
     await loadRunForProject(runId, projectId, userId);
     await assertAttemptHoldsRun(c.req.header(JOB_ACT_HEADER), runId);
+    const body = c.req.valid('json');
     await assertJobDeployed(runId, c.req.header(JOB_ACT_HEADER));
 
-    const body = c.req.valid('json');
     const accepted = await acceptReleaseBatchFinish(runId, restActor(c), body);
     // the account is kept once the finish is taken: a refused finish records nothing (ISS-1334, ISS-1352)
     if (body.note) await writeRunAccount(runId, body.note);

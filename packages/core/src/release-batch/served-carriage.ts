@@ -6,14 +6,18 @@
 // build. The carriage is the one judged-build reads (`served-over.ts:servedOver`), never a second
 // path: what it cannot read stays uncounted and the release's criterion names why.
 
+import { LIVE_PIPELINE_RUN_STATUSES, type PipelineRunStatus } from '@forge/contracts/run-machine';
 import type { JudgedBuildIssue, ServedBuild } from '@forge/contracts/verdict-identity';
 import { memoizedPerId } from '../db/read-memo.js';
 import { type Carriage, carriageKey } from '../issues/index.js';
+import { releaseReadRuns } from '../pipeline/index.js';
 import type { IssueFact } from './release-facts.js';
+import { tagOwedOf } from './release-tag-record.js';
 import { persistedCarriage } from './served-ancestry.js';
 import { type ServedOverDeps, servedOver } from './served-over.js';
 import { type KeptRange, keptRangesOf } from './shipped-range.js';
 import { type ShippedReleaseRun, shippedReleaseRuns } from './shipped-releases.js';
+import { issueIdsOf } from './versions.js';
 
 const WHOLE = /^[0-9a-f]{40}$/;
 
@@ -59,12 +63,71 @@ function earlierOf(
   return descends([...changed].sort());
 }
 
+/** A release cut and not shipped yet, at the head its tag is owed on, else the one its range reported. */
+export interface OpenReleaseRun {
+  runId: string;
+  version: string;
+  head: string | null;
+  issueIds: string[];
+}
+
 export interface ServedCarriageDeps extends ServedOverDeps {
   releases(projectId: string): Promise<ShippedReleaseRun[]>;
+  open?(projectId: string): Promise<OpenReleaseRun[]>;
+}
+
+async function openReleaseRuns(projectId: string): Promise<OpenReleaseRun[]> {
+  return (await releaseReadRuns(projectId)).flatMap((r) => {
+    const live = LIVE_PIPELINE_RUN_STATUSES.includes(r.status as PipelineRunStatus);
+    if (r.metadata.source !== 'release-batch' || r.releasedAt || !live) return [];
+    const issueIds = issueIdsOf((r.roster ?? {}) as Record<string, unknown>);
+    return [
+      { runId: r.id, version: r.version, head: tagOwedOf(r.metadata)?.commit ?? null, issueIds },
+    ];
+  });
+}
+
+/**
+ * Before a release ships, which is when its approver reads it (ISS-2403 c17): a commit its own kept
+ * range lists, or the host's kept answer says its head descends from, is an ancestor of that head.
+ */
+async function openLineage(
+  projectId: string,
+  judged: readonly { issue: IssueFact; shas: string[] }[],
+  deps: ServedCarriageDeps,
+): Promise<{ issueId: string; key: string; held: EarlierBuild }[]> {
+  const open = ((await deps.open?.(projectId)) ?? []).filter((r) =>
+    judged.some(({ issue }) => r.issueIds.includes(issue.id)),
+  );
+  if (open.length === 0) return [];
+  const ranges = (await deps.ranges?.(open.map((r) => r.runId))) ?? new Map<string, KeptRange>();
+  const asked = judged.flatMap(({ issue, shas }) =>
+    open.flatMap((run) => {
+      const head = run.head ?? ranges.get(run.runId)?.head.toLowerCase();
+      if (!head || !run.issueIds.includes(issue.id)) return [];
+      return shas.filter((sha) => sha !== head).map((sha) => ({ issue, run, head, sha }));
+    }),
+  );
+  const kept = await deps.heldAncestry?.(
+    projectId,
+    [...new Set(asked.map((a) => a.sha))],
+    [...new Set(asked.map((a) => a.head))],
+  );
+  return asked.flatMap(({ issue, run, head, sha }) => {
+    const listed = ranges.get(run.runId)?.commits?.some((c) => c.sha.toLowerCase() === sha);
+    const held = kept?.get(carriageKey(sha, head));
+    if (!listed && held?.kind !== 'descends') return [];
+    const by = listed
+      ? `release ${run.version} lists it among the commits it cuts`
+      : (held as { by?: string }).by;
+    const earlier: Carriage = { kind: 'descends', ...(by ? { by } : {}) };
+    return [{ issueId: issue.id, key: carriageKey(head, sha), held: { earlier } }];
+  });
 }
 
 const LIVE_DEPS: ServedCarriageDeps = {
   releases: shippedReleaseRuns,
+  open: openReleaseRuns,
   heldAncestry: persistedCarriage,
   // every issue's ask before a read's quiet point is one statement, however many releases it reads
   ranges: (runIds) => memoizedPerId('servedCarriageRanges', runIds, keptRangesOf),
@@ -167,11 +230,17 @@ export async function servedCarriagesOf(
     ),
   );
   const out = new Map<string, Map<string, ServedBuild | EarlierBuild>>();
+  const put = (issueId: string, key: string, answer: ServedBuild | EarlierBuild) => {
+    const held = out.get(issueId) ?? new Map<string, ServedBuild | EarlierBuild>();
+    held.set(key, answer);
+    out.set(issueId, held);
+  };
   asked.forEach(({ issue, head, sha }, i) => {
-    const held = out.get(issue.id) ?? new Map<string, ServedBuild | EarlierBuild>();
-    held.set(carriageKey(head, sha), answers[i] as ServedBuild | EarlierBuild);
-    out.set(issue.id, held);
+    put(issue.id, carriageKey(head, sha), answers[i] as ServedBuild | EarlierBuild);
   });
+  for (const { issueId, key, held } of await openLineage(projectId, judged, deps)) {
+    put(issueId, key, held);
+  }
   return out;
 }
 

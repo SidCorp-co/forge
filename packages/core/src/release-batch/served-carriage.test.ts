@@ -309,3 +309,57 @@ describe('a pass at the release head supersedes a fail, where the judged build i
     expect(reading?.view).toMatchObject({ standing: 'pass', proven: true });
   });
 });
+
+describe('a later pass at an ancestor of the head counts before the release ships (ISS-2403 c17)', () => {
+  const FAILED_AT = `60d795a99${'0'.repeat(31)}`;
+  const PASSED_AT = `716f3a94e${'0'.repeat(31)}`;
+  const OPEN = { runId: 'run-0.91.0', version: '0.91.0', head: null, issueIds: [ISSUE_ID] };
+  const listing = (sha: string): KeptRange => ({
+    ...changedIn([FILE], FAILED_AT, HEAD),
+    commits: [{ sha, subject: 'fix: the failing criterion', paths: [FILE] }],
+  });
+
+  async function unshipped(build: string, range: KeptRange, heads: Set<string> = new Set()) {
+    const issue = issueJudgedAt(PASSED_AT);
+    const failed: CarriedVerdict = {
+      ...pass(FAILED_AT),
+      verdict: 'fail',
+      at: '2026-11-17T07:43:00Z',
+    };
+    issue.verdicts = new Map([[1, [issue.verdicts.get(1)?.[0] as CarriedVerdict, failed]]]);
+    const served = await servedCarriagesOf('sidpeak', new Map([[issue.id, issue]]), null, {
+      releases: async () => [],
+      open: async () => [OPEN],
+      heldAncestry: async () => new Map(),
+      ranges: async (ids) =>
+        new Map(ids.includes(OPEN.runId) ? [[OPEN.runId, range] as const] : []),
+    });
+    const [reading] = criterionReadingsAt(
+      issue,
+      build,
+      { judge: 'independent', judgedOn: null, served },
+      OPEN.version,
+      null,
+      heads,
+    );
+    return reading?.view;
+  }
+
+  it('sidpeak 0.91.0 awaiting approval: the pass at 716f3a94e supersedes the fail at 60d795a99, read at the head', async () => {
+    expect(await unshipped(HEAD, listing(PASSED_AT))).toMatchObject({
+      standing: 'pass',
+      proven: true,
+    });
+  });
+
+  it('and read at the older build, where the release records the head beside it', async () => {
+    const view = await unshipped(FAILED_AT, listing(PASSED_AT), new Set([HEAD]));
+    expect(view).toMatchObject({ standing: 'pass', proven: true });
+  });
+
+  it('a pass at a commit the release does not show it holds supersedes nothing', async () => {
+    const view = await unshipped(HEAD, listing('f'.repeat(40)));
+    expect(view?.proven).toBe(false);
+    expect(view?.standing).not.toBe('pass');
+  });
+});
