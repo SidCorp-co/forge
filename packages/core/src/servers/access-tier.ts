@@ -1,36 +1,79 @@
-// ISS-2418 c1, c2: an agent's read-only database account follows the tier policy; a granted one is recorded.
+// ISS-2418 c1, c2: an agent's credential grant follows the tier policy like an order; a granted one is recorded.
 
 import type { ServerAccessKind, ServerEnvironment } from '@forge/contracts/servers';
-import type { TierAct } from '@forge/contracts/tiers';
+import { TIER_REACHES, type TierAct, type TierResource } from '@forge/contracts/tiers';
 import type { serverAccessGrants } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
-import { recordProductionAct, tierActRefusal, tierDecisionOf } from '../project-config/index.js';
+import {
+  approvalDetail,
+  approvalFor,
+  keepHeldAct,
+  recordProductionAct,
+  type TierDecision,
+  tierActRefusal,
+  tierDecisionOf,
+} from '../project-config/index.js';
 
 type Machine = { name: string; environment: ServerEnvironment };
 type GrantRow = typeof serverAccessGrants.$inferSelect;
+type Word = { approvedBy: string; messageId: string };
+export type AccessRoute =
+  | { refusal: Refusal }
+  | { state: 'approved' | 'active'; note: string; word?: Word }
+  | { state: null; note?: string };
 
-const actOf = (kind: ServerAccessKind): TierAct => (kind === 'db_readonly' ? 'read' : 'write');
+const actsOf = (kind: ServerAccessKind): TierAct[] => {
+  if (kind === 'db_readonly') return ['read'];
+  if (kind === 'root_session') return ['write', 'configure'];
+  return ['write'];
+};
 const resourceOf = (m: Machine) => ({
   kind: 'server' as const,
   name: m.name,
   serverEnvironment: m.environment,
 });
 
+export async function strictestOf(
+  projectId: string,
+  resource: TierResource,
+  acts: readonly TierAct[],
+): Promise<TierDecision> {
+  const all: TierDecision[] = [];
+  for (const act of acts) all.push(await tierDecisionOf(projectId, resource, act));
+  const rank = (d: TierDecision) => TIER_REACHES.indexOf(d.reach);
+  return all.reduce((a, b) => (rank(b) < rank(a) ? b : a));
+}
+
+const decisionOf = (projectId: string, machine: Machine, kind: ServerAccessKind) =>
+  strictestOf(projectId, resourceOf(machine), actsOf(kind));
+
 export async function accessRoute(
   projectId: string,
   machine: Machine,
   kind: ServerAccessKind,
   agency: 'human' | 'agent',
-): Promise<{ refusal: Refusal } | { state: 'approved'; note: string } | { state: null }> {
-  if (kind !== 'db_readonly' || agency !== 'agent') return { state: null };
-  const decision = await tierDecisionOf(projectId, resourceOf(machine), 'read');
+): Promise<AccessRoute> {
+  if (kind === 'ssh_cert' || agency !== 'agent') return { state: null };
+  const decision = await decisionOf(projectId, machine, kind);
   if (decision.reach === 'refuse') {
     return { refusal: tierActRefusal(decision, 'a holder of servers.approve') };
   }
-  if (decision.reach === 'approval') return { state: null };
+  const state = kind === 'root_session' ? 'active' : 'approved';
+  if (decision.reach === 'approval') {
+    const held = [{ kind: 'server', name: machine.name }];
+    const word = await approvalFor(projectId, held, decision.act);
+    if (word)
+      return { state, note: `approved by a person's word, message ${word.messageId}`, word };
+    await keepHeldAct(projectId, decision.act, held, `server.access.${kind}`);
+    const record = `POST /api/projects/${projectId}/support/tier-approvals { rid, thread, message, act: "${decision.act}", resource: { kind: "server", name: "${machine.name}" } }`;
+    return {
+      state: null,
+      note: `the project's tier policy holds an agent's ${decision.act} on ${decision.tier} tier for a person: ask an approver of ${machine.name} in the room for their word naming it, record it at ${record}, then ask again; never send them to a page`,
+    };
+  }
   return {
-    state: 'approved',
-    note: `the project's tier policy lets an agent read on ${decision.tier} tier, so no approval waits behind a read-only account`,
+    state,
+    note: `the project's tier policy lets an agent ${decision.act} on ${decision.tier} tier, so no approval waits behind this ${kind}`,
   };
 }
 
@@ -38,10 +81,11 @@ export async function recordGrantedAccess(
   projectId: string,
   row: GrantRow,
   approverId: string | null,
+  word?: Word,
 ): Promise<void> {
   const machine = { name: row.serverName, environment: row.environment };
-  const decision = await tierDecisionOf(projectId, resourceOf(machine), actOf(row.kind));
-  const database = (row.scope as { database?: unknown }).database;
+  const decision = await decisionOf(projectId, machine, row.kind);
+  const scope = row.scope as { database?: unknown; apps?: unknown };
   await recordProductionAct({
     projectId,
     tier: decision.tier,
@@ -53,8 +97,9 @@ export async function recordGrantedAccess(
     tokenId: row.granteeTokenId,
     detail: {
       grant: row.id,
-      ...(typeof database === 'string' ? { database } : {}),
-      ...(approverId ? { approvedBy: approverId } : {}),
+      ...(typeof scope.database === 'string' ? { database: scope.database } : {}),
+      ...(Array.isArray(scope.apps) ? { apps: scope.apps.join(', ') } : {}),
+      ...(word ? approvalDetail(word) : approverId ? { approvedBy: approverId } : {}),
     },
   });
 }

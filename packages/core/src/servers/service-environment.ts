@@ -1,4 +1,4 @@
-// Lowering a service from prod is a command waiting for approval, applied by the approval (ISS-2280).
+// Lowering a service from prod waits for approval where a person's is asked (ISS-2280) or the tier policy holds an agent's (ISS-2418).
 
 import type {
   ServerCommandView,
@@ -8,10 +8,16 @@ import type {
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverCommands, serverServices } from '../db/schema-servers.js';
-import { readTierFacts } from '../project-config/index.js';
+import { readTierFacts, tierActRefusal } from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { serviceActions } from './approval.js';
-import { liftFault, liftsApproval } from './approvers.js';
+import {
+  liftFault,
+  liftsApproval,
+  lowerDecision,
+  lowerGrantors,
+  recordLowering,
+} from './approvers.js';
 import { viewsOf } from './command-views.js';
 import {
   notWaitingRefusal,
@@ -74,11 +80,17 @@ export async function setServiceEnvironment(
     return { ok: false, refusals: [sameServiceEnvironmentRefusal(service, environment)] };
   }
   const lifts = liftsApproval(found.server, held.environment, environment);
-  if (lifts) {
+  const agentLowers = by.agency === 'agent' && (lifts || held.environment === 'prod');
+  const decision = agentLowers ? await lowerDecision(found.server, lifts) : null;
+  if (decision?.reach === 'refuse') {
+    return { ok: false, refusals: [tierActRefusal(decision, lowerGrantors(found.server))] };
+  }
+  if (lifts && !decision) {
     const fault = await liftFault(found.server, service, environment, by);
     if (fault) return { ok: false, refusals: [fault] };
   }
-  if (held.environment === 'prod' && !lifts) {
+  const waits = decision ? decision.reach === 'approval' : held.environment === 'prod' && !lifts;
+  if (waits) {
     const row = await recordServiceEnvironment(
       found.server,
       held,
@@ -90,6 +102,7 @@ export async function setServiceEnvironment(
   }
   await db.update(serverServices).set({ environment }).where(eq(serverServices.id, held.id));
   await recordServiceEnvironment(found.server, held, by, environment, 'succeeded');
+  if (decision) await recordLowering(found.server, decision, { service, to: environment }, by);
   const facts = await readTierFacts(held.projectId);
   return {
     ok: true,
