@@ -172,6 +172,22 @@ beforeAll(async () => {
     ],
     2,
   );
+  await plant('scheduled', 'Does the BA keep the export column for the monthly report?', {
+    hoursAgo: 7,
+    askedOf: owner.id,
+    onIssue: true,
+  });
+  await decide(
+    issueId,
+    [
+      {
+        key: 'decision',
+        value: `Ask tuyendtb question ${ids.scheduled?.slice(0, 8)} at Monday's review, with the two column layouts`,
+      },
+      { key: 'why', value: 'she reads the review thread on Mondays; asking now would be missed' },
+    ],
+    2,
+  );
   closedIssueId = (
     await createTestIssue(projectId, owner.id, 2, { status: 'dropped', createdAt: new Date() })
   ).id;
@@ -238,6 +254,10 @@ describe('the master reads the open questions as facts; core posts none', () => 
       'a decision restating the wait is no answer',
     ).toBeNull();
     expect(
+      facts.get(ids.scheduled as string)?.answeredOnRecord,
+      'a decision scheduling the ask is no answer (ISS-2283 c146, FB-1933)',
+    ).toBeNull();
+    expect(
       facts.get(ids.gitlabVi as string)?.answeredOnRecord,
       'a decision naming the question in Vietnamese, with no `until` and no `answers`, is no answer (ISS-2283 c140)',
     ).toBeNull();
@@ -260,6 +280,11 @@ describe('the master reads the open questions as facts; core posts none', () => 
     expect(toAsk).toContain(`${ids.held} (`);
     expect(toAsk, 'held on its person, never stale').toContain(`${ids.gitlabWait} (`);
     expect(toAsk, 'held on its person, never stale').toContain(`${ids.gitlabVi} (`);
+    expect(
+      toAsk,
+      'a decision scheduling the ask answers nothing (ISS-2283 c146, FB-1933)',
+    ).toContain(`${ids.scheduled} (`);
+    expect(stale).not.toContain(ids.scheduled as string);
     expect(line).not.toContain(ids.criterion as string);
   });
 });
