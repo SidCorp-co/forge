@@ -133,7 +133,6 @@ interface QuestionPorts {
     requestCount: number;
     recordedAt: Date;
   }) => Promise<void>;
-  /** The recorded holders an ask of the owner names instead, with what to say; null when none has it. */
   holdersAskedOfOwner: (
     holders: readonly ProjectHolder[],
     text: string,
