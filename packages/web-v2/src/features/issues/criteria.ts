@@ -32,6 +32,7 @@ export interface CriterionVerdict extends StorefrontDraftVerdictView {
   countedUnderCutover?: boolean;
   /** On a live criterion's latest verdict: why a pass or short never counts, as core names it (contracts `verified-rule.ts:notCountedOf`); null where it may. */
   notCounted?: { code: string; detail: string } | null;
+  byBuilder?: boolean;
 }
 
 export interface CriterionRow {

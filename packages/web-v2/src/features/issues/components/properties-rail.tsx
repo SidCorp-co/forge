@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils/cn";
 import { Avatar, enumLabel, FactsGroup, MonoTag, type SelectOption } from "@/design";
 import { useComplexityOptions, usePriorityOptions } from "./issue-table-row";
 import { IssueRefBadge } from "./issue-ref-badge";
+import { LandingGate } from "./landing-gate";
 import { DeveloperProperties } from "./developer-properties";
 import { ProductionRuling } from "./production-ruling";
 import { RailTraceRows, Row } from "./rail-trace";
@@ -237,6 +238,7 @@ export function PropertiesRail({
           <Row label={t("issues.rail.opened")}>
             <span className="fg-body-sm whitespace-nowrap font-mono text-muted">{day(issue.createdAt)}</span>
           </Row>
+          <LandingGate evidence={issue.markSaid?.evidence} />
           {developer ? (
             <DeveloperProperties issue={issue} slug={slug} cost={cost} canMarkMerged={canMarkMerged} onEditModules={onEditModules} />
           ) : null}

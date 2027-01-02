@@ -27,6 +27,7 @@ import { uuidArray } from '../db/raw-sql.js';
 import { memoizedPerId } from '../db/read-memo.js';
 import { type Actor, recordActivityTx } from './activity.js';
 import type { CommitReading } from './commit-landing.js';
+import type { LandingEvidence } from './gate-log.js';
 import { unmarkReasonOf } from './landed-at.js';
 import type { MarkSaid } from './mark-said.js';
 
@@ -69,6 +70,7 @@ export async function recordMarkTrail(
         said: MarkSaid;
         run: string | null;
         commitReading: CommitReading | null;
+        evidence?: LandingEvidence;
       }
     | {
         op: 'unmark';
@@ -94,6 +96,7 @@ export async function recordMarkTrail(
             said: trail.said,
             run: trail.run,
             commitReading: trail.commitReading,
+            ...(trail.evidence ? { evidence: trail.evidence } : {}),
           }
         : {
             commentId,

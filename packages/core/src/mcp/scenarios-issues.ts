@@ -239,8 +239,7 @@ export const ISSUE_SCENARIOS: readonly CardScenario[] = [
     card: 'POST /api/issues/:id/gate-log',
     source:
       'REQ-137 BC-5, ISS-1993: a landing is proven by the gate run at the landed commit, whose last line is its own word, not a tail someone read',
-    situation:
-      'A merge mark is refused MERGE_GATE_LOG_MISSING on a project that declares its merge check',
+    situation: 'A merge mark answered a warning that no gate log is recorded at the landed commit',
     bad: 'a tail of the gate was pasted as the log, or GATE_EXIT=0 was typed by hand',
     good: 'run the gate as `gate; echo GATE_EXIT=$?` at the landed commit and send head with the whole log',
     teaches: [/whole log/i, /GATE_LOG_NO_EXIT_LINE/, /GATE_EXIT=<code>/],

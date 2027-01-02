@@ -4,23 +4,21 @@
  * its log, `GATE_EXIT=<code>`, written by the shell wrapper that ran it (`gate; echo GATE_EXIT=$?`),
  * not by a tail someone read. `POST /api/issues/:id/gate-log` records the log against the commit it
  * ran at: a log whose last line is no `GATE_EXIT=<code>` is refused `GATE_LOG_NO_EXIT_LINE` and writes
- * nothing. The merge mark then asks (gate `landing_evidence`, enforced where the project declares its
- * merge check) for a log ending `GATE_EXIT=0` at the landed commit, or at the head of the passing
- * merge check that covers it, and for a verdict on every live criterion, each refused by name with
- * what is missing: `MERGE_GATE_LOG_MISSING`, `MERGE_VERDICT_MISSING`.
+ * nothing. Every merge mark then records what it found (`landingEvidenceOf`, ISS-2415): the exit of
+ * the newest log at the landed commit, or at the head of the passing merge check that covers it, and
+ * the claimed criteria holding no verdict. The issue shows both to a person and nothing is refused
+ * for them; gate `landing_evidence` at `advise` also names what is lacking in the mark's answer.
  */
 
 import { gateSays } from '@forge/contracts/gate-profiles';
 import { scrubLogText } from '@forge/observability';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '../db/client.js';
+import { db, type Tx } from '../db/client.js';
 import { rowsOf } from '../db/raw-sql.js';
 import { issueGateLogs } from '../db/schema-issue-gate-logs.js';
-import type { RefusalError } from '../lib/refusal.js';
 import { refuser } from '../lib/refusal.js';
 import { checkRunSessionOf } from './check-runs.js';
-import { issueDisplayIds } from './display-ids.js';
 import { issueGateOf } from './gates.js';
 import { checkedLandingOf } from './merge-check.js';
 
@@ -107,79 +105,92 @@ export async function recordGateLog(args: {
 }
 
 /** The newest gate log of the issue at `head`, as `{ exitCode }`, or null where none was recorded. */
-async function newestLogAt(issueId: string, head: string): Promise<{ exitCode: number } | null> {
-  const [row] = await db
-    .select({ exitCode: issueGateLogs.exitCode })
-    .from(issueGateLogs)
-    .where(and(eq(issueGateLogs.issueId, issueId), eq(issueGateLogs.headSha, head.toLowerCase())))
-    .orderBy(desc(issueGateLogs.createdAt))
-    .limit(1);
-  return row ?? null;
-}
-
-/** The numbers of the issue's live criteria that hold no verdict of any kind. */
-async function criteriaWithoutVerdict(issueId: string): Promise<number[]> {
-  const rows = rowsOf<{ n: number }>(
-    await db.execute(sql`
-      SELECT c.n FROM issue_criteria c
-       WHERE c.issue_id = ${issueId} AND c.retired_at IS NULL
-         AND NOT EXISTS (SELECT 1 FROM criterion_verdicts v WHERE v.criterion_id = c.id)
-       ORDER BY c.n`),
+async function newestLogAt(
+  executor: Pick<Tx, 'execute'>,
+  issueId: string,
+  head: string,
+): Promise<{ exitCode: number } | null> {
+  const [row] = rowsOf<{ exit_code: number }>(
+    await executor.execute(sql`
+      SELECT exit_code FROM issue_gate_logs
+       WHERE issue_id = ${issueId} AND head_sha = ${head.toLowerCase()}
+       ORDER BY created_at DESC LIMIT 1`),
   );
-  return rows.map((r) => r.n);
+  return row ? { exitCode: Number(row.exit_code) } : null;
 }
 
 /**
- * What a landing at `commit` lacks of the evidence Forge checks, as the refusal naming it, or null
- * where the project's gate `landing_evidence` is not enforced or nothing is lacking. The gate log is
- * asked first: it names the commit, the log found there and its exit code, and the heads it was
- * looked for at.
+ * Of the claimed criteria, the numbers holding no verdict of any kind. A landing claims the live
+ * criteria its mark names, or every live criterion where it names none.
  */
-export async function landingEvidenceRefusal(args: {
-  issueId: string;
-  projectId: string;
-  commit: string | null;
-}): Promise<RefusalError | null> {
-  const gate = await issueGateOf(args.projectId, 'landing_evidence');
-  if (gate.mode !== 'enforce') return null;
-  const says = gateSays(gate);
-  const refuseMark = refuser<
-    'MERGE_GATE_LOG_MISSING' | 'MERGE_VERDICT_MISSING' | 'MERGE_MARK_REFUSED'
-  >('MERGE_MARK_REFUSED');
-  const ref = (await issueDisplayIds([args.issueId])).get(args.issueId) ?? args.issueId;
-  if (!args.commit) {
-    return refuseMark(
-      'MERGE_GATE_LOG_MISSING',
-      `${ref}'s mark names no commit and the issue records none, so no gate log can be held to the landed commit: name \`commit\`, the whole sha it landed at. ${says}`,
-      '/commit',
-    );
-  }
-  const heads = [args.commit];
-  const covering = await checkedLandingOf(args.issueId, args.commit);
-  if (covering && covering.head.toLowerCase() !== args.commit.toLowerCase()) {
-    heads.push(covering.head);
-  }
-  const found = await Promise.all(
-    heads.map(async (head) => ({ head, log: await newestLogAt(args.issueId, head) })),
+async function claimedWithoutVerdict(
+  executor: Pick<Tx, 'execute'>,
+  issueId: string,
+  claimed: readonly number[],
+): Promise<number[]> {
+  const named = claimed.length > 0 ? sql`AND c.n = ANY(${`{${claimed.join(',')}}`}::int[])` : sql``;
+  const rows = rowsOf<{ n: number }>(
+    await executor.execute(sql`
+      SELECT c.n FROM issue_criteria c
+       WHERE c.issue_id = ${issueId} AND c.retired_at IS NULL ${named}
+         AND NOT EXISTS (SELECT 1 FROM criterion_verdicts v WHERE v.criterion_id = c.id)
+       ORDER BY c.n`),
   );
-  if (!found.some((f) => f.log?.exitCode === 0)) {
-    const failed = found.find((f) => f.log !== null);
-    const said = failed?.log
-      ? `the newest gate log recorded at ${failed.head.slice(0, 12)} ends GATE_EXIT=${failed.log.exitCode}, not GATE_EXIT=0`
-      : `no gate log is recorded at ${heads.map((h) => h.slice(0, 12)).join(' or ')}`;
-    return refuseMark(
-      'MERGE_GATE_LOG_MISSING',
-      `${ref} lands at ${args.commit}, and ${said}: the landing is proven by the gate's own log, last line GATE_EXIT=0, at the landed commit (or at the head of the passing merge check that covers it). Record it with \`POST /api/issues/:id/gate-log\` (${GATE_LOG_SHAPE}). ${says}`,
-      '/commit',
-    );
-  }
-  const missing = await criteriaWithoutVerdict(args.issueId);
-  if (missing.length > 0) {
-    return refuseMark(
-      'MERGE_VERDICT_MISSING',
-      `${ref} lands with ${missing.length === 1 ? 'a criterion' : 'criteria'} holding no verdict: ${missing.map((n) => `criterion ${n}`).join(', ')}. Each live criterion holds a verdict, by a checker other than the builder, before the landing is marked (\`POST /api/issues/:id/verdicts\`, or a reviewer's \`POST /api/issues/:id/review\`). ${says}`,
-      '/criteria',
-    );
-  }
-  return null;
+  return rows.map((r) => Number(r.n));
+}
+
+/** What a landing held (ISS-2415): the newest gate log at its commit or covering head, a pass first, and its unjudged claims. */
+export interface LandingEvidence {
+  gate: { head: string; exitCode: number } | null;
+  heads: string[];
+  unjudged: number[];
+}
+
+/** What a landing at `commit` holds of the evidence Forge reads: the gate log's exit and the unjudged claims. */
+export async function landingEvidenceOf(
+  executor: Pick<Tx, 'execute'>,
+  args: { issueId: string; commit: string | null; criteria: readonly number[] },
+): Promise<LandingEvidence> {
+  const unjudged = await claimedWithoutVerdict(executor, args.issueId, args.criteria);
+  if (!args.commit) return { gate: null, heads: [], unjudged };
+  const heads = [args.commit.toLowerCase()];
+  const covering = await checkedLandingOf(args.issueId, args.commit);
+  if (covering && covering.head.toLowerCase() !== heads[0]) heads.push(covering.head.toLowerCase());
+  const found = await Promise.all(
+    heads.map(async (head) => ({ head, log: await newestLogAt(executor, args.issueId, head) })),
+  );
+  const pick = found.find((f) => f.log?.exitCode === 0) ?? found.find((f) => f.log !== null);
+  return {
+    gate: pick?.log ? { head: pick.head, exitCode: pick.log.exitCode } : null,
+    heads,
+    unjudged,
+  };
+}
+
+export function landingLacks(evidence: LandingEvidence): string | null {
+  const parts = [
+    evidence.heads.length === 0
+      ? 'the mark names no commit, so no gate log is held to it'
+      : evidence.gate === null
+        ? `no gate log is recorded at ${evidence.heads.map((h) => h.slice(0, 12)).join(' or ')} (\`POST /api/issues/:id/gate-log\`, ${GATE_LOG_SHAPE})`
+        : evidence.gate.exitCode !== 0
+          ? `the gate log at ${evidence.gate.head.slice(0, 12)} ends GATE_EXIT=${evidence.gate.exitCode}`
+          : null,
+    evidence.unjudged.length > 0
+      ? `${evidence.unjudged.map((n) => `c${n}`).join(', ')} claimed with no verdict`
+      : null,
+  ].filter((p): p is string => p !== null);
+  return parts.length > 0 ? parts.join('; ') : null;
+}
+
+/** The mark's warning where gate `landing_evidence` advises and the landing lacks something; it refuses nothing. */
+export async function landingWarningOf(
+  projectId: string,
+  evidence: LandingEvidence,
+): Promise<string | null> {
+  const lacks = landingLacks(evidence);
+  if (!lacks) return null;
+  const gate = await issueGateOf(projectId, 'landing_evidence');
+  if (gate.mode === 'off') return null;
+  return `Recorded on the mark and shown on the issue: ${lacks}. ${gateSays(gate)}`;
 }

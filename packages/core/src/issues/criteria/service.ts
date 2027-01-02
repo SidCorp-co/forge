@@ -60,6 +60,7 @@ export async function readCriteriaWithDrafts(issue: { id: string; projectId: str
           ...c.latest,
           notCounted: counting.get(c.latest.id)?.notCounted ?? null,
           countedUnderCutover: counting.get(c.latest.id)?.countedUnderCutover ?? false,
+          byBuilder: counting.get(c.latest.id)?.byBuilder ?? false,
         }
       : null,
     class: routes.get(c.id)?.class ?? null,

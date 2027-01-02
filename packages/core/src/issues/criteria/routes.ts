@@ -303,6 +303,7 @@ issueCriteriaRoutes.post(
         // what this verdict cites that the weighing will not count (kept, never refused); else null
         unresolved: await unresolvedEvidenceOf(issue.id, body.evidence ?? []),
         countedUnderCutover: written.countedUnderCutover,
+        byBuilder: written.byBuilder,
       },
       written.duplicate ? 200 : 201,
     );

@@ -297,7 +297,7 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
     expect((await latestRead(issue))?.notCounted).toBeNull();
   });
 
-  it('refuses a builder’s pass recorded from no box by name, while a fail beside it is taken', async () => {
+  it('keeps a builder’s pass recorded from no box, marked its own and never counting, while a fail beside it is taken', async () => {
     await world('independent');
     const req = await agreedRequirement();
     const issue = await issueTracing(req, 1, ['BC-1', 'BC-2'], 'in_progress');
@@ -309,22 +309,29 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
       identity: { kind: 'commit', sha: NEW },
       evidence: ['probe.log'],
     });
-    expect(written.status, JSON.stringify(written.body)).toBe(422);
-    expect(JSON.stringify(written.body)).toContain('VERDICT_BY_BUILDER');
+    expect(written.status, JSON.stringify(written.body)).toBe(201);
+    expect(written.body).toMatchObject({
+      byBuilder: true,
+      notCounted: { code: 'VERDICT_BY_BUILDER' },
+    });
     await judge(issue, 2, 'fail', AFTER, null);
 
     const read = (await ok(api(token, 'GET', `/api/issues/${issue}/criteria`))) as {
       criteria: { n: number; latest: CriteriaLatest | null }[];
     };
     const [one, two] = read.criteria;
-    expect(one?.latest, 'the refused pass left no verdict').toBeNull();
+    expect(one?.latest, 'the builder’s pass is kept, marked its own').toMatchObject({
+      verdict: 'pass',
+      byBuilder: true,
+      notCounted: { code: 'VERDICT_BY_BUILDER' },
+    });
     // a fail counts whoever records it
     expect(two?.latest?.verdict).toBe('fail');
     expect(two?.latest?.notCounted).toBeNull();
     expect(await metOf()).toEqual({ one: 0, listed: 0 });
   });
 
-  it('answers the builder’s pass on the verdict write itself with a refusal, never a silent 201', async () => {
+  it('answers the builder’s pass on the verdict write itself as the builder’s own, never a silent 201', async () => {
     await world('self');
     const req = await agreedRequirement();
     const issue = await issueTracing(req, 1, ['BC-1'], 'in_progress');
@@ -344,8 +351,11 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       expect(res.body).toMatchObject({ notCounted: null, countedUnderCutover: true });
     } else {
-      expect(res.status, JSON.stringify(res.body)).toBe(422);
-      expect(JSON.stringify(res.body)).toContain('VERDICT_BY_BUILDER');
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(res.body).toMatchObject({
+        byBuilder: true,
+        notCounted: { code: 'VERDICT_BY_BUILDER' },
+      });
     }
   });
 });

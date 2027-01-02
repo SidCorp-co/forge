@@ -116,10 +116,10 @@ describe("REQ-79 r6: standard waits on no person's paper, and strict still does"
 });
 
 describe("REQ-76 profiles", () => {
-	it("strict enforces every gate that has no switch of its own to read", () => {
+	it("strict enforces every gate that has no switch of its own to read and can refuse", () => {
 		const doc = { gates: { profile: "strict" as const } };
 		for (const g of projectGates(doc, null)) {
-			if (g.from === "profile") expect(g.mode, g.id).toBe("enforce");
+			if (g.from === "profile" && (entryModes(g.id) as readonly string[]).includes("enforce")) expect(g.mode, g.id).toBe("enforce");
 		}
 		expect(modeOf(doc, "approval_admit")).toBe("enforce");
 		expect(modeOf(doc, "plan_approval")).toBe("enforce");
@@ -185,6 +185,20 @@ describe("ISS-809, REQ-79 r6: the project's declared validation gate holds under
 });
 
 const entryModes = (id: GateId) => GATE_CATALOG.find((g) => g.id === id)?.modes ?? [];
+
+describe("ISS-2415 (owner 2027-01-01: record agents' acts, never limit them)", () => {
+	it("landing evidence refuses under no profile: it advises, or is off under yolo", () => {
+		expect(entryModes("landing_evidence")).not.toContain("enforce");
+		expect(GATE_CATALOG.find((g) => g.id === "landing_evidence")?.codes).toEqual([]);
+		expect(modeOf({ gates: { profile: "strict" } }, "landing_evidence")).toBe("advise");
+		expect(modeOf({ validation: { mergeCheck: "required" } }, "landing_evidence")).toBe("advise");
+		expect(modeOf({ gates: { profile: "yolo" } }, "landing_evidence")).toBe("off");
+	});
+
+	it("the builder verdict gate decides only counting: it answers with no refusal code", () => {
+		expect(GATE_CATALOG.find((g) => g.id === "builder_verdict")?.codes).toEqual([]);
+	});
+});
 
 describe("REQ-76 BC-11: a refusal names the gate, the profile and the key", () => {
 	it("says which gate, by what, and the override that relaxes it", () => {

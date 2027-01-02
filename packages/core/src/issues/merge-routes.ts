@@ -38,7 +38,13 @@ import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../m
 import { idParamSchema } from '../middleware/route-errors.js';
 import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
-import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js';
+import {
+  GATE_LOG_SHAPE,
+  gateLogBodySchema,
+  type LandingEvidence,
+  landingWarningOf,
+  recordGateLog,
+} from './gate-log.js';
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from './issue-route-ref.js';
 import { landingOfMark, refuseLandingOnUnmark, refuseReasonOnMark } from './landed-at.js';
 import { mergedLandingSchema } from './landing-evidence.js';
@@ -105,28 +111,29 @@ async function runMergeMarker(
   const landedAt = op === 'mark' ? landingOfMark(body) : null;
   const actor = restActor(c);
   const criteria = op === 'mark' ? await namedCriteriaOf(issueId, body.criteria) : [];
-  const { action, mark, markDetail, artifacts, said, by, commitReading } = await applyMergeMarker({
-    issue,
-    op,
-    ...(body.target ? { target: body.target } : {}),
-    ...(body.note ? { note: body.note } : {}),
-    ...(body.reason !== undefined ? { reason: body.reason } : {}),
-    ...(body.commit ? { commit: body.commit } : {}),
-    ...(body.landing ? { landing: body.landing } : {}),
-    ...(body.artifacts ? { artifacts: body.artifacts } : {}),
-    ...(body.changedPaths ? { changedPaths: body.changedPaths } : {}),
-    ...(body.liveReading ? { liveReading: body.liveReading } : {}),
-    ...(landedAt ? { mergedAt: landedAt } : {}),
-    ...(body.contracts ? { contracts: body.contracts } : {}),
-    ...(body.adoptions ? { adoptions: body.adoptions } : {}),
-    ...(op === 'mark' ? { criteria } : {}),
-    actor: {
-      agency: actor.agency,
-      commentAuthorId: userId,
-      hookActor: { type: actor.type, id: actor.id, agency: actor.agency },
-      box: c.get('patDeviceId') ?? c.get('deviceId') ?? null,
-    },
-  });
+  const { action, mark, markDetail, artifacts, said, by, commitReading, landingEvidence } =
+    await applyMergeMarker({
+      issue,
+      op,
+      ...(body.target ? { target: body.target } : {}),
+      ...(body.note ? { note: body.note } : {}),
+      ...(body.reason !== undefined ? { reason: body.reason } : {}),
+      ...(body.commit ? { commit: body.commit } : {}),
+      ...(body.landing ? { landing: body.landing } : {}),
+      ...(body.artifacts ? { artifacts: body.artifacts } : {}),
+      ...(body.changedPaths ? { changedPaths: body.changedPaths } : {}),
+      ...(body.liveReading ? { liveReading: body.liveReading } : {}),
+      ...(landedAt ? { mergedAt: landedAt } : {}),
+      ...(body.contracts ? { contracts: body.contracts } : {}),
+      ...(body.adoptions ? { adoptions: body.adoptions } : {}),
+      ...(op === 'mark' ? { criteria } : {}),
+      actor: {
+        agency: actor.agency,
+        commentAuthorId: userId,
+        hookActor: { type: actor.type, id: actor.id, agency: actor.agency },
+        box: c.get('patDeviceId') ?? c.get('deviceId') ?? null,
+      },
+    });
   // ISS-774: the agent's mark is one of the two writes that may close a change-request release whose
   // last request merged on the host, Forge's own merge route being the other; the host's report is not
   if (op === 'mark') {
@@ -153,10 +160,20 @@ async function runMergeMarker(
           by,
           commitReading,
           claims: await markClaimsOf(issueId, criteria),
+          landingEvidence,
+          warnings: await landingWarningsOf(scope.projectId, landingEvidence),
           moduleMap: await moduleMapOfMark(scope.projectId, issueId),
         }
       : {}),
   });
+}
+
+async function landingWarningsOf(
+  projectId: string,
+  evidence: LandingEvidence | null,
+): Promise<string[]> {
+  const warning = evidence ? await landingWarningOf(projectId, evidence) : null;
+  return warning ? [warning] : [];
 }
 
 /**

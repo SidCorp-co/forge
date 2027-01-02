@@ -6168,6 +6168,13 @@
       "when": 1870732800000,
       "tag": "1009_the_records_guide_names_the_answers_field_of_a_decision",
       "breakpoints": true
+    },
+    {
+      "idx": 997,
+      "version": "7",
+      "when": 1870819200000,
+      "tag": "1010_the_proving_guide_says_a_builders_own_verdict_is_kept_and_marked_never_refused",
+      "breakpoints": true
     }
   ]
 }

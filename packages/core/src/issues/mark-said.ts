@@ -15,6 +15,7 @@ import type { ActorAgency } from '@forge/contracts/permissions';
 import { sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import type { CommitReading } from './commit-landing.js';
+import type { LandingEvidence } from './gate-log.js';
 import { MARK_RECORD, UNMARK_RECORD } from './mark-trail.js';
 import { runSessionHoldersOf } from './run-holder.js';
 
@@ -136,6 +137,7 @@ export interface MarkSaidRecord {
   run: string | null;
   said: MarkSaid;
   commitReading: CommitReading | null;
+  evidence: LandingEvidence | null;
 }
 
 /**
@@ -170,7 +172,12 @@ export async function markSaidOf(
     at: Date | string;
     actor_id: string;
     actor_agency: ActorAgency;
-    payload: { said: MarkSaid; run?: string | null; commitReading?: CommitReading | null };
+    payload: {
+      said: MarkSaid;
+      run?: string | null;
+      commitReading?: CommitReading | null;
+      evidence?: LandingEvidence;
+    };
     name: string | null;
   }>;
   for (const r of found) {
@@ -180,6 +187,7 @@ export async function markSaidOf(
       run: r.payload.run ?? null,
       said: r.payload.said,
       commitReading: r.payload.commitReading ?? null,
+      evidence: r.payload.evidence ?? null,
     });
   }
   return out;

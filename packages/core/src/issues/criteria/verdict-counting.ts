@@ -22,25 +22,25 @@ import { readJudge } from '../ports.js';
 export interface VerdictCounting {
   notCounted: NotCounted | null;
   countedUnderCutover: boolean;
+  byBuilder: boolean;
 }
 
-const COUNTS: VerdictCounting = { notCounted: null, countedUnderCutover: false };
+const COUNTS: VerdictCounting = { notCounted: null, countedUnderCutover: false, byBuilder: false };
 
 /**
  * How each of `verdicts` counts, by id, read through the same builder rule every count of proof
  * reads (`built-by.ts`), in one query whatever their number: the criteria read and the issue
- * standing ask it over a whole page. A fail or a skip counts whoever records it, so only passes and
- * shorts are read; one id absent from the answer counts as it is.
+ * standing ask it over a whole page. A fail or a skip counts whoever records it, yet is still marked
+ * the builder's where it is; one id absent from the answer counts as it is.
  */
 export async function countingOf(
   executor: Pick<Tx, 'execute'>,
   projectId: string,
   verdicts: readonly { id: string; verdict: string }[],
 ): Promise<Map<string, VerdictCounting>> {
-  const judged = verdicts.filter((v) => v.verdict === 'pass' || v.verdict === 'short');
-  if (judged.length === 0) return new Map();
+  if (verdicts.length === 0) return new Map();
   // a verdict's builder facts are its own: every project's asks are one read (ISS-1070 r6)
-  const ids = judged.map((v) => v.id);
+  const ids = verdicts.map((v) => v.id);
   const rows =
     executor === db
       ? await rowsPerId(
@@ -64,6 +64,7 @@ export async function countingOf(
         {
           notCounted: notCountedOf(read, judge, r.fact_declared),
           countedUnderCutover: countedUnderCutover(read, judge),
+          byBuilder: read.byBuilder,
         },
       ];
     }),

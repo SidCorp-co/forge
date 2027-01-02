@@ -1,0 +1,1 @@
+**A builder's own verdict and a landing's gate are recorded and shown, never refused.** A verdict its builder recorded reads Builder's own; each merge mark keeps its gate log's exit and unjudged claims, read under Landing gate.

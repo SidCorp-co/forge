@@ -30,12 +30,19 @@ export type LandingShape = "git" | "outside_git";
 export type CommitReadingOutcome = "found" | "not_found" | "not_on_target" | "not_this_issue" | "unread";
 
 /** ISS-1017 — the current mark as its record holds it: who said it, what it named, what was read. */
+export interface LandingEvidence {
+  gate: { head: string; exitCode: number } | null;
+  heads: string[];
+  unjudged: number[];
+}
+
 export interface MarkSaidRecord {
   at: string;
   by: { id: string; name: string | null; agency: "human" | "agent" };
   run: string | null;
   said: Record<string, unknown>;
   commitReading: { commit: string; outcome: CommitReadingOutcome; branch?: string } | null;
+  evidence?: LandingEvidence | null;
 }
 
 export type { IssueStatus };
