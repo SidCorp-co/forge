@@ -47,17 +47,13 @@ export const screensPermissionTalk = (tool: string): boolean => !MAY_SAY_NEED.ha
 
 export type Poster = 'session' | 'master';
 
-/**
- * Who writes the words: a master's post and its edit are a master's whoever calls the screen, so a
- * check answer and the edit of that answer are read by the one rule (ISS-2433, FB-1942).
- */
 export const posterOf = (tool: string, by: Poster = 'session'): Poster =>
   tool === 'master_post' ? 'master' : by;
 
 /**
- * The door a poster raises the need at, one its own credential is accepted at (ISS-1405): a project
- * master's post or check answer (FB-1743) goes to its own twin of the technical door, as
- * `support.technical` refuses every credential but the room session's (FB-813).
+ * The door a poster raises the need at (ISS-1405): a master's post, its edit and its check answer are
+ * one poster (FB-1743, ISS-2433), sent to its own twin of the technical door, as `support.technical`
+ * refuses every credential but the room session's (FB-813).
  */
 export const needDoorOf = (tool: string, by: Poster = 'session'): string =>
   posterOf(tool, by) === 'master'
@@ -80,7 +76,6 @@ export async function permissionTalkRefusal(
   const quote = permissionTalkIn(text);
   if (!quote) return null;
   const poster = posterOf(tool, by);
-  // a master says its need in a room it voices itself: no room session stands there to hand it to (FB-1743)
   if (poster === 'master' && (await masterVoiceOf(room))) return null;
   await insertAction({
     roomId: room.id,

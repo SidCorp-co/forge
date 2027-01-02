@@ -205,8 +205,8 @@ describe('an owner evening notice answered with no progress snapshot (ISS-2287 c
 });
 
 describe('a master check answer and its edit screen permission talk by one rule (ISS-2433 c3, FB-1942)', () => {
-  const words = 'Tối nay: em chưa có quyền quản trị phòng này nên chưa mở được mục cài đặt.'; // i18n-allow: sid-sso master's own words (FB-1942)
-  const edited = 'Cập nhật: em chưa có quyền quản trị phòng này, đã nhờ qua kênh kỹ thuật.'; // i18n-allow: the same claim, reworded in the edit
+  const words = 'Tối nay: em chưa có quyền quản trị phòng này nên chưa mở được mục cài đặt.';
+  const edited = 'Cập nhật: em chưa có quyền quản trị phòng này, đã nhờ qua kênh kỹ thuật.';
   const evening = async (suffix: string) => {
     const [first] = await rows<{ room_id: string; project_id: string; about: string }>(sql`
       SELECT room_id, project_id, input -> 'ownerNotice' ->> 'projectId' AS about FROM support_actions
