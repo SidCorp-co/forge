@@ -40,6 +40,7 @@ export interface AskRow {
   example: string | null;
   askedFor: string | null;
   askedByProjectId: string | null;
+  askedByUserId: string | null;
   createdAt: Date;
   writeHash: string | null;
   writeExpiresAt: Date | null;
@@ -84,6 +85,7 @@ export interface NewAsk {
   example: string | null;
   askedFor: string | null;
   askedByProjectId?: string | null;
+  askedByUserId?: string | null;
   grant?: { projectId: string; slug: string } | null;
 }
 
@@ -102,6 +104,7 @@ export const againOf = (ask: AskRow): NewAsk => ({
   example: ask.example,
   askedFor: ask.askedFor,
   askedByProjectId: ask.askedByProjectId,
+  askedByUserId: ask.askedByUserId,
 });
 
 function rowOf(h: Held, a: SecretAsk): AskRow {
@@ -119,6 +122,7 @@ function rowOf(h: Held, a: SecretAsk): AskRow {
     example: a.example,
     askedFor: a.askedFor,
     askedByProjectId: a.askedByProjectId,
+    askedByUserId: a.askedByUserId ?? null,
     createdAt: new Date(a.at),
     writeHash: a.write?.hash ?? null,
     writeExpiresAt: a.write ? new Date(a.write.expiresAt) : null,
@@ -187,6 +191,7 @@ export async function recordAsk(
     roomId: ask.roomId,
     thread: ask.thread,
     askedByProjectId: ask.askedByProjectId ?? null,
+    askedByUserId: ask.askedByUserId ?? null,
     askedFor: ask.askedFor,
     link: ask.link,
     why: ask.why,

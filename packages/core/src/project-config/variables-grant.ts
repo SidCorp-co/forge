@@ -1,6 +1,6 @@
-// A variable's value given through a one-time write URL a room agent asked for (ISS-1348): the person
-// holding the value PUTs it where it lives, and it is judged as a direct write of that one key at that
-// one scope (REQ-80 BC-2). It names no account, so the audit row says how it came (`via`, the ask and
+// A variable's value given through a one-time write URL a room agent asked for (ISS-1348): whoever
+// holds the address PUTs it where it lives, and it is judged as a direct write of that one key at that
+// one scope (REQ-80 BC-2). It names no account, so no writer or agency is recorded, and the audit row says how it came (`via`, the ask and
 // where the request came from) with the value's fingerprint, never the value. A variable not held yet
 // is created a secret, protected where its environment is production-tier (BC-2), so a production
 // value an agent asked for reaches production alone.
@@ -16,7 +16,8 @@ import {
 } from './variables-service.js';
 import { variableAt } from './variables-store.js';
 
-const GRANT: Writer = { userId: null, agency: 'human', tokenId: null };
+/** A bearer address's holder: no account, and not known to be a person (ISS-2430 c3). */
+const HOLDER: Writer = { userId: null, agency: null, tokenId: null };
 
 /** What a held variable, or a new one, is written as; its key and scope are the slot's. */
 export async function writeVariableByGrant(input: {
@@ -40,7 +41,7 @@ export async function writeVariableByGrant(input: {
       value: input.value,
     };
     throwAll(writeRefusals(written, environments));
-    const row = await setIn(tx, input.projectId, input.writer ?? GRANT, written, {
+    const row = await setIn(tx, input.projectId, input.writer ?? HOLDER, written, {
       create: 'created',
       update: 'updated',
       detail: { via: 'presigned', ...input.detail },

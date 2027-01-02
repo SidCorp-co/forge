@@ -35,6 +35,7 @@ let strayId = '';
 let straySlug = '';
 let thread = '';
 let token = '';
+let hubMaster = '';
 let peer = { userId: '', token: '' };
 let stray = '';
 
@@ -121,7 +122,7 @@ beforeAll(async () => {
       limits: [],
     })}::jsonb, ${w.ownerId}::uuid)`);
   await inOneEcosystem(orgId, [hubId, peerId]);
-  token = (await supportMaster(hubId)).token;
+  ({ token, userId: hubMaster } = await supportMaster(hubId));
   peer = await supportMaster(peerId);
   stray = (await supportMaster(strayId)).token;
 });
@@ -182,8 +183,16 @@ describe('BC-1: a write address lasts the hours its master sets, within the poli
     expect([again.status, refusalCodes(spent)]).toEqual([409, ['SUPPORT_SECRET_WRITE_USED']]);
     expect(said(spent)).toContain('fresh address');
     expect(said(spent)).toContain('a grant to your own project');
+    // the address knows the master and project that minted it, not who held it (ISS-2430 c3)
     const [row] = await audit('presigned');
-    expect(row?.detail).toMatchObject({ mintedBy: hubId, for: null });
+    expect(row).toMatchObject({ actor: null, agency: null });
+    expect(row?.detail).toMatchObject({
+      mintedBy: hubId,
+      mintedByMaster: hubMaster,
+      for: null,
+      writer: { known: false },
+    });
+    expect(String((row?.detail.writer as { why?: string }).why)).toContain(hubSlug);
   });
 
   it('refuses an expired address by name, saying how to ask again', async () => {

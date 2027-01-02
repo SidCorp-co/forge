@@ -4,7 +4,8 @@
 // (`uploads/routes.ts`): unguessable, kept only as its SHA-256, short-lived, single use, and it fixes
 // the slot, so the URL cannot be pointed anywhere else. It writes and reads nothing: any other method
 // is refused by name, and the answer names the slot and the value's fingerprint, never the value.
-// Each use is kept on the ask (when, from where) and in the slot's own audit by fingerprint; a write
+// Each use is kept on the ask (when, from where) and in the slot's own audit by fingerprint, with who
+// minted the address and that its holder is not known (`holderOf`); a write
 // the slot's own door refuses gives the claim back, so the person can fix the file and PUT again.
 
 import { parseSecretRef } from '@forge/contracts/project-config';
@@ -19,6 +20,7 @@ import { getClientIp } from '../middleware/rate-limit.js';
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOwnCredential, requiresPublic } from '../permissions/index.js';
 import { SECRET_VALUE_MAX, writeSecret, writeVariableByGrant } from '../project-config/index.js';
+import { listProjectHeads } from '../projects/index.js';
 import {
   type AskRow,
   askOfToken,
@@ -52,6 +54,26 @@ function fromOf(c: Context): string {
   const address = getClientIp(c) ?? 'direct';
   const client = c.req.header('user-agent')?.split(' ')[0] ?? 'unknown client';
   return `${address} ${client}`.slice(0, 200);
+}
+
+/**
+ * What a bearer write address can say of its writer: nothing proven. It knows the master and project
+ * that minted it, or the room agent's ask, and a grant named beside it; its holder, never (ISS-2430 c3).
+ */
+async function holderOf(ask: AskRow): Promise<Record<string, unknown>> {
+  const [minted] = ask.askedByProjectId ? await listProjectHeads([ask.askedByProjectId]) : [];
+  const granted = ask.grant
+    ? `; ${ask.grant.slug} was granted a write of the same slot, which names its master when used`
+    : '';
+  const why = minted
+    ? `a plain write address is a bearer credential: it proves ${minted.slug}'s master minted it, not who held it, so whoever held the address wrote it${granted}. A write under a grant (master-secret-grants) records the writing master and project.`
+    : `a plain write address from a room agent's ask is a bearer credential: it proves no holder, so whoever opened the link wrote it, not proven to be a person${granted}.`;
+  return {
+    mintedBy: ask.askedByProjectId,
+    mintedByMaster: ask.askedByUserId,
+    for: ask.grant?.slug ?? null,
+    writer: { known: false, why },
+  };
 }
 
 const AGAIN =
@@ -119,7 +141,7 @@ export async function writeSlot(ask: AskRow, value: string, by: SlotWriter): Pro
       value,
       actor: writer
         ? { id: writer.userId, tokenId: writer.tokenId, agency: 'agent' }
-        : { id: null, tokenId: null, agency: 'human' },
+        : { id: null, tokenId: null, agency: null },
       detail,
     });
     if (!written.ok) {
@@ -181,12 +203,7 @@ secretWriteRoutes.put(
     }
     try {
       const fingerprint = await writeSlot(ask, value, {
-        detail: {
-          via: 'presigned',
-          from,
-          mintedBy: ask.askedByProjectId,
-          for: ask.grant?.slug ?? null,
-        },
+        detail: { via: 'presigned', from, ...(await holderOf(ask)) },
         account: null,
       });
       return c.json({

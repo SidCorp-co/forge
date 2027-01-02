@@ -108,6 +108,8 @@ export function slotSays(
 
 export interface MasterAsk {
   projectId: string;
+  /** The master account asking: kept on the ask, so a write through its address names who minted it. */
+  userId: string;
   project: ScopedProject;
   minutes?: number;
   grant?: { id: string; slug: string };
@@ -158,6 +160,7 @@ export async function secretLink(
       example: input.example ?? null,
       askedFor: (await askerOf(room, input.thread)).username,
       askedByProjectId: master?.projectId ?? null,
+      askedByUserId: master?.userId ?? null,
       grant: master?.grant ? { projectId: master.grant.id, slug: master.grant.slug } : null,
     },
     input.presign === true,

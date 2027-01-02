@@ -355,16 +355,25 @@ describe('ISS-1348: one secret act for every kind of slot', () => {
     });
     const [event] = await rows<{
       actor_id: string | null;
+      agency: string | null;
       new_fingerprint: string;
       detail: Record<string, unknown>;
     }>(sql`
-      SELECT actor_id, new_fingerprint, detail FROM project_variable_events
+      SELECT actor_id, agency, new_fingerprint, detail FROM project_variable_events
        WHERE project_id = ${w.projectId}::uuid AND key = 'GOOGLE_CLIENT_SECRET'`);
+    // a bearer address names no writer: not known, said so, never recorded as a person (ISS-2430 c3)
     expect(event).toMatchObject({
       actor_id: null,
+      agency: null,
       new_fingerprint: set.body.fingerprint,
-      detail: { via: 'presigned', from: '203.0.113.7 curl/8.5.0' },
+      detail: {
+        via: 'presigned',
+        from: '203.0.113.7 curl/8.5.0',
+        mintedBy: null,
+        writer: { known: false },
+      },
     });
+    expect(String((event?.detail.writer as { why?: string }).why)).toContain('room agent');
     const from = '203.0.113.7 curl/8.5.0';
     expect(
       await rows(sql`

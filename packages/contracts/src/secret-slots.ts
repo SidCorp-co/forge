@@ -110,6 +110,8 @@ export interface SecretAsk {
 	roomId: string;
 	thread: string;
 	askedByProjectId: string | null;
+	/** The master account that minted it, where a master asked; absent on an ask kept before ISS-2430 c3. */
+	askedByUserId?: string | null;
 	askedFor: string | null;
 	link: string;
 	why: string;

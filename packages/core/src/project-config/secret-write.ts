@@ -153,8 +153,8 @@ export async function writeSecret(input: {
   scope: string;
   name: string;
   value: string;
-  /** Who wrote it: null where a one-time write URL did, which names no account (ISS-1348). */
-  actor: { id: string | null; tokenId: string | null; agency: 'human' | 'agent' };
+  /** Who wrote it: id and agency null where a one-time write URL did, which names no account (ISS-1348, ISS-2430 c3). */
+  actor: { id: string | null; tokenId: string | null; agency: 'human' | 'agent' | null };
   /** What the audit row keeps of how the write came (`via`, the ask), never the value. */
   detail?: Record<string, unknown>;
 }): Promise<SecretWriteOutcome> {

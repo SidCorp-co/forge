@@ -124,6 +124,7 @@ export async function secretLinkAsMaster(
   if (!more.ok) return more;
   return secretLink(at.room, ask, {
     projectId: actor.projectId,
+    userId: actor.userId,
     project: project.value,
     ...more.value,
   });
