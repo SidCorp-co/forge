@@ -3,7 +3,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../call-names.js', () => ({
-  projectCallNamesOf: async () => ({ people: ['Thanh Nguyen', 'Thanh'], agents: [] }),
+  projectCallNamesOf: async () => ({
+    people: ['Thanh Nguyen', 'Thanh'],
+    agents: [],
+    outsideAgents: [],
+  }),
 }));
 
 const { holdWaiterWarnings } = await import('./decision-waiter.js');

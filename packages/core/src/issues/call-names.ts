@@ -32,7 +32,7 @@ export function namesGoneBy(p: {
 export async function projectCallNamesOf(
   projectId: string,
   exec: DrizzleTx | typeof db = db,
-): Promise<{ people: string[]; agents: string[] }> {
+): Promise<{ people: string[]; agents: string[]; outsideAgents: string[] }> {
   const person = {
     userId: users.id,
     name: users.displayName,
@@ -83,5 +83,6 @@ export async function projectCallNamesOf(
         .map((p) => p.name?.trim() || (p.email.split('@')[0] ?? '')),
       ...chat.bots,
     ],
+    outsideAgents: chat.outsideAgents,
   };
 }

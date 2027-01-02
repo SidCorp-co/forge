@@ -171,7 +171,7 @@ async function decidedWaits(
     if (!project || people.has(project)) continue;
     const names = await projectCallNamesOf(project);
     agents.set(project, names.agents);
-    people.set(project, names.people);
+    people.set(project, [...names.people, ...names.outsideAgents]);
   }
   const decided = heldByDecision(decisions, now, (d) =>
     holdSaysWhatItWaitsOn(

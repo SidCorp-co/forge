@@ -185,7 +185,7 @@ export const ISSUE_REST_CARDS = {
     ],
     practice: [
       `One record per fact, in the closed set of kinds, never repeated in a comment. Each field value, a decision and its why included, is at most ${FORGE_RECORD_FIELD_BUDGET} characters. A decision’s \`until\` takes the issue off the admissible list until it lapses: for a side act (a drawing, a follow-up), leave \`until\` out.`,
-      `A dated hold names what it waits on, or the master's pass lists it as naming nobody: \`waits on <who>\`, ${WAITER_WHO}; or \`${DATE_ONLY_WORDS}\`.`,
+      `A dated hold says \`waits on <who>\`, ${WAITER_WHO}; or \`${DATE_ONLY_WORDS}\`; else the master's pass lists it as naming nobody.`,
       'A decision answers an open question of its issue only in `answers` (the question id or its first eight characters); one naming the question while it still waits on it leaves `answers` out and answers nothing.',
     ],
     example: {

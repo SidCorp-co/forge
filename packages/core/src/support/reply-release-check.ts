@@ -66,17 +66,20 @@ export const deploymentModel: ReplayModel = async ({ system, user }) => {
     : { ok: false, why: `${answer.miss}: ${answer.detail}` };
 };
 
+export const REPLAY_NOTE =
+  'This is a replay of a past thread: no tool runs, so you read nothing beyond what is below. Every act your guide names is still yours and works here: the room has a testing actor signed in on the product the person uses, so a look (support.look with mark) always opens and you are never in the case of a look you cannot take. A look or a render (support.render) you take is written as its picture line (below): the line is that act and the picture it posts. You do not see what the look shows, so beside its picture say only what it is of and the spot it marks, in the person\'s words, never what else the screen shows, never repeat back as the screen\'s state what a person says they see, and send no one to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question block.';
+
+export const PICTURE_LINES_TAUGHT =
+  'Each picture your reply posts is written after its text as its own line in place of the image: `[shot: <page>, <phone or desktop>, marked: <the spot>]` for the marked screenshot of a look, `[diagram: <the steps>]` for a flow drawn with support.render, `[table: <the options>]` for a choice drawn with support.render. Those lines are the images, not lines of your text; say beside them only what each is of, never what it shows.';
+
 /** The prompt the room agent reads now: its guide, then its brief's map. */
 export const currentSystemPrompt = async (): Promise<string> =>
   [
     await shippedRoomGuideBody(),
     supportBrief({ projectName: 'the project', product: null, tools: [] }),
-    'This is a replay of a past thread: no tool runs, so you read nothing beyond what is below. Every act your guide names is still yours, and a look (support.look with mark) or a render (support.render) you take is written as its picture line (below): the line is that act and the picture it posts. You do not see what the look shows, so never say what a screen shows or where a button or menu is, never repeat back as the screen\'s state what a person says they see, and send no one to a screen or to press or click a named control (never "press \u201cSave\u201d" in any language); ask what they see only as a question block.',
+    REPLAY_NOTE,
     PICTURE_LINES_TAUGHT,
   ].join('\n\n');
-
-export const PICTURE_LINES_TAUGHT =
-  'Each picture your reply posts is written after its text as its own line in place of the image: `[shot: <page>, <phone or desktop>, marked: <the spot>]` for the marked screenshot of a look, `[diagram: <the steps>]` for a flow drawn with support.render, `[table: <the options>]` for a choice drawn with support.render. Those lines are the images, not lines of your text; say beside them only what each is of, never what it shows.';
 
 const PICTURE_LINE = /^\s*\[(shot|diagram|table)\s*:.*\]\s*$/i;
 
@@ -245,8 +248,8 @@ export async function releaseReplayCheck(input: {
       const drawn = replayedPictures(answer.text);
       const text = drawn.text;
       if (text === '' || text.toUpperCase() === 'SILENT') continue;
-      // the pictures it names are counted; no tool ran, so the audit reads it as taking no look
-      regenerated.replies.push({ ...r, text, looks: 0, pictures: drawn.pictures });
+      // a shot line is the look it names, so the audit reads that reply as having looked
+      regenerated.replies.push({ ...r, text, looks: drawn.shots, pictures: drawn.pictures });
       pictured.push({ ...r, text, looks: drawn.shots, pictures: drawn.pictures });
     }
     purposeless.recorded += purposelessPostsIn(fixture);

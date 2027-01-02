@@ -295,7 +295,7 @@
     "by": "ISS-1408"
   },
   "POST /api/issues/:id/events": {
-    "hash": "e039cd0d187bb586",
+    "hash": "0dd6c025056bccde",
     "on": "2027-01-02",
     "by": "ISS-2283"
   },
