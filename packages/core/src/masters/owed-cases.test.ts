@@ -66,6 +66,14 @@ describe('casesLine: the cases waiting on this master', () => {
     expect(line).toContain('cases/<caseId>/messages');
   });
 
+  it("a case unmoved a day on the room agent's seat is put back to the one who agreed it (ISS-2283 c141, adminhub 6e4c2bad)", () => {
+    const line = casesLine([{ ...mine, why: 'stalled', sinceMs: 30 * 3_600_000 }]);
+    expect(line).toContain("still on the room agent's seat, unmoved 30 h");
+    expect(line).toContain('put it again to the one who agreed it, in a place they read');
+    expect(line).toContain('who was asked, where and when');
+    expect(casesLine([mine])).not.toContain('put it again');
+  });
+
   it('is in the nudge, counts as owed, and moves the digest with the case', () => {
     const none = work([]);
     const one = work([mine]);

@@ -6114,6 +6114,13 @@
       "breakpoints": true
     },
     {
+      "idx": 990,
+      "version": "7",
+      "when": 1870214400000,
+      "tag": "1003_the_room_agent_guide_tells_work_done_in_forge_as_its_own_voice_never_a_side",
+      "breakpoints": true
+    },
+    {
       "idx": 991,
       "version": "7",
       "when": 1870300800000,
@@ -6128,6 +6135,13 @@
       "breakpoints": true
     },
     {
+      "idx": 993,
+      "version": "7",
+      "when": 1870473600000,
+      "tag": "1006_the_room_reply_guide_teaches_a_pictures_caption",
+      "breakpoints": true
+    },
+    {
       "idx": 994,
       "version": "7",
       "when": 1870560000000,
@@ -6135,10 +6149,24 @@
       "breakpoints": true
     },
     {
+      "idx": 994,
+      "version": "7",
+      "when": 1870560000000,
+      "tag": "1007_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to",
+      "breakpoints": true
+    },
+    {
       "idx": 995,
       "version": "7",
       "when": 1870646400000,
       "tag": "1008_the_master_release_page_teaches_saying_what_landed_and_what_waits_for_its_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 996,
+      "version": "7",
+      "when": 1870732800000,
+      "tag": "1009_the_records_guide_names_the_answers_field_of_a_decision",
       "breakpoints": true
     }
   ]

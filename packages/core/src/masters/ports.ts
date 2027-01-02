@@ -75,7 +75,7 @@ export interface CaseOwed {
   id: string;
   projectId: string;
   title: string;
-  why: 'waiting' | 'follow_up';
+  why: 'waiting' | 'follow_up' | 'stalled';
   due: boolean;
   messages: number;
   sinceMs: number;

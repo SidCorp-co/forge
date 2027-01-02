@@ -11,9 +11,12 @@ export function casesLine(cases: readonly CaseOwed[] | undefined): string {
   const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
   const named = cases.map(
     (c) =>
-      `${c.id} "${c.title}", ${c.why === 'waiting' ? `waiting on you ${minutes(c.sinceMs)} min` : 'its follow-up time has come'}${c.due && c.why === 'waiting' ? ', follow-up time past' : ''}`,
+      `${c.id} "${c.title}", ${c.why === 'waiting' ? `waiting on you ${minutes(c.sinceMs)} min` : c.why === 'stalled' ? `still on the room agent's seat, unmoved ${Math.round(c.sinceMs / 3_600_000)} h` : 'its follow-up time has come'}${c.due && c.why === 'waiting' ? ', follow-up time past' : ''}`,
   );
-  return ` Before other work in this pass, ${cases.length} case${agrees(cases.length, '', 's')} ${agrees(cases.length, 'waits', 'wait')} on you (${named.join('; ')}). Read each (\`forge-runner api cases/<caseId>\`), then say in it (\`forge-runner api cases/<caseId>/messages -X POST\`, \`as\` master): answer, ask the room agent, or resolve it with its outcome. Say with \`followUpAt\` when you need time. Where a person waits in a room thread behind it, you tell them there yourself (\`master-posts\`), once, after you have said it in the case.`;
+  const stalled = cases.some((c) => c.why === 'stalled')
+    ? ` A case unmoved on the room agent's seat names in its text a person who was never asked or has not answered in a day: put it again to the one who agreed it, in a place they read, and say in the case who was asked, where and when.`
+    : '';
+  return ` Before other work in this pass, ${cases.length} case${agrees(cases.length, '', 's')} ${agrees(cases.length, 'waits', 'wait')} on you (${named.join('; ')}). Read each (\`forge-runner api cases/<caseId>\`), then say in it (\`forge-runner api cases/<caseId>/messages -X POST\`, \`as\` master): answer, ask the room agent, or resolve it with its outcome. Say with \`followUpAt\` when you need time. Where a person waits in a room thread behind it, you tell them there yourself (\`master-posts\`), once, after you have said it in the case.${stalled}`;
 }
 
 /** Each resolved case nobody has told its asker about, with the thread to tell them in (ISS-2391). */

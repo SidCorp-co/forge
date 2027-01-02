@@ -127,7 +127,7 @@ export function versionStatus(
   return 'failed';
 }
 
-export async function releasesNamed(projectId: string, versions: readonly string[]) {
+export async function releaseRunsNamed(projectId: string, versions: readonly string[]) {
   const runs = await Promise.all(
     versions.map(async (version) => {
       const [run] = await releaseRunsByVersion(projectId, version, { placing: true });

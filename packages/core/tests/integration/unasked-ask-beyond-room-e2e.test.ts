@@ -6,7 +6,10 @@
  * @direct-test-of packages/core/src/issues/record-events/decision-read.ts
  */
 
+import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
 import { unaskedPersonWaitsOf } from '../../src/issues/unasked-person-wait.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -163,5 +166,20 @@ describe('c52: an ask outside the bound room recorded with who, where and when',
     }[]);
     expect(JSON.stringify(blank.body)).toContain('`asked-where`');
     expect(await listed(seated, id)).toEqual([]);
+  });
+
+  it('`answers` naming no open question of the issue is refused by name; one naming its open question is taken (ISS-2283 c140)', async () => {
+    const id = await issueOf('seated');
+    const [q] = await db.execute<{ id: string }>(sql`
+      INSERT INTO agent_questions (id, project_id, issue_id, status, blocker_kind, steps)
+      VALUES (${randomUUID()}::uuid, ${seated}::uuid, ${id}::uuid, 'open', 'human',
+              ${JSON.stringify([{ round: 1, prompt: 'Which mail host?', askedAt: new Date().toISOString(), answerShape: 'free_text', needed: 'a decision' }])}::jsonb)
+      RETURNING id`);
+    const unknown = await record(id, [{ key: 'answers', value: 'deadbeef' }]);
+    expect(unknown.status, JSON.stringify(unknown.body)).toBe(422);
+    expect(JSON.stringify(unknown.body)).toContain('EVENT_ANSWERS_UNKNOWN');
+    expect(JSON.stringify(unknown.body)).toContain(String(q?.id).slice(0, 8));
+    const taken = await record(id, [{ key: 'answers', value: String(q?.id).slice(0, 8) }]);
+    expect(taken.status, JSON.stringify(taken.body)).toBe(201);
   });
 });

@@ -358,6 +358,16 @@ describe('the room-reply guide teaches each poster how to make and attach a pict
     expect(body).not.toMatch(/master holds no render door/);
   });
 
+  it('each picture carries its caption: the page and the viewport by device class, no pixel widths (ISS-2287 c14, REQ-135 BC-9)', async () => {
+    const body = (await getGuide('room-reply'))?.body ?? '';
+    const caption = body.split('\n').find((l) => /\bcaption\b/i.test(l)) ?? '';
+    expect(caption).toMatch(/\bpage\b/);
+    expect(caption).toMatch(/phone, tablet or desktop/);
+    expect(caption).toMatch(/at most three short lines/);
+    expect(caption).toMatch(/pixel widths?/);
+    expect(caption).toMatch(/master/);
+  });
+
   it("the agent's own draft check keeps naming its session tools", () => {
     const flags = draftFacts({
       text: J11.screen,

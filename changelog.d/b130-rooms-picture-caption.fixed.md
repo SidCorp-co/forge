@@ -1,0 +1,1 @@
+**A room post's picture carries its caption.** The room-reply guide now teaches the caption beside each picture: the page it shows and the viewport by device class (phone, tablet or desktop), at most three short lines beside the pictures, and no pixel widths unless the person must choose a number.

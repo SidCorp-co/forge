@@ -4,7 +4,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { conversationAsks } from '../db/schema-conversation-tree.js';
 import { conversations } from '../db/schema-conversations.js';
-import { agentQuestions, isChoiceStep, type QuestionStep } from '../db/schema-questions.js';
+import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { type AnsweredOnRecord, answeredOnRecordOf } from './answered-on-record.js';
 import {
@@ -85,7 +85,6 @@ export async function questionFactsOf(
   const candidates = open.map((q) => ({
     ...q,
     words: foldedWords(q.step ?? undefined),
-    options: q.step && isChoiceStep(q.step) ? q.step.options.map((o) => o.label) : [],
   }));
   const duplicates = duplicatesOf(candidates);
   const onRecord = await answeredOnRecordOf(projectId, candidates, duplicates);

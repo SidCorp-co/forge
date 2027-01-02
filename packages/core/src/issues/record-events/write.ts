@@ -3,13 +3,16 @@
 
 import {
   AFTER_RELEASE_FIELD,
+  ANSWERS_FIELD,
   ASK_RECORD_FIELDS,
   afterReleaseNumbers,
   RECORD_BY_FIELD,
   type RecordEventRefusalCode,
 } from '@forge/contracts/record-events';
 import { scrubSecretsDeep } from '@forge/observability';
+import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../../db/client.js';
+import { agentQuestions } from '../../db/schema-questions.js';
 import { refuser } from '../../lib/refusal.js';
 import { messageRefused } from '../../messaging/contract.js';
 import { recordRefusals } from '../../messaging/record-screen.js';
@@ -78,6 +81,23 @@ function assertAskParts(input: ScreenedRecordEventInput): void {
   );
 }
 
+async function assertAnswers(input: ScreenedRecordEventInput, executor: Tx): Promise<void> {
+  if (input.kind !== 'decision') return;
+  const at = input.fields.findIndex((f) => f.key === ANSWERS_FIELD);
+  if (at < 0) return;
+  const named = input.fields[at]?.value.trim().toLowerCase() ?? '';
+  const open = await executor
+    .select({ id: agentQuestions.id })
+    .from(agentQuestions)
+    .where(and(eq(agentQuestions.issueId, input.issueId), eq(agentQuestions.status, 'open')));
+  if (named.length >= 8 && open.some((q) => q.id.startsWith(named))) return;
+  throw refuse(
+    'EVENT_ANSWERS_UNKNOWN',
+    `\`${ANSWERS_FIELD}\` names the open question of this issue the decision answers, by its id or first eight characters, and \`${named}\` is none of them (open here: ${open.map((q) => q.id.slice(0, 8)).join(', ') || 'none'}). A decision that only waits on a question leaves \`${ANSWERS_FIELD}\` out. Nothing was written.`,
+    `/fields/${at}/value`,
+  );
+}
+
 const NAMES_THE_MASTER = /^(?:the\s+)?(?:project(?:'s)?\s+|resident\s+)?master$/i;
 
 function assertRecordBy(input: ScreenedRecordEventInput): void {
@@ -109,6 +129,7 @@ export async function writeScreenedRecordEvent(
   await assertAfterRelease(input, executor);
   assertAskParts(input);
   assertRecordBy(input);
+  await assertAnswers(input, executor);
   const record = recordOfFields(input.kind, input.contract, input.fields);
   // a verdict is kernel-only here (`assertRecordEventDraft`), so no record names a criterion
   const refusals = await recordRefusals(input.projectId, record, [], executor);

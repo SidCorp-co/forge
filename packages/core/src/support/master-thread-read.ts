@@ -26,6 +26,8 @@ import { isShared, masterReach } from './post-reach.js';
 import { isCheckThread } from './rules.js';
 import { sharedReach } from './shared-thread.js';
 import { type RoomRow, roomsOnRid } from './store.js';
+import { TECHNICAL } from './technical-channel.js';
+import { raisesInto } from './thread-raises.js';
 import { messageAt, threadsWithRecordsBefore } from './thread-window.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';
 
@@ -181,6 +183,12 @@ function postOf(row: Row, rid: string, thread: string): RawPost | null {
       ? null
       : { by: 'agent', projectId: row.roomProject, at, text, message: row.externalId };
   }
+  if (row.kind === 'routed' && row.tool === TECHNICAL) {
+    const text = textOf(row.input);
+    return text === null || field(row.output, 'thread') !== thread
+      ? null
+      : { by: 'agent', projectId: row.roomProject, at, text, message: row.externalId };
+  }
   if ((row.kind === 'routed' || row.kind === 'announced') && row.tool === TOOL) {
     const text = textOf(row.input);
     const forId = field(row.input, 'for');
@@ -286,6 +294,12 @@ export async function threadWindows(
     )
     .as('ranked');
   const all = await db.select().from(ranked).where(lte(ranked.rank, cap)).orderBy(desc(ranked.at));
+  const held = new Set(all.map((r) => r.id));
+  const raised = (await raisesInto(room.rid, asked, window, cap)).filter((r) => !held.has(r.id));
+  if (raised.length > 0) {
+    all.push(...raised);
+    all.sort((a, b) => b.at.getTime() - a.at.getTime());
+  }
   const olderThan = from ? await threadsWithRecordsBefore(rooms, asked, from) : new Set<string>();
   const placed = await placedProjectsOf(
     all.filter((r) => r.kind === 'message_in' && r.actorKind === 'member'),
