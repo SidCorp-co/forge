@@ -1,4 +1,5 @@
 // @direct-test-of CLAUDE.md
+// @direct-test-of .forge/conformance.json
 // @direct-test-of packages/runner/crates/runner-workspace/assets/forge-master-skill.md
 // REQ-140 BC-1 (ISS-2431 c3): what a session reads before its first step fits the stated session budget,
 // measured in bytes as served. Before (2026-12-21): drive 62 KB issue-flow plus a 17.8 KB CLAUDE.md, master
