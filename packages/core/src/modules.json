@@ -1155,7 +1155,8 @@
         "projectVariableEvents",
         "projectVariableProposals",
         "projectVariables",
-        "tierApprovals"
+        "tierApprovals",
+        "tierHeldActs"
       ],
       "serves": [
         "issue-delivery#policy",

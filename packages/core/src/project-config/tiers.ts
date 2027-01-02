@@ -25,7 +25,12 @@ import { projectConfigPorts } from './ports.js';
 import { type ProductionActDetail, recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './release-path.js';
 import { readProjectConfig } from './service.js';
-import { type ApprovedResource, approvalDetail, approvalFor } from './tier-approvals.js';
+import {
+  type ApprovedResource,
+  approvalDetail,
+  approvalFor,
+  keepHeldAct,
+} from './tier-approvals.js';
 import {
   looseningRefusals,
   policyLoosenings,
@@ -117,10 +122,13 @@ export async function admittedAt(
   projectId: string,
   decision: TierDecision,
   resources: ApprovedResource[],
+  door: string | null = null,
 ) {
   if (decision.reach === 'allow') return true;
   if (decision.reach !== 'approval') return false;
-  return (await approvalFor(projectId, resources, decision.act)) !== null;
+  if ((await approvalFor(projectId, resources, decision.act)) !== null) return true;
+  await keepHeldAct(projectId, decision.act, resources, door);
+  return false;
 }
 
 export async function requireAgentTier(
@@ -148,6 +156,7 @@ export async function requireAgentTier(
     });
     return;
   }
+  if (decision.reach === 'approval') await keepHeldAct(projectId, act, [resource], door);
   throw tierActExceeds(
     decision,
     grantors,

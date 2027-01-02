@@ -5,7 +5,7 @@
 // from another project cannot hide it from the check.
 
 import type { ServerEnvironment } from '@forge/contracts/servers';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { users } from '../db/schema-auth.js';
 import { serverCommands, servers } from '../db/schema-servers.js';
@@ -44,6 +44,19 @@ export async function approverFault(
     }
   }
   return null;
+}
+
+/** Whether a person may decide this held order, refused naming the machine's set where not (ISS-2418 c4). */
+export async function orderApproverFault(
+  projectId: string,
+  commandId: string,
+  userId: string,
+): Promise<Refusal | null> {
+  const [row] = await db
+    .select({ serverId: serverCommands.serverId })
+    .from(serverCommands)
+    .where(and(eq(serverCommands.projectId, projectId), eq(serverCommands.id, commandId)));
+  return row ? approverFault([row.serverId], userId) : null;
 }
 
 /** One history row for a change of a machine's set: who changed it, and the set before and after. */

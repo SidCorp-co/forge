@@ -135,8 +135,12 @@ export { isTestProject, TEST_PROJECT_ROOM, testProjectRoomRefusal } from './test
 export {
   approvalDetail,
   approvalFor,
+  approvalForOrder,
   approvingPermission,
+  type HeldAct,
+  keepHeldAct,
   keepTierApproval,
+  openHeldActs,
   TIER_APPROVAL_MINUTES,
 } from './tier-approvals.js';
 export {

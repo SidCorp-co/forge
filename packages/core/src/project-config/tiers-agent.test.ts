@@ -7,6 +7,7 @@ vi.mock('./production-acts.js', () => ({ recordProductionAct: async () => true }
 vi.mock('./tier-approvals.js', () => ({
   approvalFor: async () => null,
   approvalDetail: () => ({}),
+  keepHeldAct: async () => null,
 }));
 vi.mock('./ports.js', () => ({
   projectConfigPorts: () => ({

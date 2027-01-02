@@ -6,7 +6,12 @@ import { provideCaseOrderPort, provideCaseSeatAbsence } from './cases/index.js';
 import { provideChatNamesPort, reopenOnCheckFail } from './issues/index.js';
 import { provideRoomIncidents, provideUnprovenRooms } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
-import { caseOrderReach, readServerData, serviceDeployStates } from './servers/index.js';
+import {
+  caseOrderReach,
+  orderApproverFault,
+  readServerData,
+  serviceDeployStates,
+} from './servers/index.js';
 import {
   chatNamesOfProject,
   incidentsOwedTo,
@@ -25,6 +30,7 @@ export function provideSupportPorts(): void {
       wakeMastersForProject({ projectId, issueId: null, status: 'open' }),
     readServerData: (projectId, actor, request) => readServerData(projectId, actor, request),
     serviceDeployStates,
+    orderApproverFault,
   });
   provideSupportReplayPorts({ reopenOnCheckFail });
   provideRoomIncidents(incidentsOwedTo);

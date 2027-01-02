@@ -21,6 +21,12 @@ export interface SupportLivePorts {
   >;
   /** The deploy state of the project's own services on server-agent machines, read-only. */
   serviceDeployStates(projectId: string): Promise<readonly object[]>;
+  /** Why a person may not decide this held server order (not in its machine's set), or null. */
+  orderApproverFault(
+    projectId: string,
+    commandId: string,
+    userId: string,
+  ): Promise<{ code: string; path: string; detail: string } | null>;
 }
 
 const slot = portSlot<SupportLivePorts>('support', 'provideSupportLivePorts');
