@@ -6,6 +6,7 @@
  * issue and the one door that ends it (the one criteria add after landing), and the draft's standing
  * refusal names the same issue and door. Over REST, real Postgres.
  *
+ * @direct-test-of packages/core/src/release-batch/release-standing-draft.ts
  * @direct-test-of packages/core/src/release-batch/record-no-criteria.ts
  * @direct-test-of packages/core/src/release-batch/recorded-landing.ts
  * @direct-test-of packages/core/src/release-batch/release-standing.ts
@@ -17,6 +18,7 @@
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../src/db/client.js';
+import { releaseActsOwed } from '../../src/release-batch/master-owed-acts.js';
 import { api, patToken } from '../helpers/api.js';
 import { seedIssueStatus } from '../helpers/factories.js';
 import {
@@ -176,6 +178,19 @@ describe('a draft whose every issue an earlier release already records, no produ
     expect(refusal?.detail).toContain('Declare production');
     expect(refusal?.detail).toContain('released, not deployed');
     expect(await runsOf(), 'no release was written for the live declaration').toBe(before);
+
+    // ISS-2276 c38: the same door settles it by a drop, and the master line no longer names it
+    expect(refusal?.detail).toContain('"decision": "drop"');
+    const dropped = await api(
+      world.token,
+      'POST',
+      `/api/projects/${world.projectId}/releases/${version}/standing`,
+      { decision: 'drop', issueIds: [issue], why: 'its landing is recorded under 0.5.0' },
+    );
+    expect(dropped.status, JSON.stringify(dropped.body)).toBe(201);
+    expect(await draftsOf(), 'no draft takes it back').toHaveLength(0);
+    const owed = (await releaseActsOwed(world.projectId)).map((a) => a.version);
+    expect(owed).not.toContain(version);
   });
 });
 

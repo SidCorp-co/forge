@@ -128,7 +128,7 @@ export async function declareDraftLive(args: {
         : '';
     throw refuseRelease(
       'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed. Where some or all of its issues shipped under another version, record each under the one that shipped it (POST /api/projects/${projectId}/shipped-in-records with its issueId, version and evidence).${way}`,
+      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed. Where some or all of its issues shipped under another version, record each under the one that shipped it (POST /api/projects/${projectId}/shipped-in-records with its issueId, version and evidence); where an earlier release already records an issue's landing, drop it from this draft with \`{ "decision": "drop", "issueIds": [...], "why": "..." }\`, which settles it until it lands again.${way}`,
     );
   }
   const notes = await rosterNotes(args.issueIds);
