@@ -77,7 +77,7 @@ export const SAID = {
 	},
 	"standing.gate.title.promotionMissing": { en: "Promotion missing" },
 	"standing.gate.outsideGitClose": {
-		en: "{subject} landed outside git, which no promotion ships: its holder closes each met in scope.",
+		en: "{subject} landed outside git; close each met in scope.",
 		vars: { subject: "said" },
 	},
 	"standing.gate.title.outsideGitClose": { en: "Landed outside git" },
@@ -1896,11 +1896,11 @@ export const SAID = {
 	},
 	"releases.rule.ended": { en: "the release has ended" },
 	"releases.rule.postDeployOwed": {
-		en: "shipped, and its record stays open: {n} post-deploy {criteria} still wait for a live verdict",
+		en: "shipped; its record stays open: {n} post-deploy {criteria} await a live verdict",
 		vars: { n: "count", criteria: "text" },
 	},
 	"releases.rule.partlyShipped": {
-		en: "partly shipped: {sites} never went live; record it live with {route} once it serves the release",
+		en: "partly shipped: {sites} never went live; once it serves, record with {route}",
 		vars: { sites: "text", route: "code" },
 	},
 	"forecast.event.transition": {
@@ -2034,7 +2034,7 @@ export const SAID = {
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.residueHeldEach": {
-		en: "releases {versions} each shipped part of this unclosed work: record each issue on the release that shipped it with {route}",
+		en: "releases {versions} shipped parts; record each issue on its release with {route}",
 		vars: { versions: "text", route: "code" },
 	},
 	"releases.rule.headHeldRecorded": {
