@@ -621,6 +621,11 @@ pub async fn supervise(
         if ended_on_refusal(panes, report, records, registry, activity, &live).await {
             continue;
         }
+        if let Some(reason) = pane_end::held_on_screen(panes, &live).await {
+            if conclude(panes, report, records, registry, &live, reason).await {
+                continue;
+            }
+        }
         let said = live.watch.session_id().and_then(|s| activity.get(s));
         let evidence = turn_evidence::read(
             &live.watch,

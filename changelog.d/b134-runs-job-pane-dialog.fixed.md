@@ -1,0 +1,1 @@
+A job pane standing on an interactive dialog, such as Claude Code's account switch, for five minutes with nothing drawn, or drawing nothing for two hours, is ended by the runner, its slot freed and the cause told to Forge.
