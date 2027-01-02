@@ -125,6 +125,16 @@ pub(crate) async fn preflight_refusal(
         )),
         // A fault of what was declared, such as a name that is only issue keys (ISS-2094): the open
         // would earn the same answer and end the run, so it is said here, before a row is written.
+        // FB-1931: a builder over an issue whose requirement has no current revision; core names
+        // the requirement and who may accept its revision, and no sweep lifts it.
+        Err(runner_platform::error::Error::Unagreed { said }) => Some(format!(
+            "core would not open a building run over these issues, so nothing was declared: {said}. Nothing was recorded"
+        )),
+        // Any other refusal core names: the open would earn it too, so the declaration is not
+        // written to succeed beside it (FB-1931).
+        Err(runner_platform::error::Error::Refused { said, .. }) => Some(format!(
+            "core would not open a run over these issues, so nothing was declared: {said}. Nothing was recorded"
+        )),
         Err(runner_platform::error::Error::Malformed { named, .. }) => Some(format!(
             "core refuses this declaration as written: {}. Nothing was recorded",
             named.join("; ")

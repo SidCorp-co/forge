@@ -10,8 +10,11 @@ import type { RunGiven, RunGivenIssue } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { pinnedAnchorsOf } from '../issues/index.js';
+import { PERSON_GATE_STEPS } from '@forge/contracts/person-gates';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
+import { RefusalError } from '../lib/refusal.js';
 import { baselineBehindHead, headNotCurrent } from '../lib/requirement-refusal.js';
+import { devicesPorts } from './ports.js';
 import { restartsSteps } from './run-take.js';
 
 type Reader = Pick<Tx, 'execute'>;
@@ -102,10 +105,36 @@ export async function givenAtDispatch(
 }
 
 /**
+ * Who may lift a drift refusal, said after it (FB-1931): the permission accepting a revision asks
+ * under the project's `approval_revisions` gate, and the door, naming the revision open to accept
+ * where there is one.
+ */
+async function withAccepter(
+  refusal: RefusalError,
+  projectId: string,
+  key: string,
+  proposed: number | null,
+): Promise<RefusalError> {
+  const gates = await devicesPorts().readGateModes(projectId);
+  const step = PERSON_GATE_STEPS.revisions;
+  const permission = gates.approval_revisions?.mode === 'enforce' ? step.on : step.off;
+  const door =
+    proposed === null
+      ? `no revision of ${key} is proposed, so one is proposed first (POST /api/projects/${projectId}/requirements/${key}/revisions) and then accepted`
+      : `revision ${proposed} is accepted at POST /api/projects/${projectId}/requirements/${key}/revisions/${proposed}/accept`;
+  const who = `Only a member holding ${permission} lifts this, by ${step.label}: ${door}, and the requirement agreed at it where a baseline pins another; a builder run is declared again after`;
+  return new RefusalError(
+    refusal.refusals.map((r) => ({ ...r, detail: `${r.detail}. ${who}` })),
+    refusal.fallbackCode,
+  );
+}
+
+/**
  * A box-declared run that takes an issue is refused as a claimed job is (REQ-4 BC-12): when the
  * issue's requirement head is not current, or its latest baseline pins another revision, the run
  * would be given criteria nobody agreed. Refused REQUIREMENT_REVISION_NOT_CURRENT, naming the
- * requirement; an issue with no requirement, or one with no baseline yet, is not this guard's.
+ * requirement and who may accept its revision; an issue with no requirement, or one with no
+ * baseline yet, is not this guard's. The preflight asks it too, so no row is written (FB-1931).
  */
 export async function refuseRequirementDrift(
   exec: Reader,
@@ -116,7 +145,9 @@ export async function refuseRequirementDrift(
   const rows = (await exec.execute(sql`
     SELECT r.req_seq, r.current_revision, rv.state AS head_state,
            (SELECT b.revision FROM requirement_baselines b WHERE b.requirement_id = r.id
-             ORDER BY b.revision DESC, b.seq DESC LIMIT 1) AS baseline_revision
+             ORDER BY b.revision DESC, b.seq DESC LIMIT 1) AS baseline_revision,
+           (SELECT p.revision FROM requirement_revisions p WHERE p.requirement_id = r.id
+               AND p.state = 'proposed' ORDER BY p.revision DESC LIMIT 1) AS proposed_revision
       FROM issues i
       JOIN requirements r ON r.id = i.requirement_id
       LEFT JOIN requirement_revisions rv
@@ -134,10 +165,14 @@ export async function refuseRequirementDrift(
       currentRevision: r.current_revision == null ? null : Number(r.current_revision),
       headState: r.head_state == null ? null : String(r.head_state),
     };
-    if (row.currentRevision === null || row.headState !== 'current') throw headNotCurrent(row);
     const refusal =
-      r.baseline_revision == null ? null : baselineBehindHead(row, Number(r.baseline_revision));
-    if (refusal) throw refusal;
+      row.currentRevision === null || row.headState !== 'current'
+        ? headNotCurrent(row)
+        : r.baseline_revision == null
+          ? null
+          : baselineBehindHead(row, Number(r.baseline_revision));
+    const proposed = r.proposed_revision == null ? null : Number(r.proposed_revision);
+    if (refusal) throw await withAccepter(refusal, projectId, row.key, proposed);
   }
 }
 

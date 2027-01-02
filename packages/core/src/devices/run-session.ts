@@ -52,7 +52,7 @@ import {
   type RunFailureCause,
   writeRunMetadata,
 } from '../pipeline/index.js';
-import { givenForRun } from './dispatch-given.js';
+import { givenForRun, refuseRequirementDrift } from './dispatch-given.js';
 import { type GateCondition, RUN_GATE_METADATA_KEY } from './gate-report.js';
 import { projectAdmission, runnerNotAdmitted } from './pool-admission.js';
 import { devicesPorts } from './ports.js';
@@ -141,6 +141,8 @@ export async function preflightRunSession(args: {
   const taken = takenBy(canonical, statuses, args.role);
   const { deviceId, projectId, role } = args;
   await refuseHeldTakeForSeqs(projectId, taken.seqs, role);
+  // the open refuses a builder on a drifted requirement (givenForRun); asked here so no row is written (FB-1931)
+  if (restartsSteps(role)) await refuseRequirementDrift(db, projectId, taken.seqs);
   const masterSessionId = await liveMasterSessionId({ deviceId, projectId });
   const asked = { projectId, deviceId, masterSessionId, keys: taken.keys };
   await refuseLeaseHeldBeforeOpen(db, role ? { ...asked, role } : asked);

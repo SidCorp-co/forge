@@ -3,7 +3,9 @@
  * REQUIREMENT_REVISION_NOT_CURRENT when its requirement's head is not current, as a claimed job is.
  * Replayed through the app's own routes against real Postgres: the agreed requirement opens a
  * builder run and records what it was given; the head planted not current refuses the builder,
- * names the requirement, opens nothing; a judge on the same issue is not stopped.
+ * names the requirement, opens nothing; a judge on the same issue is not stopped. The box's
+ * preflight, asked before its row is written, refuses the same builder naming who may accept the
+ * revision (FB-1931: a declare succeeded while core refused the session).
  *
  * @direct-test-of packages/core/src/devices/dispatch-given.ts
  */
@@ -117,6 +119,29 @@ describe('a declared run on an issue whose requirement head is not current', () 
       sql`SELECT count(*)::int AS n FROM pipeline_runs WHERE project_id = ${projectId}`,
     )) as unknown as Array<{ n: number }>;
     expect(after[0]?.n).toBe(before[0]?.n);
+  });
+
+  it('refuses the builder at the preflight, before any row, naming who may accept the revision', async () => {
+    const res = await api(box, 'POST', '/api/devices/me/run-sessions/preflight', {
+      projectId,
+      issueKeys: ['ISS-301'],
+      role: 'builder',
+    });
+    const refusals = ((res.body as Doc).error?.refusals ?? []) as Array<{
+      code: string;
+      detail: string;
+    }>;
+    expect(res.status, JSON.stringify(res.body)).toBeGreaterThanOrEqual(400);
+    expect(refusals[0]?.code).toBe('REQUIREMENT_REVISION_NOT_CURRENT');
+    expect(refusals[0]?.detail).toContain(req);
+    expect(refusals[0]?.detail).toMatch(/member holding (requirements\.approve|project\.write)/);
+    expect(refusals[0]?.detail).toContain(`/requirements/${req}/revisions`);
+    const judge = await api(box, 'POST', '/api/devices/me/run-sessions/preflight', {
+      projectId,
+      issueKeys: ['ISS-303'],
+      role: 'qa',
+    });
+    expect(judge.status, JSON.stringify(judge.body)).toBeLessThan(300);
   });
 
   it('does not stop a judge on a linked issue, nor a builder on an issue with no requirement', async () => {

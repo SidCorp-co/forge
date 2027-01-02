@@ -662,3 +662,94 @@ async fn a_declaration_lost_between_its_preflight_and_its_open_gives_back_its_tr
         "the run the declare wrote was left open"
     );
 }
+
+/// The control of `b`'s master, asking `client` as its core.
+fn ctl_with_core(b: &Box_, client: runner_transport::CoreClient) -> Arc<Control> {
+    let c = b.master_ctl();
+    Arc::new(Control {
+        tokens: crate::session_tokens::SessionTokens::at(b.dir.join("tokens2.json")),
+        activity: c.activity.clone(),
+        masters: c.masters.clone(),
+        ledger: c.ledger.clone(),
+        boot_id: c.boot_id.clone(),
+        config_dir: c.config_dir.clone(),
+        promises: std::sync::Mutex::new(GateMemory::default()),
+        drain: c.drain.clone(),
+        hosts: Arc::new(MasterIn(b.repo.clone())),
+        core: Some(Arc::new(client)),
+    })
+}
+
+const UNAGREED: &str = r#"{"error":{"code":"REQUIREMENT_REVISION_NOT_CURRENT","refusals":[{"code":"REQUIREMENT_REVISION_NOT_CURRENT","path":"","detail":"requirement REQ-9: its head is not set; a job is given only a current revision. Only a member holding project.write lifts this, by accepting a requirement revision: revision 2 is accepted at POST /api/projects/p/requirements/REQ-9/revisions/2/accept"}]}}"#;
+
+/// FB-1931 (ISS-2284 c130): a builder over an issue whose requirement has no current revision is
+/// refused at declare by the preflight, naming the requirement and who accepts its revision, and
+/// no row is written.
+#[tokio::test]
+async fn a_builder_over_a_requirement_with_no_current_revision_is_refused_before_any_row() {
+    let b = Box_::new();
+    let (client, _) = crate::test_core::fake_core(|path| match path {
+        "/api/devices/me/run-sessions/preflight" => (422, UNAGREED),
+        _ => (200, r#"{"ok":true}"#),
+    })
+    .await;
+    let ctl = ctl_with_core(&b, client);
+    let tree = b.repo.join(".claude/worktrees/iss-762");
+    let cut = Cut {
+        branch: "fix/iss-762",
+        from: Some("main"),
+    };
+    let reply = declare(&ctl, "ISS-762", &tree, Some(cut), Some(PEER)).await;
+    assert!(
+        !reply.ok,
+        "a declare over a drifted requirement answered ok: {reply:?}"
+    );
+    let said = reply.reason.unwrap_or_default();
+    assert!(
+        said.contains("REQ-9") && said.contains("member holding"),
+        "{said}"
+    );
+    assert_eq!(runs(&ctl), 0, "a refused declaration wrote a row");
+    assert!(!tree.exists(), "a refused declaration cut a tree");
+}
+
+const UNDECLARED: &str = r#"{"error":{"code":"POLICY_UNDECLARED","refusals":[{"code":"POLICY_UNDECLARED","path":"","detail":"project p declares no policy"}]}}"#;
+
+/// FB-1931: where the preflight admitted it (a core from before it asked, or a revision withdrawn
+/// between the two), the open core refuses is the declare's answer: not ok, the row ended, the tree
+/// given back. Sidchat's declare over ISS-762 succeeded with the refusal as a side line.
+#[tokio::test]
+async fn a_declare_never_succeeds_while_core_refuses_the_runs_session() {
+    let unagreed: fn(&str) -> (u16, &'static str) = |path| match path {
+        "/api/devices/me/run-sessions" => (422, UNAGREED),
+        _ => (200, r#"{"ok":true}"#),
+    };
+    let undeclared: fn(&str) -> (u16, &'static str) = |path| match path {
+        "/api/devices/me/run-sessions" => (422, UNDECLARED),
+        _ => (200, r#"{"ok":true}"#),
+    };
+    for (code, answer) in [("REQ-9", unagreed), ("POLICY_UNDECLARED", undeclared)] {
+        let b = Box_::new();
+        let (client, _) = crate::test_core::fake_core(answer).await;
+        let ctl = ctl_with_core(&b, client);
+        let tree = b.repo.join(".claude/worktrees/iss-762");
+        let cut = Cut {
+            branch: "fix/iss-762",
+            from: Some("main"),
+        };
+        let reply = declare(&ctl, "ISS-762", &tree, Some(cut), Some(PEER)).await;
+        assert!(!reply.ok, "{code}: a refused open answered ok: {reply:?}");
+        let said = reply.reason.unwrap_or_default();
+        assert!(said.contains(code) && said.contains("given back"), "{said}");
+        assert!(
+            !tree.exists(),
+            "{code}: the tree the declare cut was left on disk"
+        );
+        let held = ctl.ledger.lock().unwrap();
+        let rows = held.as_ref().unwrap().runs_for_master(MASTER).unwrap();
+        assert!(
+            rows.iter().all(|r| r.ended_by.is_some()),
+            "{code}: the run the declare wrote was left open"
+        );
+    }
+}

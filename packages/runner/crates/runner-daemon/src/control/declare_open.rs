@@ -75,6 +75,23 @@ pub(crate) async fn open_at_declare(
             crate::run_record::Settled::Not(why) => {
                 format!("core holds no open session for run {run_id} yet: {why}")
             }
+            // A declare never answers success while core refuses the run's session (FB-1931):
+            // sidchat's declare over ISS-762 succeeded with the refusal as a side line.
+            crate::run_record::Settled::Ended(why) => {
+                return Err(format!(
+                    "{why}; run {run_id} is not declared and the tree it cut is given back"
+                ))
+            }
+            crate::run_record::Settled::Refused(why) => {
+                if let Err(e) = led.end_run(run_id, "declare", &why) {
+                    tracing::error!(
+                        "[control] run {run_id}: {why}, and its ending could not be written: {e}"
+                    );
+                }
+                return Err(format!(
+                    "{why}. Run {run_id} is ended on this box and the tree it cut is given back; declare again once core admits it"
+                ));
+            }
         },
     )
 }
