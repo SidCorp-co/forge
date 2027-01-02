@@ -7,12 +7,14 @@ import { reembedWindowOpen } from '../lib/reembed-status.js';
 import { memoryThroughFind } from './memory-filter.js';
 import {
   RECALL_CHECK,
+  type RecallCorpus,
   type RecallSearcher,
   type RecallVerdict,
   recallCorpusSchema,
   recordRecallVerdict,
   runRecallCheck,
 } from './recall-check.js';
+import { SHIPPED_RECALL_CORPUS } from './recall-corpus.js';
 import { recallThroughFind } from './recall-filter.js';
 
 const WAIT_FOR_REEMBED_MS = 60_000;
@@ -30,17 +32,33 @@ export function servedSearcher(projectId: string, readerId: string): RecallSearc
   };
 }
 
-export async function runRecallCheckFrom(source: string): Promise<RecallVerdict> {
+/** The corpus a boot measures: the configured one (a path or inline JSON), else the one core ships. */
+export function recallCorpusOf(source: string | undefined): RecallCorpus {
+  if (!source) return SHIPPED_RECALL_CORPUS;
+  const held = source.trimStart().startsWith('{') ? source : readFileSync(source, 'utf8');
+  return recallCorpusSchema.parse(JSON.parse(held));
+}
+
+async function readerOf(corpus: RecallCorpus): Promise<{ projectId: string; ownerId: string }> {
+  const named =
+    'projectId' in corpus
+      ? { where: eq(projects.id, corpus.projectId), what: corpus.projectId }
+      : { where: eq(projects.slug, corpus.projectSlug), what: corpus.projectSlug };
+  const [project] = await db
+    .select({ id: projects.id, ownerId: projects.createdBy })
+    .from(projects)
+    .where(named.where);
+  if (!project) throw new Error(`this environment holds no project ${named.what}`);
+  if (!project.ownerId) throw new Error(`project ${named.what} has no owner to read as`);
+  return { projectId: project.id, ownerId: project.ownerId };
+}
+
+export async function runRecallCheckFrom(source: string | undefined): Promise<RecallVerdict> {
   let verdict: RecallVerdict;
   try {
-    const held = source.trimStart().startsWith('{') ? source : readFileSync(source, 'utf8');
-    const corpus = recallCorpusSchema.parse(JSON.parse(held));
-    const [owner] = await db
-      .select({ id: projects.createdBy })
-      .from(projects)
-      .where(eq(projects.id, corpus.projectId));
-    if (!owner?.id) throw new Error(`no project ${corpus.projectId} with an owner to read as`);
-    verdict = await runRecallCheck(corpus, servedSearcher(corpus.projectId, owner.id));
+    const corpus = recallCorpusOf(source);
+    const { projectId, ownerId } = await readerOf(corpus);
+    verdict = await runRecallCheck(corpus, servedSearcher(projectId, ownerId));
   } catch (err) {
     verdict = {
       check: RECALL_CHECK,
@@ -52,8 +70,11 @@ export async function runRecallCheckFrom(source: string): Promise<RecallVerdict>
   return recordRecallVerdict(verdict);
 }
 
+/**
+ * Once each boot's re-embed is done: every boot measures, with the configured corpus or the shipped one,
+ * so ops health never reads `recallCheck: null` for want of a person configuring it.
+ */
 export function scheduleRecallCheck(source: string | undefined): void {
-  if (!source) return;
   const attempt = () => {
     if (reembedWindowOpen()) {
       setTimeout(attempt, WAIT_FOR_REEMBED_MS).unref();
