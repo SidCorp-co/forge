@@ -132,15 +132,9 @@ interface ApprovalRun {
   version: string | null;
   releasedAt: Date | null;
   metadata: unknown;
-  /** Every commit the release record reads this run's criteria at (`criterion-reading.ts:headsOf`). */
   heads: Set<string>;
 }
 
-/**
- * The run as the release list and page weigh it: its version, its ship, and its heads (its tag's
- * commit, each approval's and attempt's commit, each merge step's head), so a pass at a head, or at
- * an ancestor of one, supersedes an earlier fail here exactly as it does there (ISS-2424).
- */
 async function approvalRunOf(runId: string): Promise<ApprovalRun> {
   const [[run], asked, attempts] = await Promise.all([
     db

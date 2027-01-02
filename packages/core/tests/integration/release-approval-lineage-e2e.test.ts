@@ -1,12 +1,5 @@
-/**
- * ISS-2424: the approve step weighs a carried criterion as the release list and page do. Planted
- * from sidpeak 0.91.0 / ISS-262 c3: approval asked at 60d795a99, where the judge failed c3; the fix
- * landed at 716f3a94e and passed there; the run reported its range up to 19a7d32c3 and owes its tag
- * on that head. The list counted the later in-lineage pass and told the approver to approve, and
- * the approve step, reading only the build approval was asked at, refused it as not proven.
- *
- * @direct-test-of packages/core/src/release-batch/approval-checklist.ts
- */
+// ISS-2424 (sidpeak 0.91.0 / ISS-262 c3): the approve step weighs a criterion as the release list does.
+// @direct-test-of packages/core/src/release-batch/approval-checklist.ts
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -42,7 +35,6 @@ beforeEach(async () => {
   });
 });
 
-/** The judge's verdict on `criterionId`, at `commit`, recorded at `at`. */
 async function verdict(
   issueId: string,
   criterionId: string,
@@ -58,7 +50,6 @@ async function verdict(
   `);
 }
 
-/** 0.91.0 cut with ISS-262, its range reported up to HEAD listing `listed`, approval asked at FAILED_AT. */
 async function sidpeak091(listed: string): Promise<{ runId: string; issueId: string }> {
   const issue = await createTestIssue(world.projectId, world.ownerId, 262, {
     status: 'in_progress',

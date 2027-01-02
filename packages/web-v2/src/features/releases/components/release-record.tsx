@@ -48,7 +48,6 @@ export function ReleaseTagLine({ r }: { r: Pick<ReleaseDetail, "releasedAt" | "t
   const time = useTimeFormat();
   const tag = r.tag ?? null;
   if (!tag && !r.releasedAt) return null;
-  // a tag put after the release shipped (REQ-169 BC-4) says who and when on hover, never inline
   const backfill = tag?.backfill;
   const backfilled = backfill
     ? t("releases.tagBackfilled", { who: backfill.by?.name ?? "—", when: time.dateTime(backfill.at) })

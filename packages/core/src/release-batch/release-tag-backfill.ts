@@ -1,8 +1,5 @@
-// REQ-169 (ISS-2428, FB-1850): a release Forge cut and recorded shipped before the project's source
-// host was bound kept no version tag (galewshot 0.16.1), and once bound the release tag door refused
-// it as not deployed outside Forge, so only a new cut could ever carry a tag. This puts `v<version>`
-// on the commit the release was recorded shipping, through the binding, and records who did it on the
-// release, whose page then shows the tag (`release-tag-record.ts:releaseTagOf`).
+// REQ-169 (ISS-2428, FB-1850): a release Forge recorded shipped before its source host was bound has
+// no tag, and gets it here at its recorded commit, through the binding, recorded on the release.
 
 import type { ReleasePerson, ReleaseTag } from '@forge/contracts/releases';
 import { releaseTagName } from '@forge/contracts/releases';
@@ -20,11 +17,9 @@ export interface ReleaseTagBackfilled {
   name: string;
   version: string;
   commit: string;
-  /** `created` where Forge put the tag now; `present` where it already stood on this commit. */
   state: 'created' | 'present';
   host: string;
   runId: string;
-  /** Who put it and when, as the release now records it; null where it already stood. */
   backfill: { by: ReleasePerson | null; at: string } | null;
 }
 
@@ -41,12 +36,6 @@ async function personOf(userId: string): Promise<ReleasePerson | null> {
   return p ? { id: userId, ...p } : null;
 }
 
-/**
- * Backfill the tag of `run`, a release of this project wearing `version`, at `commit`: refused by name
- * where Forge did not record it shipped, where `commit` is not the commit it shipped, where the
- * repository lacks that commit, or where the tag stands on another commit; answered `present`, with
- * nothing written, where it already stands on this one.
- */
 export async function backfillReleaseTag(args: {
   projectId: string;
   run: LineageRun;

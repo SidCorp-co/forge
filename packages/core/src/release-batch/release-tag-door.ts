@@ -54,7 +54,6 @@ export async function makeReleaseTag(args: {
   projectId: string;
   version: string;
   commit: string;
-  /** Who asks: recorded on a release whose tag is backfilled. */
   userId: string;
 }): Promise<ReleaseTagMade | ReleaseTagBackfilled> {
   const { projectId } = args;
@@ -71,7 +70,6 @@ export async function makeReleaseTag(args: {
 
   const declaration = await resolveReleaseDeclaration(projectId);
   if (declaration?.kind !== 'external') {
-    // a release Forge cut wears this version: its missing tag is backfilled (REQ-169), never made anew
     const runs = (await readLineageRuns(db, projectId)).filter((r) => r.version === version);
     const run = runs.find((r) => r.releasedAt !== null) ?? runs[0];
     if (run) return backfillReleaseTag({ projectId, run, version, commit, userId: args.userId });

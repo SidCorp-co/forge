@@ -73,7 +73,6 @@ function answerOf(metadata: unknown): ReleaseTag | null {
   };
 }
 
-/** Who put a tag after its release shipped, and when (REQ-169 BC-4); nothing where it was not backfilled. */
 function backfillOf(raw: unknown): Pick<ReleaseTag, 'backfill'> {
   if (typeof raw !== 'object' || raw === null) return {};
   const b = raw as { by?: Partial<ReleasePerson> | null; at?: unknown };

@@ -1,13 +1,7 @@
-/**
- * REQ-169 (ISS-2428, FB-1850): galewshot shipped 0.16.1 through a Forge cut before its source host
- * was bound, so no v0.16.1 tag was written, and once bound `POST /release-tags` refused it
- * RELEASE_TAG_NOT_DEPLOYED_OUTSIDE. The door now backfills the tag of a release Forge recorded as
- * shipped, at its recorded commit, through the binding, and records who did it on the release. The
- * source host is a stand-in map of tags and commits: no tag is written to a real repository.
- *
- * @direct-test-of packages/core/src/release-batch/release-tag-backfill.ts
- * @direct-test-of packages/core/src/release-batch/release-tag-door.ts
- */
+// REQ-169 (ISS-2428, FB-1850): galewshot 0.16.1 shipped through a Forge cut before its source host was
+// bound; the release tag door backfills its tag. The host is a stand-in: no real repository is written.
+// @direct-test-of packages/core/src/release-batch/release-tag-backfill.ts
+// @direct-test-of packages/core/src/release-batch/release-tag-door.ts
 
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,7 +53,6 @@ beforeEach(async () => {
   host.commits = new Set([SHIPPED, OTHER]);
 });
 
-/** 0.16.1 as Forge recorded it: cut, finished at SHIPPED and shipped, its tag never put (no host then). */
 async function release0161(shipped = true): Promise<string> {
   const metadata = {
     source: 'release-batch',
