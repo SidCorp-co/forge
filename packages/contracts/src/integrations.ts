@@ -460,7 +460,8 @@ export const GOOGLE_SHEETS_REFUSAL_CODES = [
 	"GOOGLE_UNREACHABLE",
 ] as const;
 
-export type GoogleSheetsRefusalCode = (typeof GOOGLE_SHEETS_REFUSAL_CODES)[number];
+export type GoogleSheetsRefusalCode =
+	(typeof GOOGLE_SHEETS_REFUSAL_CODES)[number];
 
 export const GOOGLE_SHEETS_REFUSAL_STATUSES = {
 	GOOGLE_NOT_GRANTED: 403,
