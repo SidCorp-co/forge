@@ -7,7 +7,7 @@ import { judgesOnly } from '../issues/index.js';
  * The issues a run takes: each one it holds a lease on and restarts a step for. An issue that is over
  * (closed or dropped) is taken by no run. A run declared to judge — `qa` on the running build,
  * `reviewer` on a code property against the diff (`issues/issue-resting.ts:JUDGING_RUN_ROLES`) —
- * carries every issue that is over untaken, beside the work it does take, writes verdicts on it and
+ * carries every issue that is over, and every one paused `on_hold`, untaken, beside the work it does take, writes verdicts on it and
  * moves no status; a fail reopens it through the finding path (forge-core-61's ruling, 2026-10-29,
  * under `VISION: state-never-lies`: never reopen an issue so it can be judged). A run declared under
  * another role builds, so every issue it names is taken and one that is over is refused by name
@@ -48,7 +48,9 @@ export function takenBy(
     });
     return { keys, seqs };
   };
-  if (role !== undefined && judgesOnly(role)) return keep((k) => !over(k));
+  // a judge over a paused issue leaves it parked: no lease, no status move (FB-1939)
+  if (role !== undefined && judgesOnly(role))
+    return keep((k) => !over(k) && statuses[k] !== 'on_hold');
   if (role === undefined && canonical.keys.length > 0 && canonical.keys.every(over)) {
     return { keys: [], seqs: [] };
   }

@@ -60,7 +60,7 @@ function remedy(
   id = '<issue id>',
 ): string {
   if (status === 'on_hold') {
-    return `A pause is lifted, not answered: return it with \`forge-runner api issues/${issueKey}/transition -X POST -d '{"toStatus":"<the status it left>","reason":"<why work resumes>"}'\` (the park's own record names the status it left), then declare again`;
+    return `A pause is lifted, not answered: return it with \`forge-runner api issues/${issueKey}/transition -X POST -d '{"toStatus":"<the status it left>","reason":"<why work resumes>"}'\` (the park's own record names the status it left), then declare again; to judge it where it stands, ${JUDGE_ROUTES}, which leaves it parked`;
   }
   if (PARK_STATUSES.includes(status)) {
     return 'Return it from its park first (answer what it waits on), then declare again';
