@@ -1,4 +1,5 @@
-// ISS-1535 c11: roto, marked a bot only in another group of the binding, answers the owner in Forge-Dev's thread jZG7C9PWzH3RpTFRK.
+// ISS-1535 c11: roto, marked a bot only in another group of the binding, answers the owner in Forge-Dev's thread jZG7C9PWzH3RpTFRK;
+// a desk agent no channel record marks answers in its own thread, known by its chat account's link to a Forge agent account.
 // @direct-test-of packages/core/src/support/agent-writers.ts
 // @direct-test-of packages/core/src/support/room-day.ts
 // @direct-test-of packages/core/src/support/reply-metrics.ts
@@ -15,7 +16,9 @@ import { createTestProject, createTestUser } from '../helpers/factories.js';
 const OWNER = 'owner-chuong';
 const AGENT = { key: 'grsL7cSkv2DuR54PE', label: 'roto' };
 const PERSON = { key: 'digital-key', label: 'digital' };
+const LINKED = { key: 'Hk3desk9AgentLink', label: 'desk-agent' };
 const ASKS = 11;
+const LINKED_ASKS = 3;
 
 let app: Awaited<typeof import('../../src/index.js')>['app'];
 let token: string;
@@ -59,6 +62,10 @@ async function seed(): Promise<void> {
   await db.execute(
     sql`INSERT INTO support_channels (project_id, rid) VALUES (${projectId}::uuid, 'rid-dev')`,
   );
+  const deskAgent = (await createTestUser({ kind: 'agent' })).id;
+  await db.execute(sql`
+    INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
+    VALUES ('rocketchat', 'chat.example', ${LINKED.key}, ${LINKED.label}, ${deskAgent}::uuid, 'channel_email_match')`);
 }
 
 async function said(
@@ -95,6 +102,11 @@ beforeAll(async () => {
     await said('jZG7C9PWzH3RpTFRK', { key: OWNER, label: 'chuongld' }, at, `Ask ${i}`);
     await said('jZG7C9PWzH3RpTFRK', AGENT, new Date(at.getTime() + 20_000), `**roto: answer ${i}`);
   }
+  for (let i = 0; i < LINKED_ASKS; i++) {
+    const at = new Date(Date.UTC(2026, 11, 31, 16, 5 * i, 0));
+    await said('desk-thread', { key: OWNER, label: 'chuongld' }, at, `Desk ask ${i}`);
+    await said('desk-thread', LINKED, new Date(at.getTime() + 15_000), `desk answer ${i}`);
+  }
   const asked = new Date('2026-12-31T15:00:00Z');
   await said('person-thread', { key: OWNER, label: 'chuongld' }, asked, 'Who is on call?');
   await said('person-thread', PERSON, new Date(asked.getTime() + 20_000), 'I am.');
@@ -106,7 +118,12 @@ describe("an agent on a member account answers in the room's day and the daily m
   it('reads none of the eleven asks roto answered as the owner waiting, and counts its answers as replies', async () => {
     const read = await dayOf();
     expect(read.ownerWaiting.filter((w) => w.thread === 'jZG7C9PWzH3RpTFRK')).toEqual([]);
-    expect(read.replies).toBe(ASKS);
+    expect(read.replies).toBe(ASKS + LINKED_ASKS);
+  });
+
+  it('reads an agent known only by its link to a Forge agent account as answering', async () => {
+    const read = await dayOf();
+    expect(read.ownerWaiting.filter((w) => w.thread === 'desk-thread')).toEqual([]);
   });
 
   it("keeps the owner waiting where only another person answered, and counts no person's message as a reply", async () => {
@@ -115,8 +132,8 @@ describe("an agent on a member account answers in the room's day and the daily m
     const metrics = await readReplyMetrics(projectId, day.since, day.until);
     // before c11: 0 replies to 24 messages, roto's answers read as messages members wrote
     expect({ replies: metrics.replies, messages: metrics.messages }).toEqual({
-      replies: ASKS,
-      messages: ASKS + 2,
+      replies: ASKS + LINKED_ASKS,
+      messages: ASKS + LINKED_ASKS + 2,
     });
   });
 });

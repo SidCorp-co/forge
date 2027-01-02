@@ -1,7 +1,10 @@
-// ISS-1535 c11: an agent a channel record marks a bot, or a switch's outside agent, answers on a member account; a mark in one group of a binding holds in all.
+// ISS-1535 c11: an agent a channel record marks a bot, a switch's outside agent, or a chat account linked
+// to a Forge agent account (`users.kind`), answers on a member account; a mark in one group of a binding holds in all.
 
-import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { users } from '../db/schema-auth.js';
+import { assistantSpeakerLinks, speakerLinkNamings } from '../db/schema-speaker-links.js';
 import {
   supportActions,
   supportChannelMembers,
@@ -32,11 +35,42 @@ export async function agentWritersAt(scope: {
         sql`'bot' = ANY(${supportChannelMembers.roles})`,
       ),
     );
-  const keys = new Set(outside.map((o) => o.key));
+  const keys = new Set([
+    ...outside.map((o) => o.key),
+    ...(await agentAccountKeys(scope.projectIds)),
+  ]);
   const names = new Set(recorded.map((r) => r.name.toLowerCase()));
   return (key, label) =>
     (key !== null && (keys.has(key) || names.has(key.toLowerCase()))) ||
     (label !== null && names.has(label.toLowerCase()));
+}
+
+/** The chat accounts a confirmed link or a standing admin naming ties to a Forge agent account. */
+async function agentAccountKeys(projectIds: readonly string[]): Promise<string[]> {
+  const agent = eq(users.kind, 'agent');
+  const [linked, named] = await Promise.all([
+    db
+      .select({ key: assistantSpeakerLinks.externalId })
+      .from(assistantSpeakerLinks)
+      .innerJoin(users, eq(users.id, assistantSpeakerLinks.userId))
+      .where(and(eq(assistantSpeakerLinks.source, 'rocketchat'), agent)),
+    db
+      .select({ key: speakerLinkNamings.externalId })
+      .from(speakerLinkNamings)
+      .innerJoin(users, eq(users.id, speakerLinkNamings.userId))
+      .where(
+        and(
+          eq(speakerLinkNamings.source, 'rocketchat'),
+          isNull(speakerLinkNamings.undoneAt),
+          or(
+            isNull(speakerLinkNamings.projectId),
+            inArray(speakerLinkNamings.projectId, [...projectIds]),
+          ),
+          agent,
+        ),
+      ),
+  ]);
+  return [...linked, ...named].map((r) => r.key);
 }
 
 export async function agentWritersOfBindings(bindingIds: readonly string[]): Promise<WriterTest> {
