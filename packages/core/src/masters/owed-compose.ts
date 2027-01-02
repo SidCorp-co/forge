@@ -9,6 +9,7 @@ import { heldQuiet, releaseHoldsLapsed, watchedStandings } from './hold-watch.js
 import { lastFinishedPassStart } from './last-pass.js';
 import { type Admissible, masterWork, type Owed } from './owed.js';
 import { actionableOwed } from './owed-actionable.js';
+import { readCleanupLeft } from './owed-cleanup-left.js';
 import { holdOffOf, lineOf, withHolds } from './owed-held.js';
 import { idleOwed, takeableRows } from './owed-idle.js';
 import { readLiveChecks } from './owed-live-checks.js';
@@ -267,6 +268,7 @@ function readParts(deviceId: string, projectId: string, signal?: AbortSignal, re
       'stopped-deploys',
       async () => (await ports.stoppedDeploysOwed?.(projectId)) ?? [],
     ),
+    cleanupLeft: take('cleanupLeft', 'cleanup-left', () => readCleanupLeft(projectId)),
     releaseRunsEnded: take('releaseRunsEnded', 'release-runs-ended', async () => {
       const since = (await lastFinishedPassStart(projectId)) ?? new Date(Date.now() - DAY_MS);
       return (await ports.releaseRunsEndedOwed?.(projectId, since)) ?? [];
@@ -360,6 +362,7 @@ async function assemble(projectId: string, p: OwedParts): Promise<OwedComposed> 
     productDebt: p.productDebt,
     stoppedDeploys: p.stoppedDeploys,
     releaseRunsEnded: p.releaseRunsEnded,
+    cleanupLeft: p.cleanupLeft,
     reviews: p.reviews,
     ...p.liveChecks,
     ...heldApart(p.releaseHolds, p.standings),

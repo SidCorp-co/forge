@@ -3,8 +3,9 @@
 // from its owner's face (ISS-1516).
 
 import { provideCaseOrderPort, provideCaseSeatAbsence } from './cases/index.js';
+import { cleanupLeftOwed } from './cleanup/index.js';
 import { provideChatNamesPort, reopenOnCheckFail } from './issues/index.js';
-import { provideRoomIncidents, provideUnprovenRooms } from './masters/index.js';
+import { provideCleanupLeft, provideRoomIncidents, provideUnprovenRooms } from './masters/index.js';
 import { listRunStanding } from './runs/index.js';
 import { caseOrderReach, readServerData, serviceDeployStates } from './servers/index.js';
 import {
@@ -30,6 +31,8 @@ export function provideSupportPorts(): void {
   provideRoomIncidents(incidentsOwedTo);
   provideChatNamesPort({ chatNamesOfProject });
   provideUnprovenRooms(unprovenRoomsOf);
+  // what a cleanup run left unreported, said on the master's pass beside the rooms (ISS-2284 c70)
+  provideCleanupLeft(cleanupLeftOwed);
   provideCaseSeatAbsence(roomAgentAbsence);
   provideCaseOrderPort(caseOrderReach);
 }

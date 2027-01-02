@@ -285,7 +285,15 @@ describe('a cleanup fire whose box says what its session left (ISS-2284 c129)', 
     const ended = (await ledger()).body.window.lastRun;
     expect(ended).toMatchObject({ id: fireId, status: 'failed', reported: false });
     expect(ended.leftWork).toMatchObject({ box: 'sid-xeon-1', trees: [tree], unread: null });
+    // ISS-2284 c70: the master's next pass says what the next brief says, while the next run works
+    const { cleanupLeftOwed } = await import('../../src/cleanup/index.js');
+    const { cleanupLeftLine } = await import('../../src/masters/owed-cleanup-left.js');
+    const passSays = async () => cleanupLeftLine(await cleanupLeftOwed(projectId));
+    const left = `On box sid-xeon-1 it left: ${tree.worktree} on cleanup/weekly-kr-report at ${tree.commit}, 1 commit(s) on no remote.`;
+    expect(await passSays()).toContain(`The cleanup run ${fireId} ended at`);
+    expect(await passSays()).toContain(left);
     const next = await liveFire(scheduleId);
+    expect(await passSays()).toContain(left);
     const plan = await cleanupFirePlan({ projectId, fireId: next.fireId });
     const brief = plan.kind === 'run' ? plan.prompt : plan.kind;
     expect(brief).toContain(`The cleanup run ${fireId} ended at`);
