@@ -80,7 +80,7 @@ export const MASTER_VOICED_RECORD_REST_CARDS = {
         when: 'an act you made is refused TIER_ACT_EXCEEDS with `approval`, and the person it names says yes to it in a room your project reaches',
         do: 'ask them in the room whether they agree, naming the act; record their yes: `rid`, `thread`, `message` of their own message, `act` and `resource` { kind, name } as the refusal named them; then make the same call again',
         watch:
-          'a question (SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION), a no, a wait or a remark (SUPPORT_TIER_APPROVAL_MESSAGE_NOT_A_YES) and a yes naming no held act (SUPPORT_RULING_MESSAGE_NOT_THE_ACT, SUPPORT_TIER_APPROVAL_NOTHING_HELD) approve nothing; so does a writer without the role (SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE) or outside a machine’s approvers (SUPPORT_TIER_APPROVAL_NOT_AN_APPROVER)',
+          'a question, a no, a wait or a remark approves nothing, nor does a yes naming no held act or one from a writer without the role or outside a machine’s approvers; each refusal names which',
       },
     ],
     practice: [

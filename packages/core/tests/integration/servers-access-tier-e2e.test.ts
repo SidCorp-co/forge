@@ -1,11 +1,6 @@
-/**
- * ISS-2418 c1, c2: an agent's read-only database account on a production machine follows the
- * project's tier policy like every act, waiting for a person only where the policy holds a read, and
- * the grant, approved at once or by a person, is recorded as a production act with its credential.
- *
- * @direct-test-of packages/core/src/servers/access-tier.ts
- * @direct-test-of packages/core/src/servers/access.ts
- */
+// ISS-2418 c1, c2: an agent's read-only database account follows the tier policy and its grant is recorded.
+// @direct-test-of packages/core/src/servers/access-tier.ts
+// @direct-test-of packages/core/src/servers/access.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';

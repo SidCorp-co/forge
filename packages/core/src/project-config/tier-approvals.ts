@@ -61,13 +61,9 @@ const namedOf = (resources: readonly ApprovedResource[]): Named[] =>
     .filter((r): r is Named => typeof r?.name === 'string' && r.name.length > 0)
     .map((r) => ({ kind: r.kind, name: r.name }));
 
-// a word admits one act: every check of that act inside one request reads the word it used
 const usedInRequest = new WeakMap<object, Map<string, typeof tierApprovals.$inferSelect>>();
 
-/**
- * The word that admits this act, used now (ISS-2418 c4): one recorded for an act held on exactly
- * these resources, or fewer of them, never a server order's, and not used before.
- */
+// a word recorded for an act held on these resources (or fewer), never a server order's, admits it once
 export async function approvalFor(
   projectId: string,
   resources: readonly ApprovedResource[],
@@ -101,7 +97,6 @@ export async function approvalFor(
   return row ?? null;
 }
 
-/** The word recorded for this one held server order, used now; none once it has admitted it. */
 export async function approvalForOrder(projectId: string, commandId: string) {
   const [row] = await db
     .update(tierApprovals)
@@ -118,10 +113,6 @@ export async function approvalForOrder(projectId: string, commandId: string) {
   return row ?? null;
 }
 
-/**
- * Keep that the project's own tier policy held this act for a person's word: what a word answers.
- * The same act still open is kept once, so a retried call adds nothing to answer.
- */
 export async function keepHeldAct(
   projectId: string,
   act: TierAct,
@@ -147,10 +138,6 @@ export async function keepHeldAct(
   return row?.id ?? null;
 }
 
-/**
- * The acts held in this project for a word of `act` in the day before `at` that no word has
- * answered yet, newest first: what a person's word written at `at` can answer.
- */
 export async function openHeldActs(projectId: string, at: Date, act: TierAct): Promise<HeldAct[]> {
   const since = new Date(at.getTime() - HELD_ACT_HOURS * 3_600_000);
   return db

@@ -135,10 +135,7 @@ type Order = {
   params: Record<string, unknown>;
 };
 
-/**
- * ISS-2418 c4: a person's word decides the one held order it answered, the same order ordered again;
- * a word on the machine opens no other order on it, and it decides that order once.
- */
+// ISS-2418 c4: a word decides the one held order it answered, once, when that order is ordered again
 export async function wordedOrder(projectId: string, route: { state: string }, order: Order) {
   if (route.state !== 'waiting_approval') return null;
   for (const twin of await waitingTwins(projectId, order)) {
@@ -167,7 +164,6 @@ async function waitingTwins(projectId: string, order: Order): Promise<CommandRow
     .limit(20);
 }
 
-/** A held order is kept as the act a person's word answers, naming the order (ISS-2418 c4). */
 export async function holdForWord(projectId: string, row: CommandRow, act: TierDecision['act']) {
   if (row.state !== 'waiting_approval') return;
   const held = [{ kind: 'server', name: row.serverName }];

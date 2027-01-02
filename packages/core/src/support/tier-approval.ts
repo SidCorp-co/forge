@@ -1,6 +1,4 @@
-// ISS-2418 c4: a person's word in a room, recorded by any agent of the project, approves the act
-// its tier policy held; core checks the message, that it says yes (never a question, a refusal or a
-// remark), that it names an act held before it was written, and that its author may decide it.
+// ISS-2418 c4: any agent records a person's room word; it approves only a yes naming an act held before it.
 
 import { TIER_ACTS } from '@forge/contracts/tiers';
 import type { Hono } from 'hono';
@@ -150,11 +148,7 @@ const actionOf = (h: HeldAct) => (h.door ?? '').replace(/^server\./, '');
 const namesAction = (text: string | null, action: string) =>
   action !== '' && (namesTerm(text, action) || namesTerm(text, action.replace(/_/g, ' ')));
 
-/**
- * The held acts a yes answers, each of which it names (ISS-2418 c4): a held server order by its
- * action, or by its machine where only one order waits there; any other act by a resource it was
- * held on beside the one cited, or by the cited one where only that act holds it.
- */
+// a held order is named by its action; another act by a resource beside the cited one, or the cited one alone
 function answeredBy(
   text: string | null,
   cited: Resource,
@@ -177,7 +171,6 @@ function answeredBy(
   };
 }
 
-/** Why the person may not decide these acts: a permission one of their resources needs, or a machine's set. */
 async function deciderFault(
   projectId: string,
   userId: string,

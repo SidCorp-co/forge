@@ -1,6 +1,5 @@
-// ISS-2418 c1, c2, c4 (1202's and 1204's judges): a server order runs at once unless the project's
-// own policy holds it; a held order approved leaves its act with who approved it, and a word opens
-// the one order it answered, once, and no other order on the machine.
+// ISS-2418 c1, c2, c4: a server order waits only where the policy holds it, is recorded when approved,
+// and a word opens the one order it answered, once.
 // @direct-test-of packages/core/src/servers/approval.ts
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/exec-argv.ts

@@ -1,6 +1,4 @@
-// A declared read off the exec door's read-only form runs at once unless the project's tier policy
-// holds that command for a person (ISS-2418 c1, master decision of 2027-01-01); where it holds it,
-// the declaration, as written, is approved once by the machine's approvers (REQ-126).
+// A declared read waits for its approvers only where the tier policy holds its command (REQ-126, ISS-2418 c1).
 
 import {
   type ServerCommandRequest,
@@ -30,7 +28,6 @@ export const declaredParamsOf = (read: ServerDeclaredRead) => ({
 
 const offForm = (read: ServerDeclaredRead) => execPathOf(read.command) !== 'read';
 
-/** Whether ordering this read's command would wait for a person under the project's tier policy. */
 async function policyHolds(projectId: string, read: ServerDeclaredRead): Promise<boolean> {
   const found = await resolveServer(projectId, read.server, read.service);
   if (!found.ok) return true;
@@ -58,7 +55,6 @@ async function policyHolds(projectId: string, read: ServerDeclaredRead): Promise
   return 'refusal' in reached || reached.entry.needsApproval;
 }
 
-/** A declaration waits for its approvers only off the read-only form and where the policy holds it. */
 export const needsApproval = async (projectId: string, read: ServerDeclaredRead) =>
   offForm(read) && (await policyHolds(projectId, read));
 

@@ -29,8 +29,7 @@ import { seedTierPolicy } from '../helpers/tier-policy.js';
 // @direct-test-of packages/core/src/support/names-the-act.ts
 // @direct-test-of packages/core/src/project-config/tier-approvals.ts
 // @direct-test-of packages/core/src/servers/approvers.ts
-// ISS-2418 c4: where a project's own tier policy holds an act, a person's yes in a room, recorded by
-// any agent of the project, approves the one held act it names, once; anything else is refused.
+// ISS-2418 c4: where the tier policy holds an act, a person's yes in a room approves the one act it names, once.
 
 const w = new SupportWorld();
 let chat: StandInRocketChat;
@@ -114,7 +113,6 @@ beforeAll(async () => {
       production: { tier: 'production', deploysFrom: 'main', deployment: { mode: 'external' } },
     },
   });
-  // the master's own credential and its box, as the room it voices is served
   await mintPat({
     userId: w.ownerId,
     name: 'forge-master',

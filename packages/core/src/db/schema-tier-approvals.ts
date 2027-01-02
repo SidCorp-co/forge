@@ -4,12 +4,7 @@ import { check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm
 import { users } from './schema-auth.js';
 import { projects } from './schema-projects.js';
 
-/**
- * A person's word in a Forge-bound room that approves one act on one resource where the project's
- * own tier policy chooses approval (ISS-2418 c4), recorded by an agent of the project citing the
- * message. It holds the message's id, never its text. It answers one held act (`held_act_id`) and
- * admits it once: `used_at` is set by the act it admitted.
- */
+// ISS-2418 c4: a person's word in a room answers one held act, once; it keeps the message id, never its text.
 export const tierApprovals = pgTable(
   'tier_approvals',
   {
@@ -39,12 +34,6 @@ export const tierApprovals = pgTable(
   }),
 );
 
-/**
- * An agent's act the project's own tier policy held for a person's word (ISS-2418 c4): what a word
- * in the room answers. A word written before the act was held answers nothing. It names every
- * resource the act was checked on (a variable and its environment, a profile and its secret), and a
- * held server order names that order (`ref`), so a word answers that act and no other.
- */
 export const tierHeldActs = pgTable(
   'tier_held_acts',
   {
@@ -55,7 +44,6 @@ export const tierHeldActs = pgTable(
     act: text('act', { enum: TIER_ACTS }).notNull(),
     resources: jsonb('resources').$type<{ kind: string; name: string }[]>().notNull(),
     door: text('door'),
-    /** The held server order's id, where the act held is one. */
     ref: uuid('ref'),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
   },

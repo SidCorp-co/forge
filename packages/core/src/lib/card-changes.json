@@ -885,7 +885,7 @@
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/tier-approvals": {
-    "hash": "548ddc6285bdf30a",
+    "hash": "b2ef501661bcd55b",
     "on": "2027-01-02",
     "by": "ISS-2418"
   },

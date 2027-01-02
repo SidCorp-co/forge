@@ -1,5 +1,4 @@
-// ISS-2418 c1, c2: an agent's read-only database account follows the project's tier policy like
-// every act, waiting for a person only where the policy holds a read; a granted one is recorded.
+// ISS-2418 c1, c2: an agent's read-only database account follows the tier policy; a granted one is recorded.
 
 import type { ServerAccessKind, ServerEnvironment } from '@forge/contracts/servers';
 import type { TierAct } from '@forge/contracts/tiers';
@@ -17,7 +16,6 @@ const resourceOf = (m: Machine) => ({
   serverEnvironment: m.environment,
 });
 
-/** How an agent's ask for a read-only database account is routed: at once, held, or refused by the tier. */
 export async function accessRoute(
   projectId: string,
   machine: Machine,
@@ -36,7 +34,6 @@ export async function accessRoute(
   };
 }
 
-/** The production act a grant leaves once it is approved, at once or by a person (ISS-2418 c2). */
 export async function recordGrantedAccess(
   projectId: string,
   row: GrantRow,

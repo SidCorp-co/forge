@@ -46,7 +46,6 @@ export async function approverFault(
   return null;
 }
 
-/** Whether a person may decide this held order, refused naming the machine's set where not (ISS-2418 c4). */
 export async function orderApproverFault(
   projectId: string,
   commandId: string,
