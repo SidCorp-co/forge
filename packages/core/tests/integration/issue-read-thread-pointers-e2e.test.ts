@@ -1,11 +1,6 @@
-/**
- * ISS-2429 (FB-1929): the issue read answered `comments: []` and `activity: []` whatever the issue
- * held, so a run read an issue with fifty comments as one with none. It now names how many of each
- * the issue holds and the route that lists them, and the count agrees with that route's own total.
- *
- * @direct-test-of packages/core/src/issues/thread-pointers.ts
- * @direct-test-of packages/core/src/issues/project-issue-routes.ts
- */
+// The issue read names how many comments and activity rows it holds and the route that lists them (ISS-2429).
+// @direct-test-of packages/core/src/issues/thread-pointers.ts
+// @direct-test-of packages/core/src/issues/project-issue-routes.ts
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';

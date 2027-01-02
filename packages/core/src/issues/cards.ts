@@ -107,7 +107,6 @@ export const ISSUE_REST_CARDS = {
       'Each total is the count its route holds, so a page shorter than it means read on.',
     ],
     example: {},
-    // FB-1929: the read answered `comments: []` over 50 comments, and a run wrote a wrong record from it
     redFlag:
       'Writing a record about an issue from this read alone while `comments.total` says its thread holds what you have not read.',
     family: 'issue-work',

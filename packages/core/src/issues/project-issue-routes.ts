@@ -91,7 +91,6 @@ export async function issueDetailOf(issue: IssueRow) {
       key: serialized.displayId,
       text: [issue.title, issue.description, issue.acceptanceCriteria].filter(Boolean).join('\n'),
     }),
-    // how many comments and activity entries it holds and where each is read, never an empty list (ISS-2429)
     ...(await threadPointersOf(issue.id)),
   };
 }
