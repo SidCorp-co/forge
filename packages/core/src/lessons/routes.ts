@@ -125,7 +125,9 @@ lessonRoutes.post(
       actor: actorOf(c),
       body: c.req.valid('json'),
     });
-    const answer: RaiseConfusionResponse = { lesson: { key: moved.key, status: moved.status } };
+    const answer: RaiseConfusionResponse = {
+      lesson: { key: moved.key, status: moved.status, waitsOn: moved.waitsOn },
+    };
     return c.json(answer, 201);
   },
 );

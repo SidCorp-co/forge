@@ -278,7 +278,7 @@ export const RAISE_CONFUSION_SHAPE =
 
 /** What raising a confusion answers: the lesson it holds, as it now stands. */
 export interface RaiseConfusionResponse {
-	lesson: { key: string; status: LessonStatus };
+	lesson: { key: string; status: LessonStatus; waitsOn: string };
 }
 
 /** The outbox events the lessons module reads. */

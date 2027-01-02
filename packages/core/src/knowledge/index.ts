@@ -19,6 +19,7 @@ export {
   lessonEntrySlug,
   lessonsMonthSlug,
   markLessonEntryInvalid,
+  markLessonEntryWaiting,
   putLessonEntry,
   putLessonsMonthEntry,
   selectLessonEntries,

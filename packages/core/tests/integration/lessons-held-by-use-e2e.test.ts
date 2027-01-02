@@ -20,7 +20,7 @@
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { ok, requester, settleOutbox } from '../helpers/ecosystem-world.js';
+import { type Doc, ok, requester, settleOutbox } from '../helpers/ecosystem-world.js';
 import {
   addProjectMember,
   createTestIssue,
@@ -142,7 +142,12 @@ describe('a confusion re-anchors a lesson its anchor does not describe (c4)', ()
         },
         recommended: { resolution: 'keep' },
       });
-    ok(await raise(), 201);
+    const raised = await raise();
+    ok(raised, 201);
+    const waitsOn = async () =>
+      ((await say('member', 'GET', at(`/knowledge/lesson-${n}`))).json.metadata as Doc).waitsOn;
+    expect(raised.json.lesson.waitsOn).toMatch(/settlement of this unclear confusion/);
+    expect(await waitsOn()).toBe(raised.json.lesson.waitsOn);
     const wrong = await pass({
       settle: {
         resolution: 'keep',
@@ -159,6 +164,7 @@ describe('a confusion re-anchors a lesson its anchor does not describe (c4)', ()
         )
       )[0];
     expect((await anchorOf())?.anchor).toBe(`card:${CARD}`);
+    expect(await waitsOn()).toMatch(/a right anchor: the settlement named card:no\.such-card/);
     // a card that is real but neither offered nor named is a guess, and waits (round 1's example)
     const guessed = await pass({
       settle: {
@@ -179,6 +185,7 @@ describe('a confusion re-anchors a lesson its anchor does not describe (c4)', ()
       },
     });
     expect(await anchorOf()).toEqual({ status: 'approved', anchor: 'card:support.requirements' });
+    expect(await waitsOn()).toBeUndefined();
   });
 });
 

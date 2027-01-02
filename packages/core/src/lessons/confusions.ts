@@ -17,6 +17,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { lessonApplications, lessonConfusions, lessons } from '../db/schema-lessons.js';
+import { markLessonEntryWaiting } from '../knowledge/index.js';
 import { movedRow, transition } from '../lifecycle/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
 import { refuseUnknownAnchor } from './anchor-card.js';
@@ -143,7 +144,7 @@ export async function raiseConfusion(input: {
   ref: string;
   actor: LessonActor;
   body: RaiseConfusionRequest;
-}): Promise<LessonMoved> {
+}): Promise<LessonMoved & { waitsOn: string }> {
   const { projectId, actor, body } = input;
   return db.transaction(async (tx) => {
     await lockLessons(tx, projectId);
@@ -169,7 +170,9 @@ export async function raiseConfusion(input: {
       raisedAgency: actor.agency,
     });
     await hold(tx, row, actor, `${body.kind}: ${body.sides.other}`);
-    return { id: row.id, key: lessonKey(row.number), status: 'held' as const };
+    const waitsOn = `the steward's settlement of this ${body.kind} confusion on the next lessons pass: keep, edit or retire it`;
+    await markLessonEntryWaiting(tx, projectId, row.number, waitsOn);
+    return { id: row.id, key: lessonKey(row.number), status: 'held' as const, waitsOn };
   });
 }
 
