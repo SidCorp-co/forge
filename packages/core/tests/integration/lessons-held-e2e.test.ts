@@ -64,7 +64,13 @@ describe('on confusion the agent stops, and the steward settles it with no perso
       await say('member', 'POST', at(`/lessons/${n}/confusions`), conflictOn(other)),
       201,
     );
-    expect(raised).toEqual({ lesson: { key: `L-${n}`, status: 'held' } });
+    expect(raised).toEqual({
+      lesson: {
+        key: `L-${n}`,
+        status: 'held',
+        waitsOn: expect.stringContaining('settlement of this conflict confusion'),
+      },
+    });
     expect(await block({ produces: ['issue'], area: 'any' })).not.toContain(`- lesson-${n}:`);
 
     // the steward reads both sides and the recommendation, and keeps it
