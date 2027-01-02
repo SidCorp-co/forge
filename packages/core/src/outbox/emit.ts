@@ -2,6 +2,7 @@ import { consumersOfType } from '@forge/contracts/outbox-consumers';
 import type { OutboxEventPayload, OutboxEventType } from '@forge/contracts/outbox-events';
 import { sql } from 'drizzle-orm';
 import { fromDrizzle, type JobInsert } from 'pg-boss';
+import { namedRunIdOfCall } from '../credentials/pat-scope.js';
 import { afterCommit, type Tx } from '../db/client.js';
 import { pipelineOutbox } from '../db/schema-outbox.js';
 import { boss } from '../queue/boss.js';
@@ -53,6 +54,7 @@ async function writeEvents(tx: Tx, events: readonly OutboxEvent[]): Promise<void
     )
     .returning();
 
+  const run = namedRunIdOfCall();
   const byConsumer = new Map<string, JobInsert<DeliveryJob>[]>();
   for (const e of written) {
     for (const consumer of consumersOfType(e.type)) {
@@ -71,6 +73,7 @@ async function writeEvents(tx: Tx, events: readonly OutboxEvent[]): Promise<void
           issueId: e.issueId,
           createdAt: e.createdAt.toISOString(),
           payload: e.payload,
+          run,
         },
       });
       byConsumer.set(consumer, jobs);

@@ -20,6 +20,7 @@ import { activityLog } from '../../db/schema-activity.js';
 import { refuser } from '../../lib/refusal.js';
 import { type ForgeRecord, overBudget, REQUESTED_FIELDS } from '../../messaging/forge-record.js';
 import type { Actor } from '../activity.js';
+import { withWritingRun } from '../activity-log.js';
 import { notWithdrawnSql, type RecordWithdrawn, withdrawalsOn } from './withdrawn.js';
 
 /** The key shape a record field takes, the same one the comment fence reads (`forge-record.ts`). */
@@ -246,12 +247,12 @@ export async function writeRecordEvent(
       actorId: input.actor.id,
       actorAgency: input.actor.agency,
       action: recordAction(kind),
-      payload: {
+      payload: withWritingRun({
         contract: input.contract,
         fields,
         lead,
         ...(input.commentId ? { commentId: input.commentId } : {}),
-      },
+      }),
       dedupeKey: input.commentId ? commentMirrorKey(input.commentId) : null,
       ...(input.at ? { createdAt: input.at } : {}),
     })
@@ -279,13 +280,13 @@ export async function writeKernelRecord(executor: Tx, input: KernelRecordInput):
     actorId: input.actor.id,
     actorAgency: input.actor.agency,
     action: recordAction(input.kind),
-    payload: {
+    payload: withWritingRun({
       contract: 1,
       fields,
       lead: null,
       writer: KERNEL_WRITER,
       ...(input.commentId ? { commentId: input.commentId } : {}),
-    },
+    }),
   });
 }
 
@@ -318,7 +319,7 @@ export async function writeCoreRecord(
       actorId: input.actor.id,
       actorAgency: input.actor.agency,
       action: recordAction(input.kind),
-      payload: { contract: 1, fields, lead, writer: KERNEL_WRITER },
+      payload: withWritingRun({ contract: 1, fields, lead, writer: KERNEL_WRITER }),
     })
     .returning();
   if (!row) throw new Error('record event insert returned no row');

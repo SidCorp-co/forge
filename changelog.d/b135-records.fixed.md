@@ -1,0 +1,1 @@
+**An issue's history names the run behind each write.** Records, comments and merge marks made in a run keep it, verdicts read theirs; hover the writer. Server cards and refusals say an act waits only where the tier policy holds it.

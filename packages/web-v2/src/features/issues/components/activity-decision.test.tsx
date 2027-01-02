@@ -59,6 +59,14 @@ describe("a decision in the issue's history", () => {
     expect(screen.getByTestId("activity-withdrawal")).toHaveTextContent("A probe");
   });
 
+  it("names the run that wrote it on its writer, on hover, and none where the record holds none (ISS-2415)", () => {
+    fakeCore(() => undefined);
+    renderWithQuery(<ActivityFeed items={[{ ...decision("d4"), run: "09069c4d" }, decision("d5")]} />);
+    const writers = screen.getAllByText("User");
+    expect(writers[0]).toHaveAttribute("title", "Run 09069c4d");
+    expect(writers[1]).not.toHaveAttribute("title");
+  });
+
   it("offers no withdraw on another writer's decision to a reader who does not admin the project", () => {
     fakeCore(() => undefined);
     renderWithQuery(<ActivityFeed items={[decision("d3", "u2")]} withdraw={mine} />);

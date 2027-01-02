@@ -19,6 +19,8 @@ export interface RecordActivityInput {
   dedupeKey?: string;
   /** When the recorded thing happened, where that is earlier than this write. */
   at?: Date;
+  /** The run that made the write, where it is not this request's (an outbox delivery's). */
+  run?: string | null;
 }
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -41,13 +43,13 @@ function buildValues(input: RecordActivityInput) {
 }
 
 export async function recordActivityTx(tx: Tx | Db, input: RecordActivityInput): Promise<void> {
-  await insertActivityRow(buildValues(input), tx);
+  await insertActivityRow(buildValues(input), tx, input.run);
 }
 
 // Never throws. A failed audit insert must not fail the business operation.
 export async function safeRecordActivity(input: RecordActivityInput): Promise<void> {
   try {
-    await insertActivityRow(buildValues(input));
+    await insertActivityRow(buildValues(input), undefined, input.run);
   } catch (err) {
     logger.error(
       { err, action: input.action, issueId: input.issueId },

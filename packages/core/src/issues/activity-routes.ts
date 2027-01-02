@@ -6,6 +6,7 @@ import { idParamSchema } from '../middleware/route-errors.js';
 import { noQuery, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam, requiresOnResolved } from '../permissions/index.js';
 import { type ActivityRow, listIssueActivity, listProjectActivity } from './activity-read.js';
+import { attachRuns } from './activity-runs.js';
 import { type ActorRef, type ActorType, actorKey, type ResolvedActor } from './actor-identity.js';
 import { resolveActors } from './actor-resolution.js';
 import {
@@ -30,13 +31,14 @@ const perIssueQuerySchema = activityQuerySchema.omit({ type: true }).extend({
   projectId: projectScopeQuerySchema.shape.projectId,
 });
 
-type ActivityRowWithActor = ActivityRow & { actor: ResolvedActor | null };
+type ActivityRowWithActor = ActivityRow & { actor: ResolvedActor | null; run: string | null };
 
 function isAgentForRow(row: ActivityRow, resolved: ResolvedActor): boolean {
   return row.actorAgency === 'agent' || resolved.isAgent;
 }
 
-async function attachActors(rows: ActivityRow[]): Promise<ActivityRowWithActor[]> {
+async function attachActors(read: ActivityRow[]): Promise<ActivityRowWithActor[]> {
+  const rows = await attachRuns(read);
   const refs: ActorRef[] = [];
   for (const r of rows) {
     if ((r.actorType === 'user' || r.actorType === 'device') && r.actorId) {

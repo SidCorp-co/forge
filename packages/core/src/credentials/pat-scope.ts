@@ -47,6 +47,12 @@ export function fencedProjectIds(): readonly string[] | null {
   return storage.getStore()?.projectIds ?? null;
 }
 
+/** The run this request names by `x-forge-run` (its box run id, else core's), or null (ISS-2415). */
+export function namedRunIdOfCall(): string | null {
+  const run = storage.getStore()?.run;
+  return run ? (run.boxRunId ?? run.runId) : null;
+}
+
 /** The token this request arrived on, or null for a session. */
 export function currentPatScope(): PatScope | null {
   return storage.getStore() ?? null;

@@ -29,6 +29,7 @@ async function runDelivery(consumerName: string, job: JobWithMetadata<DeliveryJo
     eventId: job.data.eventId,
     createdAt: new Date(job.data.createdAt),
     attempt: job.retryCount + 1,
+    run: job.data.run ?? null,
     inbox: (write) =>
       db.transaction(async (tx) => {
         const out = await write(tx);

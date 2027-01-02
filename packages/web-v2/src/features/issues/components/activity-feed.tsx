@@ -133,7 +133,12 @@ export function ActivityFeed({ items, withdraw }: { items: ActivityItem[]; withd
             <div className="min-w-0 flex-1">
               <div className="fg-body-sm text-fg">{node.text}</div>
               <div className="fg-caption mt-0.5 flex flex-wrap items-center gap-1.5">
-                <span className="truncate">{actorLabel}</span>
+                <span
+                  className="truncate"
+                  title={item.run ? t("issues.activity.run", { run: item.run }) : undefined}
+                >
+                  {actorLabel}
+                </span>
                 {isAgent && (
                   <Badge tone="accent">
                     <span className="inline-flex items-center gap-1">

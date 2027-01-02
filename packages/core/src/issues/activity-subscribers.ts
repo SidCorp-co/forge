@@ -13,7 +13,11 @@ function recordOnce(
   if (inputs.length === 0) return Promise.resolve();
   return delivery.inbox(async (tx) => {
     for (const input of inputs) {
-      await recordActivityTx(tx, { ...input, at: input.at ?? delivery.createdAt });
+      await recordActivityTx(tx, {
+        ...input,
+        at: input.at ?? delivery.createdAt,
+        run: delivery.run,
+      });
     }
   });
 }

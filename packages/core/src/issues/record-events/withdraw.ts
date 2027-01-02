@@ -16,6 +16,7 @@ import { isUniqueViolation } from '../../lib/db-errors.js';
 import { refuser } from '../../lib/refusal.js';
 import { actorFor, projectResource, requireCan } from '../../permissions/index.js';
 import type { Actor } from '../activity.js';
+import { withWritingRun } from '../activity-log.js';
 import { type ActorType, actorKey } from '../actor-identity.js';
 import { resolveActors } from '../actor-resolution.js';
 import { type RecordEvent, recordEventOn } from './store.js';
@@ -163,7 +164,13 @@ export async function writeWithdrawal(input: {
         actorId: input.actor.id,
         actorAgency: input.actor.agency,
         action: recordAction('withdrawal'),
-        payload: { contract: 1, fields, lead: reason, writer: 'core', [WITHDRAWS_KEY]: event.id },
+        payload: withWritingRun({
+          contract: 1,
+          fields,
+          lead: reason,
+          writer: 'core',
+          [WITHDRAWS_KEY]: event.id,
+        }),
         dedupeKey: withdrawalKey(event.id),
       })
       .returning();

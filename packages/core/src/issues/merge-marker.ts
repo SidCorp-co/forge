@@ -2,6 +2,7 @@ import type { AdoptionHeld } from '@forge/contracts/ecosystem';
 import type { MergeRefusalCode } from '@forge/contracts/issues';
 import type { FileChange, LandingArtifact, LiveReading } from '@forge/contracts/landing-artifacts';
 import type { ActorAgency } from '@forge/contracts/permissions';
+import { namedRunIdOfCall } from '../credentials/pat-scope.js';
 import { db, type Tx } from '../db/client.js';
 import { refuser } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
@@ -350,7 +351,9 @@ async function writeMarkTrail(
     : 'unmarked';
   const said = saidOf(args);
   const reading = stamp.reading ?? null;
-  const run = marking ? await callerRunOf(tx, issueId, args.actor.box ?? null) : null;
+  const run = marking
+    ? (namedRunIdOfCall() ?? (await callerRunOf(tx, issueId, args.actor.box ?? null)))
+    : null;
   const by: MarkSaidBy = { ...args.actor.hookActor, run };
   const markDetail = markDetailOf({
     marking,
