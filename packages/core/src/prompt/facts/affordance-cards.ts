@@ -280,7 +280,7 @@ export const AFFORDANCE_CARDS: readonly CapabilityCard[] = [
       },
       {
         when: 'a key you read comes back withheld: it is protected',
-        do: 'park it `needs_info`, `needs` asking the project admin its `withheldWhy` names once, in plain words, for a ruling on the act, naming the act and the environment; they record it on the issue as a decision, and the key stays protected',
+        do: 'where the act is work owed on an issue merged on the branch the environment deploys from, declare a run over that issue (reopened first where it is closed) and read the key from it: it needs no ruling. Otherwise park it `needs_info`, `needs` asking the project admin its `withheldWhy` names once, in plain words, for a ruling on the act, naming the act and the environment; they record it on the issue as a decision, and the key stays protected',
         watch:
           'a variable proposal is no way to it: no proposal turns protection off (`VARIABLE_PROPOSAL_UNPROTECTS`)',
         for: ['run'],

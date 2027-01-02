@@ -221,6 +221,18 @@ describe('a refused protected variable asks for the ruling, never for protection
     expect(why).toContain('support.owner_forge_act, act issue.rule_production');
   });
 
+  // ISS-2284 c95 (FB-1803): a rollout owed on a merged, closed issue needs no ruling; the words say so before the ask
+  it('names the merged issue first: a run declared over it, reopened where closed, reads it with no ruling', () => {
+    expect(why).toContain('merged on `main`, declare a run over that issue first');
+    expect(why).toContain('with no ruling, so nobody is asked for one');
+    expect(why).toContain('undo its close with the reason, then declare the run again');
+    expect(why).toContain("A master's own read works no issue, so it declares that run");
+    expect(why.indexOf('declare a run over that issue first')).toBeLessThan(
+      why.indexOf(`Ask ${ask.who}`),
+    );
+    expect(withheldWhy({ name: 'p', tier: 'production' }, ask)).not.toContain('declare a run over');
+  });
+
   it('never tells an agent to have protection turned off', () => {
     for (const text of [
       why,

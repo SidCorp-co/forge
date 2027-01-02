@@ -185,6 +185,16 @@ export function rulingRead(input: {
 }
 
 /**
+ * The way that needs no ruling, said before the ask for one (ISS-2284 c95, FB-1803): work owed on an
+ * issue merged on the deploy branch is read by a run declared over it, a closed one once its close is
+ * undone, so the master declares that run first and asks a person only where no such issue exists.
+ */
+function mergedFirst(environment: DeclaredEnvironment): string {
+  if (!environment.deploysFrom) return '';
+  return ` Where the act is work owed on an issue merged on \`${environment.deploysFrom}\`, declare a run over that issue first and it reads the variable with no ruling, so nobody is asked for one; a closed one is reopened first (undo its close with the reason, then declare the run again). A master's own read works no issue, so it declares that run. Ask for a ruling only where no such issue exists:`;
+}
+
+/**
  * Why a protected key is not given on this environment, in words the run reads: on a production-tier
  * one, the ruling it lacks and whom to ask for it, once, naming the act and the environment (BC-12).
  */
@@ -194,7 +204,7 @@ export function withheldWhy(environment: DeclaredEnvironment, ask: RulingAsk | n
   }
   const lacks = ask ? ` ${ask.lacks}.` : '';
   const who = ask?.who ?? 'a person holding project.admin on this project';
-  return `environment \`${environment.name}\` is production-tier: ${protectedReaders(environment)}.${lacks} Ask ${who} once, in plain words, for a ruling on the act this run is to do, naming that act and \`${environment.name}\`; they give it on the issue's page (${RULING_ON_PAGE}), or by saying so in a Forge room, where it is recorded as theirs by whoever voices the room: its own agent with ${RULING_ROOM_ACT}, or, in a room the project's master voices, the master with ${RULING_MASTER_DOOR}; it is the issue's decision whose \`${RULING_ENVIRONMENT_FIELD}\` field is \`${environment.name}\`, and the variable stays protected`;
+  return `environment \`${environment.name}\` is production-tier: ${protectedReaders(environment)}.${lacks}${mergedFirst(environment)} Ask ${who} once, in plain words, for a ruling on the act this run is to do, naming that act and \`${environment.name}\`; they give it on the issue's page (${RULING_ON_PAGE}), or by saying so in a Forge room, where it is recorded as theirs by whoever voices the room: its own agent with ${RULING_ROOM_ACT}, or, in a room the project's master voices, the master with ${RULING_MASTER_DOOR}; it is the issue's decision whose \`${RULING_ENVIRONMENT_FIELD}\` field is \`${environment.name}\`, and the variable stays protected`;
 }
 
 /** The keys a run asked for that nothing effective holds, refused naming each (BC-8). */
