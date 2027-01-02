@@ -271,6 +271,7 @@ describe('a draft the model keeps missing gives up, and says so', () => {
         eventId: 'x',
         createdAt: new Date(),
         attempt: 15,
+        run: null,
         inbox: async () => undefined as never,
       },
     );
