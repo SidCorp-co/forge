@@ -325,7 +325,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: `${HOLDER}; the approver the project names approves the plan`,
 	},
 	CLOSE_REQUIRES_SHIPPED: {
-		way: "let a release close it: mark the merge and write the release record, which moves it to awaiting_release and closes it",
+		way: "let a release close it: mark the merge and write the release record, which moves it to awaiting_release and closes it; a proof-only issue (nothing built) is marked with `record` artifacts alone and closes from in_progress once each criterion passes, with no release",
 		opens: `${HOLDER}, or ${APPROVER}`,
 	},
 	CLOSE_ONLY_BY_RELEASE: {
@@ -377,7 +377,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: HOLDER,
 	},
 	DESIGN_NOT_DELIVERED: {
-		way: "get the issue's design revisions approved; a design-only issue closes once they are, and delivered work of any other kind is marked and closed by its release",
+		way: "get the issue's design revisions approved; a design-only issue closes once they are. A proof-only issue (what was read live, nothing built) is marked with `record` artifacts and no commit and closes the same way once each criterion passes, with no release; delivered work of any other kind is marked and closed by its release",
 		opens: "the approver of the workflow design",
 	},
 	OPEN_QUESTIONS: {

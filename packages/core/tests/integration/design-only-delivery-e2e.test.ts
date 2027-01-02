@@ -4,6 +4,8 @@
  * agent closes it once every revision it delivers is approved. Every other mark — a commit, read
  * paths, or a merge asserted with nothing named, which is every mark on a project with no source
  * host — is code, and stays on the roster.
+ *
+ * @direct-test-of packages/core/src/issues/design-delivered-guard.ts
  */
 
 import { randomUUID } from 'node:crypto';
@@ -204,5 +206,55 @@ describe('a design stamp alone does not enter awaiting_release', () => {
 
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await statusOf(id)).toBe('closed');
+  });
+});
+
+// ISS-2276 c28 (gwork ISS-455): an issue whose whole delivery is a proof, marked with `record`
+// artifacts and no commit, closes from in_progress on its evidence once each criterion passes, and no
+// release roster takes it.
+describe('the proof-only close (ISS-2276 c28)', () => {
+  beforeEach(async () => {
+    await seedProjectDocument(projectId, ownerId, { environments: {} });
+  });
+
+  async function proofAt(): Promise<string> {
+    const id = await issueAt('in_progress', 'asserted');
+    const proof = [
+      { surface: 'record', ref: 'live read of the queue, 2026-12-24', change: 'added' },
+    ];
+    await db.execute(
+      sql`UPDATE issues SET merged_artifacts = ${JSON.stringify(proof)}::jsonb WHERE id = ${id}`,
+    );
+    await replaceCriteria(id, [{ n: 1, statement: 'the queue drains within an hour' }]);
+    return id;
+  }
+
+  it('refuses the close naming the criterion its evidence has not passed, then closes once it passes', async () => {
+    const id = await proofAt();
+    const close = () => api(token, 'POST', `/api/issues/${id}/transition`, { toStatus: 'closed' });
+
+    const refused = await close();
+    expect(refused.status).toBe(422);
+    expect(refusalCodes(refused)).toEqual(['DESIGN_NOT_DELIVERED']);
+    expect(JSON.stringify(refused.body)).toContain('has not passed c1');
+
+    await db.execute(sql`
+      INSERT INTO criterion_verdicts (criterion_id, issue_id, verdict, identity_kind, runtime_ref, author_agency, evidence)
+      SELECT c.id, c.issue_id, 'pass', 'runtime', ${'c'.repeat(40)}, 'agent', ARRAY['queue-read.txt']
+        FROM issue_criteria c WHERE c.issue_id = ${id} AND c.n = 1`);
+    const closed = await close();
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    expect(await statusOf(id)).toBe('closed');
+
+    await seedProduction({ projectId, ownerId, config: { releaseRunnerLabel: 'release-box' } });
+    const roster = await api(token, 'GET', `/api/projects/${projectId}/release-batches/roster`);
+    expect((roster.body.issues as Array<{ id: string }>).map((i) => i.id)).not.toContain(id);
+  });
+
+  it('teaches the proof route where the mark is neither design nor proof', async () => {
+    const id = await issueAt('in_progress', 'asserted');
+    const res = await api(token, 'POST', `/api/issues/${id}/transition`, { toStatus: 'closed' });
+    expect(refusalCodes(res)).toEqual(['DESIGN_NOT_DELIVERED']);
+    expect(JSON.stringify(res.body)).toContain('surface: \\"record\\"');
   });
 });
