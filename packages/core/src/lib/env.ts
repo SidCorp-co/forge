@@ -97,6 +97,7 @@ const EnvSchema = z.object({
   EMBEDDINGS_DIM: z.coerce.number().int().positive().default(1536),
   EMBEDDINGS_FALLBACK_MODEL: z.string().min(1).optional(),
   EMBEDDINGS_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  EMBEDDINGS_RECALL_CORPUS: z.string().min(1).optional(),
   ADMIN_EMAILS: z.string().optional(),
   UPLOADS_DIR: z.string().default('./uploads'),
   // never below what a room takes (`ROOM_DOCUMENT_CAPS`): a master stores the file through this door

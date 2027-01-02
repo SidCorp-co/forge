@@ -45,7 +45,7 @@ import {
 import { declaredRunSecretPorts, provideExecutionPorts } from './execution-ports.js';
 import { provideFastLanePorts } from './fast-lane/index.js';
 import { provideFeedbackDependents, requirementFeedbackAs } from './feedback/index.js';
-import { transcriptThroughFind } from './find/index.js';
+import { scheduleRecallCheck, transcriptThroughFind } from './find/index.js';
 import { releaseClaimsFor, releaseLegFor } from './forecast/index.js';
 import { valueCheckHeld } from './intake/index.js';
 import { registerAllIntegrations } from './integration-registry.js';
@@ -432,6 +432,7 @@ if (isMain) {
   // the model is never called here.
   await openReembedWindowAtBoot(env.EMBEDDINGS_DIM, process.env);
   await runEmbeddingDimCheck(env.EMBEDDINGS_DIM);
+  scheduleRecallCheck(env.EMBEDDINGS_RECALL_CORPUS);
 
   await startBoss();
   await declareOutboxQueues();
