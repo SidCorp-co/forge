@@ -10,11 +10,14 @@ import { no } from './outcome.js';
 import { runThreadRead } from './run-thread-read.js';
 
 const MASTER_DOOR = /^\/api\/projects\/([^/]+)\/support\/(master-|context$)/;
+// a promise's record is a read any project reader already has in its room's actions, so a judge may read it too (ISS-2288 c26)
+const LEDGER_READ = /^\/api\/projects\/[^/]+\/support\/master-promises(\/[^/]+)?$/;
 
 export function masterDoorsSeat(): MiddlewareHandler<{ Variables: AuthVars }> {
   return async (c, next) => {
     const door = MASTER_DOOR.exec(c.req.path);
-    if (door && c.get('agency') === 'agent') {
+    const read = c.req.method === 'GET' && LEDGER_READ.test(c.req.path);
+    if (door && !read && c.get('agency') === 'agent') {
       const seat = currentPatScope()?.seat;
       const admitted =
         seat?.kind === 'person' || (seat?.kind === 'master' && seat.projectId === door[1]);

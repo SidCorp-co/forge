@@ -30,6 +30,7 @@ import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-voice-push.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
 // @direct-test-of packages/core/src/support/images.ts
+// @direct-test-of packages/core/src/support/master-seat.ts
 // @direct-test-of packages/core/src/integrations/rocketchat/attachment-fetch.ts
 // ISS-2288 c123 (FB-1606, FB-1819): a voiced master lists and opens any file a member posts, not only pictures.
 
@@ -365,5 +366,39 @@ describe('ISS-2402 c15 (FB-1861): a run reads what its leased issue links', () =
     await db.execute(sql`DELETE FROM issue_leases WHERE issue_key = 'ISS-46'`);
     const unleased = await get(`${base}/${thread}?rid=${chat.rid}`, true);
     expect(refusalCodes(unleased.body)).toEqual(['SUPPORT_MASTER_SEAT_REQUIRED']);
+  });
+});
+
+// ISS-2288 c26: the judge's box token was refused SUPPORT_MASTER_SEAT_REQUIRED reading promise 0cb34d2d, a row its room's actions read already serves it.
+describe('ISS-2288 c26: a promise is read by any reader of its project', () => {
+  it('hands a box token the promise and the open list, and still refuses it the move', async () => {
+    const thread = await recorded(await chat.say(chat.alice, 'báo kết quả apply:true'));
+    const device = await createTestDevice(w.ownerId);
+    await bindTestRunner(w.projectId, device);
+    const box = (
+      await mintPat({
+        userId: w.ownerId,
+        name: `${WORKSPACE_TOKEN_NAME_PREFIX}${device}:${w.projectId}`,
+        scopes: ['read', 'write'],
+        permissions: ['*'],
+        projectIds: [w.projectId],
+        onBehalfOf: w.ownerId,
+        deviceId: device,
+      })
+    ).plaintext;
+    const [made] = await rows<{ id: string }>(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input)
+      SELECT id, project_id, ${thread}, 'routed', 'session', 'master_promise',
+             ${JSON.stringify({ what: 'report the apply:true check', dueAt: new Date(Date.now() + MIN).toISOString() })}::jsonb
+        FROM support_rooms WHERE rid = ${chat.rid} AND project_id = ${w.projectId}::uuid
+      RETURNING id`);
+    const door = `/api/projects/${w.projectId}/support/master-promises`;
+    const one = await api(box, 'GET', `${door}/${made?.id}`);
+    expect(one.status, JSON.stringify(one.body)).toBe(200);
+    expect(one.body).toMatchObject({ id: made?.id, state: 'open', chargedTo: { id: w.projectId } });
+    const open = await api(box, 'GET', door);
+    expect(open.status, JSON.stringify(open.body)).toBe(200);
+    const move = await api(box, 'POST', `${door}/${made?.id}`, { reason: 'not ours' });
+    expect(refusalCodes(move.body)).toEqual(['SUPPORT_MASTER_SEAT_REQUIRED']);
   });
 });
