@@ -6,7 +6,7 @@
 
 import type { ContentsItem } from "@/design";
 import { ViewHeading } from "@/design";
-import { useCopy } from "@/lib/i18n/interface-language";
+import { useCopy, useTimeFormat } from "@/lib/i18n/interface-language";
 import type { Copy } from "@/lib/i18n/product-copy";
 import { Written } from "@/lib/i18n/written";
 import type { ReleaseDetail } from "../types";
@@ -45,13 +45,21 @@ export function recordContents(r: ReleaseDetail, t: Copy): ContentsItem[] {
  */
 export function ReleaseTagLine({ r }: { r: Pick<ReleaseDetail, "releasedAt" | "tag"> }) {
   const t = useCopy();
+  const time = useTimeFormat();
   const tag = r.tag ?? null;
   if (!tag && !r.releasedAt) return null;
+  // a tag put after the release shipped (REQ-169 BC-4) says who and when on hover, never inline
+  const backfill = tag?.backfill;
+  const backfilled = backfill
+    ? t("releases.tagBackfilled", { who: backfill.by?.name ?? "—", when: time.dateTime(backfill.at) })
+    : undefined;
   return (
     <p className="text-13 text-muted" data-testid="standing-tag">
       {t("releases.standing.label.tag")}{" "}
       {tag?.state === "tagged" ? (
-        <span className="font-mono text-fg">{tag.name}</span>
+        <span className="font-mono text-fg" title={backfilled}>
+          {tag.name}
+        </span>
       ) : (
         <span>{t(`releases.standing.tag.${tag?.state === "owed" ? "owed" : (tag?.code ?? "none")}`)}</span>
       )}

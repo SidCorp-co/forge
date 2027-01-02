@@ -24,6 +24,7 @@ const releaseTagBodySchema = z
 
 // ISS-1986 — a project deployed outside Forge owes its server door's deploy a release tag before any
 // record exists; this puts it on a landed commit through the source host binding, or verifies it.
+// REQ-169 — any other project names a release Forge recorded shipped, and its missing tag is backfilled.
 releaseTagRoutes.post(
   '/:projectId/release-tags',
   zValidator('param', projectParamSchema),
@@ -40,6 +41,7 @@ releaseTagRoutes.post(
       restActor(c).agency,
       'making a release tag',
     );
-    return c.json(await makeReleaseTag({ projectId, ...c.req.valid('json') }), 201);
+    const userId = c.get('userId');
+    return c.json(await makeReleaseTag({ projectId, userId, ...c.req.valid('json') }), 201);
   },
 );

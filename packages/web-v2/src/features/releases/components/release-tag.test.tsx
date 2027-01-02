@@ -82,4 +82,14 @@ describe("a release's tag (REQ-63 BC-15)", () => {
     render(<ReleaseRecord r={{ ...shipped, tag: conflict } as never} slug="orbit" />);
     expect(screen.getByTestId("release-tag-why")).toHaveTextContent(`Tag v0.5.0: v0.5.0 already stands on ${ASIDE}`);
   });
+
+  it("shows a tag backfilled after the release shipped by its name, who and when on hover only (REQ-169 BC-4)", () => {
+    const backfill = { by: { id: "u1", name: "galewshot lead", kind: "agent" }, at };
+    const tag = { state: "tagged", name: "v0.5.0", commit: SHIP, created: true, on: null, code: null, reason: null, at, backfill };
+    render(<ReleaseTagLine r={{ ...shipped, tag } as never} />);
+    const line = screen.getByTestId("standing-tag");
+    expect(line).toHaveTextContent("Tag v0.5.0");
+    expect(line).not.toHaveTextContent("galewshot lead");
+    expect(screen.getByText("v0.5.0").getAttribute("title")).toContain("galewshot lead");
+  });
 });

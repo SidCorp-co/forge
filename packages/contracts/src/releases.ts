@@ -940,6 +940,8 @@ export interface ReleaseTag {
 	code: ReleaseTagCode | null;
 	reason: string | null;
 	at: string;
+	/** Where Forge put it after the release shipped, through a binding made since (REQ-169 BC-4): who, and when. */
+	backfill?: { by: ReleasePerson | null; at: string } | null;
 }
 
 /** The tag's name for a release version: `v<version>`, a version already written `v1.2` kept as it is. */
@@ -1238,6 +1240,12 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_TAG_COMMIT_SHAPE",
 	/** A release tag asked for a commit that is not on the branch the deploy builds from (ISS-1986). */
 	"RELEASE_TAG_COMMIT_NOT_LANDED",
+	/** A tag backfill for a version whose release Forge did not record as shipped (REQ-169 BC-2). */
+	"RELEASE_TAG_NOT_SHIPPED",
+	/** A tag backfill naming a commit other than the one its release was recorded shipping (REQ-169 BC-1). */
+	"RELEASE_TAG_COMMIT_NOT_RECORDED",
+	/** A tag backfill for a commit the bound repository does not hold (REQ-169 BC-2). */
+	"RELEASE_TAG_COMMIT_UNKNOWN",
 	/** A cut naming a version another release of the project already wears (ISS-1034). */
 	"RELEASE_CUT_VERSION_TAKEN",
 	/** A cut naming a version not above the highest the project has claimed: a version never goes backwards (ISS-1034). */

@@ -31,7 +31,7 @@ import { makeReleaseTag } from './release-tag-door.js';
 const reasonOf = (e: unknown) => (e as RefusalError).message;
 
 const sha = 'a'.repeat(40);
-const call = () => makeReleaseTag({ projectId: 'p', version: '1.2.0', commit: sha });
+const call = () => makeReleaseTag({ projectId: 'p', version: '1.2.0', commit: sha, userId: 'u' });
 
 beforeEach(() => {
   host.branchContains.mockReset().mockResolvedValue(true);
