@@ -110,7 +110,13 @@ beforeAll(async () => {
       $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
       version: 1,
       id: 'staging',
-      actors: { admin: { role: 'project-admin', credential: 'secret://testing/hub-admin' } },
+      actors: {
+        admin: {
+          role: 'project-admin',
+          credential: 'secret://testing/hub-admin',
+          signIn: { loginRoute: '/api/auth/local', email: 'admin@hub.test' },
+        },
+      },
       services: {},
       limits: [],
     })}::jsonb, ${w.ownerId}::uuid)`);

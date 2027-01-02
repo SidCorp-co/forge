@@ -67,7 +67,13 @@ async function testingProfile(projectId: string, ref: string) {
       $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
       version: 1,
       id: 'staging',
-      actors: { admin: { role: 'project-admin', credential: ref } },
+      actors: {
+        admin: {
+          role: 'project-admin',
+          credential: ref,
+          signIn: { loginRoute: '/api/auth/local', email: 'admin@hub.test' },
+        },
+      },
       services: {},
       limits: [],
     })}::jsonb, ${w.ownerId}::uuid)`);
