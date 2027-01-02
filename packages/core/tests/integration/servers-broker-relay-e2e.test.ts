@@ -124,7 +124,6 @@ beforeAll(async () => {
   const strangerUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
-  // ISS-2418: a person's own grant waits only where the tier policy holds it, as this one does
   await seedTierPolicy(projectId, HELD_PRODUCTION);
   otherProjectId = (await createTestProject(ownerUser.id)).id;
   for (const u of [masterUser, strangerUser, agentUser])

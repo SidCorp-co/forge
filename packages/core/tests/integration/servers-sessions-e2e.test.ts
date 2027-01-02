@@ -85,7 +85,6 @@ beforeAll(async () => {
   const ownerUser = await createTestUser({ verified: true });
   const memberUser = await createTestUser({ verified: true });
   projectId = (await createTestProject(ownerUser.id)).id;
-  // ISS-2418: a person's own grant waits only where the tier policy holds it, as this one does
   await seedTierPolicy(projectId, HELD_PRODUCTION);
   await addProjectMember(projectId, memberUser.id, 'member');
   owner = await userToken(ownerUser.id);

@@ -17,7 +17,6 @@ export interface ProductionActInput {
   agency?: string | null;
   tokenId?: string | null;
   detail?: ProductionActDetail;
-  /** A person's own act at this door is recorded too, not only an agent's. */
   personAct?: boolean;
 }
 
@@ -59,8 +58,8 @@ export async function recordProductionAct(input: ProductionActInput): Promise<bo
   if (!firstInRequest(scope, input)) return false;
   const own = scope && (userId === null || scope.userId === undefined || scope.userId === userId);
   const tokenId = input.tokenId !== undefined ? input.tokenId : own ? scope.tokenId : null;
-  const signedIn =
-    agency === 'human' && tokenId === null ? { credential: 'signed-in session' } : {};
+  const detail: ProductionActDetail = { ...input.detail };
+  if (agency === 'human' && tokenId === null) detail.credential = 'signed-in session';
   const row = {
     projectId: input.projectId,
     actorId: userId,
@@ -73,7 +72,7 @@ export async function recordProductionAct(input: ProductionActInput): Promise<bo
     resourceKind: input.resource.kind,
     resourceName: input.resource.name,
     tier: input.tier,
-    detail: { ...input.detail, ...signedIn },
+    detail,
   };
   const write = async () => {
     await db.insert(productionActs).values(row);

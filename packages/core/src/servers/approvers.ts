@@ -194,7 +194,6 @@ async function personLiftFault(
   return outside ? { ...refusal, detail: `${refusal.detail}. ${outside.detail}` } : refusal;
 }
 
-/** Lifting a prod machine's service lower goes through where the tier policy lets it, or an approver's word or own decision does; each is recorded. */
 export async function liftFault(
   machine: Machine,
   service: string,

@@ -231,7 +231,6 @@ async function prodDropFault(
   if (!by || prod.length === 0) return null;
   const names = prod.map((v) => v.name);
   const decision = await lowerDecision(machine, machine.environment === 'prod');
-  // a person signed in removes a prod service as before; where the policy lets it, so does an agent
   if (by.agency === 'agent' && decision.reach !== 'allow') return prodServiceHeldRefusal(names);
   await recordProductionAct({
     projectId: machine.projectId,
