@@ -323,7 +323,7 @@ const deviceQuestions = {
  * a box act carrying a session value (ISS-1386), which rests in no outbox row.
  */
 function provideSocketAskers(): void {
-  provideBoxesPorts({ sendToBoxNow });
+  provideBoxesPorts({ sendToBoxNow, boxIsListening });
   provideRunnersPorts({
     countInFlightByRunner,
     residentMasterSql,

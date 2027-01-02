@@ -1,7 +1,8 @@
 // A Forge Box world for integration tests (ISS-1276, ISS-1321, ISS-1324, ISS-1322): a project bound
 // to one device, an issue, and its callers: an agent's token, a person's session, the device's
 // credential, an agent's checkout credential on that device, one on another device, and one minted
-// at grant epoch 2, before /api/boxes joined the menu. The device's frames are read off the outbox, as the runner reads them off its socket.
+// at grant epoch 2, before /api/boxes joined the menu. The device's frames are read off the outbox, as the runner reads them off its socket,
+// and a stand-in socket holds the device's room open so an act is handed over, not failed as out of contact.
 
 import type { BoxHealthReport } from '@forge/contracts/box-wire';
 import { sql } from 'drizzle-orm';
@@ -9,6 +10,7 @@ import type { Hono } from 'hono';
 import { expect } from 'vitest';
 import type { StatedPatGrant } from '../../src/credentials/pat-permissions.js';
 import { db } from '../../src/db/client.js';
+import { deviceRoom, roomManager } from '../../src/lib/rooms.js';
 import { userToken } from './api.js';
 import { type Doc, type Reply, requester, startQueue, testEnv } from './ecosystem-world.js';
 import {
@@ -59,6 +61,13 @@ export const healthy = (
   ...over,
 });
 
+/** Hold the device's room open as its runner's socket does; the answer closes it again. */
+export function listenAsBox(deviceId: string): () => void {
+  const socket = { send: () => undefined, readyState: 1 };
+  roomManager.subscribe(socket, deviceRoom(deviceId));
+  return () => roomManager.unsubscribe(socket, deviceRoom(deviceId));
+}
+
 /** The frames the device was sent for a box, oldest first. */
 export async function boxFrames(
   boxId: string,
@@ -78,6 +87,8 @@ export interface BoxWorld {
   projectId: string;
   issueId: string;
   deviceId: string;
+  /** Close the device's stand-in socket, as a deploy of Forge does; the answer opens it again. */
+  hangUp: () => () => void;
   /** A heartbeat carrying `box` health, accepted. */
   beat: (box: BoxHealthReport) => Promise<void>;
   box: (id: string) => Promise<Doc>;
@@ -92,6 +103,7 @@ export async function boxWorld(): Promise<BoxWorld> {
   const projectId = (await createTestProject(ownerId)).id;
   const deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
+  let close = listenAsBox(deviceId);
   const [row] = (await db.execute(sql`
     INSERT INTO issues (project_id, iss_seq, title, status, priority, created_by_id)
     VALUES (${projectId}, 1, 'Redeem points at the counter', 'in_progress', 'high', ${ownerId})
@@ -123,6 +135,12 @@ export async function boxWorld(): Promise<BoxWorld> {
     projectId,
     issueId: (row as { id: string }).id,
     deviceId,
+    hangUp: () => {
+      close();
+      return () => {
+        close = listenAsBox(deviceId);
+      };
+    },
     beat: async (box) => {
       const r = await say('device', 'POST', '/api/devices/heartbeat', { box });
       expect(r.status, JSON.stringify(r.json)).toBe(200);

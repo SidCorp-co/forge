@@ -8,7 +8,7 @@
 import type { BoxControlFrames, BoxInput } from '@forge/contracts/box-wire';
 import { actKindOf, BOX_LIMITS, type BoxActRecord } from '@forge/contracts/boxes';
 import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import { db, type Tx } from '../db/client.js';
 import { type BoxRow, boxActs, boxes } from '../db/schema-boxes.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import {
@@ -135,7 +135,11 @@ export async function agentAct(
       .returning();
     if (!act) throw new Error('box_acts: insert returned no row');
     const frame: BoxControlFrames['box.act'] = { boxId: row.id, actId: act.id, command, kind };
-    if (!fault && !unwritten) await pushBox(tx, row.deviceId, 'box.act', frame);
+    if (!fault && !unwritten) {
+      // a device out of contact never takes a frame written for it, so the act fails now, never run
+      if (!boxesPorts().boxIsListening(row.deviceId)) await outOfContact(tx, act.id);
+      else await pushBox(tx, row.deviceId, 'box.act', frame);
+    }
     await tellChanged(tx, { ...row, actSeq: seq });
     return { act, fault, deviceId: row.deviceId, frame };
   });
@@ -166,7 +170,18 @@ async function handOverNow(deviceId: string, frame: BoxControlFrames['box.act'])
     .where(and(eq(boxActs.id, frame.actId), eq(boxActs.state, 'pending')));
 }
 
-export const RESULT_LOST = `the device took the command but no result came back within the ${BOX_LIMITS.actRunSeconds}s a command may run: the result is unknown and it may have run, so read the box (snapshot, screenshot) before sending it again`;
+export const RESULT_LOST = `the command was sent to the device but no result came back within the ${BOX_LIMITS.actRunSeconds}s a command may run: the result is unknown and it may have run, so read the box (snapshot, screenshot) before sending it again`;
+
+/** Why an act sent while its device was out of contact with Forge failed at once (ISS-2284 c88, FB-1717). */
+export const OUT_OF_CONTACT =
+  "the box's device was out of contact with Forge when the command was sent (as during a deploy of Forge), so it was never run and nothing on the box changed; send it again once the box answers";
+
+async function outOfContact(tx: Tx, actId: string): Promise<void> {
+  await tx
+    .update(boxActs)
+    .set({ state: 'failed', stderr: OUT_OF_CONTACT, doneAt: new Date() })
+    .where(and(eq(boxActs.id, actId), eq(boxActs.state, 'pending')));
+}
 
 export async function settleLostActs(now: Date): Promise<number> {
   const before = new Date(now.getTime() - (BOX_LIMITS.actRunSeconds + 60) * 1000);
