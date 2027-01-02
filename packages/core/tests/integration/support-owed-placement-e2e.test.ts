@@ -21,6 +21,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-settle.ts
 // @direct-test-of packages/core/src/support/master-voice-person.ts
 // @direct-test-of packages/core/src/support/master-thread-read.ts
+// @direct-test-of packages/core/src/support/technical-channel.ts
 // @direct-test-of packages/core/src/masters/owed-room-asks.ts
 // ISS-2288 c103, FB-1458 and ISS-2193 c1, c4, c5: what is owed follows the room's answers mode and the receiver's placement,
 // and every owed message is shown to its master.
@@ -296,6 +297,36 @@ describe('ISS-2193 c4: the thread door names the project the receiver placed a m
     if (!room) throw new Error('no room');
     const post = (await threadPosts(room, T)).find((p) => p.text === 'row of 12-24');
     expect(post?.claimedBy).toBe(await slugOf(mail));
+  });
+});
+
+describe('ISS-2283 c143: the thread door shows a post the room agent sent there by the technical route', () => {
+  async function raise(from: string, into: string, messageId: string, text: string, min: number) {
+    const room = await roomById(epodRoom);
+    const at = new Date(now - min * MIN).toISOString();
+    await rows(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, external_id, created_at)
+      VALUES (${epodRoom}::uuid, ${epod}::uuid, ${from}, 'routed', 'session', 'technical',
+              ${JSON.stringify({ thread: from, need: 'finding', text })}::jsonb,
+              ${JSON.stringify({ route: 'technical', channel: 'thread', rid: room?.rid, thread: into, messageId })}::jsonb,
+              ${messageId}, ${at}::timestamptz)
+      RETURNING id`);
+  }
+
+  it('a raise from another thread landing in H5YtqRJbscQFayKxD is read there with its chat message id, and not where it was raised', async () => {
+    const T = 'H5YtqRJbscQFayKxD';
+    await raise('ISS2283c143asker1', T, 'nipFLf9NkFZtMCf2F', 'the proxy key is set by Thanh', 15);
+    await raise(T, 'ISS2283c143other1', 'elsewhere00000001', 'a finding posted elsewhere', 14);
+    const room = await roomById(epodRoom);
+    if (!room) throw new Error('no room');
+    const posts = await threadPosts(room, T);
+    expect(posts.find((p) => p.message === 'nipFLf9NkFZtMCf2F')).toMatchObject({
+      by: 'agent',
+      text: 'the proxy key is set by Thanh',
+    });
+    expect(posts.map((p) => p.message)).not.toContain('elsewhere00000001');
+    const origin = await threadPosts(room, 'ISS2283c143asker1');
+    expect(origin.map((p) => p.message)).not.toContain('nipFLf9NkFZtMCf2F');
   });
 });
 
