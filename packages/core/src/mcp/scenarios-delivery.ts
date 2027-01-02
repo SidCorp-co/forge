@@ -202,11 +202,8 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
       'ISS-1429 live judge run dfde25f1 on dev.800, verdict a594b583: the served doors map sent a withheld key to variables/proposals',
     situation: 'A run’s read of a production key comes back withheld: it is protected',
     bad: 'it proposed a set of that key, which on approval turned its protection off',
-    good: 'park the issue asking the project admin withheldWhy names for a ruling on the act, naming the act and the environment',
-    teaches: [
-      /ruling on the act, naming the act and the environment/i,
-      /no proposal turns protection off/i,
-    ],
+    good: 'park the issue asking the admin withheldWhy names for a ruling on the act and environment',
+    teaches: [/ruling on the act and environment/i, /no variable proposal unprotects it/i],
   },
   {
     name: 'a builder run step marked succeeded that did not run',
@@ -380,7 +377,7 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     situation: 'A run’s issue waits on a choice the gate profile leaves to the master',
     bad: 'it asked the owner, with about: "REQ-n"',
     good: 'decide it and record the decision, or ask the master; a person’s ask names about as one object',
-    teaches: [/QUESTION_AGENT_DECIDES/, /always one object/i],
+    teaches: [/QUESTION_AGENT_DECIDES/, /`about`, one object/i],
   },
   {
     name: 'a question the work settled, left for the owner to click',
