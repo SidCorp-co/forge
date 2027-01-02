@@ -2,8 +2,10 @@
 
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { users } from '../db/schema-auth.js';
+import { projects } from '../db/schema-projects.js';
+import { assistantSpeakerLinks } from '../db/schema-speaker-links.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
-import { projectOwnerOf } from '../issues/index.js';
 import { supportConfigOf } from './grants.js';
 
 export async function roomOwnerLabel(roomId: string): Promise<string | null> {
@@ -42,8 +44,17 @@ export async function askedPersonOf(m: {
 
 export async function askedOfTheOwner(person: string, at: { projectId: string }): Promise<boolean> {
   const who = person.replace(/^@/, '').trim().toLowerCase();
-  const owner = await projectOwnerOf(at.projectId);
-  const names = [owner?.handle, owner?.name];
+  const rows = await db
+    .select({
+      name: users.displayName,
+      email: users.email,
+      chat: assistantSpeakerLinks.externalLabel,
+    })
+    .from(projects)
+    .innerJoin(users, eq(users.id, projects.createdBy))
+    .leftJoin(assistantSpeakerLinks, eq(assistantSpeakerLinks.userId, users.id))
+    .where(eq(projects.id, at.projectId));
+  const names = rows.flatMap((r) => [r.name, r.email, r.email.split('@')[0], r.chat]);
   return names.some((n) => n?.replace(/^@/, '').trim().toLowerCase() === who);
 }
 
