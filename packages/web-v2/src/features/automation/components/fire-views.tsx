@@ -228,7 +228,38 @@ export function FirePeek({
   );
 }
 
-function RunRecord({ record }: { record: NonNullable<FireStanding["record"]> }) {
+const linkClass = "font-mono text-13 text-link hover:underline";
+
+/** What the run recorded reading first and the refusal it met; a part it did not record is left out, never shown as missing. */
+function RecordReads({ record, slug }: { record: NonNullable<FireStanding["record"]>; slug: string }) {
+  const t = useCopy();
+  const fires = record.readFirst?.fires ?? [];
+  const issues = record.readFirst?.issues ?? [];
+  const failure = record.failure;
+  return (
+    <>
+      {fires.length || issues.length ? (
+        <Fact label={t("schedules.record.readFirst")} testId="fire-record-read-first">
+          <span className="flex flex-wrap gap-x-3">
+            {fires.map((id) => (
+              <Link key={id} href={fireHref(slug, id)} className={linkClass}>{shortId(id)}</Link>
+            ))}
+            {issues.map((key) => (
+              <Link key={key} href={issueHref(slug, key)} className={linkClass}>{key}</Link>
+            ))}
+          </span>
+        </Fact>
+      ) : null}
+      {failure ? (
+        <Fact label={t(`schedules.record.failure.${failure.kind}`)} testId="fire-record-failure">
+          {[failure.verification, failure.case].filter(Boolean).join(" · ") || t("schedules.record.unplaced")}
+        </Fact>
+      ) : null}
+    </>
+  );
+}
+
+function RunRecord({ record, slug }: { record: NonNullable<FireStanding["record"]>; slug: string }) {
   const t = useCopy();
   const { action, next } = record;
   return (
@@ -239,6 +270,7 @@ function RunRecord({ record }: { record: NonNullable<FireStanding["record"]> }) 
       <Fact label={t("schedules.record.action")}>{action.said}</Fact>
       {action.evidence ? <Fact label={t("schedules.record.evidence")}>{action.evidence}</Fact> : null}
       <Fact label={t("schedules.record.next")}>{[next.what, next.who, next.when].join(" · ")}</Fact>
+      <RecordReads record={record} slug={slug} />
     </section>
   );
 }
@@ -254,7 +286,7 @@ function Produced({ d, slug }: { d: FireDetailResponse; slug: string }) {
   if (empty && !record) return <FactsEmpty>{t("schedules.fire.nothing")}</FactsEmpty>;
   return (
     <div className="grid gap-8" data-testid="fire-produced-items">
-      {record ? <RunRecord record={record} /> : null}
+      {record ? <RunRecord record={record} slug={slug} /> : null}
       {p.issues.length ? (
         <section>
           <ViewHeading right={<span className="text-13 text-muted">{p.issues.length}</span>}>{t("schedules.fire.issues")}</ViewHeading>
