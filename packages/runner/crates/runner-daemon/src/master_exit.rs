@@ -81,7 +81,7 @@ pub fn holding(
     let mut held = Vec::new();
     let now = runner_core::agent_activity::now_ms();
     for run in ledger.runs_for_master(session)? {
-        if close_loop::state(ledger, &run.run_id)?.is_closed() {
+        if close_loop::state(ledger, &run.run_id)?.is_closed() || ended_for_good(&run) {
             continue;
         }
         held.push(HeldRun {
@@ -101,6 +101,17 @@ pub fn holding(
     } else {
         Ok(Holding::These(held))
     }
+}
+
+/// A run its master closed, or one core never admitted, holds nothing while its close at core is
+/// still owed: it is over by the word of who declared it. A draining master named run 179a6ee9,
+/// ended and its session closed, as open (FB-1879, ISS-2284 c128). A run the box ended is still
+/// sent, marked, for core to weigh by its own evidence.
+fn ended_for_good(run: &runner_core::ledger::Run) -> bool {
+    matches!(
+        run.ended_by.as_deref(),
+        Some("master" | "declare" | "run-record")
+    )
 }
 
 pub fn children(ledger: &Ledger, master_session_id: &str) -> Result<Vec<Child>> {
@@ -185,6 +196,34 @@ mod tests {
             unread.iter().all(|r| !r.boot_ended),
             "a box that cannot read its boot claimed one ended"
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// FB-1879 (ISS-2284 c128): a run its master closed leaves the held list at once, before its
+    /// close at core lands, so a draining master's drain names only runs still open.
+    #[test]
+    fn a_run_its_master_closed_is_held_no_longer_while_its_close_at_core_is_owed() {
+        let dir = std::env::temp_dir().join(format!("forge-held-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut ledger = Ledger::open(&dir.join("ledger.db")).unwrap();
+        ledger
+            .note_master("proj-1", "forge-master-x", None, Some("master-1"), "boot-1")
+            .unwrap();
+        declare(&mut ledger, "closed", "boot-1", &dir);
+        ledger.attach_session("closed", "core-session-1").unwrap();
+        ledger.end_run("closed", "master", "done").unwrap();
+        declare(&mut ledger, "open", "boot-1", &dir);
+        let row = ledger.master_for_project("proj-1").unwrap();
+        let Holding::These(runs) = holding(&ledger, row.as_ref(), Some("boot-1")).unwrap() else {
+            panic!("a master holding an open run read as holding none");
+        };
+        let ids: Vec<_> = runs.iter().map(|r| r.run_id.as_str()).collect();
+        assert_eq!(ids, ["open"], "a closed run was still held");
+        ledger.end_run("open", "master", "done").unwrap();
+        assert!(matches!(
+            holding(&ledger, row.as_ref(), Some("boot-1")).unwrap(),
+            Holding::Nothing
+        ));
         std::fs::remove_dir_all(&dir).ok();
     }
 }
