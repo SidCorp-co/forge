@@ -5,6 +5,7 @@ import { SCHEMA_BASE } from '@forge/contracts/project-config';
 import type { SupportForgeActRequest } from '@forge/contracts/support-channel';
 import { actorFor, permissionRefusalFor, projectResource } from '../permissions/index.js';
 import {
+  checkOnProfile,
   readProjectDocument,
   readTestingProfile,
   requireProfileWriter,
@@ -77,6 +78,11 @@ export async function declareTestingProfileAsOwner(
     guard,
   });
   if (!written.ok) return refusedBy(written.refusals);
+  await checkOnProfile(at.projectId, written, {
+    userId: at.userId,
+    tokenId: null,
+    agency: 'human',
+  });
   const actors = Object.keys(document.actors);
   const said = `testing profile ${profileId} ${held ? 'updated' : 'declared'}${actors.length > 0 ? `, signing in as ${actors.join(', ')}` : ', with no actor yet'}`;
   if (environment === undefined || !project)

@@ -45,6 +45,19 @@ export interface OrgSecretView {
 	updatedAt: string;
 	updatedBy: string | null;
 	declaredBy: string[];
+	signIn?: Array<OrgSecretSignInCheck & { projectId: string }>;
+}
+
+export interface OrgSecretSignInCheck {
+	profile: string;
+	actor?: string | undefined;
+	service?: string | undefined;
+	environment: string | null;
+	answer: "signs-in" | "refused" | "unconfirmed" | "unprobeable";
+	at?: string | undefined;
+	status?: number | null | undefined;
+	code?: string | null | undefined;
+	says: string;
 }
 
 export interface OrgSecretEventView {
@@ -59,4 +72,5 @@ export interface OrgSecretDeclarationView {
 	id: string;
 	ref: string;
 	declaredAt: string;
+	signIn?: OrgSecretSignInCheck[];
 }

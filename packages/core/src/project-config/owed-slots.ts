@@ -4,7 +4,7 @@ import { namedSecretWriteDoor } from './named-secret-door.js';
 import { declaredSharedSecrets } from './org-secrets-store.js';
 import type { TestingProfile } from './policy-schema.js';
 import { type ConfigWarning, TESTING_SECRET_OWED } from './production-gap.js';
-import type { ActorStanding, ProfileStanding } from './secret-write.js';
+import type { ActorStanding, ProfileStanding } from './sign-in-standing.js';
 import { drizzleConfigStore } from './store.js';
 
 export async function owedRefs(projectId: string, refs: readonly string[]): Promise<Set<string>> {

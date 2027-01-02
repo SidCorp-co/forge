@@ -22,7 +22,6 @@ import { withOwed } from './owed-slots.js';
 import { recordProductionAct } from './production-acts.js';
 import { requireProfileWriter } from './profile-writer.js';
 import { profileValueDoor, secretValueDoor, secretValueElsewhere } from './secret-value-door.js';
-import { signInStandings } from './secret-write.js';
 import {
   deleteTestingProfile,
   type Held,
@@ -35,6 +34,8 @@ import {
   writePolicy,
   writeTestingProfile,
 } from './service.js';
+import { checkOnProfile } from './shared-sign-in.js';
+import { signInStandings } from './sign-in-standing.js';
 import { profileSignInTier } from './sign-in-tier.js';
 import { readTierView } from './tiers.js';
 
@@ -261,23 +262,18 @@ projectConfigRoutes.put(
     const { id, profileId } = c.req.valid('param');
     const userId = c.get('userId');
     const { baseRevision, document } = envelopeOf(c.req.valid('json'));
-    const guard = await requireProfileWriter({
+    const { agency, tokenId } = restActor(c);
+    const guard = await requireProfileWriter({ projectId: id, profileId, userId, agency });
+    const written = await writeTestingProfile({
       projectId: id,
       profileId,
       userId,
-      agency: restActor(c).agency,
+      baseRevision,
+      raw: document,
+      guard,
     });
-    return answer(
-      c,
-      await writeTestingProfile({
-        projectId: id,
-        profileId,
-        userId,
-        baseRevision,
-        raw: document,
-        guard,
-      }),
-    );
+    await checkOnProfile(id, written, { userId, tokenId, agency });
+    return answer(c, written);
   },
 );
 

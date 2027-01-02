@@ -7,6 +7,7 @@ import type { ConfigChangeRecord } from './config-change.js';
 import { recordProductionAct } from './production-acts.js';
 import { type ProjectDocument, projectDocumentSchema } from './schema.js';
 import { type WriteOutcome, writeProjectDocument } from './service.js';
+import { checkOnEnvironments } from './shared-sign-in.js';
 import { drizzleConfigStore } from './store.js';
 
 type Environments = ProjectDocument['environments'];
@@ -19,10 +20,16 @@ export async function writeProjectConfig(input: {
   raw: unknown;
   change?: ConfigChangeRecord;
 }): Promise<WriteOutcome<ProjectDocument>> {
-  const stored =
-    input.agency === 'agent' ? await drizzleConfigStore.readProject(input.projectId) : null;
+  const stored = await drizzleConfigStore.readProject(input.projectId);
   const written = await writeProjectDocument(input);
-  if (written.ok) await recordEnvironmentActs(input, stored?.document, written.held.document);
+  if (!written.ok) return written;
+  await recordEnvironmentActs(input, stored?.document, written.held.document);
+  const before = projectDocumentSchema.safeParse(stored?.document).data;
+  await checkOnEnvironments(input.projectId, before, written.held.document, {
+    userId: input.userId,
+    tokenId: null,
+    agency: input.agency,
+  });
   return written;
 }
 
