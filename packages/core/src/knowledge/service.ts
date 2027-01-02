@@ -339,6 +339,22 @@ async function projectAlwaysInject(projectId: string): Promise<AlwaysInjectFact[
   return rows.map((r) => ({ key: r.slug, text: r.body }));
 }
 
+/** Every project's kept `case-*` records a room agent wrote, not archived: the steward's weekly material. */
+export async function selectCaseRecordsFromKnowledge(): Promise<
+  { projectId: string; slug: string; title: string; scope: string | null }[]
+> {
+  return db
+    .select({
+      projectId: knowledgeEntries.projectId,
+      slug: knowledgeEntries.slug,
+      title: knowledgeEntries.title,
+      scope: knowledgeEntries.scope,
+    })
+    .from(knowledgeEntries)
+    .where(and(sql`${knowledgeEntries.slug} LIKE 'case-%'`, isNull(knowledgeEntries.archivedAt)))
+    .orderBy(asc(knowledgeEntries.projectId), asc(knowledgeEntries.slug));
+}
+
 /** Every non-archived slug this project holds whose body is more than whitespace, whatever its
  *  injection setting — what `missingProjectKnowledge` measures the contract against. */
 export async function selectAllSlugsFromKnowledge(projectId: string): Promise<string[]> {

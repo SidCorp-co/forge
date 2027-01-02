@@ -15,6 +15,7 @@ export { breakdownsHeldBySteward } from './holds.js';
 export { revokeUnstartedJobTokens, stewardJobCredential } from './job.js';
 export { retryStewardJob } from './job-retry.js';
 export { type LessonsPassTally, runLessonsPass } from './lessons-pass.js';
+export { stewardStanceOf } from './policy.js';
 export { type MasterAccounts, provideStewardPorts, provideStewardStandings } from './ports.js';
 export { runStewardReaskOnce } from './reask-once.js';
 export { releaseTakerOf } from './release-ask.js';

@@ -79,6 +79,7 @@ export {
   readProjectRule,
   selectAllSlugsFromKnowledge,
   selectAlwaysInjectFromKnowledge,
+  selectCaseRecordsFromKnowledge,
   selectOnDemandSlugsFromKnowledge,
   selectOnDemandSourcesFromKnowledge,
   updateKnowledgeLinks,

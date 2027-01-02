@@ -54,6 +54,7 @@ import {
 } from './steward/index.js';
 import { sweepSuggestions } from './suggestions/index.js';
 import {
+  caseConsolidationTimer,
   expireSupportFixes,
   fireScheduledChecks,
   followSupportResults,
@@ -195,6 +196,7 @@ function stewardTimers(): Timer[] {
         },
       ),
     },
+    caseConsolidationTimer,
     {
       kind: 'process',
       name: 'steward-dispatch',

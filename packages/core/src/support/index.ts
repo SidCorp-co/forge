@@ -66,6 +66,7 @@ import { fireWaitReminders } from './wait-reminder.js';
 import { warmColdRooms, warmProjectRooms, warmRoomsOfDevice } from './warm.js';
 
 export { forgeAuditTool } from './audit-tool.js';
+export { caseConsolidationTimer } from './case-consolidation.js';
 export { type CaseUntoldRow, casesUntold } from './case-untold.js';
 export { chatNamesOfProject } from './chat-names.js';
 export { classifyCommand } from './command-class.js';
