@@ -166,6 +166,11 @@ const CARDS = {
           'only the seat that raised the current wait withdraws it, and it is not the owner’s answer; say the next move (waitOn or resolve) in a later message',
       },
       {
+        when: 'the record shows a wait on another seat overtaken (its issues closed, a key rotated, the question answered elsewhere), the asker or the room agent included',
+        do: 'say as master with overtaken { evidence } naming those records: the wait ends, its follow-up clears and it leaves your pass brief; resolve the case in a later message once its need is settled',
+        watch: 'only the case’s own master records it, and only on a case that waits on a seat',
+      },
+      {
         when: 'later events overtook a wait of yours on the owner',
         do: 'say as master with overtaken { evidence }: it stops his reminders and takes the wait off his Needs you, listed there as overtaken for him to take up',
         watch:
@@ -190,6 +195,7 @@ const CARDS = {
     scenarios: [
       'an owner attached to a master pane to answer a case (say)',
       'a master took a wait on the owner recorded overtaken for a closed case (say)',
+      'a master closed an asker wait the record overtook (say)',
     ],
   },
   join: {

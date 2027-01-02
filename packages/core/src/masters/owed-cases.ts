@@ -16,7 +16,10 @@ export function casesLine(cases: readonly CaseOwed[] | undefined): string {
   const stalled = cases.some((c) => c.why === 'stalled')
     ? ` A case unmoved on the room agent's seat names in its text a person who was never asked or has not answered in a day: put it again to the one who agreed it, in a place they read, and say in the case who was asked, where and when.`
     : '';
-  return ` Before other work in this pass, ${cases.length} case${agrees(cases.length, '', 's')} ${agrees(cases.length, 'waits', 'wait')} on you (${named.join('; ')}). Read each (\`forge-runner api cases/<caseId>\`), then say in it (\`forge-runner api cases/<caseId>/messages -X POST\`, \`as\` master): answer, ask the room agent, or resolve it with its outcome. Say with \`followUpAt\` when you need time. Where a person waits in a room thread behind it, you tell them there yourself (\`master-posts\`), once, after you have said it in the case.${stalled}`;
+  const onTheirSeat = cases.some((c) => c.why !== 'waiting')
+    ? ` A case still waiting on the asker or the room agent moves only by that seat, save one act of yours: where its record shows the wait overtaken (its issues closed, a key rotated, the question answered elsewhere), close the wait with \`"overtaken":{"evidence":"<those records>"}\`; its follow-up clears and it leaves this line.`
+    : '';
+  return ` Before other work in this pass, ${cases.length} case${agrees(cases.length, '', 's')} ${agrees(cases.length, 'waits', 'wait')} on you (${named.join('; ')}). Read each (\`forge-runner api cases/<caseId>\`), then say in it (\`forge-runner api cases/<caseId>/messages -X POST\`, \`as\` master): answer, ask the room agent, or resolve it with its outcome. Say with \`followUpAt\` when you need time. Where a person waits in a room thread behind it, you tell them there yourself (\`master-posts\`), once, after you have said it in the case.${stalled}${onTheirSeat}`;
 }
 
 /** Each resolved case nobody has told its asker about, with the thread to tell them in (ISS-2391). */

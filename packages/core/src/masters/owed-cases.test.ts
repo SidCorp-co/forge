@@ -74,6 +74,13 @@ describe('casesLine: the cases waiting on this master', () => {
     expect(casesLine([mine])).not.toContain('put it again');
   });
 
+  it('a case on the asker or room agent seat names the overtaken close, one waiting on the master does not (ISS-2432 c12)', () => {
+    for (const why of ['stalled', 'follow_up'] as const) {
+      expect(casesLine([{ ...mine, why }])).toContain('"overtaken":{"evidence":');
+    }
+    expect(casesLine([mine])).not.toContain('overtaken');
+  });
+
   it('is in the nudge, counts as owed, and moves the digest with the case', () => {
     const none = work([]);
     const one = work([mine]);

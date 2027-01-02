@@ -229,7 +229,7 @@ export const sayCaseRequestSchema = z.strictObject({
 		})
 		.optional()
 		.describe(
-			"the case's own master records that later events overtook its wait on the owner: body says what did, evidence names the issue, release, sha or log entry that shows it",
+			"the case's own master records that later events overtook its wait: body says what did, evidence names the issue, release, sha or log entry that shows it. A wait on the owner stays his to take up, listed apart; a wait on any other seat ends, and the follow-up clears",
 		),
 	takeUp: z
 		.literal(true)
