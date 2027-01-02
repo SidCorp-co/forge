@@ -15,6 +15,8 @@ export interface ReceiverMark {
   replaced?: number;
   exhausted?: boolean;
   backlogTries?: number;
+  /** The last turn failed as a whole (`receiver-cause.ts:receiverDown`): no retry of the message is spent. */
+  down?: boolean;
 }
 
 const STATE = sql`(${supportActions.output}->'receiver'->>'state')`;

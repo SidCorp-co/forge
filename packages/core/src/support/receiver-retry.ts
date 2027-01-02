@@ -174,6 +174,9 @@ export async function settleFailedHandled(now: Date, windowMs: number): Promise<
 
 export const REPLACE_TRIES = 2;
 
+const DOWN = sql`COALESCE(m.output->'receiver'->>'down' = 'true', false)`;
+const SPENDS = sql`CASE WHEN ${DOWN} THEN 0 ELSE 1 END`;
+
 export async function replaceFailed(
   now: Date,
   windowMs: number,
@@ -183,19 +186,19 @@ export async function replaceFailed(
   const replaced = await db.execute(sql`
     UPDATE support_actions m SET output = jsonb_set(m.output, '{receiver}',
       (m.output->'receiver') || jsonb_build_object('state', 'pending', 'attempt', 0, 'at', ${now.toISOString()}::text,
-        'replaced', COALESCE((m.output->'receiver'->>'replaced')::int, 0) + 1))
+        'replaced', COALESCE((m.output->'receiver'->>'replaced')::int, 0) + ${SPENDS}))
     WHERE m.kind = 'message_in' AND m.output->'receiver'->>'state' = 'failed'
       AND m.conversation_id IS NOT NULL
       AND m.created_at > ${new Date(now.getTime() - windowMs).toISOString()}
       AND (m.output->'receiver'->>'at') < ${new Date(now.getTime() - waitMs).toISOString()}
-      AND COALESCE((m.output->'receiver'->>'replaced')::int, 0) < ${REPLACE_TRIES}
+      AND (COALESCE((m.output->'receiver'->>'replaced')::int, 0) < ${REPLACE_TRIES} OR ${DOWN})
       AND ${notIn(answeredNow)}
     RETURNING m.id`);
   const spent = await db.execute(sql`
     UPDATE support_actions m SET output = jsonb_set(m.output, '{receiver,exhausted}', 'true'::jsonb)
     WHERE m.kind = 'message_in' AND m.output->'receiver'->>'state' = 'failed'
       AND m.created_at > ${new Date(now.getTime() - windowMs).toISOString()}
-      AND COALESCE((m.output->'receiver'->>'replaced')::int, 0) >= ${REPLACE_TRIES}
+      AND COALESCE((m.output->'receiver'->>'replaced')::int, 0) >= ${REPLACE_TRIES} AND NOT ${DOWN}
       AND m.output->'receiver'->>'exhausted' IS NULL
       AND ${notIn(answeredNow)}
     RETURNING m.id, m.room_id, m.project_id, m.thread, m.conversation_id`);
