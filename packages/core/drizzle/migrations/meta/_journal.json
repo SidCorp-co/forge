@@ -6126,6 +6126,20 @@
       "when": 1870473600000,
       "tag": "1006_a_desktop_box_display_refuses_a_connection_opened_while_held_naming_the_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 994,
+      "version": "7",
+      "when": 1870560000000,
+      "tag": "1007_the_release_tags_guide_teaches_the_backfill_of_a_release_shipped_before_its_host_was_bound",
+      "breakpoints": true
+    },
+    {
+      "idx": 995,
+      "version": "7",
+      "when": 1870646400000,
+      "tag": "1008_the_master_release_page_teaches_saying_what_landed_and_what_waits_for_its_release",
+      "breakpoints": true
     }
   ]
 }

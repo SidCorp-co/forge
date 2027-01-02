@@ -4,7 +4,7 @@
  * the host's answer (`metadata.tag`). The release page and the version rule both read it here.
  */
 
-import type { ReleaseTag, ReleaseVersionCarrier } from '@forge/contracts/releases';
+import type { ReleasePerson, ReleaseTag, ReleaseVersionCarrier } from '@forge/contracts/releases';
 
 /** Where the commit a tag is owed on became known. */
 export const TAG_OWED_FROM = [
@@ -69,7 +69,19 @@ function answerOf(metadata: unknown): ReleaseTag | null {
     code: t.code ?? null,
     reason: typeof t.reason === 'string' ? t.reason : null,
     at: t.at,
+    ...backfillOf(t.backfill),
   };
+}
+
+function backfillOf(raw: unknown): Pick<ReleaseTag, 'backfill'> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  const b = raw as { by?: Partial<ReleasePerson> | null; at?: unknown };
+  if (typeof b.at !== 'string') return {};
+  const by =
+    b.by && typeof b.by.id === 'string' && typeof b.by.name === 'string'
+      ? { id: b.by.id, name: b.by.name, kind: b.by.kind === 'agent' ? 'agent' : 'human' }
+      : null;
+  return { backfill: { by: by as ReleasePerson | null, at: b.at } };
 }
 
 /** The run's tag: the host's answer, else `owed` while the host has not answered yet, else null. */

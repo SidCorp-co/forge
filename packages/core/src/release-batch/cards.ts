@@ -99,7 +99,7 @@ export const RELEASE_REST_CARDS = {
   },
   'POST /api/projects/:projectId/release-tags': {
     purpose:
-      'Makes the release tag vX.Y.Z on a landed commit for a project deployed outside Forge, or verifies the one standing.',
+      'Makes the tag vX.Y.Z on a landed commit for a project deployed outside Forge, backfills a shipped Forge release missing one, or verifies the one standing.',
     situations: [
       {
         when: 'a cut is refused RELEASE_DEPLOYED_OUTSIDE and the project’s server door deploys by tag, before you order the deploy',
@@ -109,6 +109,7 @@ export const RELEASE_REST_CARDS = {
     practice: [
       'Never push the tag by hand: this is the one route, and the deploy script then finds it.',
       'It writes no release: record the release with release-records once the deploy is live.',
+      'A release Forge recorded shipped with no tag (host bound after): its version and recorded commit backfill it.',
     ],
     example: { version: '1.31.1', commit: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678' },
     // epod v1.144.0, 2026-12-20: the three other doors made no tag and it was pushed by hand

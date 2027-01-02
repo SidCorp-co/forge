@@ -245,6 +245,7 @@
     "releases.standing.tag.RELEASE_TAG_NO_COMMIT": "No commit",
     "releases.standing.tag.RELEASE_TAG_NO_SOURCE_HOST": "No host",
     "releases.tagWhy": "Tag {name}: {reason}",
+    "releases.tagBackfilled": "Tagged after release by {who}, {when}",
     "releases.title": "Releases",
     "releases.told": "Reporter told",
     "releases.toldAt": "Reporter told {at}",

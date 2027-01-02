@@ -1060,9 +1060,9 @@
     "by": "ISS-2093"
   },
   "POST /api/projects/:projectId/release-tags": {
-    "hash": "f521ffeede21eca8",
-    "on": "2026-12-22",
-    "by": "ISS-2038"
+    "hash": "3f5ce50be5892f59",
+    "on": "2027-01-02",
+    "by": "ISS-2428"
   },
   "POST /api/projects/:projectId/releases/:version/note-corrections": {
     "hash": "f1f7f81b943cf1a3",

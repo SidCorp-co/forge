@@ -185,8 +185,20 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: "the master that deployed",
 	},
 	RELEASE_TAG_NOT_DEPLOYED_OUTSIDE: {
-		way: "cut the release with POST /api/projects/:id/release-batches, which tags the commit it names itself; a project with no production environment records its landing with POST /api/projects/:id/release-records",
+		way: "cut the release with POST /api/projects/:id/release-batches, which tags the commit it names itself; a release Forge already recorded shipped gets its missing tag from POST /api/projects/:id/release-tags { version, commit } naming that release's version; a project with no production environment records its landing with POST /api/projects/:id/release-records",
 		opens: "the project's release master",
+	},
+	RELEASE_TAG_NOT_SHIPPED: {
+		way: "finish the release first (POST /api/projects/:id/release-batches/:runId/finish names the commit it shipped), then send POST /api/projects/:id/release-tags { version, commit } again; a release that ended unshipped gets no tag",
+		opens: "the project's release master",
+	},
+	RELEASE_TAG_COMMIT_NOT_RECORDED: {
+		way: "correct `commit` to the commit the sentence names, the one the release was recorded shipping, and send POST /api/projects/:id/release-tags again",
+		opens: "the project's release master",
+	},
+	RELEASE_TAG_COMMIT_UNKNOWN: {
+		way: "bind the source host that holds the shipped commit (the repository the release was built from), or attach the commit production truly served with POST /api/projects/:id/release-batches/:runId/shipped-commit, then send POST /api/projects/:id/release-tags again",
+		opens: SOURCE_BINDER,
 	},
 	RELEASE_TAG_COMMIT_NOT_LANDED: {
 		way: "land the change first (POST /api/issues/:id/merge-pull-request), then send the commit the merge made",

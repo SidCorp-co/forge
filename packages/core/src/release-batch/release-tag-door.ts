@@ -14,6 +14,7 @@ import { resolveSourceHost, SourceHostUnavailable } from '../integrations/source
 import { readLandingBranches } from '../project-config/index.js';
 import { resolveReleaseDeclaration } from './gate.js';
 import { refuseRelease } from './refuse.js';
+import { backfillReleaseTag, type ReleaseTagBackfilled } from './release-tag-backfill.js';
 import { wholeCommit } from './release-tag-record.js';
 import { compareReleaseVersions, formatReleaseVersion, parseReleaseVersion } from './version.js';
 import { highestClaimed } from './version-rule.js';
@@ -34,7 +35,7 @@ function otherDoor(projectId: string, kind: string): string {
   if (kind === 'no-release') {
     return `this project declares no production environment, so no release tag is made for a deploy: record the landing with POST /api/projects/${projectId}/release-records`;
   }
-  return `Forge tags the release itself where it cuts it: cut it with POST /api/projects/${projectId}/release-batches, and the tag is put on the commit the release names`;
+  return `Forge tags the release itself where it cuts it: cut it with POST /api/projects/${projectId}/release-batches, and the tag is put on the commit the release names; a release Forge already recorded shipped gets its missing tag here by its own version`;
 }
 
 function hostFailed(
@@ -53,7 +54,8 @@ export async function makeReleaseTag(args: {
   projectId: string;
   version: string;
   commit: string;
-}): Promise<ReleaseTagMade> {
+  userId: string;
+}): Promise<ReleaseTagMade | ReleaseTagBackfilled> {
   const { projectId } = args;
   const version = givenVersionOrRefuse(args.version);
   const name = releaseTagName(version);
@@ -68,6 +70,9 @@ export async function makeReleaseTag(args: {
 
   const declaration = await resolveReleaseDeclaration(projectId);
   if (declaration?.kind !== 'external') {
+    const runs = (await readLineageRuns(db, projectId)).filter((r) => r.version === version);
+    const run = runs.find((r) => r.releasedAt !== null) ?? runs[0];
+    if (run) return backfillReleaseTag({ projectId, run, version, commit, userId: args.userId });
     throw refuseRelease(
       'RELEASE_TAG_NOT_DEPLOYED_OUTSIDE',
       `this project's production is not deployed outside Forge${declaration ? ` (it declares \`${declaration.kind}\`)` : ''}, so there is no tag to make by hand: ${otherDoor(projectId, declaration?.kind ?? 'unknown')}.`,
