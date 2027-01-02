@@ -1,1 +1,1 @@
-- The embedding-recall check runs on every boot with no corpus configured: core ships a corpus measured on forge-dev (`find/recall-corpus.ts`), named by project slug, so ops health shows a real `recallCheck` verdict instead of `null`; an environment without that project is named as the failure (ISS-2290 c6 c7).
+**The embedding-recall check runs on every boot.** Core ships a corpus measured on forge-dev, so ops health shows a real recallCheck verdict instead of null, with no corpus to configure.
