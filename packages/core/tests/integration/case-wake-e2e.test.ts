@@ -110,6 +110,38 @@ describe('a due follow-up time', () => {
     expect(await wakes('follow_up')).toHaveLength(2);
   });
 
+  it('a case waiting on the room agent wakes its master at its follow-up time, and stays owed until it moves (ISS-2283 c142)', async () => {
+    const r = await call('POST', `/api/projects/${home}/cases`, {
+      title: 'Proxy key for the Woo orders',
+      as: 'master',
+      message: 'Thanh sets the proxy key, as agreed.',
+      seats: [{ role: 'room_agent' }],
+      waitOn: { role: 'room_agent' },
+      followUpAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const agentCase = r.body.id as string;
+    await db.execute(
+      sql`UPDATE cases SET follow_up_at = now() - interval '1 minute' WHERE id = ${agentCase}::uuid`,
+    );
+    expect(await wakeDueFollowUps()).toBe(1);
+    const woken = (
+      await db.execute<{ payload: { caseId: string; why: string; seat: { role: string } } }>(
+        sql`SELECT payload FROM pipeline_outbox WHERE type = 'case.seatWoken'`,
+      )
+    ).filter((p) => p.payload.caseId === agentCase && p.payload.why === 'follow_up');
+    expect(woken.map((p) => p.payload.seat.role)).toEqual(['master']);
+    const owed = async () => (await casesOwedMaster(home)).find((c) => c.id === agentCase);
+    expect(await owed()).toMatchObject({ why: 'follow_up', due: true });
+    const asked = await call('POST', `/api/cases/${agentCase}/messages`, {
+      as: 'room_agent',
+      body: 'Asked Thanh in his thread; looking again tomorrow.',
+      followUpAt: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+    expect(await owed()).toBeUndefined();
+  });
+
   it('wakes the seat a case waits on, and resolving leaves nothing due', async () => {
     await call('POST', `/api/cases/${caseId}/participants`, {
       as: 'master',

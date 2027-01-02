@@ -10,6 +10,9 @@ import { cases } from '../db/schema-cases.js';
 import { holderOf } from './rules.js';
 import { emitSeatWoken } from './service.js';
 
+/** The seats a wake reaches nobody for (ISS-2283 c142): their case's follow-up wakes its project's master instead. */
+export const WAKES_NOBODY: ReadonlySet<string> = new Set(['room_agent', 'asker']);
+
 /** Wake the holder of every case whose follow-up time has come and not yet woken it; the count woken. */
 export async function wakeDueFollowUps(now: Date = new Date()): Promise<number> {
   return db.transaction(async (tx) => {
@@ -26,13 +29,16 @@ export async function wakeDueFollowUps(now: Date = new Date()): Promise<number> 
         waitingOnProjectId: cases.waitingOnProjectId,
       });
     for (const c of claimed) {
-      const holder = holderOf({
+      const seat = holderOf({
         projectId: c.projectId,
         waitingOn:
           c.waitingOnRole && c.waitingOnProjectId
             ? { role: c.waitingOnRole, projectId: c.waitingOnProjectId }
             : null,
       });
+      const holder = WAKES_NOBODY.has(seat.role)
+        ? { role: 'master' as const, projectId: c.projectId }
+        : seat;
       await emitSeatWoken(tx, c.id, c.projectId, holder, 'follow_up');
     }
     return claimed.length;
