@@ -10,9 +10,16 @@ import { stampGate } from './merge-gate.js';
 import {
   designOnlyStamp,
   joinedDesignArtifacts,
-  keptMergedHead,
   type MergeMarkColumns,
 } from './merge-mark-kind.js';
+import {
+  correctObserved,
+  OBSERVED_FIELDS,
+  observedColumns,
+  readBack,
+  STAMP_FIELDS,
+  stampColumns,
+} from './merge-record-parts.js';
 import { answerMergeQuestions } from './ports.js';
 import { endStalls } from './stalls.js';
 import { advanceStepOnStamp } from './work-state.js';
@@ -64,46 +71,6 @@ export interface MergeRecord {
   amended?: { at: Date; pathsAt: string | null } | null;
 }
 
-async function readBack(
-  executor: MergeRecordExecutor,
-  issueId: string,
-): Promise<Omit<MergeRecord, 'wrote'>> {
-  const [row] = await executor
-    .select({
-      mergedAt: issues.mergedAt,
-      mergedCommitSha: issues.mergedCommitSha,
-      mergedLanding: issues.mergedLanding,
-      mergedArtifacts: issues.mergedArtifacts,
-      mergedTarget: issues.mergedTarget,
-    })
-    .from(issues)
-    .where(eq(issues.id, issueId))
-    .limit(1);
-  return {
-    mergedAt: row?.mergedAt ?? null,
-    commitSha: row?.mergedCommitSha ?? null,
-    landing: row?.mergedLanding ?? null,
-    artifacts: row?.mergedArtifacts ?? null,
-    target: row?.mergedTarget ?? null,
-  };
-}
-
-const STAMP_FIELDS = ['mergedAt', 'mergedCommitSha', 'mergedLanding', 'mergedArtifacts'];
-const OBSERVED_FIELDS = [...STAMP_FIELDS, 'mergedTarget', 'mergedHead'];
-
-const stampColumns = {
-  mergedAt: issues.mergedAt,
-  mergedCommitSha: issues.mergedCommitSha,
-  mergedLanding: issues.mergedLanding,
-  mergedArtifacts: issues.mergedArtifacts,
-};
-
-const observedColumns = {
-  ...stampColumns,
-  mergedTarget: issues.mergedTarget,
-  mergedHead: issues.mergedHead,
-};
-
 /** The target an observed stamp writes, refused by name where the caller read none: kernel input. */
 function observedTarget(issueId: string, evidence: { commitSha: string; target: string }): string {
   const target = typeof evidence.target === 'string' ? evidence.target.trim() : '';
@@ -114,51 +81,6 @@ function observedTarget(issueId: string, evidence: { commitSha: string; target: 
     );
   }
   return target;
-}
-
-/**
- * Where the row already holds this very commit, the target and head the observation read are
- * written over what it holds: a stamp left with no target (or a mark's word for one) beside a commit
- * the host merged into another branch is corrected by the next reading of that merge, never kept.
- */
-async function correctObserved(
-  executor: Tx,
-  args: { issueId: string; commitSha: string; target: string; head: MergedHead | null | undefined },
-  actor: OutboxActor | null,
-  via: MergeStampVia,
-): Promise<void> {
-  const [prior] = await executor
-    .select({
-      projectId: issues.projectId,
-      mergedTarget: issues.mergedTarget,
-      mergedHead: issues.mergedHead,
-    })
-    .from(issues)
-    .where(
-      and(
-        eq(issues.id, args.issueId),
-        sql`lower(${issues.mergedCommitSha}) = ${args.commitSha.toLowerCase()}`,
-      ),
-    )
-    .limit(1);
-  if (!prior) return;
-  const head = keptMergedHead(prior.mergedHead ?? null, args.head);
-  const sameHead = JSON.stringify(head ?? null) === JSON.stringify(prior.mergedHead ?? null);
-  if (prior.mergedTarget === args.target && sameHead) return;
-  await executor
-    .update(issues)
-    .set({ mergedTarget: args.target, mergedHead: head ?? null, updatedAt: sql`now()` })
-    .where(eq(issues.id, args.issueId));
-  if (!actor) return;
-  await emitEvent(executor, 'issue.updated', {
-    issueId: args.issueId,
-    projectId: prior.projectId,
-    actor,
-    fields: ['mergedTarget', 'mergedHead'],
-    via,
-    before: { mergedTarget: prior.mergedTarget, mergedHead: prior.mergedHead },
-    after: { mergedTarget: args.target, mergedHead: head ?? null },
-  });
 }
 
 /**
@@ -481,6 +403,49 @@ export async function supersedeMergeOnReopen(
     },
   });
   return true;
+}
+
+/** A closed issue's landing replaced by its real one, commit or outside git (`correctClosedMerge`); the status never moves. */
+export async function replaceClosedLanding(
+  executor: Tx,
+  args: { issueId: string; projectId: string; actor: OutboxActor; before: Record<string, unknown> },
+  to: {
+    commitSha: string | null;
+    mergedAt: Date | null;
+    outside?: { landing: string | null; artifacts: LandingArtifact[] | null };
+  },
+): Promise<Date> {
+  const time = to.mergedAt ? { mergedAt: sqlTimestamp(to.mergedAt) } : {};
+  const outside = to.outside
+    ? {
+        mergedLanding: to.outside.landing,
+        mergedArtifacts: to.outside.artifacts,
+        mergedPaths: null,
+      }
+    : {};
+  const [wrote] = await executor
+    .update(issues)
+    .set({
+      mergedCommitSha: to.commitSha,
+      mergedHead: null,
+      ...outside,
+      ...time,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(eq(issues.id, args.issueId), eq(issues.status, 'closed'), isNotNull(issues.mergedAt)),
+    )
+    .returning({ mergedAt: issues.mergedAt });
+  if (!wrote?.mergedAt) throw new Error(`replaceClosedLanding: ${args.issueId} is no closed mark`);
+  const after = {
+    mergedCommitSha: to.commitSha,
+    mergedAt: wrote.mergedAt,
+    mergedHead: null,
+    ...outside,
+  };
+  const fields = Object.keys(after);
+  await emitEvent(executor, 'issue.updated', { ...args, fields, via: 'correction', after });
+  return wrote.mergedAt;
 }
 
 export async function writeMarkForward(
