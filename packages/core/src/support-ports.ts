@@ -2,6 +2,7 @@
 // are the runs domain's and the wake of a project's masters is the ws domain's, so each is handed in
 // from its owner's face (ISS-1516).
 
+import { scheduleFacts } from './automation/index.js';
 import { provideCaseOrderPort, provideCaseSeatAbsence } from './cases/index.js';
 import { cleanupLeftOwed } from './cleanup/index.js';
 import { provideChatNamesPort, reopenOnCheckFail } from './issues/index.js';
@@ -37,8 +38,12 @@ export function provideSupportPorts(): void {
   provideRoomIncidents(incidentsOwedTo);
   provideChatNamesPort({ chatNamesOfProject });
   provideUnprovenRooms(unprovenRoomsOf);
-  // what a cleanup run left unreported, said on the master's pass beside the rooms (ISS-2284 c70)
-  provideCleanupLeft(cleanupLeftOwed);
+  // what a cleanup run left unreported (ISS-2284 c70), read only where the shared schedules hold a cleanup one
+  provideCleanupLeft(async (projectId) =>
+    (await scheduleFacts(projectId)).some((s) => s.kind === 'cleanup')
+      ? cleanupLeftOwed(projectId)
+      : [],
+  );
   provideCaseSeatAbsence(roomAgentAbsence);
   provideCaseOrderPort(caseOrderReach);
 }
