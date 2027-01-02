@@ -3,8 +3,8 @@
 import { CONTENT_LANGUAGE_REFUSAL_CODES } from "./content-language.js";
 import { JUDGED_ON_REFUSAL_CODES } from "./delivery-policy.js";
 import { GATE_PROFILE_REFUSAL_CODES } from "./gate-profiles.js";
-import { HOLDER_REFUSAL_CODES } from "./project-holders.js";
 import { MONITORING_CONFIG_REFUSAL_CODES } from "./monitoring.js";
+import { HOLDER_REFUSAL_CODES } from "./project-holders.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { RELEASE_CUTOFF_REFUSAL_CODES } from "./release-cutoff.js";
 import { SECURITY_CONFIG_REFUSAL_CODES } from "./security.js";
@@ -167,6 +167,7 @@ export const PROJECT_CONFIG_REFUSAL_CODES = [
 	"SECRET_SHAPE_NOT_SIGN_IN",
 	"TESTING_ACTOR_SECRET_UNUSABLE",
 	"SECRET_VALUE_BLANK",
+	"SECRET_FIELD_TOO_SHORT_TO_SCRUB",
 	"SECRET_NAME_SHARED",
 	/** A merge into a stored secret names no key in `set` (ISS-1140). */
 	"SECRET_MERGE_EMPTY",

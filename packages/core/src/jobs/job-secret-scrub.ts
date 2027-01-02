@@ -1,4 +1,5 @@
 import { parseSecretRef } from '@forge/contracts/project-config';
+import { scrubbedStringsOf } from '@forge/contracts/test-account-fields';
 import { scrubSecretsDeep } from '@forge/observability';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
@@ -91,49 +92,8 @@ async function currentValues(projectId: string, refs: ReadonlySet<string>): Prom
   ].map((enc) => jobsPorts().vault.decryptSecret(enc));
 }
 
-const RUNNER_NOT_SECRET_FIELDS = new Set([
-  'kind',
-  'host',
-  'port',
-  'url',
-  'endpoint',
-  'protocol',
-  'loginRoute',
-  'tokenPath',
-  'signInOrigin',
-  'storageOrigin',
-  'loginAuth',
-]);
-const ACCOUNT_FIELDS = ['username', 'email', 'login', 'user'];
-
-function fieldsOfHeld(value: string): string[] {
-  const out = [value];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(value);
-  } catch {
-    return out;
-  }
-  const walk = (v: unknown, key: string): void => {
-    if (typeof v === 'string') {
-      if (!RUNNER_NOT_SECRET_FIELDS.has(key)) out.push(v);
-    } else if (Array.isArray(v)) {
-      for (const inner of v) walk(inner, key);
-    } else if (v && typeof v === 'object') {
-      for (const [k, inner] of Object.entries(v)) walk(inner, k);
-    }
-  };
-  walk(parsed, '');
-  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-    const o = parsed as Record<string, unknown>;
-    const account = ACCOUNT_FIELDS.map((k) => o[k]).find((a) => typeof a === 'string');
-    if (account && typeof o.password === 'string') out.push(`${account}:${o.password}`);
-  }
-  return out;
-}
-
 const wholeFirstWithFields = (values: Iterable<string>): string[] =>
-  [...new Set([...values].flatMap(fieldsOfHeld))].sort((a, b) => b.length - a.length);
+  [...new Set([...values].flatMap(scrubbedStringsOf))].sort((a, b) => b.length - a.length);
 
 // testing-secrets/scrub after:audit — the values a job was handed are taken back out of
 // everything its box posts, before the row is stored or broadcast

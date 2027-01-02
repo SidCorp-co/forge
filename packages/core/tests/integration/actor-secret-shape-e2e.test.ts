@@ -132,18 +132,19 @@ describe('a testing secret judge-login cannot use is refused at the declare and 
     expect(refusal).toContain('`services`');
   });
 
-  it('keeps a bare password stored over an actor whose profile holds no sign-in, warning that it needs signIn', async () => {
+  it('refuses a bare password stored over an actor whose profile holds no sign-in, naming the shapes', async () => {
     const usable = JSON.stringify({ ...SIGN_IN, password: BARE });
     expect((await store('clerk', usable)).status).toBeLessThan(300);
     const declared = await declare({ clerk: { credential: 'secret://test/clerk' } }, null);
     expect(declared.status, JSON.stringify(declared.body)).toBeLessThan(300);
     const bare = await store('clerk', BARE);
-    expect(bare.status, JSON.stringify(bare.body)).toBeLessThan(300);
-    const warnings = (bare.body as { warnings?: string[] }).warnings ?? [];
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('actor `clerk`');
-    expect(warnings[0]).toContain('`signIn`');
-    expect(JSON.stringify(bare.body)).not.toContain(BARE);
+    expect(bare.status, JSON.stringify(bare.body)).toBe(422);
+    expect(codes(bare)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    const said = JSON.stringify(bare.body);
+    expect(said).toContain('actor `clerk`');
+    expect(said).toContain('`signIn`');
+    expect(said).toContain('loginAuth');
+    expect(said).not.toContain(BARE);
   });
 
   it('refuses a sign-in shaped value an actor cannot sign in with, keeping the value held', async () => {

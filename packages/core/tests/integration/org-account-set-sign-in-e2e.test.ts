@@ -5,6 +5,7 @@
  * @direct-test-of packages/core/src/project-config/org-secrets.ts
  * @direct-test-of packages/core/src/project-config/config-acts.ts
  * @direct-test-of packages/core/src/project-config/sign-in-standing.ts
+ * @direct-test-of packages/core/src/project-config/org-secrets-store.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -15,6 +16,7 @@ vi.hoisted(() => {
 });
 
 import { db } from '../../src/db/client.js';
+import { sweepUncheckedSharedSignIns } from '../../src/project-config/index.js';
 import { api, userToken } from '../helpers/api.js';
 import {
   everythingKept,
@@ -176,5 +178,45 @@ describe('an org account set declared by a project reaches usable:true (ISS-2413
     const again = await ok<{ signIn: { answer: string }[] }>(declareSet(world.b));
     expect(again.signIn).toEqual([expect.objectContaining({ answer: 'signs-in' })]);
     expect(await standing(world.b)).toMatchObject({ usable: true });
+  });
+
+  it('c10: a profile declared before the check existed reads usable:null until the boot sweep, which checks it with no write, once', async () => {
+    await ok(storeSet(account(SIGNS_IN)));
+    await ok(declareSet(world.a));
+    await writeProfile(world.a);
+    await attachToProduction(world.a);
+    await db.execute(
+      sql`DELETE FROM project_variable_events WHERE project_id = ${world.a} AND act = 'delivered'`,
+    );
+    expect((await standing(world.a)).usable).toBeNull();
+    const writes = async () =>
+      db.execute(sql`SELECT 1 FROM project_variable_events WHERE act IN ('created', 'updated')`);
+    const before = (await writes()).length;
+    seen = [];
+
+    expect(await sweepUncheckedSharedSignIns()).toEqual({ projects: 1, checked: 1 });
+    const after = await standing(world.a);
+    expect(after, after.says).toMatchObject({ usable: true });
+    expect(seen).toEqual([{ url: SIGN_IN, body: { email: EMAIL, password: SIGNS_IN } }]);
+    expect((await writes()).length).toBe(before);
+
+    expect(await sweepUncheckedSharedSignIns()).toEqual({ projects: 0, checked: 0 });
+    expect(seen).toHaveLength(1);
+    expect(log.lines.join('\n')).not.toContain(SIGNS_IN);
+  });
+
+  it('c10: the sweep reads a pre-check set that does not sign in as refused by name', async () => {
+    await ok(storeSet(account(DRIFTED)));
+    await ok(declareSet(world.b));
+    await writeProfile(world.b);
+    await attachToProduction(world.b);
+    await db.execute(
+      sql`DELETE FROM project_variable_events WHERE project_id = ${world.b} AND act = 'delivered'`,
+    );
+    await sweepUncheckedSharedSignIns();
+    const refused = await standing(world.b);
+    expect(refused).toMatchObject({ usable: false });
+    expect(refused.says).toContain('answered 401 INVALID_CREDENTIALS');
+    expect(await everythingKept()).not.toContain(DRIFTED);
   });
 });

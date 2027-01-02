@@ -2,6 +2,7 @@
 // the refusal shape, the one ref a read names, and the value decrypted from the project's vault.
 
 import { parseSecretRef, type TestingSecretsRefusalCode } from '@forge/contracts/project-config';
+import { shortAccountFieldOf } from '@forge/contracts/test-account-fields';
 import { parseVariableRef } from '@forge/contracts/variables';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { decryptSecret, isVaultConfigured } from '../integrations/index.js';
@@ -218,11 +219,15 @@ export async function decryptedValues(
         `${ref} is stored but does not decrypt under this core's INTEGRATION_MASTER_KEY (${err instanceof Error ? err.message : String(err)}); write it again.`,
       );
     }
-    if (value.length < SCRUB_MIN_SECRET_LENGTH) {
+    const short =
+      value.length < SCRUB_MIN_SECRET_LENGTH
+        ? 'value'
+        : shortAccountFieldOf(value, SCRUB_MIN_SECRET_LENGTH);
+    if (short !== null) {
       return refuse(
         422,
         'SECRET_TOO_SHORT_TO_SCRUB',
-        `${ref} holds a value shorter than ${SCRUB_MIN_SECRET_LENGTH} characters, which the secret scrubber does not replace, so it would reach this job's log in plain text; store a longer one.`,
+        `${ref} holds a \`${short}\` shorter than ${SCRUB_MIN_SECRET_LENGTH} characters, which the secret scrubber does not replace, so it would reach this job's log in plain text; store a longer one.`,
       );
     }
     secrets.push({ ref, value });

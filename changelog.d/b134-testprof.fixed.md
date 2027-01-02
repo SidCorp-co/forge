@@ -1,0 +1,1 @@
+**An org account set declared before its sign-in check is checked at boot.** A test account with a field under six characters is refused when stored, and so is a bare password beside no `signIn` (ISS-2413).

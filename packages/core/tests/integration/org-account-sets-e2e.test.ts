@@ -23,6 +23,7 @@ vi.hoisted(() => {
 
 import { db } from '../../src/db/client.js';
 import { ensureMasterSession } from '../../src/devices/index.js';
+import { encryptSecret } from '../../src/integrations/index.js';
 import { recordSecretResolve } from '../../src/jobs/index.js';
 import { parseActorSecret } from '../../src/project-config/actor-sign-in.js';
 import { lookSignIn } from '../../src/project-config/look-sign-in.js';
@@ -309,7 +310,9 @@ describe('an org account set, stored once and signed in with by each declaring p
     expect(JSON.stringify(res.body)).toContain('ACTING_SECRET_ORG_ACCOUNT_SET');
     expect(JSON.stringify(res.body)).not.toContain('org-judge-');
   });
+});
 
+describe('a test account in job output (ISS-2413 c4)', () => {
   it('c4: a job printing an account field by field has each one masked, its route and plain words kept', async () => {
     const own = {
       email: 'own-judge@acme.test',
@@ -334,13 +337,39 @@ describe('an org account set, stored once and signed in with by each declaring p
         whole,
         `signing in at ${held.loginRoute}`,
         `${held.email}:${held.password}`,
+        Buffer.from(`${held.email}:${held.password}`).toString('base64'),
         'the judge signed in and judged the page',
       ]);
-      for (const value of [held.password, held.email, whole]) {
+      const basic = Buffer.from(`${held.email}:${held.password}`).toString('base64');
+      for (const value of [held.password, held.email, whole, basic]) {
         expect.soft(printed, ref).not.toContain(value);
       }
       expect(printed, ref).toContain('signing in at POST /api/auth/login');
       expect(printed, ref).toContain('the judge signed in and judged the page');
     }
+  });
+  it('c4: an account with a field too short to scrub is refused at the store, and one stored before is not handed out', async () => {
+    const short = JSON.stringify({
+      email: 'judge@acme.test',
+      password: 'Pa5s1',
+      loginRoute: 'POST /api/auth/login',
+    });
+    const org = await refusedAs(storeSet(short), 422, 'ORG_SECRET_TOO_SHORT');
+    expect(org).toContain('`password`');
+    const own = await writeNamedSecret(world.projectAdmin, world.a, 'test', 'own-short', short);
+    expect(own.status).toBe(422);
+    expect(JSON.stringify(own.body)).toContain('SECRET_FIELD_TOO_SHORT_TO_SCRUB');
+    for (const said of [org, JSON.stringify(own.body)]) expect(said).not.toContain('Pa5s1');
+    expect(await rows(sql`SELECT 1 FROM project_secrets`)).toEqual([]);
+
+    await ok(storeSet(FIRST));
+    await ok(declareSet(world.a));
+    await judgesWithTheSet(world.a);
+    const valueEnc = encryptSecret(short);
+    await db.execute(sql`UPDATE org_secrets SET value_enc = ${valueEnc} WHERE name = ${SET}`);
+    const read = await masterReads(world.a);
+    expect(read.status).toBe(422);
+    expect(JSON.stringify(read.body)).toContain('SECRET_TOO_SHORT_TO_SCRUB');
+    expect(JSON.stringify(read.body)).not.toContain('Pa5s1');
   });
 });
