@@ -23,7 +23,6 @@ const stoppedSchema = z
     name: z.string().trim().min(1).max(200),
     attempts: z.number().int().min(1).max(1_000_000),
     errorKind: z.string().trim().min(1).max(80),
-    /** Unix second of the first failed start of this outage; an older box does not say. */
     firstAt: z.number().int().min(0).optional(),
     at: z.number().int().min(0),
     detail: utf16String(PLACEMENT_DETAIL_UNITS),
@@ -177,7 +176,6 @@ export async function heartbeatMasterPlacements(
     for (const f of standing) {
       if (names.has(f.project_id)) continue;
       if (kind === 'placement_stopped' && !f.told_at) {
-        // a bound the box lifts is never dropped untold
         await tellAtTheBound({
           id: f.id,
           projectId: f.project_id,

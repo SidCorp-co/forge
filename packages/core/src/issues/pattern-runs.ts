@@ -258,11 +258,6 @@ function notLiveDetail(run: string, found: NotLive): string {
     : `${named} is a run of another box on this project, and a call names a run of the box whose credential sends it: send it under that box's credential, or leave \`run\` out`;
 }
 
-/**
- * A run of this box whose core session failed (a runner core could not reach, a silence) while the
- * run may still work on the box (ISS-2284 c29): its subagent is told so on its next call, with why
- * and when, and the resume its master sends, never an unknown run.
- */
 function failedByCore(named: string, found: NotLive): string {
   const at = new Date(found.at).toISOString();
   const why = [found.reason, found.detail].filter(Boolean).join(': ') || 'no reason recorded';

@@ -7,7 +7,6 @@ import { terminalAgentSessionStatuses } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { masterFailurePorts } from './ports.js';
 
-/** The agent-session statuses that end a session, as an SQL list. */
 export const TERMINAL_SESSION_STATUSES = sql.raw(
   terminalAgentSessionStatuses.map((s) => `'${s}'`).join(', '),
 );
@@ -125,11 +124,7 @@ async function projectNameOf(projectId: string): Promise<string> {
   return p?.name ?? 'a project';
 }
 
-/**
- * A live master session not parked at a dialog: what `recoverMasterOutages` reads as serving. A box
- * that stopped placing the master (`stoppedOn`) says its own session is stale, so only another
- * box's counts (ISS-2422).
- */
+/** A live master not parked at a dialog, on a box other than `stoppedOn` when given (ISS-2422). */
 export async function servingMaster(
   projectId: string,
   now: Date,

@@ -48,7 +48,6 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/servers\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/projects\b/, ability: 'read' },
   { match: /^POST \/api\/v1\/projects$/, ability: 'write' },
-  // ISS-2427: templating an application, its settings, and a bound database's backups and restores
   { match: /^POST \/api\/v1\/applications\/[^/]+\/clone$/, ability: 'write' },
   { match: /^PATCH \/api\/v1\/applications\/[^/]+$/, ability: 'write' },
   { match: /^PATCH \/api\/v1\/databases\/[^/]+\/backups\/[^/]+$/, ability: 'deploy' },

@@ -887,7 +887,6 @@ export const REQUIREMENT_REFUSAL_CODES = [
 	"VERDICT_SECRET",
 	// the run a verdict names, held by the issue door's rule (`issues/pattern-runs.ts:runOfCall`)
 	"VERDICT_RUN_UNKNOWN",
-	/** A run of the calling box whose core session failed while it may still work there; it names the resume (ISS-2284 c29). */
 	"VERDICT_RUN_FAILED",
 	"VERDICT_SESSION_NOT_ADMITTED",
 	"VERDICT_RUN_NOT_JUDGE",

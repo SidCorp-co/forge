@@ -1,8 +1,5 @@
-// ISS-2427 (REQ-168): the Coolify v4 calls that template an application from a bound one, set its
-// health check and rolling replace, and schedule, run and restore a bound database's backups. Each
-// is one documented route of Coolify's API (openapi.json of coollabsio/coolify v4.x); Coolify's
-// answer is parsed here to the fields a door hands on, so a password, a connection URL or a backup
-// run's output (`message`) never leaves this file.
+// ISS-2427 (REQ-168): Coolify v4 template, settings, backup and restore calls, each answer parsed to
+// the fields a door hands on, so a password, connection URL or run output never leaves this file.
 
 import { isPreviousCredentialValid } from '../../index.js';
 import { CoolifyApiError, CoolifyClient } from './client.js';
@@ -48,7 +45,6 @@ export interface CoolifyImportReading {
   finishedAt: string | null;
 }
 
-/** The settings an application's health check and rolling replace read at. */
 export const APPLICATION_SETTING_FIELDS = [
   'health_check_enabled',
   'health_check_path',
@@ -73,7 +69,6 @@ export type ApplicationSettings = Partial<
   Record<(typeof APPLICATION_SETTING_FIELDS)[number], string | number | boolean | null>
 >;
 
-/** The body `PATCH /api/v1/applications/{uuid}` takes for the fields a door sets. */
 export type ApplicationPatch = Partial<
   Record<
     | Exclude<(typeof APPLICATION_SETTING_FIELDS)[number], 'fqdn'>
@@ -132,7 +127,6 @@ function serverOfDatabase(raw: Record<string, unknown>): string | null {
 }
 
 export class CoolifyResourceClient extends CoolifyClient {
-  /** `GET /applications/{uuid}/destinations`: the primary destination first, with its server. */
   async applicationDestinations(uuid: string): Promise<CoolifyDestination[]> {
     const answer = await this.request<unknown>('GET', `${app(uuid)}/destinations`);
     return list(answer).flatMap((d) => {
@@ -143,7 +137,7 @@ export class CoolifyResourceClient extends CoolifyClient {
     });
   }
 
-  /** `POST /applications/{uuid}/clone`: build pack, settings, health check, variables and domains copied. */
+  /** Coolify's clone copies build pack, settings, health check, variables and domains. */
   async cloneApplication(uuid: string, body: { destination_uuid: string; name: string }) {
     const answer = await this.request<unknown>('POST', `${app(uuid)}/clone`, {
       ...body,
@@ -172,7 +166,6 @@ export class CoolifyResourceClient extends CoolifyClient {
     await this.request<unknown>('PATCH', app(uuid), patch);
   }
 
-  /** `GET /databases/{uuid}`: its type, status and server; never its password or URL. */
   async databaseSummary(uuid: string): Promise<CoolifyDatabaseSummary> {
     const raw = ((await this.request<unknown>('GET', database(uuid))) ?? {}) as Record<
       string,
@@ -193,7 +186,6 @@ export class CoolifyResourceClient extends CoolifyClient {
     );
   }
 
-  /** `GET /databases/{uuid}/backups`: each schedule with its runs, the runs' output left out. */
   async backupSchedules(uuid: string): Promise<CoolifyBackupSchedule[]> {
     const answer = await this.request<unknown>('GET', `${database(uuid)}/backups`);
     return list(answer).flatMap((b) => {
@@ -223,7 +215,6 @@ export class CoolifyResourceClient extends CoolifyClient {
     return { uuid: created };
   }
 
-  /** `PATCH …/backups/{backup}` with `backup_now`: Coolify takes one backup at once. */
   async runBackupNow(uuid: string, backupUuid: string): Promise<void> {
     await this.request<unknown>(
       'PATCH',
@@ -251,7 +242,6 @@ export class CoolifyResourceClient extends CoolifyClient {
     return { id, status: str(answer.status), exitCode: null, finishedAt: null };
   }
 
-  /** `GET /databases/{uuid}/imports/{activity}`: its status and exit code; its output left out. */
   async importReading(uuid: string, activityId: number): Promise<CoolifyImportReading> {
     const raw = ((await this.request<unknown>(
       'GET',

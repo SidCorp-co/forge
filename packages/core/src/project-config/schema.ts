@@ -369,8 +369,6 @@ const coolifyApplication = z.strictObject({
   healthUrl: httpsUrl().optional(),
 });
 
-// ISS-2427: a database the binding covers, which its backup and restore doors take; `scratch` marks
-// the one a restore may write into, never a database the project serves from.
 const coolifyDatabase = z.strictObject({
   label: z.string().min(1).max(100),
   resourceUuid: z.string().regex(/^[a-z0-9]{20,40}$/),

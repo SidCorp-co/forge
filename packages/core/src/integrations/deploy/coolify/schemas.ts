@@ -26,7 +26,6 @@ const coolifyTargetSchema = z
     ...(t.healthUrl ? { healthUrl: t.healthUrl } : {}),
   }));
 
-/** ISS-2427: a database the binding covers; `scratch` marks the one a restore may write into. */
 const coolifyDatabaseSchema = z.object({
   label: z.string().min(1).max(100),
   resourceUuid: z.string().min(1).max(200),

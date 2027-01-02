@@ -163,7 +163,6 @@ async fn relay(
     }
 }
 
-/// The client's connection setup with its auth, read whole so it can be refused before the display sees it.
 async fn setup(
     from: &mut (impl AsyncRead + Unpin),
     shared: &Mutex<Shared>,
@@ -186,8 +185,7 @@ async fn setup(
     Ok([head.as_slice(), &auth].concat())
 }
 
-/// A connection opened while a person holds the box fails its setup with the hold named: the one
-/// place X carries words, which Xlib prints as `connection ... refused by server` and the reason.
+/// The setup refusal is the one place X carries words; Xlib prints it after `refused by server`.
 pub(crate) fn held_refusal(s: &Shared, box_id: &str) -> Vec<u8> {
     let said = format!(
         "BOX_HELD_BY_PERSON: a person holds this box; its display takes no new connection. Read it with box act snapshot; once it reads agent: forge-runner api boxes/{box_id}/acts?by=person"

@@ -1,10 +1,5 @@
-// ISS-2427 (REQ-168 BC-1, BC-2): an application created from one the project's Coolify binding
-// deploys (its build pack, variables, health check and server copied by Coolify's clone, the domains
-// the caller gives), which becomes a target of that binding; and the health check and rolling
-// replace settings of a bound application. The binding is the scope: the template is one of its
-// targets, the new application lands on the template's own server, and each act passes the project's
-// tier policy and is recorded as a production act naming the application. Authorisation is the
-// route's (`deploys.run`).
+// ISS-2427 (REQ-168 BC-1, BC-2): an app cloned from a bound one on its server, bound as a target,
+// and a bound app's health check and rolling replace; each act passes the tier policy, recorded.
 
 import {
   type ApplicationPatch,
@@ -53,7 +48,6 @@ function clientOf(row: CoolifyIntegrationRow) {
   return buildResourceClient(buildContextFromBinding<CoolifyConfig, CoolifySecrets>(row.pair));
 }
 
-/** The bound application a call names; one the binding does not deploy is refused by name. */
 export function boundApplication(row: CoolifyIntegrationRow, uuid?: string): CoolifyTarget {
   const targets = (row.config as CoolifyConfig | null)?.targets ?? [];
   if (uuid !== undefined && !targets.some((t) => t.resourceUuid === uuid)) {
@@ -91,7 +85,6 @@ async function gate(
 const given = <T extends object>(o: T) =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as ApplicationPatch;
 
-/** The Coolify fields a health check and a rolling replace set; only what the caller named. */
 export function settingsPatch(health?: HealthCheckInput, rolling?: RollingInput): ApplicationPatch {
   const h = health ?? {};
   return given({
@@ -109,17 +102,12 @@ export function settingsPatch(health?: HealthCheckInput, rolling?: RollingInput)
     health_check_start_period: h.startPeriodSeconds,
     rolling_update_drain_seconds: rolling?.drainSeconds,
     stop_grace_period: rolling?.stopGraceSeconds,
-    // a consistent container name keeps one container per app, so Coolify cannot start the new one
-    // beside the old: a rolling replace asked for turns it off
+    // a fixed container name keeps Coolify from starting the new one beside the old: rolling unsets it
     is_consistent_container_name_enabled: rolling ? false : undefined,
   });
 }
 
-/**
- * What stops Coolify replacing the container without downtime, read off the application: Coolify
- * stops the old container first where its name is fixed or a host port is mapped, and without a
- * health check it cannot tell when the new one is ready.
- */
+/** Coolify stops the old container first on a fixed name or mapped port; it needs a health check. */
 export function rollingBlockers(s: ApplicationSettings): string[] {
   return [
     ...(s.health_check_enabled === true ? [] : ['the health check is off']),
@@ -157,7 +145,6 @@ function readingOf(s: ApplicationSettings) {
   };
 }
 
-/** The health check and rolling replace a bound application reads at. */
 export async function readCoolifySettings(input: Actor & { resourceUuid?: string | undefined }) {
   const row = await requireIntegration(input);
   const target = boundApplication(row, input.resourceUuid);
@@ -170,7 +157,6 @@ export async function readCoolifySettings(input: Actor & { resourceUuid?: string
   };
 }
 
-/** Set a bound application's health check and rolling replace, then read them back. */
 export async function setCoolifySettings(
   input: Actor & {
     resourceUuid?: string | undefined;
@@ -235,10 +221,6 @@ async function serverCheck(
   );
 }
 
-/**
- * Create an application from one the binding deploys, under the caller's name and domains, bind it
- * as a target of the same binding, then apply the health check and rolling replace asked.
- */
 export async function createCoolifyFromTemplate(
   input: Actor & {
     from?: string | undefined;

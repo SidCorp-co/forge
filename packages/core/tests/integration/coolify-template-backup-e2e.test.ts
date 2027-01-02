@@ -1,9 +1,8 @@
 /**
  * ISS-2427 (REQ-168): a project agent, over HTTP against a throwaway Postgres and a stand-in Coolify,
- * creates an application from one its binding deploys and binds it, sets a bound application's health
- * check and rolling replace, schedules, runs and reads a bound database's backups, and restores one
- * run into a scratch database. Each act passes the project's tier policy and is recorded as a
- * production act with who, which token and which resource; an application, server or database
+ * templates and binds an application, sets its health check and rolling replace, schedules, runs and
+ * reads a bound database's backups, and restores one run into a scratch database. Each act passes the
+ * tier policy and is recorded as a production act with who, which token and which resource; anything
  * outside the binding is refused by name with nothing sent to Coolify.
  *
  * @direct-test-of packages/core/src/integration-door/coolify-resource-routes.ts

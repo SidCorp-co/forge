@@ -1,9 +1,6 @@
-// ISS-2427 (REQ-168 BC-3, BC-4): a bound database's scheduled backups (created, listed, run, each
-// run's result read) and a restore of one run into a scratch database. The binding is the scope: a
-// database is one the binding names under `target.databases`, and a restore writes only into one
-// marked `scratch` there, never into the database the backup was taken of. Each write passes the
-// project's tier policy and is recorded as a production act naming the database. Authorisation is
-// the route's (`deploys.run`).
+// ISS-2427 (REQ-168 BC-3, BC-4): a bound database's scheduled backups, and a restore of one run into
+// a database marked `scratch` under the binding's `target.databases`, never the one backed up. Each
+// write passes the tier policy and is recorded as a production act; authorisation is the route's.
 
 import {
   buildResourceClient,
@@ -21,7 +18,6 @@ import { COOLIFY_TIER_GRANTORS, COOLIFY_UNNAMED } from './coolify-env.js';
 interface Scope {
   projectId: string;
   integrationId?: string | undefined;
-  /** A bound database's label or Coolify uuid. */
   database: string;
 }
 
@@ -38,7 +34,6 @@ const clientOf = (row: CoolifyIntegrationRow) =>
 
 const describe = (d: CoolifyBoundDatabase) => `${d.label}=${d.resourceUuid}`;
 
-/** The bound database a call names, by label or uuid; one the binding does not name is refused. */
 export function boundDatabase(
   row: CoolifyIntegrationRow,
   asked: string,
@@ -101,7 +96,6 @@ function scheduleOf(schedules: CoolifyBackupSchedule[], backup: string, d: Cooli
   );
 }
 
-/** The scheduled backups of a bound database, each with its runs and their results. */
 export async function listCoolifyBackups(input: Scope) {
   const { row, database, client } = await scoped(input);
   return { ...where(row, database), backups: await client.backupSchedules(database.resourceUuid) };
@@ -117,7 +111,6 @@ export interface BackupCreateInput extends Scope, Actor {
   timeoutSeconds?: number | undefined;
 }
 
-/** Schedule a backup of a bound database; `runNow` takes the first one at once. */
 export async function createCoolifyBackup(input: BackupCreateInput) {
   const { row, database, client } = await scoped(input);
   await gate(input, row, 'configure', 'coolify.backup.create', database, {
@@ -143,7 +136,6 @@ export async function createCoolifyBackup(input: BackupCreateInput) {
   };
 }
 
-/** Take one backup of a schedule now. */
 export async function runCoolifyBackup(input: Scope & Actor & { backup: string }) {
   const { row, database, client } = await scoped(input);
   scheduleOf(await client.backupSchedules(database.resourceUuid), input.backup, database);
@@ -157,7 +149,6 @@ export async function runCoolifyBackup(input: Scope & Actor & { backup: string }
   };
 }
 
-/** The runs of one schedule, newest first, each with its status, file and size. */
 export async function listCoolifyBackupRuns(input: Scope & { backup: string }) {
   const { row, database, client } = await scoped(input);
   return {
@@ -170,7 +161,6 @@ export async function listCoolifyBackupRuns(input: Scope & { backup: string }) {
 export interface RestoreInput extends Scope, Actor {
   backup: string;
   run: string;
-  /** The scratch database restored into, by label or uuid. */
   into: string;
   postgresDatabase?: string | undefined;
   createDatabase?: boolean | undefined;
@@ -200,7 +190,6 @@ function scratchOf(row: CoolifyIntegrationRow, source: CoolifyBoundDatabase, ask
   return into;
 }
 
-/** Restore one backup run of a bound database into a scratch database the binding names. */
 export async function restoreCoolifyBackup(input: RestoreInput) {
   const { row, database: source, client } = await scoped(input);
   const into = scratchOf(row, source, input.into);

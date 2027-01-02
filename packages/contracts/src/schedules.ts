@@ -103,7 +103,6 @@ export const scheduleRunRecordSchema = z.strictObject({
 		who: z.string().trim().min(1).max(200),
 		when: z.string().trim().min(1).max(200),
 	}),
-	/** What a run that weighed proposing an issue read first: earlier fires and closed or shipped issues (ISS-2284 c6). */
 	readFirst: z
 		.strictObject({
 			fires: z.array(z.uuid()).max(RECORD_LIST_MAX).optional(),
@@ -113,7 +112,6 @@ export const scheduleRunRecordSchema = z.strictObject({
 				.optional(),
 		})
 		.optional(),
-	/** A deploy or repository read that was refused, with what placed it: an integration verification, a case to the access holder (ISS-2284 c7). */
 	failure: z
 		.strictObject({
 			kind: z.enum(RUN_FAILURE_KINDS),

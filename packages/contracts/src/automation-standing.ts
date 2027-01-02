@@ -215,11 +215,9 @@ export interface AutomationStandingResponse {
 	firesHasMore: boolean;
 	/** The proposals of the fires served, newest first. */
 	proposals: FireProposal[];
-	/** Refused deploys and repository reads a run recorded with neither a verification nor a case, newest first. */
 	unplacedFailures: UnplacedFailure[];
 }
 
-/** A run record's refused deploy or repository read that names neither an integration verification nor a case (ISS-2284 c7). */
 export interface UnplacedFailure {
 	fireId: string;
 	scheduleId: string;

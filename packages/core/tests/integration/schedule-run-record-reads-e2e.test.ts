@@ -13,15 +13,10 @@ import {
 import { boxToken, type Served, serveCore, stopCore } from '../helpers/preview-world.js';
 import { SessionBox, SUPPORT_BOX_CAPS } from '../helpers/support-session-box.js';
 
-/**
- * ISS-2284 c6-c8 (from ISS-1874): a scheduled run records the fires and issues it read before it
- * proposed, and a refused deploy or repository read with what placed it; the fire answers what was
- * recorded and the standing lists each refusal placed by neither a verification nor a case.
- *
- * @direct-test-of packages/core/src/automation/unplaced-failures.ts
- * @direct-test-of packages/core/src/automation/read.ts
- * @direct-test-of packages/core/src/schedules/run-record.ts
- */
+// ISS-2284 c6-c8: a run records what it read first and its failures; unplaced ones are listed.
+// @direct-test-of packages/core/src/automation/unplaced-failures.ts
+// @direct-test-of packages/core/src/automation/read.ts
+// @direct-test-of packages/core/src/schedules/run-record.ts
 
 type Row = Record<string, unknown>;
 

@@ -1,8 +1,5 @@
-// ISS-2427 (REQ-168): the Coolify doors past an existing target, over REST beside deploy and env: an
-// application made from a bound one, a bound application's health check and rolling replace, a bound
-// database's scheduled backups and their runs, and a restore into a scratch database. Each declares
-// `deploys.run` on the project, as the env door does; the tier policy and the production-act record
-// are the commands' (`release-batch/coolify-templates.ts`, `release-batch/coolify-backups.ts`).
+// ISS-2427 (REQ-168): the Coolify template, settings, backup and restore doors, each under
+// `deploys.run` as the env door is; tier policy and production-act record are `release-batch/`'s.
 
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
