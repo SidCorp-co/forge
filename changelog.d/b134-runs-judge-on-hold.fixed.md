@@ -1,1 +1,1 @@
-A judge run, qa or reviewer, is declared over an issue on hold without taking it out of its pause: its status and lease stay, and its verdicts are recorded. A builder is still refused.
+**A judge can be declared over an issue on hold without lifting the pause.** Its status and lease stay, and a qa or reviewer run records its verdicts; a builder is still refused.

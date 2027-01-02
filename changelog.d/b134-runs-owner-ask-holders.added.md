@@ -1,1 +1,1 @@
-A question an agent puts to the owner for an account or a human step a recorded holder has is still taken, and its answer names that holder and how to ask them.
+**An owner question a recorded holder can answer is still taken.** Its answer names the holder of that account or human step and how to ask them.

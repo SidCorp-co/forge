@@ -1,1 +1,1 @@
-The runner names a pane that would start under another Claude Code account or organisation than the box's login, with its config dir, before the pane starts.
+**A pane that would start under another Claude Code login is named first.** Before it starts, the runner names the account or organisation that differs from the box login and its config dir.

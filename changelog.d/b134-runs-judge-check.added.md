@@ -1,1 +1,1 @@
-forge-runner judge-check signs in as every actor of each held testing profile with the API and browser clients and makes the profile's declared authenticated request with each; any refusal fails the check.
+**forge-runner judge-check proves each testing profile signs in.** Every actor of each held profile signs in with the API and browser clients and makes its declared authenticated request; any refusal fails the check.
