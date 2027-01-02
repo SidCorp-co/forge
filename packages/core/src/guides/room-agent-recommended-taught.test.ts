@@ -1,6 +1,6 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/drizzle/migrations/0797_the_go_ahead_and_the_form_of_address_open_the_room_agent_guide.sql
-// @direct-test-of packages/core/drizzle/migrations/1007_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to.sql
+// @direct-test-of packages/core/drizzle/migrations/1012_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to.sql
 // ISS-1799: an owner's "go with your recommendation" or "just handle it" agrees every option the room agent marked
 // recommended in the thread, sub-steps included; it asks first only before deleting data, locking or
 // disabling a real person's account, or a production deploy with no approved release.

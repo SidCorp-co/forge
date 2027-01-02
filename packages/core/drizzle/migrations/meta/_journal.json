@@ -6135,24 +6135,10 @@
       "breakpoints": true
     },
     {
-      "idx": 993,
-      "version": "7",
-      "when": 1870473600000,
-      "tag": "1006_the_room_reply_guide_teaches_a_pictures_caption",
-      "breakpoints": true
-    },
-    {
       "idx": 994,
       "version": "7",
       "when": 1870560000000,
       "tag": "1007_the_release_tags_guide_teaches_the_backfill_of_a_release_shipped_before_its_host_was_bound",
-      "breakpoints": true
-    },
-    {
-      "idx": 994,
-      "version": "7",
-      "when": 1870560000000,
-      "tag": "1007_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to",
       "breakpoints": true
     },
     {
@@ -6174,6 +6160,20 @@
       "version": "7",
       "when": 1870819200000,
       "tag": "1010_the_proving_guide_says_a_builders_own_verdict_is_kept_and_marked_never_refused",
+      "breakpoints": true
+    },
+    {
+      "idx": 998,
+      "version": "7",
+      "when": 1870905600000,
+      "tag": "1011_the_room_reply_guide_teaches_a_pictures_caption",
+      "breakpoints": true
+    },
+    {
+      "idx": 999,
+      "version": "7",
+      "when": 1870992000000,
+      "tag": "1012_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to",
       "breakpoints": true
     }
   ]
