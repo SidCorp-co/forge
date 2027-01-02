@@ -1,0 +1,1 @@
+**The owner hears when a box stops starting a project's master, at once.** The alert goes out when the box reports it stopped, even while the old session still beats, and is not lost when that old process ends.

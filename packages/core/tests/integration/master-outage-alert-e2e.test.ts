@@ -70,19 +70,20 @@ beforeEach(() => {
   });
 });
 
-async function boxToken(): Promise<string> {
+async function box(): Promise<{ token: string; deviceId: string }> {
   const deviceId = await createTestDevice(world.ownerId);
   await bindTestRunner(world.projectId, deviceId);
-  return (
-    await mintPat({
-      permissions: ['*'],
-      userId: world.ownerId,
-      name: `box-${deviceId.slice(0, 8)}`,
-      deviceId,
-      projectIds: [world.projectId],
-    })
-  ).plaintext;
+  const pat = await mintPat({
+    permissions: ['*'],
+    userId: world.ownerId,
+    name: `box-${deviceId.slice(0, 8)}`,
+    deviceId,
+    projectIds: [world.projectId],
+  });
+  return { token: pat.plaintext, deviceId };
 }
+
+const boxToken = async () => (await box()).token;
 
 const failing = (over: Record<string, unknown> = {}) => ({
   projectId: world.projectId,
@@ -101,14 +102,19 @@ const beat = (token: string, failingList: unknown[], stoppedList: unknown[] = []
     masterPlacements: { stopped: stoppedList, failing: failingList },
   });
 
-const liveMaster = async (status: string, updatedAt: Date, detail: string | null = null) => {
+const liveMaster = async (
+  status: string,
+  updatedAt: Date,
+  detail: string | null = null,
+  deviceId: string | null = null,
+) => {
   await rows(sql`
     INSERT INTO pipeline_runs (id, project_id, kind, status, created_at, metadata)
     VALUES ('00000000-0000-4000-8000-0000000000a1', ${world.projectId}, 'system', 'running', now(), '{}'::jsonb)
     ON CONFLICT DO NOTHING`);
   await rows(sql`
-    INSERT INTO agent_sessions (project_id, pipeline_run_id, kind, status, failure_detail, created_at, updated_at)
-    VALUES (${world.projectId}, '00000000-0000-4000-8000-0000000000a1', 'master', ${status}, ${detail},
+    INSERT INTO agent_sessions (project_id, pipeline_run_id, device_id, kind, status, failure_detail, created_at, updated_at)
+    VALUES (${world.projectId}, '00000000-0000-4000-8000-0000000000a1', ${deviceId}, 'master', ${status}, ${detail},
             ${updatedAt.toISOString()}, ${updatedAt.toISOString()})`);
 };
 
@@ -219,29 +225,6 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     expect(await outages()).toEqual([]);
   });
 
-  it('ISS-2422 c2: a bound reached while a stale session reads as serving alerts once that session ends', async () => {
-    await seedLandedWorld();
-    const token = await boxToken();
-    await liveMaster('running', new Date());
-    await beat(token, [], [failing({ attempts: 6, errorKind: 'StartRefused' })]);
-    await tellStandingMasterFailures(new Date());
-    expect(told.operator).toEqual([]);
-
-    await transitionSessions(db, {
-      to: 'failed',
-      set: { updatedAt: new Date() },
-      where: eq(agentSessions.projectId, world.projectId),
-      reason: 'its process was read gone',
-      actor: { type: 'sweeper' },
-      source: 'master-outage-alert-e2e',
-    });
-    await tellStandingMasterFailures(new Date());
-    expect(told.operator).toHaveLength(1);
-    expect(told.operator[0]).toContain('could not be started');
-    expect(told.channel).toHaveLength(1);
-    expect((await outages())[0]?.trigger).toBe('placement_stopped');
-  });
-
   it('c3: when the master is placed again exactly one recovery line follows', async () => {
     await seedLandedWorld();
     await boxToken();
@@ -284,6 +267,82 @@ describe('ISS-2259: one alert per outage of a project master', () => {
     await tellStandingMasterFailures(new Date());
     expect(told.reworded).toHaveLength(1);
     expect(told.operator).toHaveLength(1);
+  });
+});
+
+describe('ISS-2422 c2: a master start bound is told when the box reports it', () => {
+  it('the bound alerts when the box reports it, though the old session still beats, and stays told when the process goes', async () => {
+    await seedLandedWorld();
+    const { token, deviceId } = await box();
+    await liveMaster('running', new Date(), null, deviceId);
+    const refused = (attempts: number) =>
+      failing({ attempts, errorKind: 'StartRefused', detail: 'its process 2691086 still runs' });
+
+    // the old process runs and its session beats: the refused starts reach the bound
+    await beat(token, [refused(5)]);
+    await beat(token, [], [refused(6)]);
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('could not be started');
+    expect(told.channel).toHaveLength(1);
+    expect((await outages())[0]?.trigger).toBe('placement_stopped');
+    await rows(sql`UPDATE agent_sessions SET updated_at = now() WHERE device_id = ${deviceId}`);
+    await beat(token, [], [refused(6)]);
+    await tellStandingMasterFailures(new Date());
+    expect(told.operator).toHaveLength(1);
+
+    // the process goes: its session ends and the box lifts the bound
+    await transitionSessions(db, {
+      to: 'failed',
+      set: { updatedAt: new Date() },
+      where: eq(agentSessions.projectId, world.projectId),
+      reason: 'its process was read gone',
+      actor: { type: 'sweeper' },
+      source: 'master-outage-alert-e2e',
+    });
+    await beat(token, []);
+    await tellStandingMasterFailures(new Date());
+    await sweepMasterOutages(new Date());
+    expect(told.operator).toHaveLength(1);
+    expect(told.channel).toHaveLength(1);
+    expect(await outages()).toEqual([{ recovered_at: null, trigger: 'placement_stopped' }]);
+  });
+
+  it('a bound the box lifts before its telling went out is told then, not dropped', async () => {
+    await seedLandedWorld();
+    const { token, deviceId } = await box();
+    await liveMaster('running', new Date(), null, deviceId);
+    let down = true;
+    provideMasterFailurePorts({
+      wakeMasters: async () => undefined,
+      tellOwner: async (n) => {
+        if (down) throw new Error('notices unreachable');
+        told.operator.push(n.title);
+      },
+      tellChannel: async (n) => {
+        told.channel.push(n.key);
+      },
+      lapseChannel: async () => undefined,
+      boardOf: async () => ({ waiting: false, quietlyHeld: false }),
+      untellOwner: async () => undefined,
+      rewordOwner: async () => 0,
+    });
+    await beat(token, [], [failing({ attempts: 6, errorKind: 'StartRefused' })]);
+    expect(told.operator).toEqual([]);
+    down = false;
+    await beat(token, []);
+    expect(told.operator).toHaveLength(1);
+    expect(told.operator[0]).toContain('could not be started');
+  });
+
+  it('a box that stopped placing alerts nobody while another box serves the master', async () => {
+    await seedLandedWorld();
+    const { token } = await box();
+    const other = await box();
+    await liveMaster('running', new Date(), null, other.deviceId);
+    await beat(token, [], [failing({ attempts: 6, errorKind: 'StartRefused' })]);
+    await tellStandingMasterFailures(new Date());
+    expect(told.operator).toEqual([]);
+    expect(await outages()).toEqual([]);
   });
 });
 

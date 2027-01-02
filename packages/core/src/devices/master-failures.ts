@@ -167,8 +167,8 @@ const WORDS: Record<
  */
 export async function tellMasterFailure(failure: MasterFailureRow): Promise<boolean> {
   if (failure.toldAt) return false;
-  if (failure.kind === 'placement_stopped' && (await servingMaster(failure.projectId, new Date())))
-    return false;
+  const stoppedOn = failure.kind === 'placement_stopped' ? failure.deviceId : undefined;
+  if (stoppedOn && (await servingMaster(failure.projectId, new Date(), stoppedOn))) return false;
   const [claimed] = rowsOf<{ id: string }>(
     await db.execute(sql`
       UPDATE master_failures SET told_at = GREATEST(now(), detected_at)
@@ -194,6 +194,7 @@ export async function tellMasterFailure(failure: MasterFailureRow): Promise<bool
         detail: failure.detail,
         entityId: failureEntityId(failure.id),
         words,
+        stoppedOn: failure.deviceId,
       });
       return true;
     }
