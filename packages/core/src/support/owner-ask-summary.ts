@@ -9,6 +9,7 @@ import { supportActions } from '../db/schema-support.js';
 import { supportOwnerAsks } from '../db/schema-support-owner-asks.js';
 import { PROMISE_TOOL, type PromiseOwed, roomPromisesOwed } from './master-promise.js';
 import { askTailOf, type OwnerAskRow, slippedAsk } from './owner-ask-store.js';
+import { recordWordsOf } from './owner-ask-words.js';
 import { MASTER_POST } from './thread-answer.js';
 import { type UntrackedTake, untrackedTakeProjects, untrackedTakesOf } from './untracked-take.js';
 
@@ -85,21 +86,26 @@ export async function projectsWithIssueMoves(now: Date): Promise<string[]> {
 
 const STATUS_WORDS = { open: 'open', done: 'done', dropped: 'dropped' } as const;
 
-function personLineOf(a: OwnerAskRow, now: Date): string {
+function personLineOf(a: OwnerAskRow, now: Date, record: readonly string[]): string {
   const due = a.dueAt.toISOString().slice(0, 16).replace('T', ' ');
+  const newest = [
+    record.length > 0 ? `the record now: ${record.join(', ')}` : null,
+    a.note ? `newest word: ${a.note}` : null,
+  ].filter(Boolean);
+  const asked = `${a.what} (${a.askedBy}, carried by ${a.carriedBy})`;
   const parts = [
-    `${a.what} (${a.askedBy}, carried by ${a.carriedBy})`,
+    ...newest,
+    newest.length > 0 ? `asked: ${asked}` : asked,
     STATUS_WORDS[a.status],
     a.waitsOn ? `waits on ${a.waitsOn}` : null,
     a.status === 'open' ? `due ${due} UTC` : null,
     slippedAsk(a, now) ? 'past its due with no word since' : null,
-    a.note ? `last word: ${a.note}` : null,
   ];
   return parts.filter(Boolean).join('; ');
 }
 
-function lineOf(a: OwnerAskRow, now: Date): string {
-  return `${personLineOf(a, now)}${a.status === 'open' ? askTailOf(a) : ''}`;
+function lineOf(a: OwnerAskRow, now: Date, record: readonly string[]): string {
+  return `${personLineOf(a, now, record)}${a.status === 'open' ? askTailOf(a) : ''}`;
 }
 
 const promiseLine = (p: PromiseOwed) =>
@@ -182,11 +188,13 @@ export async function ownerAskSummaryOf(
     ...untracked.map(untrackedLine),
     ...late.map(promiseLine),
   ];
+  const words = await recordWordsOf(projectId, asks);
+  const recordOf = (a: OwnerAskRow) => words.get(a.id) ?? [];
   return {
     projectId,
     title: `Today: ${asks.length} ${noun}, ${slipped.length + missed} slipped`,
-    body: [...asks.map((a) => `- ${personLineOf(a, now)}`), ...others].join('\n'),
-    lines: [...asks.map((a) => `- ${lineOf(a, now)}`), ...others],
+    body: [...asks.map((a) => `- ${personLineOf(a, now, recordOf(a))}`), ...others].join('\n'),
+    lines: [...asks.map((a) => `- ${lineOf(a, now, recordOf(a))}`), ...others],
     asks: asks.length + missed,
     slipped: slipped.length + missed,
   };
