@@ -274,17 +274,18 @@ describe('an actor secret is tried at its environment when it is written (ISS-93
     expect((await profile()).actors.member).toMatchObject({ usable: true });
   });
 
-  it('a bare value is stored with a warning naming signIn, a sign-in shape judge-login cannot use is refused, and nothing is sent (ISS-2413 c8)', async () => {
-    const plain = await ok(put('dev', 'qa', `${EMAIL}:${RIGHT}`));
-    expect(plain.signIn).toEqual([
-      expect.objectContaining({ actor: 'member', answer: 'unprobeable' }),
-    ]);
-    expect(plain.warnings).toEqual([expect.stringContaining('actor `member`')]);
-    expect(JSON.stringify(plain.warnings)).toContain('`signIn`');
-    expect((await profile()).actors.member).toMatchObject({ usable: null });
-    expect((await profile()).actors.member?.says).toContain('not probed');
-
+  it('a bare value over an actor with no signIn and a sign-in shape judge-login cannot use are refused, and nothing is sent (ISS-2413 c8)', async () => {
+    await ok(put('dev', 'qa', secret(RIGHT)));
+    seen.length = 0;
     const held = await storedValue();
+    expect(held).toBeDefined();
+    const plain = await put('dev', 'qa', `${EMAIL}:${RIGHT}`);
+    expect(plain.status, JSON.stringify(plain.body)).toBe(422);
+    expect(refusalCodes(plain)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
+    expect(JSON.stringify(plain.body)).toContain('actor `member`');
+    expect(JSON.stringify(plain.body)).toContain('`signIn`');
+    expect(await storedValue()).toBe(held);
+
     const key = await put('dev', 'qa', JSON.stringify({ kind: 'api-key', key: RIGHT }));
     expect(key.status, JSON.stringify(key.body)).toBe(422);
     expect(refusalCodes(key)).toEqual(['SECRET_SHAPE_NOT_SIGN_IN']);
@@ -343,7 +344,7 @@ describe('a sign-in check answers, logs and stores no value (ISS-937)', () => {
     answers.push(await api(w.token, 'GET', `/api/projects/${w.projectId}/testing-profiles`));
     answers.push(await api(w.token, 'GET', `/api/projects/${w.projectId}/variables/events`));
     logger.level = level;
-    expect(answers.map((a) => a.status)).toEqual([200, 422, 200, 200, 200, 200, 200]);
+    expect(answers.map((a) => a.status)).toEqual([200, 422, 200, 422, 200, 200, 200]);
     expect(said.length, 'no line was written to watch').toBeGreaterThan(0);
 
     const tables = await rows<{ t: string }>(

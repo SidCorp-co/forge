@@ -11,8 +11,8 @@
  * - The environment could not answer (unreachable, timed out, 5xx, 408, 429): the value is
  *   STORED and the actor FLAGGED unusable on its profile with when and why, since refusing would
  *   lose a write made while an environment is down. A later write that signs in clears it.
- * - A JSON object no actor can sign in with is REFUSED, `SECRET_SHAPE_NOT_SIGN_IN`; a bare value, or
- *   a path no origin answers, or a service's credential, is stored and named; nothing is guessed.
+ * - A value no actor can sign in with, a bare one beside no `signIn` included, is REFUSED,
+ *   `SECRET_SHAPE_NOT_SIGN_IN`; a path no origin answers or a service's credential is stored, named.
  *
  * What is kept is the check alone, in the write's own row of the project's credential audit
  * (`project_variable_events`, act `created`/`updated`, keyed by the ref, `detail.signIn`): never
@@ -112,33 +112,23 @@ export async function checksOf(
   return checks;
 }
 
-async function shapeOf(
-  at: SecretAt & { ref: string },
-  value: string,
-): Promise<{ refusals: ApiRefusal[]; warnings: string[] }> {
+async function shapeRefusals(at: SecretAt & { ref: string }, value: string): Promise<ApiRefusal[]> {
   const refusals: ApiRefusal[] = [];
-  const warnings: string[] = [];
   const bare = isBareSecret(value);
   for (const { profileId, document } of await listTestingProfiles(at.projectId)) {
     for (const [actor, declared] of Object.entries(document.actors)) {
       if (declared.credential !== at.ref) continue;
       const parsed = parseActorSecret(withProfileSignIn(value, declared.signIn), at);
       if (!('why' in parsed)) continue;
-      const whose = `testing profile \`${profileId}\` actor \`${actor}\` signs in with ${at.ref}`;
-      if (bare) {
-        warnings.push(
-          `${whose}, and judge-login cannot sign in with it yet: ${BARE_NEEDS_SIGN_IN}. The value was stored.`,
-        );
-        continue;
-      }
+      const why = bare ? `it is a bare value: ${BARE_NEEDS_SIGN_IN}` : parsed.why;
       refusals.push({
         code: 'SECRET_SHAPE_NOT_SIGN_IN',
         path: pointer(['testing-profiles', profileId, 'actors', actor]),
-        detail: `${whose}, and ${parsed.why}. ${SIGN_IN_SHAPES}. Nothing was written.`,
+        detail: `testing profile \`${profileId}\` actor \`${actor}\` signs in with ${at.ref}, and ${why}. ${SIGN_IN_SHAPES}. Nothing was written.`,
       });
     }
   }
-  return { refusals, warnings };
+  return refusals;
 }
 
 function sayAnswer(a: SignInAnswer): string {
@@ -147,12 +137,7 @@ function sayAnswer(a: SignInAnswer): string {
 }
 
 export type SecretWriteOutcome =
-  | {
-      ok: true;
-      secret: SecretName & { ref: string };
-      signIn: SignInCheck[];
-      warnings: string[];
-    }
+  | { ok: true; secret: SecretName & { ref: string }; signIn: SignInCheck[] }
   | { ok: false; code: 'VAULT_NOT_CONFIGURED' }
   | { ok: false; refusals: ApiRefusal[] };
 
@@ -179,8 +164,8 @@ export async function writeSecret(input: {
     return { ok: false, refusals: [{ code: 'SECRET_VALUE_BLANK', path: '/value', detail }] };
   }
   const at = { projectId, scope: input.scope, name: input.name, ref };
-  const shape = await shapeOf(at, input.value);
-  if (shape.refusals.length > 0) return { ok: false, refusals: shape.refusals };
+  const shapes = await shapeRefusals(at, input.value);
+  if (shapes.length > 0) return { ok: false, refusals: shapes };
   const signIn = await checksOf(at, input.value);
   const refused = signIn.filter((c) => c.answer === 'refused');
   if (refused.length > 0) {
@@ -243,7 +228,6 @@ export async function writeSecret(input: {
     ok: true,
     secret: { scope: row.scope, name: row.name, updatedAt: row.updatedAt, ref },
     signIn,
-    warnings: shape.warnings,
   };
 }
 

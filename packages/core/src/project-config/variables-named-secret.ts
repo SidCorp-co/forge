@@ -60,13 +60,10 @@ async function requireNamedWriter(
   });
 }
 
-export type NamedSecretSaid = { signIn: SignInCheck[]; warnings?: string[] };
+export type NamedSecretSaid = { signIn: SignInCheck[] };
 
 function writtenOrThrow(outcome: SecretWriteOutcome): NamedSecretSaid {
-  if (outcome.ok) {
-    const { signIn, warnings } = outcome;
-    return warnings.length > 0 ? { signIn, warnings } : { signIn };
-  }
+  if (outcome.ok) return { signIn: outcome.signIn };
   if ('refusals' in outcome) throw new RefusalError(outcome.refusals, 'VARIABLE_REFUSED');
   throw refuse(
     'VARIABLE_VAULT_NOT_CONFIGURED',
