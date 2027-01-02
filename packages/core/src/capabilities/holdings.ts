@@ -81,7 +81,6 @@ export interface Holdings {
   storeTracks: StoreTrackState[];
   source?: SourceAccess | null;
   holders?: ProjectHolder[];
-  /** Test logins kept in a file on a runner box, not in Forge: where each is, never its value (ISS-2284 c94). */
   boxLogins?: BoxLogin[];
 }
 

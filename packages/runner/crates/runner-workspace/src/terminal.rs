@@ -480,9 +480,6 @@ pub async fn ensure(
     Ok(true)
 }
 
-/// The line naming pane `name` where it would start under another Claude Code login than this
-/// daemon's (ISS-2284 c77): its config dir is the one `env` sets, else the tmux server's global
-/// environment, which a pane inherits and a daemon restart does not reset.
 async fn other_login(name: &str, env: &[(String, String)]) -> Option<String> {
     const KEY: &str = "CLAUDE_CONFIG_DIR";
     let home = std::path::PathBuf::from(std::env::var_os("HOME")?);

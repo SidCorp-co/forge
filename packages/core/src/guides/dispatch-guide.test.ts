@@ -201,7 +201,6 @@ describe('the dispatch guide teaches batches by default', () => {
       expect(declare).toContain(code);
     }
     const calls = prose.match(/`forge-runner run declare --project [^`]*`/g) ?? [];
-    // the sixth declares a run over a room request (migration 1000, ISS-2396 c6), named for what it delivers
     expect(calls).toHaveLength(6);
     for (const call of calls) expect(call).toMatch(/--name "<what it (does|delivers)>"/);
     expect(prose.slice(prose.indexOf('### Direct mode'))).toContain(

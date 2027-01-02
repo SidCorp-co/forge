@@ -339,7 +339,6 @@ export function lookupLine(
     : ` ${lead}, support.ask_master to look it up across the projects it can read: another may hold it.`;
 }
 
-/** Said before any advice to ask a person, where the project declares no test login anywhere (ISS-2284 c94). */
 export function noTestLogin(holdings: Holdings, projectId: string): string {
   if (holdings.accounts.length > 0 || (holdings.boxLogins ?? []).length > 0) return '';
   return `Forge knows of no test login for this project: none in a testing profile and none declared on a box. One kept in a file on a runner box is declared in the project document's \`boxLogins\` ({ environment, name, role, box, path }, never its value; GET, then PUT /api/projects/${projectId}/config). `;

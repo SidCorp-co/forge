@@ -22,7 +22,6 @@ export type ProjectHolder = z.infer<typeof projectHolderSchema>;
 
 export const projectHoldersSchema = z.array(projectHolderSchema).max(30);
 
-/** The roles a test login may hold, as a testing profile's actor declares them. */
 export const TEST_LOGIN_ROLES = [
 	"deployment-admin",
 	"org-owner",
@@ -33,7 +32,6 @@ export const TEST_LOGIN_ROLES = [
 	"viewer",
 ] as const;
 
-/** The fields a box login is declared by; any other key is refused `BOX_LOGIN_CARRIES_VALUE`. */
 export const BOX_LOGIN_FIELDS = [
 	"environment",
 	"name",
@@ -42,11 +40,6 @@ export const BOX_LOGIN_FIELDS = [
 	"path",
 ] as const;
 
-/**
- * A test login a project keeps in a file on one runner box and not in Forge (ISS-2284 c94, FB-1798):
- * where it is, never what it holds. Any other key, or a field reading as a value, is refused
- * `BOX_LOGIN_CARRIES_VALUE` by the project document's rules.
- */
 export const boxLoginSchema = z
 	.object({
 		environment: z
@@ -75,6 +68,5 @@ export const boxLoginsSchema = z.array(boxLoginSchema).max(30);
 export const HOLDER_REFUSAL_CODES = [
 	/** A holder record carries what reads as a password, key or token: it names the holder, never the value. */
 	"HOLDER_CARRIES_VALUE",
-	/** A box login carries a value (a key beyond where it is, or a field reading as one): it names the file, never its contents. */
 	"BOX_LOGIN_CARRIES_VALUE",
 ] as const;

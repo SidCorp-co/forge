@@ -1,8 +1,7 @@
 // A Forge Box world for integration tests (ISS-1276, ISS-1321, ISS-1324, ISS-1322): a project bound
 // to one device, an issue, and its callers: an agent's token, a person's session, the device's
 // credential, an agent's checkout credential on that device, one on another device, and one minted
-// at grant epoch 2, before /api/boxes joined the menu. The device's frames are read off the outbox, as the runner reads them off its socket,
-// and a stand-in socket holds the device's room open so an act is handed over, not failed as out of contact.
+// at grant epoch 2, before /api/boxes joined the menu. The device's frames are read off the outbox, as the runner reads them off its socket.
 
 import type { BoxHealthReport } from '@forge/contracts/box-wire';
 import { sql } from 'drizzle-orm';
@@ -61,7 +60,6 @@ export const healthy = (
   ...over,
 });
 
-/** Hold the device's room open as its runner's socket does; the answer closes it again. */
 export function listenAsBox(deviceId: string): () => void {
   const socket = { send: () => undefined, readyState: 1 };
   roomManager.subscribe(socket, deviceRoom(deviceId));
@@ -87,7 +85,6 @@ export interface BoxWorld {
   projectId: string;
   issueId: string;
   deviceId: string;
-  /** Close the device's stand-in socket, as a deploy of Forge does; the answer opens it again. */
   hangUp: () => () => void;
   /** A heartbeat carrying `box` health, accepted. */
   beat: (box: BoxHealthReport) => Promise<void>;

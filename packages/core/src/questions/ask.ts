@@ -130,7 +130,6 @@ export async function askAs(args: AskAsInput) {
   return { ...asked, delivery };
 }
 
-/** The recorded holders a question asked of the owner reaches for, said on its answer (ISS-2284 c98). */
 async function holdersElsewhere(projectId: string, args: AskAsInput, questionId: string) {
   const holders = (await readProjectDocument(projectId))?.document.holders ?? [];
   if (holders.length === 0) return null;

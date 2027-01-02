@@ -68,11 +68,6 @@ export function holdersSaid(
   return `This project records who to ask: ${named.join('; ')}.${tail}`;
 }
 
-/**
- * The holders a question put to the owner asks for, where the project records any (ISS-2284 c98,
- * FB-1806, REQ-129 BC-2): an account or a human step is the owner's own only where no recorded
- * holder has it, so the answer names them and how to ask, and the question still stands.
- */
 export function holdersAskedOfOwner(
   holders: readonly ProjectHolder[],
   text: string,

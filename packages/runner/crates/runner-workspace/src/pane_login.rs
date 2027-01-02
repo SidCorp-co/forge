@@ -1,12 +1,7 @@
-//! Which Claude Code login a pane starts under, named before it starts when it is not the box's
-//! (ISS-2284 c77). A box is one account in one organisation: 2026-12-26 on sid-xeon-1, panes reading
-//! another config dir saw another account and four masters froze at "This session belongs to another
-//! account". Claude Code reads its config dir from `CLAUDE_CONFIG_DIR`, else `~/.claude`, and the
-//! signed-in account from that dir's `.claude.json`, else `~/.claude.json` (`oauthAccount`).
+//! The Claude Code login a pane starts under, named before it starts where it is not the box's (ISS-2284 c77).
 
 use std::path::{Path, PathBuf};
 
-/// The account and organisation a config dir is signed in as.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Login {
     pub account: String,
@@ -15,15 +10,12 @@ pub struct Login {
     pub org_id: String,
 }
 
-/// A config dir as a process reads it, and the login it holds where one is readable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
     pub dir: PathBuf,
     pub login: Option<Login>,
 }
 
-/// The config dir `config_dir` (a `CLAUDE_CONFIG_DIR` value, empty read as unset) names under
-/// `home`, and the file holding its signed-in account.
 pub fn account_file(config_dir: Option<&str>, home: &Path) -> (PathBuf, PathBuf) {
     match config_dir.filter(|d| !d.is_empty()) {
         Some(d) => (PathBuf::from(d), Path::new(d).join(".claude.json")),
@@ -31,7 +23,6 @@ pub fn account_file(config_dir: Option<&str>, home: &Path) -> (PathBuf, PathBuf)
     }
 }
 
-/// The login `file` records, or `None` where it holds none readable.
 pub fn login_in(file: &Path) -> Option<Login> {
     let text = std::fs::read_to_string(file).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
@@ -46,7 +37,6 @@ pub fn login_in(file: &Path) -> Option<Login> {
     (!login.account_id.is_empty()).then_some(login)
 }
 
-/// What `config_dir` is signed in as, under `home`.
 pub fn seen(config_dir: Option<&str>, home: &Path) -> Seen {
     let (dir, file) = account_file(config_dir, home);
     Seen {
@@ -55,8 +45,6 @@ pub fn seen(config_dir: Option<&str>, home: &Path) -> Seen {
     }
 }
 
-/// The line naming pane `pane` where it would start under another account or organisation than
-/// the box's; `None` where both are one login, or either cannot be read.
 pub fn named(pane: &str, the_box: &Seen, pane_seen: &Seen) -> Option<String> {
     let (b, p) = (the_box.login.as_ref()?, pane_seen.login.as_ref()?);
     if b.account_id == p.account_id && b.org_id == p.org_id {
@@ -127,7 +115,6 @@ mod tests {
             named("forge-job-2", &the_box, &seen(box_dir.to_str(), home)),
             None
         );
-        // a dir with no login readable names nothing: no account is claimed that was not read
         assert_eq!(named("forge-job-3", &the_box, &seen(None, home)), None);
     }
 

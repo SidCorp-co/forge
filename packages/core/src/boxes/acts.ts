@@ -136,7 +136,6 @@ export async function agentAct(
     if (!act) throw new Error('box_acts: insert returned no row');
     const frame: BoxControlFrames['box.act'] = { boxId: row.id, actId: act.id, command, kind };
     if (!fault && !unwritten) {
-      // a device out of contact never takes a frame written for it, so the act fails now, never run
       if (!boxesPorts().boxIsListening(row.deviceId)) await outOfContact(tx, act.id);
       else await pushBox(tx, row.deviceId, 'box.act', frame);
     }
@@ -172,7 +171,6 @@ async function handOverNow(deviceId: string, frame: BoxControlFrames['box.act'])
 
 export const RESULT_LOST = `the command was sent to the device but no result came back within the ${BOX_LIMITS.actRunSeconds}s a command may run: the result is unknown and it may have run, so read the box (snapshot, screenshot) before sending it again`;
 
-/** Why an act sent while its device was out of contact with Forge failed at once (ISS-2284 c88, FB-1717). */
 export const OUT_OF_CONTACT =
   "the box's device was out of contact with Forge when the command was sent (as during a deploy of Forge), so it was never run and nothing on the box changed; send it again once the box answers";
 

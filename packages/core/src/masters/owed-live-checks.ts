@@ -131,7 +131,6 @@ export function liveChecksReach(
   return { liveChecks, liveChecksWaiting };
 }
 
-/** A box login of the judging environment, said as where the master takes the check from (ISS-2284 c94). */
 function boxLoginSaid(judging: JudgingEnvironmentRead | null): string | undefined {
   const [login] = judging?.boxLogins ?? [];
   if (!login || !judging) return undefined;

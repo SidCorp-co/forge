@@ -1,10 +1,6 @@
-/**
- * ISS-2284 c98 (FB-1806, REQ-129 BC-2): a question an agent puts to the owner for an account or a
- * human step a recorded holder has is taken, and its answer names that holder and how to ask them.
- *
- * @direct-test-of packages/core/src/questions/ask.ts
- * @direct-test-of packages/core/src/capabilities/holders-said.ts
- */
+// ISS-2284 c98: an agent's ask of the owner for what a recorded holder has is taken, naming the holder.
+// @direct-test-of packages/core/src/questions/ask.ts
+// @direct-test-of packages/core/src/capabilities/holders-said.ts
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { baboAccountOf } from '../../src/assistant/babo-account.js';

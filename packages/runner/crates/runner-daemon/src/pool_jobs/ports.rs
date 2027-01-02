@@ -125,7 +125,6 @@ pub trait Panes: Send + Sync {
     async fn idle_for(&self, _name: &str) -> Option<std::time::Duration> {
         None
     }
-    /// What the pane draws at its prompt: a choice list is a dialog only a person answers.
     async fn prompt(&self, _name: &str) -> runner_workspace::composer::Composer {
         runner_workspace::composer::Composer::Unrecognised
     }

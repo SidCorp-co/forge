@@ -18,15 +18,8 @@ use super::*;
 /// redraws its pane, so this is an agent waiting at its prompt, with no turn left to cut short.
 pub const IDLE_BEFORE_CLOSE: Duration = Duration::from_secs(120);
 
-/// A job pane whose terminal has drawn nothing for this long is not working, whatever its hooks or
-/// transcript say: Claude Code redraws its spinner every second through a turn, a long tool
-/// included. FB-1753: a pane sat 18 hours on the account-switch dialog while its transcript still
-/// read recent, and held a slot the whole time. Longer than every window `job_exit` ends a pane on,
-/// so those readings have their say first.
 pub const OUTPUT_LEASE: Duration = Duration::from_secs(2 * 60 * 60);
 
-/// Why a held pane is ended on what its terminal shows, where it is: a choice list standing with
-/// nothing drawn for `job_exit::ASKED_BEFORE_STOPPED`, or nothing drawn past [`OUTPUT_LEASE`].
 pub(crate) async fn held_on_screen(panes: &dyn Panes, live: &Live) -> Option<String> {
     let idle = panes.idle_for(&live.pane).await?;
     if idle >= job_exit::ASKED_BEFORE_STOPPED {

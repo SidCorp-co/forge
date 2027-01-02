@@ -14,7 +14,6 @@ struct Scripted {
     pid: Option<u32>,
     idle: Mutex<Option<Duration>>,
     names: Mutex<Vec<String>>,
-    /// The highlighted choice of a dialog the pane draws, where it draws one.
     menu: Mutex<Option<String>>,
     log: Log,
 }
@@ -409,9 +408,6 @@ async fn a_pane_that_ends_seconds_after_its_ack_tells_core_what_is_left_to_read(
     std::fs::remove_dir(&dir).unwrap();
 }
 
-/// FB-1753: a job pane held on Claude Code's account-switch dialog after its work, or drawing nothing
-/// past its output lease, is ended here, its slot freed and the cause told core; one at a dialog a
-/// moment ago, or at none, keeps its slot.
 #[tokio::test]
 async fn a_pane_held_on_a_dialog_or_silent_past_its_lease_is_ended_and_its_slot_freed() {
     let log: Log = Arc::default();

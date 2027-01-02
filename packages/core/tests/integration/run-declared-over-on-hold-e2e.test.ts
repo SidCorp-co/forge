@@ -1,12 +1,6 @@
-/**
- * ISS-2284 c134 (FB-1939, flexcore): a judge declared over an issue paused `on_hold` was refused
- * ISSUE_AT_REST, so a parked issue could not be judged without leaving its park. A run in a role that
- * builds nothing (`qa`, `reviewer`) is now declared over it: the preflight admits it, the status and
- * lease stay as they were, and its verdicts are recorded. A builder run over it is still refused.
- *
- * @direct-test-of packages/core/src/devices/run-take.ts
- * @direct-test-of packages/core/src/devices/run-session-preflight.ts
- */
+// ISS-2284 c134 (FB-1939): a judge is declared over an issue on hold without leaving the park.
+// @direct-test-of packages/core/src/devices/run-take.ts
+// @direct-test-of packages/core/src/devices/run-session-preflight.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
