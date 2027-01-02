@@ -497,5 +497,4 @@ export interface MastersPorts {
 }
 
 const slot = portSlot<MastersPorts>('masters', 'provideMastersPorts');
-export const provideMastersPorts = slot.provide;
-export const mastersPorts = slot.get;
+export const { provide: provideMastersPorts, get: mastersPorts } = slot;
