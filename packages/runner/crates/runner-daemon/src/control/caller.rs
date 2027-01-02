@@ -22,7 +22,13 @@ pub(super) fn caller_of(
     ctl: &Control,
     token: &str,
 ) -> Result<(Holder, String), crate::session_tokens::Unresolved> {
-    let holder = ctl.tokens.resolve(token)?;
+    let holder = ctl.tokens.resolve(token).map_err(|why| match why {
+        crate::session_tokens::Unresolved::Replaced { retired, .. } => {
+            let serving = ctl.masters.live_for_project(&retired.project);
+            crate::session_tokens::Unresolved::Replaced { retired, serving }
+        }
+        other => other,
+    })?;
     let session = acting_session(&ctl.masters, &holder);
     Ok((holder, session))
 }

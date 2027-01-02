@@ -202,3 +202,50 @@ fn the_record_for_a_pane_is_its_newest_every_time() {
     assert!(minted.minted_at.is_some(), "a mint says when: {minted:?}");
     done(&path);
 }
+
+/// FB-1511 (ISS-2284 c73): a pane whose capability was retired with its replacement is refused
+/// saying it was replaced, when, and which session serves the project now; the token itself is
+/// never written beside the map.
+#[test]
+fn a_retired_pane_is_refused_saying_it_was_replaced_when_and_who_serves_now() {
+    let path = scratch();
+    let store = SessionTokens::at(path.clone());
+    let old = store
+        .mint("s-old", "p-1", "proj", "forge-master-proj")
+        .unwrap();
+    store.retire_pane("p-1", "forge-master-proj");
+    let Err(Unresolved::Replaced { retired, serving }) = store.resolve(&old) else {
+        panic!("a retired pane read as never minted");
+    };
+    assert_eq!(
+        (retired.session.as_str(), retired.pane.as_str()),
+        ("s-old", "forge-master-proj")
+    );
+    assert!(serving.is_none());
+    let said = Unresolved::Replaced {
+        retired: retired.clone(),
+        serving: Some(("s-new".into(), "forge-master-proj".into())),
+    }
+    .refusal();
+    assert!(
+        said.starts_with(&format!("[{CAPABILITY_ABSENT}]")),
+        "{said}"
+    );
+    assert!(said.contains("master session s-old of proj"), "{said}");
+    assert!(said.contains("it was replaced"), "{said}");
+    assert!(said.contains(&retired.at()), "{said}");
+    assert!(
+        said.contains("session s-new, in pane forge-master-proj, serves proj now"),
+        "{said}"
+    );
+    let beside = std::fs::read_to_string(retired::path_beside(&path)).unwrap();
+    assert!(
+        !beside.contains(&old),
+        "the token was written beside the map"
+    );
+    assert!(matches!(
+        store.resolve("never-minted"),
+        Err(Unresolved::Absent { .. })
+    ));
+    done(&path);
+}

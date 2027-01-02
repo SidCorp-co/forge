@@ -35,6 +35,9 @@ pub(crate) async fn status(ctx: &Ctx, slug: Option<&str>) -> anyhow::Result<()> 
                 println!("{:<20} earlier   {line}", "");
             }
         }
+        if let Some(line) = own_pane_line(&name) {
+            println!("{:<20} you       {line}", "");
+        }
         println!("{:<20} runner    {}", "", admission_line(&admission, &s));
         let running = Running {
             name: &name,
@@ -55,6 +58,51 @@ pub(crate) async fn status(ctx: &Ctx, slug: Option<&str>) -> anyhow::Result<()> 
         }
     }
     Ok(())
+}
+
+/// Whether the pane asking is the master pane `name`, read off its own capability, so a replaced
+/// session can tell the live master is not itself (FB-1511, ISS-2284 c73). Nothing where it was
+/// not started by this box's daemon.
+fn own_pane_line(name: &str) -> Option<String> {
+    let token = runner_daemon::session_tokens::token_from_env().ok()?;
+    let map = runner_daemon::session_tokens::default_path()?;
+    Some(own_pane_said(
+        name,
+        runner_daemon::session_tokens::SessionTokens::at(map).resolve(&token),
+    ))
+}
+
+pub(crate) fn own_pane_said(
+    name: &str,
+    resolved: Result<
+        runner_daemon::session_tokens::Holder,
+        runner_daemon::session_tokens::Unresolved,
+    >,
+) -> String {
+    use runner_daemon::session_tokens::{Holder, Unresolved};
+    match resolved {
+        Ok(Holder::Minted(m)) if m.pane == name => {
+            format!("this pane is the master pane {name} (session {})", m.session)
+        }
+        Ok(Holder::Minted(m)) => {
+            format!("this pane is {}, not the master pane {name}", m.pane)
+        }
+        Ok(Holder::Legacy { session }) => format!(
+            "this pane holds a capability from before 0.17.72 for session {session}, which names no pane"
+        ),
+        Err(Unresolved::Replaced { retired, .. }) => format!(
+            "this pane was master session {} in {}, replaced when this box retired it at {}: it is not the master now",
+            retired.session,
+            retired.pane,
+            retired.at()
+        ),
+        Err(Unresolved::Absent { .. }) => {
+            "this pane holds no capability on this box, so it is not the master".to_string()
+        }
+        Err(Unresolved::Unreadable { why, .. }) => {
+            format!("this box's capability map could not be read ({why})")
+        }
+    }
 }
 
 /// The pane column: `unknown` where the roster could not be read, never `gone`.
@@ -434,4 +482,48 @@ pub(crate) fn span(secs: u64) -> String {
 
 pub(crate) fn ago(secs: i64) -> String {
     span(u64::try_from(secs).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod own_pane_tests {
+    use super::own_pane_said;
+    use runner_daemon::session_tokens::{Holder, Minted, Retired, Unresolved};
+
+    /// FB-1511 (ISS-2284 c73): a replaced session asking `master status` is told the live master is
+    /// not itself, and when it was replaced; the live master is told it is the one.
+    #[test]
+    fn a_replaced_pane_reads_that_the_live_master_is_not_itself() {
+        let retired = Retired {
+            session: "s-old".into(),
+            project: "p-1".into(),
+            slug: Some("proj".into()),
+            pane: "forge-master-proj".into(),
+            retired_at: 1_798_000_000_000,
+        };
+        let at = retired.at();
+        let said = own_pane_said(
+            "forge-master-proj",
+            Err(Unresolved::Replaced {
+                retired: Box::new(retired),
+                serving: None,
+            }),
+        );
+        assert!(
+            said.contains("was master session s-old") && said.contains(&at),
+            "{said}"
+        );
+        assert!(said.contains("it is not the master now"), "{said}");
+        let live = Minted {
+            session: "s-new".into(),
+            project: "p-1".into(),
+            slug: Some("proj".into()),
+            pane: "forge-master-proj".into(),
+            minted_at: None,
+        };
+        let said = own_pane_said("forge-master-proj", Ok(Holder::Minted(live)));
+        assert!(
+            said.contains("is the master pane forge-master-proj (session s-new)"),
+            "{said}"
+        );
+    }
 }

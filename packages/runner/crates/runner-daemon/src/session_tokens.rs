@@ -100,8 +100,19 @@ type Map = HashMap<String, Stored>;
 /// differently, naming the map's path and the way back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unresolved {
-    Absent { map: PathBuf },
-    Unreadable { map: PathBuf, why: String },
+    Absent {
+        map: PathBuf,
+    },
+    Unreadable {
+        map: PathBuf,
+        why: String,
+    },
+    /// The map holds no entry for it because this box retired it with the pane it was minted for,
+    /// and which session and pane serve that project now, where this box knows (ISS-2284 c73).
+    Replaced {
+        retired: Box<Retired>,
+        serving: Option<(String, String)>,
+    },
 }
 
 pub const CAPABILITY_ABSENT: &str = "CAPABILITY_ABSENT";
@@ -122,6 +133,25 @@ impl Unresolved {
                  master whose capability resolves",
                 map.display()
             ),
+            Self::Replaced { retired, serving } => {
+                let slug = retired.slug.as_deref().unwrap_or(&retired.project);
+                let now = match serving {
+                    Some((session, pane)) => format!(
+                        "session {session}, in pane {pane}, serves {slug} now, and it is not this one"
+                    ),
+                    None => format!("this box serves {slug} with no master at this moment"),
+                };
+                format!(
+                    "[{CAPABILITY_ABSENT}] this pane was master session {} of {slug} in pane {}, \
+                     and it was replaced: this box retired its capability at {}. {now}. This pane \
+                     is not the project's master, so nothing was recorded; its work goes through \
+                     the master that serves the project. `forge-runner master status {slug}` \
+                     names it",
+                    retired.session,
+                    retired.pane,
+                    retired.at()
+                )
+            }
             Self::Unreadable { map, why } => format!(
                 "[{CAPABILITY_MAP_UNREADABLE}] this box's capability map at {} could not be read \
                  ({why}). No frame from any pane resolves, including this one, and nothing is \
@@ -439,8 +469,14 @@ impl SessionTokens {
                 });
             }
         };
-        let absent = || Unresolved::Absent {
-            map: self.path.clone(),
+        let absent = || match retired::of(&self.path, token) {
+            Some(retired) => Unresolved::Replaced {
+                retired: Box::new(retired),
+                serving: None,
+            },
+            None => Unresolved::Absent {
+                map: self.path.clone(),
+            },
         };
         match map.get(token).ok_or_else(absent)?.entry.as_ref() {
             None => Err(absent()),
@@ -543,6 +579,15 @@ impl SessionTokens {
                 return;
             }
         };
+        let gone: Vec<(String, Minted)> = map
+            .iter()
+            .filter(|(_, s)| !s.kept_by(&keep))
+            .filter_map(|(t, s)| match &s.entry {
+                Some(Entry::Minted(m)) => Some((t.clone(), m.clone())),
+                _ => None,
+            })
+            .collect();
+        retired::note(&self.path, &gone, runner_core::agent_activity::now_ms());
         if let Err(e) = self.store_kept(map, |_, s| s.kept_by(&keep)) {
             tracing::error!(
                 "[control] {whose}'s capability could not be retired: {e} — it stays live on this box until the map can be written"
@@ -550,6 +595,10 @@ impl SessionTokens {
         }
     }
 }
+
+#[path = "session_tokens_retired.rs"]
+mod retired;
+pub use retired::Retired;
 
 #[cfg(test)]
 #[path = "session_tokens_tests.rs"]
