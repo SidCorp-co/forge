@@ -57,6 +57,14 @@ export interface QuestionFacts {
 
 const ASKS = /[?？]/;
 
+/** A step offering no option whose prompt, plain words and `needed` ask nothing; a question put in `needed` alone is an ask (ISS-2432 c1). */
+export function notAnAskOf(step: QuestionStep | null): boolean {
+  if (!step) return true;
+  if (isChoiceStep(step) && step.options.length > 0) return false;
+  const needed = isChoiceStep(step) ? '' : step.needed;
+  return !ASKS.test(`${step.prompt} ${step.plain ?? ''} ${needed ?? ''}`);
+}
+
 const OWED = { human: 'person', master_or_peer: 'master_or_peer', machine: 'machine' } as const;
 
 /** Each open question of `ids` with its facts; a question no longer open carries none. */
@@ -125,9 +133,7 @@ export async function questionFactsOf(
       onIssue: q.issueId !== null,
       heardSince: heard === null ? null : Number(heard),
       asked: asked.get(q.id) ?? null,
-      notAnAsk:
-        !(q.step && isChoiceStep(q.step) && q.step.options.length > 0) &&
-        !ASKS.test(`${q.step?.prompt ?? ''}${q.step?.plain ?? ''}`),
+      notAnAsk: notAnAskOf(q.step),
     });
   }
   return out;

@@ -32,6 +32,7 @@ async function plant(
     tmid?: string;
     project?: string;
     answeredHoursAgo?: number;
+    needed?: string;
   },
 ) {
   const id = randomUUID();
@@ -42,7 +43,7 @@ async function plant(
       prompt,
       askedAt: new Date(Date.now() - o.hoursAgo * 3_600_000).toISOString(),
       answerShape: 'free_text',
-      needed: 'a decision',
+      needed: o.needed ?? 'a decision',
       ...(o.answeredHoursAgo === undefined
         ? {}
         : {
@@ -108,6 +109,13 @@ beforeAll(async () => {
     hoursAgo: 3,
     blocker: 'human',
     askedOf: owner.id,
+  });
+  // sidpeak fac4ce69's shape: the question stands in `needed` alone (ISS-2432 c1, c13)
+  await plant('neededAsk', 'Logins 43 and 54 on the shared store account', {
+    hoursAgo: 2,
+    blocker: 'human',
+    askedOf: owner.id,
+    needed: 'Tuyền: block logins 43 and 54, or keep them?', // i18n-allow: the decider's name as the live question wrote it
   });
   await plant('cfDone', 'CF purge token: owner creates 2026-12-24', {
     hoursAgo: 28,
@@ -301,6 +309,9 @@ describe('the master reads the open questions as facts; core posts none', () => 
     );
     expect(facts.get(ids.note as string)?.notAnAsk).toBe(true);
     expect(facts.get(ids.fresh as string)?.notAnAsk).toBe(false);
+    expect(facts.get(ids.neededAsk as string)?.notAnAsk, 'its question is in `needed`').toBe(false);
+    expect(toAsk).toContain(`${ids.neededAsk} (`);
+    expect(stale, 'never listed to void as a note').not.toContain(ids.neededAsk as string);
   });
 });
 
