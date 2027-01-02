@@ -11,6 +11,7 @@
  * `TESTING_SECRETS_NOT_A_JOB_CREDENTIAL`, closed as never started) is refused as not recorded yet,
  * naming the sweep and the same id to read again with. Against real Postgres.
  *
+ * @direct-test-of packages/core/src/project-config/policy-schema.ts
  * @direct-test-of packages/core/src/project-config/testing-secrets.ts
  * @direct-test-of packages/core/src/devices/declared-run-of-call.ts
  * @direct-test-of packages/core/src/project-config/secret-value-door.ts
@@ -70,6 +71,7 @@ describe('a run a master declared reads the testing secrets of the environment i
         routes: null,
       },
       csrf: null,
+      check: null,
     });
     const audit = await rows<{ payload: Record<string, unknown> }>(sql`
       SELECT payload FROM activity_log WHERE issue_id = ${issueId} AND action = 'testing_secrets.resolved'`);
@@ -397,6 +399,7 @@ describe('a run receives only the one secret it names', () => {
           services: { store: { access: 'readonly', credential: STORE_REF } },
           limits: [],
           csrf: { cookie: 'gw_csrf', header: 'X-CSRF-Token' },
+          check: { route: 'GET /api/me' },
         },
       }),
     );
@@ -407,6 +410,7 @@ describe('a run receives only the one secret it names', () => {
     const res = await secrets(world.boxToken, r.boxRunId, 'actor=admin');
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body).toMatchObject({ csrf: { cookie: 'gw_csrf', header: 'X-CSRF-Token' } });
+    expect(res.body).toMatchObject({ check: { route: 'GET /api/me' } });
   });
 
   async function run() {

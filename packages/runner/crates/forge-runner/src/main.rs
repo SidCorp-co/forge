@@ -34,6 +34,11 @@ enum Command {
     #[command(name = "judge-exec")]
     JudgeExec(cmd::judge_login::exec::Args),
     #[command(
+        name = "judge-check",
+        about = "Sign in as every actor of each held testing profile with each client a judge uses, and make one authenticated request with each; exits 1 where any is refused. Prints no value."
+    )]
+    JudgeCheck(cmd::judge_login::check::Args),
+    #[command(
         about = "Call one tool of a project's relayed MCP server with this pane's own relay ticket, an argument of any size read from a file (`-f bundle=@dist/admin.js`); no tool lists the tools."
     )]
     Relay(cmd::relay::Args),
@@ -134,6 +139,7 @@ async fn main() -> anyhow::Result<()> {
         Command::Api(a) => cmd::api::run(ctx, a).await,
         Command::JudgeLogin(a) => cmd::judge_login::run(ctx, a).await,
         Command::JudgeExec(a) => cmd::judge_login::exec::run(ctx, a).await,
+        Command::JudgeCheck(a) => cmd::judge_login::check::run(ctx, a).await,
         Command::Login(a) => cmd::login::run(ctx, a).await,
         Command::Relay(a) => cmd::relay::run(ctx, a).await,
         Command::Bind(a) => cmd::bind::run(ctx, a).await,

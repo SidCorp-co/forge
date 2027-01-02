@@ -11,6 +11,7 @@ use tokio::net::TcpListener;
 use super::*;
 
 mod basic;
+mod check;
 mod egress;
 mod graphql;
 mod origin;
@@ -261,6 +262,14 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
         } else {
             http("401 Unauthorized", &[], r#"{"code":"INVALID_CREDENTIALS"}"#)
         };
+    }
+    if line.starts_with("GET /api/bearer-only ") {
+        let bearer = headers.contains(&format!("authorization: Bearer {TOKEN}"));
+        return http(
+            if bearer { "200 OK" } else { "401 Unauthorized" },
+            &[],
+            "{}",
+        );
     }
     if line.starts_with("GET /api/me ") {
         let bearer = headers.contains(&format!("authorization: Bearer {TOKEN}"));

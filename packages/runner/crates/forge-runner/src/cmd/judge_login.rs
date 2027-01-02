@@ -14,6 +14,7 @@
 //! key itself, not a sign-in, and cannot be narrowed to a session; writing it to a file is the defect
 //! this command was rebuilt to remove.
 
+pub mod check;
 pub mod exec;
 mod session;
 
