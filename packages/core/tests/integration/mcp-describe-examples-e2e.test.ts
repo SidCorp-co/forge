@@ -108,8 +108,6 @@ describe("each write's example is accepted as written", () => {
     const templates = await callAsWritten(token, 'design.template_list');
     expect((templates.templates as Body[]).map((t) => t.id)).toContain('state-machine');
     const created = await callAsWritten(token, 'design.design_create');
-    // ISS-2431 c6: a design write answers its act, the design's head and what changed, the whole
-    // workflow only on view=full
     expect(created).toMatchObject({ act: 'create', head: { revision: 1 } });
     expect(created.document).toMatch(/view=full/);
     const revised = await callAsWritten(token, 'design.design_revise', {

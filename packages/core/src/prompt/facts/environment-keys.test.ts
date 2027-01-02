@@ -62,10 +62,7 @@ const VARIABLES_FACT = (await renderTestCreds('p1', document)) ?? '';
 describe('a withheld variable is taught as a ruling to ask for, never protection to drop', () => {
   const taught = {
     'the variables fact': VARIABLES_FACT,
-    // ISS-1429 reopen: the situation left the proposals card, whose door could turn protection off.
-    // ISS-2284 c95: work owed on a merged issue reads the key from a run and needs no ruling, so the
-    // ruling is the card's otherwise-branch, which opens its watch; the watch's last clause names the
-    // refusal that keeps protection on, so only the branch is read here
+    // ISS-1429, ISS-2284 c95: the ruling is the watch's otherwise-branch, less its refusal clause
     'the transition card': ((s) => `${s?.do ?? ''} ${(s?.watch ?? '').split(';')[0]}`)(
       AFFORDANCE_CARDS.find((c) => c.id === 'POST /api/issues/:id/transition')?.situations.find(
         (s) => /comes back withheld/.test(s.when),
