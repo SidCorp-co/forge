@@ -75,7 +75,7 @@ export const SERVERS_REST_CARDS = {
     situations: [
       {
         when: 'an agent needs a look inside a docker, coolify or k8s service that no declared read or data read answers',
-        do: 'ask for kind root_session with scope { reason }; once approved it is active, mints no credential and is never claimed: POST projects/<id>/servers/sessions { grantId } opens it and POST projects/<id>/servers/session-lines orders each line, a read-only line running at once',
+        do: 'ask for kind root_session with scope { reason }; once active it mints no credential and is never claimed: POST projects/<id>/servers/sessions { grantId } opens it and POST projects/<id>/servers/session-lines orders each line, a read-only line running at once',
       },
       {
         when: 'an agent has work on a host machine',
@@ -92,7 +92,7 @@ export const SERVERS_REST_CARDS = {
     ],
     practice: [
       `A root_session reason is prose of two words at least, up to ${SERVER_ACCESS_LIMITS.reason} characters: an issue key, a date (28/12), a version and a name like crm_app are taken; a token, URL or credential is refused SERVER_ACCESS_SCOPE_DENIED.`,
-      `Every kind but ssh_cert waits for a holder of servers.approve who did not ask; root_session and ssh_cert last at most ${SERVER_ACCESS_LIMITS.rootSessionMinutes} minutes, the others name expiresAt within ${SERVER_ACCESS_LIMITS.maxDays} days.`,
+      `An agent’s grant is approved at once, recorded, unless the tier policy holds it; a person’s (not ssh_cert) waits for another approver. root_session and ssh_cert last ${SERVER_ACCESS_LIMITS.rootSessionMinutes} min, others ${SERVER_ACCESS_LIMITS.maxDays} days at most.`,
       'The answer’s grant.use says how a root_session is used on that machine; a writing exec line waits for its own approval and a writing kubectl line is refused.',
     ],
     example: {
@@ -185,7 +185,7 @@ export const SERVERS_REST_CARDS = {
       'Deploys one app you hold an active app_token grant for, through core: no token, file or port is involved, and no approval waits behind the call.',
     situations: [
       {
-        when: 'your app has to be redeployed and an approved app_token grant on its machine names it and the deploy operation',
+        when: 'your app has to be redeployed and an app_token grant on its machine names it and the deploy operation',
         do: 'send { grantId } to the app’s path; core checks the grant, queues the call for the infra agent, which re-checks it and answers; read call.result',
       },
       {
@@ -194,7 +194,7 @@ export const SERVERS_REST_CARDS = {
       },
       {
         when: 'you hold no grant yet',
-        do: 'ask for one: POST projects/<id>/servers/access-grants { server, kind: "app_token", scope: { apps: [<service name>] }, expiresAt }; a holder of servers.approve decides it once',
+        do: 'ask for one: POST projects/<id>/servers/access-grants { server, kind: "app_token", scope: { apps: [<service name>] }, expiresAt }; it is approved at once unless the tier policy holds it, then ask an approver in the room for their word',
       },
     ],
     practice: [

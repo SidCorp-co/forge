@@ -162,7 +162,7 @@ export async function grantAuto(
       ok: false,
       refusals: [
         autoDeniedRefusal(
-          `${action} waits for the approval permission holder on every environment and is never Auto; each order is decided by a person`,
+          `${action} is never Auto: where the tier policy holds it, each order waits for an approver's decision or room word`,
         ),
       ],
     };
