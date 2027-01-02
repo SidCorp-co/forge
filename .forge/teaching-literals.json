@@ -129,8 +129,8 @@
       "bytes": 3834
     },
     "packages/core/src/support/room-incident-cards.ts": {
-      "literals": 2,
-      "bytes": 543
+      "literals": 1,
+      "bytes": 272
     },
     "packages/core/src/support/secret-cards.ts": {
       "literals": 3,

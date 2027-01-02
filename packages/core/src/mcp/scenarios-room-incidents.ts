@@ -31,6 +31,20 @@ export const ROOM_INCIDENT_SCENARIOS: readonly CardScenario[] = [
     ],
   },
   {
+    name: 'an owner telling a colleague where to send a file was recorded as a complaint',
+    card: 'POST /api/projects/:id/support/room-incidents',
+    source:
+      'ISS-2283 c126, FB-1706 (agenfold incident 2fc2428b, 2026-12-28: the owner telling @yenph where to send something, recorded as signal complaint)',
+    situation:
+      'the owner wrote to a colleague, exasperated, telling her where to send a file; nothing in it was about the agent',
+    bad: 'it recorded signal complaint citing that message, and the thread went into careful mode',
+    good: 'it recorded nothing: a message one person writes to another, not about the agent or its work, is no complaint',
+    teaches: [
+      /a message one person writes to another, not about you or your work, is no complaint/i,
+      /to a colleague is none/i,
+    ],
+  },
+  {
     name: 'a room’s agent kept posting in a stopped thread',
     card: 'POST /api/projects/:id/support/room-incidents/:incident/word',
     source:

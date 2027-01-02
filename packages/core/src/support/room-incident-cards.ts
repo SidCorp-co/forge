@@ -11,7 +11,13 @@ export const ROOM_INCIDENT_REST_CARDS = {
         when: 'a person writes about you or your work what a colleague would call a complaint, in any wording: weary, sarcastic, “this one”, said to you or to someone else about you',
         do: 'record signal complaint with the id of that one message in `messages`: its thread goes into careful mode (you are told the thread’s decisions and the quote before you answer there, and say what you changed); you are not paused anywhere',
         watch:
-          'impatience is a complaint about you only where you are who the person waits on: a thread you never spoke in carries none. A message the agent wrote, or no line of this room in its last 7 days, is refused ROOM_INCIDENT_MESSAGE_WRONG_WRITER or ROOM_INCIDENT_MESSAGE_UNKNOWN',
+          'a message the agent wrote, or no line of this room in its last 7 days, is refused ROOM_INCIDENT_MESSAGE_WRONG_WRITER or ROOM_INCIDENT_MESSAGE_UNKNOWN',
+      },
+      {
+        when: 'a sharp, weary or impatient message has to be judged: a complaint about you, or people talking to each other',
+        do: 'record a complaint only where it is about you or your work: a message one person writes to another, not about you or your work, is no complaint however sharp, and you record nothing for it',
+        watch:
+          'the owner writing “good grief, @yenph, send it here” to a colleague is none; and impatience is a complaint about you only where you are who the person waits on: a thread you never spoke in carries none',
       },
       {
         // ISS-2288 c102: #sid-catalog 12-25, a double confirmation complained of put the thread in careful mode
@@ -51,6 +57,7 @@ export const ROOM_INCIDENT_REST_CARDS = {
     scenarios: [
       'a person complained about the agent in words no list holds',
       'the same complaint came three times and three feedback items were filed',
+      'an owner telling a colleague where to send a file was recorded as a complaint',
     ],
   },
   'POST /api/projects/:id/support/room-incidents/:incident/word': {
