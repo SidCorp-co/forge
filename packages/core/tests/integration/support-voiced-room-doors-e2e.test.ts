@@ -6,7 +6,7 @@ vi.hoisted(() => {
 });
 
 import { api } from '../helpers/api.js';
-import { addProjectMember, createTestProject, rows } from '../helpers/factories.js';
+import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
 
@@ -147,6 +147,28 @@ describe('FB-1531 c2: a project with no room of its own sharing a master-voiced 
       'CASE_WAIT_TARGET_INVALID',
     );
     expect(JSON.stringify(later.body)).toContain(stand.rid3);
+
+    // ISS-2432 c5, c7: an old room of its own, since taken out of its binding's settings, answers nothing
+    const [homeRoom] = await rows<{ binding: string; voice: unknown }>(sql`
+      SELECT r.binding_id AS binding, b.config->'masterVoice' AS voice FROM support_rooms r
+        JOIN integration_bindings b ON b.id = r.binding_id WHERE r.rid = ${stand.rid} LIMIT 1`);
+    await rows(
+      sql`UPDATE integration_bindings SET config = config - 'masterVoice' WHERE id = ${homeRoom?.binding}::uuid`,
+    );
+    const principal = await createTestUser();
+    await rows(sql`INSERT INTO support_rooms SELECT (jsonb_populate_record(null::support_rooms, to_jsonb(r)
+        || jsonb_build_object('id', gen_random_uuid(), 'project_id', ${sso.id}::text, 'rid', 'ROOM-GONE',
+                              'principal_user_id', ${principal.id}::text, 'session_id', null))).*
+      FROM support_rooms r WHERE r.rid = ${stand.rid} LIMIT 1`);
+    const gone = await open({ role: 'room_agent' });
+    expect((gone.body as { code: string }).code, JSON.stringify(gone.body)).toBe(
+      'CASE_WAIT_TARGET_INVALID',
+    );
+    expect(JSON.stringify(gone.body)).toContain(stand.rid3);
+    expect(JSON.stringify(gone.body)).not.toContain('ROOM-GONE');
+    await rows(sql`UPDATE integration_bindings SET config = jsonb_set(config, '{masterVoice}', ${JSON.stringify(homeRoom?.voice)}::jsonb)
+       WHERE id = ${homeRoom?.binding}::uuid`);
+
     await rows(
       sql`UPDATE integration_bindings SET config = config - 'masterVoice' WHERE id = ${binding}::uuid`,
     );

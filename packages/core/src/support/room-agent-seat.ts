@@ -8,11 +8,13 @@ import type { CaseRole } from '@forge/contracts/cases';
 import { repointCasesToMaster, roomAgentWaitsByProject } from '../cases/index.js';
 import { masterVoiceOf } from './master-voice.js';
 import { namedWorkingRoom, sharedRoomOf } from './project-thread.js';
+import { roomIsBound } from './rooms.js';
 import { type RoomRow, roomsOfProject } from './store.js';
 
-/** The rooms a room agent of the project would answer in: its own, then the operations room it shares. */
+/** The rooms a room agent of the project would answer in: its own its bindings still name, then the operations room it shares. */
 async function roomsReached(projectId: string): Promise<RoomRow[]> {
-  const reached = [...(await roomsOfProject(projectId))];
+  const reached: RoomRow[] = [];
+  for (const own of await roomsOfProject(projectId)) if (await roomIsBound(own)) reached.push(own);
   for (const lent of [await namedWorkingRoom(projectId), await sharedRoomOf(projectId)]) {
     if (lent && !reached.some((r) => r.id === lent.id)) reached.push(lent);
   }
