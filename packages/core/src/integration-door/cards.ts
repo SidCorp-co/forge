@@ -112,7 +112,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     purpose:
       'Sets one environment variable of a project’s Coolify app through core, optionally redeploying.',
     situations: [
-      NAMES_THE_APP,
+      ...NAMES_THE_APP,
       {
         when: 'an app needs a variable changed or added and its binding is connected',
         do: 'put the key with its value through core, with redeploy where it must take effect now',
@@ -145,7 +145,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     purpose:
       'Replaces the content of one existing file mount of a project’s Coolify app through core, answered with size and digest.',
     situations: [
-      NAMES_THE_APP,
+      ...NAMES_THE_APP,
       {
         when: 'a mounted configuration file of the app must change (`/etc/gwork/server.yaml`)',
         do: 'put mountPath and the whole new content, with redeploy where the app must read it now; check the answer’s size and sha256 against what you sent',
@@ -169,7 +169,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
   'DELETE /api/projects/:projectId/integrations/coolify/env/:key': {
     purpose: 'Deletes one environment variable of a project’s Coolify app through core.',
     situations: [
-      NAMES_THE_APP,
+      ...NAMES_THE_APP,
       {
         when: 'an app variable must go and you hold deploys.run on the project',
         do: 'delete the key through core, with redeploy where the app must drop it now',

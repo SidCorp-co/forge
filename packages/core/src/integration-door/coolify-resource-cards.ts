@@ -3,19 +3,25 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
-export const NAMES_THE_APP = {
-  when: 'the project has several Coolify bindings, or the binding deploys several applications',
-  do: 'send `integrationId` where the project holds several bindings (`integrations[].id`, the binding’s, never the connection’s) and `resourceUuid` where it deploys several apps (`integrations[].targets[].resourceUuid`), read at GET …/integrations/coolify',
-  watch:
-    'leaving out a needed one is refused COOLIFY_INTEGRATION_UNRESOLVED or COOLIFY_TARGET_UNRESOLVED, naming what to send, with nothing written',
-};
+export const NAMES_THE_APP: CapabilityCardBody['situations'] = [
+  {
+    when: 'the project has several Coolify bindings, or the binding deploys several applications',
+    do: 'send `integrationId` where the project holds several bindings and `resourceUuid` where the binding deploys several applications, in the body',
+    watch:
+      'leaving out a needed one is refused COOLIFY_INTEGRATION_UNRESOLVED or COOLIFY_TARGET_UNRESOLVED, naming what to send, with nothing written',
+  },
+  {
+    when: 'you name the app in the body',
+    do: '`integrationId` is the deploy binding’s id, never the connection’s; `resourceUuid` is one application that binding deploys; both read at GET /api/projects/:projectId/integrations/coolify (`integrations[].id`, `integrations[].targets[].resourceUuid`)',
+  },
+];
 
 export const COOLIFY_RESOURCE_CARDS = {
   'POST /api/projects/:projectId/integrations/coolify/applications/templated': {
     purpose:
       'Creates a Coolify application from one the project’s binding deploys, on its server, and binds it.',
     situations: [
-      NAMES_THE_APP,
+      ...NAMES_THE_APP,
       {
         when: 'the project needs a second application like a bound one (a blue/green pair, a worker)',
         do: 'send `from` (the bound app’s resourceUuid), the new `name`, its own `domains`, and the healthCheck and rolling it needs; Coolify copies the build pack, variables and health check',
@@ -44,7 +50,7 @@ export const COOLIFY_RESOURCE_CARDS = {
     purpose:
       'Sets a bound Coolify application’s health check and rolling replace, answered with what it reads at.',
     situations: [
-      NAMES_THE_APP,
+      ...NAMES_THE_APP,
       {
         when: 'a deploy should replace the container without downtime, or the health check is wrong',
         do: 'send healthCheck (enabled, path, port, interval…) and rolling (drainSeconds, stopGraceSeconds); read rolling.ready and its blockers in the answer',
