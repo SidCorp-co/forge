@@ -22,6 +22,7 @@ import { issues } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { consume } from '../outbox/index.js';
 import { keptRangesOf } from '../release-batch/index.js';
+import { settleQuoteDebts } from './record-bars.js';
 import { runDailyBars } from './reply-bars-daily.js';
 import type { RoomReplyMetrics } from './reply-metrics.js';
 import { breachesByOwner, countReleaseBars, ownerIssueOf } from './reply-release-bars.js';
@@ -103,6 +104,11 @@ export async function exportReplayThreads(deps: ReplayDeps = {}): Promise<Thread
  */
 export async function replayExport(): Promise<void> {
   await exportAndNameUnseen();
+  const settled = await settleQuoteDebts().catch((err) => {
+    logger.error({ err }, 'support: the open quote debts could not be re-read');
+    return 0;
+  });
+  logger.info({ settled }, 'support: the open quote debts were re-read');
   const bars = await runDailyBars();
   logger.info(
     { day: bars.day, breaches: bars.breaches.length, skipped: bars.skipped },

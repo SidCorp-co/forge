@@ -1,0 +1,1 @@
+**Forge's own copies of issues, comments and jobs are no longer owed a quote rewrite.** The open debts filed on them leave the ledger with why, and a genuine quote's debt names the door that corrects it in place.
