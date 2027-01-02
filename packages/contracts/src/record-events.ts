@@ -105,7 +105,7 @@ export function recordAction(kind: RecordEventKind | typeof RECORD_DIGEST_KIND):
 /**
  * The fields a caller's `decision` record carries (ISS-585): what was decided, why, the options and
  * the evidence (REQ-79 BC-11), until when, how to reverse it and the assumption under it (the master's
- * and a run's shape), `serves` and `none` (the plugin's), `lead`, and `production`: the production
+ * and a run's shape), `answers` (the open question it answers, the only way it answers one: ISS-2283 c140), `serves` and `none` (the plugin's), `lead`, and `production`: the production
  * environment a person's ruling for a production act names, which opens its protected variables to a
  * run working the issue (REQ-80 BC-11). A key outside them is refused by name (`EVENT_FIELD_UNKNOWN`). The
  * decisions core writes for its own acts (a feedback routing, a suggestion's outcome) are core's
@@ -128,6 +128,7 @@ export const DECISION_RECORD_FIELDS = [
 	"asked-by",
 	"asked-where",
 	"asked-at",
+	"answers",
 ] as const;
 
 export const ASK_RECORD_FIELDS = ["asked-by", "asked-where", "asked-at"] as const satisfies readonly (typeof DECISION_RECORD_FIELDS)[number][];
@@ -147,6 +148,8 @@ export function afterReleaseNumbers(value: string): number[] | null {
 	if (parts.some((p) => !/^[1-9][0-9]{0,5}$/.test(p))) return null;
 	return [...new Set(parts.map(Number))];
 }
+
+export const ANSWERS_FIELD = "answers" satisfies (typeof DECISION_RECORD_FIELDS)[number];
 
 export const RECORD_BY_FIELD = "record-by" satisfies (typeof DECISION_RECORD_FIELDS)[number];
 
@@ -212,6 +215,7 @@ export const RECORD_EVENT_REFUSAL_CODES = [
 	"EVENT_FIELD_UNKNOWN",
 	"EVENT_AFTER_RELEASE_INVALID",
 	"EVENT_ASK_INCOMPLETE",
+	"EVENT_ANSWERS_UNKNOWN",
 	"EVENT_RECORD_BY_INVALID",
 	"EVENT_WITHDRAW_KIND",
 	"EVENT_WITHDRAW_CORE_ACT",

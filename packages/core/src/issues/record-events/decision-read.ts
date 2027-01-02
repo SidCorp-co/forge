@@ -3,7 +3,12 @@
 // suggestion carries no `why`, so it is never read as somebody's answer here, and a withdrawn one
 // is nobody's answer any more (ISS-585).
 
-import { ASK_RECORD_FIELDS, RECORD_BY_FIELD, recordAction } from '@forge/contracts/record-events';
+import {
+  ANSWERS_FIELD,
+  ASK_RECORD_FIELDS,
+  RECORD_BY_FIELD,
+  recordAction,
+} from '@forge/contracts/record-events';
 import { and, desc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { activityLog } from '../../db/schema-activity.js';
@@ -31,6 +36,7 @@ export interface ReasonedDecision {
   condition: string | null;
   askedOutside?: { by: string; where: string; at: string };
   recordBy?: string;
+  answers?: string;
 }
 
 interface Field {
@@ -119,7 +125,13 @@ export function reasonedOf(row: {
     condition: conditionOf(fieldOf(fields, 'until')),
     ...askedOutsideOf(fields),
     ...recordByOf(fields),
+    ...answersOf(fields),
   };
+}
+
+function answersOf(fields: unknown): Pick<ReasonedDecision, 'answers'> {
+  const answers = fieldOf(fields, ANSWERS_FIELD)?.toLowerCase();
+  return answers ? { answers } : {};
 }
 
 function recordByOf(fields: unknown): Pick<ReasonedDecision, 'recordBy'> {

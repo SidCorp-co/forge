@@ -4,7 +4,7 @@ import { ISSUE_TERMINAL_STATUSES } from '@forge/contracts/issue-machine';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
-import { reasonedDecisionsOn } from '../issues/index.js';
+import { type ReasonedDecision, reasonedDecisionsOn } from '../issues/index.js';
 import { duplicatesOf, foldedWords } from './same-decision.js';
 
 export interface AnsweredOnRecord {
@@ -21,25 +21,12 @@ export interface OpenOnRecord {
   issueKey: string | null;
   issueStatus: string | null;
   issueUpdatedAt: string | null;
-  options?: readonly string[];
 }
 
 const ENDED: ReadonlySet<string> = new Set(ISSUE_TERMINAL_STATUSES);
 
-const names = (text: string, id: string) => {
-  const t = text.toLowerCase();
-  return t.includes(id) || new RegExp(`\\b${id.slice(0, 8)}\\b`).test(t);
-};
-
-const RESTATES_WAIT =
-  /\b(?:waits?|waiting|held|holds?|stays?|remains?)\s+(?:on|for|in|open)\b|\bneeds_info\b|\b(?:do\s+not|don't|never)\s+(?:re-?)?ask\b/i;
-
-function answers(text: string, q: OpenOnRecord): boolean {
-  const said = text.toLowerCase();
-  if ((q.options ?? []).some((o) => o.trim().length > 2 && said.includes(o.trim().toLowerCase())))
-    return true;
-  return !RESTATES_WAIT.test(text);
-}
+const answers = (d: ReasonedDecision, q: OpenOnRecord): boolean =>
+  !!d.answers && d.answers.length >= 8 && q.id.startsWith(d.answers);
 
 async function answeredSince(projectId: string, open: readonly OpenOnRecord[]) {
   const since = new Date(Math.min(...open.map((q) => q.createdAt.getTime())));
@@ -93,8 +80,7 @@ export async function answeredOnRecordOf(
         !d.until &&
         !d.condition &&
         !d.askedOutside &&
-        names([d.decision ?? '', d.why].join('\n'), q.id) &&
-        answers([d.decision ?? '', d.why].join('\n'), q),
+        answers(d, q),
     );
     if (q.issueStatus && ENDED.has(q.issueStatus) && q.issueKey)
       out.set(q.id, { by: 'issue', ref: q.issueKey, at: q.issueUpdatedAt ?? '' });

@@ -27,7 +27,7 @@ const write = (fields: { key: string; value: string }[]) =>
   } as never);
 
 const OPEN_FIELDS = DECISION_RECORD_FIELDS.filter(
-  (k) => k !== 'judged-after-release' && k !== 'until',
+  (k) => k !== 'judged-after-release' && k !== 'until' && k !== 'answers',
 );
 const fieldsWith = (key: string, value: string) =>
   (ASK_RECORD_FIELDS as readonly string[]).includes(key)

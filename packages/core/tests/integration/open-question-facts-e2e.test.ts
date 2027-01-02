@@ -13,6 +13,9 @@ import { questionsOwedToPerson } from '../../src/questions/owed-to-person.js';
 import { coreTimers } from '../../src/timer-registry.js';
 import { createTestIssue, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const VI = { ask: 'Anh Chương tạo project GitLab sidcorp-it/catalog-workspace được không?', wait: (q: string) => `Vẫn chờ anh Chương tạo project GitLab sidcorp-it/catalog-workspace (câu ${q}), không hỏi lại`, why: 'đã hỏi trong nhóm ngày 2026-12-27; project chưa có' }; // i18n-allow: catalog-fe ISS-58's decision 85965e08 (FB-1913), its needs_info word left out
+
 let projectId = '';
 let issueId = '';
 let closedIssueId = '';
@@ -101,7 +104,6 @@ beforeAll(async () => {
     blocker: 'human',
     askedOf: owner.id,
   });
-  // what the record answered elsewhere since each was asked, and what it did not
   await plant('cfDone', 'CF purge token: owner creates 2026-12-24', {
     hoursAgo: 28,
     answeredHoursAgo: 20,
@@ -119,6 +121,7 @@ beforeAll(async () => {
         key: 'why',
         value: `the owner agreed in chat; this answers question ${ids.urgentOnIssue?.slice(0, 8)}`,
       },
+      { key: 'answers', value: String(ids.urgentOnIssue?.slice(0, 8)) },
     ],
     2,
   );
@@ -136,7 +139,7 @@ beforeAll(async () => {
     ],
     3,
   );
-  // ISS-2395 c17 (FB-1913, catalog-fe ISS-58): a decision restating the wait answers nothing
+  // ISS-2395 c17, ISS-2283 c140 (FB-1913, catalog-fe ISS-58): a decision restating the wait, in any language, answers nothing
   await plant('gitlabWait', 'Will the owner create GitLab project sidcorp-it/catalog-workspace?', {
     hoursAgo: 7,
     askedOf: owner.id,
@@ -150,6 +153,22 @@ beforeAll(async () => {
         value: `ISS-1 stays needs_info waiting on the owner to create GitLab project sidcorp-it/catalog-workspace (question ${ids.gitlabWait?.slice(0, 8)}); do not ask again`,
       },
       { key: 'why', value: 'asked in chat on 2026-12-31; the project does not exist yet' },
+    ],
+    2,
+  );
+  await plant('gitlabVi', VI.ask, {
+    hoursAgo: 7,
+    askedOf: owner.id,
+    onIssue: true,
+  });
+  await decide(
+    issueId,
+    [
+      {
+        key: 'decision',
+        value: VI.wait(String(ids.gitlabVi?.slice(0, 8))),
+      },
+      { key: 'why', value: VI.why },
     ],
     2,
   );
@@ -219,6 +238,10 @@ describe('the master reads the open questions as facts; core posts none', () => 
       'a decision restating the wait is no answer',
     ).toBeNull();
     expect(
+      facts.get(ids.gitlabVi as string)?.answeredOnRecord,
+      'a decision naming the question in Vietnamese, with no `until` and no `answers`, is no answer (ISS-2283 c140)',
+    ).toBeNull();
+    expect(
       facts.get(ids.fresh as string)?.answeredOnRecord,
       'answered before it was asked',
     ).toBeNull();
@@ -236,6 +259,7 @@ describe('the master reads the open questions as facts; core posts none', () => 
     expect(toAsk).toContain(`${ids.fresh} (`);
     expect(toAsk).toContain(`${ids.held} (`);
     expect(toAsk, 'held on its person, never stale').toContain(`${ids.gitlabWait} (`);
+    expect(toAsk, 'held on its person, never stale').toContain(`${ids.gitlabVi} (`);
     expect(line).not.toContain(ids.criterion as string);
   });
 });

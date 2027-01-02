@@ -1,0 +1,1 @@
+**A decision answers an open question only when it says so.** A decision that names a question while it still waits on it, in any language, no longer makes the question stale; the decision's `answers` field names the question it answers, and one naming no open question of the issue is refused `EVENT_ANSWERS_UNKNOWN`.
