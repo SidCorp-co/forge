@@ -1,0 +1,1 @@
+**A park naming a person in everyday words is that person's wait.** "thanhnh's OK", "waiting on thanhnh", "@thanhnh approves", a capitalised name or "a scan by hungnv" now name them, and the name is said back.
