@@ -151,14 +151,11 @@ impl Android {
         }
     }
 
-    /// `adb -s <serial> <args>`, its output, or what it said on failing.
     pub async fn adb(&self, args: &[&str], within: Duration) -> Result<String, String> {
         Self::adb_said(args, self.adb_run(args, within).await)
     }
 
-    /// `adb` for a command that is safe to run twice. A failure with nothing on stderr is the
-    /// emulator's adb transport dropping, as it does after `wm size` and now and then on its own,
-    /// and Android is back in under a second: wait for it and run the command once more.
+    /// A failure with nothing on stderr is the emulator's adb transport dropping for under a second.
     pub async fn adb_again(&self, args: &[&str], within: Duration) -> Result<String, String> {
         let o = self.adb_run(args, within).await;
         if o.exit_code == 0 || !o.stderr.trim().is_empty() {

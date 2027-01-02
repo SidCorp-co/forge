@@ -137,8 +137,7 @@ async fn act_on(b: &Boxes, said: &Said, id: &str, n: u8, command: &[&str]) -> Va
         .expect("act report")
 }
 
-// ISS-2426 c4 c5: the keyboard-open shot goes to core as the act's shot, as an ios screenshot does
-// ISS-2426 c1: a driver act that put agent-device's helper back is answered with the chosen keyboard set again
+// ISS-2426 c1 c4: the keyboard-open shot goes to core as the act's shot; a driver act keeps the chosen keyboard
 #[tokio::test]
 async fn an_android_phone_shot_is_sent_as_its_acts_shot_and_a_driver_act_keeps_the_chosen_keyboard()
 {

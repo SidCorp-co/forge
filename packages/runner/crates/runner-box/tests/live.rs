@@ -410,10 +410,9 @@ async fn a_real_android_box_boots_from_its_snapshot_streams_h264_and_is_reaped()
     .await;
 }
 
-/// ISS-2426 (REQ-161 BC-1..BC-4): `FORGE_LIVE_APK` names any installable .apk with a text field.
 #[tokio::test]
 #[ignore = "opens a real android emulator box and installs an .apk; run by hand"]
-async fn a_real_android_box_shows_a_real_keyboard_beside_a_store_build_at_360x720() {
+async fn iss2426_a_real_android_box_shows_a_real_keyboard_beside_a_store_build_at_360x720() {
     let apk = std::env::var("FORGE_LIVE_APK").expect("FORGE_LIVE_APK names an .apk");
     let (b, said) = boxes();
     let id = uuid::Uuid::new_v4().to_string();
