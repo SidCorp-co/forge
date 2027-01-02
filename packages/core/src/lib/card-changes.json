@@ -725,14 +725,14 @@
     "by": "ISS-1847"
   },
   "POST /api/projects/:id/servers/reads/:name": {
-    "hash": "3c15a5672b15db4e",
-    "on": "2026-12-28",
-    "by": "ISS-2280"
+    "hash": "7ab4192119679d28",
+    "on": "2027-01-02",
+    "by": "ISS-2418"
   },
   "POST /api/projects/:id/servers/reads/:name/approval": {
-    "hash": "e2305de9e2022a41",
-    "on": "2026-12-28",
-    "by": "ISS-2280"
+    "hash": "cbd7e6cad232df9e",
+    "on": "2027-01-02",
+    "by": "ISS-2418"
   },
   "POST /api/projects/:id/servers/resolve": {
     "hash": "e9bd5f616522ce13",
@@ -885,8 +885,8 @@
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/tier-approvals": {
-    "hash": "0982f2e96b1cdfa9",
-    "on": "2027-01-01",
+    "hash": "548ddc6285bdf30a",
+    "on": "2027-01-02",
     "by": "ISS-2418"
   },
   "POST /api/projects/:id/teaching-snapshots/:snapshotId/activate": {
