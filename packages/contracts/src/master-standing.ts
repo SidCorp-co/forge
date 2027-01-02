@@ -361,6 +361,15 @@ export interface MasterSubagentSlots {
 	capacity: number | null;
 	/** Set where work waits and a slot is free: the master is not idle, it has not declared. */
 	fault: string | null;
+	/** The slots other projects' work on the box takes from this one, by name; null where none (ISS-2284 c31). */
+	lostToOthers: MasterSlotsLost | null;
+}
+
+/** Slots a project could hold were the box its own, taken by other projects' work on it (ISS-2284 c31). */
+export interface MasterSlotsLost {
+	slots: number;
+	sources: Array<{ projectId: string; name: string | null; inUse: number }>;
+	said: string;
 }
 
 export interface MasterSlots {

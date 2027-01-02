@@ -39,6 +39,7 @@ import {
 } from './run-slots.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { type RunHolders, runHolders, runsInUse } from './runs-in-use.js';
+import { slotsLostToOthers } from './slot-loss.js';
 import { slotOwedTo } from './slot-owed.js';
 
 export { URGENT_PRIORITIES };
@@ -71,6 +72,7 @@ export function subagentSlotsOf(box: BoxSlots, projectId: string): MasterSubagen
       waiting > 0 && inUse < held
         ? `${waiting} admissible run(s) wait while ${held - inUse} of its ${held} slot(s) are free: declare them now`
         : null,
+    lostToOthers: slotsLostToOthers(box, projectId),
   };
 }
 

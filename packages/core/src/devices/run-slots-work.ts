@@ -32,6 +32,18 @@ async function boundProjects(deviceId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+async function projectSlugs(ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = rowsOf<{ id: string; slug: string }>(
+    await db.execute(sql`
+      SELECT id::text AS id, slug FROM projects WHERE id::text IN (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )})`),
+  );
+  return new Map(rows.map((r) => [r.id, r.slug]));
+}
+
 export async function workOutBoxSlots(deviceId: string): Promise<BoxSlots> {
   const [[device], bound, runs, admissible, steward] = await Promise.all([
     db
@@ -57,8 +69,12 @@ export async function workOutBoxSlots(deviceId: string): Promise<BoxSlots> {
     });
   }
   const ids = [...new Set([...bound, ...runs.keys(), ...ready.keys(), ...steward.keys()])];
+  const slugs = await projectSlugs(ids);
   const now = await Promise.all(
-    ids.map(async (projectId): Promise<ProjectNow & { waiting: number }> => {
+    ids.map(
+      async (
+        projectId,
+      ): Promise<ProjectNow & { waiting: number; name?: string; runs: number; jobs: number }> => {
       const [limit, owedTo] = await Promise.all([
         devicesPorts().readBuilderLimit(projectId),
         slotOwedTo(deviceId, projectId),
@@ -69,6 +85,9 @@ export async function workOutBoxSlots(deviceId: string): Promise<BoxSlots> {
       const inUse = mine.runs + jobs.live;
       return {
         projectId,
+        ...(slugs.has(projectId) ? { name: slugs.get(projectId) } : {}),
+        runs: mine.runs,
+        jobs: jobs.live,
         inUse,
         wants: wantsOf({
           runs: inUse,
