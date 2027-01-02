@@ -1,0 +1,1 @@
+**A member's message is no longer refused when another write meets its thread.** The thread is locked before the message is written, and a deadlock or serialization abort is run again up to twice before it counts as unhandled.

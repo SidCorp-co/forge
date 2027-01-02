@@ -266,6 +266,18 @@ export async function appendMessagesIn(
   }
 }
 
+/**
+ * Takes the conversation's row FOR UPDATE, the lock an append asks for, before a write whose foreign key
+ * to the row would first take a shared one: two such writers otherwise deadlock (FB-1922).
+ */
+export async function lockConversationIn(tx: TxOnly, conversationId: string): Promise<void> {
+  await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+    .for('update');
+}
+
 export async function appendMessagesInOnce(
   tx: TxOnly,
   args: Omit<AppendMessagesArgs, 'db'>,
