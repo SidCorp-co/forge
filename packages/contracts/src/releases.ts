@@ -203,7 +203,9 @@ export function releaseCriterionCountOf(c: {
 }): ReleaseCriterionCount {
 	if (c.proven) return "proven";
 	if (c.standing === "fail" || c.standing === "short") return "failing";
-	return c.standing === "pass" || c.standing === "accepted" ? "unproven" : "open";
+	return c.standing === "pass" || c.standing === "accepted"
+		? "unproven"
+		: "open";
 }
 
 export interface ReleaseContentIssue {
@@ -1349,7 +1351,7 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_DEPLOY_JOB_HOLDS",
 	/** A release act whose job header is no job id, or names no job (ISS-1410). */
 	"RELEASE_ATTEMPT_UNKNOWN",
-	/** A standing decision whose body is none of supersede, live, hold or lift, or whose fields are malformed (ISS-1768, ISS-1318). */
+	/** A standing decision whose body is none of supersede, live, hold, lift or drop, or whose fields are malformed (ISS-1768, ISS-1318). */
 	"RELEASE_STANDING_SHAPE",
 	/** A standing decision naming a version no release of the project wears. */
 	"RELEASE_STANDING_UNKNOWN",
@@ -1372,6 +1374,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_HOLD_NOTHING_OWED",
 	/** A lift of a hold the release does not carry. */
 	"RELEASE_HOLD_NONE",
+	/** A draft drop naming an issue the draft does not list (ISS-2276 c8). */
+	"RELEASE_DROP_NOT_ON_DRAFT",
 	"RELEASE_DRAFT_HELD",
 	/** A withdrawal of an approval request by someone who did not ask it. */
 	"RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER",
@@ -1421,6 +1425,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_RECORD_EMPTY: 409,
 	RELEASE_HOLD_NOTHING_OWED: 409,
 	RELEASE_HOLD_NONE: 409,
+	RELEASE_DROP_NOT_ON_DRAFT: 409,
 	RELEASE_DRAFT_HELD: 409,
 	RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER: 403,
 } as const satisfies RefusalStatuses<ReleaseRefusalCode | ReleaseBlockerCode>;

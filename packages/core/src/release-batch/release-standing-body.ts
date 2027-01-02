@@ -37,8 +37,14 @@ export const releaseStandingBodySchema = z.discriminatedUnion('decision', [
     condition: z.string().trim().min(1).max(300).optional(),
   }),
   z.strictObject({ decision: z.literal('lift'), why: reason }),
+  // ISS-2276 c8: a roster member that should not be on the draft leaves it, the reason on its record
+  z.strictObject({
+    decision: z.literal('drop'),
+    issueIds: z.array(z.uuid()).min(1).max(200),
+    why: reason,
+  }),
 ]);
 export type ReleaseStandingBody = z.infer<typeof releaseStandingBodySchema>;
 
 export const STANDING_BODY_HINT =
-  'the body is { decision: "supersede", by: <a later shipped version>, why } | { decision: "live", why, evidence: <what was read showing production serves it>, carried?: [{ issueId, version }] for an issue whose work an earlier shipped release carried, `version: null` for one no shipped release holds } | { decision: "hold", why, until: <ISO 8601 date to come> | condition: <text> } (exactly one of until and condition) | { decision: "lift", why }';
+  'the body is { decision: "supersede", by: <a later shipped version>, why } | { decision: "live", why, evidence: <what was read showing production serves it>, carried?: [{ issueId, version }] for an issue whose work an earlier shipped release carried, `version: null` for one no shipped release holds } | { decision: "hold", why, until: <ISO 8601 date to come> | condition: <text> } (exactly one of until and condition) | { decision: "lift", why } | { decision: "drop", issueIds: [<a draft roster issue>], why } to take a member off a draft it should not be on until it lands again';

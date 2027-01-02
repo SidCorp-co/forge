@@ -423,6 +423,8 @@ export { DATE_ONLY_WORDS } from './wait-words.js';
 export {
   adoptionOnlyMarkSql,
   closedUnreleasedSql,
+  DRAFT_DROPPED,
+  droppedFromDraftSql,
   IN_SCOPE_CLOSE_SINCE,
   SHIPPED_IN_NONE,
   waitingAtSql,

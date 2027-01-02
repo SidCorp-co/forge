@@ -4,7 +4,14 @@
 import { and, inArray, ne } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
-import { issueDisplayIds, listCriteriaOf, waitingIssueIds } from '../issues/index.js';
+import {
+  accountActor,
+  DRAFT_DROPPED,
+  issueDisplayIds,
+  listCriteriaOf,
+  recordActivityTx,
+  waitingIssueIds,
+} from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { releaseHoldsOf } from './hold.js';
 import {
@@ -200,4 +207,46 @@ export async function declareDraftLive(args: {
     standing: { settled: null, hold: null, promoted: null },
     recorded: { runId, closed, failed, closedUnder, unshipped, settled, notes },
   };
+}
+
+/**
+ * Take members off a draft they should not be on (ISS-2276 c8): each drop is written on the issue's
+ * record with its reason, and no draft, sweep or cut takes the issue again until it lands again
+ * (`waiting-for-release.ts:droppedFromDraftSql`). Refused whole, writing nothing, where one named
+ * issue is not on this draft.
+ */
+export async function dropFromDraft(args: {
+  projectId: string;
+  version: string;
+  userId: string;
+  body: Extract<ReleaseStandingBody, { decision: 'drop' }>;
+  issueIds: readonly string[];
+}): Promise<{ issueId: string; key: string }[]> {
+  const { version, body } = args;
+  const named = [...new Set(body.issueIds)];
+  const outside = named.filter((id) => !args.issueIds.includes(id));
+  if (outside.length > 0) {
+    throw refuseRelease(
+      'RELEASE_DROP_NOT_ON_DRAFT',
+      `\`issueIds\` names ${outside.join(', ')}, not on draft ${version}'s roster: a drop takes only an issue the draft lists. Read the draft on the release page and name its members; nothing was written.`,
+      '/issueIds',
+    );
+  }
+  const [keys, who] = await Promise.all([issueDisplayIds(named), accountActor(args.userId)]);
+  const actor = {
+    type: 'user' as const,
+    id: args.userId,
+    agency: 'agency' in who ? who.agency : ('agent' as const),
+  };
+  await db.transaction(async (tx) => {
+    for (const id of named) {
+      await recordActivityTx(tx, {
+        issueId: id,
+        actor,
+        action: DRAFT_DROPPED,
+        payload: { version, reason: body.why },
+      });
+    }
+  });
+  return named.map((id) => ({ issueId: id, key: keys.get(id) ?? id }));
 }

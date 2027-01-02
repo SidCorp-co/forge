@@ -1105,7 +1105,10 @@ export const SAID = {
 	},
 	"standing.act.declareTarget": { en: "declare where releases land" },
 	"standing.act.recordLanding": { en: "record the landing" },
-	"standing.act.recordResidue": { en: "record its unclosed work on {v}", vars: { v: "version" } },
+	"standing.act.recordResidue": {
+		en: "record its unclosed work on {v}",
+		vars: { v: "version" },
+	},
 	"standing.act.recordResidueEach": {
 		en: "record each unclosed issue on its release ({versions})",
 		vars: { versions: "text" },

@@ -22,6 +22,16 @@ import { releasedSql } from './release-evidence.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
+/** A draft roster member taken off the draft at the standing door, with its reason (ISS-2276 c8). */
+export const DRAFT_DROPPED = 'release.draftDropped';
+
+/** The issue row aliased `i` was dropped from a draft since it last landed: no draft or cut takes it until it lands again. Never NULL. */
+export function droppedFromDraftSql(i: SQL): SQL {
+  return sql`EXISTS (SELECT 1 FROM activity_log d
+     WHERE d.issue_id = ${i}.id AND d.action = ${DRAFT_DROPPED}
+       AND d.created_at >= coalesce(${i}.merged_at, '-infinity'::timestamptz))`;
+}
+
 /** The shape of the issue machine on which the holder's close (`met.in.scope`) was first declared. */
 const IN_SCOPE_SHAPE = 'a7a32987';
 
@@ -133,7 +143,8 @@ export function landedUnclaimedSql(i: SQL): SQL {
  * Claimed or not: a reader asking for the unclaimed roster adds `release_batch_run_id IS NULL`.
  */
 export function waitingForReleaseSql(i: SQL): SQL {
-  return sql`(${i}.status = 'awaiting_release' OR ${landedUnclaimedSql(i)} OR ${closedUnreleasedSql(i)})`;
+  return sql`((${i}.status = 'awaiting_release' OR ${landedUnclaimedSql(i)} OR ${closedUnreleasedSql(i)})
+    AND NOT ${droppedFromDraftSql(i)})`;
 }
 
 /**
