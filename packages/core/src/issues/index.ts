@@ -426,6 +426,7 @@ export {
   DRAFT_DROPPED,
   droppedFromDraftSql,
   IN_SCOPE_CLOSE_SINCE,
+  outsideGitMarkSql,
   SHIPPED_IN_NONE,
   waitingAtSql,
   waitingForReleaseSql,

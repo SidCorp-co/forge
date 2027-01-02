@@ -215,6 +215,10 @@ const READINGS: Record<ReleaseReasonCode, Reading> = {
     title: 'standing.gate.title.promotionMissing',
     plain: plain('standing.gate.promotionMissing'),
   },
+  RELEASE_OUTSIDE_GIT_CLOSE_OWED: {
+    title: 'standing.gate.title.outsideGitClose',
+    plain: (d) => say('standing.gate.outsideGitClose', { subject: subjectOf(d).said }),
+  },
   RELEASE_SHIPPED_IN_OWED: {
     title: 'standing.gate.title.shippedInOwed',
     plain: (d) => withSubject('standing.gate.shippedInOwed', d, ['was', 'were'], versionsOf(d)),
@@ -367,6 +371,7 @@ const OWED: Record<ReleaseReasonCode, Owed> = {
   RELEASE_THROUGH_CHANGE_REQUESTS: { by: 'admin', act: act('standing.act.cutAndApprove') },
   RELEASE_DEPLOYED_OUTSIDE: { by: 'master', act: act('standing.act.recordExternalDeploy') },
   RELEASE_PROMOTION_MISSING: { by: 'master', act: act('standing.act.openPromotion') },
+  RELEASE_OUTSIDE_GIT_CLOSE_OWED: { by: 'master', act: act('standing.act.closeOutsideGit') },
   RELEASE_SHIPPED_IN_OWED: { by: 'master', act: shippedInAct },
   RELEASE_HELD_BY_ENDED_RUN: {
     by: 'master',

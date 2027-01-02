@@ -2,10 +2,11 @@
 // promotion, open or merged and not yet released — read off the projection, so a draft pairs with the
 // request under review. No read here reaches the host.
 
-import { and, desc, eq, gte, not, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, not, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
 import { repoPullRequests } from '../db/schema-repo-projection.js';
+import { outsideGitMarkSql } from '../issues/index.js';
 import { blocker } from './blocker-kit.js';
 import type { ReleaseBlocker } from './blocker-sentences.js';
 import { shown } from './change-request-roster.js';
@@ -171,12 +172,22 @@ export async function promotionBlockers(
   named: NamedPromotionRead | null = null,
 ): Promise<void> {
   if (roster.length === 0) return;
+  // ISS-2276 c1, c2: work landed outside git is in no commit a promotion could carry
+  const outside = await landedOutsideGit(roster);
+  const code = roster.filter((id) => !outside.has(id));
+  if (outside.size > 0) {
+    const ids = roster.filter((id) => outside.has(id));
+    out.push(
+      blocker('RELEASE_OUTSIDE_GIT_CLOSE_OWED', { issueIds: ids, displayIds: await shown(ids) }),
+    );
+  }
+  if (code.length === 0) return;
   const [request] = await requestsAcross(projectId, decl.promotion);
   if (request) return;
   out.push(
     blocker('RELEASE_PROMOTION_MISSING', {
-      issueIds: [...roster],
-      displayIds: await shown([...roster]),
+      issueIds: code,
+      displayIds: await shown(code),
       ...decl.promotion,
       ...(named ? { request: named } : {}),
     }),
@@ -205,4 +216,13 @@ export async function promotionPinnedFor(issueId: string, number: number): Promi
     )
     .limit(1);
   return row?.id ?? null;
+}
+
+/** The roster issues whose mark names a landing outside git (`waiting-for-release.ts:outsideGitMarkSql`). */
+async function landedOutsideGit(roster: readonly string[]): Promise<Set<string>> {
+  const rows = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .where(and(inArray(issues.id, [...roster]), outsideGitMarkSql(sql`${issues}`)));
+  return new Set(rows.map((r) => r.id));
 }
