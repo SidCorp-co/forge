@@ -335,9 +335,9 @@
     "by": "ISS-1349"
   },
   "POST /api/issues/:id/merge/correction": {
-    "hash": "dcf0bc5d761c0e8c",
-    "on": "2026-11-17",
-    "by": "ISS-1251"
+    "hash": "1942570e565b55a0",
+    "on": "2027-01-02",
+    "by": "ISS-2276"
   },
   "POST /api/issues/:id/patterns": {
     "hash": "8f9ce6ee4591b445",
@@ -1114,9 +1114,14 @@
     "on": "2026-12-30",
     "by": "ISS-2093"
   },
+  "POST /api/projects/:projectId/releases/:version/site-corrections": {
+    "hash": "2d931e53d1604ef1",
+    "on": "2027-01-02",
+    "by": "ISS-2276"
+  },
   "POST /api/projects/:projectId/releases/:version/standing": {
-    "hash": "2b38a8857bce5266",
-    "on": "2026-12-30",
+    "hash": "796c2339780650a8",
+    "on": "2027-01-02",
     "by": "ISS-2276"
   },
   "POST /api/projects/:projectId/releases/harm-check": {

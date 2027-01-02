@@ -57,6 +57,7 @@ import {
   viewerDecides,
 } from './release-view.js';
 import { runAccountOf } from './run-account.js';
+import { siteCorrectionsOf } from './site-corrections.js';
 
 const NOBODY = nobodyWaits(say('releases.rule.issueShipped'));
 
@@ -115,7 +116,7 @@ export interface Shared {
   deployable?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
-  residueHeldBy?: string | null;
+  residueHeldBy?: readonly string[] | null;
   headHeldLate?: boolean;
   headHeldRecorded?: boolean;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */
@@ -458,6 +459,7 @@ export function detailOf(
   return {
     ...summary,
     sites: p.runId === null ? [] : releaseSitesOf(p, s.sites ?? []),
+    siteCorrections: p.runId === null ? [] : siteCorrectionsOf(p.runMetadata),
     feedbackAnswered,
     feedbackToldCounts: {
       on_ship: toldCount('on_ship'),

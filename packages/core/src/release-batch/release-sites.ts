@@ -10,6 +10,7 @@ import type { ReleaseSiteState, ReleaseSiteView, ReleaseState } from '@forge/con
 import { deployHoldsOf } from '../pipeline/index.js';
 import { pendingConfirmBindingsOf } from './coolify-prod-gate.js';
 import { refuseRelease } from './refuse.js';
+import { missingSitesOf } from './site-corrections.js';
 
 /** One site as a release's own record names it: shipped, serving `serves`. */
 export interface SiteRecord {
@@ -166,10 +167,15 @@ export function releaseSitesOf(
     return siteStatesOf(declared, run.runMetadata);
   }
   const urls = new Map(declared.map((c) => [c.site, c.url]));
-  return (recorded ?? []).map((r) => ({
-    name: r.name,
-    state: 'shipped' as const,
-    serves: r.serves,
-    url: urls.get(r.name) ?? null,
-  }));
+  const missing = missingSitesOf(run.runMetadata);
+  return (recorded ?? []).map((r) => {
+    const gone = missing.get(r.name);
+    return {
+      name: r.name,
+      state: gone ? ('not_reached' as const) : ('shipped' as const),
+      serves: r.serves,
+      url: urls.get(r.name) ?? null,
+      ...(gone ? { missing: gone } : {}),
+    };
+  });
 }

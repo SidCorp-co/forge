@@ -10,7 +10,7 @@ vi.mock('./head-already-tagged.js', () => ({
 const landedAfter = vi.fn(async () => false);
 const residueReleasesOf = vi.fn(async (_p: string, _ids: readonly string[]) => new Map());
 vi.mock('../pipeline/index.js', () => ({
-  releaseReadRuns: vi.fn(async () => [{ roster: ['a', 'b'] }]),
+  releaseReadRuns: vi.fn(async () => [{ roster: ['a', 'b', 'd'] }]),
 }));
 vi.mock('./residue.js', () => ({
   residueOf: (ids: string[]) => ids,
@@ -65,22 +65,27 @@ describe('heldFactsOf', () => {
     expect(headHeldBy).not.toHaveBeenCalled();
   });
 
-  // FB-1630 c2: the draft names the release that shipped its residue, never the head's holder
-  it('names the oldest release whose residue is the whole draft, and none where one issue is new work', async () => {
+  // FB-1630 c2, ISS-2276 c34: each release that shipped a residue names its own issues, never the head's holder
+  it('names every release whose residue the draft holds, oldest first, and none where one issue is new work', async () => {
     headHeldBy.mockResolvedValue({ version: '0.35.0' });
     const at = (d: string) => new Date(`2026-12-${d}T00:00:00Z`);
     residueReleasesOf.mockResolvedValue(
       new Map([
         ['a', { version: '0.34.0', releasedAt: at('20') }],
         ['b', { version: '0.33.0', releasedAt: at('10') }],
+        ['d', { version: '0.34.0', releasedAt: at('20') }],
       ]),
     );
     const draft = (ids: string[]) => part('draft', { issueIds: ids });
-    expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBe('0.33.0');
+    expect((await heldFactsOf('p', [draft(['a', 'b', 'd'])], false)).residueHeldBy).toEqual([
+      '0.33.0',
+      '0.34.0',
+    ]);
+    expect((await heldFactsOf('p', [draft(['a', 'd'])], false)).residueHeldBy).toEqual(['0.34.0']);
     expect((await heldFactsOf('p', [draft(['a', 'c'])], false)).residueHeldBy).toBeNull();
     expect((await heldFactsOf('p', [draft([])], false)).residueHeldBy).toBeNull();
     headHeldBy.mockResolvedValue(null);
-    expect((await heldFactsOf('p', [draft(['a', 'b'])], false)).residueHeldBy).toBe('0.33.0');
+    expect((await heldFactsOf('p', [draft(['b'])], false)).residueHeldBy).toEqual(['0.33.0']);
   });
 
   it('reads promotions only on the release page', async () => {

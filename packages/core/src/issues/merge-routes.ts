@@ -203,6 +203,8 @@ issueMergeRoutes.delete('/:id/merge', ...mergeMarkerValidators, (c) => runMergeM
 const mergeCorrectionBodySchema = z
   .object({
     commit: z.string().optional(),
+    landing: mergedLandingSchema.optional(),
+    artifacts: landingArtifactsSchema.optional(),
     reason: z.string().max(REASON_PARAGRAPH_MAX).optional(),
     misread: z.string().trim().max(REASON_PARAGRAPH_MAX).optional(),
     /** When the commit named landed (ISS-1226), held to the mark's refusals; `mergedAt` is its older spelling. */
@@ -228,6 +230,8 @@ issueMergeRoutes.post(
         issueId: scope.id,
         input: {
           commit: body.commit,
+          landing: body.landing,
+          artifacts: body.artifacts,
           reason: body.reason,
           misread: body.misread,
           mergedAt: landedAt ?? undefined,

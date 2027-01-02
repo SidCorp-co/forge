@@ -76,6 +76,12 @@ export const SAID = {
 		en: "This release waits on a promotion change request carrying it.",
 	},
 	"standing.gate.title.promotionMissing": { en: "Promotion missing" },
+	"standing.gate.outsideGitClose": {
+		en: "{subject} landed outside git, which no promotion ships: its holder closes each met in scope.",
+		vars: { subject: "said" },
+	},
+	"standing.gate.title.outsideGitClose": { en: "Landed outside git" },
+	"standing.act.closeOutsideGit": { en: "close it met in scope, with no release" },
 	"standing.gate.shippedInOwed": {
 		en: "{subject} {verb} shipped earlier; use shipped-in-records ({versions}).",
 		vars: { subject: "said", verb: "agreement", versions: "text" },
@@ -1105,6 +1111,18 @@ export const SAID = {
 	},
 	"standing.act.declareTarget": { en: "declare where releases land" },
 	"standing.act.recordLanding": { en: "record the landing" },
+	"standing.act.deployMissingSite": {
+		en: "deploy {sites} and record it live",
+		vars: { sites: "text" },
+	},
+	"standing.act.recordResidue": {
+		en: "record its unclosed work on {v}",
+		vars: { v: "version" },
+	},
+	"standing.act.recordResidueEach": {
+		en: "record each unclosed issue on its release ({versions})",
+		vars: { versions: "text" },
+	},
 	"standing.act.recordRelease": { en: "record the release production serves" },
 	"standing.act.markRosterMerged": { en: "mark its issues merged" },
 	"standing.act.deploying": { en: "deploying" },
@@ -1877,6 +1895,14 @@ export const SAID = {
 		en: "triage without dedup: the item's vector is not written yet",
 	},
 	"releases.rule.ended": { en: "the release has ended" },
+	"releases.rule.postDeployOwed": {
+		en: "shipped, and its record stays open: {n} post-deploy {criteria} still wait for a live verdict",
+		vars: { n: "count", criteria: "text" },
+	},
+	"releases.rule.partlyShipped": {
+		en: "partly shipped: {sites} never went live; record it live with {route} once it serves the release",
+		vars: { sites: "text", route: "code" },
+	},
 	"forecast.event.transition": {
 		en: "{key} moved to {status}",
 		vars: { key: "key", status: "statusLabel" },
@@ -2006,6 +2032,10 @@ export const SAID = {
 	"releases.rule.residueHeld": {
 		en: "release {v} shipped this unclosed work: record it there with {route}",
 		vars: { v: "version", route: "code" },
+	},
+	"releases.rule.residueHeldEach": {
+		en: "releases {versions} each shipped part of this unclosed work: record each issue on the release that shipped it with {route}",
+		vars: { versions: "text", route: "code" },
 	},
 	"releases.rule.headHeldRecorded": {
 		en: "{v} holds this head; this no-code work rides the next landing's cut",

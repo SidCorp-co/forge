@@ -5,7 +5,11 @@ import { inIds, uuidArray } from '../db/raw-sql.js';
 import { rowsPerProject } from '../db/read-memo.js';
 import { issues } from '../db/schema.js';
 import { releaseRunsHoldingSql } from './release-evidence.js';
-import { closedMetInScopeSql, landedUnclaimedSql } from './waiting-for-release.js';
+import {
+  closedMetInScopeSql,
+  droppedFromDraftSql,
+  landedUnclaimedSql,
+} from './waiting-for-release.js';
 
 export interface WaitingRow {
   id: string;
@@ -43,6 +47,7 @@ async function readWaiting(projectIds: readonly string[]): Promise<WaitingRow[]>
         and(
           inIds(issues.projectId, projectIds),
           sql`(${issues}.status = 'awaiting_release' OR ${landedUnclaimedSql(sql`${issues}`)} OR ${closedMetInScopeSql(sql`${issues}`)})`,
+          sql`NOT ${droppedFromDraftSql(sql`${issues}`)}`,
         ),
       )
       .orderBy(sql`${issues.mergedAt} ASC NULLS LAST`, asc(issues.id)),

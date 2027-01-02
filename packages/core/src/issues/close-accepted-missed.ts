@@ -41,6 +41,13 @@ export async function writeAcceptedMissed(
   by: string,
 ): Promise<string> {
   await tx.execute(sql`
+    INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload)
+    SELECT c.issue_id, 'user', ${by}::uuid, u.kind, 'issue.criterionAcceptedMissed',
+           jsonb_build_object('n', ${move.n}::int, 'reason', ${move.reason}::text,
+                              'timingPassedAt', ${move.timingPassedAt}::text)
+      FROM issue_criteria c JOIN users u ON u.id = ${by}::uuid
+     WHERE c.id = ${move.criterionId}::uuid`);
+  await tx.execute(sql`
     UPDATE issue_criteria
        SET retired_at = now(), accepted_missed_reason = ${move.reason},
            accepted_missed_by = ${by}::uuid, accepted_missed_at = now(),

@@ -17,7 +17,10 @@ export async function productionDeclared(projectId: string): Promise<boolean> {
   return read.ok ? read.path.production != null : true;
 }
 
-async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promise<string | null> {
+async function residueHeldByOf(
+  projectId: string,
+  parts: readonly Part[],
+): Promise<string[] | null> {
   const draft = parts.find((p) => p.state === 'draft');
   if (!draft || draft.issueIds.length === 0) return null;
   const runs = await releaseReadRuns(projectId);
@@ -26,10 +29,10 @@ async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promi
   const residue = await residueReleasesOf(projectId, draft.issueIds);
   const releases = draft.issueIds.map((id) => residue.get(id));
   if (releases.some((r) => r === undefined)) return null;
-  const [oldest] = releases.sort(
-    (a, b) => (a?.releasedAt.getTime() ?? 0) - (b?.releasedAt.getTime() ?? 0),
+  const byTime = (releases as { version: string; releasedAt: Date }[]).sort(
+    (a, b) => a.releasedAt.getTime() - b.releasedAt.getTime(),
   );
-  return oldest?.version ?? null;
+  return [...new Set(byTime.map((r) => r.version))];
 }
 
 export async function heldFactsOf(
@@ -38,7 +41,7 @@ export async function heldFactsOf(
   withHeld: boolean,
 ): Promise<{
   headHeldBy: string | null;
-  residueHeldBy: string | null;
+  residueHeldBy: string[] | null;
   headHeldLate: boolean;
   headHeldRecorded: boolean;
   promotedBy: Map<string, number>;

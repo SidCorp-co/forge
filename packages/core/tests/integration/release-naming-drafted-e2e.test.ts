@@ -10,6 +10,7 @@
  *
  * @direct-test-of packages/core/src/release-page/naming-refresh.ts
  * @direct-test-of packages/core/src/release-page/naming-draft.ts
+ * @direct-test-of packages/core/src/release-batch/naming.ts
  */
 
 import { sql } from 'drizzle-orm';
@@ -258,5 +259,29 @@ describe('a release cut with no name is named by the assistant (REQ-40 BC-14)', 
     expect(cut.status, JSON.stringify(cut.body)).toBe(201);
     expect(await runNaming(String(cut.body.runId))).toMatchObject({ ...NAMED, by: null });
     expect(asked).toHaveLength(1);
+  });
+
+  it("carries a draft's name only to a cut of the roster it was named over", async () => {
+    const first = await fx.insertIssue('awaiting_release', REMINDERS);
+    const list = await call('GET', '/releases');
+    const draft = (list.body.releases as { version: string; state: string }[]).find(
+      (x) => x.state === 'draft',
+    );
+    const version = String(draft?.version);
+    const given = {
+      name: 'Home visits',
+      summary: 'Home visits come with a reminder. Nurses are told before they set out.',
+    };
+    const named = await call('PUT', `/releases/${version}/naming`, given);
+    expect(named.status, JSON.stringify(named.body)).toBe(200);
+    const second = await fx.insertIssue('awaiting_release', {
+      ...REMINDERS,
+      title: 'Shift swaps',
+      userFacing: 'Nurses can swap a shift with a colleague.',
+    });
+    const cut = await call('POST', '/release-batches', { issueIds: [first, second] });
+    expect(cut.status, JSON.stringify(cut.body)).toBe(201);
+    expect(cut.body.version).toBe(version);
+    expect(await runNaming(String(cut.body.runId))).not.toMatchObject(given);
   });
 });

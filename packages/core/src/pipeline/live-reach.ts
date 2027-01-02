@@ -19,6 +19,7 @@ import { db } from '../db/client.js';
 import { type IssueStatus, issues, pipelineRuns } from '../db/schema.js';
 import { heldByEndedRelease, waitingForReleaseSql } from '../issues/index.js';
 import { shippedReleasesOf } from './release-runs.js';
+import { offLiveBySite } from './site-corrections-read.js';
 
 /** Where merged work waits for a release; a release also carries an issue closed met in scope
  *  that no shipped release holds yet (`issues/waiting-for-release.ts:waitingForReleaseSql`). */
@@ -191,11 +192,12 @@ export async function liveReachOfIssues(
   );
   if (!deploysFrom || merged.length === 0) return out;
   const ids = merged.map((m) => m.issue.id);
-  const [shipped, cuts, claims, waiting] = await Promise.all([
+  const [shipped, cuts, claims, waiting, offSite] = await Promise.all([
     shippedReleasesOf(projectId, ids),
     shippedCuts(projectId),
     unshippedClaimsOf(ids),
     waitingAmong(ids),
+    offLiveBySite(projectId),
   ]);
   for (const { issue, landedAt } of merged) {
     const placed: Placed = {
@@ -204,6 +206,18 @@ export async function liveReachOfIssues(
       commit: issue.mergedCommitSha?.toLowerCase() ?? null,
     };
     const release = shipped.get(issue.id);
+    const gone = release ? offSite.get(issue.id) : undefined;
+    if (release && gone && gone.version === release.version) {
+      out.set(issue.id, {
+        ...placed,
+        state: 'not_on_live',
+        why: `site \`${gone.site}\` of ${gone.version}, which alone delivered it, never went live`,
+        owes:
+          gone.waitsOn ??
+          `whoever deploys \`${gone.site}\`, then records it live on ${gone.version}`,
+      });
+      continue;
+    }
     out.set(
       issue.id,
       release

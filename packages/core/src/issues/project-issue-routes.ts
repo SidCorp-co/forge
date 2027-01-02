@@ -14,6 +14,7 @@ import { requiresOnParam } from '../permissions/index.js';
 import { hydrateAgentSessionsForIssues } from './agent-sessions-hydrator.js';
 import { callerBoxOf } from './caller-box.js';
 import { carriageOfIssue } from './carriage.js';
+import { acceptedMissedOf } from './close-accepted-missed.js';
 import { contractWaitHoldOf } from './contract-waits.js';
 import { createIssue } from './create-service.js';
 import { hydrateCreatorsForIssues } from './creator.js';
@@ -84,6 +85,7 @@ export async function issueDetailOf(issue: IssueRow) {
     // why the automatic release is not taking it, while it waits unclaimed at the gate (ISS-577)
     releaseHold: (await releaseHoldsOf([issue.id])).get(issue.id) ?? null,
     landedIn: await landedRecordOf(issue.id),
+    acceptedMissed: [...(await acceptedMissedOf(db, issue.id)).values()],
     carriage: await carriageOfIssue(issue),
     labels: await listIssueLabels(issue.id),
     lessons: await lessonsForCase({

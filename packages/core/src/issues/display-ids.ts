@@ -21,7 +21,7 @@ export interface IssueCore {
   mergedAt: Date | null;
   mergedCommitSha: string | null;
   mergedHead: MergedHead | null;
-  /** Its merge names a landing outside git: artifacts and no paths read from a tree. */
+  /** Its merge names a landing outside git: artifacts or a landing text, no commit and no paths read from a tree. */
   landedOutsideGit: boolean;
 }
 
@@ -43,7 +43,7 @@ async function issueCoresRead(issueIds: readonly string[]): Promise<Map<string, 
       mergedAt: issues.mergedAt,
       mergedCommitSha: issues.mergedCommitSha,
       mergedHead: issues.mergedHead,
-      landedOutsideGit: sql<boolean>`(${issues.mergedArtifacts} IS NOT NULL AND ${issues.mergedPaths} IS NULL)`,
+      landedOutsideGit: sql<boolean>`((${issues.mergedArtifacts} IS NOT NULL OR coalesce(trim(${issues.mergedLanding}), '') <> '') AND ${issues.mergedPaths} IS NULL AND coalesce(trim(${issues.mergedCommitSha}), '') = '')`,
     })
     .from(issues)
     .innerJoin(projects, eq(projects.id, issues.projectId))

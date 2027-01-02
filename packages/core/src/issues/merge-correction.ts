@@ -12,14 +12,17 @@
  */
 
 import type { MergeRefusalCode } from '@forge/contracts/issues';
+import type { LandingArtifact } from '@forge/contracts/landing-artifacts';
 import type { OutboxActor } from '@forge/contracts/outbox-events';
-import { eq } from 'drizzle-orm';
-import { db } from '../db/client.js';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { db, type Tx } from '../db/client.js';
 import { issues } from '../db/schema.js';
+import { sqlTimestamp } from '../db/sql-timestamp.js';
 import { refuser } from '../lib/refusal.js';
 import { notFound } from '../middleware/route-errors.js';
+import { emitEvent } from '../outbox/index.js';
 import { insertActivityRow } from './activity-log.js';
-import { replaceClosedLanding } from './merge-record.js';
+import { markArtifacts } from './landing-evidence.js';
 
 const refuse = refuser<MergeRefusalCode>('MERGE_MARK_REFUSED');
 
@@ -32,13 +35,16 @@ const WHOLE_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 /** The body as the route parsed it: `commit` and `reason` are checked here, so each is refused by name. */
 export interface MergeCorrectionInput {
   commit?: string | undefined;
+  landing?: string | undefined;
+  artifacts?: readonly LandingArtifact[] | undefined;
   reason?: string | undefined;
   misread?: string | undefined;
   mergedAt?: Date | undefined;
 }
 
 interface ValidCorrection {
-  commit: string;
+  commit: string | null;
+  outside: { landing: string | null; artifacts: LandingArtifact[] | null } | null;
   reason: string;
   misread: string | null;
   mergedAt: Date | null;
@@ -54,20 +60,83 @@ function validCorrection(input: MergeCorrectionInput): ValidCorrection {
       '/reason',
     );
   }
+  const nonCode = input.landing !== undefined || input.artifacts !== undefined;
+  if (nonCode && input.commit !== undefined) {
+    throw refuse(
+      'CORRECTION_LANDING_AND_COMMIT',
+      'a correction names the real landing once: a whole `commit` for code, or `landing` and/or `artifacts` for work that was never code (a server order, a named artifact), never both',
+      '/commit',
+    );
+  }
+  if (nonCode) {
+    const landing = input.landing?.trim() || null;
+    const named = markArtifacts({ landing, sent: input.artifacts ?? null });
+    if (!named.ok) throw refuse(named.code, named.detail, '/artifacts');
+    return {
+      commit: null,
+      outside: { landing, artifacts: named.artifacts },
+      reason,
+      misread: input.misread?.trim() || null,
+      mergedAt: input.mergedAt ?? null,
+    };
+  }
   const commit = input.commit?.trim().toLowerCase() ?? '';
   if (!WHOLE_SHA.test(commit)) {
     throw refuse(
       'COMMIT_NOT_WHOLE',
-      `a correction names the issue's real landing as a whole git sha, 40 hex characters (or 64), and \`commit\` is ${input.commit === undefined ? 'missing' : JSON.stringify(input.commit)}`,
+      `a correction names the issue's real landing as a whole git sha, 40 hex characters (or 64), and \`commit\` is ${input.commit === undefined ? 'missing' : JSON.stringify(input.commit)}; work that was never code is corrected to \`landing\` (a server order, a CMS entry) and/or \`artifacts\` instead`,
       '/commit',
     );
   }
   return {
     commit,
+    outside: null,
     reason,
     misread: input.misread?.trim() || null,
     mergedAt: input.mergedAt ?? null,
   };
+}
+
+async function replaceClosedLanding(
+  executor: Tx,
+  args: { issueId: string; projectId: string; actor: OutboxActor; before: Record<string, unknown> },
+  to: {
+    commitSha: string | null;
+    mergedAt: Date | null;
+    outside?: { landing: string | null; artifacts: LandingArtifact[] | null };
+  },
+): Promise<Date> {
+  const time = to.mergedAt ? { mergedAt: sqlTimestamp(to.mergedAt) } : {};
+  const outside = to.outside
+    ? {
+        mergedLanding: to.outside.landing,
+        mergedArtifacts: to.outside.artifacts,
+        mergedPaths: null,
+      }
+    : {};
+  const [wrote] = await executor
+    .update(issues)
+    .set({
+      mergedCommitSha: to.commitSha,
+      mergedHead: null,
+      ...outside,
+      ...time,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(eq(issues.id, args.issueId), eq(issues.status, 'closed'), isNotNull(issues.mergedAt)),
+    )
+    .returning({ mergedAt: issues.mergedAt });
+  if (!wrote?.mergedAt) throw new Error(`replaceClosedLanding: ${args.issueId} is no closed mark`);
+  const after = {
+    mergedCommitSha: to.commitSha,
+    mergedAt: wrote.mergedAt,
+    mergedHead: null,
+    ...outside,
+  };
+  const fields = Object.keys(after);
+  await emitEvent(executor, 'issue.updated', { ...args, fields, via: 'correction', after });
+  return wrote.mergedAt;
 }
 
 /**
@@ -83,7 +152,13 @@ export async function correctClosedMerge(args: {
 }): Promise<{
   id: string;
   status: string;
-  corrected: { from: string | null; to: string; mergedAt: string };
+  corrected: {
+    from: string | null;
+    to: string | null;
+    landing?: string | null;
+    artifacts?: LandingArtifact[] | null;
+    mergedAt: string;
+  };
   reason: string;
   misread: string | null;
 }> {
@@ -97,6 +172,9 @@ export async function correctClosedMerge(args: {
         mergedCommitSha: issues.mergedCommitSha,
         mergedTarget: issues.mergedTarget,
         mergedHead: issues.mergedHead,
+        mergedLanding: issues.mergedLanding,
+        mergedArtifacts: issues.mergedArtifacts,
+        mergedPaths: issues.mergedPaths,
       })
       .from(issues)
       .where(eq(issues.id, args.issueId))
@@ -110,7 +188,7 @@ export async function correctClosedMerge(args: {
       );
     }
     const from = prior.mergedCommitSha?.toLowerCase() ?? null;
-    if (from === valid.commit) {
+    if (valid.commit !== null && from === valid.commit) {
       throw refuse(
         'MARK_ALREADY_STANDS',
         `this issue's mark already records ${valid.commit}, so there is nothing to correct and nothing changed`,
@@ -125,7 +203,11 @@ export async function correctClosedMerge(args: {
     const mergedAt = await replaceClosedLanding(
       tx,
       { issueId: args.issueId, projectId: prior.projectId, actor: args.actor, before },
-      { commitSha: valid.commit, mergedAt: valid.mergedAt },
+      {
+        commitSha: valid.commit,
+        mergedAt: valid.mergedAt,
+        ...(valid.outside ? { outside: valid.outside } : {}),
+      },
     );
     await insertActivityRow(
       {
@@ -139,8 +221,15 @@ export async function correctClosedMerge(args: {
             commitSha: prior.mergedCommitSha,
             mergedAt: prior.mergedAt,
             head: prior.mergedHead,
+            ...(valid.outside
+              ? {
+                  landing: prior.mergedLanding,
+                  artifacts: prior.mergedArtifacts,
+                  paths: prior.mergedPaths,
+                }
+              : {}),
           },
-          to: { commitSha: valid.commit, mergedAt },
+          to: { commitSha: valid.commit, mergedAt, ...(valid.outside ?? {}) },
           target: prior.mergedTarget,
           reason: valid.reason,
           misread: valid.misread,
@@ -151,7 +240,12 @@ export async function correctClosedMerge(args: {
     return {
       id: args.issueId,
       status: prior.status,
-      corrected: { from, to: valid.commit, mergedAt: new Date(mergedAt).toISOString() },
+      corrected: {
+        from,
+        to: valid.commit,
+        ...(valid.outside ?? {}),
+        mergedAt: new Date(mergedAt).toISOString(),
+      },
       reason: valid.reason,
       misread: valid.misread,
     };

@@ -41,6 +41,7 @@ export const RELEASE_READ_KEYS = [
   'rosterUnclosed',
   'shippedFailing',
   'shippedInCorrections',
+  'siteCorrections',
   'sites',
   'source',
   'standing',

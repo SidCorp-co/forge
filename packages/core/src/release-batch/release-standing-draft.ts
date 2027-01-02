@@ -4,7 +4,14 @@
 import { and, inArray, ne } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
-import { issueDisplayIds, listCriteriaOf, waitingIssueIds } from '../issues/index.js';
+import {
+  accountActor,
+  DRAFT_DROPPED,
+  issueDisplayIds,
+  listCriteriaOf,
+  recordActivityTx,
+  waitingIssueIds,
+} from '../issues/index.js';
 import { isRefusal } from '../lib/refusal.js';
 import { releaseHoldsOf } from './hold.js';
 import {
@@ -121,7 +128,7 @@ export async function declareDraftLive(args: {
         : '';
     throw refuseRelease(
       'RELEASE_LIVE_NO_PRODUCTION',
-      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed. Where some or all of its issues shipped under another version, record each under the one that shipped it (POST /api/projects/${projectId}/shipped-in-records with its issueId, version and evidence).${way}`,
+      `This project declares no production environment, so no release of it is declared live there: nothing is served that a live declaration could name. Declare production in the project document, or record the release (POST /api/projects/${projectId}/release-records), which reads it as released, not deployed. Where some or all of its issues shipped under another version, record each under the one that shipped it (POST /api/projects/${projectId}/shipped-in-records with its issueId, version and evidence); where an earlier release already records an issue's landing, drop it from this draft with \`{ "decision": "drop", "issueIds": [...], "why": "..." }\`, which settles it until it lands again.${way}`,
     );
   }
   const notes = await rosterNotes(args.issueIds);
@@ -200,4 +207,40 @@ export async function declareDraftLive(args: {
     standing: { settled: null, hold: null, promoted: null },
     recorded: { runId, closed, failed, closedUnder, unshipped, settled, notes },
   };
+}
+
+export async function dropFromDraft(args: {
+  projectId: string;
+  version: string;
+  userId: string;
+  body: Extract<ReleaseStandingBody, { decision: 'drop' }>;
+  issueIds: readonly string[];
+}): Promise<{ issueId: string; key: string }[]> {
+  const { version, body } = args;
+  const named = [...new Set(body.issueIds)];
+  const outside = named.filter((id) => !args.issueIds.includes(id));
+  if (outside.length > 0) {
+    throw refuseRelease(
+      'RELEASE_DROP_NOT_ON_DRAFT',
+      `\`issueIds\` names ${outside.join(', ')}, not on draft ${version}'s roster: a drop takes only an issue the draft lists. Read the draft on the release page and name its members; nothing was written.`,
+      '/issueIds',
+    );
+  }
+  const [keys, who] = await Promise.all([issueDisplayIds(named), accountActor(args.userId)]);
+  const actor = {
+    type: 'user' as const,
+    id: args.userId,
+    agency: 'agency' in who ? who.agency : ('agent' as const),
+  };
+  await db.transaction(async (tx) => {
+    for (const id of named) {
+      await recordActivityTx(tx, {
+        issueId: id,
+        actor,
+        action: DRAFT_DROPPED,
+        payload: { version, reason: body.why },
+      });
+    }
+  });
+  return named.map((id) => ({ issueId: id, key: keys.get(id) ?? id }));
 }

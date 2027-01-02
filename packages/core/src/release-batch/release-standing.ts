@@ -27,7 +27,7 @@ import { draftedVersion, nextDraftVersion } from './draft-version.js';
 import { refuseRelease } from './refuse.js';
 import { listReleases } from './release-list-read.js';
 import type { ReleaseStandingBody } from './release-standing-body.js';
-import { declareDraftLive } from './release-standing-draft.js';
+import { declareDraftLive, dropFromDraft } from './release-standing-draft.js';
 import { compareReleaseVersions, parseReleaseVersion } from './version.js';
 
 export {
@@ -187,6 +187,7 @@ const ENDED: ReadonlySet<ReleaseState> = new Set(['shipped', 'failed', 'aborted'
 export interface ReleaseStandingResult {
   version: string;
   standing: ReleaseStandingRecord;
+  dropped?: { issueId: string; key: string }[];
   /** Where a draft with no run was declared live (ISS-1864): the release record it was written as, and the issues it closed. */
   recorded?: {
     runId: string;
@@ -288,6 +289,10 @@ export async function decideReleaseStanding(args: {
     if (body.decision === 'lift') {
       await liftDraftHold({ projectId, version, userId, why: body.why });
       return { version, standing: { settled: null, hold: null, promoted: null } };
+    }
+    if (body.decision === 'drop') {
+      const dropped = await dropFromDraft({ projectId, version, userId, body, issueIds });
+      return { version, standing: { settled: null, hold: null, promoted: null }, dropped };
     }
     return declareDraftLive({ projectId, version, userId, body, issueIds, production });
   }

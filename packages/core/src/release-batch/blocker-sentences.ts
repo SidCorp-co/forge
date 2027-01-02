@@ -119,6 +119,8 @@ const REMEDY: Record<ReleaseBlockerCode, string> = {
   RELEASE_DEPLOYED_OUTSIDE:
     "This project's production is deployed outside Forge by the door its environment names (`deployment.target`), so Forge cuts and deploys nothing: a release is the record of that door's deploy. Before the deploy, the tag its script reads (`v1.31.1`) is made by Forge, never pushed by hand — `POST /api/projects/:id/release-tags` with `{ version, commit }`, the commit already landed; it creates the tag or verifies the one standing. Once the deploy lands, record it — `POST /api/projects/:id/release-records` with `{ issueIds, version, account }`, `version` the release you shipped (`v1.31.1`): your record closes the roster, and carries an issue on it already `closed` (met in scope, not yet released) as it stands.",
   RELEASE_PROMOTION_MISSING: `This project releases through its promotion: production is deployed outside Forge, and a release is the change request {promotion}. Forge's record of the host holds none open, or merged and not yet released, so nothing would ship {named}. ${OPEN_PROMOTION}`,
+  RELEASE_OUTSIDE_GIT_CLOSE_OWED:
+    '{named} landed outside git (a landing or artifacts, no commit), which no promotion ships, so this draft asks for no promotion change request. Its holder closes each met in scope (`POST /api/issues/:id/transition` with `{"toStatus":"closed"}`): it ships on its own record and leaves the draft.',
   RELEASE_SHIPPED_IN_OWED:
     '{named} {have} a merged mark, or reached the release gate, only after release {versions} was cut, which may already hold {their} landing, so a new release could find nothing of {them} new. The agent checks with git which release holds each landing and records it (`POST /api/projects/:id/shipped-in-records` with `issueId`, `version` and `evidence`, `version: null` where none does), then cut again.',
   RELEASE_GATE_CHECK_RED:
@@ -169,6 +171,7 @@ const REMEDY_COST: Record<ReleaseReasonCode, readonly RemedyAct[]> = {
   RELEASE_THROUGH_CHANGE_REQUESTS: [],
   RELEASE_DEPLOYED_OUTSIDE: [],
   RELEASE_PROMOTION_MISSING: [],
+  RELEASE_OUTSIDE_GIT_CLOSE_OWED: [],
   RELEASE_SHIPPED_IN_OWED: [],
   RELEASE_GATE_CHECK_RED: [],
   RELEASE_GATE_CHECK_PENDING: [],

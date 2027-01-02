@@ -6,6 +6,8 @@
  * real Postgres, on a project whose production deploys from `main` while its landings go to `release/stg`.
  *
  * @direct-test-of packages/core/src/release-batch/release-standing.ts
+ * @direct-test-of packages/core/src/release-batch/release-standing-draft.ts
+ * @direct-test-of packages/core/src/issues/waiting-for-release.ts
  * @direct-test-of packages/core/src/release-batch/approval-withdraw.ts
  * @direct-test-of packages/core/src/release-batch/master-owed-acts.ts
  */
@@ -335,5 +337,87 @@ describe('an approval ask where none is owed (ISS-1537)', () => {
       {},
     );
     expect([r.status, codeOf(r.body)]).toEqual([422, 'RELEASE_APPROVAL_NOT_PENDING']);
+  });
+});
+
+describe('a draft member dropped at the standing door (ISS-2276 c8)', () => {
+  const draftOf = async () => {
+    const r = await api(master, 'GET', `/api/projects/${projectId}/releases`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const rels = (
+      r.body as unknown as {
+        releases: Array<{
+          version: string;
+          state: string;
+          contents: Array<{ issues: Array<{ id: string }> }>;
+        }>;
+      }
+    ).releases;
+    const draft = rels.find((x) => x.state === 'draft');
+    return draft
+      ? { version: draft.version, ids: draft.contents.flatMap((g) => g.issues.map((i) => i.id)) }
+      : null;
+  };
+
+  it('takes the member off this draft and the next with its reason, refuses one not on it, and a new landing brings it back', async () => {
+    const landedAt = new Date('2026-12-20T10:00:00Z');
+    const stray = await createTestIssue(projectId, ownerId, 41, {
+      status: 'awaiting_release',
+      createdAt: landedAt,
+      mergedAt: landedAt,
+    });
+    const kept = await createTestIssue(projectId, ownerId, 42, {
+      status: 'awaiting_release',
+      createdAt: landedAt,
+      mergedAt: landedAt,
+    });
+    const before = await draftOf();
+    expect(before?.ids.sort()).toEqual([stray.id, kept.id].sort());
+    const version = (before as { version: string }).version;
+
+    const outside = await standing(version, {
+      decision: 'drop',
+      issueIds: [randomUUID()],
+      why: 'not ours',
+    });
+    expect(codeOf(outside.body)).toBe('RELEASE_DROP_NOT_ON_DRAFT');
+    const noWhy = await standing(version, { decision: 'drop', issueIds: [stray.id] });
+    expect(noWhy.status).toBe(400);
+
+    const r = await standing(version, {
+      decision: 'drop',
+      issueIds: [stray.id],
+      why: 'shipped by hand on 12-19; no build carries it',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect((r.body as { dropped: Array<{ key: string }> }).dropped).toEqual([
+      { issueId: stray.id, key: 'ISS-41' },
+    ]);
+    expect((await draftOf())?.ids).toEqual([kept.id]);
+    const [row] = (await db.execute(sql`
+      SELECT payload FROM activity_log WHERE issue_id = ${stray.id} AND action = 'release.draftDropped'`)) as unknown as {
+      payload: { reason: string; version: string };
+    }[];
+    expect(row?.payload).toEqual({
+      version,
+      reason: 'shipped by hand on 12-19; no build carries it',
+    });
+
+    const third = await createTestIssue(projectId, ownerId, 43, {
+      status: 'awaiting_release',
+      createdAt: landedAt,
+      mergedAt: new Date('2026-12-21T10:00:00Z'),
+    });
+    expect((await draftOf())?.ids.sort(), 'a joiner does not bring the dropped issue back').toEqual(
+      [kept.id, third.id].sort(),
+    );
+    const next = (await draftOf()) as { version: string };
+    await standing(next.version, { decision: 'drop', issueIds: [kept.id, third.id], why: 'later' });
+    expect(await draftOf(), 'no draft takes a dropped issue back').toBeNull();
+
+    await db.execute(
+      sql`UPDATE issues SET merged_at = now() + interval '1 second' WHERE id = ${stray.id}`,
+    );
+    expect((await draftOf())?.ids, 'a new landing brings it back').toEqual([stray.id]);
   });
 });

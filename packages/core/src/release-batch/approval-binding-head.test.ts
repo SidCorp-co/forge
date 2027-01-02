@@ -8,8 +8,12 @@ vi.mock('../db/client.js', () => ({
   },
 }));
 const compare = vi.fn();
+const readCommit = vi.fn(async (sha: string) => ({ sha }));
 vi.mock('../integrations/source-host/index.js', () => ({
-  resolveSourceHost: async () => ({ compareFiles: (...a: unknown[]) => compare(...a) }),
+  resolveSourceHost: async () => ({
+    compareFiles: (...a: unknown[]) => compare(...a),
+    readCommit: (sha: string) => readCommit(sha),
+  }),
 }));
 const head = vi.fn();
 vi.mock('./deploy-once.js', () => ({ deployCommitOf: (...a: unknown[]) => head(...a) }));
@@ -94,6 +98,24 @@ describe('an approval names a commit the production binding can reach', () => {
     const err = await ask(B).catch((e) => e);
     expect(refusalCodeOf(err)).toBe('RELEASE_APPROVAL_COMMIT_NOT_HEAD');
     expect((err as RefusalError).message).toContain('host down');
+  });
+
+  // ISS-2276 c75: sidpeak 0.90.0's approval named a commit descending from the head, not pushed yet
+  it('refuses a commit the source host does not hold by name, saying to push it first, never a 500', async () => {
+    head.mockResolvedValue({ commit: A, why: null });
+    readCommit.mockResolvedValueOnce(null as never);
+    compare.mockRejectedValue(new Error('404 Commit Not Found'));
+    const err = await ask(B).catch((e) => e);
+    expect(refusalCodeOf(err)).toBe('RELEASE_APPROVAL_COMMIT_NOT_ON_HOST');
+    expect((err as RefusalError).message).toContain('Push it first');
+  });
+
+  it('names a compare that throws as a failed comparison, never a 500', async () => {
+    head.mockResolvedValue({ commit: A, why: null });
+    compare.mockRejectedValue(new Error('502 Bad Gateway'));
+    const err = await ask(B).catch((e) => e);
+    expect(refusalCodeOf(err)).toBe('RELEASE_APPROVAL_COMMIT_NOT_HEAD');
+    expect((err as RefusalError).message).toContain('502 Bad Gateway');
   });
 
   it('leaves a release that merges change requests alone: its commit is a request head no branch holds', async () => {

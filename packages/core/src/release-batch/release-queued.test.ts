@@ -1,6 +1,7 @@
 // JU-8: hop's 0.3.0 draft read 'Stuck · Release gate · a release is running' while 0.2.0 ran
 // normally. A draft held by nothing but the release already running is queued behind it, named by
 // that release's version; any other reason beside it keeps the gated turn.
+// @direct-test-of packages/core/src/release-batch/release-partly-shipped.ts
 
 import { describe, expect, it } from 'vitest';
 import { blocker } from './blocker-kit.js';
@@ -192,14 +193,28 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(JSON.stringify(turn.waitingOn)).not.toContain('cut 0.3.0');
   });
 
-  it('names the release whose residue is its whole roster, and that release record', () => {
-    const turn = draftTurn([], true, { headHeldBy: '0.35.0', residueHeldBy: '0.34.0' });
+  it('names the release whose residue is its whole roster, that release record, and the master who owes it', () => {
+    const turn = draftTurn([], true, { headHeldBy: '0.35.0', residueHeldBy: ['0.34.0'] });
     const said = JSON.stringify(turn.waitingOn);
-    expect(turn.attentionGroup).toBe('done');
+    expect(turn.attentionGroup).toBe('waiting');
+    expect(turn.waitingOn.kind).toBe('agent');
     expect(said).toContain('releases.rule.residueHeld');
+    expect(said).toContain('standing.who.master');
     expect(said).toContain('0.34.0');
     expect(said).toContain('release-records');
     expect(said).not.toContain('0.35.0');
+  });
+
+  it('names each release of a residue split across releases, never the oldest for the whole draft', () => {
+    const turn = draftTurn([], true, {
+      residueHeldBy: ['0.4.0-dev.1192', '0.4.0-dev.1193'],
+    });
+    const said = JSON.stringify(turn.waitingOn);
+    expect(said).toContain('releases.rule.residueHeldEach');
+    expect(said).toContain('standing.act.recordResidueEach');
+    expect(said).toContain('0.4.0-dev.1192, 0.4.0-dev.1193');
+    expect(said).not.toContain('"releases.rule.residueHeld"');
+    expect(turn.waitingOn.kind).toBe('agent');
   });
 
   it('names the no-release record, never a record on that release, where the draft landed after its cut', () => {
@@ -231,5 +246,30 @@ describe('a landed release whose promotion merged', () => {
   it('still waits on the promotion where none merged', () => {
     const turn = landed({ promotedBy: null });
     expect(JSON.stringify(turn.waitingOn)).toContain('reviewAndPromote');
+  });
+});
+
+describe('a shipped release whose record is still open (ISS-2276 c14, c16, c18)', () => {
+  const shipped = (over: Partial<Parameters<typeof turnOf>[0]>) =>
+    draftTurn([], true, { state: 'shipped', runId: 'r1', ...over });
+
+  it('reads done when nothing is owed', () => {
+    expect(shipped({}).attentionGroup).toBe('done');
+  });
+
+  it('waits on the judge while its declared post-deploy criteria are unjudged', () => {
+    const turn = shipped({ liveOwed: 1 });
+    expect(turn.attentionGroup).toBe('waiting');
+    expect(JSON.stringify(turn.waitingOn)).toContain('releases.rule.postDeployOwed');
+    expect(shipped({ liveOwed: 1, independentJudge: true }).waitingOn.who).toBe(
+      'Independent judge',
+    );
+  });
+
+  it('reads partly shipped naming the missing site and who it waits on', () => {
+    const turn = shipped({ missingSites: [{ site: 'web', waitsOn: 'the web team' }] });
+    expect(turn.attentionGroup).toBe('waiting');
+    expect(turn.waitingOn.who).toBe('the web team');
+    expect(turn.waitingOn.rule).toContain('partly shipped: web never went live');
   });
 });
