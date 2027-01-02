@@ -15,31 +15,31 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { Server, ServerResponse } from 'node:http';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
+import {
+  apps,
+  CRM,
+  calls,
+  DEST,
+  FAR_SCRATCH,
+  PG,
+  SCRATCH,
+  SPARE,
+  SRV,
+  STRANGER_APP,
+  STRANGER_DB,
+  standIn,
+  startCoolifyStandIn,
+} from '../helpers/coolify-resource-stand-in.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import { registerAllIntegrations } from '../helpers/release-world.js';
 import { placedMasterToken } from '../helpers/support-master.js';
 import { seedTierPolicy } from '../helpers/tier-policy.js';
 
-const SRV = { uuid: 'srvone00000000000000000a', name: 'srv-one' };
-const DEST = 'destone0000000000000000a';
-const CRM = 'crmapp00000000000000000a';
-const STRANGER_APP = 'otherapp000000000000000a';
-const PG = 'pgmain00000000000000000a';
-const SCRATCH = 'pgscratch000000000000000';
-const SPARE = 'pgspare00000000000000000';
-const FAR_SCRATCH = 'pgfarscratch000000000000';
-const STRANGER_DB = 'otherdb00000000000000000';
-
-const calls: { method: string; path: string; body: Doc }[] = [];
-const apps = new Map<string, Doc>();
-const schedules = new Map<string, Doc[]>();
-let seq = 0;
 let coolify: Server | null = null;
 let coolifyUrl = '';
 
@@ -49,101 +49,6 @@ let masterId = '';
 let project = '';
 let held = '';
 let bindingId = '';
-
-const dbServer = (uuid: string) => (uuid === FAR_SCRATCH ? 'srvfar00000000000000000a' : SRV.uuid);
-
-function answerDatabase(method: string, path: string, body: Doc): [number, unknown] | null {
-  const m = /^\/api\/v1\/databases\/([^/]+)(\/.*)?$/.exec(path);
-  if (!m)
-    return method === 'GET' && path === '/api/v1/databases'
-      ? [200, [PG, SCRATCH, SPARE, FAR_SCRATCH, STRANGER_DB].map((uuid) => ({ uuid }))]
-      : null;
-  const [, db = '', rest = ''] = m;
-  if (method === 'GET' && rest === '') {
-    return [
-      200,
-      {
-        uuid: db,
-        name: db,
-        database_type: 'standalone-postgresql',
-        postgres_password: 'planted-pg-password',
-        destination: { uuid: 'd', server: { uuid: dbServer(db) } },
-      },
-    ];
-  }
-  const held = schedules.get(db) ?? [];
-  schedules.set(db, held);
-  if (rest === '/backups' && method === 'GET') return [200, held];
-  if (rest === '/backups' && method === 'POST') {
-    seq += 1;
-    const uuid = `bk-${seq}`;
-    held.push({ uuid, frequency: body.frequency, enabled: true, executions: [] });
-    return [201, { uuid, message: 'Backup configuration created successfully.' }];
-  }
-  const run = /^\/backups\/([^/]+)(\/executions)?$/.exec(rest);
-  if (run) {
-    const schedule = held.find((s) => s.uuid === run[1]);
-    if (!schedule) return [404, { message: 'Backup configuration not found.' }];
-    if (method === 'PATCH' && body.backup_now === true) {
-      seq += 1;
-      schedule.executions.unshift({
-        uuid: `ex-${seq}`,
-        status: 'success',
-        filename: `/data/coolify/backups/${db}/pg-dump-${seq}.dmp`,
-        size: 2048,
-        created_at: '2027-01-02T04:00:00Z',
-        message: 'planted-run-output',
-      });
-      return [200, { message: 'updated' }];
-    }
-    if (method === 'GET' && run[2]) return [200, { executions: schedule.executions }];
-  }
-  if (rest === '/imports' && method === 'POST')
-    return [202, { id: 7, status: 'queued', message: 'Database import queued.' }];
-  if (rest === '/imports/7' && method === 'GET')
-    return [
-      200,
-      {
-        id: 7,
-        status: 'finished',
-        exit_code: 0,
-        output: 'planted-import-output',
-        finished_at: '2027-01-02T04:05:00Z',
-      },
-    ];
-  return null;
-}
-
-function answer(method: string, path: string, body: Doc): [number, unknown] {
-  if (method === 'GET' && path === '/api/v1/servers') return [200, [SRV]];
-  if (method === 'GET' && path === '/api/v1/applications') {
-    return [200, [...apps.keys()].map((uuid) => ({ uuid, name: apps.get(uuid)?.name }))];
-  }
-  const app = /^\/api\/v1\/applications\/([^/]+)(\/.*)?$/.exec(path);
-  if (app) {
-    const [, uuid = '', rest = ''] = app;
-    if (method === 'GET' && rest === '/destinations') {
-      return [200, [{ uuid: DEST, name: 'coolify', server_uuid: SRV.uuid, is_primary: true }]];
-    }
-    if (method === 'POST' && rest === '/clone') {
-      seq += 1;
-      const made = `clone${String(seq).padStart(19, '0')}`;
-      apps.set(made, { ...apps.get(uuid), name: body.name });
-      return [201, { uuid: made, message: 'Application cloned.' }];
-    }
-    if (method === 'PATCH' && rest === '') {
-      const { domains, ...rest2 } = body;
-      apps.set(uuid, {
-        ...apps.get(uuid),
-        ...rest2,
-        ...(domains === undefined ? {} : { fqdn: domains }),
-      });
-      return [200, { uuid }];
-    }
-    if (method === 'GET' && rest === '') return [200, { uuid, ...apps.get(uuid) }];
-  }
-  return answerDatabase(method, path, body) ?? [404, { message: 'not found' }];
-}
 
 async function boundProject(
   ownerId: string,
@@ -178,24 +83,7 @@ async function boundProject(
 
 beforeAll(async () => {
   testEnv();
-  coolify = createServer((req, res) => {
-    let raw = '';
-    req.on('data', (chunk) => {
-      raw += String(chunk);
-    });
-    req.on('end', () => {
-      const url = new URL(String(req.url), 'http://coolify');
-      const method = String(req.method);
-      const body = raw ? (JSON.parse(raw) as Doc) : {};
-      calls.push({ method, path: url.pathname, body });
-      const [status, out] = answer(method, url.pathname, body);
-      res.statusCode = status;
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(out));
-    });
-  });
-  await new Promise<void>((done) => coolify?.listen(0, '127.0.0.1', done));
-  coolifyUrl = `http://127.0.0.1:${(coolify.address() as AddressInfo).port}`;
+  ({ server: coolify, url: coolifyUrl } = await startCoolifyStandIn());
 
   await import('../../src/index.js');
   registerAllIntegrations();
@@ -221,6 +109,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   calls.length = 0;
+  standIn.hostile = null;
+  standIn.conflictOn = null;
   apps.set(CRM, {
     name: 'crm',
     build_pack: 'dockerfile',
@@ -284,7 +174,12 @@ describe('an application made from the bound one (c1) and its settings (c2)', ()
       rolling_update_drain_seconds: 10,
       is_consistent_container_name_enabled: false,
     });
-    expect(res.body.rolling).toEqual({ drainSeconds: 10, ready: true, blockers: [] });
+    expect(res.body.rolling).toEqual({
+      drainSeconds: 10,
+      stopGraceSeconds: null,
+      ready: true,
+      blockers: [],
+    });
     expect(res.body.application.templatedFrom).toEqual({ label: 'crm', resourceUuid: CRM });
 
     const listed = await call(masterToken, 'GET', base(project));
@@ -321,6 +216,7 @@ describe('an application made from the bound one (c1) and its settings (c2)', ()
     expect(res.body.healthCheck).toMatchObject({ enabled: true, path: '/health', port: '3000' });
     expect(res.body.rolling).toEqual({
       drainSeconds: 5,
+      stopGraceSeconds: 30,
       ready: false,
       blockers: ['host ports are mapped (8080:3000)'],
     });
@@ -331,6 +227,61 @@ describe('an application made from the bound one (c1) and its settings (c2)', ()
         (a) => a.door === 'coolify.application.settings' && a.resource_name === 'crm',
       ),
     ).toBe(true);
+  });
+
+  it("reads drain, stop grace and a fixed container name from Coolify's settings relation", async () => {
+    const health = await call(masterToken, 'PATCH', `${base(project)}/settings`, {
+      resourceUuid: CRM,
+      healthCheck: HEALTH,
+    });
+    expect(health.status, JSON.stringify(health.body)).toBe(200);
+    expect(health.body.rolling).toMatchObject({
+      ready: false,
+      blockers: ['a consistent container name is on'],
+    });
+    const rolled = await call(masterToken, 'PATCH', `${base(project)}/settings`, {
+      resourceUuid: CRM,
+      rolling: { drainSeconds: 5, stopGraceSeconds: 30 },
+    });
+    expect(rolled.body.rolling).toEqual({
+      drainSeconds: 5,
+      stopGraceSeconds: 30,
+      ready: true,
+      blockers: [],
+    });
+    calls.length = 0;
+    const over = await call(masterToken, 'PATCH', `${base(project)}/settings`, {
+      resourceUuid: CRM,
+      rolling: { drainSeconds: 301 },
+    });
+    expect(over.status).toBe(400);
+    expect(writes()).toEqual([]);
+    apps.set(CRM, { ...apps.get(CRM), flat: true });
+    const unsure = await call(masterToken, 'GET', `${base(project)}/settings?resourceUuid=${CRM}`);
+    expect(unsure.body.rolling.ready).toBe(false);
+    expect(unsure.body.rolling.blockers).toEqual([
+      "Coolify answered no settings for it, so a consistent container name can't be ruled out",
+    ]);
+  });
+
+  it('records the template act and names the made application when a later step of it fails', async () => {
+    const made = `clone${String(standIn.seq + 1).padStart(19, '0')}`;
+    standIn.conflictOn = made;
+    const before = (await acts(project)).length;
+    const res = await call(masterToken, 'POST', `${base(project)}/applications/templated`, {
+      from: CRM,
+      name: 'crm-conflict',
+      domains: ['https://taken.example.com'],
+    });
+    expect(codes(res), JSON.stringify(res.body)).toEqual(['COOLIFY_TEMPLATE_UNFINISHED']);
+    expect(res.body.detail).toContain(made);
+    expect(res.body.detail).toContain('HTTP 409');
+    const listed = await call(masterToken, 'GET', base(project));
+    expect(listed.body.integrations[0].targets.map((t: Doc) => t.resourceUuid)).toContain(made);
+    const recorded = (await acts(project)).slice(before);
+    expect(recorded.map((a) => [a.door, a.resource_name])).toEqual([
+      ['coolify.application.template', 'crm-conflict'],
+    ]);
   });
 
   it('refuses a template, a settings target or a server outside the binding by name, sending Coolify nothing', async () => {
@@ -354,6 +305,43 @@ describe('an application made from the bound one (c1) and its settings (c2)', ()
     expect(codes(server)).toEqual(['COOLIFY_SERVER_NOT_BOUND']);
     expect(writes()).toEqual([]);
   });
+});
+
+describe('a settings read Coolify answers badly never takes core down (debt e08603cb)', () => {
+  const read = () => call(masterToken, 'GET', `${base(project)}/settings?resourceUuid=${CRM}`);
+  const answers = {
+    'a body that is not JSON': (res: ServerResponse) => {
+      res.setHeader('content-type', 'application/json');
+      res.end('<html>502 Bad Gateway</html>');
+    },
+    'a body cut off mid-answer': (res: ServerResponse) => {
+      res.writeHead(200, { 'content-type': 'application/json', 'content-length': '100000' });
+      res.write('{"uuid":"crm","settings":{');
+      setTimeout(() => res.destroy(), 20);
+    },
+    'a 24 MB answer': (res: ServerResponse) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(
+        JSON.stringify({ uuid: CRM, dockerfile: 'x'.repeat(24 * 1024 * 1024), settings: {} }),
+      );
+    },
+    'a dropped connection': (res: ServerResponse) => {
+      res.socket?.destroy();
+    },
+  };
+  for (const [what, send] of Object.entries(answers)) {
+    it(`answers ${what} and keeps serving`, async () => {
+      standIn.hostile = (path, res) => {
+        if (path !== `/api/v1/applications/${CRM}`) return false;
+        send(res);
+        return true;
+      };
+      const bad = await read();
+      standIn.hostile = null;
+      expect(bad.status, JSON.stringify(bad.body)).toBeGreaterThanOrEqual(200);
+      expect((await read()).status).toBe(200);
+    });
+  }
 });
 
 describe("a bound database's backups (c3) and a restore into scratch (c4)", () => {

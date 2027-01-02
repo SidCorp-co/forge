@@ -65,9 +65,16 @@ export const APPLICATION_SETTING_FIELDS = [
   'fqdn',
 ] as const;
 
+/** Coolify 4.7 answers these inside the application's `settings` relation, never beside the rest. */
+export const SETTINGS_RELATION_FIELDS = new Set<string>([
+  'rolling_update_drain_seconds',
+  'stop_grace_period',
+  'is_consistent_container_name_enabled',
+]);
+
 export type ApplicationSettings = Partial<
   Record<(typeof APPLICATION_SETTING_FIELDS)[number], string | number | boolean | null>
->;
+> & { settingsAnswered?: boolean };
 
 export type ApplicationPatch = Partial<
   Record<
@@ -152,9 +159,14 @@ export class CoolifyResourceClient extends CoolifyClient {
 
   async applicationSettings(uuid: string): Promise<ApplicationSettings> {
     const raw = ((await this.request<unknown>('GET', app(uuid))) ?? {}) as Record<string, unknown>;
-    const out: ApplicationSettings = {};
+    const relation = raw.settings;
+    const settings =
+      typeof relation === 'object' && relation !== null
+        ? (relation as Record<string, unknown>)
+        : null;
+    const out: ApplicationSettings = { settingsAnswered: settings !== null };
     for (const key of APPLICATION_SETTING_FIELDS) {
-      const v = raw[key];
+      const v = SETTINGS_RELATION_FIELDS.has(key) ? settings?.[key] : raw[key];
       if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || v === null) {
         out[key] = v;
       }

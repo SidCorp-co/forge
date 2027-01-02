@@ -5,12 +5,18 @@ import {
   type ApplicationPatch,
   type ApplicationSettings,
   buildResourceClient,
+  CoolifyApiError,
   type CoolifyConfig,
   type CoolifySecrets,
   type CoolifyTarget,
 } from '../integrations/deploy/index.js';
 import { buildContextFromBinding } from '../integrations/index.js';
-import { readBinding, requireAgentTier, writeBinding } from '../project-config/index.js';
+import {
+  readBinding,
+  recordActsTaken,
+  requireAgentTier,
+  writeBinding,
+} from '../project-config/index.js';
 import { type CoolifyIntegrationRow, refuseCoolify } from './coolify-commands.js';
 import { requireIntegration, requireTarget } from './coolify-controls.js';
 import { COOLIFY_TIER_GRANTORS, COOLIFY_UNNAMED } from './coolify-env.js';
@@ -111,6 +117,9 @@ export function settingsPatch(health?: HealthCheckInput, rolling?: RollingInput)
 export function rollingBlockers(s: ApplicationSettings): string[] {
   return [
     ...(s.health_check_enabled === true ? [] : ['the health check is off']),
+    ...(s.settingsAnswered === false
+      ? ["Coolify answered no settings for it, so a consistent container name can't be ruled out"]
+      : []),
     ...(s.is_consistent_container_name_enabled === true
       ? ['a consistent container name is on']
       : []),
@@ -138,6 +147,7 @@ function readingOf(s: ApplicationSettings) {
     },
     rolling: {
       drainSeconds: s.rolling_update_drain_seconds ?? null,
+      stopGraceSeconds: s.stop_grace_period ?? null,
       ready: blockers.length === 0,
       blockers,
     },
@@ -177,6 +187,7 @@ export async function setCoolifySettings(
   await gate(input, row, 'configure', 'coolify.application.settings', target);
   const client = clientOf(row);
   await client.updateApplication(target.resourceUuid, patch);
+  await recordActsTaken();
   return {
     integrationId: row.id,
     resourceUuid: target.resourceUuid,
@@ -255,6 +266,7 @@ export async function createCoolifyFromTemplate(
     destination_uuid: destination.uuid,
     name: input.name,
   });
+  await recordActsTaken();
   const written = await writeBinding({
     projectId: input.projectId,
     bindingId: row.id,
@@ -272,10 +284,22 @@ export async function createCoolifyFromTemplate(
     );
   }
   // the clone carries the template's domains: they are replaced before anything else is set
-  await client.updateApplication(uuid, {
-    domains: input.domains.join(','),
-    ...settingsPatch(input.healthCheck, input.rolling),
-  });
+  await client
+    .updateApplication(uuid, {
+      domains: input.domains.join(','),
+      ...settingsPatch(input.healthCheck, input.rolling),
+    })
+    .catch((err: unknown) => {
+      const why =
+        err instanceof CoolifyApiError
+          ? `Coolify answered HTTP ${err.status} to ${err.route ?? 'the settings write'}`
+          : (err as Error).message;
+      throw refuseCoolify(
+        'COOLIFY_TEMPLATE_UNFINISHED',
+        `Coolify created application ${uuid} from ${template.label}, and it is target "${label}" of binding ${row.id} now; setting its domains and health check failed: ${why}. It still answers on the template's domains: change them in Coolify, or remove it there and from the binding, before any deploy`,
+        '/domains',
+      );
+    });
   return {
     integrationId: row.id,
     application: {

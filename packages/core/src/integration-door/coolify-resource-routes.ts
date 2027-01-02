@@ -47,7 +47,7 @@ const healthCheck = z
 
 const rolling = z
   .object({
-    drainSeconds: seconds(600).optional(),
+    drainSeconds: seconds(300).optional(),
     stopGraceSeconds: z.number().int().min(1).max(3600).optional(),
   })
   .strict();

@@ -88,6 +88,12 @@ export function holdUntilSettled(write: () => Promise<void>): boolean {
   return true;
 }
 
+export async function settleActsNow(): Promise<void> {
+  const scope = storage.getStore();
+  const held = scope ? settlements.get(scope) : undefined;
+  for (const write of held?.splice(0) ?? []) await write();
+}
+
 export async function settleActs(scope: PatScope, made: boolean): Promise<void> {
   const held = settlements.get(scope);
   settlements.delete(scope);
