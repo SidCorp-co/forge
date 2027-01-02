@@ -5,6 +5,8 @@ vi.mock('../db/client.js', () => ({ db: { execute: vi.fn() } }));
 vi.mock('../jobs/index.js', () => ({ countInFlightByRunner: vi.fn() }));
 vi.mock('../queue/boss.js', () => ({ isBossStarted: () => true }));
 vi.mock('../lib/ws-listening.js', () => ({ isWsListening: () => true }));
+// ISS-2290: health reads the recall check through find's face, whose barrel reaches the outbox queues
+vi.mock('../find/index.js', () => ({ recallCheckStatus: () => null }));
 
 const { env } = await import('../lib/env.js');
 const { readEmbeddingsHealth } = await import('./service.js');
