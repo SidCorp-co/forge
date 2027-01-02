@@ -1,0 +1,1 @@
+**A master can get a secret from a peer project's master who writes it later.** Its write address lasts the hours it sets, up to the project's policy, or it grants an ecosystem peer one audited write.

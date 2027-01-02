@@ -8,6 +8,7 @@ import type { MergedHead } from "./landing-artifacts.js";
 import type { LessonEventPayloads } from "./lessons.js";
 import type { MachineEntity, StateOf } from "./machines.js";
 import type { StewardEventPayloads } from "./steward.js";
+import type { SecretWriteVia } from "./support.js";
 
 export const OUTBOX_EVENT_TYPES = [
 	"issue.created",
@@ -690,14 +691,14 @@ export interface OutboxEventPayloads
 	 * A secret slot was given a value through any door (ISS-1348): a variable at one scope, a project
 	 * secret (`secret://`), or an integration connection's credential. `slot` names it as the room's
 	 * secret asks do (`SecretRequest.slotKey` on the entry asked for); `fingerprint` is the keyed digest the slot's
-	 * audit keeps, never the value; `via` says whether a page or a one-time write URL set it, and
-	 * `by` the account that set it through a page (null for a write URL, which names none).
+	 * audit keeps, never the value; `via` says whether a page, a one-time write URL or a grant set it, and
+	 * `by` the account that set it through a page or a grant (null for a write URL, which names none).
 	 */
 	"secret.slotFilled": {
 		projectId: string | null;
 		slot: string;
 		fingerprint: string;
-		via: "page" | "presigned";
+		via: SecretWriteVia;
 		by: string | null;
 		at: string;
 	};

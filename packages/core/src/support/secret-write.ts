@@ -1,6 +1,6 @@
 // The one-time write URL of a secret ask (ISS-1348 c2): `PUT /api/secret-writes/<token>` with the
-// value as the body sets the one slot the ask names, once, within `SECRET_WRITE_TTL_MINUTES` of the
-// act that minted it. The token in the path is the credential, as an upload ticket's is
+// value as the body sets the one slot the ask names, once, within `SECRET_WRITE_TTL_MINUTES` (or a
+// master's `hours`, ISS-2430) of the act that minted it. The token is the credential, as an upload ticket's is
 // (`uploads/routes.ts`): unguessable, kept only as its SHA-256, short-lived, single use, and it fixes
 // the slot, so the URL cannot be pointed anywhere else. It writes and reads nothing: any other method
 // is refused by name, and the answer names the slot and the value's fingerprint, never the value.
@@ -54,6 +54,9 @@ function fromOf(c: Context): string {
   return `${address} ${client}`.slice(0, 200);
 }
 
+const AGAIN =
+  'Ask whoever gave it for a fresh address, or ask the asking project for a grant to your own project instead. Nothing was written.';
+
 /** Why a token no write may use is refused: unknown, spent, or past its time. */
 async function unusable(c: Context, token: string) {
   const ask = await askOfToken(token);
@@ -68,19 +71,27 @@ async function unusable(c: Context, token: string) {
     return refuse(
       c,
       'SUPPORT_SECRET_WRITE_USED',
-      `this write URL was used at ${ask.writeUsedAt.toISOString()} and is spent: it sets its slot once. Ask the agent for a new one to set it again. Nothing was written.`,
+      `this write URL was used at ${ask.writeUsedAt.toISOString()} and is spent: it sets its slot once. ${AGAIN}`,
     );
   }
   return refuse(
     c,
     'SUPPORT_SECRET_WRITE_EXPIRED',
-    `this write URL expired at ${ask.writeExpiresAt.toISOString()}; ask the agent for a new one. Nothing was written.`,
+    `this write URL expired at ${ask.writeExpiresAt.toISOString()}. ${AGAIN}`,
   );
 }
 
+export interface SlotWriter {
+  detail: Record<string, unknown> & { via: 'presigned' | 'granted' };
+  account: { userId: string; tokenId: string | null } | null;
+}
+
 /** The value set at the ask's slot through the slot's own door; its fingerprint. */
-async function writeSlot(ask: AskRow, value: string, from: string): Promise<string> {
-  const detail = { via: 'presigned', ask: ask.id, from };
+export async function writeSlot(ask: AskRow, value: string, by: SlotWriter): Promise<string> {
+  const detail = { ...by.detail, ask: ask.id };
+  const writer = by.account
+    ? { userId: by.account.userId, tokenId: by.account.tokenId, agency: 'agent' as const }
+    : null;
   const s = ask.slot;
   if (ask.kind === 'variable') {
     const written = await writeVariableByGrant({
@@ -89,6 +100,7 @@ async function writeSlot(ask: AskRow, value: string, from: string): Promise<stri
       environment: s.environment ?? null,
       value,
       detail,
+      ...(writer ? { writer } : {}),
     });
     return written.fingerprint;
   }
@@ -105,7 +117,9 @@ async function writeSlot(ask: AskRow, value: string, from: string): Promise<stri
       scope: ref.scope,
       name: ref.name,
       value,
-      actor: { id: null, tokenId: null, agency: 'human' },
+      actor: writer
+        ? { id: writer.userId, tokenId: writer.tokenId, agency: 'agent' }
+        : { id: null, tokenId: null, agency: 'human' },
       detail,
     });
     if (!written.ok) {
@@ -125,6 +139,7 @@ async function writeSlot(ask: AskRow, value: string, from: string): Promise<stri
     }
     return fingerprintSecret(ask.projectId, value);
   }
+  if (by.account) throw new Error(`secret ask ${ask.id}: a connection's credential takes no grant`);
   // the adapter builds the fact and emits none: the asking threads hear of it from here, in the
   // credential's own write, so a failed emit leaves no value set behind a URL given back
   const filled = await writeConnectionCredential(s.connection ?? '', value, (tx, fact) =>
@@ -165,7 +180,15 @@ secretWriteRoutes.put(
       );
     }
     try {
-      const fingerprint = await writeSlot(ask, value, from);
+      const fingerprint = await writeSlot(ask, value, {
+        detail: {
+          via: 'presigned',
+          from,
+          mintedBy: ask.askedByProjectId,
+          for: ask.grant?.slug ?? null,
+        },
+        account: null,
+      });
       return c.json({
         slot: slotLabelOf(ask),
         kind: ask.kind,

@@ -58,6 +58,35 @@ export const SUPPORT_SCENARIOS: readonly CardScenario[] = [
     teaches: [/presign: true/i, /SUPPORT_SECRET_PROJECT_NOT_ALLOWED/, /next pass/i],
   },
   {
+    name: 'a master needing a value a peer project’s master creates later (FB-1934)',
+    card: 'POST /api/projects/:id/support/master-secret-links',
+    source:
+      'FB-1934: Orvio needed EPOD’s master, reached only through a coordinator, to write a test password; the 15-minute address expired first',
+    situation:
+      'A master needs a value that a peer project’s master creates and writes when it is ready',
+    bad: 'the master re-minted a 15-minute address on every request and passed it through the coordinator',
+    good: 'grant the peer project on the ask, or mint an address with the hours the wait needs, within the policy’s bound',
+    teaches: [/`grant`/, /`hours`/, /secrets\.writeMaxHours/, /SUPPORT_SECRET_GRANT_NOT_A_PEER/],
+  },
+  {
+    name: 'a master writing a value a peer project granted it (FB-1934)',
+    card: 'GET /api/projects/:id/support/master-secret-grants',
+    source: 'FB-1934: the peer master had no door to write a value another project asked of it',
+    situation: 'A coordinator says a peer project waits on a value your project creates',
+    bad: 'the master asked for a write address in chat, or for a person to carry the value',
+    good: 'list the requests granted to your project and write the value at its `writeAt` when ready',
+    teaches: [/`writeAt`/, /ask that project’s master for a grant/i],
+  },
+  {
+    name: 'a master proving a granted write by echoing the value (FB-1934)',
+    card: 'PUT /api/projects/:id/support/master-secret-grants/:ask',
+    source: 'FB-1934: a value written for a peer project must never reach a chat or a transcript',
+    situation: 'A master wrote a value under a grant and reports that it arrived',
+    bad: 'the master pasted the value, or its fingerprint, into the thread as proof',
+    good: 'write from the file, and tell the asking project in words that it arrived',
+    teaches: [/--data-binary/, /never the value or its fingerprint/i, /fresh grant/i],
+  },
+  {
     name: 'a master citing the asker’s own request as a fix act’s agreement (ISS-2091)',
     card: 'POST /api/projects/:id/support/master-fixes/agree',
     source:

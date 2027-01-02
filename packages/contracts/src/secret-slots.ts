@@ -4,7 +4,7 @@
 // whether it holds one, when and through whom, never what.
 
 import { z } from "zod";
-import type { SecretSlotKind } from "./support.js";
+import type { SecretSlotKind, SecretWriteVia } from "./support.js";
 
 /** The shapes an asking agent names without spelling the fields out. */
 export const SECRET_SHAPE_PRESETS = ["value", "file", "mailbox", "signin"] as const;
@@ -69,7 +69,7 @@ export type SecretSlotDoor =
 export interface SecretHeld {
 	at: string;
 	by: string | null;
-	via: "page" | "presigned" | null;
+	via: SecretWriteVia | null;
 }
 
 export interface SecretSlotView {
@@ -117,7 +117,8 @@ export interface SecretAsk {
 	example: string | null;
 	at: string;
 	write: { hash: string; expiresAt: string; usedAt: string | null; usedFrom: string | null } | null;
-	filled: { at: string; fingerprint: string; via: "page" | "presigned"; by: string | null } | null;
+	grant?: { projectId: string; slug: string; usedAt: string | null; usedBy: string | null } | null;
+	filled: { at: string; fingerprint: string; via: SecretWriteVia; by: string | null } | null;
 }
 
 export interface SecretRequest {

@@ -5,7 +5,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { OutboxEventPayload } from '@forge/contracts/outbox-events';
 import type { SecretAsk, SecretRequest, SecretShape } from '@forge/contracts/secret-slots';
-import type { SecretSlotKind } from '@forge/contracts/support';
+import type { SecretSlotKind, SecretWriteVia } from '@forge/contracts/support';
 import { db, type Tx } from '../db/client.js';
 import {
   requestConnection,
@@ -47,9 +47,17 @@ export interface AskRow {
   writeUsedFrom: string | null;
   filledAt: Date | null;
   filledFingerprint: string | null;
-  filledVia: 'page' | 'presigned' | null;
+  filledVia: SecretWriteVia | null;
   filledBy: string | null;
+  grant: AskGrant | null;
   holder: Holder;
+}
+
+export interface AskGrant {
+  projectId: string;
+  slug: string;
+  usedAt: Date | null;
+  usedBy: string | null;
 }
 
 /** How long a write URL stays good: long enough to find the file, short enough to be spent. */
@@ -76,6 +84,7 @@ export interface NewAsk {
   example: string | null;
   askedFor: string | null;
   askedByProjectId?: string | null;
+  grant?: { projectId: string; slug: string } | null;
 }
 
 /** A new ask of the same slot, for the same thread and reason: a fresh write URL on a request already made. */
@@ -119,6 +128,9 @@ function rowOf(h: Held, a: SecretAsk): AskRow {
     filledFingerprint: a.filled?.fingerprint ?? null,
     filledVia: a.filled?.via ?? null,
     filledBy: a.filled?.by ?? null,
+    grant: a.grant
+      ? { ...a.grant, usedAt: a.grant.usedAt ? new Date(a.grant.usedAt) : null }
+      : null,
     holder: h.holder,
   };
 }
@@ -162,10 +174,11 @@ async function requestSlot(ask: NewAsk, change: (held: SecretRequest | null) => 
   });
 }
 
-/** The ask kept on its slot's entry, with a one-time write token where `presign`; the token is answered once, here. */
+/** The ask kept on its slot's entry, with a one-time write token lasting `minutes` where `presign`; the token is answered once, here. */
 export async function recordAsk(
   ask: NewAsk,
   presign: boolean,
+  minutes = SECRET_WRITE_TTL_MINUTES,
 ): Promise<{ row: AskRow; token: string | null }> {
   const token = presign ? randomBytes(32).toString('base64url') : null;
   const kept: SecretAsk = {
@@ -183,11 +196,12 @@ export async function recordAsk(
     write: token
       ? {
           hash: tokenHashOf(token),
-          expiresAt: new Date(Date.now() + SECRET_WRITE_TTL_MINUTES * 60_000).toISOString(),
+          expiresAt: new Date(Date.now() + minutes * 60_000).toISOString(),
           usedAt: null,
           usedFrom: null,
         }
       : null,
+    grant: ask.grant ? { ...ask.grant, usedAt: null, usedBy: null } : null,
     filled: null,
   };
   const since = openSince().toISOString();
@@ -238,6 +252,58 @@ export async function releaseWrite(ask: AskRow): Promise<void> {
   });
 }
 
+export type GrantRefusal = 'not_granted' | 'used' | 'filled' | 'expired';
+
+export async function claimGrant(
+  id: string,
+  projectId: string,
+  userId: string,
+): Promise<{ ok: true; row: AskRow } | { ok: false; why: GrantRefusal; row: AskRow | null }> {
+  return db.transaction(async (tx) => {
+    const [h] = await holders({ asks: [{ id }] }, tx, true);
+    const a = h?.requested.asks.find((x) => x.id === id);
+    if (!h || !a?.grant || a.grant.projectId !== projectId) {
+      return { ok: false, why: 'not_granted', row: null };
+    }
+    const why: GrantRefusal | null = a.grant.usedAt
+      ? 'used'
+      : a.filled
+        ? 'filled'
+        : a.at < openSince().toISOString()
+          ? 'expired'
+          : null;
+    if (why) return { ok: false, why, row: rowOf(h, a) };
+    const used = { ...a, grant: { ...a.grant, usedAt: new Date().toISOString(), usedBy: userId } };
+    await keepAsks(
+      tx,
+      h,
+      h.requested.asks.map((x) => (x.id === a.id ? used : x)),
+    );
+    return { ok: true, row: rowOf(h, used) };
+  });
+}
+
+export async function releaseGrant(ask: AskRow): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [h] = await holders({ asks: [{ id: ask.id }] }, tx, true);
+    if (!h) return;
+    const asks = h.requested.asks.map((x) =>
+      x.id === ask.id && x.grant ? { ...x, grant: { ...x.grant, usedAt: null, usedBy: null } } : x,
+    );
+    await keepAsks(tx, h, asks);
+  });
+}
+
+export async function grantsTo(projectId: string): Promise<AskRow[]> {
+  const since = openSince();
+  return (await asksOf({ asks: [{ grant: { projectId } }] }))
+    .filter(
+      (a) =>
+        a.grant?.projectId === projectId && !a.grant.usedAt && !a.filledAt && a.createdAt >= since,
+    )
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
 /** What a write token names, whatever its state: for the refusal of a spent or expired one. */
 export async function askOfToken(token: string): Promise<AskRow | null> {
   const hash = tokenHashOf(token);
@@ -259,7 +325,7 @@ export async function openAsksOfSlot(slotKey: string): Promise<AskRow[]> {
 export async function fillAsks(
   tx: Tx,
   asks: readonly AskRow[],
-  fill: { fingerprint: string; via: 'page' | 'presigned'; by: string | null; at: Date },
+  fill: { fingerprint: string; via: SecretWriteVia; by: string | null; at: Date },
 ): Promise<AskRow[]> {
   const [first] = asks;
   if (!first) return [];

@@ -89,6 +89,11 @@
     "on": "2026-12-30",
     "by": "ISS-2288"
   },
+  "GET /api/projects/:id/support/master-secret-grants": {
+    "hash": "bdb332f3fb804f26",
+    "on": "2027-01-02",
+    "by": "ISS-2430"
+  },
   "PATCH /api/comments/:id": {
     "hash": "3f6fe2261f398c64",
     "on": "2026-11-17",
@@ -835,9 +840,9 @@
     "by": "ISS-2413"
   },
   "POST /api/projects/:id/support/master-secret-links": {
-    "hash": "baf042a1b9c8c3cc",
-    "on": "2026-12-31",
-    "by": "ISS-2407"
+    "hash": "d021973f6b7d5e87",
+    "on": "2027-01-02",
+    "by": "ISS-2430"
   },
   "POST /api/projects/:id/support/master-settles": {
     "hash": "11b9a99425857d53",
@@ -1233,6 +1238,11 @@
     "hash": "ceeeabbd36cb6d52",
     "on": "2026-11-17",
     "by": "ISS-1251"
+  },
+  "PUT /api/projects/:id/support/master-secret-grants/:ask": {
+    "hash": "c4a4b90f9084ba56",
+    "on": "2027-01-02",
+    "by": "ISS-2430"
   },
   "PUT /api/projects/:id/support/rooms/:roomId/report-thread": {
     "hash": "93c896f980bae6f8",

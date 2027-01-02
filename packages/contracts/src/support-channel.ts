@@ -8,6 +8,7 @@ import {
 	chatUsernameSchema,
 	masterVoiceSchema,
 	ROOM_IMAGE_CAPS,
+	SECRET_WRITE_HOURS_CEILING,
 	SUPPORT_CONFIRM_CODE_PATTERN,
 	SUPPORT_PROPOSAL_KINDS,
 	SUPPORT_READERS,
@@ -919,6 +920,24 @@ export type SupportMasterSettleReopenRequest = z.infer<
 export const supportMasterSecretLinkRequestSchema =
 	supportSecretLinkRequestSchema.extend({
 		rid: z.string().trim().min(1).max(200),
+		hours: z
+			.number()
+			.int()
+			.min(1)
+			.max(SECRET_WRITE_HOURS_CEILING)
+			.optional()
+			.describe(
+				"with presign: how many hours the write address lasts, up to the slot project's policy `secrets.writeMaxHours`; 15 minutes when omitted",
+			),
+		grant: z
+			.string()
+			.trim()
+			.min(1)
+			.max(100)
+			.optional()
+			.describe(
+				"a peer project, by slug, whose master may write this slot once when ready (GET /api/projects/:id/ecosystems lists the peers)",
+			),
 	});
 export type SupportMasterSecretLinkRequest = z.infer<
 	typeof supportMasterSecretLinkRequestSchema
