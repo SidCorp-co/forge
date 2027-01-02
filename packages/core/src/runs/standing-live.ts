@@ -399,6 +399,15 @@ function queuedWaitOf(f: RunFacts, ctx: StandingContext) {
       say('runs.rule.releaseNextPane'),
     );
   }
+  // no master door starts a steward job: the pool does, on the next free pane (ISS-2283 c6)
+  if (f.job?.type === 'steward') {
+    return runWait(
+      'machine',
+      say('runs.who.machine'),
+      noSlot ? say('runs.act.noSlot', noSlot) : say('runs.act.releaseNextPane'),
+      noSlot ? say('runs.rule.noSlot', noSlot) : say('runs.rule.stewardNextPane'),
+    );
+  }
   if (noSlot) {
     return runWait(
       'machine',
