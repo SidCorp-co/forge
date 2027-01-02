@@ -168,12 +168,15 @@ export async function nameRelease(
 ): Promise<{ version: string; state: 'draft' | 'cut'; runId: string | null } & ReleaseNaming> {
   const drafted = await draftedVersion(projectId);
   if (version === drafted) {
+    // the roster it is named over: the name carries only to a cut of that roster (ISS-2276 c72)
+    const { placeDraft } = await import('./release-read-draft.js');
+    const roster = [...((await placeDraft(projectId))?.part.issueIds ?? [])].sort();
     await db
       .insert(releaseDraftNamings)
-      .values({ projectId, version, ...naming, namedBy: by })
+      .values({ projectId, version, ...naming, namedBy: by, roster })
       .onConflictDoUpdate({
         target: [releaseDraftNamings.projectId, releaseDraftNamings.version],
-        set: { ...naming, namedBy: by, namedAt: new Date() },
+        set: { ...naming, namedBy: by, namedAt: new Date(), roster },
       });
     return { version, state: 'draft', runId: null, ...naming };
   }
@@ -245,12 +248,26 @@ async function namingOfRoster(
   return null;
 }
 
+const sameRoster = (a: readonly string[], b: readonly string[]) => {
+  const x = new Set(a.map((id) => id.toLowerCase()));
+  const y = new Set(b.map((id) => id.toLowerCase()));
+  return x.size === y.size && [...x].every((id) => y.has(id));
+};
+
 /** The name its draft was given for this roster, else that of the attempt it re-cuts, else null. */
 async function inheritedNaming(
   tx: Tx,
   drafted: typeof releaseDraftNamings.$inferSelect | null,
   cut: NamedCut,
 ): Promise<StoredNaming | null> {
+  if (drafted?.roster && !sameRoster(drafted.roster, cut.roster)) {
+    // named over another roster (sid-growth 0.176.9: named over ISS-228, cut carrying ISS-213)
+    logger.info(
+      { projectId: cut.projectId, runId: cut.runId, version: cut.version, name: drafted.name },
+      'release naming: named over another roster than the cut carries, so the cut does not carry it',
+    );
+    return null;
+  }
   if (drafted) {
     const { name, summary, namedAt, namedBy } = drafted;
     const kept = await namingOfRoster(
