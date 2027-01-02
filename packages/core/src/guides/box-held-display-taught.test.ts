@@ -1,8 +1,8 @@
 // @direct-test-of packages/core/drizzle/migrations/1006_a_desktop_box_display_refuses_a_connection_opened_while_held_naming_the_hold.sql
 // An X tool on a held desktop box met a bare BadAccess and never the hold's name (ISS-2284 c2).
 import { describe, expect, it } from 'vitest';
-import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 import { BOX_CARDS } from '../boxes/tool.js';
+import { seededTeaching } from '../knowledge/teaching-seed.fixture.js';
 
 const flat = (s: string) => s.split(/\s+/).join(' ');
 
