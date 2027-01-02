@@ -160,7 +160,6 @@ async function runMergeMarker(
           by,
           commitReading,
           claims: await markClaimsOf(issueId, criteria),
-          // recorded and shown, never refused (ISS-2415)
           landingEvidence,
           warnings: await landingWarningsOf(scope.projectId, landingEvidence),
           moduleMap: await moduleMapOfMark(scope.projectId, issueId),

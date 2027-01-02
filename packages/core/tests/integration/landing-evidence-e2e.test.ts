@@ -80,7 +80,6 @@ describe('the gate log door refuses a log that does not say how the gate ended',
   });
 });
 
-/** The issue as a person's screen reads it: its current mark's record, with what the landing held. */
 const shown = async (issue: string): Promise<Doc | null> =>
   ((await call(personToken, 'GET', `/api/issues/${issue}`)).body.markSaid as Doc | null)?.evidence ??
   null;

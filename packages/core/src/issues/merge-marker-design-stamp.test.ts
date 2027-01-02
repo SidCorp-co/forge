@@ -62,6 +62,10 @@ vi.mock('./merge-check.js', () => ({
   uncheckedMergeRefusal: async () => null,
 }));
 vi.mock('./review.js', () => ({ unreviewedMergeRefusal: async () => null }));
+vi.mock('./gate-log.js', () => ({
+  landingEvidenceOf: async () => ({ gate: null, heads: [], unjudged: [] }),
+  landingLacks: () => null,
+}));
 vi.mock('./work-evidence.js', () => ({
   codeEvidenceOf: async () => [],
   latestHandoffCommit: async () => null,

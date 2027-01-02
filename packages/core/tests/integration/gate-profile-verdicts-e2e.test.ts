@@ -184,7 +184,6 @@ const builderPass = (issueId: string) =>
     }),
   );
 
-/** Criterion 2's latest verdict as the issue's criteria read shows it. */
 async function latestOf(issueId: string): Promise<unknown> {
   const d = (await ok(api(boxToken, 'GET', `/api/issues/${issueId}/criteria`))) as {
     criteria: { n: number; latest: unknown }[];
@@ -212,13 +211,10 @@ describe("REQ-76 BC-7: the builder's own verdict", () => {
     const res = await builderPass(issue.id);
     expect(res.notCounted).toBeNull();
     expect(await bc2(req)).toEqual({ verdict: 'passing', notCounted: null });
-    // counted, yet still shown as the builder's own (ISS-2415)
     expect(res.byBuilder).toBe(true);
     expect(await latestOf(issue.id)).toMatchObject({ verdict: 'pass', byBuilder: true });
   });
 
-  // ISS-2415 (owner 2027-01-01: record agents' acts, never limit them): enforced, the gate decides
-  // only whether the pass counts; the verdict is kept and shown marked as the builder's own
   it('standard with builder_verdict enforced records it, marked the builder\'s own, never refused', async () => {
     await profile('standard', { builder_verdict: 'enforce' });
     const req = await agreedRequirement();

@@ -20,7 +20,7 @@ export function LandingGate({ evidence }: { evidence: LandingEvidence | null | u
   const gate = gateWord(t, evidence);
   const unjudged = evidence.unjudged.length;
   const why = [
-    evidence.gate ? t("issues.landing.logWhy", { code: evidence.gate.exitCode }) : t("issues.landing.noLogWhy"),
+    evidence.gate ? t("issues.landing.logWhy", { code: evidence.gate.exitCode }) : t("issues.landing.absentWhy"),
     unjudged > 0 ? t("issues.landing.unjudgedWhy", { list: evidence.unjudged.map((n) => `c${n}`).join(", ") }) : null,
   ].filter(Boolean).join("\n");
   return (

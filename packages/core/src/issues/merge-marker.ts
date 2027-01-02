@@ -361,7 +361,6 @@ async function writeMarkTrail(
     commit,
     claimedTarget: stamp.claimedTarget ?? null,
   });
-  // what the landing held, recorded on its trail and shown on the issue; it refuses nothing (ISS-2415)
   const evidence = marking
     ? await landingEvidenceOf(tx, { issueId, commit, criteria: args.criteria ?? [] })
     : null;
@@ -456,7 +455,6 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
   by: MarkSaidBy;
   /** What the repository said of the commit this call named, where it was asked; never a refusal. */
   commitReading: CommitReading | null;
-  /** What the landing held of its evidence, as its trail records it; null on an unmark. */
   landingEvidence: LandingEvidence | null;
 }> {
   const prior = await findIssueById(input.issue.id);

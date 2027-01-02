@@ -70,7 +70,6 @@ export async function recordMarkTrail(
         said: MarkSaid;
         run: string | null;
         commitReading: CommitReading | null;
-        /** The gate log's exit and the unjudged claims the landing held (`gate-log.ts`, ISS-2415). */
         evidence?: LandingEvidence;
       }
     | {

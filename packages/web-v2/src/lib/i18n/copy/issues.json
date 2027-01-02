@@ -335,7 +335,7 @@
     "issues.landing.noLog": "No log",
     "issues.landing.unjudged": "{n} unjudged",
     "issues.landing.logWhy": "Gate log at the landed commit ended with exit {code}",
-    "issues.landing.noLogWhy": "No gate log recorded at the landed commit",
+    "issues.landing.absentWhy": "Gate log missing at the landed commit",
     "issues.landing.unjudgedWhy": "Claimed with no verdict: {list}",
     "issues.rail.more": "{n} more",
     "issues.rail.notSet": "Not set",

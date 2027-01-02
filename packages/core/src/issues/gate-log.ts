@@ -139,13 +139,10 @@ async function claimedWithoutVerdict(
   return rows.map((r) => Number(r.n));
 }
 
-/** What a landing recorded of its evidence (ISS-2415): kept on its mark's trail record, never a refusal. */
+/** What a landing held (ISS-2415): the newest gate log at its commit or covering head, a pass first, and its unjudged claims. */
 export interface LandingEvidence {
-  /** The newest gate log found at the landed commit or the covering check's head, a pass first; null where none. */
   gate: { head: string; exitCode: number } | null;
-  /** The commits a log was looked for at; empty where the mark names no commit. */
   heads: string[];
-  /** The claimed criteria holding no verdict. */
   unjudged: number[];
 }
 
@@ -170,7 +167,6 @@ export async function landingEvidenceOf(
   };
 }
 
-/** The sentence naming what `evidence` lacks, or null where it lacks nothing. */
 export function landingLacks(evidence: LandingEvidence): string | null {
   const parts = [
     evidence.heads.length === 0
@@ -187,10 +183,7 @@ export function landingLacks(evidence: LandingEvidence): string | null {
   return parts.length > 0 ? parts.join('; ') : null;
 }
 
-/**
- * The warning a mark answers with where gate `landing_evidence` advises and the landing lacks
- * something; null otherwise. It refuses nothing: the mark is written either way.
- */
+/** The mark's warning where gate `landing_evidence` advises and the landing lacks something; it refuses nothing. */
 export async function landingWarningOf(
   projectId: string,
   evidence: LandingEvidence,

@@ -43,7 +43,6 @@ import { verdictRefused } from './verdict-refused.js';
  * the probe it keeps (null where it keeps none). A latest pass or short the building run recorded
  * names why it never counts (`notCounted`), as its write answered (`verdict-counting.ts`), and one
  * recorded before the builder-pass cutover says it counts only under it (`countedUnderCutover`).
- * Any latest verdict the building run recorded is marked `byBuilder`, counted or not (ISS-2415).
  */
 export async function readCriteriaWithDrafts(issue: { id: string; projectId: string }) {
   const criteria = await withCurrentDrafts(issue.projectId, await listCriteria(db, issue.id));

@@ -1,8 +1,4 @@
-// ISS-2415: what a landing held and whose a verdict is, shown to a person at phone and desktop width in
-// both themes. The rail's Landing gate reads Passed, Exit 1 or No log with the unjudged claims beside
-// it, and a counted pass its builder recorded reads "Builder's own" on the Criteria tab.
-//
-//   pnpm --filter web-v2 witness witness/landing-gate.witness.tsx --out <dir>
+// ISS-2415: the rail's Landing gate and the Criteria tab's "Builder's own", at phone and desktop width in both themes.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";

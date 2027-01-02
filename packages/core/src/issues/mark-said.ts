@@ -137,7 +137,6 @@ export interface MarkSaidRecord {
   run: string | null;
   said: MarkSaid;
   commitReading: CommitReading | null;
-  /** The gate log's exit and the unjudged claims the landing held (ISS-2415); null on a mark before it. */
   evidence: LandingEvidence | null;
 }
 

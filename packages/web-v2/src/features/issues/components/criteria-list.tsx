@@ -11,7 +11,6 @@
 // the warn tone, with its word beside it from md up; it never reads as a pass (forge-core-eb, 2026-10-14).
 // A pass or short only its builder recorded never counts (REQ-74 BC-2): it stands not judged, marked
 // "Builder's pass" with its reason on hover and on the open row, and Met leaves it out (ISS-683, K91).
-// One the builder recorded that counts is marked "Builder's own", never hidden (ISS-2415).
 
 import { type ReactNode, useState } from "react";
 import { EmptyPanelLine, HollowCheck, SlideOver, StatusBadge, statusReading, VerdictEvidence, ViewHeading } from "@/design";
