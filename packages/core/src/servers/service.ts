@@ -221,21 +221,26 @@ export async function changeServer(
   return { ok: true, server };
 }
 
+type Remover = { id: string; agency: 'human' | 'agent' };
+
 async function prodDropFault(
   machine: ServerView,
   prod: { name: string }[],
-  by: { agency: 'human' | 'agent' } | undefined,
+  by: Remover | undefined,
 ): Promise<Refusal | null> {
-  if (by?.agency !== 'agent' || prod.length === 0) return null;
+  if (!by || prod.length === 0) return null;
   const names = prod.map((v) => v.name);
   const decision = await lowerDecision(machine, machine.environment === 'prod');
-  if (decision.reach !== 'allow') return prodServiceHeldRefusal(names);
+  if (by.agency === 'agent' && decision.reach !== 'allow') return prodServiceHeldRefusal(names);
   await recordProductionAct({
     projectId: machine.projectId,
     tier: decision.tier,
     act: decision.act,
     door: 'server.remove_service',
     resource: { kind: 'server', name: machine.name },
+    userId: by.id,
+    agency: by.agency,
+    personAct: true,
     detail: { services: names.join(', ') },
   });
   return null;
@@ -244,7 +249,7 @@ async function prodDropFault(
 export async function removeServer(
   projectId: string,
   name: string,
-  by?: { agency: 'human' | 'agent' },
+  by?: Remover,
 ): Promise<ServerOutcome<{ removed: string }>> {
   const found = await resolveOwnMachine(projectId, name);
   if (!found.ok) return found;
@@ -359,7 +364,7 @@ export async function removeService(
   machineProjectId: string,
   machine: string,
   service: string,
-  by: { agency: 'human' | 'agent' },
+  by: Remover,
 ): Promise<ServerOutcome<{ removed: string }>> {
   const found = await resolveOwnMachine(machineProjectId, machine);
   if (!found.ok) return found;

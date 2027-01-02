@@ -1,4 +1,4 @@
-// ISS-2418 c1, c2: an agent's credential grant follows the tier policy like an order; a granted one is recorded.
+// ISS-2418 c1, c2: a credential grant, an agent's or a person's own, follows the tier policy like an order; a granted one is recorded.
 
 import type { ServerAccessKind, ServerEnvironment } from '@forge/contracts/servers';
 import { TIER_REACHES, type TierAct, type TierResource } from '@forge/contracts/tiers';
@@ -53,27 +53,33 @@ export async function accessRoute(
   kind: ServerAccessKind,
   agency: 'human' | 'agent',
 ): Promise<AccessRoute> {
-  if (kind === 'ssh_cert' || agency !== 'agent') return { state: null };
+  if (kind === 'ssh_cert') return { state: null };
   const decision = await decisionOf(projectId, machine, kind);
-  if (decision.reach === 'refuse') {
-    return { refusal: tierActRefusal(decision, 'a holder of servers.approve') };
-  }
+  const who = agency === 'agent' ? "an agent's" : "a person's own";
   const state = kind === 'root_session' ? 'active' : 'approved';
-  if (decision.reach === 'approval') {
-    const held = [{ kind: 'server', name: machine.name }];
-    const word = await approvalFor(projectId, held, decision.act);
-    if (word)
-      return { state, note: `approved by a person's word, message ${word.messageId}`, word };
-    await keepHeldAct(projectId, decision.act, held, `server.access.${kind}`);
-    const record = `POST /api/projects/${projectId}/support/tier-approvals { rid, thread, message, act: "${decision.act}", resource: { kind: "server", name: "${machine.name}" } }`;
+  if (decision.reach === 'allow') {
     return {
-      state: null,
-      note: `the project's tier policy holds an agent's ${decision.act} on ${decision.tier} tier for a person: ask an approver of ${machine.name} in the room for their word naming it, record it at ${record}, then ask again; never send them to a page`,
+      state,
+      note: `the project's tier policy lets ${who} ${decision.act} on ${decision.tier} tier through, so no approval waits behind this ${kind}; it is recorded as a production act`,
     };
   }
+  if (decision.reach === 'refuse') {
+    if (agency === 'agent') {
+      return { refusal: tierActRefusal(decision, 'a holder of servers.approve') };
+    }
+    return {
+      state: null,
+      note: `the project's tier policy refuses an agent's ${decision.act} on ${decision.tier} tier, so a person's own waits for an approver of ${machine.name}`,
+    };
+  }
+  const held = [{ kind: 'server', name: machine.name }];
+  const word = await approvalFor(projectId, held, decision.act);
+  if (word) return { state, note: `approved by a person's word, message ${word.messageId}`, word };
+  await keepHeldAct(projectId, decision.act, held, `server.access.${kind}`);
+  const record = `POST /api/projects/${projectId}/support/tier-approvals { rid, thread, message, act: "${decision.act}", resource: { kind: "server", name: "${machine.name}" } }`;
   return {
-    state,
-    note: `the project's tier policy lets an agent ${decision.act} on ${decision.tier} tier, so no approval waits behind this ${kind}`,
+    state: null,
+    note: `the project's tier policy holds ${who} ${decision.act} on ${decision.tier} tier for an approver: ask an approver of ${machine.name} in the room for their word naming it, record it at ${record}, then ask again; never send them to a page`,
   };
 }
 
@@ -95,6 +101,7 @@ export async function recordGrantedAccess(
     userId: row.granteeId,
     agency: row.granteeAgency,
     tokenId: row.granteeTokenId,
+    personAct: true,
     detail: {
       grant: row.id,
       ...(typeof scope.database === 'string' ? { database: scope.database } : {}),

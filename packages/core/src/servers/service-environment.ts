@@ -1,4 +1,4 @@
-// Lowering a service from prod waits for approval where a person's is asked (ISS-2280) or the tier policy holds an agent's (ISS-2418).
+// Lowering a service from prod waits for approval only where the tier policy holds it, an agent's or a person's own (ISS-2280, ISS-2418).
 
 import type {
   ServerCommandView,
@@ -80,16 +80,19 @@ export async function setServiceEnvironment(
     return { ok: false, refusals: [sameServiceEnvironmentRefusal(service, environment)] };
   }
   const lifts = liftsApproval(found.server, held.environment, environment);
-  const agentLowers = by.agency === 'agent' && (lifts || held.environment === 'prod');
-  const decision = agentLowers ? await lowerDecision(found.server, lifts) : null;
-  if (decision?.reach === 'refuse') {
+  const agent = by.agency === 'agent';
+  const lowers = lifts || held.environment === 'prod';
+  const decision = lowers ? await lowerDecision(found.server, lifts) : null;
+  if (agent && decision?.reach === 'refuse') {
     return { ok: false, refusals: [tierActRefusal(decision, lowerGrantors(found.server))] };
   }
-  if (lifts && !decision) {
+  // a person's lift is decided and recorded by liftFault: the policy, an approver's word or their own decision
+  const personLifts = lifts && !agent;
+  if (personLifts) {
     const fault = await liftFault(found.server, service, environment, by);
     if (fault) return { ok: false, refusals: [fault] };
   }
-  const waits = decision ? decision.reach === 'approval' : held.environment === 'prod' && !lifts;
+  const waits = decision !== null && decision.reach !== 'allow' && !personLifts;
   if (waits) {
     const row = await recordServiceEnvironment(
       found.server,
@@ -102,7 +105,9 @@ export async function setServiceEnvironment(
   }
   await db.update(serverServices).set({ environment }).where(eq(serverServices.id, held.id));
   await recordServiceEnvironment(found.server, held, by, environment, 'succeeded');
-  if (decision) await recordLowering(found.server, decision, { service, to: environment }, by);
+  if (decision && !personLifts) {
+    await recordLowering(found.server, decision, { service, to: environment }, by);
+  }
   const facts = await readTierFacts(held.projectId);
   return {
     ok: true,

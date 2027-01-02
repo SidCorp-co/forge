@@ -197,11 +197,19 @@ export function prodServiceHeldRefusal(services: string[]): Refusal {
   };
 }
 
-export function liftRefusal(service: string, machine: string, environment: string): Refusal {
+export function liftRefusal(
+  service: string,
+  machine: string,
+  environment: string,
+  wordFor: string | null,
+): Refusal {
+  const word = wordFor
+    ? `, or their word in the room naming it, recorded at POST /api/projects/<id>/support/tier-approvals { rid, thread, message, act: "${wordFor}", resource: { kind: "server", name: "${machine}" } }, lets you ask again; never send them to a page`
+    : '';
   return {
     code: 'SERVER_SERVICE_LIFT_REFUSED',
     path: '/environment',
-    detail: `declaring service ${service} ${environment} on production machine ${machine} lets its deploys and restarts run with no approval, so a person makes it only if they decide that machine's approvals: a holder of servers.approve named in its approver set; an agent's credential follows the project's tier policy instead`,
+    detail: `the project's tier policy holds declaring service ${service} ${environment} on production machine ${machine}, which lets its deploys and restarts run with no approval: a holder of servers.approve named in its approver set makes it${word}`,
   };
 }
 

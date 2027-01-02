@@ -36,6 +36,20 @@ describe('an agent act on production is recorded where the approval stood (ISS-2
     expect(inserted).toEqual([expect.objectContaining({ actorId: 'u1', tokenId: 't1' })]);
   });
 
+  it('records a person’s own act only at a door that asks it, naming a signed-in session as its credential', async () => {
+    const person = { ...act, agency: 'human', userId: 'u2' };
+    expect(await recordProductionAct({ ...person, personAct: true })).toBe(true);
+    expect(await recordProductionAct({ ...person, personAct: true, tier: 'staging' })).toBe(false);
+    expect(inserted).toEqual([
+      expect.objectContaining({
+        actorId: 'u2',
+        agency: 'human',
+        tokenId: null,
+        detail: { credential: 'signed-in session' },
+      }),
+    ]);
+  });
+
   it('refuses a detail key that could carry a value, writing nothing', async () => {
     await expect(
       recordProductionAct({ ...act, agency: 'agent', userId: 'u1', detail: { value: 'x' } }),

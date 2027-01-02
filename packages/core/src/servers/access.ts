@@ -174,7 +174,7 @@ const rootLedger = (
     now,
   );
 
-/** Ask for a scoped credential on the project's own machine: an agent's follows the tier policy, a person's waits for servers.approve, an ssh_cert for none. */
+/** Ask for a scoped credential on the project's own machine: it follows the tier policy, an agent's or a person's own, and an ssh_cert waits for none. */
 export async function requestAccess(
   projectId: string,
   actor: CommandActor,

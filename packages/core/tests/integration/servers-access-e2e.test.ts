@@ -15,8 +15,11 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
-import { setTierPolicy } from '../helpers/tier-policy.js';
+import { seedTierPolicy, setTierPolicy } from '../helpers/tier-policy.js';
 
+const HELD_PRODUCTION = {
+  allows: { production: { read: 'approval', write: 'approval', configure: 'approval' } },
+};
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
 
@@ -55,6 +58,7 @@ beforeAll(async () => {
   const memberUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
+  await seedTierPolicy(projectId, HELD_PRODUCTION);
   otherProjectId = (await createTestProject(ownerUser.id)).id;
   await addProjectMember(projectId, memberUser.id, 'member');
   await addProjectMember(projectId, agentUser.id, 'member');
@@ -461,7 +465,7 @@ describe('a grant waits for servers.approve, is claimed once, and reports a hand
     await rows(
       sql`UPDATE project_members SET role = 'member' WHERE user_id = ${agentId} AND project_id = ${projectId}`,
     );
-    await setTierPolicy(owner, projectId, { allows: { production: { read: 'allow' } } });
+    await setTierPolicy(owner, projectId, HELD_PRODUCTION);
   });
 
   it('a rejected grant never runs, and the command door refuses the ledger-only actions', async () => {

@@ -92,7 +92,7 @@ export const SERVERS_REST_CARDS = {
     ],
     practice: [
       `A root_session reason is prose of two words at least, up to ${SERVER_ACCESS_LIMITS.reason} characters: an issue key, a date (28/12), a version and a name like crm_app are taken; a token, URL or credential is refused SERVER_ACCESS_SCOPE_DENIED.`,
-      `An agent’s grant is approved at once, recorded, unless the tier policy holds it; a person’s (not ssh_cert) waits for another approver. root_session and ssh_cert last ${SERVER_ACCESS_LIMITS.rootSessionMinutes} min, others ${SERVER_ACCESS_LIMITS.maxDays} days at most.`,
+      `A grant, an agent’s or a person’s own, is approved at once and recorded unless the tier policy holds it for an approver. root_session and ssh_cert last ${SERVER_ACCESS_LIMITS.rootSessionMinutes} min, others ${SERVER_ACCESS_LIMITS.maxDays} days at most.`,
       'The answer’s grant.use says how a root_session is used on that machine; a writing exec line waits for its own approval and a writing kubectl line is refused.',
     ],
     example: {
