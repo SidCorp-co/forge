@@ -192,7 +192,7 @@ describe('BC-1: a write address lasts the hours its master sets, within the poli
       for: null,
       writer: { known: false },
     });
-    expect(String((row?.detail.writer as { why?: string }).why)).toContain(hubSlug);
+    expect(JSON.stringify(row?.detail)).toContain(`it proves ${hubSlug} asked for it`);
   });
 
   it('refuses an expired address by name, saying how to ask again', async () => {

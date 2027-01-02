@@ -70,7 +70,6 @@ export const RUN_DOOR = 'GET /api/jobs/<run id>/variables/<environment>';
 /** Who a write is recorded as: an account, or none where a one-time write URL made it (ISS-1348). */
 export interface Writer {
   userId: string | null;
-  /** null where the write names no account and its kind cannot be known (a bearer write address, ISS-2430 c3). */
   agency: 'human' | 'agent' | null;
   tokenId: string | null;
 }

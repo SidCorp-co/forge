@@ -16,7 +16,6 @@ import {
 } from './variables-service.js';
 import { variableAt } from './variables-store.js';
 
-/** A bearer address's holder: no account, and not known to be a person (ISS-2430 c3). */
 const HOLDER: Writer = { userId: null, agency: null, tokenId: null };
 
 /** What a held variable, or a new one, is written as; its key and scope are the slot's. */

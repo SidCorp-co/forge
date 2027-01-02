@@ -108,7 +108,6 @@ export function slotSays(
 
 export interface MasterAsk {
   projectId: string;
-  /** The master account asking: kept on the ask, so a write through its address names who minted it. */
   userId: string;
   project: ScopedProject;
   minutes?: number;
