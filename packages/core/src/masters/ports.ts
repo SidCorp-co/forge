@@ -6,6 +6,7 @@ import type { ReleaseNamer } from '@forge/contracts/release-naming';
 import type { ReleaseEndedRunHold } from '@forge/contracts/releases';
 import type { StandingSubject, StandingSubjectKind } from '@forge/contracts/steward';
 import { portSlot } from '../lib/port-slot.js';
+import type { UnhandledRoomMessages } from './ports-room.js';
 
 export interface StoppedDeployOwed {
   environment: string;
@@ -60,16 +61,7 @@ export interface EventWatched {
   unread?: string;
 }
 
-export interface UnhandledRoomMessages {
-  roomId: string;
-  rid: string;
-  code: string;
-  count: number;
-  lastAt: string;
-  threads?: string[];
-  /** Set where this is a history read that could not run, never a message nobody answered. */
-  check?: { answered: string; putRight?: string };
-}
+export type { UnhandledRoomMessages };
 
 export interface CaseOwed {
   id: string;

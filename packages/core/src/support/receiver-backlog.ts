@@ -73,7 +73,8 @@ export async function offerUnplacedBacklog(
     UPDATE support_actions m SET output = jsonb_set(COALESCE(m.output, '{}'::jsonb), '{receiver}',
       COALESCE(m.output->'receiver', '{}'::jsonb) || jsonb_build_object(
         'state', 'pending', 'attempt', 0, 'at', ${now.toISOString()}::text,
-        'cause', 'unplaced backlog', 'backlogTries', ${TRIES} + 1))
+        'cause', 'unplaced backlog',
+        'backlogTries', ${TRIES} + CASE WHEN m.output->'receiver'->>'down' = 'true' THEN 0 ELSE 1 END))
       FROM oldest
      WHERE m.id = oldest.id AND oldest.n <= ${BACKLOG_PER_THREAD}
     RETURNING m.id`)) as unknown as Array<{ id: string }>;

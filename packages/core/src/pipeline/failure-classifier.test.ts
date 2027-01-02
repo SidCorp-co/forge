@@ -65,3 +65,14 @@ describe('a turn that hit its model usage limit', () => {
     );
   });
 });
+
+describe('ISS-2288 c184: a turn the CLI refused for the subscription', () => {
+  it('is a disabled subscription, never unclassified', () => {
+    const said =
+      "Claude Code can't use your Claude subscription, usually because your organization's payment is past due, its plan has ended, or you don't have a seat that includes Claude Code";
+    expect(classifyFailure({ error: said }).cause).toBe('provider_subscription_disabled');
+    expect(classifyFailure({ error: 'API error: oauth_org_not_allowed' }).cause).toBe(
+      'provider_subscription_disabled',
+    );
+  });
+});

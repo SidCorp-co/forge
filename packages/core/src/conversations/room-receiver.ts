@@ -79,6 +79,7 @@ export interface RoomReceiverEnd {
   receiver: RoomReceiverTurn;
   status: string;
   failureReason: string | null;
+  failureDetail: string | null;
 }
 
 let ended: ((end: RoomReceiverEnd) => Promise<void>) | null = null;
@@ -262,6 +263,7 @@ export async function endRoomReceiverTurn(
     receiver: meta.receiver,
     status: session.status,
     failureReason: session.failureReason,
+    failureDetail: session.failureDetail,
   });
   await stampSessionMarkerOfWindow(
     session.id,

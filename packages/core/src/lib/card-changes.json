@@ -825,7 +825,7 @@
     "by": "ISS-2282"
   },
   "POST /api/projects/:id/support/master-promises/:promise": {
-    "hash": "acf3a575063662fb",
+    "hash": "baf8e698979aa694",
     "on": "2027-01-02",
     "by": "ISS-2288"
   },

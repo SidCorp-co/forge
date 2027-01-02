@@ -17,6 +17,7 @@ import { candidatesOfChatRoom } from './master-voice-reach.js';
 import { answererIn } from './one-answerer.js';
 import { answererAfterPlacement } from './one-answerer-placed.js';
 import { offerUnplacedBacklog } from './receiver-backlog.js';
+import { receiverDown, receiverEndCause } from './receiver-cause.js';
 import {
   notStartedBoundMs,
   replaceFailed,
@@ -90,7 +91,7 @@ const isVoicedRow = (r: ActionRow): boolean =>
 async function handOn(
   room: RoomRow,
   rows: readonly ActionRow[],
-  as: { state: 'placed' } | { state: 'failed'; cause: string },
+  as: { state: 'placed' } | { state: 'failed'; cause: string; down?: boolean },
 ): Promise<void> {
   const facts = as.state === 'placed' ? await factsOf(rows) : new Map();
   const reach = as.state === 'placed' ? await ownProjectsOf(room) : [];
@@ -104,7 +105,7 @@ async function handOn(
     const taken = await moveReceived(
       tx,
       rows.map((r) => r.id),
-      as,
+      as.state === 'failed' ? { ...as, down: as.down ?? false } : as,
     );
     for (const r of taken) {
       if (fromBacklog(r)) continue;
@@ -195,7 +196,11 @@ async function handOnNotStarted(
       ? !fromBacklog(r) &&
         now.getTime() - r.createdAt.getTime() >= notStartedBoundMs(RECEIVER_WAIT_MS, RECEIVER_TRIES)
       : (receiverMarkOf(r.output)?.attempt ?? 0) >= RECEIVER_TRIES;
-  await handOn(room, owed.filter(spent), { state: 'failed', cause });
+  await handOn(room, owed.filter(spent), {
+    state: 'failed',
+    cause,
+    down: started.reason === 'no-device',
+  });
   for (const r of owed.filter((row) => !spent(row))) {
     const mark = receiverMarkOf(r.output);
     const attempt = mark?.attempt ?? 1;
@@ -306,16 +311,14 @@ export async function onReceiverEnded(end: RoomReceiverEnd): Promise<void> {
     rows.filter((r) => placed.has(r.id)),
     { state: 'placed' },
   );
-  const cause =
-    end.status === 'completed'
-      ? 'the receiver ended its turn with the message unplaced'
-      : `the receiver turn ended ${end.status}${end.failureReason ? ` (${end.failureReason})` : ''}`;
+  const cause = receiverEndCause(end);
+  const down = receiverDown(end);
   const left = rows.filter((r) => !placed.has(r.id));
   const spent = (r: ActionRow) => (receiverMarkOf(r.output)?.attempt ?? 0) >= RECEIVER_TRIES;
-  await handOn(room, left.filter(spent), { state: 'failed', cause });
+  await handOn(room, left.filter(spent), { state: 'failed', cause, down });
   const again = left.filter((r) => !spent(r)).map((r) => r.id);
   if (again.length > 0) {
-    await db.transaction((tx) => moveReceived(tx, again, { state: 'pending', cause }));
+    await db.transaction((tx) => moveReceived(tx, again, { state: 'pending', cause, down }));
   }
   const next = setTimeout(
     () =>
@@ -349,7 +352,7 @@ export async function receiveOwed(now: Date = new Date()): Promise<void> {
     const cause = `no receiver turn ended within ${RECEIVER_WAIT_MS / 60_000} min`;
     // a turn that timed out with its session reaped is tried again once a session is placed (ISS-2190)
     const { again, spent } = splitOverdue(ofRoom, RECEIVER_TRIES);
-    await handOn(room, spent, { state: 'failed', cause });
+    await handOn(room, spent, { state: 'failed', cause, down: true });
     if (again.length > 0) {
       await db.transaction((tx) =>
         moveReceived(

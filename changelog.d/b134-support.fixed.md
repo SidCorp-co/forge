@@ -1,0 +1,1 @@
+**A room whose receiver keeps failing is one alert naming its cause.** Its messages stay owed until it answers again, the master's line names each refused message's sender and thread, and any project reader reads a promise.

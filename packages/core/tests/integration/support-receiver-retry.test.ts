@@ -7,8 +7,14 @@ vi.hoisted(() => {
 
 import { CONVERSATION_AGENT_MARKER } from '../../src/conversations/conversation-agent-meta.js';
 import { db } from '../../src/db/client.js';
-import { RECEIVER_TRIES, RECEIVER_WAIT_MS, receiveOwed } from '../../src/support/receiver.js';
+import {
+  onReceiverEnded,
+  RECEIVER_TRIES,
+  RECEIVER_WAIT_MS,
+  receiveOwed,
+} from '../../src/support/receiver.js';
 import { BACKLOG_TRIES } from '../../src/support/receiver-backlog.js';
+import { REPLACE_TRIES } from '../../src/support/receiver-retry.js';
 import { api } from '../helpers/api.js';
 import { rows } from '../helpers/factories.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
@@ -18,6 +24,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/receiver.ts
 // @direct-test-of packages/core/src/support/receiver-retry.ts
 // @direct-test-of packages/core/src/support/receiver-backlog.ts
+// @direct-test-of packages/core/src/support/receiver-cause.ts
 // @direct-test-of packages/core/src/conversations/conversation-agent-read.ts
 //
 // ISS-2190: a message whose receiver did not start is retried when a box frees and given up only after the
@@ -369,5 +376,74 @@ describe('ISS-2111 c14: a quiet thread’s unplaced messages reach a receiver tu
     expect(record?.n).toBe(1);
     await receiveOwed(owedAt((BACKLOG_TRIES + 2) * (WAIT_MIN + 1)));
     expect((await markOf(id))?.tries).toBe(String(BACKLOG_TRIES));
+  });
+});
+
+// ISS-2288 c184 (FB-1932): a turn refused for the subscription read `(unclassified)`, and each failed turn spent the
+// messages' tries, so after a long outage they were marked out and never placed once the receiver answered again.
+describe('ISS-2288 c184: a turn that failed as a whole is the receiver’s outage, not its messages’', () => {
+  const REFUSED =
+    "Claude Code can't use your Claude subscription, usually because your organization's payment is past due";
+
+  it('records the cause in the box’s words and marks the message down', async () => {
+    const thread = await chat.say(chat.bob, 'outage source message');
+    await expect
+      .poll(async () => (await stateOf(thread, 'outage source'))?.state, { timeout: 20_000 })
+      .toBe('placed');
+    const id = await plantFailed(thread, 'outage cause', 0);
+    await db.execute(
+      sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver,state}', '"receiving"') WHERE id = ${id}::uuid`,
+    );
+    const [row] = await rows<{ room_id: string; conversation_id: string }>(
+      sql`SELECT room_id, conversation_id FROM support_actions WHERE id = ${id}::uuid`,
+    );
+    await onReceiverEnded({
+      sessionId: crypto.randomUUID(),
+      conversationId: String(row?.conversation_id),
+      receiver: { roomId: String(row?.room_id), actions: [id] },
+      status: 'failed',
+      failureReason: 'unclassified',
+      failureDetail: REFUSED,
+    });
+    const [after] = await rows<{ state: string; down: string | null }>(
+      sql`SELECT output->'receiver'->>'state' AS state, output->'receiver'->>'down' AS down FROM support_actions WHERE id = ${id}::uuid`,
+    );
+    expect(after).toEqual({ state: 'failed', down: 'true' });
+    const [record] = await rows<{ cause: string }>(
+      sql`SELECT output->>'cause' AS cause FROM support_actions WHERE tool = 'receiver_failed' AND input::text LIKE ${`%${id}%`}`,
+    );
+    expect(record?.cause).toContain('(provider_subscription_disabled)');
+    expect(record?.cause).toContain("can't use your Claude subscription");
+    expect(record?.cause).not.toContain('unclassified');
+  });
+
+  it('puts a down message back past the replace limit, and it is placed once the receiver answers', async () => {
+    const thread = await chat.say(chat.bob, 'owed through outage');
+    await expect
+      .poll(async () => (await stateOf(thread, 'owed through outage'))?.state, { timeout: 20_000 })
+      .toBe('placed');
+    const row = await stateOf(thread, 'owed through outage');
+    await db.execute(sql`DELETE FROM conversation_placements WHERE message_id IN (
+      SELECT cm.id FROM conversation_messages cm
+        JOIN support_actions m ON m.conversation_id = cm.conversation_id AND m.external_id = cm.external_id
+       WHERE m.id = ${row?.id}::uuid)`);
+    const down = {
+      state: 'failed',
+      attempt: RECEIVER_TRIES,
+      at: new Date(Date.now() - 10 * 60_000).toISOString(),
+      replaced: REPLACE_TRIES,
+      down: true,
+    };
+    await db.execute(
+      sql`UPDATE support_actions SET output = jsonb_set(output, '{receiver}', ${JSON.stringify(down)}::jsonb) WHERE id = ${row?.id}::uuid`,
+    );
+    await receiveOwed();
+    await expect
+      .poll(async () => (await stateOf(thread, 'owed through outage'))?.state, { timeout: 20_000 })
+      .toBe('placed');
+    const [done] = await rows<{ exhausted: string | null }>(
+      sql`SELECT output->'receiver'->>'exhausted' AS exhausted FROM support_actions WHERE id = ${row?.id}::uuid`,
+    );
+    expect(done?.exhausted).toBeNull();
   });
 });

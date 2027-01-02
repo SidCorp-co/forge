@@ -126,7 +126,10 @@ export const CAUSE_RULES: ReadonlyArray<CauseRule> = [
   },
   { cause: 'agent_skill_missing', test: (t) => t.includes('[NO_WORK]') },
   { cause: 'provider_spend_cap', test: (t) => isSpendLimitError(t) || /spend limit/i.test(t) },
-  { cause: 'provider_subscription_disabled', test: re(/organization has disabled/i) },
+  {
+    cause: 'provider_subscription_disabled',
+    test: re(/organization has disabled|can't use your Claude subscription|oauth_org_not_allowed/i),
+  },
   {
     cause: 'provider_auth_expired',
     test: re(/oauth session expired|failed to authenticate|not logged in|please run \/login/i),
