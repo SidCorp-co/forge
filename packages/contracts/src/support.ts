@@ -1048,8 +1048,12 @@ export const SECRET_SLOT_KINDS = [
 ] as const;
 export type SecretSlotKind = (typeof SECRET_SLOT_KINDS)[number];
 
-/** How a slot was given its value: through its page in Forge, or a one-time write URL. */
-export const SECRET_WRITE_VIAS = ["page", "presigned"] as const;
+/** How a slot was given its value: its page in Forge, a one-time write URL, or a peer project's master under a grant (ISS-2430). */
+export const SECRET_WRITE_VIAS = ["page", "presigned", "granted"] as const;
+export type SecretWriteVia = (typeof SECRET_WRITE_VIAS)[number];
+
+export const SECRET_WRITE_HOURS_CEILING = 144;
+export const SECRET_WRITE_HOURS_DEFAULT_BOUND = 24;
 
 const slotName = (what: string) =>
 	z
@@ -2241,6 +2245,13 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_SECRET_NOT_A_MASTER",
 	"SUPPORT_SECRET_PROJECT_NOT_ALLOWED",
 	"SUPPORT_SECRET_ROOM_NOT_VOICED",
+	"SUPPORT_SECRET_WRITE_HOURS_PAST_BOUND",
+	"SUPPORT_SECRET_HOURS_NEED_PRESIGN",
+	"SUPPORT_SECRET_SLOT_NOT_GRANTABLE",
+	"SUPPORT_SECRET_GRANT_NOT_A_PEER",
+	"SUPPORT_SECRET_GRANT_NOT_GRANTED",
+	"SUPPORT_SECRET_GRANT_USED",
+	"SUPPORT_SECRET_GRANT_EXPIRED",
 	/** A master's declared act naming a project the room's binding does not name (ISS-2091). */
 	"SUPPORT_FIX_PROJECT_NOT_NAMED",
 	/** A master's declared act whose tool name two of the room's projects declare, naming no project (ISS-2091). */
@@ -2734,6 +2745,13 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_SECRET_NOT_A_MASTER: 403,
 	SUPPORT_SECRET_PROJECT_NOT_ALLOWED: 403,
 	SUPPORT_SECRET_ROOM_NOT_VOICED: 409,
+	SUPPORT_SECRET_WRITE_HOURS_PAST_BOUND: 400,
+	SUPPORT_SECRET_HOURS_NEED_PRESIGN: 400,
+	SUPPORT_SECRET_SLOT_NOT_GRANTABLE: 409,
+	SUPPORT_SECRET_GRANT_NOT_A_PEER: 403,
+	SUPPORT_SECRET_GRANT_NOT_GRANTED: 403,
+	SUPPORT_SECRET_GRANT_USED: 409,
+	SUPPORT_SECRET_GRANT_EXPIRED: 409,
 	SUPPORT_FIX_PROJECT_NOT_NAMED: 409,
 	SUPPORT_FIX_PROJECT_AMBIGUOUS: 409,
 	SUPPORT_FIX_ASK_MESSAGE: 409,

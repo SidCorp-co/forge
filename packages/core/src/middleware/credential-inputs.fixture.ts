@@ -128,6 +128,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     header:x-forwarded-host header:x-forwarded-proto header:x-next-page header:x-real-ip
     header:x-request-id header:etag header:x-ratelimit-remaining header:x-ratelimit-reset
     header:cache-control`,
+  'the peer project a master grants one write of a secret, by slug, checked against its ecosystem peers; never a credential (ISS-2430)': words`
+    field:json:grant`,
   'the doors a taught text names and the snapshot a person or agent activates, checked against the door catalog and the tier’s own rows; never a credential (ISS-2026)': words`
     field:json:doors field:param:snapshotId`,
   'the room incident an agent records the owner’s word on, his words, and the days a replay reads, never a credential (ISS-2046)': words`
@@ -404,6 +406,8 @@ export const CREDENTIAL_READS: Readonly<Record<string, string>> = {
 
 /** Every whole read no credential arrives in, grouped by why. */
 export const PLAIN_READS: Readonly<Record<string, readonly string[]>> = {
+  'a secret’s value a granted peer project’s master writes behind requireAuth (ISS-2430), as the variables door’s `value` is; it authenticates nothing': lines`
+    support/master-fix-route.ts HonoRequest.text in mountSecretGrantRoutes`,
   'a widget session’s event stream, opened once its token was checked; it reads nothing of the request': lines`
     widget/stream.ts Context handed to hono:streamSSE in widgetStream`,
   'an outbound URL, header set or module URL core builds, never a request to core (and the order door reading a candidate env value, which it refuses when it holds userinfo)': lines`

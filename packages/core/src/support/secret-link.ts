@@ -3,10 +3,10 @@
 // credential — of the room's project or another its room reaches (ISS-1346), why it needs it and the
 // value's shape, and core records it as a request on the project's Secrets page and builds the link
 // that lands on it: listed first, scrolled to, focused and highlighted, in a form fit for the shape. With
-// `presign`, the same act answers a one-time write URL for that slot alone, for a value that lives in a
-// file or a terminal: PUT the value as the body, within `SECRET_WRITE_TTL_MINUTES`, once; it writes
-// and reads nothing. The ask is recorded, so a value saved through either door is told to this thread
-// by fingerprint (`secret-receipts.ts`). The value never passes through chat, a turn or a transcript.
+// `presign`, a one-time write URL for that slot alone, for a value in a file or a terminal: PUT it as
+// the body, once, within `SECRET_WRITE_TTL_MINUTES` or a master's `hours`; or a master grants a peer's
+// master one write (ISS-2430). The ask is recorded, so a value saved through any door is told to this
+// thread by fingerprint (`secret-receipts.ts`), never passing through chat, a turn or a transcript.
 // Core posts nothing: the session gives the link in its own words.
 
 import { randomUUID } from 'node:crypto';
@@ -47,19 +47,25 @@ export interface SecretLink {
   opensFor: string;
   /** Who reads the value once saved, where the slot is created protected (ISS-1392). */
   readBy?: string;
+  grant?: { project: string; writeAt: string };
   says: string;
 }
 
 /** The write URL a token opens, and the command that PUTs a file's contents to it; only `url` holds the token. */
 export const SECRET_WRITE_URL_SLOT = '<url>';
 
-export function secretWriteOf(web: string, token: string, expiresAt: Date): SecretWrite {
+export function secretWriteOf(
+  web: string,
+  token: string,
+  expiresAt: Date,
+  minutes = SECRET_WRITE_TTL_MINUTES,
+): SecretWrite {
   const url = `${web}/api/secret-writes/${token}`;
   return {
     url,
     method: 'PUT',
     expiresAt: expiresAt.toISOString(),
-    minutes: SECRET_WRITE_TTL_MINUTES,
+    minutes,
     command: `curl -X PUT --data-binary @<file holding the value> '${SECRET_WRITE_URL_SLOT}'`,
   };
 }
@@ -72,10 +78,11 @@ const OPENS_FOR: Record<SupportSecretLinkRequest['kind'], (slug: string) => stri
 
 /** What the room is told with a slot's link: who reads it, where it goes, and what never to ask. */
 export function slotSays(
-  write: boolean,
+  write: number | null,
   held: boolean,
   readBy: string | undefined,
   voice: 'session' | 'master' = 'session',
+  grant?: string,
 ): string {
   const record = voice === 'master' ? RULING_MASTER_DOOR : RULING_ROOM_ACT;
   return [
@@ -88,16 +95,28 @@ export function slotSays(
       ? 'This slot already holds a value: its page says so and that nothing is to do. Ask the person only whether it is to be replaced, and give the link for that.'
       : 'Give this link as the place to enter the value: it opens that one request, with your reason and the value’s shape, and the value is kept in Forge’s vault, never in chat.',
     write
-      ? `Where the value sits in a file or a terminal, give the command too, \`write.url\` in place of ${SECRET_WRITE_URL_SLOT}: it sets the slot once and only within ${SECRET_WRITE_TTL_MINUTES} minutes, and reads nothing.`
+      ? `Where the value sits in a file or a terminal, give the command too, \`write.url\` in place of ${SECRET_WRITE_URL_SLOT}: it sets the slot once and only within ${write} minutes, and reads nothing.`
       : 'Where the value sits in a file or a terminal, ask again with presign: true for a one-time write URL.',
+    ...(grant
+      ? [
+          `${grant} may write it once, when ready, at \`grant.writeAt\`: tell that project through its channel, never an address.`,
+        ]
+      : []),
     'You will be told in this thread once it holds a value; say which secret arrived and never post its fingerprint; never ask for the value in chat, never write a settings address by hand, and never ask anyone to rotate it.',
   ].join(' ');
+}
+
+export interface MasterAsk {
+  projectId: string;
+  project: ScopedProject;
+  minutes?: number;
+  grant?: { id: string; slug: string };
 }
 
 export async function secretLink(
   room: RoomRow,
   input: SupportSecretLinkRequest,
-  master?: { projectId: string; project: ScopedProject },
+  master?: MasterAsk,
 ): Promise<Outcome<SecretLink>> {
   if (!(await knownThread(room, input.thread))) return threadUnknown(input.thread);
   const leaked = (['why', 'example'] as const).find((f) => containsSecret(input[f] ?? ''));
@@ -139,9 +158,12 @@ export async function secretLink(
       example: input.example ?? null,
       askedFor: (await askerOf(room, input.thread)).username,
       askedByProjectId: master?.projectId ?? null,
+      grant: master?.grant ? { projectId: master.grant.id, slug: master.grant.slug } : null,
     },
     input.presign === true,
+    master?.minutes,
   );
+  const minutes = master?.minutes ?? SECRET_WRITE_TTL_MINUTES;
   return {
     ok: true,
     value: {
@@ -151,15 +173,24 @@ export async function secretLink(
       slot: slot.value.slot,
       held: slot.value.held,
       ...(token && row.writeExpiresAt
-        ? { write: secretWriteOf(web, token, row.writeExpiresAt) }
+        ? { write: secretWriteOf(web, token, row.writeExpiresAt, minutes) }
         : {}),
       opensFor: OPENS_FOR[slot.value.kind](project.value.slug),
       ...(slot.value.createdProtected ? { readBy: slot.value.createdProtected } : {}),
+      ...(master?.grant
+        ? {
+            grant: {
+              project: master.grant.slug,
+              writeAt: `PUT /api/projects/${master.grant.id}/support/master-secret-grants/${id}`,
+            },
+          }
+        : {}),
       says: slotSays(
-        token !== null,
+        token !== null ? minutes : null,
         slot.value.held,
         slot.value.createdProtected,
         master ? 'master' : 'session',
+        master?.grant?.slug,
       ),
     },
   };

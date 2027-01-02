@@ -4,6 +4,22 @@ import type { Allowed } from './room-voice-scan.fixture.js';
 
 export const MASTER_TEACHING_ALLOWED: readonly Allowed[] = [
   {
+    file: 'support/master-secret-grants.ts',
+    reason:
+      'the refusals and answers of the grant doors (ISS-2430), read by the granted project’s master calling them, never a sentence a room hears',
+  },
+  {
+    file: 'support/master-fix-route.ts',
+    phrase: 'as master-secret-grants lists it',
+    reason: 'the path refusal of a grant door (ISS-2430), read by the master calling it',
+  },
+  {
+    file: 'support/secret-link.ts',
+    phrase: 'master-secret-grants',
+    reason:
+      'the door a granted peer writes at (ISS-2430), named in the answer to the master that granted it, never said to a room',
+  },
+  {
     file: 'support/room-cards.ts',
     phrase: 'a project’s master reads a thread',
     reason:

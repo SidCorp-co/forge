@@ -25,6 +25,7 @@ export async function writeVariableByGrant(input: {
   environment: string | null;
   value: string;
   detail: Record<string, unknown>;
+  writer?: Writer;
 }): Promise<{ fingerprint: string; created: boolean }> {
   requireVault();
   const environments = await declaredEnvironments(input.projectId);
@@ -39,10 +40,10 @@ export async function writeVariableByGrant(input: {
       value: input.value,
     };
     throwAll(writeRefusals(written, environments));
-    const row = await setIn(tx, input.projectId, GRANT, written, {
+    const row = await setIn(tx, input.projectId, input.writer ?? GRANT, written, {
       create: 'created',
       update: 'updated',
-      detail: { ...input.detail, via: 'presigned' },
+      detail: { via: 'presigned', ...input.detail },
     });
     return { fingerprint: row.fingerprint, created: held === null };
   });

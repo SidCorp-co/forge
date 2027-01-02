@@ -7,6 +7,7 @@ import {
 } from '@forge/contracts/issue-machine';
 import { MEMORY_NOTE_WINDOW_DAYS_MAX } from '@forge/contracts/memory';
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
+import { SECRET_WRITE_HOURS_CEILING } from '@forge/contracts/support';
 import { VARIABLE_REF } from '@forge/contracts/variables';
 import { z } from 'zod';
 import type { IssueStatus } from '../db/schema.js';
@@ -65,6 +66,9 @@ export const policyDocumentSchema = z.strictObject({
   // hit `verified`; absent, `MEMORY_NOTE_WINDOW_DAYS` (ISS-1063).
   memory: z
     .strictObject({ noteWindowDays: z.number().int().min(1).max(MEMORY_NOTE_WINDOW_DAYS_MAX) })
+    .optional(),
+  secrets: z
+    .strictObject({ writeMaxHours: z.number().int().min(1).max(SECRET_WRITE_HOURS_CEILING) })
     .optional(),
 });
 

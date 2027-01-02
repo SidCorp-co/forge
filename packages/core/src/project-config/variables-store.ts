@@ -3,6 +3,7 @@
 // Every write here runs inside the caller's transaction, so a value and the row naming it land
 // together or not at all.
 
+import { SECRET_WRITE_VIAS, type SecretWriteVia } from '@forge/contracts/support';
 import type { VariableEventAct } from '@forge/contracts/variables';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -369,6 +370,9 @@ const FILLING_ACTS: readonly VariableEventAct[] = ['created', 'updated', 'approv
  * The slot an audit row names, as a room's secret asks name it: a project secret by its ref, a
  * variable by its scope (`*` for every environment) and key.
  */
+export const viaOf = (via: unknown): SecretWriteVia =>
+  SECRET_WRITE_VIAS.find((v) => v === via) ?? 'page';
+
 export function slotKeyOf(e: Pick<EventInput, 'projectId' | 'key' | 'environment'>): string {
   return e.key.startsWith('secret://')
     ? `secret:${e.projectId}:${e.key}`
@@ -389,7 +393,7 @@ export async function insertEvents(tx: Tx, events: readonly EventInput[]): Promi
                 projectId: e.projectId,
                 slot: slotKeyOf(e),
                 fingerprint: e.newFingerprint,
-                via: e.detail?.via === 'presigned' ? ('presigned' as const) : ('page' as const),
+                via: viaOf(e.detail?.via),
                 by: e.actorId,
                 at: new Date().toISOString(),
               },
