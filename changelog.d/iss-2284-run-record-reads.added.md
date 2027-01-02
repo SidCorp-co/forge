@@ -1,1 +1,0 @@
-**A scheduled run records what it read first, and unplaced failures are listed.** A run record takes `readFirst` and `failure`; the fire page shows them, and the Fires tab lists each refused deploy or repository read naming neither.

@@ -1,1 +1,0 @@
-**An org account set a project declares now reads usable on its testing profile.** Writing the set, declaring it, or writing the profile or environment naming it runs the sign-in check; a refusal reads by name.

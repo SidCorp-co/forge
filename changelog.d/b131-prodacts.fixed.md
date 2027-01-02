@@ -1,1 +1,0 @@
-**A room word approves only a yes to the act it answers, once.** A no, a wait, a complaint or an unmarked question approves nothing; read-only database accounts and declared reads wait only where the tier policy holds them.

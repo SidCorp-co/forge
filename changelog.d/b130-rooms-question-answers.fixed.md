@@ -1,1 +1,0 @@
-**A decision answers an open question only when it says so.** Naming a question no longer makes it stale; the decision's `answers` field names the question it answers, and one naming no open question is refused `EVENT_ANSWERS_UNKNOWN`.

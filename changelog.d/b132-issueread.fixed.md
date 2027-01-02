@@ -1,1 +1,0 @@
-**The issue read points at its comments and activity.** `GET /api/issues/:id` answered `comments: []` over an issue holding comments; it now names how many it holds and the route that lists them, for comments and activity alike.

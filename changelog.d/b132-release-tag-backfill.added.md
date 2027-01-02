@@ -1,1 +1,0 @@
-**A release shipped before its source host was bound can now get its version tag.** The release tag call backfills the tag at the release's recorded commit, records who did it on the release, and its page shows the tag.

@@ -1,1 +1,0 @@
-**An Android box keeps the keyboard a judge chose, and its keyboard screenshot reaches the issue.** The box sets Gboard again when the test driver swaps it out, and a phone read survives the emulator briefly reconnecting.

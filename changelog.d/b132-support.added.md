@@ -1,1 +1,0 @@
-**Masters can find refused messages and misplaced promises.** A room's actions read filters by kind, tool and error code and states its limit; one promise reads from any project it was charged to, open, kept or released.
