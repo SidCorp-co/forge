@@ -1,1 +1,1 @@
-**Duplicate kept room cases now reach the cleanup run once a week as one consolidation item, carrying the brief and the records that read alike.** A room's day and the daily reply figures also know an agent writing on a member account by its chat account's link to a Forge agent account, not only by a channel record marking it a bot.
+**Duplicate kept room cases reach the cleanup run weekly as one item to merge, and a room's day counts an answer by an agent whose chat account is linked to a Forge agent account.**

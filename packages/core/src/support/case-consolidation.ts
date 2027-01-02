@@ -49,8 +49,7 @@ export async function openCaseConsolidations(): Promise<CaseConsolidationTally> 
         impact: {
           type: 'logic',
           rating: 'low',
-          reason:
-            'Recorded by the steward from the kept cases: twins hand a later turn the same record twice.',
+          reason: 'Read from the kept cases: twins hand a later turn the same record twice.',
         },
       },
     });
