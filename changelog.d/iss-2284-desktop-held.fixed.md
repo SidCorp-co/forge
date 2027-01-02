@@ -1,1 +1,1 @@
-**A held desktop box names the hold to an X tool.** An X tool that opens the box's attached display while a person holds it is refused at once with `BOX_HELD_BY_PERSON`, not a bare `BadAccess`; input on a connection opened before the hold is still refused.
+**A held desktop box names the hold to an X tool.** An X tool opening the box's display while a person holds it is refused at once with `BOX_HELD_BY_PERSON`, not a bare `BadAccess`.

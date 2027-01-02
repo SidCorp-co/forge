@@ -1,1 +1,1 @@
-**A wait nobody acts on comes back to the project's master.** A case left on the room agent's seat for a day with no follow-up time is on the master's owed list, which says to put it again to the person who agreed it; the room agent asks the person an agreed option hands the work to, and says in the case who it asked, where and when.
+**A wait nobody acts on comes back to the project's master.** A day-old case with no follow-up time joins the master's owed list; the room agent asks whoever an agreed option hands the work to, recording who, where and when.
