@@ -12,6 +12,7 @@ export {
   recordFireLeftWork,
   type UnreportedCleanupRun,
   unreportedRunBefore,
+  unreportedRunUncovered,
 } from './cleanup-window.js';
 export { nextRunFor } from './cron.js';
 export { redispatchScheduleSessionOnFailover } from './failover.js';
