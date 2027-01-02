@@ -169,6 +169,7 @@ export const ALWAYS_INJECT_ENFORCEMENT_NOTE =
 export const SOURCE_FRESHNESS_RULE = "stale_source_owes_recheck";
 /** The rule an anchorless source breaks: nothing a change touches can mark it stale. */
 export const SOURCE_ANCHOR_RULE = "source_without_anchor";
+export const SOURCE_USED_STALE_RULE = "stale_source_used_without_recheck";
 
 /** One stored source the freshness read names, by what it is and why it is listed. */
 export interface SourceFreshnessItem {
@@ -177,7 +178,10 @@ export interface SourceFreshnessItem {
 	store: "knowledge" | "lesson";
 	/** The knowledge kind, or `lesson`. */
 	kind: string;
-	rule: typeof SOURCE_FRESHNESS_RULE | typeof SOURCE_ANCHOR_RULE;
+	rule:
+		| typeof SOURCE_FRESHNESS_RULE
+		| typeof SOURCE_ANCHOR_RULE
+		| typeof SOURCE_USED_STALE_RULE;
 	/** The anchors a change met, as the flag names them; empty on an anchorless source. */
 	matched: string[];
 	/** What changed (`ISS-12`, `rule <slug>`); null on an anchorless source. */
@@ -188,6 +192,7 @@ export interface SourceFreshnessItem {
 	ageDays: number | null;
 	/** True where the source is still served to agents though stale: a rule or a glossary entry. */
 	servedWhileStale: boolean;
+	usesWhileStale: number;
 	/** The last time a write or re-check confirmed it; null where none did. */
 	verifiedAt: string | null;
 }
@@ -201,6 +206,7 @@ export interface SourceFreshness {
 	/** Of `stale`, those still served to agents until re-checked. */
 	servedWhileStale: number;
 	oldestStaleDays: number | null;
+	usesWhileStale: number;
 	withoutAnchor: number;
 	/** Knowledge entries holding no `verifiedAt`: written before it was kept. */
 	unverified: number;

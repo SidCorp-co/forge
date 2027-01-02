@@ -1,6 +1,6 @@
 export { recordFindOpened, recordReached } from './hook.js';
 export { type CallRun, provideRunContextPorts, type RunCaller } from './ports.js';
-export { lastOpenedOf, readRunContext } from './read.js';
+export { lastOpenedOf, readRunContext, runUsesSince } from './read.js';
 export {
   type FindOpener,
   type RunSubject,

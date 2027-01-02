@@ -48,6 +48,18 @@ describe('freshnessOf', () => {
     });
   });
 
+  it('a stale source a run used is a finding naming stale_source_used_without_recheck, per use', () => {
+    const due = { since: '2026-11-24T00:00:00Z', by: 'ISS-9', matched: ['upsert.ts'] };
+    const used = entry({ slug: 'used', metadata: { recheckDue: due } });
+    const idle = entry({ slug: 'idle', metadata: { recheckDue: due } });
+    const f = freshnessOf([used, idle], [], NOW, new Map([['used', 3]]));
+    expect(f.usesWhileStale).toBe(3);
+    expect(f.items.filter((i) => i.rule === 'stale_source_used_without_recheck')).toEqual([
+      expect.objectContaining({ ref: 'used', usesWhileStale: 3, by: 'ISS-9' }),
+    ]);
+    expect(freshnessOf([idle], [], NOW, new Map([['idle', 0]])).usesWhileStale).toBe(0);
+  });
+
   it('names a source with no anchor and a lesson with none, without counting them stale', () => {
     const f = freshnessOf(
       [entry({ source: 'the owner said so', recheckWhen: 'when things change' })],
