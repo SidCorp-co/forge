@@ -335,8 +335,12 @@ describe('a testing actor declared before its value', () => {
           ...document,
         },
       });
+    // with its sign-in, so the password the link asks for can sign in (ISS-2413 c11)
+    const signIn = { loginRoute: '/api/auth/local', email: 'sim-employee@hub.test' };
     const declared = await profile({
-      actors: { simEmployee: { role: 'project-member', credential: 'secret://test/sim-employee' } },
+      actors: {
+        simEmployee: { role: 'project-member', credential: 'secret://test/sim-employee', signIn },
+      },
     });
     expect(declared.status, JSON.stringify(declared.body)).toBe(200);
     const warned = (declared.body as { warnings?: { code: string }[] }).warnings ?? [];
