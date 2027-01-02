@@ -19,6 +19,7 @@ import {
 } from '@forge/contracts/standing';
 import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { agrees } from '../lib/plural.js';
+import { type ResidueHeld, residueSaid } from './owed-pairs.js';
 import { type ReleaseJob, releaseJobAct } from './release-job.js';
 import type { ReleaseOwes } from './release-owes.js';
 import { partlyShippedTurn, postDeployOwedTurn } from './release-partly-shipped.js';
@@ -61,8 +62,8 @@ interface TurnFacts {
   missingSites?: readonly { site: string; waitsOn: string | null }[];
   liveOwed?: number;
   independentJudge?: boolean;
-  /** The shipped releases whose residue is this draft's whole roster, oldest first: each names its own issues, not the head's (FB-1630). */
-  residueHeldBy?: readonly string[] | null;
+  /** Each issue of a draft that is wholly residue, with the shipped release holding its own landing, oldest first (FB-1630, ISS-2276 c7). */
+  residueHeldBy?: readonly ResidueHeld[] | null;
   headHeldLate?: boolean;
   headHeldRecorded?: boolean;
   promotedBy?: number | null;
@@ -176,21 +177,7 @@ function queuedTurn(f: TurnFacts): Turn | null {
 
 function draftTurn(f: TurnFacts): Turn {
   const residue = f.residueHeldBy ?? [];
-  if (residue.length > 0) {
-    const route = `POST /api/projects/${f.projectId}/release-records`;
-    const [only] = residue;
-    return turn('waiting', 'agent', {
-      who: MASTER,
-      act:
-        residue.length === 1 && only
-          ? say('standing.act.recordResidue', { v: only })
-          : say('standing.act.recordResidueEach', { versions: residue.join(', ') }),
-      rule:
-        residue.length === 1 && only
-          ? say('releases.rule.residueHeld', { v: only, route })
-          : say('releases.rule.residueHeldEach', { versions: residue.join(', '), route }),
-    });
-  }
+  if (residue.length > 0) return residueTurn(f.projectId, residue);
   if (f.gates.length > 0) return gatedTurn(f);
   // the cut door refuses this draft: naming that cut as the act would repeat every pass
   if (f.headHeldBy && f.headHeldRecorded) {
@@ -223,6 +210,47 @@ function draftTurn(f: TurnFacts): Turn {
     });
   }
   return turn('waiting', 'person', { who: holdersWho(f.admins), act, rule });
+}
+
+/**
+ * A draft that is wholly residue: each issue is recorded on the one shipped release holding its own
+ * landing (ISS-2276 c7), through the one door the gate names too, and an issue whose close refusal
+ * still stands waits on that refusal, never on a record the door would refuse (ISS-2276 c34).
+ */
+function residueTurn(projectId: string, residue: readonly ResidueHeld[]): Turn {
+  const route = `POST /api/projects/${projectId}/shipped-in-records`;
+  const open = residue.filter((r) => r.refused === null);
+  const refused = residue.filter((r) => r.refused !== null);
+  const [only] = residue;
+  if (refused.length === 0 && residue.length === 1 && only) {
+    return turn('waiting', 'agent', {
+      who: MASTER,
+      act: say('standing.act.recordResidue', { v: only.version }),
+      rule: say('releases.rule.residueHeld', { v: only.version, route }),
+    });
+  }
+  if (refused.length === 0) {
+    const versions = residueSaid(residue);
+    return turn('waiting', 'agent', {
+      who: MASTER,
+      act: say('standing.act.recordResidueEach', { versions }),
+      rule: say('releases.rule.residueHeldEach', { versions, route }),
+    });
+  }
+  const held = residueSaid(refused, true);
+  if (open.length === 0) {
+    return turn('waiting', 'agent', {
+      who: MASTER,
+      act: say('standing.act.settleResidueRefusal', { refused: held }),
+      rule: say('releases.rule.residueRefused', { refused: held, route }),
+    });
+  }
+  const versions = residueSaid(open);
+  return turn('waiting', 'agent', {
+    who: MASTER,
+    act: say('standing.act.recordResidueEach', { versions }),
+    rule: say('releases.rule.residueHeldPartly', { versions, refused: held, route }),
+  });
 }
 
 function untestedTurn(f: TurnFacts): Turn | null {

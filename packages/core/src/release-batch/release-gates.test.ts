@@ -78,6 +78,37 @@ describe('a draft whose issues an earlier release already shipped, said by its g
   });
 });
 
+// ISS-2276 c7: draft 0.4.0-dev.1208 named one pair of releases for every issue its gate held
+describe('a gate over issues whose landings sit in different releases', () => {
+  const [gate] = gateViews(
+    [
+      blocker('RELEASE_SHIPPED_IN_OWED', {
+        issueIds: ['a', 'b'],
+        displayIds: ['ISS-2415', 'ISS-2276'],
+        versions: ['0.4.0-dev.1206', '0.4.0-dev.1207'],
+        owed: [
+          { issueId: 'a', displayId: 'ISS-2415', version: '0.4.0-dev.1206' },
+          { issueId: 'b', displayId: 'ISS-2276', version: '0.4.0-dev.1207' },
+        ],
+      }),
+    ],
+    [],
+    ['orchestrator'],
+    releaseOwesOf(POLICY(false), []),
+  );
+
+  it('names each issue beside the one release holding its landing, on sentence, detail and act', () => {
+    const each = 'ISS-2415 on 0.4.0-dev.1206; ISS-2276 on 0.4.0-dev.1207';
+    for (const said of [gate?.sentence, gate?.detail, gate?.owner.act]) {
+      expect(said).toContain(each);
+      expect(said).not.toContain('0.4.0-dev.1206, 0.4.0-dev.1207');
+    }
+    expect(gate?.owner.act).toContain('shipped-in-records');
+    expect(gate?.detail).toContain('shipped-in-records');
+    expect(gate?.detail).not.toContain('release-records');
+  });
+});
+
 describe('the shipped-in-records card says when to use the door (ISS-1388)', () => {
   it('names an issue an earlier release shipped, and a draft holding only such issues', async () => {
     const { RELEASE_REST_CARDS } = await import('./cards.js');

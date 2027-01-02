@@ -39,6 +39,7 @@ import { type CriterionReading, criterionReadingsAt, headsOf } from './criterion
 import type { DraftHold } from './draft-hold.js';
 import { gapOf, releaseChangesOf, surfacesOf } from './landing-surfaces.js';
 import { pendingApprovalOf } from './pending-approval.js';
+import type { ResidueHeld } from './owed-pairs.js';
 import type { IssueFact, ReleaseFacts } from './release-facts.js';
 import type { ReleaseJob } from './release-job.js';
 import { noteSections } from './release-notes-view.js';
@@ -116,7 +117,7 @@ export interface Shared {
   deployable?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
-  residueHeldBy?: readonly string[] | null;
+  residueHeldBy?: readonly ResidueHeld[] | null;
   headHeldLate?: boolean;
   headHeldRecorded?: boolean;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */

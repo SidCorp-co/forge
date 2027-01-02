@@ -193,28 +193,68 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(JSON.stringify(turn.waitingOn)).not.toContain('cut 0.3.0');
   });
 
-  it('names the release whose residue is its whole roster, that release record, and the master who owes it', () => {
-    const turn = draftTurn([], true, { headHeldBy: '0.35.0', residueHeldBy: ['0.34.0'] });
+  const held = (displayId: string, version: string, refused: string | null = null) => ({
+    issueId: displayId.toLowerCase(),
+    displayId,
+    version,
+    refused,
+  });
+
+  it('names the release whose residue is its whole roster, the shipped-in record, and the master who owes it', () => {
+    const turn = draftTurn([], true, {
+      headHeldBy: '0.35.0',
+      residueHeldBy: [held('ISS-1', '0.34.0')],
+    });
     const said = JSON.stringify(turn.waitingOn);
     expect(turn.attentionGroup).toBe('waiting');
     expect(turn.waitingOn.kind).toBe('agent');
     expect(said).toContain('releases.rule.residueHeld');
     expect(said).toContain('standing.who.master');
     expect(said).toContain('0.34.0');
-    expect(said).toContain('release-records');
+    expect(said).toContain('shipped-in-records');
+    expect(said).not.toContain('release-records');
     expect(said).not.toContain('0.35.0');
   });
 
-  it('names each release of a residue split across releases, never the oldest for the whole draft', () => {
+  // ISS-2276 c7, c34: draft 0.4.0-dev.1208 told all 13 issues "(0.4.0-dev.1206, 0.4.0-dev.1207)"
+  it('names each issue beside its own release, never the union of releases on every issue', () => {
     const turn = draftTurn([], true, {
-      residueHeldBy: ['0.4.0-dev.1192', '0.4.0-dev.1193'],
+      residueHeldBy: [held('ISS-2415', '0.4.0-dev.1206'), held('ISS-2276', '0.4.0-dev.1207')],
     });
     const said = JSON.stringify(turn.waitingOn);
     expect(said).toContain('releases.rule.residueHeldEach');
     expect(said).toContain('standing.act.recordResidueEach');
-    expect(said).toContain('0.4.0-dev.1192, 0.4.0-dev.1193');
-    expect(said).not.toContain('"releases.rule.residueHeld"');
+    expect(turn.waitingOn.act).toContain('ISS-2415 on 0.4.0-dev.1206; ISS-2276 on 0.4.0-dev.1207');
+    expect(said).not.toContain('0.4.0-dev.1206, 0.4.0-dev.1207');
+    expect(said).toContain('shipped-in-records');
+    expect(said).not.toContain('release-records');
     expect(turn.waitingOn.kind).toBe('agent');
+  });
+
+  it('waits on the close refusal, never on a record the door refuses, where the release held the issue', () => {
+    const turn = draftTurn([], true, {
+      residueHeldBy: [
+        held('ISS-2415', '0.4.0-dev.1206', 'CLOSE_CRITERION_UNBUILT'),
+        held('ISS-2276', '0.4.0-dev.1207', 'CLOSE_CRITERION_UNPLACED'),
+      ],
+    });
+    const said = JSON.stringify(turn.waitingOn);
+    expect(said).toContain('standing.act.settleResidueRefusal');
+    expect(said).toContain('releases.rule.residueRefused');
+    expect(turn.waitingOn.act).toContain('ISS-2276 on 0.4.0-dev.1207 (CLOSE_CRITERION_UNPLACED)');
+    expect(said).not.toContain('standing.act.recordResidue');
+  });
+
+  it('records the free issues and names the refused ones apart where only some are held', () => {
+    const turn = draftTurn([], true, {
+      residueHeldBy: [
+        held('ISS-2415', '0.4.0-dev.1206'),
+        held('ISS-2276', '0.4.0-dev.1207', 'CLOSE_CRITERION_UNPLACED'),
+      ],
+    });
+    expect(turn.waitingOn.act).toContain('ISS-2415 on 0.4.0-dev.1206');
+    expect(turn.waitingOn.act).not.toContain('ISS-2276');
+    expect(turn.waitingOn.rule).toContain('ISS-2276 on 0.4.0-dev.1207 (CLOSE_CRITERION_UNPLACED)');
   });
 
   it('names the no-release record, never a record on that release, where the draft landed after its cut', () => {

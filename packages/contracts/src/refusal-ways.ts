@@ -254,7 +254,7 @@ const WAYS: Readonly<Record<string, RefusalWay>> = {
 		opens: ADMIN,
 	},
 	RELEASE_SHIPPED_IN_OWED: {
-		way: "record which release shipped the issue, read with git: POST /api/projects/:id/release-records with a shipped-in entry for it",
+		way: "record the issue on the one release that holds its landing, read with git: POST /api/projects/:id/shipped-in-records with issueId, version and evidence",
 		opens: "the master that marked the merge",
 	},
 	// merge

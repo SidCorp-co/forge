@@ -5,6 +5,7 @@ import { holdersWho, nobodyHoldsAct } from '@forge/contracts/standing';
 import { owedActOfSaid } from '@forge/contracts/who-owes';
 import { agrees } from '../lib/plural.js';
 import type { ReleaseBlocker, ReleaseReasonCode, ReleaseWarning } from './blocker-sentences.js';
+import { owedPairsSaid } from './owed-pairs.js';
 import { deployedOutsideSaid } from './deployed-outside.js';
 import type { ReleaseOwes } from './release-owes.js';
 
@@ -127,6 +128,8 @@ const gateCheck = (state: keyof typeof GATE_CHECK): Reading => ({
 
 /** The shipped releases a `RELEASE_SHIPPED_IN_OWED` names as maybe holding the landings, the first first. */
 const versionsOf = (d: Details): string => {
+  const each = owedPairsSaid(d?.owed);
+  if (each) return each;
   const versions = strings(d?.versions);
   return versions.length === 0 ? '?' : versions.join(', ');
 };
@@ -310,13 +313,8 @@ const onThem =
     return say(key, { on: s.n === 0 ? null : say('standing.gate.on', { subject: s.said }) });
   };
 
-const shippedInAct = (d: Details): Said => {
-  const s = subjectOf(d);
-  return say('standing.act.recordShippedIn', {
-    on: s.n === 0 ? null : say('standing.gate.on', { subject: s.said }),
-    versions: versionsOf(d),
-  });
-};
+const shippedInAct = (d: Details): Said =>
+  say('standing.act.recordShippedIn', { versions: versionsOf(d) });
 
 const act =
   (key: SaidPlainKey): Owed['act'] =>

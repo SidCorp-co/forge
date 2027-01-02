@@ -14,6 +14,7 @@ import { CLAIM_MIN_RUNNER, type RunnerHold, type RunnerHoldReason } from '../run
 import { claimConflictSentence, readClaimConflictDetails } from './claim-conflicts.js';
 import type { ReleaseDeclaration } from './gate.js';
 import { gateCheckLead } from './gate-check-sentence.js';
+import { owedPairsSaid } from './owed-pairs.js';
 import type { ReleaseChannel } from './plan.js';
 import {
   isNamedPromotionRead,
@@ -122,7 +123,7 @@ const REMEDY: Record<ReleaseBlockerCode, string> = {
   RELEASE_OUTSIDE_GIT_CLOSE_OWED:
     '{named} landed outside git (a landing or artifacts, no commit), which no promotion ships, so this draft asks for no promotion change request. Its holder closes each met in scope (`POST /api/issues/:id/transition` with `{"toStatus":"closed"}`): it ships on its own record and leaves the draft.',
   RELEASE_SHIPPED_IN_OWED:
-    '{named} {have} a merged mark, or reached the release gate, only after release {versions} was cut, which may already hold {their} landing, so a new release could find nothing of {them} new. The agent checks with git which release holds each landing and records it (`POST /api/projects/:id/shipped-in-records` with `issueId`, `version` and `evidence`, `version: null` where none does), then cut again.',
+    '{named} {have} a merged mark, or reached the release gate, only after the release that may already hold {their} landing was cut ({versions}), so a new release could find nothing of {them} new. The agent checks each landing with git against its own release and records it there (`POST /api/projects/:id/shipped-in-records` with `issueId`, `version` and `evidence`, `version: null` where none does), then cut again.',
   RELEASE_GATE_CHECK_RED:
     'Fix the check so it passes on a new commit; the release is cut again once it does.',
   RELEASE_GATE_CHECK_PENDING:
@@ -358,7 +359,8 @@ function sentenceFor(code: ReleaseBlockerCode, details?: Record<string, unknown>
     return named ? said.replace(OPEN_PROMOTION, namedPromotionSentence(named, across)) : said;
   }
   if (code === 'RELEASE_SHIPPED_IN_OWED' && Array.isArray(details?.versions)) {
-    return fillNamed(remedy.replace('{versions}', details.versions.join(', ')), details);
+    const each = owedPairsSaid(details.owed) ?? `release ${details.versions.join(', ')}`;
+    return fillNamed(remedy.replace('{versions}', each), details);
   }
   if (code === 'RELEASE_HELD_BY_ENDED_RUN' && Array.isArray(details?.holds)) {
     return heldByEndedRunSentence(details.holds as { sentence?: unknown }[], remedy);

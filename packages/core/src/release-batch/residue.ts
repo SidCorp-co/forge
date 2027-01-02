@@ -127,6 +127,8 @@ export async function holdResidue(
 interface ResidueOf {
   version: string;
   releasedAt: Date;
+  /** The code that release's close was refused with, as its run recorded it; null where none was. */
+  refusedCode: string | null;
 }
 
 export async function residueReleasesOf(
@@ -147,10 +149,20 @@ async function readResidueReleases(keys: readonly string[]): Promise<Map<string,
   const projects = [...new Set(pairs.map(([p]) => p as string))];
   const ids = [...new Set(pairs.map(([, i]) => i as string))];
   const listed = (key: string) => sql`(r.release_roster -> ${key}) @> to_jsonb(a.id)`;
-  const rows = rowsOf<{ id: string; project_id: string; version: string; at: Date | string }>(
+  const rows = rowsOf<{
+    id: string;
+    project_id: string;
+    version: string;
+    at: Date | string;
+    refused: string | null;
+  }>(
     await db.execute(sql`
       SELECT DISTINCT ON (a.id, r.project_id) a.id, r.project_id::text AS project_id,
-             r.release_version AS version, r.release_released_at AS at
+             r.release_version AS version, r.release_released_at AS at,
+             (SELECT e ->> 'code' FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(r.metadata -> 'rosterRefused') = 'array'
+                     THEN r.metadata -> 'rosterRefused' ELSE '[]'::jsonb END) AS e
+               WHERE e ->> 'id' = a.id LIMIT 1) AS refused
         FROM pipeline_runs r
         JOIN unnest(${sql.param(ids)}::text[]) AS a(id) ON ${listed('rosterUnclosed')}
        WHERE r.project_id = ANY(${sql.param(projects)}::uuid[])
@@ -163,7 +175,14 @@ async function readResidueReleases(keys: readonly string[]): Promise<Map<string,
   return new Map(
     rows.flatMap((r) => {
       const key = idOfParts(r.project_id, r.id);
-      return asked.has(key) ? [[key, { version: r.version, releasedAt: new Date(r.at) }]] : [];
+      return asked.has(key)
+        ? [
+            [
+              key,
+              { version: r.version, releasedAt: new Date(r.at), refusedCode: r.refused ?? null },
+            ],
+          ]
+        : [];
     }),
   );
 }

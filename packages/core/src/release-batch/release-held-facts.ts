@@ -1,11 +1,14 @@
 // The release holding a draft's head or its residue (ISS-1645, FB-1630) and a landed release's promotion (ISS-1731).
 
+import { issueDisplayIds } from '../issues/index.js';
 import { releaseReadRuns } from '../pipeline/index.js';
 import { readReleasePath } from '../project-config/index.js';
 import { headHeldBy, landedAfter, recordedInNoRelease } from './head-already-tagged.js';
+import type { ResidueHeld } from './owed-pairs.js';
 import { mergedPromotionOf } from './promotion-standing.js';
 import type { Part } from './release-read-views.js';
 import { residueOf, residueReleasesOf } from './residue.js';
+import { closeRefusalHeld } from './unclosed-hold.js';
 
 export async function deploysFromOf(projectId: string): Promise<string | null> {
   const read = await readReleasePath(projectId);
@@ -20,19 +23,32 @@ export async function productionDeclared(projectId: string): Promise<boolean> {
 async function residueHeldByOf(
   projectId: string,
   parts: readonly Part[],
-): Promise<string[] | null> {
+): Promise<ResidueHeld[] | null> {
   const draft = parts.find((p) => p.state === 'draft');
   if (!draft || draft.issueIds.length === 0) return null;
   const runs = await releaseReadRuns(projectId);
   const left = new Set(runs.flatMap((r) => residueOf(r.roster)));
   if (!draft.issueIds.every((id) => left.has(id))) return null;
   const residue = await residueReleasesOf(projectId, draft.issueIds);
-  const releases = draft.issueIds.map((id) => residue.get(id));
-  if (releases.some((r) => r === undefined)) return null;
-  const byTime = (releases as { version: string; releasedAt: Date }[]).sort(
-    (a, b) => a.releasedAt.getTime() - b.releasedAt.getTime(),
-  );
-  return [...new Set(byTime.map((r) => r.version))];
+  if (draft.issueIds.some((id) => residue.get(id) === undefined)) return null;
+  // each issue keeps the one release holding its own landing (ISS-2276 c7), and the refusal still holding it there (c34)
+  const [shown, held] = await Promise.all([
+    issueDisplayIds(draft.issueIds),
+    closeRefusalHeld(draft.issueIds),
+  ]);
+  return draft.issueIds
+    .map((id) => ({ id, r: residue.get(id) as NonNullable<ReturnType<typeof residue.get>> }))
+    .sort(
+      (a, b) =>
+        a.r.releasedAt.getTime() - b.r.releasedAt.getTime() ||
+        (shown.get(a.id) ?? a.id).localeCompare(shown.get(b.id) ?? b.id),
+    )
+    .map(({ id, r }) => ({
+      issueId: id,
+      displayId: shown.get(id) ?? id,
+      version: r.version,
+      refused: held.has(id.toLowerCase()) ? (r.refusedCode ?? 'its close refusal') : null,
+    }));
 }
 
 export async function heldFactsOf(
@@ -41,7 +57,7 @@ export async function heldFactsOf(
   withHeld: boolean,
 ): Promise<{
   headHeldBy: string | null;
-  residueHeldBy: string[] | null;
+  residueHeldBy: ResidueHeld[] | null;
   headHeldLate: boolean;
   headHeldRecorded: boolean;
   promotedBy: Map<string, number>;

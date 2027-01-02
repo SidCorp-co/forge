@@ -97,8 +97,8 @@ export const SAID = {
 		vars: { v: "version" },
 	},
 	"standing.act.recordShippedIn": {
-		en: "record which release shipped it{on}, with shipped-in-records (reads {versions})",
-		vars: { on: "said?", versions: "text" },
+		en: "record each issue on the release holding its landing, with shipped-in-records ({versions})",
+		vars: { versions: "text" },
 	},
 	"standing.act.openPromotion": {
 		en: "open the promotion change request at a judged head",
@@ -1120,8 +1120,12 @@ export const SAID = {
 		vars: { v: "version" },
 	},
 	"standing.act.recordResidueEach": {
-		en: "record each unclosed issue on its release ({versions})",
+		en: "record each unclosed issue on its own release ({versions})",
 		vars: { versions: "text" },
+	},
+	"standing.act.settleResidueRefusal": {
+		en: "settle what refused each close ({refused})",
+		vars: { refused: "text" },
 	},
 	"standing.act.recordRelease": { en: "record the release production serves" },
 	"standing.act.markRosterMerged": { en: "mark its issues merged" },
@@ -2034,8 +2038,16 @@ export const SAID = {
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.residueHeldEach": {
-		en: "releases {versions} shipped parts; record each issue on its release with {route}",
+		en: "each issue's own release shipped its landing ({versions}); record each there with {route}",
 		vars: { versions: "text", route: "code" },
+	},
+	"releases.rule.residueRefused": {
+		en: "each release shipped its issue's landing and refused its close ({refused}); a record there is refused until that is settled, then {route} closes it",
+		vars: { refused: "text", route: "code" },
+	},
+	"releases.rule.residueHeldPartly": {
+		en: "record {versions} with {route}; {refused} wait on the refusal of their close first",
+		vars: { versions: "text", refused: "text", route: "code" },
 	},
 	"releases.rule.headHeldRecorded": {
 		en: "{v} holds this head; this no-code work rides the next landing's cut",

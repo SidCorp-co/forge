@@ -16,6 +16,14 @@ vi.mock('./residue.js', () => ({
   residueOf: (ids: string[]) => ids,
   residueReleasesOf: (p: string, ids: readonly string[]) => residueReleasesOf(p, ids),
 }));
+const closeRefusalHeld = vi.fn(async (_ids: readonly string[]) => new Set<string>());
+vi.mock('./unclosed-hold.js', () => ({
+  closeRefusalHeld: (ids: readonly string[]) => closeRefusalHeld(ids),
+}));
+vi.mock('../issues/index.js', () => ({
+  issueDisplayIds: async (ids: readonly string[]) =>
+    new Map(ids.map((id) => [id, `ISS-${id.toUpperCase()}`])),
+}));
 vi.mock('./promotion-standing.js', () => ({ mergedPromotionOf: vi.fn(async () => 7) }));
 vi.mock('../project-config/index.js', () => ({
   readReleasePath: vi.fn(async () => ({
@@ -65,27 +73,30 @@ describe('heldFactsOf', () => {
     expect(headHeldBy).not.toHaveBeenCalled();
   });
 
-  // FB-1630 c2, ISS-2276 c34: each release that shipped a residue names its own issues, never the head's holder
-  it('names every release whose residue the draft holds, oldest first, and none where one issue is new work', async () => {
+  // FB-1630 c2, ISS-2276 c7/c34: each issue names the release holding its own landing, never the head's holder or the union
+  it('names each issue beside its own release, oldest first, and none where one issue is new work', async () => {
     headHeldBy.mockResolvedValue({ version: '0.35.0' });
     const at = (d: string) => new Date(`2026-12-${d}T00:00:00Z`);
     residueReleasesOf.mockResolvedValue(
       new Map([
-        ['a', { version: '0.34.0', releasedAt: at('20') }],
-        ['b', { version: '0.33.0', releasedAt: at('10') }],
-        ['d', { version: '0.34.0', releasedAt: at('20') }],
+        ['a', { version: '0.34.0', releasedAt: at('20'), refusedCode: 'CLOSE_CRITERION_UNPLACED' }],
+        ['b', { version: '0.33.0', releasedAt: at('10'), refusedCode: null }],
+        ['d', { version: '0.34.0', releasedAt: at('20'), refusedCode: 'CLOSE_CRITERION_UNBUILT' }],
       ]),
     );
+    closeRefusalHeld.mockResolvedValue(new Set(['a']));
     const draft = (ids: string[]) => part('draft', { issueIds: ids });
     expect((await heldFactsOf('p', [draft(['a', 'b', 'd'])], false)).residueHeldBy).toEqual([
-      '0.33.0',
-      '0.34.0',
+      { issueId: 'b', displayId: 'ISS-B', version: '0.33.0', refused: null },
+      { issueId: 'a', displayId: 'ISS-A', version: '0.34.0', refused: 'CLOSE_CRITERION_UNPLACED' },
+      { issueId: 'd', displayId: 'ISS-D', version: '0.34.0', refused: null },
     ]);
-    expect((await heldFactsOf('p', [draft(['a', 'd'])], false)).residueHeldBy).toEqual(['0.34.0']);
     expect((await heldFactsOf('p', [draft(['a', 'c'])], false)).residueHeldBy).toBeNull();
     expect((await heldFactsOf('p', [draft([])], false)).residueHeldBy).toBeNull();
     headHeldBy.mockResolvedValue(null);
-    expect((await heldFactsOf('p', [draft(['b'])], false)).residueHeldBy).toEqual(['0.33.0']);
+    expect(
+      (await heldFactsOf('p', [draft(['b'])], false)).residueHeldBy?.map((r) => r.version),
+    ).toEqual(['0.33.0']);
   });
 
   it('reads promotions only on the release page', async () => {

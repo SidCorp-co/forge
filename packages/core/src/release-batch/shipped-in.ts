@@ -163,10 +163,17 @@ export async function shippedInBlocker(
     ...new Set([...owed.values()].flatMap((o) => o.releases.map((r) => r.version))),
   ];
   const shown = await issueDisplayIds(ids);
+  // each issue is owed on the one release that holds its own landing, never the union (ISS-2276 c7)
+  const each = [...owed].map(([id, o]) => ({
+    issueId: id,
+    displayId: shown.get(id) ?? id,
+    version: o.releases[0]?.version ?? null,
+  }));
   return blocker('RELEASE_SHIPPED_IN_OWED', {
     issueIds: ids,
     displayIds: ids.map((id) => shown.get(id) ?? id),
     versions,
+    owed: each,
   });
 }
 
