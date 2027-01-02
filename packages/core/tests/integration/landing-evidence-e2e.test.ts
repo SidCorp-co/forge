@@ -1,9 +1,9 @@
 /**
- * ISS-1993 (REQ-137 BC-5): Forge checks the evidence of a landing. The merge mark on a project that
- * declares the merge check is refused `MERGE_GATE_LOG_MISSING` unless a gate log ending `GATE_EXIT=0`
- * stands at the landed commit, and `MERGE_VERDICT_MISSING` while a live criterion holds no verdict,
- * each naming what is missing. A log whose last line is no `GATE_EXIT=<code>` is refused at its own
- * door, `GATE_LOG_NO_EXIT_LINE`, and writes nothing.
+ * ISS-2415 (ISS-1993, REQ-137 BC-5 under the owner's ruling of 2027-01-01: record agents' acts, never
+ * limit them): every merge mark records the exit of the gate log at the landed commit and the claimed
+ * criteria holding no verdict, the issue shows both, and nothing is refused for them. A log whose last
+ * line is no `GATE_EXIT=<code>` is still refused at its own door, `GATE_LOG_NO_EXIT_LINE`: it is the
+ * record's shape, not the agent's act.
  *
  * @direct-test-of packages/core/src/issues/gate-log.ts
  * @direct-test-of packages/core/src/issues/mark-preconditions.ts
@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { closeWorld } from '../helpers/ecosystem-world.js';
+import type { Doc } from '../helpers/ecosystem-world.js';
 import {
   boxToken,
   builtIssue,
@@ -22,6 +23,7 @@ import {
   codes,
   detail,
   gateLog,
+  HEAD,
   markWithoutLog,
   personToken,
   post,
@@ -78,66 +80,83 @@ describe('the gate log door refuses a log that does not say how the gate ended',
   });
 });
 
-describe('the merge mark asks for the gate log at the landed commit', () => {
-  it('refuses a mark with no log, naming what is missing, then marks once GATE_EXIT=0 is recorded at it', async () => {
-    const id = await reviewed();
-    const refused = await markWithoutLog(id);
-    expect([refused.status, codes(refused)]).toEqual([422, ['MERGE_GATE_LOG_MISSING']]);
-    expect(detail(refused)).toContain('no gate log is recorded at');
-    expect(detail(refused)).toContain('POST /api/issues/:id/gate-log');
-    expect((await gateLog(id)).status).toBe(201);
-    const marked = await markWithoutLog(id);
-    expect([marked.status, marked.body.action]).toEqual([200, 'merged']);
-  });
+/** The issue as a person's screen reads it: its current mark's record, with what the landing held. */
+const shown = async (issue: string): Promise<Doc | null> =>
+  ((await call(personToken, 'GET', `/api/issues/${issue}`)).body.markSaid as Doc | null)?.evidence ??
+  null;
 
-  it('refuses a log ending a failing exit, naming the code', async () => {
+describe('the merge mark records the gate log at the landed commit, and refuses nothing for it', () => {
+  it('marks with no log, records and shows that none is held, and warns in its answer', async () => {
     const id = await reviewed();
-    expect((await gateLog(id, { log: 'verify: 3 failures\nGATE_EXIT=1\n' })).status).toBe(201);
-    const refused = await markWithoutLog(id);
-    expect(codes(refused)).toEqual(['MERGE_GATE_LOG_MISSING']);
-    expect(detail(refused)).toContain('ends GATE_EXIT=1, not GATE_EXIT=0');
-  });
-
-  it('refuses a passing log recorded at another commit', async () => {
-    const id = await reviewed();
-    expect((await gateLog(id, { head: 'c'.repeat(40) })).status).toBe(201);
-    const refused = await markWithoutLog(id);
-    expect(codes(refused)).toEqual(['MERGE_GATE_LOG_MISSING']);
-    expect(detail(refused)).toContain('no gate log is recorded at');
-  });
-
-  it('refuses a mark while a live criterion holds no verdict, naming the criterion', async () => {
-    const id = await reviewed();
-    await db.execute(
-      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${id}, 3, 'The route is documented', 3)`,
-    );
-    expect((await gateLog(id)).status).toBe(201);
-    const refused = await markWithoutLog(id);
-    expect([refused.status, codes(refused)]).toEqual([422, ['MERGE_VERDICT_MISSING']]);
-    expect(detail(refused)).toContain('criterion 3');
-    expect(detail(refused)).not.toContain('criterion 1');
-    const verdict = await call(personToken, 'POST', `/api/issues/${id}/verdicts`, {
-      criterion: 3,
-      verdict: 'pass',
-      reason: 'read it',
-      identity: { kind: 'commit', sha: 'a'.repeat(40) },
-      withoutClip: 'judged by its probe: nothing on screen to record',
-      probe: { kind: 'command', command: { argv: ['node', 'probe.mjs'] }, expect: { exitCode: 0 } },
-    });
-    expect(verdict.status, JSON.stringify(verdict.body)).toBeLessThan(300);
-    expect((await markWithoutLog(id)).body.action).toBe('merged');
-  });
-});
-
-describe('the gate asks only where the project declares the merge check', () => {
-  it('marks a merge on a project that does not declare it with no gate log and no verdict, as every landing did before', async () => {
-    const { id } = await builtIssue(projects.undeclared);
-    expect(await logCount(id)).toBe(0);
     const marked = await markWithoutLog(id);
     expect([marked.status, marked.body.action], JSON.stringify(marked.body)).toEqual([
       200,
       'merged',
     ]);
+    expect(marked.body.landingEvidence).toEqual({ gate: null, heads: [HEAD], unjudged: [] });
+    expect(String(marked.body.warnings)).toContain('no gate log is recorded at');
+    expect(await shown(id)).toEqual({ gate: null, heads: [HEAD], unjudged: [] });
+  });
+
+  it('records a passing log at the landed commit, with no warning', async () => {
+    const id = await reviewed();
+    expect((await gateLog(id)).status).toBe(201);
+    const marked = await markWithoutLog(id);
+    expect(marked.body.action).toBe('merged');
+    expect(await shown(id)).toEqual({ gate: { head: HEAD, exitCode: 0 }, heads: [HEAD], unjudged: [] });
+    expect(marked.body.warnings).toEqual([]);
+  });
+
+  it('records a log ending a failing exit, naming the code, and still marks', async () => {
+    const id = await reviewed();
+    expect((await gateLog(id, { log: 'verify: 3 failures\nGATE_EXIT=1\n' })).status).toBe(201);
+    const marked = await markWithoutLog(id);
+    expect(marked.body.action).toBe('merged');
+    expect((await shown(id))?.gate).toEqual({ head: HEAD, exitCode: 1 });
+    expect(String(marked.body.warnings)).toContain('ends GATE_EXIT=1');
+  });
+
+  it('holds no passing log recorded at another commit to this landing', async () => {
+    const id = await reviewed();
+    expect((await gateLog(id, { head: 'c'.repeat(40) })).status).toBe(201);
+    const marked = await markWithoutLog(id);
+    expect(marked.body.action).toBe('merged');
+    expect((await shown(id))?.gate).toBeNull();
+  });
+
+  it('names each claimed criterion holding no verdict, and still marks', async () => {
+    const id = await reviewed();
+    await db.execute(
+      sql`INSERT INTO issue_criteria (issue_id, n, statement, position) VALUES (${id}, 3, 'The route is documented', 3)`,
+    );
+    expect((await gateLog(id)).status).toBe(201);
+    const marked = await markWithoutLog(id);
+    expect([marked.status, marked.body.action]).toEqual([200, 'merged']);
+    expect((await shown(id))?.unjudged).toEqual([3]);
+    expect(String(marked.body.warnings)).toContain('c3 claimed with no verdict');
+    const trail = (await call(personToken, 'GET', `/api/issues/${id}/comments`)).body;
+    expect(JSON.stringify(trail)).toContain('Landing evidence:');
+  });
+});
+
+describe('a project whose gate profile turns landing_evidence off', () => {
+  it('still records what the landing held, and its answer warns of nothing', async () => {
+    const { id } = await builtIssue(projects.undeclared);
+    expect(await logCount(id)).toBe(0);
+    const read = await call(personToken, 'GET', `/api/projects/${projects.undeclared}/gates`);
+    const gates = await call(personToken, 'PUT', `/api/projects/${projects.undeclared}/gates`, {
+      baseRevision: read.body.revision,
+      profile: 'yolo',
+      reason: 'ISS-2415: the mark records and warns of nothing',
+    });
+    expect(gates.status, JSON.stringify(gates.body)).toBeLessThan(300);
+    const marked = await markWithoutLog(id);
+    expect([marked.status, marked.body.action], JSON.stringify(marked.body)).toEqual([
+      200,
+      'merged',
+    ]);
+    expect(marked.body.warnings).toEqual([]);
+    expect((await shown(id))?.gate).toBeNull();
   });
 });
 

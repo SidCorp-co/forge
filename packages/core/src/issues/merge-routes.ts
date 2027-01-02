@@ -38,7 +38,13 @@ import { type AuthVars, assertEmailVerified, requireAuth, restActor } from '../m
 import { idParamSchema } from '../middleware/route-errors.js';
 import { strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnResolved } from '../permissions/index.js';
-import { GATE_LOG_SHAPE, gateLogBodySchema, recordGateLog } from './gate-log.js';
+import {
+  GATE_LOG_SHAPE,
+  gateLogBodySchema,
+  type LandingEvidence,
+  landingWarningOf,
+  recordGateLog,
+} from './gate-log.js';
 import { heldIssue, ISSUE_PROJECT, projectScopeQuery } from './issue-route-ref.js';
 import { landingOfMark, refuseLandingOnUnmark, refuseReasonOnMark } from './landed-at.js';
 import { mergedLandingSchema } from './landing-evidence.js';
@@ -105,7 +111,8 @@ async function runMergeMarker(
   const landedAt = op === 'mark' ? landingOfMark(body) : null;
   const actor = restActor(c);
   const criteria = op === 'mark' ? await namedCriteriaOf(issueId, body.criteria) : [];
-  const { action, mark, markDetail, artifacts, said, by, commitReading } = await applyMergeMarker({
+  const { action, mark, markDetail, artifacts, said, by, commitReading, landingEvidence } =
+    await applyMergeMarker({
     issue,
     op,
     ...(body.target ? { target: body.target } : {}),
@@ -153,10 +160,21 @@ async function runMergeMarker(
           by,
           commitReading,
           claims: await markClaimsOf(issueId, criteria),
+          // recorded and shown, never refused (ISS-2415)
+          landingEvidence,
+          warnings: await landingWarningsOf(scope.projectId, landingEvidence),
           moduleMap: await moduleMapOfMark(scope.projectId, issueId),
         }
       : {}),
   });
+}
+
+async function landingWarningsOf(
+  projectId: string,
+  evidence: LandingEvidence | null,
+): Promise<string[]> {
+  const warning = evidence ? await landingWarningOf(projectId, evidence) : null;
+  return warning ? [warning] : [];
 }
 
 /**

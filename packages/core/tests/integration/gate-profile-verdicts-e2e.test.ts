@@ -1,7 +1,7 @@
 /**
  * REQ-76 BC-7: under yolo the builder's own verdict counts, and a release needs no person's
  * approval. The same project under standard keeps today's rule: with `qa: independent` the building
- * run's pass is refused by name (VERDICT_BY_BUILDER, independent-qa-verdict-e2e), and with
+ * run's pass is kept and never counts, marked the builder's own (VERDICT_BY_BUILDER, ISS-2415), and with
  * `release.approval.required` a release run with no approval makes no production act
  * (RELEASE_APPROVAL_REQUIRED), its refusal naming the gate that holds it (BC-11). The profile is
  * set through the gates door (BC-12). Through the app's own routes, against real Postgres.
@@ -184,6 +184,14 @@ const builderPass = (issueId: string) =>
     }),
   );
 
+/** Criterion 2's latest verdict as the issue's criteria read shows it. */
+async function latestOf(issueId: string): Promise<unknown> {
+  const d = (await ok(api(boxToken, 'GET', `/api/issues/${issueId}/criteria`))) as {
+    criteria: { n: number; latest: unknown }[];
+  };
+  return d.criteria.find((c) => c.n === 2)?.latest;
+}
+
 async function bc2(req: string): Promise<{ verdict: string; notCounted: string | null }> {
   const d = (await ok(onProject('GET', `/requirements/${req}`))) as {
     standing: {
@@ -204,32 +212,32 @@ describe("REQ-76 BC-7: the builder's own verdict", () => {
     const res = await builderPass(issue.id);
     expect(res.notCounted).toBeNull();
     expect(await bc2(req)).toEqual({ verdict: 'passing', notCounted: null });
+    // counted, yet still shown as the builder's own (ISS-2415)
+    expect(res.byBuilder).toBe(true);
+    expect(await latestOf(issue.id)).toMatchObject({ verdict: 'pass', byBuilder: true });
   });
 
-  it('standard with builder_verdict enforced refuses it by name, VERDICT_BY_BUILDER, and writes nothing', async () => {
+  // ISS-2415 (owner 2027-01-01: record agents' acts, never limit them): enforced, the gate decides
+  // only whether the pass counts; the verdict is kept and shown marked as the builder's own
+  it('standard with builder_verdict enforced records it, marked the builder\'s own, never refused', async () => {
     await profile('standard', { builder_verdict: 'enforce' });
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await buildingRun(issue.key);
-    const res = await api(boxToken, 'POST', `/api/issues/${issue.id}/verdicts`, {
-      criterion: 2,
-      verdict: 'pass',
-      reason: 'pass on the running build',
-      identity: { kind: 'commit', sha: NEW },
-      evidence: ['diff.txt'],
-      judge: 'review',
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(422);
-    expect(
-      ((res.body as { error?: { refusals?: { code: string }[] } }).error?.refusals ?? []).map(
-        (r) => r.code,
-      ),
-    ).toEqual(['VERDICT_BY_BUILDER']);
+    const res = (await builderPass(issue.id)) as {
+      byBuilder: boolean;
+      notCounted: { code: string } | null;
+    };
+    expect(res.byBuilder).toBe(true);
+    expect(res.notCounted?.code).toBe('VERDICT_BY_BUILDER');
     const [n] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE issue_id = ${issue.id}`,
     );
-    expect(n?.n).toBe(0);
-    expect(await bc2(req)).toEqual({ verdict: 'not_judged', notCounted: null });
+    expect(n?.n).toBe(1);
+    expect(await latestOf(issue.id)).toMatchObject({ verdict: 'pass', byBuilder: true });
+    const standing = await bc2(req);
+    expect(standing.verdict).not.toBe('passing');
+    expect(standing.notCounted).toContain('own builder');
   });
 
   it('yolo counts it: the write names nothing uncounted and the BC reads passing', async () => {

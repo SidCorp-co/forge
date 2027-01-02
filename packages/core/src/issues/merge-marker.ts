@@ -16,6 +16,7 @@ import {
   vouchedCommit,
 } from './commit-landing.js';
 import * as designMark from './design-mark.js';
+import { type LandingEvidence, landingEvidenceOf, landingLacks } from './gate-log.js';
 import { type HostMerge, hostMergeOfMark } from './host-mark.js';
 import {
   CLEAR_THE_MARK,
@@ -323,7 +324,13 @@ async function writeMarkTrail(
   args: MergeMarkArgs,
   prior: IssueRow,
   stamp: Stamp,
-): Promise<{ mark: MergeMarkKind; markDetail: string; said: MarkSaid; by: MarkSaidBy }> {
+): Promise<{
+  mark: MergeMarkKind;
+  markDetail: string;
+  said: MarkSaid;
+  by: MarkSaidBy;
+  evidence: LandingEvidence | null;
+}> {
   const { id: issueId, projectId } = args.issue;
   const { result, claimedCommit } = stamp;
   const marking = args.op === 'mark';
@@ -354,11 +361,16 @@ async function writeMarkTrail(
     commit,
     claimedTarget: stamp.claimedTarget ?? null,
   });
+  // what the landing held, recorded on its trail and shown on the issue; it refuses nothing (ISS-2415)
+  const evidence = marking
+    ? await landingEvidenceOf(tx, { issueId, commit, criteria: args.criteria ?? [] })
+    : null;
+  const lacks = evidence ? landingLacks(evidence) : null;
   const unmarked = await unmarkTrailOf(tx, prior, marking ? null : { reason: args.reason });
   const audit = await writeAuditComment(
     issueId,
     args.actor.commentAuthorId,
-    `${label}${unmarked.reason ? ` — ${unmarked.reason}` : ''}${args.note ? ` — ${args.note}` : ''}${unchanged}${marking ? `\n${markDetail}` : ''}`,
+    `${label}${unmarked.reason ? ` — ${unmarked.reason}` : ''}${args.note ? ` — ${args.note}` : ''}${unchanged}${marking ? `\n${markDetail}` : ''}${lacks ? `\nLanding evidence: ${lacks}.` : ''}`,
     tx,
     args.note ? '/note' : undefined,
   );
@@ -378,6 +390,7 @@ async function writeMarkTrail(
           said,
           run,
           commitReading: reading,
+          ...(evidence ? { evidence } : {}),
         }
       : { ...trail, op: 'unmark', ...unmarked },
   );
@@ -420,7 +433,7 @@ async function writeMarkTrail(
           },
         ]),
   ]);
-  return { mark, markDetail, said, by };
+  return { mark, markDetail, said, by, evidence };
 }
 
 export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
@@ -443,6 +456,8 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
   by: MarkSaidBy;
   /** What the repository said of the commit this call named, where it was asked; never a refusal. */
   commitReading: CommitReading | null;
+  /** What the landing held of its evidence, as its trail records it; null on an unmark. */
+  landingEvidence: LandingEvidence | null;
 }> {
   const prior = await findIssueById(input.issue.id);
   if (!prior) throw notFound('issue not found');
@@ -472,7 +487,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
   const later = preflight ? await laterLandingOf(landed, prior) : null;
 
   // The stamp, its audit comment and their events commit together or not at all.
-  const { stamp, mark, markDetail, said, by } = await db.transaction(async (tx) => {
+  const { stamp, mark, markDetail, said, by, evidence } = await db.transaction(async (tx) => {
     let stamp: Stamp = {
       result: {
         wrote: true,
@@ -507,6 +522,7 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
       said,
       by,
       commitReading,
+      landingEvidence: null,
     };
   }
   return {
@@ -518,5 +534,6 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
     said,
     by,
     commitReading,
+    landingEvidence: evidence,
   };
 }

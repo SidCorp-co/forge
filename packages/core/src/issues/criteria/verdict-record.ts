@@ -284,8 +284,9 @@ function misrouted(criterion: number, routed: CriterionJudge): VerdictRefusal {
 
 /**
  * Insert one verdict, refused by name where the draft, its criterion or its design is wrong. It
- * answers, by name, where the verdict is kept and will never count (`notCounted`), and marks a
- * builder's pass that counts only under the cutover (`countedUnderCutover`). A run sending its own
+ * answers, by name, where the verdict is kept and will never count (`notCounted`), marks a
+ * builder's pass that counts only under the cutover (`countedUnderCutover`), and marks any verdict
+ * the building run recorded as its own (`byBuilder`): kept and shown, never refused (ISS-2415). A run sending its own
  * latest verdict on the criterion again, word for word, is answered that row, `duplicate`, and
  * nothing is written (`verdict-repeat.ts`).
  */
@@ -314,6 +315,7 @@ export async function recordVerdict(
   duplicate: boolean;
   notCounted: NotCounted | null;
   countedUnderCutover: boolean;
+  byBuilder: boolean;
 }> {
   const { issue, draft, author } = args;
   const fault = verdictDraftFault(draft) ?? acceptanceShapeFault(draft);
@@ -433,23 +435,17 @@ export async function recordVerdict(
   if (!row) throw new Error('criterion_verdicts insert returned no row');
   // the builder rule is computed as the verdict is written, inside its transaction (`builder-facts.ts`)
   await keepBuilderFacts(tx, [issue.id]);
-  // read through the same builder rule every count of proof reads, as the criteria read answers it
-  const { notCounted, countedUnderCutover: underCutover } = await countingOfOne(
+  // read through the same builder rule every count of proof reads; a builder's own verdict is kept
+  // and marked, never refused (ISS-2415)
+  const {
+    notCounted,
+    countedUnderCutover: underCutover,
+    byBuilder,
+  } = await countingOfOne(
     tx,
     issue.projectId,
     { id: row.id, verdict: draft.verdict },
   );
-  // Where gate `builder_verdict` is enforced, the run that built the issue does not judge it
-  // (REQ-137 BC-4, ISS-1993): the pass or short is refused by name and rolled back with the rest of
-  // this write, never kept as uncounted evidence beside the checker's own.
-  if (notCounted) {
-    throw verdictRefused({
-      code: 'VERDICT_BY_BUILDER',
-      criterion: draft.criterion,
-      path: '/run',
-      detail: `criterion ${draft.criterion}'s ${draft.verdict} is recorded by the run that built this issue, and where its gate profile enforces gate \`builder_verdict\` (gates.overrides.builder_verdict relaxes it) the builder does not judge its own work: another run, declared \`--role reviewer\` or \`--role qa\`, records it, and a \`fail\` is still taken from anyone. A judge on the building run's box names itself in \`run\`. Why this run reads as the builder: ${notCounted.detail}. Nothing was written.`,
-    });
-  }
   await keepFailAsCorrection(tx, {
     issue,
     verdictId: row.id,
@@ -468,6 +464,7 @@ export async function recordVerdict(
       ...verdictProbeFields(draft.verdict, route?.class ?? null, probeId, draft.probe),
       ...(runSessionId ? [{ key: 'run-session', value: runSessionId }] : []),
       ...(underCutover ? [{ key: 'counted-under-cutover', value: 'true' }] : []),
+      ...(byBuilder ? [{ key: 'by-builder', value: 'true' }] : []),
     ],
     commentId: args.commentId ?? null,
   });
@@ -501,5 +498,5 @@ export async function recordVerdict(
       failed,
     });
   }
-  return { id: row.id, duplicate: false, notCounted, countedUnderCutover: underCutover };
+  return { id: row.id, duplicate: false, notCounted, countedUnderCutover: underCutover, byBuilder };
 }

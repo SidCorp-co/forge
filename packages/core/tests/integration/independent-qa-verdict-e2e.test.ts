@@ -1,8 +1,8 @@
 /**
  * Independent QA holds in the kernel, not in prompt text (ISS-475, REQ-36 BC-16, REQ-74 BC-2,
  * REQ-45 BC-1). Under `qa: independent` a verdict counts only where a run other than the building
- * run recorded it: the building run's own pass or short is refused by name, VERDICT_BY_BUILDER, and
- * nothing is written (REQ-137 BC-4, ISS-1993), where gate builder_verdict is enforced. Who recorded it is the run session the
+ * run recorded it: the building run's own pass or short is kept, marked the builder's own and named
+ * VERDICT_BY_BUILDER as never counting, and never refused (ISS-2415, owner 2027-01-01), where gate builder_verdict is enforced. Who recorded it is the run session the
  * write resolves (`run`, else the session holding the issue's lease on the caller's box), and the
  * building run is the one that took the issue before its work landed, so a judge run declared over
  * the issue at awaiting_release, on the builder's own box, is not it and its pass counts. The move to
@@ -220,41 +220,45 @@ async function recordedSession(verdictId: string): Promise<string | null> {
 const codes = (res: { body: unknown }): string[] =>
   (((res.body as Doc).error?.refusals ?? []) as Doc[]).map((r) => String(r.code));
 
-/** The write the builder's own pass or short gets: refused by name, nothing kept (ISS-1993, REQ-137 BC-4). */
-async function refusedAsBuilder(
+/** The write the builder's own pass or short gets: kept and marked its own, never counting, never refused (ISS-2415). */
+async function keptAsBuilder(
   issueId: string,
   res: { status: number; body: unknown },
   detail?: string[],
 ): Promise<void> {
-  expect(res.status, JSON.stringify(res.body)).toBe(422);
-  expect(codes(res)).toEqual(['VERDICT_BY_BUILDER']);
-  const refusal = (((res.body as Doc).error?.refusals ?? []) as Doc[])[0] as Doc;
-  expect(String(refusal.detail)).toContain('Nothing was written.');
-  for (const part of detail ?? []) expect(String(refusal.detail)).toContain(part);
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  const body = res.body as Doc;
+  expect(body.byBuilder).toBe(true);
+  expect(body.notCounted?.code).toBe('VERDICT_BY_BUILDER');
+  for (const part of detail ?? []) expect(String(body.notCounted?.detail)).toContain(part);
   const [n] = await rows<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE issue_id = ${issueId} AND verdict <> 'fail'`,
+    sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE id = ${String(body.verdictId)}`,
   );
-  expect(n?.n, 'the refused pass or short left no row').toBe(0);
+  expect(n?.n, 'the builder’s pass or short is kept').toBe(1);
 }
 
-describe('c1: the building run records no pass or short of its own work: refused by name VERDICT_BY_BUILDER', () => {
-  it("refuses the building run's pass on an observable criterion by name, writing nothing, and the count reads it unproven", async () => {
+describe('c1: the building run’s own pass or short is kept, marked its own, and never counts', () => {
+  it("keeps the building run's pass on an observable criterion, marked the builder's, and the count reads it unproven", async () => {
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'open', true);
 
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
 
     expect((await bc(req, 'BC-1')).verdict).toBe('not_judged');
     const events = await ok(api(token, 'GET', `/api/issues/${issue.id}/events?kind=verdict`));
-    expect(events.items as Doc[], 'no verdict event was left by the refusal').toEqual([]);
+    const fields = ((events.items as Doc[])[0]?.fields ?? []) as Doc[];
+    expect(fields, 'the verdict record names it the builder’s').toContainEqual({
+      key: 'by-builder',
+      value: 'true',
+    });
   });
 
-  it("the building run's refused pass leaves nothing to start counting once a judge takes the issue's lease from it", async () => {
+  it("the building run's kept pass does not start counting once a judge takes the issue's lease from it", async () => {
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'open', true);
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
     const judge = await declaredRun(issue.key, 'awaiting_release', true);
     // the judge's run opened after the builder's verdict, as a release judge's does
     await db.execute(
@@ -266,27 +270,27 @@ describe('c1: the building run records no pass or short of its own work: refused
     expect(one.verdict).toBe('not_judged');
   });
 
-  it('refuses a short the same, and takes a fail and a skip: a fail is taken from whoever writes it', async () => {
+  it('keeps a short the same, and takes a fail and a skip: a fail is taken from whoever writes it', async () => {
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'in_progress', true);
 
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'short'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'short'));
     expect((await ok(verdict(issue.id, 1, 'skipped'))).notCounted).toBeNull();
     expect((await ok(verdict(issue.id, 1, 'fail'))).notCounted).toBeNull();
     expect((await bc(req, 'BC-1')).verdict).toBe('failing');
   });
 
-  it("refuses the building run's pass on a code property too: no builder's pass is recorded", async () => {
+  it("keeps the building run's pass on a code property too, never counting it", async () => {
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'open', true);
 
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 2, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 2, 'pass'));
     expect((await bc(req, 'BC-2')).verdict).toBe('not_judged');
   });
 
-  it('under qa: self the same pass is refused as well (ISS-683, REQ-74 BC-2, ISS-1993)', async () => {
+  it('under qa: self the same pass is kept and never counts as well (ISS-683, REQ-74 BC-2, ISS-1993)', async () => {
     await truncateAll();
     await world('self');
     const req = await agreedRequirement();
@@ -298,7 +302,7 @@ describe('c1: the building run records no pass or short of its own work: refused
       // before the cutover the pass still counts, marked (BUILDER_PASS_CUTOVER)
       expect(res.status, JSON.stringify(res.body)).toBe(201);
     } else {
-      await refusedAsBuilder(issue.id, res);
+      await keptAsBuilder(issue.id, res);
       expect((await bc(req, 'BC-1')).verdict).toBe('not_judged');
     }
   });
@@ -349,7 +353,7 @@ describe('a run declared after the work landed is not its builder, whatever stat
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'in_progress', true);
 
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'), [
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'), [
       'declared while this issue stood at `in_progress` with no merge recorded',
       '`awaiting_release`',
       'declare a new judge run',
@@ -365,7 +369,7 @@ describe('a run declared after the work landed is not its builder, whatever stat
        WHERE id = ${issue.id}`);
     await declaredRun(issue.key, 'in_progress', true);
 
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
     expect(await bc(req, 'BC-1')).not.toMatchObject({ verdict: 'passing' });
   });
 });
@@ -375,7 +379,7 @@ describe('c2: the independent judge on the release is the verdict that counts', 
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'open', true);
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
     const judge = await declaredRun(issue.key, 'awaiting_release', true);
 
     const res = await ok(verdict(issue.id, 1, 'pass'));
@@ -391,7 +395,7 @@ describe('c2: the independent judge on the release is the verdict that counts', 
     await declaredRun(issue.key, 'open', true);
     const judge = await declaredRun(issue.key, 'closed', false);
 
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
     const named = await ok(verdict(issue.id, 1, 'pass', { run: judge.boxRunId }));
 
     expect(named.notCounted).toBeNull();
@@ -409,22 +413,20 @@ describe('c2: the independent judge on the release is the verdict that counts', 
     const [before] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE issue_id = ${issue.id}`,
     );
-    const res = await verdict(issue.id, 1, 'pass');
-    expect(res.status, JSON.stringify(res.body)).toBe(422);
-    expect(codes(res)).toEqual(['VERDICT_BY_BUILDER']);
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
     const [after] = await rows<{ n: number }>(
       sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE issue_id = ${issue.id}`,
     );
-    expect(after?.n, 'the refused pass wrote nothing beside the judge’s').toBe(before?.n);
+    expect(after?.n, 'the builder’s pass is kept beside the judge’s').toBe(Number(before?.n) + 1);
     expect(await bc(req, 'BC-1')).toMatchObject({ verdict: 'passing' });
   });
 
-  it('moves the landed issue to awaiting_release with no verdict on it: none is asked, the builder’s pass being refused', async () => {
+  it('moves the landed issue to awaiting_release with no verdict on it: none is asked, the builder’s pass never counting', async () => {
     await seedProjectDocument(projectId, ownerId, { environments: {} });
     const req = await agreedRequirement();
     const issue = await issueTracing(req);
     await declaredRun(issue.key, 'open', true);
-    await refusedAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
+    await keptAsBuilder(issue.id, await verdict(issue.id, 1, 'pass'));
     await withKernelMarker(db, (tx) =>
       tx.execute(sql`UPDATE issues SET merged_at = now() WHERE id = ${issue.id}`),
     );
