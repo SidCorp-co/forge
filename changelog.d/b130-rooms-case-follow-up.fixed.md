@@ -1,1 +1,0 @@
-**A case's follow-up time always reaches someone who can act.** A case waiting on the room agent or the asker wakes its project's master at its follow-up time and stays on the master's owed list until it moves.

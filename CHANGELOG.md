@@ -9,6 +9,46 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1206] - 2027-01-02
+
+Honest run and room reports, real-app Android boxes, and Coolify app creation with tested backups
+
+### Added
+
+- **An Android box keeps the keyboard a judge chose, and its keyboard screenshot reaches the issue.** The box sets Gboard again when the test driver swaps it out, and a phone read survives the emulator briefly reconnecting.
+- **Agents reach past an existing Coolify target.** An agent creates an application from a bound one, sets its health check and rolling replace, and schedules, runs and test-restores a bound database's backups into a scratch database.
+- **A release shipped before its source host was bound can now get its version tag.** The release tag call backfills the tag at the release's recorded commit, records who did it on the release, and its page shows the tag.
+- **Masters can find refused messages and misplaced promises.** A room's actions read filters by kind, tool and error code and states its limit; one promise reads from any project it was charged to, open, kept or released.
+- **A scheduled run records what it read first, and unplaced failures are listed.** A run record takes `readFirst` and `failure`; the fire page shows them, and the Fires tab lists each refused deploy or repository read naming neither.
+- **The capability check names who to ask for an account or a human step.** A project records its holders, never a value; the check names them, else the coordinator or master before the owner.
+- **A master resumes a box run whose core session failed.** `forge-runner run resume <run>` opens the run a session again: its lease returns, its issue goes back to in progress, and its tree is kept.
+
+### Changed
+
+- **A builder's own verdict and a landing's gate are recorded and shown, never refused.** A verdict its builder recorded reads Builder's own; each merge mark keeps its gate log's exit and unjudged claims, read under Landing gate.
+
+### Fixed
+
+- **A case's follow-up time always reaches someone who can act.** A case waiting on the room agent or the asker wakes its project's master at its follow-up time and stays on the master's owed list until it moves.
+- **A hold on the draft release counts.** A row held until the draft's version ships or is aborted reads held, not silent, until that version ships or the hold's date passes.
+- **A room post's picture carries its caption.** The room-reply guide teaches a caption beside each picture: the page shown and its device class (phone, tablet or desktop), at most three short lines, and no pixel widths.
+- **A decision answers an open question only when it says so.** Naming a question no longer makes it stale; the decision's `answers` field names the question it answers, and one naming no open question is refused `EVENT_ANSWERS_UNKNOWN`.
+- **A wait nobody acts on comes back to the project's master.** A day-old case with no follow-up time joins the master's owed list; the room agent asks whoever an agreed option hands the work to, recording who, where and when.
+- **The master's thread read shows the room agent's technical posts.** A post the room agent raised into a thread by the technical route is listed in that thread, with its chat message id.
+- **A room word approves only a yes to the act it answers, once.** A no, a wait, a complaint or an unmarked question approves nothing; read-only database accounts and declared reads wait only where the tier policy holds them.
+- **The issue read points at its comments and activity.** `GET /api/issues/:id` answered `comments: []` over an issue holding comments; it now names how many it holds and the route that lists them, for comments and activity alike.
+- **Quote debts no longer land on Forge's copies of issues, and a lesson anchor must name a live requirement behaviour.** Old copy debts leave the ledger with why; a genuine quote's debt names the door that corrects it.
+- **Approving a release no longer refuses a criterion the release list counts as fixed.** A later pass in the release's lineage now supersedes a fail at the build approval was asked at, at the approve step too.
+- **The owner hears when a box stops starting a project's master, at once.** The alert goes out when the box reports it stopped, even while the old session still beats, and is not lost when that old process ends.
+- **A member's message is no longer refused when another write meets its thread.** The thread is locked before the message is written, and a deadlock or serialization abort is run again up to twice before it counts as unhandled.
+- **An org account set a project declares now reads usable on its testing profile.** Writing the set, declaring it, or writing the profile or environment naming it runs the sign-in check; a refusal reads by name.
+- **A dated hold naming a chat member reads as naming them.** A member the room record also marks a bot, a writer known by display name, and a later name in "waits on A, then B" all count.
+- **A held desktop box names the hold to an X tool.** An X tool opening the box's display while a person holds it is refused at once with `BOX_HELD_BY_PERSON`, not a bare `BadAccess`.
+- **A verdict under a run core failed says so.** A verdict naming a run of the calling box whose core session failed is refused `VERDICT_RUN_FAILED` with why and when, and the resume its master sends, not `VERDICT_RUN_UNKNOWN`.
+- **A landed run tree goes even after its batch branch is deleted.** The release reads its commits against origin's default branch, fetched first; unlanded or uncommitted work still keeps the tree.
+- **Judges keep their evidence at a requirement.** A verdict at a requirement cites a file uploaded to a note on it; a file it does not hold, or a machine path, is refused with where to upload.
+- **The room agent speaks as one voice about work in Forge.** It says who does the work in the first person or as what happens to the thing, never naming another side or project, in any room.
+
 ## [0.4.0-dev.1204] - 2027-01-01
 
 Masters restart once an old process ends, and server orders follow the tier policy

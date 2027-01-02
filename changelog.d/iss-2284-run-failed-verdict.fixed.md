@@ -1,1 +1,0 @@
-**A verdict under a run core failed says so.** A verdict naming a run of the calling box whose core session failed is refused `VERDICT_RUN_FAILED` with why and when, and the resume its master sends, not `VERDICT_RUN_UNKNOWN`.

@@ -1,1 +1,0 @@
-**Agents reach past an existing Coolify target.** An agent creates an application from a bound one, sets its health check and rolling replace, and schedules, runs and test-restores a bound database's backups into a scratch database.

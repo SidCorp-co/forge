@@ -1,1 +1,0 @@
-**Approving a release no longer refuses a criterion the release list counts as fixed.** A later pass in the release's lineage now supersedes a fail at the build approval was asked at, at the approve step too.
