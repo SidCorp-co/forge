@@ -9,6 +9,7 @@ import {
 } from '@forge/contracts/org-secrets';
 import { secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
 import { SUPPORT_OWNER_CREDENTIAL_SCOPE } from '@forge/contracts/support';
+import { shortAccountFieldOf } from '@forge/contracts/test-account-fields';
 import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { and, eq } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -132,6 +133,14 @@ export async function writeOrgSecret(input: {
     throw refuse(
       'ORG_SECRET_TOO_SHORT',
       `${ref} holds ${input.value.length} characters, and the log scrubber replaces only values of at least ${SCRUB_MIN_SECRET_LENGTH}; store a longer value. Nothing was written.`,
+      '/value',
+    );
+  }
+  const short = shortAccountFieldOf(input.value, SCRUB_MIN_SECRET_LENGTH);
+  if (short !== null) {
+    throw refuse(
+      'ORG_SECRET_TOO_SHORT',
+      `${ref} holds a \`${short}\` shorter than ${SCRUB_MIN_SECRET_LENGTH} characters, and a job's output is scrubbed of each field of an account only from ${SCRUB_MIN_SECRET_LENGTH}; store a longer one. Nothing was written.`,
       '/value',
     );
   }

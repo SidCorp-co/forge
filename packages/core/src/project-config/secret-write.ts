@@ -20,6 +20,8 @@
  */
 
 import { secretRefOf } from '@forge/contracts/project-config';
+import { shortAccountFieldOf } from '@forge/contracts/test-account-fields';
+import { SCRUB_MIN_SECRET_LENGTH } from '@forge/observability';
 import { db, type Tx } from '../db/client.js';
 import { type SignInAnswer, trySignIn } from '../integrations/deploy/index.js';
 import { encryptSecret, fingerprintSecret, isVaultConfigured } from '../integrations/index.js';
@@ -162,6 +164,14 @@ export async function writeSecret(input: {
   if (input.value.trim() === '') {
     const detail = `${ref} was given a value of blanks alone, which is no secret; send the value itself. Nothing was written.`;
     return { ok: false, refusals: [{ code: 'SECRET_VALUE_BLANK', path: '/value', detail }] };
+  }
+  const short = shortAccountFieldOf(input.value, SCRUB_MIN_SECRET_LENGTH);
+  if (short !== null) {
+    const detail = `${ref} holds a \`${short}\` shorter than ${SCRUB_MIN_SECRET_LENGTH} characters, and a job's output is scrubbed of each field of an account only from ${SCRUB_MIN_SECRET_LENGTH}; store a longer one. Nothing was written.`;
+    return {
+      ok: false,
+      refusals: [{ code: 'SECRET_FIELD_TOO_SHORT_TO_SCRUB', path: '/value', detail }],
+    };
   }
   const at = { projectId, scope: input.scope, name: input.name, ref };
   const shapes = await shapeRefusals(at, input.value);
