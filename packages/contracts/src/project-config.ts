@@ -94,6 +94,7 @@ export type ConfigRefusalCode = (typeof CONFIG_REFUSAL_CODES)[number];
 /** What a deploy provider answers when it checks a binding's target. */
 const BINDING_TARGET_REFUSAL_CODES = [
 	"COOLIFY_APPLICATION_UNKNOWN",
+	"COOLIFY_DATABASE_UNKNOWN",
 	"COOLIFY_UNREACHABLE",
 	"SOURCE_HOST_MISMATCH",
 	"SOURCE_REPOSITORY_LOCAL",

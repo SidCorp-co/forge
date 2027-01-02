@@ -111,6 +111,7 @@ export async function listCoolifyIntegrations(projectId: string) {
         label: t.label,
         resourceUuid: t.resourceUuid,
       })),
+      databases: (row.config as CoolifyConfig | null)?.databases ?? [],
       lastHealthStatus: row.lastHealthStatus,
       breakerOpen: row.breakerOpenedAt !== null,
     })),

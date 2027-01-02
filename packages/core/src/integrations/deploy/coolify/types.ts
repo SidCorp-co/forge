@@ -13,6 +13,15 @@ export interface CoolifyConfig extends Record<string, unknown> {
   baseUrl: string;
   /** Deploy targets for this project+stage (binding-tier). One per Coolify app. */
   targets: CoolifyTarget[];
+  /** Databases the binding covers, which the backup and restore doors take (ISS-2427). */
+  databases?: CoolifyBoundDatabase[];
+}
+
+export interface CoolifyBoundDatabase {
+  label: string;
+  resourceUuid: string;
+  /** The one a restore may write into; a database the project serves from never carries it. */
+  scratch?: boolean;
 }
 
 export interface CoolifySecrets extends Record<string, unknown> {
