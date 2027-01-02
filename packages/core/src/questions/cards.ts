@@ -23,21 +23,21 @@ export const QUESTION_REST_CARDS = {
           'a post naming no message in `answers` is refused `SUPPORT_SETTLES_NEEDS_ANSWERS`, a choice with no `option` `SUPPORT_SETTLES_OPTION_REQUIRED`; a question already answered stays as it is',
       },
       {
+        when: 'you would ask the owner for an account, a device or a human step',
+        do: 'it is the owner’s own only where no other recorded holder has it and the seat you asked first could not do it: read the capability check first, and ask a holder it names where they are',
+        watch:
+          'such an ask is still taken; where a holder is on record its answer carries `holders`, naming who and how to ask them: withdraw it (`POST /api/questions/:id/void`) and go there',
+      },
+      {
         when: 'a choice is yours or your master’s to take under the project’s gate profile',
         do: 'decide it and record the decision on the item, or ask the master with blockerKind master_or_peer',
         watch: 'a routine question to a person is refused QUESTION_AGENT_DECIDES',
       },
       {
-        when: 'the question belongs to another requirement, a feedback item or a contract, not the one your issue delivers',
-        do: 'name it in `about`, always one object: `{"requirement":"REQ-n"}`, `{"feedback":null}` for the item your issue carries, `{"feedback":"FB-n"}`, or `{"contract":"<project>/<contract>"}`',
+        when: 'the question belongs to another requirement, a feedback item or a contract, not the one your issue delivers, or stands on no issue',
+        do: 'name it in `about`, always one object: `{"requirement":"REQ-n"}`, `{"feedback":null}` for the item your issue carries, `{"feedback":"FB-n"}`, or `{"contract":"<project>/<contract>"}`; on no issue, send `projectId` in place of `issueId`, with `about` naming the requirement by its key',
         watch:
-          'a bare `REQ-n` or any other shape is refused `QUESTION_ABOUT_SHAPE`; an `about` naming nothing `QUESTION_ABOUT_UNKNOWN`, `QUESTION_ABOUT_NO_REQUIREMENT` or, with no feedback item or several, `QUESTION_ABOUT_NO_FEEDBACK`',
-      },
-      {
-        when: 'the question stands on no issue',
-        do: 'send `projectId` in place of `issueId`, with `about` naming the requirement by its key',
-        watch:
-          'there `{"requirement":null}` names nothing; no `about` is refused `QUESTION_SUBJECT_REQUIRED`, no `projectId` `QUESTION_PROJECT_REQUIRED`',
+          'a bare `REQ-n` or any other shape is refused `QUESTION_ABOUT_SHAPE`; an `about` naming nothing `QUESTION_ABOUT_UNKNOWN`, `QUESTION_ABOUT_NO_REQUIREMENT` or, with no feedback item or several, `QUESTION_ABOUT_NO_FEEDBACK`; on no issue `{"requirement":null}` names nothing, no `about` is refused `QUESTION_SUBJECT_REQUIRED`, no `projectId` `QUESTION_PROJECT_REQUIRED`',
       },
       {
         when: 'your issue already waits on a merge mark or a design decision',

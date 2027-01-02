@@ -1125,9 +1125,9 @@
     "by": "ISS-2279"
   },
   "POST /api/questions": {
-    "hash": "6ba8c2ebb4c965a6",
-    "on": "2026-12-24",
-    "by": "ISS-2229"
+    "hash": "4c2b00d593c87293",
+    "on": "2027-01-02",
+    "by": "ISS-2284"
   },
   "POST /api/questions/:id/product-decider": {
     "hash": "ff8ed74c6ed9dc61",
