@@ -319,6 +319,32 @@ describe('only work the box reads on its disk keeps a run alive, never its proce
   }, 120_000);
 });
 
+describe('one run’s checkout counts stay on that run (ISS-2396 c1)', () => {
+  it('two runs reporting different counts each read back their own', async () => {
+    for (const seq of [10, 11]) await issue(seq);
+    const a = await declare(10);
+    const b = await declare(11);
+    const report = (seq: number, unpushedCommits: number, changedFiles: number) =>
+      say('POST', '/api/devices/me/run-sessions/verdict', {
+        projectId,
+        facts: liveFacts(seq, {
+          worktree: { commitAgoMs: 60_000, changedAgoMs: null, unpushedCommits, changedFiles },
+        }),
+      });
+    expect((await report(10, 1, 4)).status).toBe(200);
+    expect((await report(11, 7, 0)).status).toBe(200);
+    const r = await owner('GET', `/api/devices/${deviceId}/runs`);
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    const runs = r.json as unknown as Doc[];
+    const progressOf = (runId: string) => runs.find((x) => x.runId === runId)?.progress;
+    expect(progressOf(a.runId), 'run B’s counts were written on run A').toMatchObject({
+      unpushedCommits: 1,
+      changedFiles: 4,
+    });
+    expect(progressOf(b.runId)).toMatchObject({ unpushedCommits: 7, changedFiles: 0 });
+  }, 120_000);
+});
+
 describe('a run over a room request (ISS-2396 c6)', () => {
   it('a run over a room request opens with no issue, links to the request, and its progress is found by its box run id (ISS-2396 c6)', async () => {
     const connectionId = crypto.randomUUID();

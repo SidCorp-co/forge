@@ -37,7 +37,8 @@ export async function writeRunMetadata(
   const rows = await executor
     .update(pipelineRuns)
     .set(write.touch ? { metadata, updatedAt: sql`now()` } : { metadata })
-    .where(and(eq(pipelineRuns.id, runId), write.when))
+    // drizzle's and() does not parenthesise its parts: a `when` holding OR would widen past this run (ISS-2396 c1)
+    .where(and(eq(pipelineRuns.id, runId), write.when && sql`(${write.when})`))
     .returning({ id: pipelineRuns.id });
   return rows.length > 0;
 }
