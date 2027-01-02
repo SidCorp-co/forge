@@ -16,14 +16,6 @@ vi.mock('./residue.js', () => ({
   residueOf: (ids: string[]) => ids,
   residueReleasesOf: (p: string, ids: readonly string[]) => residueReleasesOf(p, ids),
 }));
-const closeRefusalHeld = vi.fn(async (_ids: readonly string[]) => new Set<string>());
-vi.mock('./unclosed-hold.js', () => ({
-  closeRefusalHeld: (ids: readonly string[]) => closeRefusalHeld(ids),
-}));
-vi.mock('../issues/index.js', () => ({
-  issueDisplayIds: async (ids: readonly string[]) =>
-    new Map(ids.map((id) => [id, `ISS-${id.toUpperCase()}`])),
-}));
 vi.mock('./promotion-standing.js', () => ({ mergedPromotionOf: vi.fn(async () => 7) }));
 vi.mock('../project-config/index.js', () => ({
   readReleasePath: vi.fn(async () => ({
@@ -79,12 +71,11 @@ describe('heldFactsOf', () => {
     const at = (d: string) => new Date(`2026-12-${d}T00:00:00Z`);
     residueReleasesOf.mockResolvedValue(
       new Map([
-        ['a', { version: '0.34.0', releasedAt: at('20'), refusedCode: 'CLOSE_CRITERION_UNPLACED' }],
-        ['b', { version: '0.33.0', releasedAt: at('10'), refusedCode: null }],
-        ['d', { version: '0.34.0', releasedAt: at('20'), refusedCode: 'CLOSE_CRITERION_UNBUILT' }],
+        ['a', { displayId: 'ISS-A', version: '0.34.0', releasedAt: at('20'), refusedCode: 'CLOSE_CRITERION_UNPLACED' }],
+        ['b', { displayId: 'ISS-B', version: '0.33.0', releasedAt: at('10'), refusedCode: null }],
+        ['d', { displayId: 'ISS-D', version: '0.34.0', releasedAt: at('20'), refusedCode: null }],
       ]),
     );
-    closeRefusalHeld.mockResolvedValue(new Set(['a']));
     const draft = (ids: string[]) => part('draft', { issueIds: ids });
     expect((await heldFactsOf('p', [draft(['a', 'b', 'd'])], false)).residueHeldBy).toEqual([
       { issueId: 'b', displayId: 'ISS-B', version: '0.33.0', refused: null },

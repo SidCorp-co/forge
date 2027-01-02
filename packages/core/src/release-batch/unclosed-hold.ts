@@ -142,21 +142,3 @@ export async function clearStaleRefusalHolds(
   return stale;
 }
 
-/**
- * The issues a release's close refusal still holds (an uncleared `RELEASE_UNCLOSED_*` hold): a record
- * on that release runs the same close into the same refusal, so it is not the act owed (ISS-2276 c34).
- */
-export async function closeRefusalHeld(issueIds: readonly string[]): Promise<Set<string>> {
-  if (issueIds.length === 0) return new Set();
-  const rows = await db
-    .select({ issueId: releaseHolds.issueId })
-    .from(releaseHolds)
-    .where(
-      and(
-        inArray(releaseHolds.issueId, [...issueIds]),
-        inArray(releaseHolds.code, [RELEASE_UNCLOSED_REFUSED, RELEASE_UNCLOSED_QUESTION]),
-        isNull(releaseHolds.clearedAt),
-      ),
-    );
-  return new Set(rows.map((r) => r.issueId.toLowerCase()));
-}

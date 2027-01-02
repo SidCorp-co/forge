@@ -13,10 +13,11 @@ import { rowsOf } from '../db/raw-sql.js';
 import { idOfParts, memoizedPerId, partsOf } from '../db/read-memo.js';
 import { pipelineRuns } from '../db/schema.js';
 import { accountActor, holdingReleaseRunsSql, residueUnchangedSql } from '../issues/index.js';
+import { formatIssueRef } from '../lib/issue-ref.js';
 import { writeRunMetadata } from '../pipeline/index.js';
 import { unclosedOf } from './close-failure.js';
 import { shippedIntoCloseReason } from './close-reason.js';
-import { writeReleaseHolds } from './hold.js';
+import { RELEASE_UNCLOSED_QUESTION, RELEASE_UNCLOSED_REFUSED, writeReleaseHolds } from './hold.js';
 import type { RECORDED_VERIFICATION, RecordedIssue } from './recorded.js';
 import { refuseRelease, type UnclosedIssue } from './refuse.js';
 import { readShippedInRow, type ShippingRelease, shipInto } from './shipped-in.js';
@@ -127,8 +128,10 @@ export async function holdResidue(
 interface ResidueOf {
   version: string;
   releasedAt: Date;
-  /** The code that release's close was refused with, as its run recorded it; null where none was. */
+  /** The code that release's close was refused with, where its hold (`RELEASE_UNCLOSED_*`) still stands; null where nothing holds it. */
   refusedCode: string | null;
+  /** `ISS-nn`, read in the same statement. */
+  displayId: string;
 }
 
 export async function residueReleasesOf(
@@ -155,6 +158,9 @@ async function readResidueReleases(keys: readonly string[]): Promise<Map<string,
     version: string;
     at: Date | string;
     refused: string | null;
+    held: boolean;
+    seq: number | null;
+    prefix: string | null;
   }>(
     await db.execute(sql`
       SELECT DISTINCT ON (a.id, r.project_id) a.id, r.project_id::text AS project_id,
@@ -162,7 +168,12 @@ async function readResidueReleases(keys: readonly string[]): Promise<Map<string,
              (SELECT e ->> 'code' FROM jsonb_array_elements(
                 CASE WHEN jsonb_typeof(r.metadata -> 'rosterRefused') = 'array'
                      THEN r.metadata -> 'rosterRefused' ELSE '[]'::jsonb END) AS e
-               WHERE e ->> 'id' = a.id LIMIT 1) AS refused
+               WHERE e ->> 'id' = a.id LIMIT 1) AS refused,
+             EXISTS (SELECT 1 FROM release_holds h
+                      WHERE h.issue_id = a.id::uuid AND h.cleared_at IS NULL
+                        AND h.code IN (${RELEASE_UNCLOSED_REFUSED}, ${RELEASE_UNCLOSED_QUESTION})) AS held,
+             (SELECT i.iss_seq FROM issues i WHERE i.id = a.id::uuid) AS seq,
+             (SELECT p.issue_prefix FROM projects p WHERE p.id = r.project_id) AS prefix
         FROM pipeline_runs r
         JOIN unnest(${sql.param(ids)}::text[]) AS a(id) ON ${listed('rosterUnclosed')}
        WHERE r.project_id = ANY(${sql.param(projects)}::uuid[])
@@ -179,7 +190,13 @@ async function readResidueReleases(keys: readonly string[]): Promise<Map<string,
         ? [
             [
               key,
-              { version: r.version, releasedAt: new Date(r.at), refusedCode: r.refused ?? null },
+              {
+                version: r.version,
+                releasedAt: new Date(r.at),
+                // a record there runs the same close into the same refusal while its hold stands (ISS-2276 c34)
+                refusedCode: r.held ? (r.refused ?? 'its close refusal') : null,
+                displayId: r.seq === null ? r.id : formatIssueRef(r.prefix, r.seq),
+              },
             ],
           ]
         : [];
