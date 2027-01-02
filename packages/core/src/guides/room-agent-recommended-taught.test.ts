@@ -1,5 +1,6 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
 // @direct-test-of packages/core/drizzle/migrations/0797_the_go_ahead_and_the_form_of_address_open_the_room_agent_guide.sql
+// @direct-test-of packages/core/drizzle/migrations/1007_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to.sql
 // ISS-1799: an owner's "go with your recommendation" or "just handle it" agrees every option the room agent marked
 // recommended in the thread, sub-steps included; it asks first only before deleting data, locking or
 // disabling a real person's account, or a production deploy with no approved release.
@@ -38,6 +39,8 @@ describe('the go-ahead rule is on the first page of the guide, not one page deep
     expect(first).toContain('"theo đề xuất", "xử lý luôn"'); // i18n-allow: quoted owner go-aheads
     expect(first).toContain('do them all, then report what was done');
     expect(first).toContain('only before deleting data');
+    expect(first).toContain('hands the work to another person, ask that person yourself, in a');
+    expect(first).toContain('say in the case who you asked, where and when'); // ISS-2283 c141
   });
   it('names the one form of address, so a mark is never added to a name (ISS-1741 c2)', () => {
     expect(first).toContain('`from.callThem`');

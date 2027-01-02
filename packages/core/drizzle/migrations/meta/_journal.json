@@ -6128,6 +6128,13 @@
       "breakpoints": true
     },
     {
+      "idx": 994,
+      "version": "7",
+      "when": 1870560000000,
+      "tag": "1007_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to",
+      "breakpoints": true
+    },
+    {
       "idx": 996,
       "version": "7",
       "when": 1870732800000,
