@@ -3,8 +3,21 @@
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { HolderKind, ProjectHolder } from '@forge/contracts/project-holders';
 
-const HUMAN_STEP =
-  /\b(captchas?|recaptcha|hcaptcha|turnstile|human (check|verification|step)|not a robot|(a|another) (person|human|someone) to)\b/i;
+// a step is read by what a person does at a sign-up, not by one word: "tick the Cloudflare checkbox" is the captcha too
+const HUMAN_STEP = new RegExp(
+  [
+    'captchas?|recaptcha|hcaptcha|turnstile|not a robot',
+    'human (check|verification|step|challenge)',
+    '(a |another )?(person|human|someone|somebody) to',
+    '(tick|click|check|solve|pass) (the |a )?([\\w-]+ )?(check ?box|challenge)',
+    'cloudflare (check|challenge|verification)',
+    '(phone|sms|identity|id)( number)? (check|verification)',
+    '(sign[- ]?up|registration) (check|verification|challenge)',
+  ]
+    .map((alt) => `\\b(${alt})\\b`)
+    .join('|'),
+  'i',
+);
 
 export function wantsHumanStep(want: string): boolean {
   return HUMAN_STEP.test(want);

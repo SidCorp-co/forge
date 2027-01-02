@@ -2,6 +2,7 @@
 // @direct-test-of packages/core/src/capabilities/index-text.ts
 import { describe, expect, it } from 'vitest';
 import { answerOf } from './check.js';
+import { wantsHumanStep } from './holders-said.js';
 import type { Holdings } from './holdings.js';
 import { holdingsLines } from './index-text.js';
 
@@ -60,6 +61,29 @@ describe('who holds an account or takes a human step (ISS-2396 c8)', () => {
     expect(a.say).toContain('the owner only after they could not');
     expect(a.say).toContain('never pass a check meant for a human yourself');
     expect(a.say).not.toContain('do not tell anyone it is missing');
+  });
+
+  // the 1207 judge: the same step in other words got the test accounts, or "the owner supplies it"
+  it.each([
+    'tick the Cloudflare checkbox to create a test account',
+    'someone to pass the phone number check on the sign-up page',
+    "click I'm not a robot on the registration form",
+    'solve the Cloudflare challenge on sign up',
+  ])('reads %j as a human step, offering no test account', (want) => {
+    const a = answerOf(PROJECT, want, TWO, 'master');
+    expect(a.held).toEqual([]);
+    expect(a.say).toContain('Forge knows of no holder');
+    expect(a.say).toContain('never pass a check meant for a human yourself');
+    expect(a.say).not.toContain('do not tell anyone it is missing');
+    expect(a.say).not.toContain('the owner supplies it');
+  });
+
+  it.each([
+    'a test account to sign in',
+    'the CI check token',
+    'a key to pass the typecheck',
+  ])('does not read %j as a human step', (want) => {
+    expect(wantsHumanStep(want)).toBe(false);
   });
 
   it('names a recorded holder of the step and how to ask them, offering no test account', () => {
