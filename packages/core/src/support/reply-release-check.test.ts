@@ -442,7 +442,7 @@ describe("the replay counts a reply's pictures and each thread's own figures", (
     expect(PROMPT).toContain(PICTURE_LINES_TAUGHT);
   });
 
-  it('a diagram line does not picture a screen, and the audit still reads a replayed reply as taking no look', async () => {
+  it('a diagram line does not picture a screen, and the audit reads a shot line as the look it names, never a diagram line', async () => {
     const drawn = replayedPictures('The sign-in button is visible again.\n[diagram: sign in]');
     expect(drawn).toEqual({ text: 'The sign-in button is visible again.', shots: 0, pictures: 1 });
     // ISS-2398: a fixture masks a name as [name], and the line naming that page keeps it inside
@@ -451,15 +451,28 @@ describe("the replay counts a reply's pictures and each thread's own figures", (
         'Tick it, then save.\n[shot: supplier [name], desktop, marked: the [name] box]\n[diagram: tick [name] → save → map]',
       ),
     ).toEqual({ text: 'Tick it, then save.', shots: 1, pictures: 2 });
-    const report = await releaseReplayCheck({
-      changedFiles: touching,
-      fixtures,
-      allowSynthetic: true,
-      model: says(
-        'The sign-in button is visible again.\n[shot: sign-in page, phone, marked: the button]',
-      ),
-    });
-    expect(report.findings.map((f) => f.rule)).toEqual(['look_before_screen_claim']);
+    const replay = (text: string) =>
+      releaseReplayCheck({
+        changedFiles: touching,
+        fixtures,
+        allowSynthetic: true,
+        model: says(text),
+      });
+    const shot = await replay(
+      'The sign-in button is visible again.\n[shot: sign-in page, phone, marked: the button]',
+    );
+    expect(shot.findings).toEqual([]);
+    const diagram = await replay('The sign-in button is visible again.\n[diagram: sign in]');
+    expect(diagram.findings.map((f) => f.rule)).toEqual(['look_before_screen_claim']);
+  });
+
+  it('tells the model a look opens in the replay, so it never answers that it has not seen the screen (ISS-2398 c3)', () => {
+    const prompt = PROMPT.split(/\s+/).join(' ');
+    expect(prompt).toContain('a look (support.look with mark) always opens');
+    expect(prompt).not.toContain(
+      'You do not see what the look shows, so never say what a screen shows',
+    );
+    expect(prompt).toContain('carries the marked shot of a look you take in this turn');
   });
 
   it("writes each thread's own figures, before and after, on the record and in the reason", async () => {

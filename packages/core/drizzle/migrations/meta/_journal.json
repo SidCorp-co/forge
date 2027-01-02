@@ -6182,6 +6182,13 @@
       "when": 1870992000000,
       "tag": "1012_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to",
       "breakpoints": true
+    },
+    {
+      "idx": 1004,
+      "version": "7",
+      "when": 1871424000000,
+      "tag": "1017_the_room_agent_guide_puts_a_look_before_naming_a_screen_and_every_question_in_the_block",
+      "breakpoints": true
     }
   ]
 }
