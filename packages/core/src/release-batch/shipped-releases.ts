@@ -8,7 +8,7 @@ import { db } from '../db/client.js';
 import { pipelineRuns } from '../db/schema.js';
 import { type ReleaseReadRun, releaseReadRuns } from '../pipeline/index.js';
 import { reportedCommit } from './verify.js';
-import { issueIdsOf } from './versions.js';
+import { issueIdsOf, residueIdsOf } from './versions.js';
 
 /** A release Forge verified shipping: the version it cut and the commit production served. */
 export interface ShippedRelease {
@@ -20,6 +20,8 @@ export interface ShippedRelease {
 /** A shipped release with the issues it carries (`versions.ts:issueIdsOf`) and when it was cut. */
 export interface ShippedReleaseRun extends ShippedRelease {
   issueIds: string[];
+  /** The roster issues it shipped the landing of and could not close (`versions.ts:residueIdsOf`); absent reads as none. */
+  residueIds?: string[];
   cutAt: Date;
   /** The two keys of the run's record the tag the release holds is read from (`head-already-tagged.ts`, ISS-1645); never the whole document (ISS-2299). */
   tagRecord?: { tag?: unknown; tagOwed?: unknown };
@@ -53,6 +55,7 @@ export async function shippedReleaseRuns(
             version: r.version,
             commit: r.commit.toLowerCase(),
             issueIds: issueIdsOf((r.roster ?? {}) as Record<string, unknown>),
+            residueIds: residueIdsOf((r.roster ?? {}) as Record<string, unknown>),
             cutAt: r.cutAt,
             tagRecord: r.tagRecord ?? {},
           },

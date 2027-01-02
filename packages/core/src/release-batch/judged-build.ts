@@ -155,6 +155,24 @@ interface KnownWork {
   releases: ShippedReleaseRun[];
   shippedIn: ShippedReleaseRun | null;
   work: string | null;
+  /** Whether `shippedIn` cut the issue and shipped its landing without closing it (its residue). */
+  residue?: boolean;
+}
+
+/**
+ * The newest shipped release that cut the issue in its roster after its newest landing and could not
+ * close it: its build holds that landing though it carries nothing of it (ISS-2276 c73, 0.4.0-dev.1207).
+ */
+function residueCarrier(
+  issue: JudgedBuildIssue,
+  releases: readonly ShippedReleaseRun[],
+): ShippedReleaseRun | null {
+  if (issue.mergedAt == null) return null;
+  const landedAt = new Date(issue.mergedAt).getTime();
+  const held = releases.filter(
+    (r) => r.residueIds?.includes(issue.id) && r.cutAt.getTime() >= landedAt,
+  );
+  return held[held.length - 1] ?? null;
 }
 
 async function knownWorkOf(issue: JudgedBuildIssue, deps: JudgedBuildDeps): Promise<KnownWork> {
@@ -163,14 +181,22 @@ async function knownWorkOf(issue: JudgedBuildIssue, deps: JudgedBuildDeps): Prom
     withdrawn ? { ...r, issueIds: r.issueIds.filter((id) => id !== issue.id) } : r,
   );
   const carrying = releases.filter((r) => r.issueIds.includes(issue.id));
-  const shippedIn = carrying[carrying.length - 1] ?? null;
+  const carried = carrying[carrying.length - 1] ?? null;
+  const residue = residueCarrier(issue, releases);
+  const shippedIn =
+    residue && (!carried || carried.cutAt.getTime() < residue.cutAt.getTime()) ? residue : carried;
   const merged = issue.mergedCommitSha?.trim().toLowerCase() ?? '';
-  return { releases, shippedIn, work: shippedIn?.commit ?? (WHOLE.test(merged) ? merged : null) };
+  return {
+    releases,
+    shippedIn,
+    work: shippedIn?.commit ?? (WHOLE.test(merged) ? merged : null),
+    residue: shippedIn !== null && shippedIn === residue,
+  };
 }
 
 async function liveJudgedBuild(
   issue: JudgedBuildIssue,
-  { releases, shippedIn, work }: KnownWork,
+  { releases, shippedIn, work, residue }: KnownWork,
   deps: JudgedBuildDeps,
 ): Promise<JudgedBuild> {
   const served = await deps.served(issue.projectId);
@@ -199,6 +225,11 @@ async function liveJudgedBuild(
     return isLive(`${where} serves release ${liveRelease.version}, which shipped this issue`);
   }
   if (!work) return fallback(issue, null, `${where} serves \`${live}\``);
+  if (work === live && residue && shippedIn) {
+    return isLive(
+      `${where} serves release ${shippedIn.version}, which cut this issue after its landing and shipped that landing, though it could not close the issue`,
+    );
+  }
   if (work === live) return isLive(`${where} serves the commit this issue shipped at`);
   const built = fallback(
     issue,

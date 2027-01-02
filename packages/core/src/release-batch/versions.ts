@@ -68,6 +68,17 @@ export const issueIdsOf = (meta: Record<string, unknown>): string[] => {
 };
 
 /**
+ * A release's residue: the roster issues it cut and shipped the landing of, but whose close it could
+ * not make (`rosterUnclosed`, less those closed since). Not carried by it, yet its build holds their
+ * landing (ISS-2276 c73).
+ */
+export const residueIdsOf = (meta: Record<string, unknown>): string[] => {
+  const closed = new Set(idsIn(meta.rosterClosed));
+  const superseded = supersededIdsIn(meta);
+  return idsIn(meta.rosterUnclosed).filter((id) => !closed.has(id) && !superseded.has(id));
+};
+
+/**
  * The branch a recorded landing put its release on, where production does not deploy from that
  * branch; null for every other run. Such a release landed and nothing deployed it: no production
  * reading says production serves it (`recorded-landing.ts`), so it reads `landed`, never `shipped`.

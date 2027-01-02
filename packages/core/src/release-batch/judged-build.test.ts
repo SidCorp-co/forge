@@ -302,3 +302,29 @@ describe('what the live build holds of verdict commits', () => {
     });
   });
 });
+
+// ISS-2276 c73: 0.4.0-dev.1207 cut ISS-2276 after its landing e228e1175d and shipped at 4738c9ad06, but
+// could not close it (its residue); judged-build named the landing and "no release Forge verified carries it yet".
+describe('an issue a shipped release cut after its landing and could not close', () => {
+  const LANDED = new Date('2027-01-02T13:16:44Z');
+  const issue = { id: 'iss-2276', projectId: 'p1', mergedAt: LANDED, mergedCommitSha: sha('e') };
+  const dev1206 = release('0.4.0-dev.1206', sha('a'), [], new Date('2027-01-02T08:42:00Z'));
+  const dev1207 = {
+    ...release('0.4.0-dev.1207', sha('b'), [], new Date('2027-01-02T13:20:00Z')),
+    residueIds: ['iss-2276'],
+  };
+
+  it('names the shipped release whose build holds the landing, served live', async () => {
+    const built = await judgedBuildOf(issue, deps(dev1207.commit, [dev1206, dev1207]));
+    expect(built).toMatchObject({ sha: dev1207.commit, source: 'live', version: '0.4.0-dev.1207' });
+    expect(built.basis).toContain('0.4.0-dev.1207');
+    expect(built.basis).not.toContain('no release Forge verified');
+  });
+
+  it('never names a release cut before the landing, whose residue it was', async () => {
+    const early = { ...dev1206, residueIds: ['iss-2276'] };
+    const built = await judgedBuildOf(issue, deps(early.commit, [early]));
+    expect(built.version).not.toBe('0.4.0-dev.1206');
+    expect(built.sha).toBe(sha('e'));
+  });
+});
