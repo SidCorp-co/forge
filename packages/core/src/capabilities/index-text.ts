@@ -144,6 +144,14 @@ export function holdingsLines(holdings: Holdings, audience: CapabilityAudience):
         ? (n) => `- Test accounts: ${counted(accounts, n)}; ${accountDoor}.`
         : at('- Test accounts: none in a testing profile.'),
   });
+  const onBoxes = (holdings.boxLogins ?? []).map(
+    (l) => `${l.name} (${l.role}, ${l.environment}) on box ${l.box} at ${l.path}`,
+  );
+  if (onBoxes.length > 0) {
+    held.push({
+      line: (n) => `- Test logins kept on a box, not in Forge: ${counted(onBoxes, n)}.`,
+    });
+  }
   for (const a of holdings.accounts.filter((h) => h.unaddressed).slice(0, NAMED_MAX)) {
     if (!a.unaddressed) continue;
     const { projectId, scope, name, adminOnly } = a.unaddressed;

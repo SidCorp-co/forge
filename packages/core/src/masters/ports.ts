@@ -303,6 +303,7 @@ export interface LiveCheckOwed {
   unreached?: string[];
   judgedAt?: string;
   build?: string;
+  onBox?: string;
 }
 
 export type LiveCheckWait =
@@ -317,6 +318,7 @@ export interface LiveCheckWaiting extends LiveCheckOwed {
 export interface JudgingEnvironmentRead {
   name: string;
   testing: string | null;
+  boxLogins?: { name: string; role: string; box: string; path: string }[];
 }
 
 export interface ReleaseActOwed {
