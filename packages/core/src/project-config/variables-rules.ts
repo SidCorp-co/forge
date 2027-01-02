@@ -184,11 +184,6 @@ export function rulingRead(input: {
   return { kind: 'lacking', ask: { lacks, who } };
 }
 
-/**
- * The way that needs no ruling, said before the ask for one (ISS-2284 c95, FB-1803): work owed on an
- * issue merged on the deploy branch is read by a run declared over it, a closed one once its close is
- * undone, so the master declares that run first and asks a person only where no such issue exists.
- */
 function mergedFirst(environment: DeclaredEnvironment): string {
   if (!environment.deploysFrom) return '';
   return ` Where the act is work owed on an issue merged on \`${environment.deploysFrom}\`, declare a run over that issue first and it reads the variable with no ruling, so nobody is asked for one; a closed one is reopened first (undo its close with the reason, then declare the run again). A master's own read works no issue, so it declares that run. Ask for a ruling only where no such issue exists:`;

@@ -285,7 +285,6 @@ describe('a cleanup fire whose box says what its session left (ISS-2284 c129)', 
     const ended = (await ledger()).body.window.lastRun;
     expect(ended).toMatchObject({ id: fireId, status: 'failed', reported: false });
     expect(ended.leftWork).toMatchObject({ box: 'sid-xeon-1', trees: [tree], unread: null });
-    // ISS-2284 c70: the master's next pass says what the next brief says, while the next run works
     const { cleanupLeftOwed } = await import('../../src/cleanup/index.js');
     const { cleanupLeftLine } = await import('../../src/masters/owed-cleanup-left.js');
     const passSays = async () => cleanupLeftLine(await cleanupLeftOwed(projectId));

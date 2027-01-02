@@ -1,10 +1,5 @@
-/**
- * ISS-2284 c48: a dispatched job whose agent session was cancelled is swept through the kill gate
- * and ends cancelled, neither done nor failed, with no retry. Before, the session-lost hop read only
- * failed and cancelled_stale sessions, so the job stood dispatched, holding its slot, for ever.
- *
- * @direct-test-of packages/core/src/jobs/loop-monitor.ts
- */
+// ISS-2284 c48: a job whose session was cancelled ends cancelled through the kill gate, never left dispatched.
+// @direct-test-of packages/core/src/jobs/loop-monitor.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -30,7 +25,6 @@ afterAll(async () => {
   await closeWorld();
 });
 
-/** A dispatched job under a session in `status`, its kill asked `killAgoMs` ago and confirmed by the box where given. */
 async function plant(
   status: string,
   kill?: { agoMs: number; confirmed: boolean },

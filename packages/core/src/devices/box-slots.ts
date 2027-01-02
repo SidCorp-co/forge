@@ -8,7 +8,6 @@ import type { LendRoom, SlotsHeld } from './run-slots.js';
 
 export interface ProjectSlots {
   projectId: string;
-  /** The project's slug, and its live runs and steward or gate jobs apart; absent on a row worked out before ISS-2284 c31. */
   name?: string;
   runs?: number;
   jobs?: number;

@@ -179,7 +179,6 @@ export interface Owed {
   productDebt?: ProductDebtOwed[];
   stoppedDeploys?: StoppedDeployOwed[];
   releaseRunsEnded?: ReleaseRunEndedOwed[];
-  /** The last cleanup run ended without its report: what it left, until a report covers it (ISS-2284 c70). */
   cleanupLeft?: CleanupLeftOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */

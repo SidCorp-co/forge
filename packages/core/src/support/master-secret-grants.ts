@@ -1,5 +1,4 @@
-// A peer project's master writing a slot another project's master granted it (ISS-2430, REQ-175
-// BC-2): it lists the open asks granted to its project and PUTs a value to one, once, when ready.
+// A peer project's master writes, once, a slot another project's master granted it (ISS-2430).
 
 import type { ActorAgency } from '@forge/contracts/permissions';
 import type { SecretShape } from '@forge/contracts/secret-slots';
@@ -62,7 +61,6 @@ async function notAMaster(w: Writer): Promise<Outcome<never> | null> {
 const slugsOf = async (ids: readonly string[]) =>
   new Map((await listProjectHeads([...new Set(ids)])).map((p) => [p.id, p.slug]));
 
-/** The open asks granted to the writer's project, with where each is written. */
 export async function grantedAsks(w: Writer): Promise<Outcome<{ grants: GrantedAsk[] }>> {
   const refused = await notAMaster(w);
   if (refused) return refused;

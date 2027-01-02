@@ -79,7 +79,6 @@ const windowOf = (
   lastRun,
 });
 
-/** The project's first cleanup schedule with its newest fire, or null where it has none. */
 export async function readCleanupWindow(
   projectId: string,
   executor: Pick<Tx, 'select'> = db,
@@ -100,10 +99,7 @@ export interface UnreportedCleanupRun {
   leftWork: CleanupLeftWork | null;
 }
 
-/**
- * The newest cleanup run that ended failed with no report, where no later run of the project has
- * reported since (ISS-2284 c70): what the master's pass says until a report covers it.
- */
+/** The newest failed cleanup run with no report and no later reporting run of the project (ISS-2284 c70). */
 export const unreportedRunUncovered = (projectId: string) =>
   unreportedRunBefore(projectId, '', true);
 

@@ -20,7 +20,6 @@ import {
 // under the id its tree held) live for the claim's whole duration, so the next run on the issue was
 // refused on every write (catalog-fe ISS-39, adminhub-api ISS-32). The box names the id on the
 // close; an `ended` close gives back what that id holds, and what the run's own ids hold, nothing else.
-//
 // @direct-test-of packages/core/src/issues/run-claim-release.ts
 
 let say: (method: string, path: string, body?: unknown) => Promise<Reply>;
@@ -171,8 +170,6 @@ describe('closing a run gives back the claims its id held', () => {
     expect((await leaseOf(4))?.holder).toBe('iss-4-33333333');
   });
 
-  // ISS-2284 c127 (FB-1878): gwork's runs 939e1d6f and 2eeff7dc kept their leases after `run close`,
-  // held under the run's own ids, which the box never named on the close
   it('gives back every lease held under the run own ids, its session and its box run id, on any issue', async () => {
     const boxRun = crypto.randomUUID();
     const session = await openRun(6, boxRun);

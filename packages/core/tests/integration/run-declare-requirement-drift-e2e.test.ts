@@ -3,10 +3,8 @@
  * REQUIREMENT_REVISION_NOT_CURRENT when its requirement's head is not current, as a claimed job is.
  * Replayed through the app's own routes against real Postgres: the agreed requirement opens a
  * builder run and records what it was given; the head planted not current refuses the builder,
- * names the requirement, opens nothing; a judge on the same issue is not stopped. The box's
- * preflight, asked before its row is written, refuses the same builder naming who may accept the
- * revision (FB-1931: a declare succeeded while core refused the session).
- *
+ * names the requirement, opens nothing; a judge on the same issue is not stopped. The preflight
+ * refuses the same builder before its row is written (FB-1931).
  * @direct-test-of packages/core/src/devices/dispatch-given.ts
  */
 

@@ -126,7 +126,7 @@ interface KillGateReapConfig {
    *  unconfirmed branch owns `UNCONFIRMED_WEDGE_ACTION`. */
   confirmedWedgeAction: string;
   forceConfirmAfterGrace?: boolean;
-  /** Where the job ends once the kill is confirmed: `cancelled` for a session someone cancelled, else failed. */
+  /** `cancelled` for a cancelled session: neither done nor failed, so no failure kind (ISS-2284 c48). */
   ends?: 'failed' | 'cancelled';
 }
 
@@ -152,7 +152,6 @@ async function resolveKillGateDecision(
     : await resolveKillConfirmation(ref);
 
   const cancelled = cfg.ends === 'cancelled';
-  // a cancelled job is neither done nor failed, so it carries no failure kind (ISS-2284 c48)
   const set: Partial<Omit<JobRow, 'id' | 'status'>> = cancelled
     ? { error: cfg.error, finishedAt: new Date() }
     : {
@@ -307,9 +306,7 @@ export async function reapAckMisses(
 /**
  * Hop 3c (job axis) — session-lost propagation. When a linked session is
  * terminal but its job is still active, kill-gate it and route the confirmed
- * reap through the shared finalize tail. Moved from pipeline/sweeper.ts
- * `reconcileOrphanedJobs` (ISS-280 semantics preserved; its result-event
- * false-positive guard now reads print-only, see `resident-session.ts`).
+ * reap through the shared finalize tail (result-event guard: `resident-session.ts`).
  *
  * ISS-37 lived here: the session heartbeat hop had already failed the
  * linked session while the job's own process kept running, and this hop —

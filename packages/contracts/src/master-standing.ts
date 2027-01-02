@@ -354,18 +354,16 @@ export interface MasterSubagentSlots {
 	lent: number;
 	/** Its run sessions holding a subagent on the box now. */
 	inUse: number;
-	/** The work waiting for one of its slots: admissible issues nobody has started, and steward runs
-	 *  owing a runner job (ISS-1255), the one rule's demand less what is in use. */
+	/** Admissible issues nobody started and steward runs owing a runner job (ISS-1255), less what is in use. */
 	waiting: number;
 	/** The box's declared `max_subagents`; null where its runner has not declared one. */
 	capacity: number | null;
 	/** Set where work waits and a slot is free: the master is not idle, it has not declared. */
 	fault: string | null;
-	/** The slots other projects' work on the box takes from this one, by name; null where none (ISS-2284 c31). */
 	lostToOthers: MasterSlotsLost | null;
 }
 
-/** Slots a project could hold were the box its own, taken by other projects' work on it (ISS-2284 c31). */
+/** Slots a project could hold were the box its own, taken by other projects' work on it; null where none (ISS-2284 c31). */
 export interface MasterSlotsLost {
 	slots: number;
 	sources: Array<{ projectId: string; name: string | null; inUse: number }>;

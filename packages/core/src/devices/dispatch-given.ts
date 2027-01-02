@@ -104,11 +104,7 @@ export async function givenAtDispatch(
   return out;
 }
 
-/**
- * Who may lift a drift refusal, said after it (FB-1931): the permission accepting a revision asks
- * under the project's `approval_revisions` gate, and the door, naming the revision open to accept
- * where there is one.
- */
+/** The drift refusal, naming who may lift it and at which door (FB-1931). */
 async function withAccepter(
   refusal: RefusalError,
   projectId: string,
@@ -130,11 +126,9 @@ async function withAccepter(
 }
 
 /**
- * A box-declared run that takes an issue is refused as a claimed job is (REQ-4 BC-12): when the
- * issue's requirement head is not current, or its latest baseline pins another revision, the run
- * would be given criteria nobody agreed. Refused REQUIREMENT_REVISION_NOT_CURRENT, naming the
- * requirement and who may accept its revision; an issue with no requirement, or one with no
- * baseline yet, is not this guard's. The preflight asks it too, so no row is written (FB-1931).
+ * A box-declared run taking an issue whose requirement head is not current, or whose latest baseline
+ * pins another revision, is refused as a claimed job is (REQ-4 BC-12): it would be given criteria
+ * nobody agreed. The preflight asks it too, so no row is written (FB-1931).
  */
 export async function refuseRequirementDrift(
   exec: Reader,

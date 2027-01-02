@@ -1,5 +1,4 @@
 // The issue claims a closed run held, given back by its close (ISS-737).
-//
 // A run dispatched by a master claims its issue with the plugin's `forge claim`, under the id its
 // tree holds (`<git dir>/forge-run-id`, minted by `forge brief`). Closing the run gave its tree back
 // and left that claim live for its whole duration: subagents run inside the master's process, so
@@ -18,11 +17,7 @@ import type { Tx } from '../db/client.js';
 /** What a release by a run's close stamps on the claim beside `released`. */
 export const RELEASED_BY_RUN_CLOSE = 'run-close';
 
-/**
- * The ids core knows a run by, each of which a claim may be held under (ISS-2284 c127, FB-1878):
- * its session, its pipeline run, and the id its box declared it as. gwork's runs 939e1d6f and
- * 2eeff7dc held their issues under those after `run close`, which gave back only the tree's id.
- */
+/** Every id a claim may be held under beside the tree's: session, pipeline run, box-declared id (ISS-2284 c127). */
 export async function runOwnIds(tx: Pick<Tx, 'execute'>, sessionId: string, runId: string | null) {
   if (runId === null) return [sessionId];
   const [row] = (await tx.execute(
