@@ -14,6 +14,7 @@ import { logger } from './lib/logger.js';
 import { composeOwedAtBoot } from './masters/index.js';
 import { replayChangedCards } from './mcp/index.js';
 import { runBoxFenceBackfillOnce } from './permissions/index.js';
+import { sweepUncheckedSharedSignIns } from './project-config/index.js';
 import { drainStaleCriteriaFacts } from './requirements/index.js';
 import { runWithholdStoredReportsOnce } from './servers/index.js';
 import { retireStaleDraftQuestionsOnce, runStewardReaskOnce } from './steward/index.js';
@@ -202,6 +203,11 @@ export function startDeferredBackfills(): void {
       );
     })
     .catch((err) => logger.error({ err }, 'boot: activity field-changes backfill failed'));
+  void sweepUncheckedSharedSignIns()
+    .then((r) => {
+      if (r.checked > 0) logger.info(r, 'boot: org account sets with no sign-in check checked');
+    })
+    .catch((err) => logger.error({ err }, 'boot: the org account set sign-in sweep failed'));
   // it asks the host for each standing mark's tree, so it never holds the boot (ISS-1168)
   void runMarkedRequestHeadBackfillOnce().catch((err) =>
     logger.error({ err }, 'boot: giving standing merge marks their request head failed'),

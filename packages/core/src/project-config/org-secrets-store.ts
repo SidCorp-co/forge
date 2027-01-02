@@ -58,6 +58,13 @@ async function declaredWhere(
   }));
 }
 
+export async function projectsDeclaringSets(): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ projectId: orgSecretDeclarations.projectId })
+    .from(orgSecretDeclarations);
+  return rows.map((r) => r.projectId);
+}
+
 export const declaredSharedSecrets = (projectId: string, tx: Tx = db) =>
   declaredWhere(projectId, undefined, tx);
 
