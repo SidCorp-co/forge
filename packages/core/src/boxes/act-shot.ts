@@ -1,4 +1,4 @@
-// An ios box's screenshot act, sent by its device and attached to the box's issue (ISS-2378).
+// A box's screenshot act, sent by its device and attached to the box's issue (ISS-2378, ISS-2426).
 
 import type { BoxActShot } from '@forge/contracts/boxes';
 import { and, eq } from 'drizzle-orm';
@@ -7,6 +7,7 @@ import { boxActs } from '../db/schema-boxes.js';
 import { persistIssueAttachment } from '../issues/index.js';
 import { refuse } from './access.js';
 import { actById, shotName } from './read.js';
+import { shotAct } from './rules.js';
 import { rowOf } from './service.js';
 import { shotMime } from './shot.js';
 
@@ -26,10 +27,10 @@ export async function attachActShot(
   }
   const name = shotName(row.id, act.seq);
   if (act.shotAttachmentId) return { attachmentId: act.shotAttachmentId, name };
-  if (act.command[0] !== 'screenshot' || act.state !== 'pending') {
+  if (!shotAct(row.mode, act.command) || act.state !== 'pending') {
     throw refuse(
       'BOX_SHOT_INVALID',
-      `act ${act.seq} is ${act.state} \`${act.command.join(' ')}\`: a shot is sent only for a screenshot act still pending`,
+      `act ${act.seq} is ${act.state} \`${act.command.join(' ')}\`: a shot is sent only for a screenshot or an android \`phone shot\` act still pending`,
       '/actId',
     );
   }

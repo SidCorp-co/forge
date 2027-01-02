@@ -1,6 +1,6 @@
 import { actKindOf, openBoxRequestSchema } from '@forge/contracts/boxes';
 import { describe, expect, it } from 'vitest';
-import { actFault, appFault, attachFault, deviceModeFault, modeFault } from './rules.js';
+import { actFault, appFault, attachFault, deviceModeFault, modeFault, shotAct } from './rules.js';
 
 describe('a box mode', () => {
   // ISS-2378 c1: ios is a box mode; a device with no Mac refuses it naming what that device lacks
@@ -62,6 +62,16 @@ describe('a box mode', () => {
     expect(actKindOf('android', ['set', 'keyboard', 'gboard'])).toBe('write');
     expect(actKindOf('android', ['set', 'viewport', '360', '720'])).toBe('write');
     expect(actKindOf('browser', ['phone'])).toBe('write');
+  });
+
+  // ISS-2426 c4 c5: the keyboard-open shot is evidence on the issue, as an ios screenshot is
+  it('takes the shot of a screenshot act and of an android `phone shot`, and of no other act', () => {
+    expect(shotAct('ios', ['screenshot'])).toBe(true);
+    expect(shotAct('android', ['phone', 'shot', '--keyboard'])).toBe(true);
+    expect(shotAct('android', ['phone', 'shot'])).toBe(true);
+    expect(shotAct('android', ['phone'])).toBe(false);
+    expect(shotAct('browser', ['phone', 'shot'])).toBe(false);
+    expect(shotAct('android', ['press', '@e3'])).toBe(false);
   });
 
   it('reads an app only as an absolute path on the device or an https URL', () => {

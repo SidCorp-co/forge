@@ -100,7 +100,7 @@ pub struct Android {
     state_dir: PathBuf,
     emulator: Mutex<Option<tokio::process::Child>>,
     rotating: tokio::sync::Mutex<()>,
-    real_keyboard: std::sync::atomic::AtomicBool,
+    keyboard: Mutex<Option<String>>,
     app: Mutex<Option<String>>,
 }
 
@@ -127,16 +127,18 @@ impl Android {
             state_dir,
             emulator: Mutex::new(None),
             rotating: tokio::sync::Mutex::new(()),
-            real_keyboard: Default::default(),
+            keyboard: Mutex::new(None),
             app: Mutex::new(None),
         }
     }
 
-    /// `adb -s <serial> <args>`, its output, or what it said on failing.
-    pub async fn adb(&self, args: &[&str], within: Duration) -> Result<String, String> {
+    async fn adb_run(&self, args: &[&str], within: Duration) -> act::Outcome {
         let mut cmd = proc::command(&self.tools.adb, &self.box_id);
         cmd.args(["-s", &self.serial]).args(args);
-        let o = act::run(cmd, within).await;
+        act::run(cmd, within).await
+    }
+
+    fn adb_said(args: &[&str], o: act::Outcome) -> Result<String, String> {
         if o.exit_code == 0 {
             Ok(o.stdout)
         } else {
@@ -147,6 +149,24 @@ impl Android {
                 o.stderr.trim()
             ))
         }
+    }
+
+    pub async fn adb(&self, args: &[&str], within: Duration) -> Result<String, String> {
+        Self::adb_said(args, self.adb_run(args, within).await)
+    }
+
+    /// A failure with nothing on stderr is the emulator's adb transport dropping for under a second.
+    pub async fn adb_again(&self, args: &[&str], within: Duration) -> Result<String, String> {
+        let o = self.adb_run(args, within).await;
+        if o.exit_code == 0 || !o.stderr.trim().is_empty() {
+            return Self::adb_said(args, o);
+        }
+        let _ = self
+            .adb_run(&["wait-for-device"], Duration::from_secs(10))
+            .await;
+        self.adb(args, within).await.map_err(|e| {
+            format!("{e} (run again after the emulator's adb transport dropped and came back)")
+        })
     }
 
     /// agent-device for this emulator, with a daemon and state of this box's own.
