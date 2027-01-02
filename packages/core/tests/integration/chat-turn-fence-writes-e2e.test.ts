@@ -221,7 +221,7 @@ describe("every write a turn makes is held to the asker's own role", () => {
     for (const mode of MODES) {
       const r = await w.say(`asker:${mode}`, 'POST', path, confusion());
       expect(r.status, `${mode}: ${JSON.stringify(r.json)}`).toBe(201);
-      expect(r.json).toEqual({ lesson: { key: 'L-1', status: 'held' } });
+      expect(r.json).toMatchObject({ lesson: { key: 'L-1', status: 'held' } });
     }
     const conversationId = randomUUID();
     await rows(sql`

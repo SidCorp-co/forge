@@ -73,3 +73,28 @@ export async function lastOpenedOf(
     .groupBy(r.ref);
   return new Map(rows.flatMap((row) => (row.at ? [[row.ref, row.at] as const] : [])));
 }
+
+export async function runUsesSince(
+  projectId: string,
+  stale: ReadonlyMap<string, Date>,
+): Promise<Map<string, number>> {
+  if (stale.size === 0) return new Map();
+  const earliest = new Date(Math.min(...[...stale.values()].map((d) => d.getTime())));
+  const rows = await db
+    .select({ ref: r.ref, at: r.createdAt })
+    .from(r)
+    .where(
+      and(
+        eq(r.projectId, projectId),
+        isNotNull(r.agentSessionId),
+        inArray(r.ref, [...stale.keys()]),
+        gte(r.createdAt, earliest),
+      ),
+    );
+  const uses = new Map<string, number>();
+  for (const row of rows) {
+    const since = stale.get(row.ref);
+    if (since && row.at >= since) uses.set(row.ref, (uses.get(row.ref) ?? 0) + 1);
+  }
+  return uses;
+}

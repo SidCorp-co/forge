@@ -6,6 +6,7 @@ export { FIND_SURFACE } from './egress-surface.js';
 export { ISSUE_FILTER_LIMIT, issueIdsThroughFind } from './issue-filter.js';
 export { memoryThroughFind } from './memory-filter.js';
 export { openHit, parseHitId } from './open.js';
+export { scheduleRecallCheck } from './recall-check-run.js';
 export { type FindRecall, recallThroughFind } from './recall-filter.js';
 export { type FindInput, type FindOutcome, runFind } from './service.js';
 export { transcriptThroughFind } from './transcript-filter.js';

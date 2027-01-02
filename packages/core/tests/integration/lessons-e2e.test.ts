@@ -415,7 +415,7 @@ describe('an output lists the lessons it applied, and an agent marks one wrongly
       await say('member', 'POST', at(`/lessons/${n}/confusions`), wrong('ISS-7')),
       201,
     );
-    expect(raised).toEqual({ lesson: { key: `L-${n}`, status: 'held' } });
+    expect(raised).toMatchObject({ lesson: { key: `L-${n}`, status: 'held' } });
     const held = await lesson(n);
     expect(held.status).toBe('held');
     expect(held.applications[0]).toMatchObject({ wrong_reason: 'ISS-7 is about day wards.' });

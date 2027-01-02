@@ -10,6 +10,7 @@
 import {
   SOURCE_ANCHOR_RULE,
   SOURCE_FRESHNESS_RULE,
+  SOURCE_USED_STALE_RULE,
   type SourceFreshness,
   type SourceFreshnessItem,
 } from '@forge/contracts/knowledge';
@@ -17,6 +18,8 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema.js';
 import { lessons } from '../db/schema-lessons.js';
+import { runUsesSince } from '../run-context/index.js';
+import { lessonEntrySlug } from './lesson-entries.js';
 import { anchorsByEntry } from './module-fields.js';
 import { owesProvenance } from './provenance.js';
 import { anchorsOf, recheckDueOf } from './recheck.js';
@@ -65,6 +68,7 @@ export function freshnessOf(
   entries: readonly FreshnessEntry[],
   lessonRows: readonly FreshnessLesson[],
   now: Date,
+  uses: ReadonlyMap<string, number> = new Map(),
 ): SourceFreshness {
   const items: SourceFreshnessItem[] = [];
   let unverified = 0;
@@ -83,6 +87,7 @@ export function freshnessOf(
         since: due.since,
         ageDays: ageOf(due.since, now),
         servedWhileStale: e.kind === 'rule' || e.kind === 'glossary',
+        usesWhileStale: uses.get(e.slug) ?? 0,
         verifiedAt,
       });
     } else if (!hasAnchor(e)) {
@@ -96,6 +101,7 @@ export function freshnessOf(
         since: null,
         ageDays: null,
         servedWhileStale: false,
+        usesWhileStale: 0,
         verifiedAt,
       });
     }
@@ -112,6 +118,7 @@ export function freshnessOf(
         since: l.invalidAt.toISOString(),
         ageDays: ageOf(l.invalidAt, now),
         servedWhileStale: false,
+        usesWhileStale: uses.get(lessonEntrySlug(l.number)) ?? 0,
         verifiedAt: l.approvedAt ? l.approvedAt.toISOString() : null,
       });
     } else if (!l.anchor) {
@@ -125,11 +132,14 @@ export function freshnessOf(
         since: null,
         ageDays: null,
         servedWhileStale: false,
+        usesWhileStale: 0,
         verifiedAt: l.approvedAt ? l.approvedAt.toISOString() : null,
       });
     }
   }
   const stale = items.filter((i) => i.rule === SOURCE_FRESHNESS_RULE);
+  const used = stale.filter((i) => i.usesWhileStale > 0);
+  items.push(...used.map((i) => ({ ...i, rule: SOURCE_USED_STALE_RULE }) as const));
   const ages = stale.map((i) => i.ageDays ?? 0);
   return {
     asOf: now.toISOString(),
@@ -137,6 +147,7 @@ export function freshnessOf(
     stale: stale.length,
     servedWhileStale: stale.filter((i) => i.servedWhileStale).length,
     oldestStaleDays: ages.length > 0 ? Math.max(...ages) : null,
+    usesWhileStale: used.reduce((n, i) => n + i.usesWhileStale, 0),
     withoutAnchor: items.filter((i) => i.rule === SOURCE_ANCHOR_RULE).length,
     unverified,
     items: items.sort(
@@ -176,5 +187,12 @@ export async function readSourceFreshness(
     })
     .from(lessons)
     .where(and(eq(lessons.projectId, projectId), inArray(lessons.status, ['approved', 'held'])));
-  return freshnessOf(entries, lessonRows, now);
+  const staleSince = new Map<string, Date>();
+  for (const e of entries) {
+    const due = recheckDueOf((e.metadata as Record<string, unknown> | null)?.recheckDue);
+    if (due) staleSince.set(e.slug, new Date(due.since));
+  }
+  for (const l of lessonRows)
+    if (l.invalidAt) staleSince.set(lessonEntrySlug(l.number), l.invalidAt);
+  return freshnessOf(entries, lessonRows, now, await runUsesSince(projectId, staleSince));
 }

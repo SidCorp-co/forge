@@ -1,0 +1,1 @@
+**An embedding-recall check runs after each boot's re-embed.** Given a corpus, it asks both served searches five no-shared-word paraphrases and two nonsense queries; a miss, a match, a failed request or unavailable meaning search fails it.

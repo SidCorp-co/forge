@@ -6,14 +6,24 @@
  * @direct-test-of packages/core/src/knowledge/freshness.ts
  * @direct-test-of packages/core/src/knowledge/upsert.ts
  * @direct-test-of packages/core/src/knowledge/routes.ts
+ * @direct-test-of packages/core/src/run-context/read.ts
  */
 import type { SourceFreshness } from '@forge/contracts/knowledge';
+import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { db } from '../../src/db/client.js';
 import { flagKnowledgeForChange } from '../../src/knowledge/recheck.js';
 import { api, userToken } from '../helpers/api.js';
-import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestDevice,
+  createTestProject,
+  createTestRunSession,
+  createTestUser,
+  rows,
+} from '../helpers/factories.js';
 
-const w = { projectId: '', admin: '' };
+const w = { projectId: '', admin: '', adminId: '' };
 const own = (slug: string) => `/api/projects/${w.projectId}/knowledge/${slug}`;
 const fresh = async () =>
   (await api(w.admin, 'GET', `/api/projects/${w.projectId}/source-freshness`))
@@ -34,6 +44,7 @@ beforeAll(async () => {
   w.projectId = project.id;
   await addProjectMember(w.projectId, admin.id, 'owner');
   w.admin = await userToken(admin.id);
+  w.adminId = admin.id;
 });
 
 describe('source freshness', () => {
@@ -60,6 +71,31 @@ describe('source freshness', () => {
       rule: 'stale_source_owes_recheck',
       by: 'ISS-1',
     });
+  });
+
+  it('a run reaching it while stale is a finding counted per use, never a person or an earlier reach', async () => {
+    const device = await createTestDevice(w.adminId);
+    const run = await createTestRunSession(w.projectId, device, new Date(), null);
+    const [session] = await rows<{ id: string }>(
+      sql`SELECT id FROM agent_sessions WHERE pipeline_run_id = ${run}`,
+    );
+    const reach = (sessionId: string | null, how: string, at: string) =>
+      db.execute(sql`INSERT INTO run_context_reaches (project_id, agent_session_id, kind, ref, how, created_at)
+        VALUES (${w.projectId}, ${sessionId}, 'knowledge', 'zz-anchored', ${how}, ${at}::timestamptz)`);
+    await reach(session?.id ?? null, 'get', '2020-01-01T00:00:00Z');
+    await reach(null, 'get', new Date().toISOString());
+    expect((await fresh()).usesWhileStale).toBe(0);
+    await reach(session?.id ?? null, 'get', new Date().toISOString());
+    await reach(session?.id ?? null, 'search', new Date().toISOString());
+    const f = await fresh();
+    expect(f.usesWhileStale).toBe(2);
+    expect(f.items).toContainEqual(
+      expect.objectContaining({
+        ref: 'zz-anchored',
+        rule: 'stale_source_used_without_recheck',
+        usesWhileStale: 2,
+      }),
+    );
   });
 
   it('a rewrite is the re-check: the mark clears', async () => {

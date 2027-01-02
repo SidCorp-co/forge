@@ -228,6 +228,28 @@ export async function markLessonEntryInvalid(
     );
 }
 
+export async function markLessonEntryWaiting(
+  tx: Tx | typeof db,
+  projectId: string,
+  number: number,
+  waitsOn: string,
+): Promise<void> {
+  const mark = { waitsOn, waitingSince: new Date().toISOString() };
+  await tx
+    .update(knowledgeEntries)
+    .set({
+      metadata: sql`COALESCE(${knowledgeEntries.metadata}, '{}'::jsonb) || ${JSON.stringify(mark)}::jsonb`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(knowledgeEntries.projectId, projectId),
+        eq(knowledgeEntries.slug, lessonEntrySlug(number)),
+        eq(knowledgeEntries.kind, 'lesson'),
+      ),
+    );
+}
+
 /** The approved lessons a prompt's map may name: a lesson's own entry, `on_demand`, not archived. */
 export async function selectLessonEntries(projectId: string): Promise<LessonEntry[]> {
   const rows = await db

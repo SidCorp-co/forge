@@ -19,7 +19,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { corrections, lessonConfusions, lessons } from '../db/schema-lessons.js';
 import { sqlTimestamp } from '../db/sql-timestamp.js';
-import { lessonEntrySlug } from '../knowledge/index.js';
+import { lessonEntrySlug, markLessonEntryWaiting } from '../knowledge/index.js';
 import { lastOpenedOf } from '../run-context/index.js';
 import { correctionThread, type ThreadPost } from './correction-thread.js';
 
@@ -371,19 +371,27 @@ export async function deferLesson(projectId: string, number: number): Promise<vo
 
 /**
  * An attempt to settle a confusion left it open: its `tried_at` moves to now, so the next pass reaches
- * the confusions behind it first, those on the same lesson included.
+ * the confusions behind it first, and the held lesson's entry says what it waits on (`waitsOn`).
  */
-export async function deferConfusion(projectId: string, id: string): Promise<void> {
-  await db
+export async function deferConfusion(
+  projectId: string,
+  id: string,
+  waitsOn: string,
+): Promise<void> {
+  const [held] = await db
     .update(lessonConfusions)
     .set({ triedAt: new Date() })
+    .from(lessons)
     .where(
       and(
         eq(lessonConfusions.projectId, projectId),
         eq(lessonConfusions.id, id),
         isNull(lessonConfusions.decidedAt),
+        eq(lessons.id, lessonConfusions.lessonId),
       ),
-    );
+    )
+    .returning({ number: lessons.number });
+  if (held) await markLessonEntryWaiting(db, projectId, held.number, waitsOn);
 }
 
 /**

@@ -31,6 +31,7 @@ import { provideCredentialPorts } from './credential-ports.js';
 import { logUnprovenPatPeppers } from './credentials/pat.js';
 import { recordTokenPluginVersion } from './credentials/pat-plugin-version.js';
 import { closeDb, db } from './db/client.js';
+import { runEmbeddingDimCheck } from './db/embedding-dim-check.js';
 import { openReembedWindowAtBoot } from './db/reembed-job.js';
 import { needsYouViewerOf, readNeedsYouDecisions } from './development/index.js';
 import { connectorReportsOf, recordDevicePluginVersion } from './devices/index.js';
@@ -44,7 +45,7 @@ import {
 import { declaredRunSecretPorts, provideExecutionPorts } from './execution-ports.js';
 import { provideFastLanePorts } from './fast-lane/index.js';
 import { provideFeedbackDependents, requirementFeedbackAs } from './feedback/index.js';
-import { transcriptThroughFind } from './find/index.js';
+import { scheduleRecallCheck, transcriptThroughFind } from './find/index.js';
 import { releaseClaimsFor, releaseLegFor } from './forecast/index.js';
 import { valueCheckHeld } from './intake/index.js';
 import { registerAllIntegrations } from './integration-registry.js';
@@ -430,6 +431,8 @@ if (isMain) {
   // re-embed configured a column behind `EMBEDDINGS_DIM` opens the window and the boot goes on;
   // the model is never called here.
   await openReembedWindowAtBoot(env.EMBEDDINGS_DIM, process.env);
+  await runEmbeddingDimCheck(env.EMBEDDINGS_DIM);
+  scheduleRecallCheck(env.EMBEDDINGS_RECALL_CORPUS);
 
   await startBoss();
   await declareOutboxQueues();

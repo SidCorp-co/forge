@@ -200,11 +200,11 @@ async function wait(
   projectId: string,
   item: string,
   why: string,
-  defer: () => Promise<void>,
+  defer: (why: string) => Promise<void>,
 ): Promise<void> {
   tally.waiting += 1;
   logger.warn({ projectId, item, why }, 'steward: a lesson item waits for the next pass');
-  await defer();
+  await defer(why);
 }
 
 /** A refusal leaves the item waiting; anything else is the pass's failure. */
@@ -285,7 +285,12 @@ async function settleOne(
   const scope = await lessonScopeText(projectId, confusion.lesson.scope);
   const cards = await lessonsPorts().cardsLike(confusion.lesson.sentence, CARD_CHOICES);
   const answer = await settle(projectId, { confusion, scope, cards });
-  const back = () => deferConfusion(projectId, confusion.id);
+  const back = (why: string) =>
+    deferConfusion(
+      projectId,
+      confusion.id,
+      `the steward's settlement of its ${confusion.kind} confusion, tried again on the next lessons pass: ${why}`,
+    );
   if (!answer) return wait(tally, projectId, item, 'the settlement gave no answer', back);
   // a card anchor is taken where the settlement was offered it or the raiser named it (ISS-1251 c4)
   const anchor = answer.anchor
@@ -296,7 +301,7 @@ async function settleOne(
       tally,
       projectId,
       item,
-      `its anchor ${answer.anchor} is no card it was offered or the raiser named`,
+      `a right anchor: the settlement named ${answer.anchor}, no card it was offered or the raiser named; a confusion naming the card, REQ-n BC-m or file.ts:symbol the lesson is about moves it there`,
       back,
     );
   }

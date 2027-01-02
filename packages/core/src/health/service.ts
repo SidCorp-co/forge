@@ -6,7 +6,9 @@
 import { inArray, sql } from 'drizzle-orm';
 import pkg from '../../package.json' with { type: 'json' };
 import { db } from '../db/client.js';
+import { type EmbeddingDimVerdict, embeddingDimStatus } from '../db/embedding-dim-check.js';
 import { agentSessions, projects, runners } from '../db/schema.js';
+import { type RecallVerdict, recallCheckStatus } from '../find/recall-check.js';
 import { countInFlightByRunner } from '../jobs/index.js';
 import { embeddingsRefusal } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';
@@ -48,11 +50,14 @@ export function readEmbeddingsHealth(): {
   refusal?: string;
   since?: string;
   reembed?: NonNullable<ReturnType<typeof reembedWindowStatus>>;
+  dimCheck: EmbeddingDimVerdict | null;
+  recallCheck: RecallVerdict | null;
 } {
+  const checks = { dimCheck: embeddingDimStatus(), recallCheck: recallCheckStatus() };
   // while stored vectors are at the old dimension the embeddings are not ok, whatever the model
   // answers: searches run keyword-only and writes store no vector (`lib/reembed-status.ts`)
   const reembed = reembedWindowStatus();
-  if (reembed) return { status: 'reembedding', model: reembed.model, reembed };
+  if (reembed) return { status: 'reembedding', model: reembed.model, reembed, ...checks };
   const refused = embeddingsRefusal();
   if (refused) {
     return {
@@ -60,11 +65,13 @@ export function readEmbeddingsHealth(): {
       model: refused.model,
       refusal: refused.refusal,
       since: refused.at,
+      ...checks,
     };
   }
   return {
     status: env.EMBEDDINGS_BASE_URL ? 'ok' : 'not_configured',
     model: env.EMBEDDINGS_MODEL,
+    ...checks,
   };
 }
 
