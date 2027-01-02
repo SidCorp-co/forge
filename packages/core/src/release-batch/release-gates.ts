@@ -5,8 +5,8 @@ import { holdersWho, nobodyHoldsAct } from '@forge/contracts/standing';
 import { owedActOfSaid } from '@forge/contracts/who-owes';
 import { agrees } from '../lib/plural.js';
 import type { ReleaseBlocker, ReleaseReasonCode, ReleaseWarning } from './blocker-sentences.js';
-import { owedPairsSaid } from './owed-pairs.js';
 import { deployedOutsideSaid } from './deployed-outside.js';
+import { owedPairsSaid } from './owed-pairs.js';
 import type { ReleaseOwes } from './release-owes.js';
 
 type Details = Record<string, unknown> | undefined;

@@ -141,4 +141,3 @@ export async function clearStaleRefusalHolds(
   await clearReleaseHolds(stale, now);
   return stale;
 }
-

@@ -71,7 +71,15 @@ describe('heldFactsOf', () => {
     const at = (d: string) => new Date(`2026-12-${d}T00:00:00Z`);
     residueReleasesOf.mockResolvedValue(
       new Map([
-        ['a', { displayId: 'ISS-A', version: '0.34.0', releasedAt: at('20'), refusedCode: 'CLOSE_CRITERION_UNPLACED' }],
+        [
+          'a',
+          {
+            displayId: 'ISS-A',
+            version: '0.34.0',
+            releasedAt: at('20'),
+            refusedCode: 'CLOSE_CRITERION_UNPLACED',
+          },
+        ],
         ['b', { displayId: 'ISS-B', version: '0.33.0', releasedAt: at('10'), refusedCode: null }],
         ['d', { displayId: 'ISS-D', version: '0.34.0', releasedAt: at('20'), refusedCode: null }],
       ]),
