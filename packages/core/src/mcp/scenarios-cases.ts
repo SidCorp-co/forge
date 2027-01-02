@@ -88,6 +88,16 @@ export const CASE_SCENARIOS: readonly CardScenario[] = [
     teaches: [/overtaken \{ evidence \} closes nothing/i, /Only resolve with answeredIn/i],
   },
   {
+    name: 'a master closed an asker wait the record overtook (say)',
+    card: 'cases.say',
+    source:
+      'FB-1561, 2027-01-02: sidcorp-mail cases c184bfdc and three more waited on the asker after their issues closed; each resolve was refused CASE_NOT_YOURS_TO_MOVE and the brief listed them again',
+    situation: 'A case waits on its asker, and the issues it was about have closed',
+    bad: 'wrote a plain log note, so the follow-up stood and the next brief listed the case again',
+    good: 'say as master with overtaken { evidence } naming the closed issues, which ends the wait and clears its follow-up',
+    teaches: [/the asker or the room agent included/i, /its follow-up clears/i],
+  },
+  {
     name: 'an owner attached to a master pane to answer a case (join)',
     card: 'cases.join',
     source: `${ISSUE}: a case crosses into another project, whose master read none of it`,

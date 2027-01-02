@@ -4,12 +4,14 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { conversationAsks } from '../db/schema-conversation-tree.js';
 import { conversations } from '../db/schema-conversations.js';
-import { agentQuestions, type QuestionStep } from '../db/schema-questions.js';
+import { agentQuestions, isChoiceStep, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { type AnsweredOnRecord, answeredOnRecordOf } from './answered-on-record.js';
 import {
+  type AskAbout,
   type AskedReply,
   type AskedReplyRead,
+  askAboutOf,
   askedReplyOf,
   keptAgainstOf,
 } from './asked-reply.js';
@@ -49,7 +51,11 @@ export interface QuestionFacts {
   onIssue: boolean;
   heardSince: number | null;
   asked: QuestionAsked | null;
+  /** It offers no choice and asks nothing (no question mark): a note or a criterion reads so, no owner decision (ISS-2432 c1). */
+  notAnAsk: boolean;
 }
+
+const ASKS = /[?？]/;
 
 const OWED = { human: 'person', master_or_peer: 'master_or_peer', machine: 'machine' } as const;
 
@@ -119,6 +125,9 @@ export async function questionFactsOf(
       onIssue: q.issueId !== null,
       heardSince: heard === null ? null : Number(heard),
       asked: asked.get(q.id) ?? null,
+      notAnAsk:
+        !(q.step && isChoiceStep(q.step) && q.step.options.length > 0) &&
+        !ASKS.test(`${q.step?.prompt ?? ''}${q.step?.plain ?? ''}`),
     });
   }
   return out;
@@ -309,21 +318,31 @@ async function asksAndPostsOf(questionIds: readonly string[]) {
     if (out.has(m.of) || (!m.messageId && !('ask' in m))) continue;
     const to = m.to ?? (m.messageId ? (postedTo.get(m.messageId) ?? null) : null);
     const ask = 'ask' in m && m.ask ? m.ask : undefined;
-    const read = m.messageId
-      ? await askedReplyOf({ ...m, messageId: m.messageId }, await keptAgainst(m.of))
-      : null;
+    const about = m.messageId ? await aboutQuestion(m.of) : null;
+    const read =
+      m.messageId && about
+        ? await askedReplyOf({ ...m, messageId: m.messageId }, about.kept, about.about)
+        : null;
     out.set(m.of, askedOf({ ...m, to, ask }, read));
   }
   return { asked: out, posts };
 }
 
-async function keptAgainst(questionId: string): Promise<string[]> {
+async function aboutQuestion(questionId: string): Promise<{ kept: string[]; about: AskAbout }> {
   const [q] = await db
-    .select({ steps: agentQuestions.steps })
+    .select({
+      steps: agentQuestions.steps,
+      issueKey: sql<
+        string | null
+      >`(select coalesce(p.issue_prefix, 'ISS') || '-' || i.iss_seq from issues i join projects p on p.id = i.project_id where i.id = ${agentQuestions.issueId})`,
+    })
     .from(agentQuestions)
     .where(eq(agentQuestions.id, questionId))
     .limit(1);
-  return keptAgainstOf(q?.steps ?? null);
+  return {
+    kept: keptAgainstOf(q?.steps ?? null),
+    about: askAboutOf(q?.steps ?? null, q?.issueKey ?? null),
+  };
 }
 
 export function askedOf(

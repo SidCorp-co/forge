@@ -143,6 +143,29 @@ describe('ISS-2395 c16: an ask of the owner himself waits on him and is never ra
     );
     expect(held?.raised).toMatchObject({ to: 'none', why: 'asked of the owner: it waits on him' });
   });
+
+  it('knows the owner under another chat name by his confirmed chat link (ISS-2432 c10)', async () => {
+    await rows(sql`INSERT INTO assistant_speaker_links (source, external_namespace, external_id, external_label, user_id, confirmed_via)
+      VALUES ('rocketchat', 'chat.test', 'u-owner-alias', 'anh.chuong', ${w.ownerId}::uuid, 'chat_code') RETURNING id`);
+    const m = await waiting('Bản build iOS gửi lên store chưa em?', {
+      userId: 'u-owner-alias',
+      username: 'anh.chuong',
+    });
+    expect(
+      (await post({ rid: chat.rid, text: 'Anh muốn gửi bản iOS hôm nay hay mai ạ?', asks: m.id }))
+        .status,
+    ).toBe(201);
+    const [mark] = await marks(m.id);
+    await aged(String(mark?.id), m.id, ASKED_NO_ANSWER_AFTER_MS + 60_000);
+    expect(
+      await escalateUnansweredAsks(),
+      'red: the owner under his chat name is told to chase his own answer',
+    ).not.toContain(String(mark?.id));
+    const [held] = await rows<{ raised: { why?: string } | null }>(
+      sql`SELECT output->'raised' AS raised FROM support_actions WHERE id = ${String(mark?.id)}::uuid`,
+    );
+    expect(held?.raised).toMatchObject({ why: 'asked of the owner: it waits on him' });
+  });
 });
 
 describe('ISS-2288 c30: an ask whose own record is answered is cleared', () => {
@@ -373,7 +396,7 @@ describe('ISS-2282 c35: a post naming an open question in `asks` records the ask
       sql`SELECT status FROM agent_questions WHERE id = ${q}::uuid`,
     );
     expect(still).toMatchObject({ status: 'open' });
-    await chat.say(chat.bob, 'Ok em, cứ lên đi.', thread);
+    await chat.say(chat.bob, 'Ok em, cứ đưa proxy 0.5.0 lên production đi.', thread);
     await untilReceived();
     await expect
       .poll(async () => (await lineOf(q)).line, { timeout: 15_000 })

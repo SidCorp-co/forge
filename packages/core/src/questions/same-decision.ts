@@ -13,7 +13,8 @@ interface Candidate {
 const ISSUE_KEY = /\b[a-z][a-z0-9]{0,9}-\d+\b/g;
 const SHORT_ID = /\b[0-9a-f]{8}\b/g;
 
-// A repeat has the same words or names an earlier question's id or sole issue key; a shared thread is no link.
+// A repeat has the same words or names an earlier question's id, or, standing on no issue of its own, an earlier
+// question's sole issue key; a shared thread is no link, nor another issue named in passing (ISS-2432 c2).
 export function duplicatesOf(candidates: readonly Candidate[]): Map<string, string> {
   const ordered = [...candidates].sort(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
@@ -32,8 +33,8 @@ export function duplicatesOf(candidates: readonly Candidate[]): Map<string, stri
       const hit = seen.find((e) => e.id.startsWith(short));
       if (hit) return rootOf(hit.id);
     }
+    if (c.issueKey) return undefined;
     for (const key of c.words.match(ISSUE_KEY) ?? []) {
-      if (key === c.issueKey?.toLowerCase()) continue;
       const roots = new Set(
         (onIssue.get(key) ?? []).filter((e) => e !== c).map((e) => rootOf(e.id)),
       );

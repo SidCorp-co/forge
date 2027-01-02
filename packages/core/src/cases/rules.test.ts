@@ -359,6 +359,57 @@ describe('a case waiting on a seat', () => {
   });
 });
 
+describe('a wait the record overtook, whoever it is on, as sidcorp-mail case c184bfdc on its asker (ISS-2432 c12, FB-1561)', () => {
+  const overtaken = say({ overtaken: { evidence: 'ISS-40, ISS-49 closed' } });
+
+  it("the case's master ends a wait on the asker or the room agent, and its follow-up clears", () => {
+    for (const on of ['asker', 'room_agent', 'peer_master'] as const) {
+      const waiting = facts({
+        state: 'waiting',
+        waitingOn: seat(on, on === 'peer_master' ? PEER : HOME),
+      });
+      expect(
+        refused(sayMove(waiting, seat('master'), say({ resolve: { outcome: 'x' } }), now)),
+      ).toMatchObject({
+        code: 'CASE_NOT_YOURS_TO_MOVE',
+        detail: expect.stringContaining('overtaken { evidence }'),
+      });
+      expect(sayMove(waiting, seat('master'), overtaken, now)).toEqual({
+        move: {
+          move: 'overtaken',
+          state: 'open',
+          waitingOn: null,
+          followUpAt: null,
+          outcome: null,
+        },
+      });
+    }
+  });
+
+  it('a wait on the owner stays his, listed apart, and its follow-up clears', () => {
+    const onOwner = facts({ state: 'waiting', waitingOn: seat('owner') });
+    expect(sayMove(onOwner, seat('master'), overtaken, now)).toMatchObject({
+      move: { move: 'overtaken', state: 'waiting', waitingOn: seat('owner'), followUpAt: null },
+    });
+  });
+
+  it('only the case own master records it, only on a case that waits, and never bare', () => {
+    const onAsker = facts({ state: 'waiting', waitingOn: seat('asker') });
+    expect(
+      refused(sayMove(onAsker, seat('room_agent'), { ...overtaken, as: 'room_agent' }, now)),
+    ).toMatchObject({ code: 'CASE_NOT_YOURS_TO_MOVE' });
+    expect(refused(sayMove(onAsker, seat('peer_master', PEER), overtaken, now))).toMatchObject({
+      code: 'CASE_NOT_YOURS_TO_MOVE',
+    });
+    expect(refused(sayMove(facts(), seat('master'), overtaken, now))).toMatchObject({
+      code: 'CASE_OVERTAKEN_NO_OWNER_WAIT',
+    });
+    expect(refused(sayMove(onAsker, seat('master'), say({ overtaken: {} }), now))).toMatchObject({
+      code: 'CASE_OVERTAKEN_EVIDENCE_REQUIRED',
+    });
+  });
+});
+
 describe('a case on the owner seat whose log holds his answer (FB-1532)', () => {
   it("the case's own master resolves a case on the owner's seat only citing his answer in its log (FB-1532)", () => {
     const onOwner = facts({ state: 'waiting', waitingOn: seat('owner'), openedBy: 'master' });

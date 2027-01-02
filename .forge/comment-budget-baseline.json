@@ -661,7 +661,6 @@
     "packages/core/src/cases/read.ts": 10,
     "packages/core/src/cases/repoint.ts": 10,
     "packages/core/src/cases/routes.ts": 8,
-    "packages/core/src/cases/rules.test.ts": 8,
     "packages/core/src/cases/rules.ts": 40,
     "packages/core/src/cases/service.ts": 23,
     "packages/core/src/cases/wait.ts": 12,

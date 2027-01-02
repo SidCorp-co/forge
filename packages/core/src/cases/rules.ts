@@ -173,7 +173,11 @@ export interface Move {
 }
 
 function notYoursWay(facts: CaseFacts, waitingOn: Seat, as: Seat): string {
-  if (waitingOn.role !== 'owner') return '';
+  const master = as.role === 'master' && as.projectId === facts.projectId;
+  if (waitingOn.role !== 'owner')
+    return master
+      ? '. Where the record shows this wait overtaken (its issues closed, a key rotated, the question answered elsewhere), close it with overtaken { evidence } naming those records: the wait ends and its follow-up clears'
+      : '';
   if (as.role === 'room_agent')
     return `. Where he already answered in this case's thread, cite his own message: ${facts.ownerWord && !facts.ownerWord.ok ? `${facts.ownerWord.gap}` : 'no owner message was cited; pass ownerMessage with its id, and waitOn another seat or resolve'}`;
   if (as.role === 'master' && as.projectId === facts.projectId)
@@ -181,7 +185,7 @@ function notYoursWay(facts: CaseFacts, waitingOn: Seat, as: Seat): string {
   return '';
 }
 
-function onOwnerWait(
+function onOvertakenOrTakeUp(
   facts: CaseFacts,
   as: Seat,
   req: SayCaseRequest,
@@ -203,15 +207,15 @@ function onOwnerWait(
         'CASE_NOT_YOURS_TO_MOVE',
         field,
         req.overtaken
-          ? "only the master of the case's project records a wait on the owner as overtaken"
+          ? "only the master of the case's project records a wait as overtaken"
           : 'only the owner takes his wait up again',
       ),
     };
   }
-  if (facts.waitingOn?.role !== 'owner') {
+  if (req.overtaken ? !facts.waitingOn : facts.waitingOn?.role !== 'owner') {
     return {
       refusal: req.overtaken
-        ? refusal('CASE_OVERTAKEN_NO_OWNER_WAIT', field, 'the case waits on no owner')
+        ? refusal('CASE_OVERTAKEN_NO_OWNER_WAIT', field, 'the case waits on no seat')
         : refusal('CASE_NOTHING_TO_TAKE_UP', field, 'the case waits on no owner'),
     };
   }
@@ -233,12 +237,13 @@ function onOwnerWait(
       ),
     };
   }
+  const endsWaitNotOnOwner = req.overtaken && facts.waitingOn?.role !== 'owner';
   return {
     move: {
       move: req.overtaken ? 'overtaken' : 'say',
-      state: facts.state,
-      waitingOn: facts.waitingOn,
-      followUpAt: undefined,
+      state: endsWaitNotOnOwner ? 'open' : facts.state,
+      waitingOn: endsWaitNotOnOwner ? null : facts.waitingOn,
+      followUpAt: req.overtaken ? null : undefined,
       outcome: null,
     },
   };
@@ -332,7 +337,7 @@ export function sayMove(
   now: Date,
 ): { move: Move } | { refusal: CaseRefusal } {
   if (req.withdraw) return onWithdraw(facts, as, req);
-  if (req.overtaken || req.takeUp) return onOwnerWait(facts, as, req);
+  if (req.overtaken || req.takeUp) return onOvertakenOrTakeUp(facts, as, req);
   if (req.waitOn && req.resolve) {
     return {
       refusal: refusal(

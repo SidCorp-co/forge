@@ -85,6 +85,22 @@ describe('a person named only in the words, who is no member, is theirs and said
     }
   });
 
+  it('the same park in other everyday words, and a capitalised name, name that person (ISS-2432 c4, c6)', () => {
+    for (const [needs, who] of [
+      ["thanhnh's OK on the node change", 'thanhnh'],
+      ['waiting on thanhnh', 'thanhnh'],
+      ['thanhnh to approve the node change', 'thanhnh'],
+      ['@thanhnh approves', 'thanhnh'],
+      ['the OK of Thanhnh', 'Thanhnh'],
+      ['Hung scans the camera once at the device', 'Hung'],
+      ['a camera scan by hungnv at the device', 'hungnv'],
+    ] as const) {
+      const owed = parkOwedBy({ ...facts, waitingKind: 'needs_resource', needs });
+      expect(owed, needs).toMatchObject({ blockerKind: 'master_or_peer', waitsOnName: who });
+      expect(owed.because, needs).toContain(`${who}, no project member`);
+    }
+  });
+
   it('an account of the organisation named in the words, by name or handle, is said back the same way', () => {
     const outsiders = [{ name: 'Thanh Nguyen', handle: 'thanhnh' }];
     for (const needs of ['Thanh Nguyen to sign the DPA', 'a signed DPA from Thanhnh']) {
@@ -111,6 +127,9 @@ describe('a person named only in the words, who is no member, is theirs and said
       'A GitLab token. The build scans the image',
       'approval from Apple review',
       'waits on staging to deploy',
+      'waiting for approval.',
+      'waiting on Apple review',
+      'a review by the team',
     ]) {
       const owed = parkOwedBy({ ...facts, waitingKind: 'needs_resource', needs });
       expect(owed.waitsOnName, needs).toBeUndefined();

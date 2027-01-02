@@ -88,4 +88,17 @@ describe('duplicatesOf', () => {
     expect(dup.has('icon')).toBe(false);
     expect(dup.has('q2'), 'two open questions stand on GW-41: naming it picks neither').toBe(false);
   });
+
+  it('a question on its own issue naming another issue in passing is its own decision (ISS-2432 c2)', () => {
+    const dup = duplicatesOf([
+      { id: 'release', createdAt: at(0), words: 'may the iphone app go out?', issueKey: 'ISS-41' },
+      {
+        id: 'price',
+        createdAt: at(5),
+        words: 'once iss-41 is agreed, which price should the iphone app carry in japan?',
+        issueKey: 'ISS-42',
+      },
+    ]);
+    expect(dup.has('price')).toBe(false);
+  });
 });
