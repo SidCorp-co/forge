@@ -84,7 +84,6 @@ export async function issueDetailOf(issue: IssueRow) {
     // why the automatic release is not taking it, while it waits unclaimed at the gate (ISS-577)
     releaseHold: (await releaseHoldsOf([issue.id])).get(issue.id) ?? null,
     landedIn: await landedRecordOf(issue.id),
-    // ISS-2276 c23: a criterion closed accepted-missed reads so on the issue itself, never as met
     acceptedMissed: [...(await acceptedMissedOf(db, issue.id)).values()],
     carriage: await carriageOfIssue(issue),
     labels: await listIssueLabels(issue.id),

@@ -168,7 +168,6 @@ export async function nameRelease(
 ): Promise<{ version: string; state: 'draft' | 'cut'; runId: string | null } & ReleaseNaming> {
   const drafted = await draftedVersion(projectId);
   if (version === drafted) {
-    // the roster it is named over: the name carries only to a cut of that roster (ISS-2276 c72)
     const { placeDraft } = await import('./release-read-draft.js');
     const roster = [...((await placeDraft(projectId))?.part.issueIds ?? [])].sort();
     await db
@@ -261,7 +260,6 @@ async function inheritedNaming(
   cut: NamedCut,
 ): Promise<StoredNaming | null> {
   if (drafted?.roster && !sameRoster(drafted.roster, cut.roster)) {
-    // named over another roster (sid-growth 0.176.9: named over ISS-228, cut carrying ISS-213)
     logger.info(
       { projectId: cut.projectId, runId: cut.runId, version: cut.version, name: drafted.name },
       'release naming: named over another roster than the cut carries, so the cut does not carry it',

@@ -261,7 +261,6 @@ describe('a release cut with no name is named by the assistant (REQ-40 BC-14)', 
     expect(asked).toHaveLength(1);
   });
 
-  // ISS-2276 c72 (sid-growth 0.176.9: named over ISS-228, cut carrying ISS-213 as well)
   it("carries a draft's name only to a cut of the roster it was named over", async () => {
     const first = await fx.insertIssue('awaiting_release', REMINDERS);
     const list = await call('GET', '/releases');

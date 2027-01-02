@@ -9,10 +9,6 @@
  * changed. So a closed issue's landing commit is replaced here, in place: the status never moves, the
  * mark stays standing, and the correction is written on the issue's history with who made it, the
  * commit it replaced, the commit it names, the reason and what misread it. Nothing is erased.
- *
- * A closed issue whose work never was code (a server order, a named artifact) is corrected to that
- * landing in place of a commit (ISS-2276 c9): the mark then names its landing outside git, so no
- * build holds it and its criteria are read on its own record.
  */
 
 import type { MergeRefusalCode } from '@forge/contracts/issues';
@@ -101,17 +97,12 @@ function validCorrection(input: MergeCorrectionInput): ValidCorrection {
   };
 }
 
-/**
- * A closed issue's landing commit replaced by its real one (ISS-1027, gated and recorded by
- * `correctClosedMerge`): the misread head cleared, the status never touched.
- */
 async function replaceClosedLanding(
   executor: Tx,
   args: { issueId: string; projectId: string; actor: OutboxActor; before: Record<string, unknown> },
   to: {
     commitSha: string | null;
     mergedAt: Date | null;
-    /** A non-code landing replaces the commit whole (ISS-2276 c9): no commit, no paths. */
     outside?: { landing: string | null; artifacts: LandingArtifact[] | null };
   },
 ): Promise<Date> {

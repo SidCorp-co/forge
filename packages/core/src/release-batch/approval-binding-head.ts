@@ -44,8 +44,11 @@ export async function assertApprovalNamesBindingHead(args: {
     }
     if (head === claimed) continue;
     const host = await resolveSourceHost(args.projectId, 'kernel');
-    // ISS-2276 c75 (sidpeak 0.90.0): a commit not pushed yet made the compare throw, a bare 500
-    if ((await host.readCommit(claimed).catch(() => null)) === null) {
+    if (
+      (await Promise.resolve(claimed)
+        .then(host.readCommit)
+        .catch(() => undefined)) === null
+    ) {
       throw refuseRelease(
         'RELEASE_APPROVAL_COMMIT_NOT_ON_HOST',
         `the approval names ${claimed.slice(0, 7)}, which the source host does not hold, so nothing says it descends from the head (${head.slice(0, 7)}) deploy binding ${bindingId} builds from. Nothing was recorded. Push it first, then ask again.`,

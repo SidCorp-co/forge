@@ -179,7 +179,6 @@ describe('a draft whose every issue an earlier release already records, no produ
     expect(refusal?.detail).toContain('released, not deployed');
     expect(await runsOf(), 'no release was written for the live declaration').toBe(before);
 
-    // ISS-2276 c38: the same door settles it by a drop, and the master line no longer names it
     expect(refusal?.detail).toContain('"decision": "drop"');
     const dropped = await api(
       world.token,

@@ -40,7 +40,6 @@ export async function writeAcceptedMissed(
   move: { criterionId: string; n: number; reason: string; timingPassedAt: string },
   by: string,
 ): Promise<string> {
-  // its own line on the issue's activity (ISS-2276 c23), as the close comment says it
   await tx.execute(sql`
     INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload)
     SELECT c.issue_id, 'user', ${by}::uuid, u.kind, 'issue.criterionAcceptedMissed',

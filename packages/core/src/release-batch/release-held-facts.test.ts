@@ -65,8 +65,7 @@ describe('heldFactsOf', () => {
     expect(headHeldBy).not.toHaveBeenCalled();
   });
 
-  // FB-1630 c2: the draft names the releases that shipped its residue, never the head's holder;
-  // ISS-2276 c34: each release names its own issues, never the oldest for the whole draft
+  // FB-1630 c2, ISS-2276 c34: each release that shipped a residue names its own issues, never the head's holder
   it('names every release whose residue the draft holds, oldest first, and none where one issue is new work', async () => {
     headHeldBy.mockResolvedValue({ version: '0.35.0' });
     const at = (d: string) => new Date(`2026-12-${d}T00:00:00Z`);

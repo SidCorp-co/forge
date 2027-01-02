@@ -297,7 +297,8 @@ export const ISSUE_REST_CARDS = {
     scenarios: ['an old promise left standing for a re-judge to fail: ISS-1240'],
   },
   'POST /api/issues/:id/merge/correction': {
-    purpose: 'Replaces a closed issue’s landing (a commit, or a non-code landing) in place, moving no status.',
+    purpose:
+      'Replaces a closed issue’s landing (a commit, or a non-code landing) in place, moving no status.',
     situations: [
       {
         when: 'a closed issue names the wrong landing commit, so its release reads it wrongly',

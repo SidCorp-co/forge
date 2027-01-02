@@ -1,15 +1,7 @@
-/**
- * ISS-2276 c16-c20 (ISS-2224): a release recorded shipped on both production sites, of which one never
- * went live. Whoever settles releases records that site missing with why and on what evidence: the
- * release reads partly shipped, names the site and who it waits on, the issues that site alone
- * delivered stop reading live and the original record stays beside the correction; evidence that the
- * site is live restores it. A wrong correction is refused by its cause and changes nothing.
- *
- * @direct-test-of packages/core/src/release-batch/site-corrections.ts
- * @direct-test-of packages/core/src/release-batch/site-correction-routes.ts
- * @direct-test-of packages/core/src/pipeline/site-corrections-read.ts
- * @direct-test-of packages/core/src/pipeline/live-reach.ts
- */
+// @direct-test-of packages/core/src/release-batch/site-corrections.ts
+// @direct-test-of packages/core/src/release-batch/site-correction-routes.ts
+// @direct-test-of packages/core/src/pipeline/site-corrections-read.ts
+// @direct-test-of packages/core/src/pipeline/live-reach.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +69,6 @@ beforeEach(async () => {
   });
   mail = await seedDeployBinding(projectId, ownerId, coolify('mail'));
   webmail = await seedDeployBinding(projectId, ownerId, coolify('webmail'));
-  // production is two sites: its own deployment (mail.sidcorp.co) and `webmail`, each on request
   await seedProjectDocument(projectId, ownerId, {
     defaultBranch: 'main',
     promotions: [{ from: 'main', to: 'production', via: 'merge' }],
@@ -112,7 +103,6 @@ const call = async (method: 'GET' | 'POST', path: string, body?: unknown) => {
   return res.body as Doc;
 };
 
-/** An issue at the gate whose one live criterion passed at its commit, so a release closes it (ISS-1583). */
 const judged = () => fx.judgedRow(COMMIT, new Date(Date.now() - 60_000).toISOString());
 
 async function cut(): Promise<{ runId: string; version: string; issueId: string }> {

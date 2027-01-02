@@ -1,13 +1,5 @@
-/**
- * ISS-2276 c1-c3 (ISS-1305, adminhub-fe 1.24.0): a project releasing by promotion whose draft holds only
- * work landed outside git, which no promotion can carry, asked for a promotion change request and named
- * no act a record door took. The draft asks no promotion for such work and names its act, the holder's
- * close met in scope, after which the draft is settled; a roster holding a code issue still asks for the
- * promotion, naming only that issue. Against real Postgres.
- *
- * @direct-test-of packages/core/src/release-batch/promotion-standing.ts
- * @direct-test-of packages/core/src/release-batch/release-gates.ts
- */
+// @direct-test-of packages/core/src/release-batch/promotion-standing.ts
+// @direct-test-of packages/core/src/release-batch/release-gates.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,7 +39,6 @@ beforeEach(async () => {
   await seedPromotionWorld(EXTERNAL);
 });
 
-/** Its landing was a CMS change made live, no commit: the adminhub-fe 1.24.0 issue's shape. */
 const outsideGit = (id: string) =>
   db.execute(sql`
     UPDATE issues SET merged_commit_sha = NULL, merged_paths = NULL,

@@ -1,1 +1,1 @@
-**A shipped release whose site never went live can be corrected.** Whoever settles releases records the missing site with why, the evidence, who it waits on and the issues it alone delivered: the release reads partly shipped, those issues stop reading live, and the original record stays beside the correction. Evidence that the site serves the release restores it.
+**A shipped release whose site never went live can be corrected.** It reads partly shipped, and the issues that site alone delivered stop reading live.

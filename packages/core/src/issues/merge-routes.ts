@@ -203,7 +203,6 @@ issueMergeRoutes.delete('/:id/merge', ...mergeMarkerValidators, (c) => runMergeM
 const mergeCorrectionBodySchema = z
   .object({
     commit: z.string().optional(),
-    /** A non-code landing in place of `commit` (ISS-2276 c9): a server order, a CMS entry, a named artifact. */
     landing: mergedLandingSchema.optional(),
     artifacts: landingArtifactsSchema.optional(),
     reason: z.string().max(REASON_PARAGRAPH_MAX).optional(),

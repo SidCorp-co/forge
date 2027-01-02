@@ -206,7 +206,6 @@ export async function liveReachOfIssues(
       commit: issue.mergedCommitSha?.toLowerCase() ?? null,
     };
     const release = shipped.get(issue.id);
-    // ISS-2276 c19: delivered solely by a site its release's correction says never went live
     const gone = release ? offSite.get(issue.id) : undefined;
     if (release && gone && gone.version === release.version) {
       out.set(issue.id, {

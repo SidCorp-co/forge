@@ -172,7 +172,6 @@ export async function promotionBlockers(
   named: NamedPromotionRead | null = null,
 ): Promise<void> {
   if (roster.length === 0) return;
-  // ISS-2276 c1, c2: work landed outside git is in no commit a promotion could carry
   const outside = await landedOutsideGit(roster);
   const code = roster.filter((id) => !outside.has(id));
   if (outside.size > 0) {
@@ -218,7 +217,6 @@ export async function promotionPinnedFor(issueId: string, number: number): Promi
   return row?.id ?? null;
 }
 
-/** The roster issues whose mark names a landing outside git (`waiting-for-release.ts:outsideGitMarkSql`). */
 async function landedOutsideGit(roster: readonly string[]): Promise<Set<string>> {
   const rows = await db
     .select({ id: issues.id })

@@ -340,8 +340,6 @@ describe('an approval ask where none is owed (ISS-1537)', () => {
   });
 });
 
-// ISS-2276 c8: a draft roster member that should not be there leaves the draft through the standing
-// door, with its reason on the issue's record, and no later draft takes it back until it lands again.
 describe('a draft member dropped at the standing door (ISS-2276 c8)', () => {
   const draftOf = async () => {
     const r = await api(master, 'GET', `/api/projects/${projectId}/releases`);

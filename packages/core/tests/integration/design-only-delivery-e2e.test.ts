@@ -4,7 +4,6 @@
  * agent closes it once every revision it delivers is approved. Every other mark — a commit, read
  * paths, or a merge asserted with nothing named, which is every mark on a project with no source
  * host — is code, and stays on the roster.
- *
  * @direct-test-of packages/core/src/issues/design-delivered-guard.ts
  */
 
@@ -209,9 +208,6 @@ describe('a design stamp alone does not enter awaiting_release', () => {
   });
 });
 
-// ISS-2276 c28 (gwork ISS-455): an issue whose whole delivery is a proof, marked with `record`
-// artifacts and no commit, closes from in_progress on its evidence once each criterion passes, and no
-// release roster takes it.
 describe('the proof-only close (ISS-2276 c28)', () => {
   beforeEach(async () => {
     await seedProjectDocument(projectId, ownerId, { environments: {} });

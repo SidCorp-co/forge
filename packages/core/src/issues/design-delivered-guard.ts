@@ -57,12 +57,6 @@ export function designShortfall(d: DesignDelivery): string {
   return 'no design revision it drew is approved';
 }
 
-/**
- * A proof-only delivery (ISS-2276 c28, gwork ISS-455): the mark names `record` artifacts alone (what
- * was read live, no commit, no paths), and every live criterion's newest verdict passes. It ships
- * nothing a release carries, so it closes on its evidence and joins no roster. Null where it is one;
- * else why not, or null for a mark that is not a proof at all.
- */
 async function proofShortfall(ctx: GuardContext): Promise<string | null | 'not-proof'> {
   const rows = (await ctx.executor.execute(sql`
     SELECT coalesce((i.merged_at IS NOT NULL AND coalesce(trim(i.merged_commit_sha), '') = ''

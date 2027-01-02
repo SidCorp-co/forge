@@ -58,9 +58,7 @@ interface TurnFacts {
   released?: ReleasedLine | null;
   servedBy?: string | null;
   headHeldBy?: string | null;
-  /** The sites of a shipped release a correction says never went live, and who each waits on (ISS-2276 c16, c18). */
   missingSites?: readonly { site: string; waitsOn: string | null }[];
-  /** A shipped release whose open criteria are all declared post-deploy: how many wait live (ISS-2276 c14). */
   liveOwed?: number;
   independentJudge?: boolean;
   /** The shipped releases whose residue is this draft's whole roster, oldest first: each names its own issues, not the head's (FB-1630). */

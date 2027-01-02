@@ -187,7 +187,6 @@ const ENDED: ReadonlySet<ReleaseState> = new Set(['shipped', 'failed', 'aborted'
 export interface ReleaseStandingResult {
   version: string;
   standing: ReleaseStandingRecord;
-  /** The draft members a `drop` took off the draft, each until it lands again (ISS-2276 c8). */
   dropped?: { issueId: string; key: string }[];
   /** Where a draft with no run was declared live (ISS-1864): the release record it was written as, and the issues it closed. */
   recorded?: {

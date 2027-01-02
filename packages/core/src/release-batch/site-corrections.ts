@@ -1,8 +1,3 @@
-// ISS-2276 c16-c20 (ISS-2224): a release recorded shipped on every site, of which one never went live.
-// The release stays its agent's record (`release-is-the-agents-record`): whoever may settle releases
-// records which declared site is missing, why and on what evidence, and later the evidence that it is
-// live. Each correction is appended to the run beside the original site record, never over it, and
-// the newest correction of a site says where it stands.
 
 import type { ReleaseSiteCorrectionView } from '@forge/contracts/releases';
 import { sql } from 'drizzle-orm';
@@ -25,16 +20,13 @@ export interface SiteCorrectionBody {
   live: boolean;
   reason?: string | undefined;
   evidence?: string | undefined;
-  /** Who the missing site waits on, in words a reader knows (a person, a team, the master). */
   waitsOn?: string | undefined;
-  /** The roster issues the missing site alone delivered: only these stop reading live. */
   issueIds?: readonly string[] | undefined;
 }
 
 const HOW_TO_DECLARE =
   "declare each separately deployed part as a site of the production environment in the project document (`environments.<production>.sites: [{ name, url, deployment }]`, PUT /api/projects/:id/config), so a release record that leaves one out is refused by that site's name";
 
-/** Append one correction to a shipped release's run, or refuse it by name and change nothing. */
 export async function recordSiteCorrection(args: {
   projectId: string;
   version: string;

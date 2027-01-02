@@ -236,9 +236,6 @@ describe('no gate reason offers a DELETE its status refuses (ISS-1129)', () => {
   });
 });
 
-// ISS-2276 c9 (ISS-2175 c1): a closed issue whose work was a server order, misread as a commit, is
-// corrected to that landing on a git project; the correction stays on its history and its criteria
-// read earned on its own record.
 describe('a closed ops-only issue corrected to its non-code landing (ISS-2276 c9)', () => {
   it('takes a server order and an artifact for the commit, keeps the old mark in history, and reads the criteria earned', async () => {
     const id = await configDoneLive();

@@ -1,6 +1,7 @@
 // JU-8: hop's 0.3.0 draft read 'Stuck · Release gate · a release is running' while 0.2.0 ran
 // normally. A draft held by nothing but the release already running is queued behind it, named by
 // that release's version; any other reason beside it keeps the gated turn.
+// @direct-test-of packages/core/src/release-batch/release-partly-shipped.ts
 
 import { describe, expect, it } from 'vitest';
 import { blocker } from './blocker-kit.js';
@@ -204,7 +205,6 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(said).not.toContain('0.35.0');
   });
 
-  // ISS-2276 c34: the 0.4.0-dev.1194 draft held 1192's one residue and 1193's fifteen
   it('names each release of a residue split across releases, never the oldest for the whole draft', () => {
     const turn = draftTurn([], true, {
       residueHeldBy: ['0.4.0-dev.1192', '0.4.0-dev.1193'],
@@ -249,8 +249,7 @@ describe('a landed release whose promotion merged', () => {
   });
 });
 
-// ISS-2276 c14, c16, c18: a shipped release stays open while its record owes something
-describe('a shipped release whose record is still open', () => {
+describe('a shipped release whose record is still open (ISS-2276 c14, c16, c18)', () => {
   const shipped = (over: Partial<Parameters<typeof turnOf>[0]>) =>
     draftTurn([], true, { state: 'shipped', runId: 'r1', ...over });
 

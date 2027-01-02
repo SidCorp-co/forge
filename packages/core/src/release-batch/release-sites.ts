@@ -167,7 +167,6 @@ export function releaseSitesOf(
     return siteStatesOf(declared, run.runMetadata);
   }
   const urls = new Map(declared.map((c) => [c.site, c.url]));
-  // a site a correction says never went live reads so, its recorded `serves` kept beside it (ISS-2276 c16)
   const missing = missingSitesOf(run.runMetadata);
   return (recorded ?? []).map((r) => {
     const gone = missing.get(r.name);

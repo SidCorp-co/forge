@@ -22,10 +22,8 @@ import { releasedSql } from './release-evidence.js';
 
 export const SHIPPED_IN_NONE = 'issue.shippedInNone';
 
-/** A draft roster member taken off the draft at the standing door, with its reason (ISS-2276 c8). */
 export const DRAFT_DROPPED = 'release.draftDropped';
 
-/** The issue row aliased `i` was dropped from a draft since it last landed: no draft or cut takes it until it lands again. Never NULL. */
 export function droppedFromDraftSql(i: SQL): SQL {
   return sql`EXISTS (SELECT 1 FROM activity_log d
      WHERE d.issue_id = ${i}.id AND d.action = ${DRAFT_DROPPED}

@@ -1060,7 +1060,6 @@ export interface ReleaseDetail extends ReleaseSummary {
 	 * covers: one that ended before sites were recorded, or a project that deploys through no binding.
 	 */
 	sites: ReleaseSiteView[];
-	/** Every correction of its site record, oldest first, beside the original record (ISS-2276 c17). */
 	siteCorrections?: ReleaseSiteCorrectionView[];
 	/**
 	 * The project releases by merging its change requests and its owner deploys (`release.changeRequests`):
@@ -1126,22 +1125,16 @@ export interface ReleaseSiteView {
 	serves: string | null;
 	/** The site's declared origin, or null where it declares none. */
 	url: string | null;
-	/** Where a correction says this site of a shipped release never went live, that correction (ISS-2276 c16); the record's `serves` stays readable beside it. */
 	missing?: ReleaseSiteCorrectionView | null;
 }
 
-/** One correction of a shipped release's site record (ISS-2276 c16-c18): never live, or live since. */
 export interface ReleaseSiteCorrectionView {
 	site: string;
-	/** false: the site never went live; true: evidence that it now serves the release. */
 	live: boolean;
 	reason: string | null;
 	evidence: string;
-	/** Who a missing site waits on, as the correction named it; null where it named nobody. */
 	waitsOn: string | null;
-	/** The roster issues the missing site alone delivered, which stop reading live. */
 	issueIds: string[];
-	/** The account that recorded it, and when. */
 	by: string;
 	at: string;
 }
@@ -1183,7 +1176,6 @@ export const RELEASE_BLOCKER_CODES = [
 	"RELEASE_DEPLOYED_OUTSIDE",
 	/** A promotion release with no change request across its promotion that is open, or merged and not yet released (REQ-63 BC-9). */
 	"RELEASE_PROMOTION_MISSING",
-	/** A promotion project's roster issue landed outside git, which no promotion ships: its holder closes it met in scope (ISS-2276 c1, c2). */
 	"RELEASE_OUTSIDE_GIT_CLOSE_OWED",
 	/** A roster issue marked merged after a shipped release was cut that may hold it: its agent records which release shipped it (ISS-774). */
 	"RELEASE_SHIPPED_IN_OWED",
@@ -1396,19 +1388,12 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_HOLD_NOTHING_OWED",
 	/** A lift of a hold the release does not carry. */
 	"RELEASE_HOLD_NONE",
-	/** A draft drop naming an issue the draft does not list (ISS-2276 c8). */
 	"RELEASE_DROP_NOT_ON_DRAFT",
-	/** An approval whose evidence commit the source host does not hold: push it first (ISS-2276 c75). */
 	"RELEASE_APPROVAL_COMMIT_NOT_ON_HOST",
-	/** A site correction on a release not marked shipped (ISS-2276 c20). */
 	"RELEASE_SITE_CORRECTION_NOT_SHIPPED",
-	/** A site correction saying a site never went live with no reason (ISS-2276 c20). */
 	"RELEASE_SITE_CORRECTION_REASON",
-	/** A site correction naming no evidence (ISS-2276 c20). */
 	"RELEASE_SITE_CORRECTION_EVIDENCE",
-	/** A site restored live that no correction says is missing (ISS-2276 c18). */
 	"RELEASE_SITE_NOT_MISSING",
-	/** A site correction naming issues the release did not carry (ISS-2276 c19). */
 	"RELEASE_SITE_CORRECTION_ISSUES",
 	"RELEASE_DRAFT_HELD",
 	/** A withdrawal of an approval request by someone who did not ask it. */

@@ -73,7 +73,6 @@ describe('a criterion whose only gap is a past timing closes accepted-missed (RE
     const { db } = await import('../../src/db/client.js');
     expect(await goneNumberSaid(db, id, 2)).toContain('accepted-missed, never met or passed');
 
-    // ISS-2276 c23: the issue's own read and its activity say it too
     const issue = (await call('holder', 'GET', `/api/issues/${id}`)).json as {
       acceptedMissed: Array<{ n: number; reason: string }>;
     };

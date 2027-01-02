@@ -209,12 +209,6 @@ export async function declareDraftLive(args: {
   };
 }
 
-/**
- * Take members off a draft they should not be on (ISS-2276 c8): each drop is written on the issue's
- * record with its reason, and no draft, sweep or cut takes the issue again until it lands again
- * (`waiting-for-release.ts:droppedFromDraftSql`). Refused whole, writing nothing, where one named
- * issue is not on this draft.
- */
 export async function dropFromDraft(args: {
   projectId: string;
   version: string;

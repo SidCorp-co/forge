@@ -396,7 +396,9 @@ describe('the release-flow guide teaches when a landed release is promoted, and 
 describe('the release-flow guide teaches the correction of a partly shipped release (ISS-2276 c21)', () => {
   it('says when to correct a site that never went live and how to declare a separately deployed part', async () => {
     const flow = await served('release-flow');
-    expect(flow).toContain('A site that never went live after the release read shipped is corrected');
+    expect(flow).toContain(
+      'A site that never went live after the release read shipped is corrected',
+    );
     expect(flow).toContain('/releases/<version>/site-corrections');
     expect(flow).toContain('`environments.<production>.sites`');
   });
