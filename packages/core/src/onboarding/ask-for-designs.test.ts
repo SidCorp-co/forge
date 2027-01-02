@@ -1,5 +1,7 @@
 import { startRequestSchema } from '@forge/contracts/onboarding';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { forgetTeaching, provideTeachingReader } from '../knowledge/teaching.js';
+import { seededReader } from '../knowledge/teaching-seed.fixture.js';
 import { hintOf } from './hint.js';
 import { analysePrompt, type OnboardingPromptContext, revisePrompt } from './prompt.js';
 
@@ -13,6 +15,12 @@ const ctx: OnboardingPromptContext = {
   defaultBranch: 'main',
   roundsSent: 0,
 };
+
+beforeEach(() => {
+  forgetTeaching();
+  provideTeachingReader(seededReader);
+});
+afterEach(() => provideTeachingReader(null));
 
 describe('the owner asks for designs, and what they ask reaches the job that draws them', () => {
   it('the start link names what it does: it asks for designs', () => {
@@ -28,8 +36,8 @@ describe('the owner asks for designs, and what they ask reaches the job that dra
     expect(startRequestSchema.safeParse({ prompt: 'x' }).success).toBe(false);
   });
 
-  it("the analysis brief carries the request and tells the job to read the thread's requests", () => {
-    const brief = analysePrompt({
+  it("the analysis brief carries the request and tells the job to read the thread's requests", async () => {
+    const brief = await analysePrompt({
       ...ctx,
       request: 'Draw against REQ-1; leave every design proposed.',
     });
@@ -38,7 +46,7 @@ describe('the owner asks for designs, and what they ask reaches the job that dra
     expect(brief).toMatch(/again before you post the questionnaire/);
   });
 
-  it('a revise job reads the thread too, so a message posted after the start is not lost', () => {
-    expect(revisePrompt({ ...ctx, batchId: 'b1' })).toContain('`requests`');
+  it('a revise job reads the thread too, so a message posted after the start is not lost', async () => {
+    expect(await revisePrompt({ ...ctx, batchId: 'b1' })).toContain('`requests`');
   });
 });
