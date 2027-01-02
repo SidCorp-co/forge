@@ -24,7 +24,13 @@ import { sharedRoomsOf } from './post-reach.js';
 import { recentThreadsNamed } from './room-reads.js';
 import { heldRoomsOfProject } from './rooms.js';
 import { percentile } from './rules.js';
-import { type ActionRow, actionsOfRoom, recentThreads, roomById } from './store.js';
+import {
+  type ActionRow,
+  type ActionsFilter,
+  actionsOfRoom,
+  recentThreads,
+  roomById,
+} from './store.js';
 import { projectThreadOfRoom } from './thread.js';
 
 const ACTIONS_SHOWN = 500;
@@ -153,15 +159,16 @@ function viewOf(
 }
 
 /**
- * A room's newest actions inside the window, oldest first, and `truncated` when older ones in it
- * were left out (ISS-1215); null when the project holds no such room.
+ * A room's newest actions inside the window and filter, oldest first, with the `limit` they were cut
+ * at and `truncated` when older ones that match were left out (ISS-1215, ISS-2288 c183); null when the
+ * project holds no such room.
  */
 export async function supportActionsOf(
   viewer: string,
   projectId: string,
   roomId: string,
-  window: { since?: Date | undefined; until?: Date | undefined } = {},
-): Promise<{ actions: SupportActionView[]; truncated: boolean } | null> {
+  window: ActionsFilter = {},
+): Promise<{ actions: SupportActionView[]; limit: number; truncated: boolean } | null> {
   await requireDeclaredOn(projectId, viewer, 'project.read');
   const room = await roomById(roomId);
   if (!room || !(await projectHoldsRoom(projectId, room))) return null;
@@ -171,5 +178,9 @@ export async function supportActionsOf(
   // alone (ISS-1243)
   const keys = await feedbackKeysOf(ids);
   const answers = await answersOfMessages(room.rid, rows);
-  return { actions: rows.map((r) => viewOf(r, keys, answers)), truncated: cut };
+  return {
+    actions: rows.map((r) => viewOf(r, keys, answers)),
+    limit: ACTIONS_SHOWN,
+    truncated: cut,
+  };
 }
