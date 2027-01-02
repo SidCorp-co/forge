@@ -196,7 +196,11 @@ async function handOnNotStarted(
       ? !fromBacklog(r) &&
         now.getTime() - r.createdAt.getTime() >= notStartedBoundMs(RECEIVER_WAIT_MS, RECEIVER_TRIES)
       : (receiverMarkOf(r.output)?.attempt ?? 0) >= RECEIVER_TRIES;
-  await handOn(room, owed.filter(spent), { state: 'failed', cause, down: true });
+  await handOn(room, owed.filter(spent), {
+    state: 'failed',
+    cause,
+    down: started.reason === 'no-device',
+  });
   for (const r of owed.filter((row) => !spent(row))) {
     const mark = receiverMarkOf(r.output);
     const attempt = mark?.attempt ?? 1;
