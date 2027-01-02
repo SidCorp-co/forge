@@ -24,6 +24,8 @@ type RunMetadataWrite = (
   touch: boolean;
 };
 
+const groupedSoAnOrStaysOnThisRun = (when: SQL | undefined) => when && sql`(${when})`;
+
 /** Write a run's metadata; false when no row met the condition. */
 export async function writeRunMetadata(
   runId: string,
@@ -37,8 +39,7 @@ export async function writeRunMetadata(
   const rows = await executor
     .update(pipelineRuns)
     .set(write.touch ? { metadata, updatedAt: sql`now()` } : { metadata })
-    // drizzle's and() does not parenthesise its parts: a `when` holding OR would widen past this run (ISS-2396 c1)
-    .where(and(eq(pipelineRuns.id, runId), write.when && sql`(${write.when})`))
+    .where(and(eq(pipelineRuns.id, runId), groupedSoAnOrStaysOnThisRun(write.when)))
     .returning({ id: pipelineRuns.id });
   return rows.length > 0;
 }

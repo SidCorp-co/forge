@@ -3,7 +3,6 @@
 import type { CapabilityAudience } from '@forge/contracts/capability-check';
 import type { HolderKind, ProjectHolder } from '@forge/contracts/project-holders';
 
-// a step is read by what a person does at a sign-up, not by one word: "tick the Cloudflare checkbox" is the captcha too
 const HUMAN_STEP = new RegExp(
   [
     'captchas?|recaptcha|hcaptcha|turnstile|not a robot',
