@@ -1,1 +1,0 @@
-**Design writes answer what changed, and onboarding is taught from knowledge.** A design created or revised through the agents' tool answers the act, its head and its changes. The onboarding method and the design guide's no-Forge rule change without release.

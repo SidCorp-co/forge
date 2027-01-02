@@ -9,6 +9,67 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1207] - 2027-01-02
+
+Questions reach the right person, truthful release rosters, shared test accounts, longer-lived secret links
+
+### Added
+
+- **The embedding-dim check runs at boot.** It compares the model's vector size with MEMORY_EMBEDDING_DIM, the latest migration snapshot and the live memory and knowledge columns, and ops health names each mismatch.
+- **An embedding-recall check runs after each boot's re-embed.** Given a corpus, it asks both served searches five no-shared-word paraphrases and two nonsense queries; a miss, a match, a failed request or unavailable meaning search fails it.
+- **Source freshness counts uses of a stale source.** Each run that reached a source after it went stale is counted, and a used stale source is a `stale_source_used_without_recheck` finding.
+- **A shipped release whose site never went live can be corrected.** It reads partly shipped, and the issues that site alone delivered stop reading live.
+- **A master can get a secret from a peer project's master who writes it later.** Its write address lasts the hours it sets, up to the project's policy, or it grants an ecosystem peer one audited write.
+- **A test login kept on a runner box can be declared.** The project names the box and path, never the value; the capability check, the orientation and the live-verdict line name them.
+- **forge-runner judge-check proves each testing profile signs in.** Every actor of each held profile signs in with the API and browser clients and makes its declared authenticated request; any refusal fails the check.
+- **An owner question a recorded holder can answer is still taken.** Its answer names the holder of that account or human step and how to ask them.
+
+### Changed
+
+- **The master's pass names what a silent cleanup run left.** Until a report covers it, each pass says the worktrees, branch and unpushed commits the run left, as the next cleanup brief does.
+- **Judge sign-in says a browser session file serves one context at a time.** It says how to carry the session to the next context, and that landing on the sign-in page means the session is spent.
+- **The master's standing says which projects take its slots.** Where other projects' work on the same box cuts a project's subagent slots, the standing names each of them and how many slots were lost.
+- **A withheld production variable names the way that needs no ruling.** Work owed on an issue merged on the deploy branch is read by a run declared over that issue, reopened first where closed, before anyone is asked.
+- **Design writes answer what changed, and onboarding is taught from knowledge.** A design created or revised through the agents' tool answers the act, its head and its changes. The onboarding method and the design guide's no-Forge rule change without release.
+
+### Fixed
+
+- **A reply is offered as a question's answer only where it answers it.** A line that only follows the ask must name its issue, an option or its subject; a quote of another post never counts.
+- **A master closes a case wait the record overtook, whoever it waits on.** Recorded overtaken with its evidence, a wait on the asker or the room agent ends, its follow-up clears, and the pass brief stops listing it.
+- **An ask of the owner under another chat name waits on him.** Forge knows him by his confirmed chat link, so the master is never told to put his own unanswered question back to him.
+- **A park naming a person in everyday words is that person's wait.** "thanhnh's OK", "waiting on thanhnh", "@thanhnh approves", a capitalised name or "a scan by hungnv" now name them, and the name is said back.
+- **A question that offers no choice and asks nothing is listed to the master as not for the owner.** An agent's internal note filed as a question is no longer among the questions to put to a person.
+- **A question on its own issue is its own decision.** Naming another issue in passing no longer groups it with that issue's question, so both are asked.
+- **A room taken out of a project's settings no longer counts as a room agent.** A case cannot wait on a room agent nobody runs, and the sweep carries such a wait to the master.
+- **The sheet guides name `forge sheet`.** A master reads a linked Google Sheet with the plugin's `forge sheet <link>`, which reaches a box without a new runner; `forge-runner sheet` stays named for runners that have it.
+- **A held lesson says what it waits on.** Its entry, read by slug, carries `waitsOn` from the confusion that held it until the steward settles it, including a right anchor still owed.
+- **A room reply about a screen carries its look.** The room agent's guide says a reply naming a screen carries the marked shot of a look taken in that turn, and every question is the option block.
+- **A hold on another team's bot names its waiter.** "Waits on Jarvis", Jarvis another team's bot in the project's rooms, is read as naming an agent, and a person after it is kept; the project's own bot still names nobody.
+- **An accepted-missed criterion reads so on its issue.** The issue's own read and activity say it, beside the criteria read.
+- **A draft member that does not belong can be dropped.** It is dropped at the standing door with its reason and stays out until it lands again.
+- **A draft's name stays with its roster.** It carries only to a cut of the roster it was named over.
+- **A closed issue's landing can be corrected to a non-code landing.** A server order or artifact replaces the commit, and its criteria count on its own record.
+- **A promotion draft of work landed outside git asks for no promotion.** It names the close met in scope; a code issue beside it still asks for the promotion.
+- **A proof-only issue closes on its evidence.** Marked with record artifacts and no commit, it closes once each criterion passes, with no release.
+- **A draft names each residue's own release.** Unclosed work two releases shipped is named under each release that shipped it, never the oldest for all.
+- **An approval naming an unpushed commit is refused by name.** It says to push the commit first, instead of a server error.
+- **A cancelled session's job no longer stands dispatched.** Its process is stopped through the kill gate and the job ends cancelled, neither done nor failed, with no retry.
+- **Closing a run gives back every lease it holds.** A lease held under the run's own id or its session is released with the close, not only one under the id its tree kept.
+- **A run declare fails while core refuses its session.** A builder over an issue whose requirement has no current revision is refused before anything is recorded, naming the requirement and who may accept its revision.
+- **A draining master stops naming closed runs as open.** A run its master closed leaves the held list at once, and the refusal says what the box holds open now.
+- **A cleanup run ended by a runner restart still reports its work.** What its worktrees hold is kept from the turn's start and sent when the runner starts again.
+- **A replaced master pane is told it was replaced.** Its refused calls say when, and which session serves the project now, and master status tells it that the live master is not itself.
+- **Coolify rolling-replace readiness reads true.** Drain, stop grace and a fixed container name are read where Coolify answers them, and an application created from a template is recorded even when its domain change then fails.
+- **A room agent no longer takes people talking to each other for a complaint.** The card it reads when recording a room incident says a message one person writes to another, not about the agent, is none, with an example.
+- **An agent's app token, root session and service lowering wait only where the tier policy holds them.** Each is recorded as a production act, and a held grant opens on an approver's room word.
+- **A Forge Box command fails at once while its device is out of contact.** It says it was never run and can be sent again, instead of reading pending with nothing to run it.
+- **A job pane stuck on an interactive dialog is ended.** Five minutes on a dialog with nothing drawn, or two hours drawing nothing, and the runner ends it, frees its slot and tells Forge why.
+- **A judge can be declared over an issue on hold without lifting the pause.** Its status and lease stay, and a qa or reviewer run records its verdicts; a builder is still refused.
+- **A pane that would start under another Claude Code login is named first.** Before it starts, the runner names the account or organisation that differs from the box login and its config dir.
+- **A room whose receiver keeps failing is one alert naming its cause.** Its messages stay owed until it answers again, the master's line names each refused message's sender and thread, and any project reader reads a promise.
+- **An org account set declared before its sign-in check is checked at boot.** A test account with a field under six characters is refused when stored, and so is a bare password beside no `signIn` (ISS-2413).
+- **A person's own server grant, and a person lowering or removing a prod service, follow the tier policy like an agent's.** Each waits for an approver only where the policy holds it, and is recorded as a production act.
+
 ## [0.4.0-dev.1206] - 2027-01-02
 
 Honest run and room reports, real-app Android boxes, and Coolify app creation with tested backups

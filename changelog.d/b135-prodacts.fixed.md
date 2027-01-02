@@ -1,1 +1,0 @@
-**A person's own server grant, and a person lowering or removing a prod service, follow the tier policy like an agent's.** Each waits for an approver only where the policy holds it, and is recorded as a production act.

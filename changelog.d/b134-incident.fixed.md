@@ -1,1 +1,0 @@
-**A room agent no longer takes people talking to each other for a complaint.** The card it reads when recording a room incident says a message one person writes to another, not about the agent, is none, with an example.

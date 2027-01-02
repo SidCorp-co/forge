@@ -1,1 +1,0 @@
-**A run declare fails while core refuses its session.** A builder over an issue whose requirement has no current revision is refused before anything is recorded, naming the requirement and who may accept its revision.

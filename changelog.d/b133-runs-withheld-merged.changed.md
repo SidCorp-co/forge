@@ -1,1 +1,0 @@
-**A withheld production variable names the way that needs no ruling.** Work owed on an issue merged on the deploy branch is read by a run declared over that issue, reopened first where closed, before anyone is asked.

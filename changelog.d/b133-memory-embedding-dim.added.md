@@ -1,1 +1,0 @@
-**The embedding-dim check runs at boot.** It compares the model's vector size with MEMORY_EMBEDDING_DIM, the latest migration snapshot and the live memory and knowledge columns, and ops health names each mismatch.

@@ -1,1 +1,0 @@
-**A master closes a case wait the record overtook, whoever it waits on.** Recorded overtaken with its evidence, a wait on the asker or the room agent ends, its follow-up clears, and the pass brief stops listing it.
