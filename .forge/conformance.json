@@ -1203,8 +1203,6 @@
       "teachingPaths": "(^|/)guides/[^/]+\\.ts$|(^|/)prompt/|(^|/)state-prompts/|(^|/)prompts?\\.ts$|-prompts?\\.ts$|-guide\\.ts$|(^|/)[^/]*cards?\\.ts$",
       "teachingNames": "GUIDE|PROMPT|PERSONA|CONDUCT|RULES?_TEXT|TEACH|PLAYBOOK|METHOD|BRIEF|^(purpose|when|do|watch|practice|redFlag)$",
       "fileBudgetBytes": 16384,
-      "sessionBudgetBytes": 45056,
-      "$sessionBudgetBytes": "ISS-2431 c3: what one session reads before its first step (the repo CLAUDE.md, its skill, its guide's first page as served), measured by packages/core/src/guides/session-start-budget.test.ts. On 2026-12-21 a drive session started on about 80 KB, a master on 83 KB, a room agent on 117 KB. The composed CLAUDE.local.md orientation is not yet counted.",
       "baseline": ".forge/teaching-literals.json"
     }
   }

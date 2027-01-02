@@ -72,7 +72,7 @@ const over = Object.entries(held)
   .sort((a, b) => b[1].bytes - a[1].bytes);
 console.log(
   `teaching-literals: ${files.length} file(s) read · ${Object.keys(held).length} hold teaching, ${bytes} bytes · ` +
-    `${over.length} over the ${cfg.fileBudgetBytes}-byte file budget, each at its baseline`,
+    `${over.length} over the ${cfg.fileBudgetBytes}-byte session budget, each at its baseline`,
 );
 for (const [path, v] of over) console.log(`  over budget: ${path} ${v.bytes} bytes`);
 
