@@ -13,7 +13,7 @@ import type { AuthVars } from '../middleware/auth.js';
 import { invalid, noQuery, strictBody, zValidator } from '../middleware/zod-validator.js';
 import { requiresOnParam } from '../permissions/index.js';
 import { movePromise } from './master-promise.js';
-import { openPromisesOf } from './master-promise-read.js';
+import { openPromisesOf, promiseRecordOf } from './master-promise-read.js';
 import {
   owedListOf,
   reopenSettle,
@@ -50,6 +50,23 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
         promise,
         c.req.valid('json'),
       );
+      if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
+      return c.json(out.value);
+    },
+  );
+  // one promise wherever it went and however it closed, for any project it was charged to (ISS-2288 c26)
+  routes.get(
+    '/:id/support/master-promises/:promise',
+    zValidator(
+      'param',
+      z.object({ id: z.uuid(), promise: z.uuid() }),
+      invalid('invalid path: /:id/support/master-promises/:promise, both uuids'),
+    ),
+    requiresOnParam('project.read', 'id'),
+    noQuery,
+    async (c) => {
+      const { id, promise } = c.req.valid('param');
+      const out = await promiseRecordOf(id, promise);
       if (!out.ok) return refused(c, out.refusals, 'SUPPORT_REFUSED');
       return c.json(out.value);
     },
