@@ -6119,6 +6119,13 @@
       "when": 1870214400000,
       "tag": "1003_the_room_agent_guide_tells_work_done_in_forge_as_its_own_voice_never_a_side",
       "breakpoints": true
+    },
+    {
+      "idx": 993,
+      "version": "7",
+      "when": 1870473600000,
+      "tag": "1006_the_room_reply_guide_teaches_a_pictures_caption",
+      "breakpoints": true
     }
   ]
 }
