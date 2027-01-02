@@ -31,7 +31,10 @@ afterAll(async () => {
 });
 
 /** A dispatched job under a session in `status`, its kill asked `killAgoMs` ago and confirmed by the box where given. */
-async function plant(status: string, kill?: { agoMs: number; confirmed: boolean }): Promise<string> {
+async function plant(
+  status: string,
+  kill?: { agoMs: number; confirmed: boolean },
+): Promise<string> {
   const runId = randomUUID();
   const sessionId = randomUUID();
   const jobId = randomUUID();

@@ -30,7 +30,8 @@ import {
   writeResumeChoice,
   writeRunEvidence,
 } from './run-evidence.js';
-import { closeRunSession, openRunSession, preflightRunSession } from './run-session.js';
+import { closeRunSession, openRunSession } from './run-session.js';
+import { preflightRunSession } from './run-session-preflight.js';
 import { resumeRunSession } from './run-session-resume.js';
 import { refuseDeclarationWithoutSlot } from './run-slots-read.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';

@@ -12,6 +12,7 @@ import {
 } from '../pipeline/index.js';
 import { finalizeFailedJob } from './finalize-failure.js';
 import { JOB_AXIS_SCAN_LIMIT, reportHopPage } from './hop-bounds.js';
+import { announceCancelled } from './job-cancelled.js';
 import {
   isKillEpisodeLive,
   type KillableJobRef,
@@ -29,7 +30,6 @@ import { getLoopThresholds, RESULT_QUIET_MINUTES } from './loop-monitor-threshol
 import { closeIdleResidents, reapUnansweredParks } from './park-deadline.js';
 import { quietJobCandidateQuery } from './progress-signal.js';
 import { RESULT_EVENT_LATERAL, RESULT_GUARD } from './resident-session.js';
-import { announceCancelled } from './job-cancelled.js';
 import {
   SESSION_CANCELLED,
   type SessionLostCause,

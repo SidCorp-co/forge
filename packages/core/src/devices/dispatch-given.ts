@@ -6,11 +6,11 @@
  * run (`RUN_GIVEN_METADATA_KEY`), and the run read serves it.
  */
 
+import { PERSON_GATE_STEPS } from '@forge/contracts/person-gates';
 import type { RunGiven, RunGivenIssue } from '@forge/contracts/run-standing';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { pinnedAnchorsOf } from '../issues/index.js';
-import { PERSON_GATE_STEPS } from '@forge/contracts/person-gates';
 import { canonicalIssueKey } from '../lib/issue-ref.js';
 import { RefusalError } from '../lib/refusal.js';
 import { baselineBehindHead, headNotCurrent } from '../lib/requirement-refusal.js';

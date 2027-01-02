@@ -4,7 +4,11 @@ import type { BoxSlots, ProjectSlots } from './box-slots.js';
 import { ceilingOf, type ProjectNow } from './run-slots.js';
 import { slotsLostToOthers } from './slot-loss.js';
 
-const now = (projectId: string, inUse: number, wants: number): ProjectNow & { waiting: number } => ({
+const now = (
+  projectId: string,
+  inUse: number,
+  wants: number,
+): ProjectNow & { waiting: number } => ({
   projectId,
   inUse,
   wants,
@@ -48,7 +52,9 @@ describe('slotsLostToOthers', () => {
   });
 
   it('says nothing where the project is alone on the box, or loses nothing to the others', () => {
-    expect(slotsLostToOthers(box([{ ...now('forge', 2, 9), name: 'forge' }], 7), 'forge')).toBeNull();
+    expect(
+      slotsLostToOthers(box([{ ...now('forge', 2, 9), name: 'forge' }], 7), 'forge'),
+    ).toBeNull();
     const idle = box([{ ...now('forge', 2, 9) }, { ...now('g', 0, 0), name: 'sid-growth' }], 7);
     expect(slotsLostToOthers(idle, 'forge')).toBeNull();
   });

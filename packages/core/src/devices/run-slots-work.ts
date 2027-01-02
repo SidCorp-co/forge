@@ -75,32 +75,34 @@ export async function workOutBoxSlots(deviceId: string): Promise<BoxSlots> {
       async (
         projectId,
       ): Promise<ProjectNow & { waiting: number; name?: string; runs: number; jobs: number }> => {
-      const [limit, owedTo] = await Promise.all([
-        devicesPorts().readBuilderLimit(projectId),
-        slotOwedTo(deviceId, projectId),
-      ]);
-      const mine = runs.get(projectId) ?? { runs: 0, builders: 0 };
-      const jobs = steward.get(projectId) ?? { live: 0, waiting: 0, urgent: false };
-      const work = ready.get(projectId) ?? { n: 0, urgent: false };
-      const inUse = mine.runs + jobs.live;
-      return {
-        projectId,
-        ...(slugs.has(projectId) ? { name: slugs.get(projectId) } : {}),
-        runs: mine.runs,
-        jobs: jobs.live,
-        inUse,
-        wants: wantsOf({
-          runs: inUse,
-          readyBuilders: work.n,
-          readySteward: jobs.waiting,
-          builderRuns: mine.builders,
-          builderMax: limit?.max ?? null,
-        }),
-        urgent: work.urgent || jobs.urgent,
-        owed: owedTo !== null,
-        waiting: work.n + jobs.waiting,
-      };
-    }),
+        const [limit, owedTo] = await Promise.all([
+          devicesPorts().readBuilderLimit(projectId),
+          slotOwedTo(deviceId, projectId),
+        ]);
+        const mine = runs.get(projectId) ?? { runs: 0, builders: 0 };
+        const jobs = steward.get(projectId) ?? { live: 0, waiting: 0, urgent: false };
+        const work = ready.get(projectId) ?? { n: 0, urgent: false };
+        const inUse = mine.runs + jobs.live;
+        const name = slugs.get(projectId);
+        return {
+          projectId,
+          ...(name === undefined ? {} : { name }),
+          runs: mine.runs,
+          jobs: jobs.live,
+          inUse,
+          wants: wantsOf({
+            runs: inUse,
+            readyBuilders: work.n,
+            readySteward: jobs.waiting,
+            builderRuns: mine.builders,
+            builderMax: limit?.max ?? null,
+          }),
+          urgent: work.urgent || jobs.urgent,
+          owed: owedTo !== null,
+          waiting: work.n + jobs.waiting,
+        };
+      },
+    ),
   );
   const capacity = device?.maxSubagents ?? null;
   const allotted = allotSlots(now, capacity ?? 0);
