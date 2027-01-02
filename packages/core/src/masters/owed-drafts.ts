@@ -13,18 +13,39 @@ export function carriersLine(carriers: { key: string }[]): string {
 }
 
 const ROOM_ACTIONS = '`forge-runner api projects/<projectId>/support/rooms/<roomId>/actions`';
+const SHOWN = 5;
+
+const actionsCall = (u: UnhandledRoomMessages, tool: string) =>
+  `\`forge-runner api 'projects/${u.projectId ?? '<projectId>'}/support/rooms/${u.roomId}/actions?kind=refused&tool=${tool}${u.firstAt ? `&since=${u.firstAt}` : ''}'\``;
+
+function refusedNamed(u: UnhandledRoomMessages): string {
+  if (!u.messages?.length) {
+    return u.threads?.length ? ` (thread ${u.threads.join(', ')})` : '';
+  }
+  const named = u.messages
+    .slice(0, SHOWN)
+    .map((m) => `${m.from} in thread ${m.thread} (message ${m.message}, refused ${m.at})`);
+  const more = u.count > SHOWN ? `, and ${u.count - SHOWN} more` : '';
+  return `: ${named.join(', ')}${more}; ${actionsCall(u, 'message_unhandled')} returns them`;
+}
+
+function receiverAlert(u: UnhandledRoomMessages): string {
+  return ` The receiver of room ${u.roomId} failed ${u.count} times since it last placed a message (most often: ${u.cause}; last ${u.lastAt}). Its members' messages stay owed and go back to it by themselves once it answers again: put right the cause, or route it to whoever can. Its failures: ${actionsCall(u, 'receiver_failed')}.`;
+}
 
 export function unhandledRoomLine(unhandled: readonly UnhandledRoomMessages[] | undefined): string {
   if (!unhandled || unhandled.length === 0) return '';
   const causes: string[] = [];
   const checks: string[] = [];
+  let receivers = '';
   for (const u of unhandled) {
     if (u.check) {
       const who = u.check.putRight ? `; to put right: ${u.check.putRight}` : '';
       checks.push(`room ${u.roomId}: ${u.check.answered}${who}`);
+    } else if (u.cause !== undefined) {
+      receivers += receiverAlert(u);
     } else {
-      const threads = u.threads?.length ? ` (thread ${u.threads.join(', ')})` : '';
-      causes.push(`${u.count} in room ${u.roomId}, ${u.code}${threads}`);
+      causes.push(`${u.count} in room ${u.roomId}, ${u.code}${refusedNamed(u)}`);
     }
   }
   const messages = causes.length
@@ -33,7 +54,7 @@ export function unhandledRoomLine(unhandled: readonly UnhandledRoomMessages[] | 
   const unrun = checks.length
     ? ` A check of a room's chat history could not run (${checks.join('. ')}). This names no unanswered message. Forge tries the read again by itself and hands on any message it then finds missed; route what needs putting right.`
     : '';
-  return messages + unrun;
+  return messages + receivers + unrun;
 }
 
 export function intakeFailuresLine(failed: readonly { key: string; code: string }[]): string {
