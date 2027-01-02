@@ -14,6 +14,7 @@ import { admissibleLine, type RunSlotsNow, slotsFull } from './admissible-line.j
 import { contentLanguageLine } from './content-language-line.js';
 import { type AnswerOwed, answersLine } from './owed-answers.js';
 import { casesLine, casesUntoldLine } from './owed-cases.js';
+import { type CleanupLeftOwed, cleanupLeftLine } from './owed-cleanup-left.js';
 import { confirmsLine } from './owed-confirms.js';
 import { approvalsLine, returnedLine } from './owed-designs.js';
 import {
@@ -178,6 +179,8 @@ export interface Owed {
   productDebt?: ProductDebtOwed[];
   stoppedDeploys?: StoppedDeployOwed[];
   releaseRunsEnded?: ReleaseRunEndedOwed[];
+  /** The last cleanup run ended without its report: what it left, until a report covers it (ISS-2284 c70). */
+  cleanupLeft?: CleanupLeftOwed[];
   reviews: ReviewOwed[];
   /** Issues the latest shipped release closed, each owing its live verdict (ISS-1200). */
   liveChecks: LiveCheckOwed[];
@@ -234,6 +237,7 @@ export function owedLine(owed: Owed): string {
     staleWorkLine(owed.staleWork) +
     stoppedDeploysLine(owed.stoppedDeploys) +
     releaseRunsEndedLine(owed.releaseRunsEnded) +
+    cleanupLeftLine(owed.cleanupLeft) +
     returnedLine(owed) +
     approvalsLine(owed.designApprovals) +
     answersLine(owed.answers) +

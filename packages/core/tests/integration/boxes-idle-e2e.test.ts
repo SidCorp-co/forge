@@ -5,6 +5,7 @@
  * reap it, and its record says why it closed; a box its caller closed says so too.
  *
  * @direct-test-of packages/core/src/boxes/acts.ts
+ * @direct-test-of packages/core/src/boxes/ports.ts
  * @direct-test-of packages/core/src/boxes/allocate.ts
  * @direct-test-of packages/core/src/boxes/read.ts
  * @direct-test-of packages/core/src/boxes/service.ts
@@ -127,4 +128,22 @@ describe('an act whose result never came back (FB-1717)', () => {
     await Promise.all([lost, recent]);
     await w.say('agent', 'POST', `/api/boxes/${id}/close`, {});
   }, 150_000);
+
+  it('fails at once, saying it never ran, when the device is out of contact, and hands it nothing later', async () => {
+    const id = await runningBox(88);
+    const reopen = w.hangUp();
+    const sent = await w.say('agent', 'POST', `/api/boxes/${id}/acts`, {
+      command: ['click', '@e17'],
+    });
+    reopen();
+    const act = sent.json.act as Doc;
+    expect(act).toMatchObject({ state: 'failed' });
+    expect(String(act.stderr)).toContain('out of contact with Forge');
+    expect(String(act.stderr)).toContain('never run');
+    expect(String(act.stderr)).toContain('send it again');
+    expect(await boxFrames(id, 'box.act')).toHaveLength(0);
+    const feed = (await w.say('agent', 'GET', `/api/boxes/${id}/acts`)).json.acts as Doc[];
+    expect(feed.filter((a) => a.state === 'pending')).toHaveLength(0);
+    await w.say('agent', 'POST', `/api/boxes/${id}/close`, {});
+  }, 60_000);
 });

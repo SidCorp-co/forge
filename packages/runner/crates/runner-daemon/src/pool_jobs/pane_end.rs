@@ -18,6 +18,32 @@ use super::*;
 /// redraws its pane, so this is an agent waiting at its prompt, with no turn left to cut short.
 pub const IDLE_BEFORE_CLOSE: Duration = Duration::from_secs(120);
 
+pub const OUTPUT_LEASE: Duration = Duration::from_secs(2 * 60 * 60);
+
+pub(crate) async fn held_on_screen(panes: &dyn Panes, live: &Live) -> Option<String> {
+    let idle = panes.idle_for(&live.pane).await?;
+    if idle >= job_exit::ASKED_BEFORE_STOPPED {
+        if let runner_workspace::composer::Composer::Menu { highlighted } =
+            panes.prompt(&live.pane).await
+        {
+            return Some(format!(
+                "{}: the job's pane `{}` has stood on an interactive dialog (its highlighted choice reads `{highlighted}`) with nothing drawn for {} — nothing on this box answers a job pane's dialog, an account switch's included, so that wait had no end of its own and the slot was holding it",
+                job_exit::STOPPED_ON_A_QUESTION,
+                live.pane,
+                job_exit::minutes(idle.as_millis() as i64)
+            ));
+        }
+    }
+    (idle >= OUTPUT_LEASE).then(|| {
+        format!(
+            "the job's pane `{}` has drawn nothing on its terminal for {}, past the {} a job pane may stand with no output — a working agent redraws its pane every second, so the slot was holding a pane nothing showed working",
+            live.pane,
+            job_exit::minutes(idle.as_millis() as i64),
+            job_exit::minutes(OUTPUT_LEASE.as_millis() as i64)
+        )
+    })
+}
+
 /// The process a pane runs, as this box read it while tmux held the pane: its pid, and where the
 /// platform can say, when it started, so a pid the kernel handed to another process is not it.
 #[derive(Debug, Clone, PartialEq, Eq)]

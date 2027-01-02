@@ -19,6 +19,19 @@ import type { Tx } from '../db/client.js';
 export const RELEASED_BY_RUN_CLOSE = 'run-close';
 
 /**
+ * The ids core knows a run by, each of which a claim may be held under (ISS-2284 c127, FB-1878):
+ * its session, its pipeline run, and the id its box declared it as. gwork's runs 939e1d6f and
+ * 2eeff7dc held their issues under those after `run close`, which gave back only the tree's id.
+ */
+export async function runOwnIds(tx: Pick<Tx, 'execute'>, sessionId: string, runId: string | null) {
+  if (runId === null) return [sessionId];
+  const [row] = (await tx.execute(
+    sql`SELECT metadata->>'boxRunId' AS box FROM pipeline_runs WHERE id = ${runId}`,
+  )) as unknown as Array<{ box: string | null }>;
+  return [sessionId, runId, ...(row?.box ? [row.box] : [])];
+}
+
+/**
  * Take the holder off every claim in `projectId` held by one of `holders` and written from this box
  * or from none, and answer the issue keys whose claim was given back. A claim another box wrote is
  * never touched: a box releases only its own.

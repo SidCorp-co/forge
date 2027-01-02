@@ -11,6 +11,7 @@ use tokio::net::TcpListener;
 use super::*;
 
 mod basic;
+mod check;
 mod egress;
 mod graphql;
 mod origin;
@@ -262,6 +263,14 @@ fn respond(answers: Answers, line: &str, headers: &str, body: &str) -> String {
             http("401 Unauthorized", &[], r#"{"code":"INVALID_CREDENTIALS"}"#)
         };
     }
+    if line.starts_with("GET /api/bearer-only ") {
+        let bearer = headers.contains(&format!("authorization: Bearer {TOKEN}"));
+        return http(
+            if bearer { "200 OK" } else { "401 Unauthorized" },
+            &[],
+            "{}",
+        );
+    }
     if line.starts_with("GET /api/me ") {
         let bearer = headers.contains(&format!("authorization: Bearer {TOKEN}"));
         let cookie = headers
@@ -399,6 +408,26 @@ async fn no_file_judge_login_writes_holds_the_password() {
         "{line}"
     );
     assert!(line.ends_with("recorded on run x"), "{line}");
+    // ISS-2284 c126 (FB-1841): an app that replaces its refresh cookie on each use takes the file in
+    // one context; the line says so, how to carry it to the next, and what the sign-in page means
+    let browser = line.find("- Browser:").unwrap();
+    let one_at_a_time = line.find("One context at a time").unwrap();
+    assert!(browser < one_at_a_time, "{line}");
+    assert!(
+        line.contains(&format!(
+            "context.storageState({{ path: '{}' }})",
+            files.state.display()
+        )),
+        "{line}"
+    );
+    assert!(
+        line.contains("never two at once) or sign in again"),
+        "{line}"
+    );
+    assert!(
+        line.contains("the session is spent, not that the product is broken"),
+        "{line}"
+    );
 }
 
 /// The dev QA secret's shape (`kind`, `loginRoute`, `email`, `password`, fake values): its route is

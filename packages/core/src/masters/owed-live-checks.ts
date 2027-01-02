@@ -68,7 +68,8 @@ export function liveChecksLine(
 function ownLiveChecksLine(checks: readonly LiveCheckOwed[]): string {
   const unjudged = checks.filter((c) => !c.judgedAt);
   const after = checks.filter((c) => c.judgedAt);
-  return rosterCallLine(unjudged) + judgedRosterLine(after) + namedBuilds(checks);
+  const onBox = [...new Set(checks.flatMap((c) => (c.onBox ? [` ${c.onBox}`] : [])))].join('');
+  return rosterCallLine(unjudged) + judgedRosterLine(after) + namedBuilds(checks) + onBox;
 }
 
 function namedBuilds(checks: readonly LiveCheckOwed[]): string {
@@ -113,20 +114,27 @@ export function liveChecksReach(
 ): { liveChecks: LiveCheckOwed[]; liveChecksWaiting: LiveCheckWaiting[] } {
   const liveChecks: LiveCheckOwed[] = [];
   const liveChecksWaiting: LiveCheckWaiting[] = [];
+  const onBox = judging?.testing ? undefined : boxLoginSaid(judging);
   for (const check of checks) {
     // a criterion no judge has a route to is skipped naming what is missing (`guides/qa.md`): a
     // judging run would find the same, so it waits on whoever adds the route (ISS-1218)
     const waits: LiveCheckWait | null = check.unreached
       ? { kind: 'skipped', missing: check.unreached }
-      : !judging?.testing
+      : !judging?.testing && !onBox
         ? { kind: 'no_testing_profile', environment: judging?.name ?? null }
         : questioned.has(check.issueId)
           ? { kind: 'question' }
           : null;
     if (waits) liveChecksWaiting.push({ ...check, waits });
-    else liveChecks.push(check);
+    else liveChecks.push(onBox ? { ...check, onBox } : check);
   }
   return { liveChecks, liveChecksWaiting };
+}
+
+function boxLoginSaid(judging: JudgingEnvironmentRead | null): string | undefined {
+  const [login] = judging?.boxLogins ?? [];
+  if (!login || !judging) return undefined;
+  return `\`${judging.name}\` keeps its test login on a runner box, not in Forge: \`${login.name}\` (${login.role}) in ${login.path} on box ${login.box}. The check is yours to take from that box; from another box, ask the master on ${login.box} to take it.`;
 }
 
 /** The live checks the latest shipped release owes, split by whether a judge can get in to take them. */
@@ -146,7 +154,7 @@ const waitWhy = (w: LiveCheckWait): string =>
     : w.kind === 'skipped'
       ? `every criterion still open is recorded skipped at the release build, for want of: ${[...new Set(w.missing.map(shortReason))].join('; ')}`
       : w.environment
-        ? `\`${w.environment}\` names no testing profile, so no judge can sign in there`
+        ? `\`${w.environment}\` names no testing profile and Forge knows of no test login for it, so no judge can sign in there; one kept in a file on a runner box is declared in the project document's \`boxLogins\` ({ environment, name, role, box, path }, never its value)`
         : 'the project names no environment to judge on';
 
 /** FB-611: a live check no judge can get in to take is a wait on a person, said, never asked of the master. */

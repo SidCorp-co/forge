@@ -225,6 +225,7 @@ describe("a shipped issue's release follow-through runs at its release, given a 
       waiting: 1,
       capacity: 1,
       fault: null,
+      lostToOthers: null,
     });
 
     // the busy job ends, its run with it: the slot frees and the judge starts on the next tick

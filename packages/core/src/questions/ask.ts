@@ -6,11 +6,13 @@ import type { ActorAgency } from '@forge/contracts/permissions';
 import type { QuestionAboutRequest, QuestionRefusalCode } from '@forge/contracts/questions';
 import type { Refusal } from '@forge/contracts/refusal';
 import { eq } from 'drizzle-orm';
+import { holdersAskedOfOwner } from '../capabilities/index.js';
 import { db } from '../db/client.js';
 import { issues } from '../db/schema.js';
 import type { QuestionBlockerKind } from '../db/schema-questions.js';
 import { RefusalError } from '../lib/refusal.js';
 import { requireHeld } from '../permissions/index.js';
+import { readProjectDocument } from '../project-config/index.js';
 import { deliverToDecider } from './ports.js';
 import { ownerRepresentativeOf, representativeOf } from './product-decider.js';
 import { accessOn } from './read.js';
@@ -115,7 +117,9 @@ export async function askAs(args: AskAsInput) {
     ...(args.about ? { about: args.about } : {}),
     ...(args.plain ? { plain: args.plain } : {}),
   };
-  const asked = await askQuestion(ask);
+  const written = await askQuestion(ask);
+  const elsewhere = addressee ? await holdersElsewhere(ask.projectId, args, ask.id) : null;
+  const asked = elsewhere ? { ...written, holders: elsewhere } : written;
   if (!decider) return asked;
   // reached where they read it, or the cause it was not: the written question stands either way
   const delivery = await deliverToDecider({
@@ -124,6 +128,12 @@ export async function askAs(args: AskAsInput) {
     deciderId: decider,
   });
   return { ...asked, delivery };
+}
+
+async function holdersElsewhere(projectId: string, args: AskAsInput, questionId: string) {
+  const holders = (await readProjectDocument(projectId))?.document.holders ?? [];
+  if (holders.length === 0) return null;
+  return holdersAskedOfOwner(holders, `${args.prompt} ${args.plain ?? ''}`, questionId);
 }
 
 async function readAskedIssue(issueId: string) {

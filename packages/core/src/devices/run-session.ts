@@ -35,10 +35,10 @@ import { agentSessions, pipelineRuns, terminalAgentSessionStatuses } from '../db
 import {
   type IssueLeaseRelease,
   refuseHeldTakeForSeqs,
-  refuseLeaseHeldBeforeOpen,
   releaseClosedRunClaims,
   releaseIssueLeaseRow,
   restartStepsForNewRun,
+  runOwnIds,
   takeIssueLeases,
 } from '../issues/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
@@ -115,36 +115,6 @@ async function openSessionForBoxRun(
     )
     .limit(1);
   return row ? { sessionId: row.sessionId, runId: row.runId, status: row.status } : null;
-}
-
-/**
- * The refusals a run session's open would earn on its issues, asked before any run is declared: the
- * box's `run declare` asks this before it writes its row, and opens the session only after (ISS-1036),
- * so the one place a master can be told its dispatch cannot start is here, with the same function
- * the open calls. Nothing is written; it answers the declared issues' numbers, for the lend.
- */
-export async function preflightRunSession(args: {
-  deviceId: string;
-  projectId: string;
-  issueKeys: string[];
-  requirement?: string;
-  requirements?: string[];
-  request?: string;
-  runName?: string;
-  role?: string;
-}): Promise<number[]> {
-  declaredRunName(args.runName);
-  const subject = await runSubject(args);
-  if (subject.request || subject.requirements.length > 0) return [];
-  const canonical = await canonicaliseIssueKeys(args.projectId, args.issueKeys);
-  const statuses = await readIssueStatuses(args.projectId, canonical.seqs);
-  const taken = takenBy(canonical, statuses, args.role);
-  const { deviceId, projectId, role } = args;
-  await refuseHeldTakeForSeqs(projectId, taken.seqs, role);
-  const masterSessionId = await liveMasterSessionId({ deviceId, projectId });
-  const asked = { projectId, deviceId, masterSessionId, keys: taken.keys };
-  await refuseLeaseHeldBeforeOpen(db, role ? { ...asked, role } : asked);
-  return canonical.seqs;
 }
 
 export async function openRunSession(args: {
@@ -489,14 +459,18 @@ export async function closeRunSession(input: {
   const cause = runSessionCause(args);
   // Only a close that ended the run gives its claims back: a run that died or was ended idle may
   // be one whose work a person has to see, and the plugin's own `--stopped` is how that is said.
+  // every lease core shows the run holding goes, under its own ids too, not only the tree's (c127)
   const releaseClaims = async (): Promise<string[]> =>
-    args.outcome === 'ended' && row.projectId && args.claimHolders?.length
-      ? db.transaction((tx) =>
+    args.outcome === 'ended' && row.projectId
+      ? db.transaction(async (tx) =>
           releaseClosedRunClaims(tx, {
             projectId: row.projectId as string,
             deviceId: args.deviceId,
             runId: row.runId,
-            holders: args.claimHolders ?? [],
+            holders: [
+              ...(args.claimHolders ?? []),
+              ...(await runOwnIds(tx, input.sessionId, row.runId)),
+            ],
             at: new Date(),
           }),
         )

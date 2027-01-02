@@ -125,6 +125,16 @@ pub(crate) async fn preflight_refusal(
         )),
         // A fault of what was declared, such as a name that is only issue keys (ISS-2094): the open
         // would earn the same answer and end the run, so it is said here, before a row is written.
+        // FB-1931: a builder over an issue whose requirement has no current revision; core names
+        // the requirement and who may accept its revision, and no sweep lifts it.
+        Err(runner_platform::error::Error::Unagreed { said }) => Some(format!(
+            "core would not open a building run over these issues, so nothing was declared: {said}. Nothing was recorded"
+        )),
+        // Any other refusal core names: the open would earn it too, so the declaration is not
+        // written to succeed beside it (FB-1931).
+        Err(runner_platform::error::Error::Refused { said, .. }) => Some(format!(
+            "core would not open a run over these issues, so nothing was declared: {said}. Nothing was recorded"
+        )),
         Err(runner_platform::error::Error::Malformed { named, .. }) => Some(format!(
             "core refuses this declaration as written: {}. Nothing was recorded",
             named.join("; ")
@@ -167,8 +177,40 @@ fn draining_refusal(ctl: &Control, project_id: &str) -> Option<String> {
     let live = ctl.masters.get(project_id).map(|(session, _)| session)?;
     let because = ctl.masters.draining(project_id, &live)?;
     Some(format!(
-        "this master is draining and declares no new run: {because}. Leave the issue unclaimed for its successor, which core places on the first sweep that finds no run this pane holds still working and it at its prompt, resuming this conversation. Nothing was recorded"
+        "this master is draining and declares no new run: {because}. {} Leave the issue unclaimed for its successor, which core places on the first sweep that finds no run this pane holds still working and it at its prompt, resuming this conversation. Nothing was recorded",
+        open_now(ctl, project_id)
     ))
+}
+
+/// What this pane holds open on the box now, read off the ledger at the refusal rather than from
+/// core's last sweep, so a run the master just closed is not named open for half a minute more
+/// (FB-1879, ISS-2284 c128).
+fn open_now(ctl: &Control, project_id: &str) -> String {
+    let held = ctl.ledger.lock().expect("ledger poisoned");
+    let read = held.as_ref().map(|led| {
+        let row = led.master_for_project(project_id).ok().flatten();
+        crate::master_exit::holding(led, row.as_ref(), Some(&ctl.boot_id))
+    });
+    match read {
+        Some(Ok(crate::master_exit::Holding::Nothing)) => {
+            "On this box now this pane holds no open run, so core replaces it on its next sweep."
+                .to_string()
+        }
+        Some(Ok(crate::master_exit::Holding::These(runs))) => format!(
+            "On this box now this pane still holds {}.",
+            runs.iter()
+                .map(|r| format!("{} ({})", r.run_id, r.issues.join(", ")))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
+        Some(Ok(crate::master_exit::Holding::Unknown(why))) => {
+            format!("Which runs this pane holds now cannot be read on this box: {why}.")
+        }
+        Some(Err(e)) => {
+            format!("This box's registry could not be read for the runs it holds: {e}.")
+        }
+        None => "This box has no registry open to read the runs it holds.".to_string(),
+    }
 }
 
 /// Why a run over `requirements` cannot be declared, or `None` (ISS-735, ISS-2094): it takes no
@@ -1446,6 +1488,40 @@ mod tree_tests {
             None,
         )
         .await
+    }
+
+    /// FB-1879 (ISS-2284 c128): a draining master's refusal names what the pane holds open on the box
+    /// now, so a run its master just closed is no longer named open while core's verdict catches up.
+    #[tokio::test]
+    async fn a_draining_refusal_names_only_the_runs_still_open_on_the_box() {
+        let dir = scratch();
+        let (_repo, tree) = repo_with_tree(&dir);
+        let ctl = ctl(&dir);
+        {
+            let held = ctl.ledger.lock().unwrap();
+            held.as_ref()
+                .unwrap()
+                .note_master(PROJECT, "forge-master-proj", None, Some(MASTER), "boot-1")
+                .unwrap();
+        }
+        let run_id = declare(&ctl, &tree).await.job_id.expect("declared");
+        ctl.masters
+            .note_draining(PROJECT, MASTER, Some("outdated, held by its runs".into()));
+        let held = declare(&ctl, &tree).await;
+        let said = held.reason.unwrap_or_default();
+        assert!(!held.ok && said.contains("draining"), "{said}");
+        assert!(said.contains(&format!("still holds {run_id}")), "{said}");
+        {
+            let led = ctl.ledger.lock().unwrap();
+            led.as_ref()
+                .unwrap()
+                .end_run(&run_id, "master", "done")
+                .unwrap();
+        }
+        let after = declare(&ctl, &tree).await.reason.unwrap_or_default();
+        assert!(after.contains("holds no open run"), "{after}");
+        assert!(!after.contains(&format!("still holds {run_id}")), "{after}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[tokio::test]

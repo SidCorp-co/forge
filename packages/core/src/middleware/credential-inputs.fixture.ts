@@ -148,6 +148,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:asked`,
   'the first characters of a token an org admin looks up, too short to authenticate and refused past what is stored (ISS-2095)': words`
     field:json:prefix`,
+  'what a scheduled run read before it weighed proposing an issue: ids of earlier fires and keys of issues, never a credential (ISS-2284)': words`
+    field:json:readFirst`,
   'the calendar day a master token-meter read is asked for, never a credential (ISS-2094)': words`
     field:query:day`,
   'the runner box a machine hold names, an id looked up in the devices table (ISS-1995)': words`

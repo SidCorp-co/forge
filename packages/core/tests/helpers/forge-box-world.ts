@@ -9,6 +9,7 @@ import type { Hono } from 'hono';
 import { expect } from 'vitest';
 import type { StatedPatGrant } from '../../src/credentials/pat-permissions.js';
 import { db } from '../../src/db/client.js';
+import { deviceRoom, roomManager } from '../../src/lib/rooms.js';
 import { userToken } from './api.js';
 import { type Doc, type Reply, requester, startQueue, testEnv } from './ecosystem-world.js';
 import {
@@ -59,6 +60,12 @@ export const healthy = (
   ...over,
 });
 
+export function listenAsBox(deviceId: string): () => void {
+  const socket = { send: () => undefined, readyState: 1 };
+  roomManager.subscribe(socket, deviceRoom(deviceId));
+  return () => roomManager.unsubscribe(socket, deviceRoom(deviceId));
+}
+
 /** The frames the device was sent for a box, oldest first. */
 export async function boxFrames(
   boxId: string,
@@ -78,6 +85,7 @@ export interface BoxWorld {
   projectId: string;
   issueId: string;
   deviceId: string;
+  hangUp: () => () => void;
   /** A heartbeat carrying `box` health, accepted. */
   beat: (box: BoxHealthReport) => Promise<void>;
   box: (id: string) => Promise<Doc>;
@@ -92,6 +100,7 @@ export async function boxWorld(): Promise<BoxWorld> {
   const projectId = (await createTestProject(ownerId)).id;
   const deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
+  let close = listenAsBox(deviceId);
   const [row] = (await db.execute(sql`
     INSERT INTO issues (project_id, iss_seq, title, status, priority, created_by_id)
     VALUES (${projectId}, 1, 'Redeem points at the counter', 'in_progress', 'high', ${ownerId})
@@ -123,6 +132,12 @@ export async function boxWorld(): Promise<BoxWorld> {
     projectId,
     issueId: (row as { id: string }).id,
     deviceId,
+    hangUp: () => {
+      close();
+      return () => {
+        close = listenAsBox(deviceId);
+      };
+    },
     beat: async (box) => {
       const r = await say('device', 'POST', '/api/devices/heartbeat', { box });
       expect(r.status, JSON.stringify(r.json)).toBe(200);

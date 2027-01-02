@@ -18,6 +18,15 @@ describe('the issues a declared run takes', () => {
     },
   );
 
+  it.each(['qa', 'reviewer'])(
+    'a %s run carries an issue on hold untaken (ISS-2284 c134)',
+    (role) => {
+      const held = { ...statuses, 'ISS-2': 'on_hold' };
+      expect(takenBy(group, held, role)).toEqual({ keys: [], seqs: [] });
+      expect(takenBy(group, held, 'runner')).toEqual(group);
+    },
+  );
+
   it.each(['runner', 'forge:runner'])(
     'a %s run takes every issue it names, the closed one included, for the take to refuse',
     (role) => {

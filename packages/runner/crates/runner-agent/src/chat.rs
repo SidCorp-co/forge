@@ -522,6 +522,7 @@ async fn run_turn(
 
     let (tx, rx) = mpsc::channel::<RunnerEvent>(200);
     let (rx, left) = left_work::watch(rx, turn.report_left_work);
+    left_work::owe(left.as_ref(), &session_id, &turn.repo_path);
     let started = if reuse {
         let handed = match &turn.credential {
             Some(token) => runner.refresh_bearer(&session_id, &token.0).await,

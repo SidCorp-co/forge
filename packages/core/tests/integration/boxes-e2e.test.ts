@@ -36,6 +36,7 @@ import {
   createTestProject,
   createTestUser,
 } from '../helpers/factories.js';
+import { listenAsBox } from '../helpers/forge-box-world.js';
 
 type Say = (who: string, method: string, path: string, body?: unknown) => Promise<Reply>;
 let say: Say;
@@ -137,6 +138,7 @@ beforeAll(async () => {
   projectId = (await createTestProject(ownerId)).id;
   deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
+  listenAsBox(deviceId);
   const [row] = (await db.execute(sql`
     INSERT INTO issues (project_id, iss_seq, title, status, priority, created_by_id)
     VALUES (${projectId}, 1, 'Redeem points at the counter', 'in_progress', 'high', ${ownerId})

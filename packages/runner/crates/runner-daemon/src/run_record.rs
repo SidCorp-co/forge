@@ -253,6 +253,11 @@ pub enum Settled {
     Opened(String),
     /// Core holds no open session for the run yet, and why.
     Not(String),
+    /// Core refused the run's session for good and the row is ended on this box, and why.
+    Ended(String),
+    /// Core refused the run's session by name; a sweep sends it again, a declaration is refused
+    /// with it (FB-1931).
+    Refused(String),
 }
 
 /// Write core's answer to a declared run's open onto its row, and say what became of it.
@@ -307,7 +312,7 @@ pub fn settle_open(
                 named.join("; ")
             );
             end_refused(led, &run.run_id, &format!("{said} — {why}"), &why);
-            Settled::Not(format!("{why}. The run is ended on this box"))
+            Settled::Ended(format!("{why}. The run is ended on this box"))
         }
         // A take on an issue at rest is refused at declare (FB-273); one reaching the open was
         // moved to rest after its declaration, or declared while core could not be asked. A
@@ -320,7 +325,23 @@ pub fn settle_open(
                 "core refuses a run over an issue at rest: {said}. Declare again once the issue is back in work"
             );
             end_refused(led, &run.run_id, &why, &why);
-            Settled::Not(format!("{why}. The run is ended on this box"))
+            Settled::Ended(format!("{why}. The run is ended on this box"))
+        }
+        // A builder over an issue whose requirement has no current revision (FB-1931): core names
+        // who may accept it, no sweep lifts it, so the row ends as the one at rest does.
+        Err(runner_platform::error::Error::Unagreed { said }) => {
+            let why = format!(
+                "core refuses a building run while a requirement has no current revision: {said}"
+            );
+            end_refused(led, &run.run_id, &why, &why);
+            Settled::Ended(format!("{why}. The run is ended on this box"))
+        }
+        Err(runner_platform::error::Error::Refused { said, code }) => {
+            tracing::warn!(
+                "[run-record] run {}: core refused its session ({code}): {said} — the row stands and the next sweep tries again",
+                run.run_id
+            );
+            Settled::Refused(format!("core refused its session: {said}"))
         }
         // A hold is not a fault of the payload and not of the moment: it stands until
         // its holder moves. Core has already recorded the declaration as a queued run

@@ -32,6 +32,18 @@ async function boundProjects(deviceId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+async function projectSlugs(ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = rowsOf<{ id: string; slug: string }>(
+    await db.execute(sql`
+      SELECT id::text AS id, slug FROM projects WHERE id::text IN (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )})`),
+  );
+  return new Map(rows.map((r) => [r.id, r.slug]));
+}
+
 export async function workOutBoxSlots(deviceId: string): Promise<BoxSlots> {
   const [[device], bound, runs, admissible, steward] = await Promise.all([
     db
@@ -57,31 +69,40 @@ export async function workOutBoxSlots(deviceId: string): Promise<BoxSlots> {
     });
   }
   const ids = [...new Set([...bound, ...runs.keys(), ...ready.keys(), ...steward.keys()])];
+  const slugs = await projectSlugs(ids);
   const now = await Promise.all(
-    ids.map(async (projectId): Promise<ProjectNow & { waiting: number }> => {
-      const [limit, owedTo] = await Promise.all([
-        devicesPorts().readBuilderLimit(projectId),
-        slotOwedTo(deviceId, projectId),
-      ]);
-      const mine = runs.get(projectId) ?? { runs: 0, builders: 0 };
-      const jobs = steward.get(projectId) ?? { live: 0, waiting: 0, urgent: false };
-      const work = ready.get(projectId) ?? { n: 0, urgent: false };
-      const inUse = mine.runs + jobs.live;
-      return {
+    ids.map(
+      async (
         projectId,
-        inUse,
-        wants: wantsOf({
-          runs: inUse,
-          readyBuilders: work.n,
-          readySteward: jobs.waiting,
-          builderRuns: mine.builders,
-          builderMax: limit?.max ?? null,
-        }),
-        urgent: work.urgent || jobs.urgent,
-        owed: owedTo !== null,
-        waiting: work.n + jobs.waiting,
-      };
-    }),
+      ): Promise<ProjectNow & { waiting: number; name?: string; runs: number; jobs: number }> => {
+        const [limit, owedTo] = await Promise.all([
+          devicesPorts().readBuilderLimit(projectId),
+          slotOwedTo(deviceId, projectId),
+        ]);
+        const mine = runs.get(projectId) ?? { runs: 0, builders: 0 };
+        const jobs = steward.get(projectId) ?? { live: 0, waiting: 0, urgent: false };
+        const work = ready.get(projectId) ?? { n: 0, urgent: false };
+        const inUse = mine.runs + jobs.live;
+        const name = slugs.get(projectId);
+        return {
+          projectId,
+          ...(name === undefined ? {} : { name }),
+          runs: mine.runs,
+          jobs: jobs.live,
+          inUse,
+          wants: wantsOf({
+            runs: inUse,
+            readyBuilders: work.n,
+            readySteward: jobs.waiting,
+            builderRuns: mine.builders,
+            builderMax: limit?.max ?? null,
+          }),
+          urgent: work.urgent || jobs.urgent,
+          owed: owedTo !== null,
+          waiting: work.n + jobs.waiting,
+        };
+      },
+    ),
   );
   const capacity = device?.maxSubagents ?? null;
   const allotted = allotSlots(now, capacity ?? 0);

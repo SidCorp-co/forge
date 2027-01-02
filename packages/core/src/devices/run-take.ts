@@ -48,7 +48,8 @@ export function takenBy(
     });
     return { keys, seqs };
   };
-  if (role !== undefined && judgesOnly(role)) return keep((k) => !over(k));
+  if (role !== undefined && judgesOnly(role))
+    return keep((k) => !over(k) && statuses[k] !== 'on_hold');
   if (role === undefined && canonical.keys.length > 0 && canonical.keys.every(over)) {
     return { keys: [], seqs: [] };
   }

@@ -297,7 +297,9 @@ async function liveChecksOwed(projectId: string) {
       checks.map((c) => c.issueId),
     ),
   ]);
-  return { checks, judging: project ? judgingEnvironmentOf(project.document) : null, questioned };
+  const judging = project ? judgingEnvironmentOf(project.document) : null;
+  const logins = (project?.document.boxLogins ?? []).filter((l) => l.environment === judging?.name);
+  return { checks, judging: judging && { ...judging, boxLogins: logins }, questioned };
 }
 
 /** The questions a box asks for its master. */
@@ -323,7 +325,7 @@ const deviceQuestions = {
  * a box act carrying a session value (ISS-1386), which rests in no outbox row.
  */
 function provideSocketAskers(): void {
-  provideBoxesPorts({ sendToBoxNow });
+  provideBoxesPorts({ sendToBoxNow, boxIsListening });
   provideRunnersPorts({
     countInFlightByRunner,
     residentMasterSql,

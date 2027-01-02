@@ -6,7 +6,7 @@
 import type { ActingSecretReader } from '@forge/contracts/acting-secrets';
 import { BOX_MODES, type BoxMode } from '@forge/contracts/boxes';
 import { parseSecretRef, secretRefOf, TEST_SECRET_SCOPE } from '@forge/contracts/project-config';
-import type { ProjectHolder } from '@forge/contracts/project-holders';
+import type { BoxLogin, ProjectHolder } from '@forge/contracts/project-holders';
 import type { StoreTrackState } from '@forge/contracts/store-tracks';
 import { modeReportOf, projectBoxDevices } from '../devices/index.js';
 import { readSourceAccess, type SourceAccess } from '../integrations/source-host/index.js';
@@ -81,6 +81,7 @@ export interface Holdings {
   storeTracks: StoreTrackState[];
   source?: SourceAccess | null;
   holders?: ProjectHolder[];
+  boxLogins?: BoxLogin[];
 }
 
 export const NO_HOLDINGS: Holdings = {
@@ -207,6 +208,15 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
     storeTracks,
     source,
     holders: document?.document.holders ?? [],
+    boxLogins: (document?.document.boxLogins ?? []).map(
+      ({ environment, name, role, box, path }) => ({
+        environment,
+        name,
+        role,
+        box,
+        path,
+      }),
+    ),
   };
 }
 

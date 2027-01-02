@@ -8,5 +8,6 @@ export {
   recordForgeDebt,
   recordGateDebt,
 } from './gate-debt.js';
+export { cleanupLeftOwed } from './left-owed.js';
 export { cleanupIssueRoutes, cleanupProjectRoutes } from './routes.js';
 export { cleanupOwesLandingCheck, readLedger, recordMergeCheckCleanup } from './service.js';

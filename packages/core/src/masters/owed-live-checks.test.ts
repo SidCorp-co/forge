@@ -237,6 +237,21 @@ describe('a live check counts only where a judge can get in (FB-611)', () => {
     expect(reach.liveChecksWaiting).toEqual([{ ...checks[1], waits: { kind: 'question' } }]);
   });
 
+  it('counts each as the master’s where the environment keeps its test login on a box, naming the box (ISS-2284 c94)', () => {
+    const login = { name: 'owner', role: 'org-owner', box: 'sid-xeon-1', path: '~/s/owner.json' };
+    const reach = liveChecksReach(
+      checks,
+      { name: 'prod', testing: null, boxLogins: [login] },
+      new Set(),
+    );
+    expect(reach.liveChecksWaiting).toEqual([]);
+    const line = liveChecksLine(reach.liveChecks, reach.liveChecksWaiting);
+    expect(line).toContain('--role qa');
+    expect(line).toContain('`owner` (org-owner) in ~/s/owner.json on box sid-xeon-1');
+    expect(line).toContain('from another box, ask the master on sid-xeon-1');
+    expect(line).not.toContain('wait on a person');
+  });
+
   it('counts none where that environment names no profile, or none is named, and says why', () => {
     for (const judging of [{ name: 'staging', testing: null }, null]) {
       const reach = liveChecksReach(checks, judging, new Set());
@@ -246,9 +261,10 @@ describe('a live check counts only where a judge can get in (FB-611)', () => {
       expect(line).toContain('2 live verdicts a shipped release owes wait on a person, not on you');
       expect(line).toContain(
         judging
-          ? '`staging` names no testing profile'
+          ? '`staging` names no testing profile and Forge knows of no test login for it'
           : 'the project names no environment to judge on',
       );
+      if (judging) expect(line.indexOf('`boxLogins`')).toBeLessThan(line.indexOf('until a person'));
       expect(line).not.toContain('--role qa');
     }
   });

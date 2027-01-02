@@ -1,7 +1,9 @@
 // @direct-test-of packages/core/src/capabilities/holders-said.ts
+// @direct-test-of packages/core/src/capabilities/index-text.ts
 import { describe, expect, it } from 'vitest';
 import { answerOf } from './check.js';
 import type { Holdings } from './holdings.js';
+import { holdingsLines } from './index-text.js';
 
 const PROJECT = 'd1bb4907-74d9-4228-85ff-76121523af7d';
 
@@ -97,5 +99,44 @@ describe('who holds an account or takes a human step (ISS-2396 c8)', () => {
     expect(a.holders).toEqual(holders);
     expect(a.say).toContain('the epod master holds the EPOD admin account');
     expect(a.say).toContain('a handoff to the epod project');
+  });
+});
+
+describe('a test login kept on a runner box (ISS-2284 c94)', () => {
+  const PROD_ONLY: Holdings = {
+    ...HELD,
+    accounts: [],
+    strayTestSecrets: [],
+    environments: [
+      { name: 'prod', tier: 'production', url: 'https://app.example.test', testing: null },
+    ],
+  };
+  const ON_BOX = {
+    environment: 'prod',
+    name: 'owner',
+    role: 'org-owner' as const,
+    box: 'sid-xeon-1',
+    path: '~/secrets/owner.json',
+  };
+
+  it('is named as held on its box with its path, and listed in the orientation', () => {
+    const a = answerOf(
+      PROJECT,
+      'a test account to sign in',
+      { ...PROD_ONLY, boxLogins: [ON_BOX] },
+      'master',
+    );
+    const held = a.held.find((h) => h.name === 'box://sid-xeon-1/prod/owner');
+    expect(held?.what).toContain('kept on runner box sid-xeon-1 at ~/secrets/owner.json');
+    expect(held?.door).toContain('a master on another box asks the master on sid-xeon-1');
+    expect(a.say).not.toContain('Forge knows of no test login');
+    const lines = holdingsLines({ ...PROD_ONLY, boxLogins: [ON_BOX] }, 'master').join('\n');
+    expect(lines).toContain('owner (org-owner, prod) on box sid-xeon-1 at ~/secrets/owner.json');
+  });
+
+  it('with none declared, says Forge knows of no test login and how to declare one, before asking a person', () => {
+    const a = answerOf(PROJECT, 'a test account to sign in', PROD_ONLY, 'master');
+    expect(a.say).toContain('Forge knows of no test login for this project');
+    expect(a.say.indexOf('`boxLogins`')).toBeLessThan(a.say.indexOf('ask the coordinator'));
   });
 });

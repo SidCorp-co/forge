@@ -28,6 +28,19 @@ const PARKED: SessionLostCause = {
 };
 
 /**
+ * A dispatched job whose session was cancelled (ISS-2284 c48): the kill gate stops its process and
+ * the job ends cancelled, neither done nor failed, with no retry. The wedge fields are read only if
+ * the kill is never confirmed: the job still ends cancelled, and the wedge says its process may live.
+ */
+export const SESSION_CANCELLED: SessionLostCause = {
+  error: 'session_cancelled',
+  failureKind: 'infra',
+  failureReason: 'its agent session was cancelled and the runner never confirmed the kill',
+  wedgeReason: 'linked agent session was cancelled while the job was still dispatched',
+  confirmedWedgeAction: 'The job was cancelled with its session; nothing is retried.',
+};
+
+/**
  * The cause to write on a job whose session ended for `failureReason`.
  */
 export function sessionLostCause(failureReason: string | null): SessionLostCause {

@@ -67,3 +67,18 @@ export function holdersSaid(
   );
   return `This project records who to ask: ${named.join('; ')}.${tail}`;
 }
+
+export function holdersAskedOfOwner(
+  holders: readonly ProjectHolder[],
+  text: string,
+  questionId: string,
+): { holders: ProjectHolder[]; say: string } | null {
+  const steps = wantsHumanStep(text) ? holdersFor(holders, 'step', [text]) : [];
+  const named = [...new Set([...steps, ...holdersFor(holders, 'account', [text])])];
+  if (named.length === 0) return null;
+  const who = named.map((h) => `${h.who} (${h.what}): ask them through ${h.ask}`).join('; ');
+  return {
+    holders: named,
+    say: `Asked of the owner, and this project records who else has it: ${who}. An account, a device or a human step is the owner's own only where no recorded holder has it and the seat asked first could not do it, so withdraw this question (POST /api/questions/${questionId}/void) and ask them there; come back to the owner only if they could not.`,
+  };
+}

@@ -14,6 +14,7 @@
 //! key itself, not a sign-in, and cannot be narrowed to a session; writing it to a file is the defect
 //! this command was rebuilt to remove.
 
+pub mod check;
 pub mod exec;
 mod session;
 
@@ -239,7 +240,12 @@ pub(crate) fn said(
          - Browser: {state} is a Playwright storage state holding {holds}: \
          `browser.newContext({{ storageState: '{state}' }})`, or `--load-storage={state}` on the \
          Playwright CLI.\n\
-         Never open, print or measure either file; {removed}",
+         - One context at a time: an app that replaces its sign-in on each use accepts this file \
+         in one browser context only. For another context, save the session back to the same \
+         file after each one (`await context.storageState({{ path: '{state}' }})`, one context \
+         at a time, never two at once) or sign in again. Landing on the app's sign-in page with a \
+         file already used means the session is spent, not that the product is broken.\n\
+         Never print or measure either file, nor read it but through the browser; {removed}",
         path = at.path(),
         header = files.header.display(),
         state = files.state.display(),

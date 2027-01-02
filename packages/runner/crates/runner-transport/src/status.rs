@@ -269,6 +269,12 @@ pub(crate) fn refusal(what: &str, status: u16, text: &str) -> Error {
                 said: rested.join("; "),
             };
         }
+        let unagreed = details_of(text, UNAGREED_CODE);
+        if !unagreed.is_empty() {
+            return Error::Unagreed {
+                said: unagreed.join("; "),
+            };
+        }
     }
     match held_code(status, text) {
         Some(code) => {
@@ -286,8 +292,20 @@ pub(crate) fn refusal(what: &str, status: u16, text: &str) -> Error {
                 holders: lease_holders(text),
             }
         }
-        None => Error::Other(said),
+        None => match refused_code(status, text) {
+            Some(code) => Error::Refused { said, code },
+            None => Error::Other(said),
+        },
     }
+}
+
+/// The code of a refusal about the world as core reads it: a 4xx naming a code, other than a
+/// token core will not take (401), a route it does not serve (404), or the moment (408, 429).
+fn refused_code(status: u16, body: &str) -> Option<String> {
+    if !(400..500).contains(&status) || matches!(status, 401 | 404 | 408 | 429) {
+        return None;
+    }
+    codes_of(body).into_iter().next()
 }
 
 /// The holders an `ISSUE_LEASE_HELD` refusal names under `details.holders`
@@ -318,6 +336,9 @@ fn lease_holders(body: &str) -> Vec<runner_platform::error::LeaseHolder> {
 /// The refusal core answers for a run over an issue at rest (`issues/issue-resting.ts`), which
 /// `issue-resting.test.ts` pins to core's code. Not a hold: nothing queues behind it.
 pub const AT_REST_CODE: &str = "ISSUE_AT_REST";
+
+/// The code core refuses a building run with while an issue's requirement has no current revision.
+pub const UNAGREED_CODE: &str = "REQUIREMENT_REVISION_NOT_CURRENT";
 
 /// The detail of each refusal in the envelope that names `code`, in order.
 fn details_of(body: &str, code: &str) -> Vec<String> {
@@ -519,10 +540,29 @@ mod held_tests {
         assert!(matches!(refusal("o", 503, rest), Error::Other(_)));
     }
 
+    /// FB-1931: a requirement with no current revision is a refusal no sweep lifts, read whole.
+    #[test]
+    fn a_requirement_not_current_is_its_own_refusal_whole() {
+        let detail = "requirement REQ-9: its head is revision 2 in state superseded; a job is given only a current revision. Only a member holding project.write lifts this, by accepting a requirement revision: revision 3 is accepted at POST /api/projects/p/requirements/REQ-9/revisions/3/accept, and the requirement agreed at it where a baseline pins another; a builder run is declared again after";
+        let body =
+            serde_json::json!({"error": {"code": "REQUIREMENT_REVISION_NOT_CURRENT", "refusals": [
+            {"code": "REQUIREMENT_REVISION_NOT_CURRENT", "path": "", "detail": detail}]}})
+            .to_string();
+        match refusal("run-session preflight", 422, &body) {
+            Error::Unagreed { said } => assert_eq!(said, detail),
+            other => panic!("a requirement not current was read as {other:?}"),
+        }
+        assert!(matches!(refusal("o", 503, &body), Error::Other(_)));
+    }
+
     #[test]
     fn other_422s_and_other_statuses_are_not_held() {
         let other = r#"{"error":{"code":"RUN_SESSION_REFUSED","refusals":[{"code":"WHATEVER","path":"/x","detail":"d"}]}}"#;
-        assert!(matches!(refusal("o", 422, other), Error::Other(_)));
+        assert!(
+            matches!(refusal("o", 422, other), Error::Refused { ref code, .. } if code == "RUN_SESSION_REFUSED")
+        );
+        assert!(matches!(refusal("o", 429, other), Error::Other(_)));
+        assert!(matches!(refusal("o", 404, other), Error::Other(_)));
         assert!(matches!(refusal("o", 503, BLOCKED), Error::Other(_)));
         assert!(matches!(refusal("o", 422, "not json"), Error::Other(_)));
     }

@@ -9,6 +9,8 @@ interface BoxesPorts {
    * down, so an act carrying a session value (ISS-1386) rests in no outbox row or queue job.
    */
   sendToBoxNow(deviceId: string, envelope: { event: string; data: unknown }): number;
+  /** Whether any socket of the box's device is open now (ISS-2284 c88). */
+  boxIsListening(deviceId: string): boolean;
 }
 
 const slot = portSlot<BoxesPorts>('boxes', 'provideBoxesPorts');

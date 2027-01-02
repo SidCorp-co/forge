@@ -201,8 +201,8 @@ describe('the dispatch guide teaches batches by default', () => {
       expect(declare).toContain(code);
     }
     const calls = prose.match(/`forge-runner run declare --project [^`]*`/g) ?? [];
-    expect(calls).toHaveLength(5);
-    for (const call of calls) expect(call).toContain('--name "<what it does>"');
+    expect(calls).toHaveLength(6);
+    for (const call of calls) expect(call).toMatch(/--name "<what it (does|delivers)>"/);
     expect(prose.slice(prose.indexOf('### Direct mode'))).toContain(
       'with a `--name` in plain words',
     );
@@ -214,7 +214,10 @@ describe('the dispatch guide teaches batches by default', () => {
     for (const call of calls) {
       const used: string[] = call.match(/--[a-z-]+/g) ?? [];
       expect(used, call).toEqual(expect.arrayContaining(['--project', '--worktree']));
-      expect(used.includes('--issue') || used.includes('--requirement'), call).toBe(true);
+      expect(
+        ['--issue', '--requirement', '--request'].some((f) => used.includes(f)),
+        call,
+      ).toBe(true);
       if (used.includes('--from')) expect(used, call).toContain('--cut');
     }
     expect(prose).toContain('`--from` is taken only with `--cut`');

@@ -166,7 +166,7 @@ function orphanedJobAlarmQuery(now: Date = new Date(), scope: SweepScope = {}): 
     FROM jobs j
     JOIN agent_sessions s ON s.id = j.agent_session_id
     WHERE j.status = 'dispatched'
-      AND s.status IN ('failed', 'cancelled_stale')
+      AND s.status IN ('failed', 'cancelled_stale', 'cancelled')
       AND NOT EXISTS (
         SELECT 1 FROM job_events e
         WHERE e.job_id = j.id AND e.kind = 'result'

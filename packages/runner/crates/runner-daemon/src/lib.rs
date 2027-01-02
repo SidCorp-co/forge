@@ -388,8 +388,16 @@ async fn close_parked_sessions(runner: &Arc<ClaudeCodeRunner>) -> usize {
 /// daemon it replaced installed, and the forge-master skill and orientation in every checkout.
 /// Answers whether core said which projects are assigned here; where it did not, the start's
 /// pass is owed and `checkout_passes::start_pass_once_core_answers` runs it again when core does.
+/// What a fire's session owed core of its worktrees when the service that ran it stopped, sent now
+/// (ISS-2284 c129): a restart ended agenfold's run 63a3944e and nothing was ever sent.
+fn send_owed_left_work(client: &CoreClient) {
+    let client = client.clone();
+    tokio::spawn(async move { runner_agent::report_owed_left_work(&client).await });
+}
+
 async fn boot(cfg: &Config, client: &CoreClient) -> bool {
     probation::serve();
+    send_owed_left_work(client);
     // Discover server-side assignments (`/me/runners`). This is the source of
     // truth for which projects route to this device and for their repo paths;
     // config.toml is only a local fallback now (ISS-271). Best-effort: an old

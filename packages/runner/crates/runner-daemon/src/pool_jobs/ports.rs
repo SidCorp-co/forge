@@ -125,6 +125,9 @@ pub trait Panes: Send + Sync {
     async fn idle_for(&self, _name: &str) -> Option<std::time::Duration> {
         None
     }
+    async fn prompt(&self, _name: &str) -> runner_workspace::composer::Composer {
+        runner_workspace::composer::Composer::Unrecognised
+    }
     /// Every job pane on this box right now, by name.
     async fn names(&self) -> Vec<String>;
     /// Type a message core sent the job's session into its pane and submit it, answering in
@@ -578,6 +581,10 @@ impl Panes for TmuxPanes {
 
     async fn idle_for(&self, name: &str) -> Option<std::time::Duration> {
         terminal::pane_idle_for(name).await
+    }
+
+    async fn prompt(&self, name: &str) -> runner_workspace::composer::Composer {
+        terminal::pane_prompt(name).await
     }
 
     async fn names(&self) -> Vec<String> {

@@ -68,6 +68,28 @@ pub enum Error {
         said: String,
     },
 
+    /// Core refused a building run because an issue's requirement has no current revision agreed
+    /// (`REQUIREMENT_REVISION_NOT_CURRENT`). No sweep and no changed payload lifts it: only a
+    /// person accepting the revision, whom core names, after which the master declares again
+    /// (FB-1931).
+    #[error("{said}")]
+    Unagreed {
+        /// Core's own sentences, naming the requirement and who may accept its revision.
+        said: String,
+    },
+
+    /// Any other refusal core names by code with a 4xx that is not about the caller's token, the
+    /// route, the moment or a hold: the world as core reads it refuses this request. A sweep sends
+    /// it again as it would any failed call; a declaration is refused with it, so a declare never
+    /// answers success while core refuses the run's session (FB-1931).
+    #[error("{said}")]
+    Refused {
+        /// The refusal as any other would read it, from `transport::status`.
+        said: String,
+        /// Core's refusal code, such as `POLICY_UNDECLARED`.
+        code: String,
+    },
+
     /// A checkout refused because a live agent's process is living in it: the
     /// checkout is that agent's work for as long as it lives, so a release
     /// retries it rather than deciding it (ISS-1390). Typed so the release can

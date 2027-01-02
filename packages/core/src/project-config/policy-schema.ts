@@ -121,6 +121,16 @@ export const testingProfileSchema = z.strictObject({
   limits: unique(
     z.array(z.strictObject({ id: slug(), note: z.string().min(1).max(REASON_LINE_MAX) })).max(30),
   ),
+  check: z
+    .strictObject({
+      route: z
+        .string()
+        .regex(
+          /^(?:(?:GET|POST|HEAD) )?\/\S{0,299}$/,
+          'a path on the judged deployment answering 2xx only when signed in, optionally led by GET, POST or HEAD',
+        ),
+    })
+    .optional(),
   csrf: z
     .strictObject({
       cookie: z.string().regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/, 'a cookie name'),

@@ -130,3 +130,22 @@ pub(crate) fn write_session(
     }
     Ok(files)
 }
+
+pub(crate) fn client_headers(session: &Session, browser: bool) -> Option<Vec<(String, String)>> {
+    if !browser {
+        return Some(
+            header_file(session)
+                .lines()
+                .filter_map(|l| l.split_once(": "))
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+        );
+    }
+    let (_, cookie) = parts_of(session);
+    let mut headers = vec![
+        ("Cookie".to_string(), cookie?),
+        ("Origin".to_string(), session.origin.clone()),
+    ];
+    headers.extend(session.csrf.iter().map(|(h, v)| (h.clone(), v.clone())));
+    Some(headers)
+}

@@ -135,6 +135,16 @@ export function heldOf(
         : 'support.look { thread, environment, path } signs in as it; a room never holds the value',
     });
   }
+  for (const l of holdings.boxLogins ?? []) {
+    held.push({
+      kind: 'account',
+      name: `box://${l.box}/${l.environment}/${l.name}`,
+      what: `a test login, role ${l.role}, for ${l.environment}, kept on runner box ${l.box} at ${l.path} and not in Forge`,
+      door: master
+        ? `the master on box ${l.box} signs in with the file at ${l.path} there; a master on another box asks the master on ${l.box} to take the check`
+        : 'support.ask_master: the master on that box signs in with it; a room never holds the value',
+    });
+  }
   for (const name of holdings.strayTestSecrets) {
     held.push({
       kind: 'account',
@@ -329,6 +339,11 @@ export function lookupLine(
     : ` ${lead}, support.ask_master to look it up across the projects it can read: another may hold it.`;
 }
 
+export function noTestLogin(holdings: Holdings, projectId: string): string {
+  if (holdings.accounts.length > 0 || (holdings.boxLogins ?? []).length > 0) return '';
+  return `Forge knows of no test login for this project: none in a testing profile and none declared on a box. One kept in a file on a runner box is declared in the project document's \`boxLogins\` ({ environment, name, role, box, path }, never its value; GET, then PUT /api/projects/${projectId}/config). `;
+}
+
 /** The answer for `want`, from the holdings read for `projectId`; pure over its inputs. */
 export function answerOf(
   projectId: string,
@@ -356,7 +371,7 @@ export function answerOf(
   const unheld = asked.includes('account') && (unnamed.length > 0 || held.length === 0);
   const holders = unheld ? holdersFor(holdings.holders ?? [], 'account', things) : [];
   const owed = asked.includes('account')
-    ? holdersSaid(holders, 'account', projectId, audience)
+    ? `${noTestLogin(holdings, projectId)}${holdersSaid(holders, 'account', projectId, audience)}`
     : null;
   const said =
     unnamed.length > 0 && variablesHeld.length > 0

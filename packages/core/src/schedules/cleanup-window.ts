@@ -100,9 +100,17 @@ export interface UnreportedCleanupRun {
   leftWork: CleanupLeftWork | null;
 }
 
+/**
+ * The newest cleanup run that ended failed with no report, where no later run of the project has
+ * reported since (ISS-2284 c70): what the master's pass says until a report covers it.
+ */
+export const unreportedRunUncovered = (projectId: string) =>
+  unreportedRunBefore(projectId, '', true);
+
 export async function unreportedRunBefore(
   projectId: string,
   fireId: string,
+  uncovered = false,
 ): Promise<UnreportedCleanupRun | null> {
   const [row] = await db
     .select({
@@ -121,6 +129,10 @@ export async function unreportedRunBefore(
         sql`${scheduleRuns.finishedAt} IS NOT NULL`,
         sql`NOT EXISTS (SELECT 1 FROM cleanup_reports c WHERE c.schedule_run_id = ${scheduleRuns.id})`,
         sql`${scheduleRuns.status} = 'failed'`,
+        uncovered
+          ? sql`NOT EXISTS (SELECT 1 FROM schedule_runs l JOIN cleanup_reports c ON c.schedule_run_id = l.id
+                 WHERE l.schedule_id = ${scheduleRuns.scheduleId} AND l.created_at > ${scheduleRuns.createdAt})`
+          : undefined,
       ),
     )
     .orderBy(desc(scheduleRuns.createdAt), desc(scheduleRuns.id))

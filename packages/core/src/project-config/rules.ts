@@ -16,7 +16,7 @@ import {
   checkTrigger,
   deploymentsOf,
 } from './deployment-rules.js';
-import { checkHolders } from './holders-rule.js';
+import { checkBoxLogins, checkHolders } from './holders-rule.js';
 import type { PolicyDocument } from './policy-schema.js';
 import { MAX_PERFORMED_CROSSINGS, releaseLandingOf } from './promotion-path.js';
 import type { BindingRole, ProjectDocument } from './schema.js';
@@ -397,6 +397,7 @@ export function checkProjectConfig(
   out.push(...checkWorkflowTemplates(doc, ctx));
   out.push(...checkContentLanguage(doc));
   out.push(...checkHolders(doc));
+  out.push(...checkBoxLogins(doc));
   out.push(...checkRetiredApprovers(doc));
   out.push(...checkRetiredReadinessGate(doc));
   out.push(...checkRetiredStewardBudget(doc));

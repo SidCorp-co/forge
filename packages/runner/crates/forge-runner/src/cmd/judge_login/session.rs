@@ -54,8 +54,10 @@ use described::{
     basic_body_refusal, bearer_of, login_auth_refusal, login_body_refusal, sign_in_body,
     sign_in_origin_refusal, token_path_refusal, GRAPHQL_SET, SIGN_IN_KEYS,
 };
-pub(crate) use egress::{Reach, PUBLIC_ONLY};
-pub(crate) use files::{csrf_line, header_file, header_line, parts_of, values_of, write_session};
+pub(crate) use egress::{pinned, Reach, PUBLIC_ONLY};
+pub(crate) use files::{
+    client_headers, csrf_line, header_file, header_line, parts_of, values_of, write_session,
+};
 use origin::{origin_hint, sent_origin, SentOrigin};
 #[cfg(test)]
 pub(crate) use second::code_for;
