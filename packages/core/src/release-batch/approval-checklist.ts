@@ -33,13 +33,17 @@ import { requirementKey } from '@forge/contracts/requirements';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { issues, pipelineRuns } from '../db/schema.js';
+import { releaseApprovals } from '../db/schema-release-ledger.js';
 import { requirements } from '../db/schema-requirements.js';
 import { readProjectDocument } from '../project-config/index.js';
 import { type Carry, resolveCarry } from './approval-carry.js';
 import { type ChangeRequestBuild, changeRequestBuildsOf } from './change-request-build.js';
 import { mergeStepsOf } from './change-request-roster.js';
-import { criteriaAt } from './criterion-reading.js';
+import { criterionReadingsAt, headsOf } from './criterion-reading.js';
+import { readFinishRecord } from './finish-record.js';
 import { loadReleaseFacts } from './release-facts.js';
+import { releaseTagOf } from './release-tag-record.js';
+import { attemptsOf } from './versions.js';
 
 export interface ApprovalFacts {
   /** Each carried issue by its key, the requirement it serves at that requirement's revision. */
@@ -124,6 +128,53 @@ export function approvalAnswersOf(f: ApprovalFacts): RecordAnswers {
   return { carried, verdicts };
 }
 
+interface ApprovalRun {
+  version: string | null;
+  releasedAt: Date | null;
+  metadata: unknown;
+  /** Every commit the release record reads this run's criteria at (`criterion-reading.ts:headsOf`). */
+  heads: Set<string>;
+}
+
+/**
+ * The run as the release list and page weigh it: its version, its ship, and its heads (its tag's
+ * commit, each approval's and attempt's commit, each merge step's head), so a pass at a head, or at
+ * an ancestor of one, supersedes an earlier fail here exactly as it does there (ISS-2424).
+ */
+async function approvalRunOf(runId: string): Promise<ApprovalRun> {
+  const [[run], asked, attempts] = await Promise.all([
+    db
+      .select({
+        metadata: pipelineRuns.metadata,
+        version: pipelineRuns.releaseVersion,
+        releasedAt: pipelineRuns.releaseReleasedAt,
+      })
+      .from(pipelineRuns)
+      .where(eq(pipelineRuns.id, runId))
+      .limit(1),
+    db
+      .select({ commit: releaseApprovals.evidenceCommit })
+      .from(releaseApprovals)
+      .where(eq(releaseApprovals.runId, runId)),
+    attemptsOf([runId]),
+  ]);
+  const metadata = run?.metadata ?? null;
+  const finish = readFinishRecord(metadata);
+  const heads = headsOf({
+    commit: finish?.state === 'finished' ? finish.commit : null,
+    approvals: asked.map((a) => ({ evidence: { commit: a.commit } })),
+    attempts,
+    mergeSteps: mergeStepsOf(metadata),
+    tag: releaseTagOf(metadata),
+  });
+  return {
+    version: run?.version ?? null,
+    releasedAt: run?.releasedAt ?? null,
+    metadata,
+    heads,
+  };
+}
+
 /**
  * Each issue's build on a release that merges change requests: the head of the request delivering
  * it, cut at, while it is unchanged — or why it no longer counts (`change-request-build.ts`, REQ-63
@@ -131,15 +182,10 @@ export function approvalAnswersOf(f: ApprovalFacts): RecordAnswers {
  */
 async function changeRequestBuildsFor(
   projectId: string,
-  runId: string,
+  metadata: unknown,
   ids: readonly string[],
 ): Promise<Map<string, ChangeRequestBuild>> {
-  const [run] = await db
-    .select({ metadata: pipelineRuns.metadata })
-    .from(pipelineRuns)
-    .where(eq(pipelineRuns.id, runId))
-    .limit(1);
-  if (!mergeStepsOf(run?.metadata)) return new Map();
+  if (!mergeStepsOf(metadata)) return new Map();
   return changeRequestBuildsOf(projectId, ids);
 }
 
@@ -159,6 +205,7 @@ export async function approvalFactsOf(
     .from(issues)
     .where(and(eq(issues.projectId, projectId), eq(issues.releaseBatchRunId, runId)));
   const ids = rows.map((r) => r.id);
+  const run = await approvalRunOf(runId);
   const reqIds = [...new Set(rows.flatMap((r) => (r.requirementId ? [r.requirementId] : [])))];
   const [facts, reqs, doc, crBuilds] = await Promise.all([
     loadReleaseFacts(projectId, ids, [runId]),
@@ -173,7 +220,7 @@ export async function approvalFactsOf(
           .from(requirements)
           .where(inArray(requirements.id, reqIds)),
     readProjectDocument(projectId),
-    changeRequestBuildsFor(projectId, runId, ids),
+    changeRequestBuildsFor(projectId, run.metadata, ids),
   ]);
   const reqOf = new Map(
     reqs.map((r) => [r.id, { key: requirementKey(r.seq), revision: r.revision }]),
@@ -194,7 +241,8 @@ export async function approvalFactsOf(
         const why = cr.why.replace(`${i.key}: `, '').replaceAll('`', '');
         return i.criteria.map((c) => ({ issue: i.key, n: c.n, standing: why }));
       }
-      return criteriaAt(i, cr?.sha ?? build, facts)
+      return criterionReadingsAt(i, cr?.sha ?? build, facts, run.version, run.releasedAt, run.heads)
+        .map((r) => r.view)
         .filter((c) => !c.proven)
         .map((c) => ({
           issue: i.key,
