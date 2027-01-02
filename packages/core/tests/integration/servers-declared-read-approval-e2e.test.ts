@@ -1,7 +1,9 @@
-// REQ-152 c92 (master decision d5dcdef3): a declared read off the read-only form may be declared, and runs only once
-// the machine's approvers approve that declaration; a change to it asks again.
+// REQ-152 c92 (master decision d5dcdef3): a declared read off the read-only form may be declared, and where the
+// project's tier policy holds that command it runs only once the machine's approvers approve that declaration; a
+// change to it asks again. ISS-2418 c1 (master decision of 2027-01-01): under the starting policy it waits for no one.
 // @direct-test-of packages/core/src/servers/declared-reads.ts
 // @direct-test-of packages/core/src/servers/declared-read-routes.ts
+// @direct-test-of packages/core/src/servers/declared-read-approval.ts
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -9,6 +11,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import { seedProjectDocument } from '../helpers/release-world.js';
+import { setTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const hub = `hub-${tag}`;
@@ -97,7 +100,26 @@ beforeAll(async () => {
   expect(res.status, JSON.stringify(res.body)).toBe(201);
 }, 120_000);
 
-describe('a declared read off the read-only form runs only after its declaration is approved', () => {
+describe('ISS-2418 c1: under the starting policy a declared read off the read-only form waits for no one', () => {
+  it('is listed as needing no approval, and asking for one is refused by name', async () => {
+    const written = await declare([READ]);
+    expect(written.status, JSON.stringify(written.body)).toBe(200);
+    expect(await approvalOf()).toBe('none');
+    const asked = await api(master, 'POST', `${reads()}/${READ.name}/approval`, {});
+    expect(asked.status).toBe(409);
+    expect(JSON.stringify(asked.body)).toContain('SERVER_READ_NEEDS_NO_APPROVAL');
+    expect(await execs()).toEqual([]);
+  });
+});
+
+describe('where the policy holds a production write, a declared read off the read-only form runs only after its declaration is approved', () => {
+  beforeAll(async () => {
+    const held = await setTierPolicy(owner, projectId, {
+      allows: { production: { write: 'approval' } },
+    });
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
+  });
+
   it('is declared, and listed as needing an approval', async () => {
     const written = await declare([READ]);
     expect(written.status, JSON.stringify(written.body)).toBe(200);

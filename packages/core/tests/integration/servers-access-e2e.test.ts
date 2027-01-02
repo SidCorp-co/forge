@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { setTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -446,6 +447,10 @@ describe('a grant waits for servers.approve, is claimed once, and reports a hand
   });
 
   it('an agent account never approves its own credential', async () => {
+    const held = await setTierPolicy(owner, projectId, {
+      allows: { production: { read: 'approval' } },
+    });
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
     const g = (await ask(agent, dbBody())).body.grant as { id: string };
     await rows(
       sql`UPDATE project_members SET role = 'admin' WHERE user_id = ${agentId} AND project_id = ${projectId}`,
@@ -456,6 +461,7 @@ describe('a grant waits for servers.approve, is claimed once, and reports a hand
     await rows(
       sql`UPDATE project_members SET role = 'member' WHERE user_id = ${agentId} AND project_id = ${projectId}`,
     );
+    await setTierPolicy(owner, projectId, { allows: { production: { read: 'allow' } } });
   });
 
   it('a rejected grant never runs, and the command door refuses the ledger-only actions', async () => {
