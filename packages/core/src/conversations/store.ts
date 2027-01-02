@@ -266,6 +266,17 @@ export async function appendMessagesIn(
   }
 }
 
+export async function lockConversationBeforeReferencing(
+  tx: TxOnly,
+  conversationId: string,
+): Promise<void> {
+  await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(eq(conversations.id, conversationId))
+    .for('update');
+}
+
 export async function appendMessagesInOnce(
   tx: TxOnly,
   args: Omit<AppendMessagesArgs, 'db'>,

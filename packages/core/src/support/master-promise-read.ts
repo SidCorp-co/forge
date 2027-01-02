@@ -1,21 +1,26 @@
 // FB-1682: every promise still open on a project, whatever its time; one kept or released is not listed.
+// ISS-2288 c26: one promise, wherever it went and however it closed, read by any project it was charged to.
 
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
+import { orgSiblingProjects } from '../projects/index.js';
 import {
   chargedTo,
   heldPrefixesOf,
   PROMISE_TOOL,
+  promiseOwnerOf,
   stillOpen,
   waitNamed,
   waitsOnNothingSaid,
 } from './master-promise.js';
+import { no, type Outcome } from './outcome.js';
 
 export interface PromiseMove {
   by: string;
   at: string;
   reason: string;
+  from?: string;
   to?: string;
   waitsOn?: string;
 }
@@ -35,12 +40,14 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : und
 
 function moveOf(raw: unknown): PromiseMove {
   const m = (raw ?? {}) as Record<string, unknown>;
+  const from = str(m.from);
   const to = str(m.to);
   const waitsOn = str(m.waitsOn);
   return {
     by: str(m.by) ?? '',
     at: str(m.at) ?? '',
     reason: str(m.reason) ?? '',
+    ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(waitsOn ? { waitsOn } : {}),
   };
@@ -75,4 +82,90 @@ export async function openPromisesOf(projectId: string): Promise<OpenPromise[]> 
       moves: Array.isArray(moves) ? moves.map(moveOf) : [],
     };
   });
+}
+
+interface ProjectRef {
+  id: string;
+  slug: string;
+}
+
+export interface PromiseRecord {
+  id: string;
+  rid: string;
+  thread: string;
+  what: string;
+  dueAt: string;
+  waitsOn: string | null;
+  roomProject: ProjectRef;
+  chargedTo: ProjectRef;
+  state: 'open' | 'kept' | 'released';
+  kept?: { closingPost: string; at: string };
+  released?: PromiseMove;
+  moves: PromiseMove[];
+}
+
+export async function promiseRecordOf(
+  projectId: string,
+  promiseId: string,
+): Promise<Outcome<PromiseRecord>> {
+  const [row] = await db
+    .select({
+      id: supportActions.id,
+      projectId: supportActions.projectId,
+      rid: supportRooms.rid,
+      thread: supportActions.thread,
+      input: supportActions.input,
+      output: supportActions.output,
+    })
+    .from(supportActions)
+    .innerJoin(supportRooms, eq(supportRooms.id, supportActions.roomId))
+    .where(and(eq(supportActions.id, promiseId), eq(supportActions.tool, PROMISE_TOOL)))
+    .limit(1);
+  const output = (row?.output ?? {}) as { moves?: unknown; released?: unknown };
+  const moves = Array.isArray(output.moves) ? output.moves.map(moveOf) : [];
+  const released = output.released ? moveOf(output.released) : undefined;
+  const owner = row ? promiseOwnerOf(row) : '';
+  const touched = new Set([
+    row?.projectId,
+    owner,
+    ...[...moves, ...(released ? [released] : [])].flatMap((m) => [m.from, m.to]),
+  ]);
+  if (!row || !touched.has(projectId)) {
+    return no(
+      'SUPPORT_PROMISE_UNKNOWN',
+      '/promise',
+      `${promiseId} is no promise your project was ever charged with: name the id your owed line or the open list gives.`,
+    );
+  }
+  const [post] = await db
+    .select({ id: supportActions.id, at: supportActions.createdAt })
+    .from(supportActions)
+    .where(
+      and(
+        eq(supportActions.tool, 'master_post'),
+        isNotNull(supportActions.externalId),
+        sql`${supportActions.input}->>'closes' = ${promiseId}`,
+      ),
+    )
+    .limit(1);
+  const slugs = new Map((await orgSiblingProjects(projectId)).map((p) => [p.id, p.slug]));
+  const ref = (id: string): ProjectRef => ({ id, slug: slugs.get(id) ?? id });
+  const input = (row.input ?? {}) as Record<string, unknown>;
+  return {
+    ok: true,
+    value: {
+      id: row.id,
+      rid: row.rid,
+      thread: row.thread ?? '',
+      what: str(input.what) ?? '',
+      dueAt: str(input.dueAt) ?? '',
+      waitsOn: str(input.waitsOn) ?? null,
+      roomProject: ref(row.projectId),
+      chargedTo: ref(owner),
+      state: post ? 'kept' : released ? 'released' : 'open',
+      ...(post ? { kept: { closingPost: post.id, at: post.at.toISOString() } } : {}),
+      ...(released ? { released } : {}),
+      moves,
+    },
+  };
 }

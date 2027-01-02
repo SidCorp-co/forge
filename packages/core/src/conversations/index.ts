@@ -133,6 +133,7 @@ export {
   findConversation,
   getConversation,
   listConversationsInProject,
+  lockConversationBeforeReferencing,
   messageAuthorTokenId,
   openConversation,
   openConversationIn,

@@ -309,10 +309,18 @@ export async function recentThreads(roomId: string, limit: number): Promise<stri
  * oldest first, and whether older ones in the window were left out (ISS-1215: an ascending read
  * stopped at its oldest 500, so nothing newer was ever reachable).
  */
+export interface ActionsFilter {
+  since?: Date | undefined;
+  until?: Date | undefined;
+  kind?: SupportActionKind | undefined;
+  tool?: string | undefined;
+  code?: string | undefined;
+}
+
 export async function actionsOfRoom(
   roomId: string,
   limit: number,
-  window: { since?: Date | undefined; until?: Date | undefined } = {},
+  window: ActionsFilter = {},
 ): Promise<{ rows: ActionRow[]; cut: boolean }> {
   const newest = await db
     .select()
@@ -322,6 +330,9 @@ export async function actionsOfRoom(
         eq(supportActions.roomId, roomId),
         window.since ? gte(supportActions.createdAt, window.since) : undefined,
         window.until ? lt(supportActions.createdAt, window.until) : undefined,
+        window.kind ? eq(supportActions.kind, window.kind) : undefined,
+        window.tool ? eq(supportActions.tool, window.tool) : undefined,
+        window.code ? sql`${supportActions.output}->>'code' = ${window.code}` : undefined,
       ),
     )
     .orderBy(desc(supportActions.createdAt), desc(supportActions.id))

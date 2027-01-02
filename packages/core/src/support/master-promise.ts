@@ -359,14 +359,14 @@ export async function movePromise(
     return no(
       'SUPPORT_PROMISE_NOT_YOURS',
       '/promise',
-      `promise ${promiseId} is charged to project ${slug}, not yours: only the project it is charged to moves or releases it. Nothing was changed.`,
+      `promise ${promiseId} is charged to project ${slug}, not yours: only the project it is charged to moves or releases it. Nothing was changed. Where it sits and how it closed: GET /api/projects/${actor.projectId}/support/master-promises/${promiseId}.`,
     );
   }
   if (await closedBy(promiseId)) {
     return no(
       'SUPPORT_PROMISE_CLOSED',
       '/promise',
-      `promise ${promiseId} was already kept by a delivered post or released. Nothing was changed.`,
+      `promise ${promiseId} was already kept by a delivered post or released. Nothing was changed. Which, by whom and when: GET /api/projects/${actor.projectId}/support/master-promises/${promiseId}.`,
     );
   }
   const move = { by: actor.userId, from: owner, at: now.toISOString(), reason: input.reason };

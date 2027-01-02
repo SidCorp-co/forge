@@ -11,8 +11,8 @@ import { closesRefusal, roomPromisesOwed } from '../../src/support/master-promis
 import { roomMessagesOwed } from '../../src/support/master-voice-owed.js';
 import { roomById } from '../../src/support/store.js';
 import { api } from '../helpers/api.js';
-import { settleOutbox } from '../helpers/ecosystem-world.js';
 import { addProjectMember, bindTestRunner, createTestProject, rows } from '../helpers/factories.js';
+import { bindOps, recordThreads } from '../helpers/ops-room-binding.js';
 import { placeMessage } from '../helpers/placed-message.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
@@ -22,6 +22,7 @@ import { SupportWorld } from '../helpers/support-world.js';
 // @direct-test-of packages/core/src/support/master-ledger-routes.ts
 // @direct-test-of packages/core/src/support/thread-answer.ts
 // @direct-test-of packages/core/src/support/master-ledger-cards.ts
+// @direct-test-of packages/core/src/support/master-promise-read.ts
 // @direct-test-of packages/core/drizzle/migrations/0810_a_promise_is_charged_to_the_voice_that_made_it_and_a_master_settles_what_was_answered_without_a_post.sql
 // ISS-2288 c26, c27 (ISS-2207 c5), c43, c45: a promise is charged to the voice that made it and a master can hand it on
 // or release it; a master settles owed messages already answered in their thread with no post, a person reopens it.
@@ -43,58 +44,6 @@ const slugOf = async (id: string) =>
   String(
     (await rows<{ slug: string }>(sql`SELECT slug FROM projects WHERE id = ${id}::uuid`))[0]?.slug,
   );
-
-async function bindOps(projectId: string, rid: string): Promise<string> {
-  const rc = await api(w.owner, 'POST', '/api/integration-connections', {
-    provider: 'rocketchat',
-    displayName: 'Babo',
-    config: {
-      serverUrl: chat.serverUrl,
-      role: {
-        name: 'babo',
-        persona: 'You are Babo. You coordinate Forge and delivery for the team.',
-        grants: ['read'],
-      },
-    },
-    secrets: { authToken: chat.bot.authToken, userId: chat.bot.userId },
-    bindings: [
-      {
-        projectId,
-        role: 'service',
-        target: { provider: 'rocketchat', rids: [rid], operations: { scope: 'forge' } },
-      },
-    ],
-  });
-  expect(rc.status, JSON.stringify(rc.body)).toBe(201);
-  await settleOutbox();
-  const connection = String((rc.body.connection as { id: string }).id);
-  const [b] = await rows<{ id: string }>(
-    sql`SELECT id FROM integration_bindings WHERE connection_id = ${connection}::uuid`,
-  );
-  return String(b?.id);
-}
-
-async function record(projectId: string, bindingId: string, threads: Record<string, string>) {
-  const path = `/api/projects/${projectId}/bindings/${bindingId}`;
-  const got = await api(w.owner, 'GET', path);
-  expect(got.status, JSON.stringify(got.body)).toBe(200);
-  const document = got.body.document as { target: { operations?: Record<string, unknown> } };
-  const put = await api(w.owner, 'PUT', path, {
-    baseRevision: got.body.revision,
-    document: {
-      ...document,
-      target: {
-        ...document.target,
-        operations: {
-          ...document.target.operations,
-          scope: 'forge',
-          threads: { [chat.rid3]: threads },
-        },
-      },
-    },
-  });
-  expect(put.status, JSON.stringify(put.body)).toBe(200);
-}
 
 async function message(o: {
   roomId: string;
@@ -129,12 +78,12 @@ beforeAll(async () => {
     .id;
   await addProjectMember(mail, w.ownerId, 'owner');
   await bindTestRunner(mail, w.box.deviceId);
-  const binding = await bindOps(epod, chat.rid3);
+  const binding = await bindOps(w, chat, epod, chat.rid3);
   const threads = {
     [await slugOf(epod)]: THREAD_EPOD,
     [await slugOf(mail)]: THREAD_MAIL,
   };
-  await record(epod, binding, threads);
+  await recordThreads(w, chat, epod, binding, threads);
   [{ id: epodRoom } = { id: '' }] = await rows<{ id: string }>(
     sql`SELECT id FROM support_rooms WHERE rid = ${chat.rid3} AND project_id = ${epod}::uuid`,
   );
@@ -247,6 +196,45 @@ describe('ISS-2288 c26 (ISS-2121): the master a promise is charged to hands it o
     );
     const again = await api(w.owner, 'POST', door(mail, id), { reason: 'twice' });
     expect(JSON.stringify(again.body)).toContain('SUPPORT_PROMISE_CLOSED');
+    expect(JSON.stringify(again.body)).toContain(`GET ${door(mail, id)}`);
+  });
+
+  it('reads one promise from any project it was charged to: where it went, and how it closed', async () => {
+    const id = await legacyPromise(THREAD_MAIL, epod, 'the apply:true check, charged to epod');
+    await backfill();
+    const moved = await api(w.owner, 'POST', door(epod, id), {
+      to: await slugOf(mail),
+      reason: 'mail’s contract, made in its thread',
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    const [org] = await rows<{ org_id: string }>(
+      sql`SELECT org_id FROM projects WHERE id = ${epod}::uuid`,
+    );
+    const third = (
+      await createTestProject(w.ownerId, { orgId: String(org?.org_id), name: 'Third desk' })
+    ).id;
+    await addProjectMember(third, w.ownerId, 'owner');
+
+    const fromEpod = await api(w.owner, 'GET', door(epod, id));
+    expect(fromEpod.status, JSON.stringify(fromEpod.body)).toBe(200);
+    expect(fromEpod.body).toMatchObject({
+      id,
+      state: 'open',
+      roomProject: { id: epod },
+      chargedTo: { id: mail, slug: await slugOf(mail) },
+      moves: [{ from: epod, to: mail, reason: 'mail’s contract, made in its thread' }],
+    });
+    const stranger = await api(w.owner, 'GET', door(third, id));
+    expect(stranger.status, JSON.stringify(stranger.body)).not.toBe(200);
+    expect(JSON.stringify(stranger.body)).toContain('SUPPORT_PROMISE_UNKNOWN');
+
+    await api(w.owner, 'POST', door(mail, id), { reason: 'gwork’s master checked it on dev' });
+    const closed = await api(w.owner, 'GET', door(epod, id));
+    expect(closed.body).toMatchObject({
+      state: 'released',
+      chargedTo: { id: mail },
+      released: { from: mail, reason: 'gwork’s master checked it on dev' },
+    });
   });
 });
 

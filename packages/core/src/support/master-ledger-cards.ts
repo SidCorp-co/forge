@@ -54,6 +54,7 @@ export const MASTER_LEDGER_REST_CARDS = {
     practice: [
       'Keep a promise you can do: post its result naming it in `closes`. Move or release only what is not yours to keep, or no longer owed.',
       'A promise to tell a person when an issue ships waits on `issue <key> live`: it comes due the moment the release records it, not days later at its time.',
+      'Read one promise wherever it went, open, kept or released, with each move: `GET /api/projects/:id/support/master-promises/:promise`, from any project it was charged to.',
     ],
     example: {
       to: 'gwork',

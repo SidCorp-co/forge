@@ -71,6 +71,62 @@ describe("ISS-1215: a room's actions read reaches the newest actions and a windo
   });
 });
 
+describe('ISS-2288 c183 (FB-1928): a refused member message is found by kind, tool and its code', () => {
+  // a message refused 40P01 in a busy room was past the newest 500 and `?kind=` was refused
+  it('filters before the limit cuts, says the limit, and answers JSON naming each query it does not take', async () => {
+    const base = Date.parse('2031-01-01T00:00:00Z');
+    const at = (i: number) => new Date(base + i * 1000).toISOString();
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, tool, input, output, created_at)
+      VALUES (${roomId}::uuid, ${w.projectId}::uuid, 'c183', 'refused', 'core', 'message_unhandled',
+              '{"message":"M-c183","from":"lucy"}'::jsonb, '{"code":"40P01"}'::jsonb, ${at(0)}::timestamptz),
+             (${roomId}::uuid, ${w.projectId}::uuid, 'c183', 'refused', 'core', 'message_unhandled',
+              '{"message":"M-c183-b","from":"lucy"}'::jsonb, '{"code":"HANDLE_HAS_NO_NAME"}'::jsonb, ${at(1)}::timestamptz)`);
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, actor_key, created_at)
+      SELECT ${roomId}::uuid, ${w.projectId}::uuid, 'c183', 'message_in', 'member', 'member-1',
+             ${at(2)}::timestamptz + make_interval(secs => i)
+        FROM generate_series(0, 500) AS i`);
+    const path = `/api/projects/${w.projectId}/support/rooms/${roomId}/actions`;
+    type Read = { actions: { input: { message?: string } }[]; limit: number; truncated: boolean };
+
+    const busy = await api(w.owner, 'GET', `${path}?since=${at(0)}`);
+    expect(busy.status, JSON.stringify(busy.body)).toBe(200);
+    expect(busy.body).toMatchObject({ limit: 500, truncated: true });
+    expect(JSON.stringify(busy.body)).not.toContain('M-c183');
+
+    for (const q of ['kind=refused&errorCode=40P01', 'tool=message_unhandled&errorCode=40P01']) {
+      const found = await api(w.owner, 'GET', `${path}?${q}`);
+      expect(found.status, JSON.stringify(found.body)).toBe(200);
+      const read = found.body as Read;
+      expect(read.actions.map((a) => a.input.message)).toEqual(['M-c183']);
+      expect(read).toMatchObject({ limit: 500, truncated: false });
+    }
+    const byTool = (await api(w.owner, 'GET', `${path}?tool=message_unhandled&since=${at(0)}`))
+      .body as Read;
+    expect(byTool.actions.map((a) => a.input.message)).toEqual(['M-c183', 'M-c183-b']);
+
+    for (const [q, at] of [
+      ['kind=', '/kind'],
+      ['kind=bogus', '/kind'],
+      ['errorCode=40P01%20OR%201', '/errorCode'],
+      ['limit=1000', '/limit'],
+    ] as const) {
+      const bad = await api(w.owner, 'GET', `${path}?${q}`);
+      expect(bad.status, q).toBe(400);
+      expect(bad.headers.get('content-type'), q).toMatch(/^application\/(problem\+)?json/);
+      const refusals = (bad.body as { error?: { refusals?: { path: string }[] } }).error?.refusals;
+      expect(
+        (refusals ?? []).map((r) => r.path),
+        `${q}: ${JSON.stringify(bad.body)}`,
+      ).toContain(at);
+    }
+    // the day read shares the window, never the filter: a filter it would ignore is refused, not dropped
+    const day = await api(w.owner, 'GET', `${path.replace(/actions$/, 'day')}?kind=refused`);
+    expect(day.status, JSON.stringify(day.body)).toBe(400);
+  });
+});
+
 describe("ISS-2400 c6 (FB-1597): a room's action list says whether each message was answered, apart from its filing", () => {
   const DAY = 24 * 60 * 60_000;
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();

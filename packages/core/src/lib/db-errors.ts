@@ -54,6 +54,13 @@ export function pgErrorCode(err: unknown): string | undefined {
   return undefined;
 }
 
+const DEADLOCK_OR_SERIALIZATION_FAILURE = new Set(['40P01', '40001']);
+
+export function isTransientAbort(err: unknown): boolean {
+  const code = pgErrorCode(err);
+  return code !== undefined && DEADLOCK_OR_SERIALIZATION_FAILURE.has(code);
+}
+
 export function pgConstraintName(err: unknown): string | undefined {
   let cur: unknown = err;
   for (let depth = 0; cur && depth < MAX_CAUSE_DEPTH; depth++) {

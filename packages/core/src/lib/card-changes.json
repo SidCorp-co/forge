@@ -815,8 +815,8 @@
     "by": "ISS-2282"
   },
   "POST /api/projects/:id/support/master-promises/:promise": {
-    "hash": "fc2cb0bfc2b5b27d",
-    "on": "2027-01-01",
+    "hash": "acf3a575063662fb",
+    "on": "2027-01-02",
     "by": "ISS-2288"
   },
   "POST /api/projects/:id/support/master-release-decisions": {

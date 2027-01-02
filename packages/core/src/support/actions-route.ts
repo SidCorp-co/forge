@@ -1,6 +1,7 @@
 // A room's actions as the project reads them (REQ-75 BC-18): the newest inside an optional window,
 // oldest first, and whether the limit cut it (ISS-1215). The daily review reads its day by the window.
 
+import { SUPPORT_ACTION_KINDS } from '@forge/contracts/support';
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { refused } from '../lib/refusal.js';
@@ -21,15 +22,29 @@ const roomParam = zValidator(
 );
 
 // `since` inclusive, `until` exclusive, each an ISO timestamp with its offset; one before the other.
-const actionsWindow = z
+const WINDOW = {
+  since: z.iso.datetime({ offset: true }).optional(),
+  until: z.iso.datetime({ offset: true }).optional(),
+};
+const inOrder = (q: { since?: string | undefined; until?: string | undefined }) =>
+  !q.since || !q.until || Date.parse(q.since) < Date.parse(q.until);
+const ORDER = { path: ['until'], message: '`until` must come after `since`' };
+const actionsWindow = z.strictObject(WINDOW).refine(inOrder, ORDER);
+
+const actionsFilter = z
   .strictObject({
-    since: z.iso.datetime({ offset: true }).optional(),
-    until: z.iso.datetime({ offset: true }).optional(),
+    ...WINDOW,
+    kind: z.enum(SUPPORT_ACTION_KINDS).optional(),
+    tool: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:-]{1,100}$/, 'a tool name such as message_unhandled')
+      .optional(),
+    errorCode: z
+      .string()
+      .regex(/^[A-Za-z0-9_]{1,80}$/, 'a refusal code such as 40P01 or HANDLE_HAS_NO_NAME')
+      .optional(),
   })
-  .refine((q) => !q.since || !q.until || Date.parse(q.since) < Date.parse(q.until), {
-    path: ['until'],
-    message: '`until` must come after `since`',
-  });
+  .refine(inOrder, ORDER);
 
 export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
   mountRoomKindRoute(routes);
@@ -39,8 +54,10 @@ export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
     requiresOnParam('project.read', 'id'),
     zValidator(
       'query',
-      actionsWindow,
-      invalid('invalid query: { since?: ISO timestamp with offset, until?: one after since }'),
+      actionsFilter,
+      invalid(
+        'invalid query: { since?: ISO timestamp with offset, until?: one after since, kind?: an action kind, tool?: a tool name, errorCode?: a refusal code }',
+      ),
     ),
     async (c) => {
       const { id, roomId } = c.req.valid('param');
@@ -48,6 +65,9 @@ export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
       const read = await supportActionsOf(c.get('userId'), id, roomId, {
         since: q.since ? new Date(q.since) : undefined,
         until: q.until ? new Date(q.until) : undefined,
+        kind: q.kind,
+        tool: q.tool,
+        code: q.errorCode,
       });
       if (!read) {
         return refused(
