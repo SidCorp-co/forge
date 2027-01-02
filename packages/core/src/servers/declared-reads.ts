@@ -1,4 +1,4 @@
-// REQ-152: a declared read runs by name; one off the read-only form runs only once its declaration is
+// REQ-152: a declared read runs by name; one the tier policy holds runs only once its declaration is
 // approved (`declared-read-approval.ts`).
 
 import {
@@ -20,7 +20,6 @@ import {
   askReadApproval,
   declarationApproval,
   declaredParamsOf,
-  needsApproval,
   notApprovedRefusal,
 } from './declared-read-approval.js';
 import { orderParamsFault } from './order-shapes.js';
@@ -28,7 +27,7 @@ import { withheldFailure, withheldText } from './report-shapes.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 
 const HOW_TO_DECLARE =
-  "this project declares no read. A project admin adds one to the project document under `serviceReads` (PUT /api/projects/<id>/config): { name, server, service, summary: what it reads, command: the argv, target?, container? }; an argv off the exec door's read-only form runs only once the machine's approvers approve the declaration";
+  "this project declares no read. A project admin adds one to the project document under `serviceReads` (PUT /api/projects/<id>/config): { name, server, service, summary: what it reads, command: the argv, target?, container? }; an argv off the exec door's read-only form that the project's tier policy holds for a person runs only once the machine's approvers approve the declaration";
 
 type ReadFault = { code: 'SERVICE_READ_REFUSED'; path: string; detail: string };
 
@@ -109,8 +108,8 @@ export async function runServiceRead(
 ): Promise<ServerOutcome<{ answer: ServerDeclaredReadRunResponse }>> {
   const read = await declaredNamed(projectId, name);
   if ('refusal' in read) return { ok: false, refusals: [read.refusal] };
-  const held = needsApproval(read) ? await declarationApproval(projectId, read) : null;
-  if (held && held.approval !== 'approved') {
+  const held = await declarationApproval(projectId, read);
+  if (held.approval === 'needed' || held.approval === 'waiting') {
     return { ok: false, refusals: [await notApprovedRefusal(projectId, read, held.row)] };
   }
   const ordered = await orderCommand(
@@ -118,7 +117,7 @@ export async function runServiceRead(
     actor,
     { server: read.server, service: read.service, action: 'exec', params: declaredParamsOf(read) },
     new Date(),
-    { readName: name, ...(held?.row ? { approvedIn: held.row } : {}) },
+    { readName: name, ...(held.row ? { approvedIn: held.row } : {}) },
   );
   if (!ordered.ok) return ordered;
   const [queued] = await db

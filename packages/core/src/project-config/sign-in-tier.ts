@@ -13,7 +13,7 @@ import { RefusalError } from '../lib/refusal.js';
 import { recordProductionAct } from './production-acts.js';
 import { environmentsOf } from './promotion-path.js';
 import { credentialRefs, listTestingProfiles, readProjectConfig } from './service.js';
-import { approvalDetail, approvalFor } from './tier-approvals.js';
+import { approvalDetail, approvalFor, keepHeldAct } from './tier-approvals.js';
 import { readTierFacts } from './tiers.js';
 
 export interface SignInTier {
@@ -120,14 +120,14 @@ export async function admitSignInAct(
   },
 ): Promise<void> {
   const refused = signInTierRefusal(input);
-  const word = refused
-    ? await approvalFor(
-        input.projectId,
-        [input.resource, input.ref ? { kind: 'secret', name: input.ref } : null],
-        'configure',
-      )
-    : null;
-  if (refused && !word) throw refused;
+  const resources = [input.resource, input.ref ? { kind: 'secret', name: input.ref } : null];
+  const word = refused ? await approvalFor(input.projectId, resources, 'configure') : null;
+  if (refused && !word) {
+    if (input.read.reach === 'approval') {
+      await keepHeldAct(input.projectId, 'configure', resources, input.door);
+    }
+    throw refused;
+  }
   await recordProductionAct({
     projectId: input.projectId,
     tier: input.read.tier,

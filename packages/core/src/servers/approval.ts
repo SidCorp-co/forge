@@ -21,7 +21,8 @@ import { serverCommands } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import {
   approvalDetail,
-  approvalFor,
+  approvalForOrder,
+  keepHeldAct,
   readTierFacts,
   recordProductionAct,
   type TierDecision,
@@ -126,45 +127,47 @@ export const ordererToken = (actorId: string) => {
   return scope?.userId === actorId ? scope.tokenId : null;
 };
 
-type Order = { actorId: string; server: string; service: string; action: string };
+type Order = {
+  actor: { id: string };
+  server: { name: string };
+  service: { name: string };
+  request: { action: string };
+  params: Record<string, unknown>;
+};
 
-/** ISS-2418 c4: a person's word on this machine decides a held order, the same one still waiting if any. */
-export async function wordedOrder(
-  projectId: string,
-  route: { state: string },
-  decision: TierDecision,
-  order: Order,
-  params: Record<string, unknown>,
-) {
+// ISS-2418 c4: a word decides the one held order it answered, once, when that order is ordered again
+export async function wordedOrder(projectId: string, route: { state: string }, order: Order) {
   if (route.state !== 'waiting_approval') return null;
-  const word = await approvalFor(projectId, [{ kind: 'server', name: order.server }], decision.act);
-  if (!word) return null;
-  const approver = { id: word.approvedBy, agency: 'human' as const };
-  return { word, approver, twin: await waitingTwin(projectId, order, params) };
+  for (const twin of await waitingTwins(projectId, order)) {
+    const word = await approvalForOrder(projectId, twin.id);
+    if (word) return { word, approver: { id: word.approvedBy, agency: 'human' as const }, twin };
+  }
+  return null;
 }
 
-async function waitingTwin(
-  projectId: string,
-  order: Order,
-  params: Record<string, unknown>,
-): Promise<CommandRow | null> {
-  const [row] = await db
+async function waitingTwins(projectId: string, order: Order): Promise<CommandRow[]> {
+  return db
     .select()
     .from(serverCommands)
     .where(
       and(
         eq(serverCommands.projectId, projectId),
         eq(serverCommands.state, 'waiting_approval'),
-        eq(serverCommands.actorId, order.actorId),
-        eq(serverCommands.serverName, order.server),
-        eq(serverCommands.serviceName, order.service),
-        sql`${serverCommands.action} = ${order.action}`,
-        sql`${serverCommands.params} = ${JSON.stringify(params)}::jsonb`,
+        eq(serverCommands.actorId, order.actor.id),
+        eq(serverCommands.serverName, order.server.name),
+        eq(serverCommands.serviceName, order.service.name),
+        sql`${serverCommands.action} = ${order.request.action}`,
+        sql`${serverCommands.params} = ${JSON.stringify(order.params)}::jsonb`,
       ),
     )
     .orderBy(asc(serverCommands.createdAt))
-    .limit(1);
-  return row ?? null;
+    .limit(20);
+}
+
+export async function holdForWord(projectId: string, row: CommandRow, act: TierDecision['act']) {
+  if (row.state !== 'waiting_approval') return;
+  const held = [{ kind: 'server', name: row.serverName }];
+  await keepHeldAct(projectId, act, held, `server.${row.action}`, row.id);
 }
 
 export const wordRefused = (refusals: Refusal[], id: string): Refusal[] =>

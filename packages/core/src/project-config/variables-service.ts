@@ -134,7 +134,7 @@ export async function admitWriter(
         { kind: 'environment', name: target.environment },
         'configure',
       );
-      if (await admittedAt(projectId, decision, variableWords(target))) return;
+      if (await admittedAt(projectId, decision, variableWords(target), act)) return;
       throw tierActExceeds(
         decision,
         `a holder of ${ENV_MANAGE}`,

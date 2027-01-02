@@ -1,5 +1,4 @@
-// ISS-2418 c4: a person's word in a room, recorded by any agent of the project, approves the act
-// its tier policy holds; core checks the message, its author's role and that it names the act.
+// ISS-2418 c4: any agent records a person's room word; it approves only a yes naming an act held before it.
 
 import { TIER_ACTS } from '@forge/contracts/tiers';
 import type { Hono } from 'hono';
@@ -10,12 +9,15 @@ import { invalid, strictBody, zValidator } from '../middleware/zod-validator.js'
 import { actorFor, can, projectResource, requiresOnParam } from '../permissions/index.js';
 import {
   approvingPermission,
+  type HeldAct,
   keepTierApproval,
+  openHeldActs,
   TIER_APPROVAL_MINUTES,
 } from '../project-config/index.js';
 import { memberMessage } from './channel-store.js';
+import { supportLive } from './live-ports.js';
 import { roomRefusal } from './master-post.js';
-import { namesTerm } from './names-the-act.js';
+import { namesTerm, readWord } from './names-the-act.js';
 import { forgeUserOfWriter } from './ops-asker.js';
 import type { OpsOutcome } from './ops-types.js';
 import { no } from './outcome.js';
@@ -71,39 +73,131 @@ export async function recordTierApproval(
       `${who} wrote ${input.message} and does not hold ${permission} on this project, which approving ${input.act} on a ${input.resource.kind} needs: ask a person who holds it for their word in the room. Nothing was recorded`,
     );
   }
-  if (!namesTerm(said.text, input.resource.name)) {
+  const reading = readWord(said.text);
+  if (reading !== 'yes') {
+    return no(
+      reading === 'question'
+        ? 'SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION'
+        : 'SUPPORT_TIER_APPROVAL_MESSAGE_NOT_A_YES',
+      '/message',
+      `${input.message} ${reading === 'question' ? 'asks a question' : 'says no yes of its own (it refuses, asks to wait, or only remarks or complains)'}, so it approves nothing: ask ${who} in the room whether they agree to ${input.act} \`${input.resource.name}\`, then cite the message where they say yes. Nothing was recorded`,
+    );
+  }
+  const open = await openHeldActs(actor.projectId, said.at, input.act);
+  const held = open.filter((h) => h.resources.some((r) => sameResource(r, input.resource)));
+  if (held.length === 0) {
+    const waiting = open.slice(0, 5).map(heldLabel).join('; ') || 'none';
+    return no(
+      'SUPPORT_TIER_APPROVAL_NOTHING_HELD',
+      '/resource',
+      `no ${input.act} on ${input.resource.kind} \`${input.resource.name}\` was held by this project's tier policy, unanswered, before ${input.message} was written, so it answers nothing: a word answers an act already held. Held now for a word of ${input.act}: ${waiting}. Nothing was recorded`,
+    );
+  }
+  const answered = answeredBy(said.text, input.resource, held);
+  if ('refusal' in answered) {
     return no(
       'SUPPORT_RULING_MESSAGE_NOT_THE_ACT',
       '/message',
-      `${input.message} does not name \`${input.resource.name}\` in ${who}'s own words, so it approves nothing there: ask them in the room for their word naming it, then cite that message. Nothing was recorded`,
+      `${input.message} ${answered.refusal}: ask ${who} for their word naming the act they agree to, then cite that message. Nothing was recorded`,
     );
   }
-  if (said.text?.includes('?')) {
+  const fault = await deciderFault(actor.projectId, person.value.userId, answered.acts);
+  if (fault)
     return no(
-      'SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION',
+      fault.code,
       '/message',
-      `${input.message} asks a question, and a question approves nothing: ask ${who} for their plain word naming \`${input.resource.name}\`, then cite that message. Nothing was recorded`,
+      `${who} wrote ${input.message}, but ${fault.why}. Nothing was recorded`,
+    );
+  const cited = { rid: input.rid, thread: input.thread, message: input.message };
+  const rows = [];
+  for (const h of answered.acts) {
+    rows.push(
+      await keepTierApproval({
+        projectId: actor.projectId,
+        act: input.act,
+        resource: input.resource,
+        approvedBy: person.value.userId,
+        recordedBy: actor.userId,
+        cited,
+        heldActId: h.id,
+      }),
     );
   }
-  const row = await keepTierApproval({
-    projectId: actor.projectId,
-    act: input.act,
-    resource: input.resource,
-    approvedBy: person.value.userId,
-    recordedBy: actor.userId,
-    cited: { rid: input.rid, thread: input.thread, message: input.message },
-  });
+  const first = rows[0];
+  if (!first) throw new Error('support: a tier approval answered no held act');
   return {
     ok: true,
     value: {
-      approval: row.id,
+      approval: first.id,
+      approvals: rows.map((r) => r.id),
       act: input.act,
       resource: input.resource,
+      answers: answered.acts.map((h) => ({ door: h.door, command: h.ref, resources: h.resources })),
       approvedBy: person.value.label ?? person.value.key,
-      expiresAt: row.expiresAt.toISOString(),
-      says: `${who}'s word approves ${input.act} on ${input.resource.kind} \`${input.resource.name}\` for ${TIER_APPROVAL_MINUTES} minutes: make the act now with the same call that was refused; it is recorded with their word.`,
+      expiresAt: first.expiresAt.toISOString(),
+      says: `${who}'s word approves ${answered.acts.map(heldLabel).join('; ')}, once, within ${TIER_APPROVAL_MINUTES} minutes: make that act now with the same call that was held; it is recorded with their word, and any other act asks again.`,
     },
   };
+}
+
+type Resource = { kind: string; name: string };
+const sameResource = (a: Resource, b: Resource) => a.kind === b.kind && a.name === b.name;
+const heldLabel = (h: HeldAct) =>
+  `${h.door ?? h.act} on ${h.resources.map((r) => `${r.kind} \`${r.name}\``).join(' and ')}`;
+const actionOf = (h: HeldAct) => (h.door ?? '').replace(/^server\./, '');
+const namesAction = (text: string | null, action: string) =>
+  action !== '' && (namesTerm(text, action) || namesTerm(text, action.replace(/_/g, ' ')));
+
+// a held order is named by its action; another act by a resource beside the cited one, or the cited one alone
+function answeredBy(
+  text: string | null,
+  cited: Resource,
+  held: HeldAct[],
+): { acts: HeldAct[] } | { refusal: string } {
+  const orders = held.filter((h) => h.ref !== null);
+  const byAction = orders.filter((h) => namesAction(text, actionOf(h)));
+  const byOther = held.filter(
+    (h) =>
+      h.ref === null && h.resources.some((r) => !sameResource(r, cited) && namesTerm(text, r.name)),
+  );
+  const acts = [...byAction, ...byOther];
+  if (acts.length > 0) return { acts };
+  if (held.length === 1 && namesTerm(text, cited.name)) return { acts: held };
+  return {
+    refusal:
+      held.length === 1
+        ? `does not name ${heldLabel(held[0] as HeldAct)}`
+        : `names none of the ${held.length} acts held on ${cited.kind} \`${cited.name}\` by itself (${held.map(heldLabel).join('; ')})`,
+  };
+}
+
+async function deciderFault(
+  projectId: string,
+  userId: string,
+  acts: HeldAct[],
+): Promise<{
+  code: 'SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE' | 'SUPPORT_TIER_APPROVAL_NOT_AN_APPROVER';
+  why: string;
+} | null> {
+  const needs = new Set(acts.flatMap((h) => h.resources.map((r) => approvingPermission(r.kind))));
+  for (const permission of needs) {
+    if (!(await can(actorFor(userId, 'human'), permission, projectResource(projectId)))) {
+      return {
+        code: 'SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE',
+        why: `they do not hold ${permission} on this project, which approving ${acts.map(heldLabel).join('; ')} needs: ask a person who holds it for their word in the room`,
+      };
+    }
+  }
+  for (const h of acts) {
+    const outside = h.ref ? await supportLive().orderApproverFault(projectId, h.ref, userId) : null;
+    if (outside) {
+      return {
+        code: 'SUPPORT_TIER_APPROVAL_NOT_AN_APPROVER',
+        why: `${outside.detail}; so their word decides nothing there: ask one of the machine's approvers for their word`,
+      };
+    }
+  }
+  return null;
 }
 
 export function mountTierApprovalRoutes(routes: Hono<{ Variables: AuthVars }>): void {

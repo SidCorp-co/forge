@@ -1,17 +1,21 @@
-// A declared read off the exec door's read-only form runs only once its declaration, as written, is
-// approved by the machine's approvers through the REQ-126 flow (master decision d5dcdef3).
+// A declared read waits for its approvers only where the tier policy holds its command (REQ-126, ISS-2418 c1).
 
-import type {
-  ServerDeclaredRead,
-  ServerDeclaredReadApproval,
-  ServerDeclaredReadApprovalResponse,
+import {
+  type ServerCommandRequest,
+  type ServerDeclaredRead,
+  type ServerDeclaredReadApproval,
+  type ServerDeclaredReadApprovalResponse,
+  serverActionsOf,
 } from '@forge/contracts/servers';
+import { tierOfResource } from '@forge/contracts/tiers';
 import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { serverCommands } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
+import { readTierFacts, tierDecisionFrom } from '../project-config/index.js';
+import { orderReach } from './approval.js';
 import { type CommandActor, orderCommand } from './commands.js';
-import { execPathOf } from './exec-argv.js';
+import { argvRouted, execPathOf } from './exec-argv.js';
 import { resolveServer, type ServerOutcome } from './service.js';
 
 type Row = typeof serverCommands.$inferSelect;
@@ -22,7 +26,37 @@ export const declaredParamsOf = (read: ServerDeclaredRead) => ({
   ...(read.container ? { container: read.container } : {}),
 });
 
-export const needsApproval = (read: ServerDeclaredRead) => execPathOf(read.command) !== 'read';
+const offForm = (read: ServerDeclaredRead) => execPathOf(read.command) !== 'read';
+
+async function policyHolds(projectId: string, read: ServerDeclaredRead): Promise<boolean> {
+  const found = await resolveServer(projectId, read.server, read.service);
+  if (!found.ok) return true;
+  const { server, service } = found;
+  const facts = await readTierFacts(projectId);
+  const resource = {
+    kind: 'server' as const,
+    name: server.name,
+    serverEnvironment: server.environment,
+  };
+  const allows = facts.allows[tierOfResource(resource, facts).tier];
+  const request: ServerCommandRequest = {
+    server: read.server,
+    action: 'exec',
+    params: declaredParamsOf(read),
+  };
+  const entry = argvRouted(
+    serverActionsOf(server.kind, server.environment, allows).find((a) => a.action === 'exec'),
+    request,
+    allows.read,
+  );
+  if (!entry) return true;
+  const machine = tierDecisionFrom(facts, resource, entry.writes ? 'write' : 'read');
+  const reached = orderReach(facts, machine, entry, service.environment, server.environment);
+  return 'refusal' in reached || reached.entry.needsApproval;
+}
+
+export const needsApproval = async (projectId: string, read: ServerDeclaredRead) =>
+  offForm(read) && (await policyHolds(projectId, read));
 
 const RAN = ['approved', 'running', 'succeeded', 'failed'] as const;
 
@@ -55,7 +89,7 @@ export async function declarationApproval(
   projectId: string,
   read: ServerDeclaredRead,
 ): Promise<{ approval: ServerDeclaredReadApproval; row: Row | null }> {
-  if (!needsApproval(read)) return { approval: 'none', row: null };
+  if (!(await needsApproval(projectId, read))) return { approval: 'none', row: null };
   const approved = await latest(projectId, read, RAN);
   if (approved) return { approval: 'approved', row: approved };
   const waiting = await latest(projectId, read, ['waiting_approval']);
@@ -83,7 +117,7 @@ export async function notApprovedRefusal(
   return {
     code: 'SERVER_READ_NOT_APPROVED',
     path: '/name',
-    detail: `${read.name}: its argv is not on the exec door's read-only form, so it runs only once ${who} approve this declaration as written; ${ask}. Once approved every run of it runs at once, and a change to it asks again. Nothing ran.`,
+    detail: `${read.name}: its argv is off the exec door's read-only form and the project's tier policy holds that command for a person, so it runs only once ${who} approve this declaration as written; ${ask}. Once approved every run of it runs at once, and a change to it asks again. Nothing ran.`,
   };
 }
 
@@ -92,8 +126,11 @@ export async function askReadApproval(
   actor: CommandActor,
   read: ServerDeclaredRead,
 ): Promise<ServerOutcome<{ answer: ServerDeclaredReadApprovalResponse; created: boolean }>> {
-  if (!needsApproval(read)) {
-    const detail = `${read.name} is on the exec door's read-only form, so it runs at once and needs no approval; POST /api/projects/<id>/servers/reads/${read.name} runs it`;
+  if (!(await needsApproval(projectId, read))) {
+    const why = offForm(read)
+      ? "the project's tier policy holds no such command on that machine for a person"
+      : "it is on the exec door's read-only form";
+    const detail = `${read.name} runs at once and needs no approval, as ${why}; POST /api/projects/<id>/servers/reads/${read.name} runs it`;
     return {
       ok: false,
       refusals: [{ code: 'SERVER_READ_NEEDS_NO_APPROVAL', path: '/name', detail }],

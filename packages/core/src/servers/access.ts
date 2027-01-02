@@ -55,6 +55,8 @@ import {
   standingKindRefusal,
 } from './access-rules.js';
 import { renewStanding, revokeAccess } from './access-standing.js';
+import { accessRoute, recordGrantedAccess } from './access-tier.js';
+import { ordererToken } from './approval.js';
 import { approverFault } from './approvers.js';
 import type { CommandActor } from './commands.js';
 import { serverNamed } from './read.js';
@@ -198,6 +200,8 @@ export async function requestAccess(
   }
   const expiresAt = expiryOf(request, now);
   if ('refusal' in expiresAt) return { ok: false, refusals: [expiresAt.refusal] };
+  const tier = await accessRoute(projectId, server, request.kind, actor.agency);
+  if ('refusal' in tier) return { ok: false, refusals: [tier.refusal] };
   const id = randomUUID();
   const standing =
     request.standingDays === undefined
@@ -218,16 +222,20 @@ export async function requestAccess(
       kind: request.kind,
       scope: scoped.scope,
       // a certificate is the shell permission's own act: nothing waits behind it
-      state: cert ? 'approved' : 'waiting_approval',
+      state: cert ? 'approved' : (tier.state ?? 'waiting_approval'),
       decisionNote: cert
         ? 'asked by a holder of servers.shell; no approval waits behind a certificate'
-        : null,
+        : 'note' in tier
+          ? tier.note
+          : null,
       granteeId: actor.id,
       granteeAgency: actor.agency,
+      granteeTokenId: ordererToken(actor.id),
       expiresAt: expiresAt.at,
     })
     .returning();
   if (!row) throw new Error('an access grant insert returned no row');
+  if (tier.state === 'approved') await recordGrantedAccess(projectId, row, null);
   return { ok: true, grant: await one(row, now) };
 }
 
@@ -269,6 +277,7 @@ async function decide(
     const again = await rowOf(projectId, id);
     return { ok: false, refusals: [accessNotWaitingRefusal(id, again?.state ?? 'gone')] };
   }
+  if (decision === 'approved') await recordGrantedAccess(projectId, done, approver.id);
   if (opens) {
     await ledger(
       done,

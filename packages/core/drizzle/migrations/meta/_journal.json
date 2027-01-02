@@ -6128,6 +6128,13 @@
       "breakpoints": true
     },
     {
+      "idx": 992,
+      "version": "7",
+      "when": 1870387200000,
+      "tag": "1005_a_persons_word_approves_only_the_held_act_it_answers_once",
+      "breakpoints": true
+    },
+    {
       "idx": 993,
       "version": "7",
       "when": 1870473600000,

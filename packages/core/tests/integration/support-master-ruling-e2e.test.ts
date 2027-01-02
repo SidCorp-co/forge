@@ -11,9 +11,8 @@ import {
   RUN_ISSUE_STATUSES_METADATA_KEY,
 } from '@forge/contracts/agent-sessions';
 import { mintPat } from '../../src/credentials/pat.js';
-import { deviceTokenNameFor, workspaceTokenNameFor } from '../../src/credentials/pat-format.js';
+import { deviceTokenNameFor } from '../../src/credentials/pat-format.js';
 import { db } from '../../src/db/client.js';
-import { ensureMasterSession } from '../../src/devices/index.js';
 import { api } from '../helpers/api.js';
 import {
   addProjectMember,
@@ -26,7 +25,6 @@ import {
 import { seedProjectDocument } from '../helpers/release-world.js';
 import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { refusalCodes, SupportWorld } from '../helpers/support-world.js';
-import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 // @direct-test-of packages/core/src/support/master-ruling.ts
 // @direct-test-of packages/core/src/support/master-record-route.ts
@@ -35,9 +33,7 @@ import { seedTierPolicy } from '../helpers/tier-policy.js';
 // @direct-test-of packages/core/src/support/access.ts
 // @direct-test-of packages/core/src/support/acts.ts
 // @direct-test-of packages/core/src/project-config/variables-rules.ts
-// @direct-test-of packages/core/src/support/tier-approval.ts
 // @direct-test-of packages/core/src/support/names-the-act.ts
-// @direct-test-of packages/core/src/project-config/tier-approvals.ts
 // ISS-2354 (FB-1750): a ruling typed in a room the master voices had no door; the master records it.
 
 const SECRET = 'relay_pw_protected_by_ruling';
@@ -347,133 +343,13 @@ describe('ISS-2354: a ruling said in a room the master voices is recorded by the
     expect(out.status, JSON.stringify(out.body)).toBeLessThan(300);
     expect(await decisions(issueId)).toHaveLength(before + 1);
   });
-});
-
-describe("ISS-2418 c4: a person's word in the room approves the tier act it names", () => {
-  let agentToken = '';
-  const approve = (message: string, resource: { kind: string; name: string }) =>
-    api(agentToken, 'POST', `/api/projects/${w.projectId}/support/tier-approvals`, {
-      rid: chat.rid,
-      thread: message,
-      message,
-      act: 'configure',
-      resource,
-    });
-  const profile = (id = 'prod') =>
-    api(agentToken, 'PUT', `/api/projects/${w.projectId}/testing-profiles/${id}`, {
-      baseRevision: null,
-      document: {
-        $schema: 'https://forge.sidcorp.co/schemas/testing-profile-v1.json',
-        version: 1,
-        id,
-        actors: {},
-        services: {},
-        limits: [],
-      },
-    });
-  const orderTtl = (key = 'ORDER_TTL') =>
-    api(agentToken, 'POST', `/api/projects/${w.projectId}/variables`, {
-      key,
-      value: '30',
-      environment: 'production',
-      secret: false,
-      protected: false,
-    });
-
-  beforeAll(async () => {
-    const agent = await createTestUser({ kind: 'agent' });
-    await addProjectMember(w.projectId, agent.id, 'member');
-    await ensureMasterSession({ deviceId: runBox, projectId: w.projectId, name: 'forge-master' });
-    agentToken = (
-      await mintPat({
-        userId: agent.id,
-        name: workspaceTokenNameFor(runBox, w.projectId),
-        scopes: ['read', 'write'],
-        permissions: ['*'],
-        projectIds: [w.projectId],
-        deviceId: runBox,
-      })
-    ).plaintext;
-    await seedTierPolicy(w.projectId, { allows: { production: { configure: 'approval' } } });
-  });
-
-  it('opens testing profile prod and ORDER_TTL on production on an admin’s word, each act recorded with it', async () => {
-    expect(refusalCodes((await profile()).body)).toEqual(['TIER_ACT_EXCEEDS']);
-    expect(refusalCodes((await orderTtl()).body)).toEqual(['TIER_ACT_EXCEEDS']);
-    const word = await said(
-      chat.alice,
-      'ok, cập nhật testing profile prod và ORDER_TTL = 30 trên production',
-    );
-    for (const resource of [
-      { kind: 'testing-profile', name: 'prod' },
-      { kind: 'variable', name: 'ORDER_TTL' },
-    ]) {
-      const out = await approve(word, resource);
-      expect(out.status, JSON.stringify(out.body)).toBe(201);
-    }
-    const written = await profile();
-    expect(written.status, JSON.stringify(written.body)).toBe(200);
-    const ttl = await orderTtl();
-    expect(ttl.status, JSON.stringify(ttl.body)).toBe(201);
-    const acts = await rows<{ door: string; detail: Record<string, string> }>(
-      sql`SELECT door, detail FROM production_acts WHERE project_id = ${w.projectId}::uuid`,
-    );
-    expect(acts.find((a) => a.door === 'testing-profile.write')?.detail.message).toBe(word);
-    expect(acts.some((a) => a.door.startsWith('variables') && a.detail.key === 'ORDER_TTL')).toBe(
-      true,
-    );
-  });
-
-  it('refuses a message naming no act, a writer without the role and an unknown message, by name', async () => {
+  it('a question rules nothing, and no decision is recorded', async () => {
     const lunch = await said(chat.alice, 'trưa nay ăn gì nhỉ?');
-    expect(
-      refusalCodes((await approve(lunch, { kind: 'database', name: 'production' })).body),
-    ).toEqual(['SUPPORT_RULING_MESSAGE_NOT_THE_ACT']);
-    const viewer = await said(chat.bob, 'ok cập nhật testing profile prod');
-    expect(
-      refusalCodes((await approve(viewer, { kind: 'testing-profile', name: 'prod' })).body),
-    ).toEqual(['SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE']);
-    expect(
-      refusalCodes((await approve('nope', { kind: 'testing-profile', name: 'prod' })).body),
-    ).toEqual(['SUPPORT_TIER_APPROVAL_MESSAGE_UNKNOWN']);
     const before = (await decisions(issueId)).length;
     const ruled = await rule(lunch, 'issue.rule_production', 'production');
     expect(refusalCodes(ruled.body), JSON.stringify(ruled.body)).toEqual([
       'SUPPORT_RULING_MESSAGE_NOT_THE_ACT',
     ]);
     expect(await decisions(issueId)).toHaveLength(before);
-  });
-
-  it('(1202’s judge) a word recorded as another kind opens nothing of the kind the act takes', async () => {
-    const bob = await rows<{ user_id: string }>(sql`
-      SELECT user_id FROM assistant_speaker_links WHERE external_id = ${chat.bob.userId}`);
-    const bobId = bob[0]?.user_id ?? '';
-    await db.execute(sql`
-      UPDATE project_members SET role = 'member', grants = ARRAY['env.manage']::text[]
-       WHERE project_id = ${w.projectId} AND user_id = ${bobId}`);
-    try {
-      const word = await said(chat.bob, 'ok, ghi prod2');
-      expect(
-        refusalCodes((await approve(word, { kind: 'testing-profile', name: 'prod2' })).body),
-      ).toEqual(['SUPPORT_TIER_APPROVAL_AUTHOR_LACKS_ROLE']);
-      const asVariable = await approve(word, { kind: 'variable', name: 'prod2' });
-      expect(asVariable.status, JSON.stringify(asVariable.body)).toBe(201);
-      const written = await profile('prod2');
-      expect(refusalCodes(written.body), JSON.stringify(written.body)).toEqual([
-        'TIER_ACT_EXCEEDS',
-      ]);
-    } finally {
-      await db.execute(sql`
-        UPDATE project_members SET role = 'viewer', grants = ARRAY[]::text[]
-         WHERE project_id = ${w.projectId} AND user_id = ${bobId}`);
-    }
-  });
-
-  it('(1202’s judge) a question that mentions production approves nothing there', async () => {
-    const asked = await said(chat.alice, 'production có chậm không? is production slow?');
-    expect(
-      refusalCodes((await approve(asked, { kind: 'environment', name: 'production' })).body),
-    ).toEqual(['SUPPORT_TIER_APPROVAL_MESSAGE_IS_A_QUESTION']);
-    expect(refusalCodes((await orderTtl('CART_TTL')).body)).toEqual(['TIER_ACT_EXCEEDS']);
   });
 });

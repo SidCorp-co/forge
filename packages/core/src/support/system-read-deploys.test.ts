@@ -37,6 +37,7 @@ provideSupportLivePorts({
   wakeProjectMasters: vi.fn(),
   readServerData: vi.fn(),
   serviceDeployStates: vi.fn(async () => []),
+  orderApproverFault: vi.fn(async () => null),
 });
 const { proposeDeploy } = await import('./ability-acts.js');
 type Room = Parameters<typeof proposeDeploy>[0];

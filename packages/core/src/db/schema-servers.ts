@@ -258,6 +258,7 @@ export const serverAccessGrants = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     granteeAgency: text('grantee_agency', { enum: ['human', 'agent'] }),
+    granteeTokenId: uuid('grantee_token_id'),
     approverId: uuid('approver_id').references(() => users.id, { onDelete: 'set null' }),
     decisionNote: text('decision_note'),
     handle: text('handle'),

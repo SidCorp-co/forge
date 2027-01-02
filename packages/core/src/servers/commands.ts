@@ -28,6 +28,7 @@ import {
   unreachedFault,
 } from './agent-reach.js';
 import {
+  holdForWord,
   type OrderWord,
   ordererToken,
   orderReach,
@@ -236,13 +237,8 @@ export async function orderCommand(
   const routed = declared.ask ? { needsApproval: true } : entry;
   const route = routeOf(routed, grant !== null, declared.approvedIn !== undefined);
   await recordApprovedOrder({ projectId, decision, route, request, server, service, actor });
-  const order = {
-    actorId: actor.id,
-    server: server.name,
-    service: service.name,
-    action: request.action,
-  };
-  const worded = await wordedOrder(projectId, route, decision, order, stdout.params);
+  const order = { actor, server, service, request, params: stdout.params };
+  const worded = await wordedOrder(projectId, route, order);
   const [row] = worded?.twin
     ? [worded.twin]
     : await db
@@ -268,6 +264,7 @@ export async function orderCommand(
         })
         .returning();
   if (!row) throw new Error('a server command insert returned no row');
+  if (!worded) await holdForWord(projectId, row, decision.act);
   if (worded) {
     const decided = await decide(
       projectId,

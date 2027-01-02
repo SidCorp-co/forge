@@ -1,5 +1,5 @@
-// ISS-2418 c1, c2, c4 (1202's judge): a server order runs at once unless the project's own policy
-// holds it; a held order approved leaves its act with who approved it, and a word opens it.
+// ISS-2418 c1, c2, c4: a server order waits only where the policy holds it, is recorded when approved,
+// and a word opens the one order it answered, once.
 // @direct-test-of packages/core/src/servers/approval.ts
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/exec-argv.ts
@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { db } from '../../src/db/client.js';
 import { productionActs } from '../../src/db/schema-production-acts.js';
-import { keepTierApproval } from '../../src/project-config/index.js';
+import { keepHeldAct, keepTierApproval, openHeldActs } from '../../src/project-config/index.js';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
 import { setTierPolicy } from '../helpers/tier-policy.js';
@@ -97,7 +97,30 @@ describe('where the project’s own policy holds a production write', () => {
     expect(act?.detail).toMatchObject({ approvedBy: ownerId });
   });
 
+  const wordOn = (heldActId: string, message: string) =>
+    keepTierApproval({
+      projectId,
+      act: 'write',
+      resource: { kind: 'server', name: machine },
+      approvedBy: ownerId,
+      recordedBy: null,
+      cited: { rid: 'ROOM', thread: message, message },
+      heldActId,
+    });
+  const heldFor = async (commandId: string) => {
+    const held = await openHeldActs(projectId, new Date(), 'write');
+    const found = held.find((h) => h.ref === commandId);
+    expect(found, `no held act for order ${commandId}`).toBeDefined();
+    return found?.id ?? '';
+  };
+
   it('c4: a word on another kind of the same name opens no server order', async () => {
+    const held = await keepHeldAct(
+      projectId,
+      'write',
+      [{ kind: 'variable', name: machine }],
+      'variables.write',
+    );
     await keepTierApproval({
       projectId,
       act: 'write',
@@ -105,24 +128,29 @@ describe('where the project’s own policy holds a production write', () => {
       approvedBy: ownerId,
       recordedBy: null,
       cited: { rid: 'ROOM', thread: 'm-var', message: 'm-var' },
+      heldActId: held ?? '',
     });
     expect((await order('delete_pod')).state).toBe('waiting_approval');
   });
 
-  it('c4: a person’s word for the machine opens the same order that waited, recorded with the word', async () => {
+  it('c4: a person’s word on the restart that waited opens that same order, recorded with the word', async () => {
     const waited = await order('restart');
     expect(waited.state).toBe('waiting_approval');
-    await keepTierApproval({
-      projectId,
-      act: 'write',
-      resource: { kind: 'server', name: machine },
-      approvedBy: ownerId,
-      recordedBy: null,
-      cited: { rid: 'ROOM', thread: 'm-restart', message: 'm-restart' },
-    });
+    await wordOn(await heldFor(waited.id), 'm-restart');
     const again = await order('restart');
     expect(again).toMatchObject({ id: waited.id, state: 'approved' });
     const [act] = await actsOn('server.restart');
     expect(act?.detail).toMatchObject({ approvedBy: ownerId, message: 'm-restart' });
+  });
+
+  it('(1204’s judge) a word on one order opens no scale, delete or migration on that machine, and its own order once', async () => {
+    const restart = await order('restart');
+    expect(restart.state).toBe('waiting_approval');
+    await wordOn(await heldFor(restart.id), 'm-restart-2');
+    for (const action of ['scale', 'delete', 'exec'] as const) {
+      expect((await order(action)).state, action).toBe('waiting_approval');
+    }
+    expect(await order('restart')).toMatchObject({ id: restart.id, state: 'approved' });
+    expect((await order('restart')).state).toBe('waiting_approval');
   });
 });
