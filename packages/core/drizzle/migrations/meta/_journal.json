@@ -6224,6 +6224,13 @@
       "when": 1871510400000,
       "tag": "1018_a_judge_is_declared_over_an_issue_on_hold_without_leaving_the_park",
       "breakpoints": true
+    },
+    {
+      "idx": 1006,
+      "version": "7",
+      "when": 1871596800000,
+      "tag": "1019_the_sheet_guides_name_forge_sheet",
+      "breakpoints": true
     }
   ]
 }

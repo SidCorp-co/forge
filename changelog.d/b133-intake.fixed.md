@@ -1,0 +1,1 @@
+**The sheet guides name `forge sheet`.** A master reads a linked Google Sheet with the plugin's `forge sheet <link>`, which reaches a box without a new runner; `forge-runner sheet` stays named for runners that have it.
