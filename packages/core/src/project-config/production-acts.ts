@@ -1,4 +1,4 @@
-// ISS-2418 c2: an agent's production act, recorded where a person's approval stood; never a value.
+// ISS-2418 c2: an agent's production act, or a person's own one, recorded where an approval stood; never a value.
 
 import type { ResourceTier, TierAct } from '@forge/contracts/tiers';
 import { currentPatScope, holdUntilSettled } from '../credentials/pat-scope.js';
@@ -17,6 +17,8 @@ export interface ProductionActInput {
   agency?: string | null;
   tokenId?: string | null;
   detail?: ProductionActDetail;
+  /** A person's own act at this door is recorded too, not only an agent's. */
+  personAct?: boolean;
 }
 
 const VALUE_KEY = /value|secret|password|token|body|plaintext|cipher/i;
@@ -47,7 +49,7 @@ export async function recordProductionAct(input: ProductionActInput): Promise<bo
   const scope = currentPatScope();
   const userId = input.userId !== undefined ? input.userId : (scope?.userId ?? null);
   const agency = input.agency ?? scope?.agency ?? null;
-  if (agency !== 'agent') return false;
+  if (agency !== 'agent' && !(input.personAct && agency === 'human')) return false;
   const bad = valueKeysOf(input.detail);
   if (bad.length > 0) {
     throw new Error(
@@ -56,11 +58,14 @@ export async function recordProductionAct(input: ProductionActInput): Promise<bo
   }
   if (!firstInRequest(scope, input)) return false;
   const own = scope && (userId === null || scope.userId === undefined || scope.userId === userId);
+  const tokenId = input.tokenId !== undefined ? input.tokenId : own ? scope.tokenId : null;
+  const signedIn =
+    agency === 'human' && tokenId === null ? { credential: 'signed-in session' } : {};
   const row = {
     projectId: input.projectId,
     actorId: userId,
     agency,
-    tokenId: input.tokenId !== undefined ? input.tokenId : own ? scope.tokenId : null,
+    tokenId,
     seat: own && scope.seat ? scope.seat.kind : null,
     runId: own && scope.run ? scope.run.runId : null,
     act: input.act,
@@ -68,7 +73,7 @@ export async function recordProductionAct(input: ProductionActInput): Promise<bo
     resourceKind: input.resource.kind,
     resourceName: input.resource.name,
     tier: input.tier,
-    detail: input.detail ?? {},
+    detail: { ...input.detail, ...signedIn },
   };
   const write = async () => {
     await db.insert(productionActs).values(row);

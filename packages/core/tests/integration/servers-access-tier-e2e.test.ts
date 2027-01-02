@@ -1,4 +1,4 @@
-// ISS-2418 c1, c2, c4: an agent's credential grant follows the tier policy, is recorded, and a word opens a held one.
+// ISS-2418 c1, c2, c4, c6: a credential grant, an agent's or a person's own, follows the tier policy, is recorded, and a word opens a held one.
 // @direct-test-of packages/core/src/servers/access-tier.ts
 // @direct-test-of packages/core/src/servers/access.ts
 
@@ -19,6 +19,8 @@ let owner = '';
 let ownerUserId = '';
 let agent = '';
 let agentId = '';
+let person = '';
+let personId = '';
 
 const base = () => `/api/projects/${projectId}/servers/access-grants`;
 const ask = (token: string, body: Record<string, unknown>) => api(token, 'POST', base(), body);
@@ -38,6 +40,10 @@ beforeAll(async () => {
   ownerUserId = ownerUser.id;
   owner = await userToken(ownerUser.id);
   agent = await patToken(agentUser.id, [projectId]);
+  const personUser = await createTestUser({ verified: true });
+  await addProjectMember(projectId, personUser.id, 'member');
+  personId = personUser.id;
+  person = await userToken(personUser.id);
   const res = await api(owner, 'POST', `/api/projects/${projectId}/servers`, {
     name: machine,
     approverIds: [ownerUserId],
@@ -141,11 +147,6 @@ describe('ISS-2418 c1, c2, c4: an agent’s app token and root session follow th
     expect(await grantActs(opened.id)).toMatchObject([{ door: 'server.access.root_session' }]);
   });
 
-  it('a person’s app token still waits for a holder of servers.approve who did not ask', async () => {
-    const token = await ask(owner, tokenBody());
-    expect((token.body.grant as { state: string }).state).toBe('waiting_approval');
-  });
-
   it('c4: where the policy holds a production write, a token waits, and a person’s word opens the next ask once', async () => {
     const held = await setTierPolicy(owner, projectId, {
       allows: { production: { write: 'approval' } },
@@ -201,5 +202,131 @@ describe('ISS-2418 c1, c2, c4: an agent’s app token and root session follow th
     } finally {
       await setTierPolicy(owner, projectId, {});
     }
+  });
+});
+
+describe('ISS-2418 c1, c2, c6: a person’s own grant follows the tier policy like an agent’s, recorded', () => {
+  type Act = {
+    door: string;
+    act: string;
+    agency: string;
+    actor_id: string | null;
+    detail: Record<string, string>;
+  };
+  const grantActs = async (grant: string) =>
+    rows<Act>(
+      sql`SELECT door, act, agency, actor_id, detail FROM production_acts
+           WHERE project_id = ${projectId}::uuid AND detail->>'grant' = ${grant}`,
+    );
+  const grantOf = async (token: string, body: Record<string, unknown>) => {
+    const res = await ask(token, body);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return res.body.grant as { id: string; state: string };
+  };
+
+  it('c1: under the starting policy a person’s own app token and root session go through at once, no second person; c2: each is recorded as theirs', async () => {
+    const token = await grantOf(person, tokenBody());
+    expect(token.state).toBe('approved');
+    expect(await grantActs(token.id)).toMatchObject([
+      {
+        door: 'server.access.app_token',
+        act: 'write',
+        agency: 'human',
+        actor_id: personId,
+        detail: { apps: APP, credential: 'signed-in session' },
+      },
+    ]);
+    const root = await grantOf(person, rootBody());
+    expect(root.state).toBe('active');
+    expect(await grantActs(root.id)).toMatchObject([
+      { door: 'server.access.root_session', agency: 'human', actor_id: personId },
+    ]);
+    const read = await grantOf(person, dbBody());
+    expect(read.state).toBe('approved');
+    expect(await grantActs(read.id)).toMatchObject([{ act: 'read', detail: { database: 'hub' } }]);
+  });
+
+  it('where the policy holds a production write, a person’s own token waits for an approver, whose decision or room word lets it through, recorded', async () => {
+    const held = await setTierPolicy(owner, projectId, {
+      allows: { production: { write: 'approval' } },
+    });
+    expect(held.status, JSON.stringify(held.body)).toBeLessThan(300);
+    try {
+      const first = await grantOf(person, tokenBody());
+      expect(first.state).toBe('waiting_approval');
+      expect(await grantActs(first.id)).toHaveLength(0);
+      const approved = await api(owner, 'POST', `${base()}/${first.id}/approve`, {});
+      expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+      expect(await grantActs(first.id)).toMatchObject([
+        { agency: 'human', actor_id: personId, detail: { approvedBy: ownerUserId } },
+      ]);
+      const waiting = (await openHeldActs(projectId, new Date(), 'write')).find(
+        (h) => h.door === 'server.access.app_token',
+      );
+      expect(waiting?.resources).toEqual([{ kind: 'server', name: apps }]);
+      await keepTierApproval({
+        projectId,
+        act: 'write',
+        resource: { kind: 'server', name: apps },
+        approvedBy: ownerUserId,
+        recordedBy: agentId,
+        cited: { rid: 'room-2', thread: 'thread-2', message: `person-${tag}` },
+        heldActId: waiting?.id as string,
+      });
+      const worded = await grantOf(person, tokenBody());
+      expect(worded.state).toBe('approved');
+      expect((await grantActs(worded.id))[0]?.detail).toMatchObject({
+        approvedBy: ownerUserId,
+        message: `person-${tag}`,
+      });
+    } finally {
+      await setTierPolicy(owner, projectId, {});
+    }
+  });
+
+  it('where the policy refuses an agent’s production write, a person’s own token waits for an approver and is never refused for it', async () => {
+    const set = await setTierPolicy(owner, projectId, {
+      allows: { production: { write: 'refuse' } },
+    });
+    expect(set.status, JSON.stringify(set.body)).toBeLessThan(300);
+    try {
+      const token = await grantOf(person, tokenBody());
+      expect(token.state).toBe('waiting_approval');
+      expect(await grantActs(token.id)).toHaveLength(0);
+    } finally {
+      await setTierPolicy(owner, projectId, {});
+    }
+  });
+
+  it('c6: malformed input, a secret in a reason and another project’s machine are still refused by name, and the value is never echoed', async () => {
+    const malformed = await ask(person, { ...tokenBody(), scope: {} });
+    expect(malformed.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(malformed.body)).toContain('SERVER_ACCESS_SCOPE_DENIED');
+    const secret = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+    const leaked = await ask(person, { ...rootBody(), scope: { reason: `use ${secret} here` } });
+    expect(leaked.status).toBeGreaterThanOrEqual(400);
+    expect(JSON.stringify(leaked.body)).not.toContain(secret);
+    const otherOwner = await createTestUser({ verified: true });
+    const other = (await createTestProject(otherOwner.id)).id;
+    const theirs = `other-db-${tag}`;
+    const made = await api(
+      await userToken(otherOwner.id),
+      'POST',
+      `/api/projects/${other}/servers`,
+      {
+        name: theirs,
+        approverIds: [otherOwner.id],
+        role: 'db',
+        kind: 'docker',
+        environment: 'prod',
+      },
+    );
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const reach = await ask(person, { ...dbBody(), server: theirs });
+    expect(reach.status).toBeGreaterThanOrEqual(400);
+    const count = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM server_access_grants WHERE server_name = ${theirs}`,
+    );
+    expect(count[0]?.n).toBe(0);
   });
 });

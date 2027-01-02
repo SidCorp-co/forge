@@ -15,7 +15,9 @@ import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
+const HELD_PRODUCTION = { allows: { production: { write: 'approval', configure: 'approval' } } };
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
 const KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZk0yZBOmdzzmPDVsqYDDabcdefghijklmnopqrstu';
@@ -67,6 +69,8 @@ beforeAll(async () => {
   const ownerUser = await createTestUser({ verified: true });
   const memberUser = await createTestUser({ verified: true });
   projectId = (await createTestProject(ownerUser.id)).id;
+  // ISS-2418: a person's own grant waits only where the tier policy holds it, as this one does
+  await seedTierPolicy(projectId, HELD_PRODUCTION);
   await addProjectMember(projectId, memberUser.id, 'member');
   owner = await userToken(ownerUser.id);
   ownerUserId = ownerUser.id;
@@ -88,8 +92,10 @@ describe('the agent runs the lines of a recorded session (claim, run, report)', 
       scope: { reason: 'read the workloads of the cluster' },
     });
     expect(asked.status, JSON.stringify(asked.body)).toBe(201);
-    const grantId = (asked.body.grant as { id: string }).id;
-    expect((await api(owner, 'POST', `${grants()}/${grantId}/approve`, {})).status).toBe(200);
+    const { id: grantId, state } = asked.body.grant as { id: string; state: string };
+    if (state === 'waiting_approval') {
+      expect((await api(owner, 'POST', `${grants()}/${grantId}/approve`, {})).status).toBe(200);
+    }
     const opened = await api(member, 'POST', sessions(), { grantId });
     expect(opened.status, JSON.stringify(opened.body)).toBe(201);
     return { grantId, id: (opened.body.session as { id: string }).id };

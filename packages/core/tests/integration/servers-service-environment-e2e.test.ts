@@ -22,6 +22,8 @@ const devbox = `dev-${tag}`;
 let projectId: string;
 let owner: string;
 let agent: string;
+let admin: string;
+let adminId: string;
 
 const order = (service: string, server = cluster) =>
   api(owner, 'POST', `/api/projects/${projectId}/servers/commands`, {
@@ -36,6 +38,10 @@ beforeAll(async () => {
   projectId = (await createTestProject(user.id)).id;
   await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
   owner = await userToken(user.id);
+  const person = await createTestUser({ verified: true });
+  await addProjectMember(projectId, person.id, 'admin');
+  adminId = person.id;
+  admin = await userToken(person.id);
   const bot = await createTestUser({ kind: 'agent' });
   await addProjectMember(projectId, bot.id, 'admin');
   agent = (
@@ -290,7 +296,8 @@ describe("an existing service's environment is set through its own door", () => 
 describe('ISS-2418 c1, c2: where the policy lets production writes through, an agent lowers and drops a prod service at once, recorded', () => {
   const acts = async (door: string) =>
     rows<{ act: string; detail: Record<string, string> }>(
-      sql`SELECT act, detail FROM production_acts WHERE project_id = ${projectId}::uuid AND door = ${door}`,
+      sql`SELECT act, detail FROM production_acts
+           WHERE project_id = ${projectId}::uuid AND door = ${door} AND agency = 'agent'`,
     );
 
   it('lifts on a prod machine, lowers a prod service and removes one, each recorded, no person asked', async () => {
@@ -339,5 +346,70 @@ describe('ISS-2418 c1, c2: where the policy lets production writes through, an a
     } finally {
       await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
     }
+  });
+});
+
+describe('ISS-2418 c1, c2: a person lowering or removing a prod service follows the tier policy like an agent, recorded', () => {
+  const acts = async (door: string, service: string) =>
+    rows<{ agency: string; actor_id: string | null; detail: Record<string, string> }>(
+      sql`SELECT agency, actor_id, detail FROM production_acts
+           WHERE project_id = ${projectId}::uuid AND door = ${door}
+             AND (detail->>'service' = ${service} OR detail->>'services' = ${service})`,
+    );
+  const add = (server: string, name: string, environment?: string) =>
+    api(owner, 'POST', `/api/projects/${projectId}/servers/${server}/services`, {
+      name,
+      projectId,
+      ...(environment ? { environment } : {}),
+    });
+
+  it('c1: under the starting policy a person outside the approver set lowers and lifts at once, no second person; c2: each is recorded as theirs', async () => {
+    await add(staging, 'own-api', 'prod');
+    await add(cluster, 'own-lift');
+    await seedTierPolicy(projectId, {});
+    try {
+      const lowered = await api(admin, 'PATCH', serviceUrl(staging, 'own-api'), {
+        environment: 'stg',
+      });
+      expect(lowered.status, JSON.stringify(lowered.body)).toBe(200);
+      expect(await environmentOf(staging, 'own-api')).toBe('stg');
+      const lifted = await api(admin, 'PATCH', serviceUrl(cluster, 'own-lift'), {
+        environment: 'stg',
+      });
+      expect(lifted.status, JSON.stringify(lifted.body)).toBe(200);
+      expect(await environmentOf(cluster, 'own-lift')).toBe('stg');
+      for (const service of ['own-api', 'own-lift']) {
+        expect(await acts('server.set_service_environment', service)).toMatchObject([
+          { agency: 'human', actor_id: adminId, detail: { environment: 'stg' } },
+        ]);
+      }
+      await add(staging, 'own-gone', 'prod');
+      const gone = await api(admin, 'DELETE', serviceUrl(staging, 'own-gone'));
+      expect(gone.status, JSON.stringify(gone.body)).toBe(200);
+      expect(await acts('server.remove_service', 'own-gone')).toMatchObject([
+        { agency: 'human', actor_id: adminId },
+      ]);
+    } finally {
+      await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
+    }
+  });
+
+  it('where the policy holds production writes, a person’s lowering waits for an approver and a lift outside the set is refused by name, teaching the room word', async () => {
+    await add(staging, 'held-api', 'prod');
+    await add(cluster, 'held-lift');
+    const lowered = await api(admin, 'PATCH', serviceUrl(staging, 'held-api'), {
+      environment: 'stg',
+    });
+    expect(lowered.status, JSON.stringify(lowered.body)).toBe(202);
+    expect(lowered.body.command).toMatchObject({ state: 'waiting_approval' });
+    expect(await environmentOf(staging, 'held-api')).toBe('prod');
+    const lifted = await api(admin, 'PATCH', serviceUrl(cluster, 'held-lift'), {
+      environment: 'stg',
+    });
+    const said = JSON.stringify(lifted.body);
+    expect(said).toContain('SERVER_SERVICE_LIFT_REFUSED');
+    expect(said).toContain('support/tier-approvals');
+    expect(await environmentOf(cluster, 'held-lift')).toBeNull();
+    expect(await acts('server.set_service_environment', 'held-lift')).toHaveLength(0);
   });
 });

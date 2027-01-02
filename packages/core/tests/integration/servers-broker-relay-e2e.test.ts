@@ -18,7 +18,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { relayBrokerCall } from '../../src/servers/broker-relay.js';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
+const HELD_PRODUCTION = { allows: { production: { write: 'approval', configure: 'approval' } } };
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const machine = `broker-coolify-${tag}`;
 const APP = `webmail-${tag}`;
@@ -122,6 +124,8 @@ beforeAll(async () => {
   const strangerUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
+  // ISS-2418: a person's own grant waits only where the tier policy holds it, as this one does
+  await seedTierPolicy(projectId, HELD_PRODUCTION);
   otherProjectId = (await createTestProject(ownerUser.id)).id;
   for (const u of [masterUser, strangerUser, agentUser])
     await addProjectMember(projectId, u.id, 'member');
