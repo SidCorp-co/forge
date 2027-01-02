@@ -12,7 +12,7 @@ import {
   scopeOfOperationsRoom,
 } from '@forge/contracts/support-operations';
 import { pushProjectNow } from '../agent-sessions/index.js';
-import { appendMessagesInOnce, lockConversationIn } from '../conversations/index.js';
+import { appendMessagesInOnce, lockConversationBeforeReferencing } from '../conversations/index.js';
 import { db } from '../db/client.js';
 import { meetRoomConfirmWaits } from '../feedback/index.js';
 import {
@@ -194,21 +194,19 @@ async function takeIntoRoom(
   await receiveChannel(room.id);
 }
 
-/** Tries of one inbound write Postgres aborts as transient (40P01, 40001): the first and two more (FB-1922). */
-const INBOUND_TRIES = 3;
+const INBOUND_TRIES_ON_TRANSIENT_ABORT = 3;
 
 /**
  * The message as the thread's conversation row and the room's `message_in` action, in one write.
  * False when this message was already taken (a redelivered frame). A message that is not for the
- * session (one past the limit) is recorded as already delivered. A write Postgres aborts as transient
- * is run again whole; any other throw, or the last try's, goes to the caller (ISS-2288 c181).
+ * session (one past the limit) is recorded as already delivered.
  */
 async function recordInbound(...args: Parameters<typeof recordInboundOnce>): Promise<boolean> {
   for (let tried = 1; ; tried++) {
     try {
       return await recordInboundOnce(...args);
     } catch (err) {
-      if (tried >= INBOUND_TRIES || !isTransientAbort(err)) throw err;
+      if (tried >= INBOUND_TRIES_ON_TRANSIENT_ABORT || !isTransientAbort(err)) throw err;
       logger.warn(
         { err, roomId: args[0].id, msgId: args[3].id, tried },
         'support: a member message write was aborted as transient; running it again',
@@ -238,9 +236,7 @@ async function recordInboundOnce(
   // master reads it beside the message it corrects (`editOf`)
   const externalId = versionedKey(m);
   const fresh = await db.transaction(async (tx) => {
-    // the thread's row first: the action's foreign key would take a shared lock on it that the append's
-    // FOR UPDATE then waits behind, deadlocking two writers of one thread (FB-1922)
-    await lockConversationIn(tx, conversationId);
+    await lockConversationBeforeReferencing(tx, conversationId);
     const answers = asked.deliver && (!asked.voiced || asked.voiced.projects.length > 0);
     const claim = answers
       ? await claimAnswer(tx, room.rid, externalId, answererOf(room, asked.voiced))

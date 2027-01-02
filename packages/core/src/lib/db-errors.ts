@@ -54,12 +54,11 @@ export function pgErrorCode(err: unknown): string | undefined {
   return undefined;
 }
 
-/** What Postgres aborts as transient, to be run again whole: `deadlock_detected` and `serialization_failure`. */
-const TRANSIENT_ABORTS = new Set(['40P01', '40001']);
+const DEADLOCK_OR_SERIALIZATION_FAILURE = new Set(['40P01', '40001']);
 
 export function isTransientAbort(err: unknown): boolean {
   const code = pgErrorCode(err);
-  return code !== undefined && TRANSIENT_ABORTS.has(code);
+  return code !== undefined && DEADLOCK_OR_SERIALIZATION_FAILURE.has(code);
 }
 
 export function pgConstraintName(err: unknown): string | undefined {

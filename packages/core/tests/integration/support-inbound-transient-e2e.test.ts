@@ -8,20 +8,13 @@ vi.hoisted(() => {
 
 // @direct-test-of packages/core/src/support/inbound.ts
 // @direct-test-of packages/core/src/lib/db-errors.ts
-//
-// ISS-2288 c181 (FB-1922): a member's message was refused 40P01 on the row lock of its thread's
-// conversation. Its `message_in` row's foreign key took a shared lock on that row before the append
-// asked for it FOR UPDATE, so two writers of one thread each held the shared lock and waited on the
-// other; and nothing ran the aborted write again. Planted on this Postgres: two replies of one thread
-// held after their action row is written, and a 40P01 raised on the first try or on every try.
+// ISS-2288 c181 (FB-1922): the message_in row's foreign key took a shared lock on the thread's row before
+// the append asked FOR UPDATE, so two writers of one thread deadlocked, and nothing ran the write again.
 
 const plant = vi.hoisted(() => ({
-  /** Hold each `message_in` written inside a transaction until this many arrived, or the wait ran out. */
-  holdFor: 0,
-  /** `message_in` writes begun inside a transaction, a retried one counted per try. */
-  began: 0,
+  holdMessageInUntilArrived: 0,
+  messageInTries: 0,
   arrived: 0,
-  /** A message id whose `message_in` write raises `code` (40P01 where unsaid), and on how many tries. */
   failing: null as null | { id: string; tries: number; code?: string },
   tried: 0,
   received: 0,
@@ -35,7 +28,7 @@ vi.mock('../../src/support/store.js', async (importOriginal) => {
     insertAction: async (...args: Parameters<typeof real.insertAction>) => {
       const [row, tx] = args;
       const message = row.externalId ?? '';
-      if (row.kind === 'message_in' && tx) plant.began += 1;
+      if (row.kind === 'message_in' && tx) plant.messageInTries += 1;
       if (row.kind === 'message_in' && tx && plant.failing && message === plant.failing.id) {
         plant.tried += 1;
         if (plant.tried <= plant.failing.tries) {
@@ -48,10 +41,10 @@ vi.mock('../../src/support/store.js', async (importOriginal) => {
         }
       }
       const out = await real.insertAction(...args);
-      if (row.kind === 'message_in' && tx && plant.holdFor > 0) {
+      if (row.kind === 'message_in' && tx && plant.holdMessageInUntilArrived > 0) {
         plant.arrived += 1;
         const until = Date.now() + 2_500;
-        while (plant.arrived < plant.holdFor && Date.now() < until) {
+        while (plant.arrived < plant.holdMessageInUntilArrived && Date.now() < until) {
           await new Promise((r) => setTimeout(r, 25));
         }
       }
@@ -87,7 +80,14 @@ beforeAll(async () => {
 afterAll(() => w.stop());
 
 beforeEach(() => {
-  Object.assign(plant, { holdFor: 0, began: 0, arrived: 0, failing: null, tried: 0, received: 0 });
+  Object.assign(plant, {
+    holdMessageInUntilArrived: 0,
+    messageInTries: 0,
+    arrived: 0,
+    failing: null,
+    tried: 0,
+    received: 0,
+  });
 });
 
 const messageOf = (text: string, tmid?: string): RocketChatIncomingMessage => {
@@ -140,10 +140,9 @@ describe('ISS-2288 c181: a member message is never refused because another write
     await take(opener);
     const a = messageOf('It says locked', opener.id);
     const b = messageOf('Since 9 this morning', opener.id);
-    Object.assign(plant, { holdFor: 2, began: 0 });
+    Object.assign(plant, { holdMessageInUntilArrived: 2, messageInTries: 0 });
     await Promise.all([take(a), take(b)]);
-    // the row is locked before either action is written, so neither deadlocked and was run again
-    expect(plant.began).toBe(2);
+    expect(plant.messageInTries).toBe(2);
     expect(await recorded([a.id, b.id])).toEqual([
       { kind: 'message_in', tool: null, message: a.id, code: null },
       { kind: 'message_in', tool: null, message: b.id, code: null },
