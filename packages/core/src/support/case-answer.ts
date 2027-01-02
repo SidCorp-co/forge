@@ -18,8 +18,8 @@ import { recordCaseEvent } from './case-events.js';
 import { deliverWaiting } from './dispatch.js';
 import { masterVoiceOf } from './master-voice.js';
 import { RESULT_HAND_IN_PREFIXES } from './reply-investigation.js';
-import { NEVER_NAME_THE_HAND, WORK_AS_YOURS } from './room-voice.js';
 import { titleWords } from './room-read-words.js';
+import { NEVER_NAME_THE_HAND, WORK_AS_YOURS } from './room-voice.js';
 import { insertAction, roomById } from './store.js';
 
 /** The tool the answer is recorded under. */

@@ -329,7 +329,8 @@ export const ALLOWED: readonly Allowed[] = [
   {
     file: 'support/reply-gate.ts',
     phrase: 'never as a side, team or project doing it',
-    reason: 'the one-voice teaching the gate checks is still in the guide (ISS-2404 c7); not said to a person',
+    reason:
+      'the one-voice teaching the gate checks is still in the guide (ISS-2404 c7); not said to a person',
   },
   {
     file: 'support/reply-gate.ts',
