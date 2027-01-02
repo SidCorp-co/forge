@@ -42,14 +42,14 @@ openLessonsWorld();
 const WIDGET = 'packages/core/src/widgets/render.ts';
 
 /**
- * An approved lesson naming `anchor`, from two corrections; its number. A card this file's own
- * registry stands in for is named once the lesson stands, as a card a door carried when the lesson
- * was drafted, since a proposal naming a card no door carries is refused (ISS-1251 c4).
+ * An approved lesson naming `anchor`, from two corrections; its number. A card or behaviour this file
+ * does not hold is named once the lesson stands, as one held when the lesson was drafted, since a
+ * proposal naming one no door or requirement holds is refused (ISS-1251 c4, ISS-2290).
  */
 async function approvedOn(sentence: string, anchor: string): Promise<number> {
   const a = await correction(`${sentence} (1)`);
   const b = await correction(`${sentence} (2)`);
-  const drafted = anchor.startsWith('card:') ? TEST_ANCHOR : anchor;
+  const drafted = anchor.startsWith('card:') || anchor.startsWith('REQ-') ? TEST_ANCHOR : anchor;
   await pass({
     proposals: [{ ...proposal(sentence, [a, b]), anchor: drafted }],
     review: (input) =>

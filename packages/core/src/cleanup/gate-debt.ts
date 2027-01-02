@@ -5,8 +5,9 @@
 // that reads the gate reads it again, so one check at one place is one open debt, never one per read.
 
 import type { DebtItem } from '@forge/contracts/cleanup';
-import { sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
+import { deliveryDebts } from '../db/schema-cleanup.js';
 import { insertDebts, openDebtStands } from './store.js';
 
 /** One reading of the declared gate that is not a pass, as the door that read it says it. */
@@ -65,4 +66,32 @@ export async function recordForgeDebt(debt: {
     return true;
   });
   return written;
+}
+
+export function openForgeDebts(
+  check: string,
+): Promise<{ id: string; projectId: string; where: string }[]> {
+  return db
+    .select({
+      id: deliveryDebts.id,
+      projectId: deliveryDebts.projectId,
+      where: deliveryDebts.location,
+    })
+    .from(deliveryDebts)
+    .where(
+      and(
+        eq(deliveryDebts.checkName, check),
+        isNull(deliveryDebts.recordedBy),
+        isNull(deliveryDebts.clearedAt),
+      ),
+    );
+}
+
+export async function clearForgeDebt(id: string, how: string): Promise<boolean> {
+  const cleared = await db
+    .update(deliveryDebts)
+    .set({ clearedHow: how.slice(0, 2000), clearedAt: sql`now()` })
+    .where(and(eq(deliveryDebts.id, id), isNull(deliveryDebts.clearedAt)))
+    .returning({ id: deliveryDebts.id });
+  return cleared.length > 0;
 }

@@ -1,16 +1,47 @@
-// A lesson anchored to a capability card names one a door carries (ISS-1251 c4). The steward drafted
-// L-113 on `card:79bf44c4-…`, an item's uuid, which no card carries, and anchored L-55, L-92 and
-// L-104 on `card:support.member`, the one card its prompt gave as an example: an anchor that names
-// no card can never be invalidated by the change that moves what the lesson is about, nor folded into
-// it. Refused by name wherever an anchor is written, with the shape that stands.
-
 import { LESSON_ANCHOR_SHAPE, lessonAnchorKind } from '@forge/contracts/lessons';
+import { and, eq, isNull } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { requirementCriteria, requirements } from '../db/schema-requirements.js';
 import { lessonsPorts } from './ports.js';
 import { refuse } from './refuse.js';
 
-/** Throws LESSON_ANCHOR_UNKNOWN where `anchor` is a card no door carries; any other anchor stands. */
-export async function refuseUnknownCard(anchor: string | undefined, path: string): Promise<void> {
-  if (!anchor || lessonAnchorKind(anchor) !== 'card') return;
+const BC = /^REQ-(\d+) (BC-\d+)$/;
+
+async function behaviourHeld(projectId: string, anchor: string): Promise<boolean> {
+  const m = BC.exec(anchor);
+  if (!m) return false;
+  const [row] = await db
+    .select({ id: requirementCriteria.id })
+    .from(requirementCriteria)
+    .innerJoin(requirements, eq(requirements.id, requirementCriteria.requirementId))
+    .where(
+      and(
+        eq(requirements.projectId, projectId),
+        eq(requirements.reqSeq, Number(m[1])),
+        eq(requirementCriteria.code, m[2] ?? ''),
+        isNull(requirementCriteria.retiredRevision),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+// An anchor no change could ever move never invalidates its lesson (ISS-1251 c4, ISS-2290).
+export async function refuseUnknownAnchor(
+  projectId: string,
+  anchor: string | undefined,
+  path: string,
+): Promise<void> {
+  const kind = anchor ? lessonAnchorKind(anchor) : null;
+  if (!anchor || kind === 'code') return;
+  if (kind === 'bc') {
+    if (await behaviourHeld(projectId, anchor)) return;
+    throw refuse(
+      'LESSON_ANCHOR_UNKNOWN',
+      `${anchor} names no live behaviour of this project's requirements, so no change could invalidate the lesson; name a criterion the requirement holds now, or another anchor: ${LESSON_ANCHOR_SHAPE}`,
+      path,
+    );
+  }
   const id = anchor.slice('card:'.length);
   if (await lessonsPorts().cardOf(id)) return;
   throw refuse(

@@ -6,8 +6,9 @@
 // records, and logs it; no write is refused or held, and a repeat sends no issue back (the quote bar
 // is `observeOnly`). Counts and record keys only: the finding never carries the quote.
 
-import { and, eq, gte, isNull, lt } from 'drizzle-orm';
-import { recordForgeDebt } from '../cleanup/index.js';
+import { MEMORY_MIRROR_SOURCES } from '@forge/contracts/memory';
+import { and, eq, gte, isNull, lt, notInArray, sql } from 'drizzle-orm';
+import { clearForgeDebt, openForgeDebts, recordForgeDebt } from '../cleanup/index.js';
 import { db } from '../db/client.js';
 import { knowledgeEntries } from '../db/schema-knowledge.js';
 import { memories } from '../db/schema-memory.js';
@@ -16,12 +17,12 @@ import {
   requirementRevisions,
   requirements,
 } from '../db/schema-requirements.js';
+import { issueDisplayIds } from '../issues/index.js';
 import { readFastDelivery } from '../project-config/index.js';
 
 /**
- * A quoted span is LONG past this many words. The short quotes records keep on purpose (a term's name
- * and who said it, a rule's key phrase) run a few words; twenty is a whole sentence, which is what a
- * person says and a record states in its own words.
+ * A quoted span is LONG past this many words: a term's name or a rule's key phrase runs a few; twenty
+ * is a whole sentence, which is what a person says and a record states in its own words.
  */
 export const LONG_QUOTE_WORDS = 20;
 /** The rule a long quote is named under, and the room the daily rows file records under. */
@@ -108,6 +109,7 @@ export function hasLongQuote(text: string): boolean {
 export interface QuotedRecord {
   ref: string;
   writer: string | null;
+  fix?: string;
 }
 
 /** The record writes of `projectId` in `[since, until)` that carry a long quote. */
@@ -161,21 +163,31 @@ export async function readQuotedRecords(
       ),
     );
   for (const e of entries) {
-    if (hasLongQuote(e.body)) out.push({ ref: `knowledge ${e.slug}`, writer: e.by });
+    if (!hasLongQuote(e.body)) continue;
+    const fix = `PUT /api/projects/${projectId}/knowledge/${e.slug}`;
+    out.push({ ref: `knowledge ${e.slug}`, writer: e.by, fix });
   }
   const notes = await db
-    .select({ source: memories.source, ref: memories.sourceRef, text: memories.textContent })
+    .select({
+      id: memories.id,
+      source: memories.source,
+      ref: memories.sourceRef,
+      text: memories.textContent,
+    })
     .from(memories)
     .where(
       and(
         eq(memories.projectId, projectId),
         isNull(memories.archivedAt),
+        notInArray(memories.source, [...MEMORY_MIRROR_SOURCES]),
         gte(memories.updatedAt, since),
         lt(memories.updatedAt, until),
       ),
     );
   for (const n of notes) {
-    if (hasLongQuote(n.text)) out.push({ ref: `memory ${n.source}:${n.ref}`, writer: null });
+    if (!hasLongQuote(n.text)) continue;
+    const fix = `POST /api/memory/${n.id}/correct?projectId=${projectId} { text, reason }`;
+    out.push({ ref: `memory ${n.source}:${n.ref}`, writer: null, fix });
   }
   return out;
 }
@@ -199,7 +211,7 @@ export function quoteFinding(
 
 /** The owed rewrite as the debt's detail: facts, never the quote; the writer or the Audit decides. */
 export const quoteOwedDetail = (r: QuotedRecord): string =>
-  `${r.ref}${r.writer ? ` (${r.writer})` : ''} carries a quoted span over ${LONG_QUOTE_WORDS} words of a person. A record holds the logic: rewrite it in your own words (what is wanted, the rule, the fact), keeping only a short term or who named it. It blocks nothing.`;
+  `${r.ref}${r.writer ? ` (${r.writer})` : ''} carries a quoted span over ${LONG_QUOTE_WORDS} words of a person. A record holds the logic: rewrite it in your own words (what is wanted, the rule, the fact), keeping only a short term or who named it${r.fix ? `, in place: ${r.fix}` : ''}. It blocks nothing.`;
 
 /**
  * Hands each quoted record's owed rewrite to the place the Audit reads (ISS-1541, REQ-117 BC-5): one
@@ -231,4 +243,77 @@ export async function handQuotesOwed(
     if (written) handed += 1;
   }
   return handed;
+}
+
+const MEMORY_REF = /^memory ([a-z_]+):(.+)$/;
+const KNOWLEDGE_REF = /^knowledge (.+)$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function textNow(projectId: string, where: string): Promise<string | null | undefined> {
+  const m = MEMORY_REF.exec(where);
+  if (m) {
+    const [row] = await db
+      .select({ text: memories.textContent })
+      .from(memories)
+      .where(
+        and(
+          eq(memories.projectId, projectId),
+          sql`${memories.source} = ${m[1] ?? ''}`,
+          eq(memories.sourceRef, m[2] ?? ''),
+          isNull(memories.archivedAt),
+        ),
+      )
+      .limit(1);
+    return row?.text ?? null;
+  }
+  const k = KNOWLEDGE_REF.exec(where);
+  if (!k) return undefined;
+  const [row] = await db
+    .select({ body: knowledgeEntries.body })
+    .from(knowledgeEntries)
+    .where(
+      and(
+        eq(knowledgeEntries.projectId, projectId),
+        eq(knowledgeEntries.slug, k[1] ?? ''),
+        isNull(knowledgeEntries.archivedAt),
+      ),
+    )
+    .limit(1);
+  return row?.body ?? null;
+}
+
+function copyHow(where: string, record: string, quoted: boolean): string {
+  const still = quoted
+    ? `Where its quote is a person's words rather than evidence, edit ${record}; its copy follows, so nothing is retired or reposted.`
+    : 'It carries no long quote now.';
+  return `${where} is Forge's copy of ${record}: history, not a curated record, so no rewrite is owed on it (ISS-2290). ${still}`;
+}
+
+// ISS-2290: a copy of an issue, comment or job is history, never read; its old debts leave with why.
+export async function settleQuoteDebts(): Promise<number> {
+  const debts = await openForgeDebts(QUOTE_RULE);
+  const issueIds = debts.flatMap((d) => {
+    const m = MEMORY_REF.exec(d.where);
+    return m?.[1] === 'issue' && UUID.test(m[2] ?? '') ? [m[2] as string] : [];
+  });
+  const keys = issueIds.length
+    ? await issueDisplayIds([...new Set(issueIds)])
+    : new Map<string, string>();
+  let settled = 0;
+  for (const d of debts) {
+    const text = await textNow(d.projectId, d.where);
+    if (text === undefined) continue;
+    const quoted = text !== null && hasLongQuote(text);
+    const m = MEMORY_REF.exec(d.where);
+    const source = m?.[1] ?? '';
+    let how: string | null = null;
+    if ((MEMORY_MIRROR_SOURCES as readonly string[]).includes(source)) {
+      const key = source === 'issue' ? keys.get(m?.[2] ?? '') : undefined;
+      how = copyHow(d.where, key ?? `the ${source} itself`, quoted);
+    } else if (!quoted) {
+      how = `${d.where} carries no long quote of a person now (rewritten or retired): the rewrite is met.`;
+    }
+    if (how && (await clearForgeDebt(d.id, how))) settled += 1;
+  }
+  return settled;
 }
