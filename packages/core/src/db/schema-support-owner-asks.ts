@@ -5,12 +5,19 @@
 // its words; core keeps it and refuses by name where the record cannot stand, and moves nothing else.
 
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { users } from './schema-auth.js';
 import { issues } from './schema-issues.js';
 import { projects } from './schema-projects.js';
 
 export const OWNER_ASK_STATUSES = ['open', 'done', 'dropped'] as const;
+
+export interface OwnerAskWhatCorrection {
+  before: string;
+  by: string | null;
+  why: string;
+  at: string;
+}
 export type OwnerAskStatus = (typeof OWNER_ASK_STATUSES)[number];
 
 const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
@@ -26,8 +33,12 @@ export const supportOwnerAsks = pgTable(
     askedBy: text('asked_by').notNull(),
     /** Where it was said: a room and thread, or a DM, in the agent's words. */
     source: text('source'),
-    /** What was asked, in the agent's words. */
+    /** What was asked, in the agent's words; each replaced one is kept below (ISS-2433). */
     what: text('what').notNull(),
+    whatCorrections: jsonb('what_corrections')
+      .$type<OwnerAskWhatCorrection[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     /** Who carries it: the agent or role that took the ask, which the summary names. */
     carriedBy: text('carried_by').notNull(),
     /** The account the record was written with. */

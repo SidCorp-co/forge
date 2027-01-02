@@ -201,6 +201,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:read field:json:site`,
   'who asked, who carries it and what it waits on, as an agent writes them on an owner ask: stored text read back in the owner’s summary, never a secret (ISS-1855)': words`
     field:json:askedBy field:json:carriedBy field:json:waitsOn`,
+  'a corrected what of an owner ask and why it was corrected, in the carrier’s words: stored text read back in the owner’s summary, never a secret (ISS-2433)': words`
+    field:json:correction`,
   'the file name of a renderer core serves a room render’s box page (ISS-1526), matched against a fixed list of two; no credential rides in it': words`
     param:name`,
   [ROW_KEYS]: words`

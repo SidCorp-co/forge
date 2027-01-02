@@ -194,6 +194,25 @@ export const supportOwnerAskUpdateSchema = z.strictObject({
 		.optional()
 		.describe("a new due, in the future"),
 	issueId: z.uuid().nullable().optional(),
+	correction: z
+		.strictObject({
+			what: z
+				.string()
+				.trim()
+				.min(3)
+				.max(2000)
+				.describe("what the ask is now, in your words, so the summary reads it alone"),
+			why: z
+				.string()
+				.trim()
+				.min(3)
+				.max(500)
+				.describe("what overtook the old words: a later note, or the record it names"),
+		})
+		.optional()
+		.describe(
+			"replaces the ask's what where the record has overtaken it; the old words are kept with who replaced them and why",
+		),
 });
 export type SupportOwnerAskUpdate = z.infer<typeof supportOwnerAskUpdateSchema>;
 

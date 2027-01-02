@@ -67150,6 +67150,29 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "correction": {
+                    "additionalProperties": false,
+                    "description": "replaces the ask's what where the record has overtaken it; the old words are kept with who replaced them and why",
+                    "properties": {
+                      "what": {
+                        "description": "what the ask is now, in your words, so the summary reads it alone",
+                        "maxLength": 2000,
+                        "minLength": 3,
+                        "type": "string"
+                      },
+                      "why": {
+                        "description": "what overtook the old words: a later note, or the record it names",
+                        "maxLength": 500,
+                        "minLength": 3,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "why"
+                    ],
+                    "type": "object"
+                  },
                   "dueAt": {
                     "description": "a new due, in the future",
                     "format": "date-time",

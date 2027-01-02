@@ -46,6 +46,7 @@ export async function fileOwnerAsk(
 }
 
 export interface OwnerAskUpdate {
+  correction?: { what: string; why: string; by: string | null } | undefined;
   status?: OwnerAskStatus | undefined;
   note?: string | undefined;
   waitsOn?: string | null | undefined;
@@ -87,9 +88,19 @@ export async function updateOwnerAsk(
     );
   }
   const settling = update.status !== undefined && update.status !== 'open';
+  const fix = update.correction;
   const [saved] = await db
     .update(supportOwnerAsks)
     .set({
+      ...(fix
+        ? {
+            what: fix.what,
+            whatCorrections: [
+              ...row.whatCorrections,
+              { before: row.what, by: fix.by, why: fix.why, at: now.toISOString() },
+            ],
+          }
+        : {}),
       ...(update.status !== undefined ? { status: update.status } : {}),
       ...(update.note !== undefined ? { note: update.note } : {}),
       ...(update.waitsOn !== undefined ? { waitsOn: update.waitsOn } : {}),

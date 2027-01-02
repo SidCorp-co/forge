@@ -39,7 +39,7 @@ export const OWNER_ASK_REST_CARDS = {
   },
   'PATCH /api/projects/:id/support/owner-asks/:ask': {
     purpose:
-      'Says a word on an owner ask you carry: its note, what it waits on, a new due, or that it is done or dropped.',
+      'Says a word on an owner ask you carry: its note, what it waits on, a new due, a corrected what, or that it is done or dropped.',
     situations: [
       {
         when: 'the ask moved, or you are about to miss its due',
@@ -50,12 +50,23 @@ export const OWNER_ASK_REST_CARDS = {
         do: 'set status done, or dropped with why in note; a settled ask takes no further update',
         watch: 'SUPPORT_OWNER_ASK_SETTLED on a second update; a new ask is a new record',
       },
+      {
+        when: 'the record has overtaken the ask’s words: the feedback or issue it names was verified, shipped or closed, or its reason no longer holds',
+        do: 'correct it with `correction: { what, why }`: the ask as it stands now, and what overtook the old words; the old words are kept with who replaced them and why, and the evening notice reads the new what',
+        watch:
+          'a note alone leaves the old what standing under it; a settled ask takes no correction (SUPPORT_OWNER_ASK_SETTLED)',
+      },
     ],
-    practice: ['One word is enough: the summary shows your note beside its status.'],
+    practice: [
+      'One word is enough: the evening notice leads the ask with your newest note, and with what the record now says of the feedback or issue its what names.',
+    ],
     example: { note: 'Cause found: the ruling was relayed into a pane only.', status: 'done' },
     redFlag: 'Letting an ask pass its due with no word, so the owner reads it as slipped.',
     family: 'rooms',
     audience: ['master', 'bot'],
-    scenarios: ['an ask past its due with no update shown to the owner as slipped'],
+    scenarios: [
+      'an ask past its due with no update shown to the owner as slipped',
+      'an ask whose reason the record overtook, repeated to the owner word for word (sid-sso FB-1942)',
+    ],
   },
 } satisfies Record<string, CapabilityCardBody>;

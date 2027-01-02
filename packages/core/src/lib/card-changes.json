@@ -135,9 +135,9 @@
     "by": "ISS-1251"
   },
   "PATCH /api/projects/:id/support/owner-asks/:ask": {
-    "hash": "04e5c906b815bb03",
-    "on": "2026-12-16",
-    "by": "ISS-1855"
+    "hash": "39134db7104c7e4b",
+    "on": "2027-01-02",
+    "by": "ISS-2433"
   },
   "PATCH /api/projects/:id/variables/:variable": {
     "hash": "3b3f2395302f3646",

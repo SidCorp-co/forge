@@ -39,6 +39,7 @@ const viewOf = (a: OwnerAskRow, now: Date) => ({
   askedBy: a.askedBy,
   source: a.source,
   what: a.what,
+  corrections: a.whatCorrections,
   carriedBy: a.carriedBy,
   dueAt: a.dueAt.toISOString(),
   status: a.status,
@@ -125,7 +126,10 @@ export function mountOwnerAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
     '/:id/support/owner-asks/:ask',
     askParam,
     requiresOnParam('project.write', 'id'),
-    strictBody(supportOwnerAskUpdateSchema, '{ status?, note?, waitsOn?, dueAt?, issueId? }'),
+    strictBody(
+      supportOwnerAskUpdateSchema,
+      '{ status?, note?, waitsOn?, dueAt?, issueId?, correction?: { what, why } }',
+    ),
     async (c) => {
       const { id, ask } = c.req.valid('param');
       const body = c.req.valid('json');
@@ -134,6 +138,7 @@ export function mountOwnerAskRoutes(app: Hono<{ Variables: AuthVars }>): void {
         id,
         ask,
         {
+          correction: body.correction && { ...body.correction, by: c.get('userId') },
           status: body.status,
           note: body.note,
           waitsOn: body.waitsOn,

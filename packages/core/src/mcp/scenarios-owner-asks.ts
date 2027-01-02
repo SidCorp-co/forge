@@ -25,4 +25,15 @@ export const OWNER_ASK_SCENARIOS: readonly CardScenario[] = [
     good: 'say a word on the ask when it moves, which counts as a word so it no longer reads as slipped',
     teaches: [/counts as a word, so the ask no longer reads as slipped/i],
   },
+  {
+    name: 'an ask whose reason the record overtook, repeated to the owner word for word (sid-sso FB-1942)',
+    card: 'PATCH /api/projects/:id/support/owner-asks/:ask',
+    source:
+      'ISS-2433, 2027-01-02 (FB-1942: sid-sso ask 7e022d96 said the invite flow did not exist yet after FB-2 was verified)',
+    situation:
+      'the feedback an open ask named shipped and was verified, and its what still said the work did not exist',
+    bad: 'the master left the what as filed, so the evening notice repeated the stale reason and its owner post had to be edited',
+    good: 'correct the what with the ask as it stands now and why, so the notice reads the new words',
+    teaches: [/correction: \{ what, why \}/, /a note alone leaves the old what standing/i],
+  },
 ];
