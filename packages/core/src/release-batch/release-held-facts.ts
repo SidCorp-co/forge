@@ -22,7 +22,10 @@ export async function productionDeclared(projectId: string): Promise<boolean> {
  * on the release that left it: naming the oldest for the whole draft sent work landed after its cut
  * to a record that release refuses (ISS-2276 c34, the 0.4.0-dev.1194 draft over 1192 and 1193).
  */
-async function residueHeldByOf(projectId: string, parts: readonly Part[]): Promise<string[] | null> {
+async function residueHeldByOf(
+  projectId: string,
+  parts: readonly Part[],
+): Promise<string[] | null> {
   const draft = parts.find((p) => p.state === 'draft');
   if (!draft || draft.issueIds.length === 0) return null;
   const runs = await releaseReadRuns(projectId);

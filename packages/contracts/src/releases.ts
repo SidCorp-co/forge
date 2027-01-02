@@ -1060,6 +1060,8 @@ export interface ReleaseDetail extends ReleaseSummary {
 	 * covers: one that ended before sites were recorded, or a project that deploys through no binding.
 	 */
 	sites: ReleaseSiteView[];
+	/** Every correction of its site record, oldest first, beside the original record (ISS-2276 c17). */
+	siteCorrections?: ReleaseSiteCorrectionView[];
 	/**
 	 * The project releases by merging its change requests and its owner deploys (`release.changeRequests`):
 	 * the release ends at its last merge, and names no production of its own (REQ-71 BC-6).
@@ -1124,6 +1126,24 @@ export interface ReleaseSiteView {
 	serves: string | null;
 	/** The site's declared origin, or null where it declares none. */
 	url: string | null;
+	/** Where a correction says this site of a shipped release never went live, that correction (ISS-2276 c16); the record's `serves` stays readable beside it. */
+	missing?: ReleaseSiteCorrectionView | null;
+}
+
+/** One correction of a shipped release's site record (ISS-2276 c16-c18): never live, or live since. */
+export interface ReleaseSiteCorrectionView {
+	site: string;
+	/** false: the site never went live; true: evidence that it now serves the release. */
+	live: boolean;
+	reason: string | null;
+	evidence: string;
+	/** Who a missing site waits on, as the correction named it; null where it named nobody. */
+	waitsOn: string | null;
+	/** The roster issues the missing site alone delivered, which stop reading live. */
+	issueIds: string[];
+	/** The account that recorded it, and when. */
+	by: string;
+	at: string;
 }
 
 export interface ReleaseResponse {
@@ -1376,6 +1396,16 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_HOLD_NONE",
 	/** A draft drop naming an issue the draft does not list (ISS-2276 c8). */
 	"RELEASE_DROP_NOT_ON_DRAFT",
+	/** A site correction on a release not marked shipped (ISS-2276 c20). */
+	"RELEASE_SITE_CORRECTION_NOT_SHIPPED",
+	/** A site correction saying a site never went live with no reason (ISS-2276 c20). */
+	"RELEASE_SITE_CORRECTION_REASON",
+	/** A site correction naming no evidence (ISS-2276 c20). */
+	"RELEASE_SITE_CORRECTION_EVIDENCE",
+	/** A site restored live that no correction says is missing (ISS-2276 c18). */
+	"RELEASE_SITE_NOT_MISSING",
+	/** A site correction naming issues the release did not carry (ISS-2276 c19). */
+	"RELEASE_SITE_CORRECTION_ISSUES",
 	"RELEASE_DRAFT_HELD",
 	/** A withdrawal of an approval request by someone who did not ask it. */
 	"RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER",
@@ -1426,6 +1456,11 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_HOLD_NOTHING_OWED: 409,
 	RELEASE_HOLD_NONE: 409,
 	RELEASE_DROP_NOT_ON_DRAFT: 409,
+	RELEASE_SITE_CORRECTION_NOT_SHIPPED: 409,
+	RELEASE_SITE_CORRECTION_REASON: 400,
+	RELEASE_SITE_CORRECTION_EVIDENCE: 400,
+	RELEASE_SITE_NOT_MISSING: 409,
+	RELEASE_SITE_CORRECTION_ISSUES: 409,
 	RELEASE_DRAFT_HELD: 409,
 	RELEASE_APPROVAL_WITHDRAW_NOT_REQUESTER: 403,
 } as const satisfies RefusalStatuses<ReleaseRefusalCode | ReleaseBlockerCode>;

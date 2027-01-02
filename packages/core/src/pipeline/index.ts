@@ -117,6 +117,7 @@ export {
 export { groupOf, laneOf, type PipelineRunLane, stepOf } from './runs-lane.js';
 export { loadRunLivenessByRunIds, type RunLiveness } from './runs-liveness.js';
 export { firstShipped } from './shipped-at.js';
+export { missingSitesOf, offLiveBySite, siteCorrectionsOf } from './site-corrections-read.js';
 export {
   reapStaleReleaseBatchClaims,
   type StaleReleaseBatchClaimsResult,

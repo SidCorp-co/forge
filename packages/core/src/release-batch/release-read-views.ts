@@ -57,6 +57,7 @@ import {
   viewerDecides,
 } from './release-view.js';
 import { runAccountOf } from './run-account.js';
+import { siteCorrectionsOf } from './site-corrections.js';
 
 const NOBODY = nobodyWaits(say('releases.rule.issueShipped'));
 
@@ -458,6 +459,7 @@ export function detailOf(
   return {
     ...summary,
     sites: p.runId === null ? [] : releaseSitesOf(p, s.sites ?? []),
+    siteCorrections: p.runId === null ? [] : siteCorrectionsOf(p.runMetadata),
     feedbackAnswered,
     feedbackToldCounts: {
       on_ship: toldCount('on_ship'),

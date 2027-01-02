@@ -9,6 +9,7 @@ import type { Part, Shared } from './release-read-views.js';
 import { readReleaseStanding } from './release-standing.js';
 import { turnOf } from './release-view.js';
 import { laterCarrierOf } from './served-through.js';
+import { missingSitesOf } from './site-corrections.js';
 
 function inFlightStage(attempts: readonly ReleaseAttemptRow[]) {
   return [...attempts].reverse().find((a) => a.settledAt === null)?.stage ?? null;
@@ -70,6 +71,10 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
     promotedBy: p.landedOn ? (s.promotedBy?.get(p.version) ?? null) : null,
     headHeldBy: p.state === 'draft' ? (s.headHeldBy ?? null) : null,
     residueHeldBy: p.state === 'draft' ? (s.residueHeldBy ?? null) : null,
+    missingSites:
+      p.state === 'shipped'
+        ? [...missingSitesOf(p.runMetadata)].map(([site, c]) => ({ site, waitsOn: c.waitsOn }))
+        : [],
     headHeldLate: p.state === 'draft' && s.headHeldLate === true,
     headHeldRecorded: p.state === 'draft' && s.headHeldRecorded === true,
     released: s.facts.released,

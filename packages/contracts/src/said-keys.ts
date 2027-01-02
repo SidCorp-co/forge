@@ -1105,6 +1105,10 @@ export const SAID = {
 	},
 	"standing.act.declareTarget": { en: "declare where releases land" },
 	"standing.act.recordLanding": { en: "record the landing" },
+	"standing.act.deployMissingSite": {
+		en: "deploy {sites} and record it live",
+		vars: { sites: "text" },
+	},
 	"standing.act.recordResidue": {
 		en: "record its unclosed work on {v}",
 		vars: { v: "version" },
@@ -1885,6 +1889,10 @@ export const SAID = {
 		en: "triage without dedup: the item's vector is not written yet",
 	},
 	"releases.rule.ended": { en: "the release has ended" },
+	"releases.rule.partlyShipped": {
+		en: "partly shipped: {sites} never went live; record it live with {route} once it serves the release",
+		vars: { sites: "text", route: "code" },
+	},
 	"forecast.event.transition": {
 		en: "{key} moved to {status}",
 		vars: { key: "key", status: "statusLabel" },

@@ -6175,6 +6175,13 @@
       "when": 1870992000000,
       "tag": "1012_the_room_agent_asks_the_person_an_agreed_option_hands_the_work_to",
       "breakpoints": true
+    },
+    {
+      "idx": 1000,
+      "version": "7",
+      "when": 1871078400000,
+      "tag": "1013_the_release_flow_guide_teaches_a_partly_shipped_release_correction",
+      "breakpoints": true
     }
   ]
 }
