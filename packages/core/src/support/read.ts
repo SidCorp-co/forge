@@ -159,9 +159,8 @@ function viewOf(
 }
 
 /**
- * A room's newest actions inside the window and filter, oldest first, with the `limit` they were cut
- * at and `truncated` when older ones that match were left out (ISS-1215, ISS-2288 c183); null when the
- * project holds no such room.
+ * A room's newest matching actions, oldest first, with the `limit` and `truncated` when older ones were
+ * left out (ISS-1215, ISS-2288 c183); null when the project holds no such room.
  */
 export async function supportActionsOf(
   viewer: string,

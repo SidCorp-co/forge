@@ -22,25 +22,29 @@ const roomParam = zValidator(
 );
 
 // `since` inclusive, `until` exclusive, each an ISO timestamp with its offset; one before the other.
-// `kind`, `tool` and the refusal's `code` (40P01 for a deadlock) narrow it before the limit cuts it.
-const actionsWindow = z
+const WINDOW = {
+  since: z.iso.datetime({ offset: true }).optional(),
+  until: z.iso.datetime({ offset: true }).optional(),
+};
+const inOrder = (q: { since?: string | undefined; until?: string | undefined }) =>
+  !q.since || !q.until || Date.parse(q.since) < Date.parse(q.until);
+const ORDER = { path: ['until'], message: '`until` must come after `since`' };
+const actionsWindow = z.strictObject(WINDOW).refine(inOrder, ORDER);
+
+const actionsFilter = z
   .strictObject({
-    since: z.iso.datetime({ offset: true }).optional(),
-    until: z.iso.datetime({ offset: true }).optional(),
+    ...WINDOW,
     kind: z.enum(SUPPORT_ACTION_KINDS).optional(),
     tool: z
       .string()
       .regex(/^[A-Za-z0-9_.:-]{1,100}$/, 'a tool name such as message_unhandled')
       .optional(),
-    code: z
+    errorCode: z
       .string()
       .regex(/^[A-Za-z0-9_]{1,80}$/, 'a refusal code such as 40P01 or HANDLE_HAS_NO_NAME')
       .optional(),
   })
-  .refine((q) => !q.since || !q.until || Date.parse(q.since) < Date.parse(q.until), {
-    path: ['until'],
-    message: '`until` must come after `since`',
-  });
+  .refine(inOrder, ORDER);
 
 export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
   mountRoomKindRoute(routes);
@@ -50,9 +54,9 @@ export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
     requiresOnParam('project.read', 'id'),
     zValidator(
       'query',
-      actionsWindow,
+      actionsFilter,
       invalid(
-        'invalid query: { since?: ISO timestamp with offset, until?: one after since, kind?: an action kind, tool?: a tool name, code?: a refusal code }',
+        'invalid query: { since?: ISO timestamp with offset, until?: one after since, kind?: an action kind, tool?: a tool name, errorCode?: a refusal code }',
       ),
     ),
     async (c) => {
@@ -63,7 +67,7 @@ export function mountActionsRoute(routes: Hono<{ Variables: AuthVars }>): void {
         until: q.until ? new Date(q.until) : undefined,
         kind: q.kind,
         tool: q.tool,
-        code: q.code,
+        code: q.errorCode,
       });
       if (!read) {
         return refused(

@@ -72,8 +72,7 @@ describe("ISS-1215: a room's actions read reaches the newest actions and a windo
 });
 
 describe('ISS-2288 c183 (FB-1928): a refused member message is found by kind, tool and its code', () => {
-  // a message refused 40P01 in a busy room could not be found: the read took only a window, `?kind=`
-  // was not a parameter, and the newest 500 actions held it no more
+  // a message refused 40P01 in a busy room was past the newest 500 and `?kind=` was refused
   it('filters before the limit cuts, says the limit, and answers JSON naming each query it does not take', async () => {
     const base = Date.parse('2031-01-01T00:00:00Z');
     const at = (i: number) => new Date(base + i * 1000).toISOString();
@@ -96,7 +95,7 @@ describe('ISS-2288 c183 (FB-1928): a refused member message is found by kind, to
     expect(busy.body).toMatchObject({ limit: 500, truncated: true });
     expect(JSON.stringify(busy.body)).not.toContain('M-c183');
 
-    for (const q of ['kind=refused&code=40P01', 'tool=message_unhandled&code=40P01']) {
+    for (const q of ['kind=refused&errorCode=40P01', 'tool=message_unhandled&errorCode=40P01']) {
       const found = await api(w.owner, 'GET', `${path}?${q}`);
       expect(found.status, JSON.stringify(found.body)).toBe(200);
       const read = found.body as Read;
@@ -110,7 +109,7 @@ describe('ISS-2288 c183 (FB-1928): a refused member message is found by kind, to
     for (const [q, at] of [
       ['kind=', '/kind'],
       ['kind=bogus', '/kind'],
-      ['code=40P01%20OR%201', '/code'],
+      ['errorCode=40P01%20OR%201', '/errorCode'],
       ['limit=1000', '/limit'],
     ] as const) {
       const bad = await api(w.owner, 'GET', `${path}?${q}`);
@@ -122,6 +121,9 @@ describe('ISS-2288 c183 (FB-1928): a refused member message is found by kind, to
         `${q}: ${JSON.stringify(bad.body)}`,
       ).toContain(at);
     }
+    // the day read shares the window, never the filter: a filter it would ignore is refused, not dropped
+    const day = await api(w.owner, 'GET', `${path.replace(/actions$/, 'day')}?kind=refused`);
+    expect(day.status, JSON.stringify(day.body)).toBe(400);
   });
 });
 

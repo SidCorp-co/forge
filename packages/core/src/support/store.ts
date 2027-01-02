@@ -309,13 +309,11 @@ export async function recentThreads(roomId: string, limit: number): Promise<stri
  * oldest first, and whether older ones in the window were left out (ISS-1215: an ascending read
  * stopped at its oldest 500, so nothing newer was ever reachable).
  */
-/** What a room's actions read keeps, each applied before the newest are cut (ISS-2288 c183). */
 export interface ActionsFilter {
   since?: Date | undefined;
   until?: Date | undefined;
   kind?: SupportActionKind | undefined;
   tool?: string | undefined;
-  /** The refusal's code the action's output carries, `40P01` for a deadlock. */
   code?: string | undefined;
 }
 
