@@ -74,6 +74,10 @@ export const coolifySecretsSchema = z.object({
   apiToken: z.string().min(8).max(2000),
 });
 
-export const COOLIFY_BINDING_CONFIG_KEYS = ['targets', 'databases', ...RELEASE_CHANNEL_KEYS] as const;
+export const COOLIFY_BINDING_CONFIG_KEYS = [
+  'targets',
+  'databases',
+  ...RELEASE_CHANNEL_KEYS,
+] as const;
 
 export const COOLIFY_BINDING_ONLY_CONFIG_KEYS = ['targets', 'databases'] as const;
