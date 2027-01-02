@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DesignView } from './design-service.js';
-import { designReadOf, designWriteAnswerOf } from './projection.js';
+import { designReadOf, designWriteAnswerOf, workflowWriteAnswerOf } from './projection.js';
+import type { WorkflowWrite } from './schema.js';
+import type { workflowView } from './service.js';
 
 const REVISIONS = 30;
 const LIMIT = 30_000;
@@ -79,5 +81,46 @@ describe('a design write answers a summary', () => {
 
   it('reads the same bound through the design read, summary by default of the MCP door', () => {
     expect(JSON.stringify(designReadOf(bigDesign(), 'summary', {})).length).toBeLessThan(LIMIT);
+  });
+});
+
+// ISS-87 c4: a create or revise answers its act, the design's head and what it changed, never the document
+describe('a workflow write answers act, head and what changed', () => {
+  const write = (ids: string[]) =>
+    ({
+      flow: 'discharge',
+      title: 'Discharge',
+      steps: ids.map((id) => ({ id, title: `Step ${id}`, does: 'd', after: [] })),
+    }) as unknown as WorkflowWrite;
+  const shown = (doc: WorkflowWrite, revision: number) =>
+    ({
+      workflowId: 'w',
+      revision,
+      writer: 'u',
+      writerName: 'Lan',
+      design: { status: 'proposed', approvedRevision: 1 },
+      document: { ...doc, id: 'w', createdAt: 't0', updatedAt: 't1' },
+    }) as unknown as ReturnType<typeof workflowView>;
+
+  it('names the steps a revise added and removed, and carries no step of the document', () => {
+    const before = write(['a', 'b']);
+    const after = write(['a', 'c']);
+    const answer = workflowWriteAnswerOf(shown(after, 2), 'revise', { document: after, before });
+    expect(answer.act).toBe('revise');
+    expect(answer.head).toMatchObject({ workflowId: 'w', revision: 2, stepCount: 2 });
+    expect(answer.changed?.steps).toEqual({ added: ['Step c'], removed: ['Step b'], changed: [] });
+    expect(JSON.stringify(answer)).not.toContain('"steps":[');
+  });
+
+  it('reads every step of a create as added', () => {
+    const doc = write(['a', 'b']);
+    const answer = workflowWriteAnswerOf(shown(doc, 1), 'create', { document: doc });
+    expect(answer.changed?.steps.added).toEqual(['Step a', 'Step b']);
+  });
+
+  it('answers changed null for a revise that wrote nothing', () => {
+    const doc = write(['a']);
+    const answer = workflowWriteAnswerOf(shown(doc, 3), 'revise', { document: doc, before: doc });
+    expect(answer.changed).toBeNull();
   });
 });

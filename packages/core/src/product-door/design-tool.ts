@@ -48,28 +48,23 @@ import {
   withdrawSuggestion,
 } from '../suggestions/index.js';
 import {
-  createBodyOf,
-  createWorkflow,
   DESIGN_DECISIONS,
   decideDesignAs,
   designReadOf,
   designWriteAnswerOf,
-  ignoredByWrite,
   listProjectTemplatesAs,
   listWorkflowsWithHealthAs,
   proposeDesign,
-  readBackOf,
   readDesignAs,
-  updateWorkflow,
   withdrawDesignAs,
   workflowSummaryOf,
-  writtenWorkflowView,
 } from '../workflows/index.js';
 import { parseArgs, settled } from './args.js';
 import { actorOf, readAccess, readerOf } from './context.js';
 import { DESIGN_DESCRIPTION, designDescribe } from './design-describe.js';
 import { DESIGN_PERMISSION } from './design-permission.js';
 import { CARDS } from './design-tool.cards.js';
+import { design_create, design_revise } from './design-write.js';
 import { mockup_content } from './mockup-content.js';
 import { issueProgress } from './progress.js';
 import { agentStatesOf } from './work.js';
@@ -81,7 +76,7 @@ const input = z.strictObject({
   view: z
     .enum(DESIGN_VIEWS)
     .optional()
-    .describe('design_list: summary | full; design_get: summary | steps | full'),
+    .describe('design_list: summary | full; design_get: summary | steps | full; writes: full'),
   revision: z.number().int().min(1).optional(),
   stepFrom: z.number().int().min(1).optional(),
   stepTo: z.number().int().min(1).optional(),
@@ -187,46 +182,6 @@ async function design_get(ctx: McpContext, i: Input) {
       eta: 'A design has no forecast of its own; the issues building it do.',
       builds: await buildsProgress(ctx, i.projectId, design.builds),
     },
-  };
-}
-
-async function writtenWorkflow(outcome: Awaited<ReturnType<typeof createWorkflow>>) {
-  const done = settled(outcome, 'WORKFLOW_REFUSED');
-  return { ...(await writtenWorkflowView(done.row, done.document)), created: done.created };
-}
-
-async function design_create(ctx: McpContext, i: Input) {
-  const { body } = need(i, 'design_create', 'body');
-  const { baseRevision, document, ignored } = createBodyOf(body);
-  return {
-    ...(await writtenWorkflow(
-      await createWorkflow({
-        projectId: i.projectId,
-        writer: actorOf(ctx),
-        baseRevision,
-        raw: document,
-      }),
-    )),
-    ...(ignored.length > 0 ? { ignored } : {}),
-  };
-}
-
-async function design_revise(ctx: McpContext, i: Input) {
-  const { workflowId, body } = need(i, 'design_revise', 'workflowId', 'body');
-  const read = readBackOf(body, workflowId);
-  if (!read.ok) throw new RefusalError(read.refusals, 'WORKFLOW_REFUSED');
-  const outcome = await updateWorkflow({
-    projectId: i.projectId,
-    id: workflowId,
-    writer: actorOf(ctx),
-    baseRevision: read.baseRevision,
-    raw: read.document,
-    issue: read.issue,
-    why: read.why,
-  });
-  return {
-    ...(await writtenWorkflow(outcome)),
-    ignored: ignoredByWrite(read.ignored, outcome.ok ? outcome.issueUnused : undefined),
   };
 }
 
