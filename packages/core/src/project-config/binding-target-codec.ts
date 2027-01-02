@@ -13,7 +13,7 @@ interface Encoded {
 // contract -> packages/core/src/integrations/provider-schemas.ts — each provider's binding-tier
 // config keys (`bindingConfigKeys`) other than the release channel's, which the target names alike.
 const FIELDS: Readonly<Record<string, readonly string[]>> = {
-  coolify: ['targets'],
+  coolify: ['targets', 'databases'],
   shopify: ['store', 'themeRole'],
   epodsystem: [],
   autoflow: ['shop', 'path'],
@@ -66,6 +66,7 @@ export function encodeTarget(target: Target): Encoded {
             resourceUuid: a.resourceUuid,
             ...(a.healthUrl ? { healthUrl: a.healthUrl } : {}),
           })),
+          ...(target.databases ? { databases: target.databases } : {}),
         }
       : pick(rest as Record<string, unknown>, FIELDS[provider] ?? []);
   return {
@@ -121,7 +122,10 @@ export function decodeTarget(row: Pick<StoredBinding, 'provider' | 'config' | 'l
   const candidate = {
     provider: row.provider,
     ...(row.provider === 'coolify'
-      ? { applications: applicationsOf(config.targets) }
+      ? {
+          applications: applicationsOf(config.targets),
+          ...(config.databases === undefined ? {} : { databases: config.databases }),
+        }
       : pick(config, fields)),
     ...(row.label ? { label: row.label } : {}),
     ...(config[RELEASE_RUNNER_LABEL] === undefined

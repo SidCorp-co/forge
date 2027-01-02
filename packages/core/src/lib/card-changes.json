@@ -139,6 +139,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "PATCH /api/projects/:projectId/integrations/coolify/settings": {
+    "hash": "11a15bb89777c261",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
+  },
   "PATCH /api/projects/:projectId/members/:userId": {
     "hash": "1bb12080a5adc01d",
     "on": "2026-12-27",
@@ -979,6 +984,21 @@
     "on": "2026-12-29",
     "by": "ISS-2362"
   },
+  "POST /api/projects/:projectId/integrations/coolify/applications/templated": {
+    "hash": "0c3791abf90f870c",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
+  },
+  "POST /api/projects/:projectId/integrations/coolify/backups": {
+    "hash": "febadfa476fb0292",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
+  },
+  "POST /api/projects/:projectId/integrations/coolify/backups/:backup/run": {
+    "hash": "0369d4f530024907",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
+  },
   "POST /api/projects/:projectId/integrations/coolify/cancel": {
     "hash": "00d172c13f32f124",
     "on": "2026-11-17",
@@ -993,6 +1013,11 @@
     "hash": "493eada8cd4e7885",
     "on": "2026-12-27",
     "by": "ISS-2279"
+  },
+  "POST /api/projects/:projectId/integrations/coolify/restores": {
+    "hash": "f97d623ce4589c07",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
   },
   "POST /api/projects/:projectId/integrations/google/sheet-reads": {
     "hash": "7f24f780c86bdb54",

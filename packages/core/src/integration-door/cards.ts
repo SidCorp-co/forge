@@ -7,15 +7,9 @@
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 import { MONITORING_PROVIDER } from '../monitoring/index.js';
+import { COOLIFY_RESOURCE_CARDS, NAMES_THE_APP } from './coolify-resource-cards.js';
 
 const ISSUE = '6f1c2a0e-5b7d-4c1e-9a3f-2d8e4b6c7a10';
-
-const NAMES_THE_APP = {
-  when: 'the project has several Coolify bindings, or the binding deploys several applications',
-  do: 'name the app the call changes in the body: `integrationId` is the deploy binding’s id, never the connection’s, and `resourceUuid` is one application that binding deploys, both read at GET /api/projects/:projectId/integrations/coolify (`integrations[].id`, `integrations[].targets[].resourceUuid`); send `integrationId` where the project holds several bindings and `resourceUuid` where the binding deploys several applications',
-  watch:
-    'leaving out a needed one is refused COOLIFY_INTEGRATION_UNRESOLVED or COOLIFY_TARGET_UNRESOLVED, naming what to send, with nothing written',
-};
 
 export const INTEGRATION_DOOR_REST_CARDS = {
   'POST /api/projects/:projectId/integrations/source/change-requests': {
@@ -231,6 +225,7 @@ export const INTEGRATION_DOOR_REST_CARDS = {
     audience: ['master'],
     scenarios: ['galewshot’s application created by a peer by hand: FB-1768'],
   },
+  ...COOLIFY_RESOURCE_CARDS,
   'POST /api/projects/:projectId/integrations/coolify/applications': {
     purpose:
       'Lists the applications a Coolify credential sees, to pick a binding’s targets; it creates nothing.',

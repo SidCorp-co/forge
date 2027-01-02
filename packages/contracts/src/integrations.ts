@@ -631,6 +631,20 @@ export const COOLIFY_REFUSAL_CODES = [
 	"COOLIFY_APPLICATION_NOT_BOUND",
 	"COOLIFY_ENV_SOURCE_UNREADABLE",
 	"COOLIFY_MOUNT_UNKNOWN",
+	/** A database no Coolify binding of this project names under `target.databases` (ISS-2427). */
+	"COOLIFY_DATABASE_NOT_BOUND",
+	/** A server other than the one the bound application a template names runs on (ISS-2427). */
+	"COOLIFY_SERVER_NOT_BOUND",
+	/** Coolify's answer lacks what the act needs next: the template's destination, a created uuid. */
+	"COOLIFY_ANSWER_INCOMPLETE",
+	/** A scheduled backup uuid that is not one of the named database's (ISS-2427). */
+	"COOLIFY_BACKUP_UNKNOWN",
+	/** A backup run uuid that is not one of the named backup's, or one that did not succeed. */
+	"COOLIFY_BACKUP_RUN_UNKNOWN",
+	/** A restore aimed at the backup's own database, or at a bound database not marked scratch. */
+	"COOLIFY_RESTORE_NOT_SCRATCH",
+	/** A restore whose scratch database runs on another server than the backup file. */
+	"COOLIFY_RESTORE_ACROSS_SERVERS",
 	"MISSING_CREDENTIALS",
 ] as const;
 export type CoolifyRefusalCode = (typeof COOLIFY_REFUSAL_CODES)[number];

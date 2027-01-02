@@ -22,6 +22,14 @@ export {
   type ProdConfirmOutcome,
 } from './confirm-prod-door.js';
 export {
+  createCoolifyBackup,
+  listCoolifyBackupRuns,
+  listCoolifyBackups,
+  readCoolifyRestore,
+  restoreCoolifyBackup,
+  runCoolifyBackup,
+} from './coolify-backups.js';
+export {
   activeCoolifyIntegrations,
   type CoolifyIntegrationRow,
   coolifyDeliveryStatus,
@@ -44,6 +52,11 @@ export {
   pendingConfirmBindingsOf,
   pendingProdConfirmsOfRuns,
 } from './coolify-prod-gate.js';
+export {
+  createCoolifyFromTemplate,
+  readCoolifySettings,
+  setCoolifySettings,
+} from './coolify-templates.js';
 export { createReleaseBatch } from './create.js';
 export { releaseHoldingActOf } from './criteria-facts.js';
 export { criteriaWeighingOf } from './criteria-weighing.js';

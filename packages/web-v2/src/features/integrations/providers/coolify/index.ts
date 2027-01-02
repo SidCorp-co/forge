@@ -8,7 +8,7 @@ export const coolify: ProviderModule = {
   secretPlaceholder: "Coolify API token",
   drillable: true,
   agentPathKind: "permission",
-  bindingKeys: ["targets"],
+  bindingKeys: ["targets", "databases"],
   bindingTarget: {
     toTarget: (config) => ({
       applications: (Array.isArray(config.targets) ? config.targets : []).map((t) => {
@@ -20,12 +20,15 @@ export const coolify: ProviderModule = {
           ...(healthUrl === undefined ? {} : { healthUrl }),
         };
       }),
+      // the databases a backup and restore take (ISS-2427): carried, so an edit here keeps them
+      ...(Array.isArray(config.databases) ? { databases: config.databases } : {}),
     }),
     toConfig: (target) => ({
       targets: (Array.isArray(target.applications) ? target.applications : []).map((a) => {
         const app = a as Record<string, unknown>;
         return { id: app.id ?? app.label, ...app };
       }),
+      ...(Array.isArray(target.databases) ? { databases: target.databases } : {}),
     }),
   },
   target: (config) => urlHost(config.baseUrl),

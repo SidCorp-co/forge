@@ -369,6 +369,14 @@ const coolifyApplication = z.strictObject({
   healthUrl: httpsUrl().optional(),
 });
 
+// ISS-2427: a database the binding covers, which its backup and restore doors take; `scratch` marks
+// the one a restore may write into, never a database the project serves from.
+const coolifyDatabase = z.strictObject({
+  label: z.string().min(1).max(100),
+  resourceUuid: z.string().regex(/^[a-z0-9]{20,40}$/),
+  scratch: z.boolean().optional(),
+});
+
 const BINDING_TARGETS = [
   targetOf('coolify', {
     applications: z
@@ -378,6 +386,13 @@ const BINDING_TARGETS = [
       .refine((apps) => new Set(apps.map((a) => a.label)).size === apps.length, {
         message: 'two applications share a label; a label names one application in this binding',
       }),
+    databases: z
+      .array(coolifyDatabase)
+      .max(20)
+      .refine((dbs) => new Set(dbs.map((d) => d.label)).size === dbs.length, {
+        message: 'two databases share a label; a label names one database in this binding',
+      })
+      .optional(),
   }),
   targetOf('shopify', {
     store: z.string().regex(/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/),

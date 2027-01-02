@@ -26,6 +26,13 @@ const coolifyTargetSchema = z
     ...(t.healthUrl ? { healthUrl: t.healthUrl } : {}),
   }));
 
+/** ISS-2427: a database the binding covers; `scratch` marks the one a restore may write into. */
+const coolifyDatabaseSchema = z.object({
+  label: z.string().min(1).max(100),
+  resourceUuid: z.string().min(1).max(200),
+  scratch: z.boolean().optional(),
+});
+
 const TARGETS_ON_CONNECTION =
   "a Coolify connection carries no deploy target: the application a project deploys is its binding's (`PUT /api/projects/:id/bindings/:bindingId` with `target.applications`). Send this connection config without `targets`.";
 
@@ -59,6 +66,7 @@ export const coolifyConfigSchema = z.object({
         seen.add(t.label);
       }
     }),
+  databases: z.array(coolifyDatabaseSchema).max(20).optional(),
   ...releaseChannelFields,
 });
 
@@ -66,6 +74,10 @@ export const coolifySecretsSchema = z.object({
   apiToken: z.string().min(8).max(2000),
 });
 
-export const COOLIFY_BINDING_CONFIG_KEYS = ['targets', ...RELEASE_CHANNEL_KEYS] as const;
+export const COOLIFY_BINDING_CONFIG_KEYS = [
+  'targets',
+  'databases',
+  ...RELEASE_CHANNEL_KEYS,
+] as const;
 
-export const COOLIFY_BINDING_ONLY_CONFIG_KEYS = ['targets'] as const;
+export const COOLIFY_BINDING_ONLY_CONFIG_KEYS = ['targets', 'databases'] as const;

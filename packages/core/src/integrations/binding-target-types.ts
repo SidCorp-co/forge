@@ -6,6 +6,7 @@ import type { MonitoringFault } from '@forge/contracts/monitoring';
 export interface BindingTargetRefusal {
   code:
     | 'COOLIFY_APPLICATION_UNKNOWN'
+    | 'COOLIFY_DATABASE_UNKNOWN'
     | 'COOLIFY_UNREACHABLE'
     | 'SOURCE_HOST_MISMATCH'
     | 'SOURCE_REPOSITORY_LOCAL'

@@ -115,6 +115,10 @@ const ROW_KEYS = 'an id, key, number or slug naming a row, checked under the cal
 
 /** Every input no credential arrives in, grouped by why. */
 export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
+  'a Coolify application, database, backup, run or restore a project’s binding covers, the domains and health check an application takes, a backup’s schedule: names and settings, never a credential (ISS-2427)': words`
+    field:json:backup field:json:database field:json:databasesToBackup field:json:domains
+    field:json:frequency field:json:healthCheck field:json:into field:json:postgresDatabase
+    field:param:backup field:query:database field:query:into`,
   'a header no credential rides in: media types, sizes, a cache validator or directive, the proxy’s view, a trace id, where a provider’s answer redirects': words`
     header:accept header:accept-encoding header:cf-connecting-ip header:cf-ray header:content-encoding
     header:content-length header:content-type header:host header:if-none-match header:link

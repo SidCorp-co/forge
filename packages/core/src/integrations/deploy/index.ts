@@ -20,6 +20,14 @@ export {
   fetchCoolifyRuntimeLogs,
   type RuntimeLogServiceFault,
 } from './coolify/log-fetch.js';
+export {
+  type ApplicationPatch,
+  type ApplicationSettings,
+  buildResourceClient,
+  type CoolifyBackupRun,
+  type CoolifyBackupSchedule,
+  CoolifyResourceClient,
+} from './coolify/resource-client.js';
 export { runtimeLogHint } from './coolify/runtime-log-hint.js';
 export {
   type DeployCaller,
@@ -27,6 +35,7 @@ export {
   sentDeploysOf,
 } from './coolify/sent-deploys.js';
 export type {
+  CoolifyBoundDatabase,
   CoolifyConfig,
   CoolifySecrets,
   CoolifyTarget,

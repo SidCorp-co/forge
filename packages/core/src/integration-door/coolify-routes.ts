@@ -53,6 +53,7 @@ import { coolifyRefusal, given } from './coolify-access.js';
 import { registerCoolifyCreateRoute } from './coolify-create-app.js';
 import { registerCoolifyEnvRoutes } from './coolify-env-routes.js';
 import { coolifyDeploymentLogs, coolifyRuntimeLogs, RUNTIME_LOG_KEYS } from './coolify-logs.js';
+import { registerCoolifyResourceRoutes } from './coolify-resource-routes.js';
 
 const deployBodySchema = z
   .object({
@@ -151,6 +152,7 @@ export function registerCoolifyDeployRoutes(routes: Routes): void {
 function registerCommandRoutes(routes: Routes): void {
   registerLogRoutes(routes);
   registerCoolifyEnvRoutes(routes, answer);
+  registerCoolifyResourceRoutes(routes, answer);
   routes.get(
     '/:projectId/integrations/coolify/status',
     projectMember,
