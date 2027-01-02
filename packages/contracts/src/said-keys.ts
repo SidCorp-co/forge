@@ -76,6 +76,12 @@ export const SAID = {
 		en: "This release waits on a promotion change request carrying it.",
 	},
 	"standing.gate.title.promotionMissing": { en: "Promotion missing" },
+	"standing.gate.outsideGitClose": {
+		en: "{subject} landed outside git, which no promotion ships: its holder closes each met in scope.",
+		vars: { subject: "said" },
+	},
+	"standing.gate.title.outsideGitClose": { en: "Landed outside git" },
+	"standing.act.closeOutsideGit": { en: "close it met in scope, with no release" },
 	"standing.gate.shippedInOwed": {
 		en: "{subject} {verb} shipped earlier; use shipped-in-records ({versions}).",
 		vars: { subject: "said", verb: "agreement", versions: "text" },

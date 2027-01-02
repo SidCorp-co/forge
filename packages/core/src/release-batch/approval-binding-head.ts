@@ -43,10 +43,18 @@ export async function assertApprovalNamesBindingHead(args: {
       );
     }
     if (head === claimed) continue;
-    const read = await (await resolveSourceHost(args.projectId, 'kernel')).compareFiles(
-      head,
-      claimed,
-    );
+    const host = await resolveSourceHost(args.projectId, 'kernel');
+    // ISS-2276 c75 (sidpeak 0.90.0): a commit not pushed yet made the compare throw, a bare 500
+    if ((await host.readCommit(claimed).catch(() => null)) === null) {
+      throw refuseRelease(
+        'RELEASE_APPROVAL_COMMIT_NOT_ON_HOST',
+        `the approval names ${claimed.slice(0, 7)}, which the source host does not hold, so nothing says it descends from the head (${head.slice(0, 7)}) deploy binding ${bindingId} builds from. Nothing was recorded. Push it first, then ask again.`,
+        '/evidence/commit',
+      );
+    }
+    const read = await host
+      .compareFiles(head, claimed)
+      .catch((err: unknown) => ({ why: err instanceof Error ? err.message : String(err) }));
     if ('status' in read && read.status === 'ahead') continue;
     const how =
       'why' in read ? `the comparison failed: ${read.why}` : `it is ${read.status} of that head`;

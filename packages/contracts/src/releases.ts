@@ -1183,6 +1183,8 @@ export const RELEASE_BLOCKER_CODES = [
 	"RELEASE_DEPLOYED_OUTSIDE",
 	/** A promotion release with no change request across its promotion that is open, or merged and not yet released (REQ-63 BC-9). */
 	"RELEASE_PROMOTION_MISSING",
+	/** A promotion project's roster issue landed outside git, which no promotion ships: its holder closes it met in scope (ISS-2276 c1, c2). */
+	"RELEASE_OUTSIDE_GIT_CLOSE_OWED",
 	/** A roster issue marked merged after a shipped release was cut that may hold it: its agent records which release shipped it (ISS-774). */
 	"RELEASE_SHIPPED_IN_OWED",
 	/** The project's declared validation gate check is red at the commit the release would put on production (REQ-71 BC-9). */
@@ -1396,6 +1398,8 @@ export const RELEASE_REFUSAL_CODES = [
 	"RELEASE_HOLD_NONE",
 	/** A draft drop naming an issue the draft does not list (ISS-2276 c8). */
 	"RELEASE_DROP_NOT_ON_DRAFT",
+	/** An approval whose evidence commit the source host does not hold: push it first (ISS-2276 c75). */
+	"RELEASE_APPROVAL_COMMIT_NOT_ON_HOST",
 	/** A site correction on a release not marked shipped (ISS-2276 c20). */
 	"RELEASE_SITE_CORRECTION_NOT_SHIPPED",
 	/** A site correction saying a site never went live with no reason (ISS-2276 c20). */
@@ -1456,6 +1460,7 @@ export const RELEASE_REFUSAL_STATUSES = {
 	RELEASE_HOLD_NOTHING_OWED: 409,
 	RELEASE_HOLD_NONE: 409,
 	RELEASE_DROP_NOT_ON_DRAFT: 409,
+	RELEASE_APPROVAL_COMMIT_NOT_ON_HOST: 409,
 	RELEASE_SITE_CORRECTION_NOT_SHIPPED: 409,
 	RELEASE_SITE_CORRECTION_REASON: 400,
 	RELEASE_SITE_CORRECTION_EVIDENCE: 400,
