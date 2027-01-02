@@ -19,6 +19,9 @@ const ctx = (slots: { inUse: number; max: number } | null) =>
     silenceReapMs: 10 * 60_000,
   }) as unknown as StandingContext;
 
+/** The act a wait names; a gate wait names none. */
+const actOf = (w: ReturnType<typeof runStandingOf>['waitingOn']) => ('act' in w ? w.act : null);
+
 function queued(type: string): RunFacts {
   return {
     run: {
@@ -94,7 +97,7 @@ describe('a queued steward job names what starts it, never the master', () => {
     const s = runStandingOf(queued('steward'), ctx({ inUse: 3, max: 4 }));
     expect(s.state).toBe('queued');
     expect(s.waitingOn.kind).toBe('machine');
-    expect(s.waitingOn.act).toBe('start it on the next free job pane');
+    expect(actOf(s.waitingOn)).toBe('start it on the next free job pane');
     expect(s.waitingOn.rule).toContain('no master door starts it');
     expect(JSON.stringify(s.waitingOn)).not.toContain('dispatch it');
   });
@@ -102,12 +105,12 @@ describe('a queued steward job names what starts it, never the master', () => {
   it('names the full slots, still on the machine, where none is free', () => {
     const s = runStandingOf(queued('steward'), ctx({ inUse: 4, max: 4 }));
     expect(s.waitingOn.kind).toBe('machine');
-    expect(s.waitingOn.act).toBe('no free slot (4 of 4 in use)');
+    expect(actOf(s.waitingOn)).toBe('no free slot (4 of 4 in use)');
   });
 
   it('keeps the master for a queued job a master dispatches', () => {
     const s = runStandingOf(queued('drive'), ctx({ inUse: 1, max: 4 }));
     expect(s.waitingOn.kind).toBe('master');
-    expect(s.waitingOn.act).toBe('dispatch it');
+    expect(actOf(s.waitingOn)).toBe('dispatch it');
   });
 });
