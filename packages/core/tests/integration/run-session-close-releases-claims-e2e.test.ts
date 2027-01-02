@@ -19,7 +19,9 @@ import {
 // ISS-737: closing a run gave its tree back and left the issue claim its run took (`forge claim`,
 // under the id its tree held) live for the claim's whole duration, so the next run on the issue was
 // refused on every write (catalog-fe ISS-39, adminhub-api ISS-32). The box names the id on the
-// close; an `ended` close gives back what that id holds, and nothing else.
+// close; an `ended` close gives back what that id holds, and what the run's own ids hold, nothing else.
+//
+// @direct-test-of packages/core/src/issues/run-claim-release.ts
 
 let say: (method: string, path: string, body?: unknown) => Promise<Reply>;
 let projectId = '';
@@ -58,10 +60,10 @@ async function leaseOf(seq: number): Promise<Doc | null> {
   return rows[0]?.lease ?? null;
 }
 
-async function openRun(seq: number): Promise<string> {
+async function openRun(seq: number, runId: string = crypto.randomUUID()): Promise<string> {
   const r = await say('POST', '/api/devices/me/run-sessions', {
     projectId,
-    runId: crypto.randomUUID(),
+    runId,
     issueKeys: [`ISS-${seq}`],
     name: `ISS-${seq}`,
   });
@@ -83,7 +85,7 @@ beforeAll(async () => {
   projectId = (await createTestProject(ownerId)).id;
   deviceId = await createTestDevice(ownerId);
   await bindTestRunner(projectId, deviceId);
-  for (const seq of [1, 2, 3, 4, 5]) await issue(seq, ownerId);
+  for (const seq of [1, 2, 3, 4, 5, 6, 7]) await issue(seq, ownerId);
   const box = (
     await mintPat({
       permissions: ['*'],
@@ -167,6 +169,20 @@ describe('closing a run gives back the claims its id held', () => {
       200,
     );
     expect((await leaseOf(4))?.holder).toBe('iss-4-33333333');
+  });
+
+  // ISS-2284 c127 (FB-1878): gwork's runs 939e1d6f and 2eeff7dc kept their leases after `run close`,
+  // held under the run's own ids, which the box never named on the close
+  it('gives back every lease held under the run own ids, its session and its box run id, on any issue', async () => {
+    const boxRun = crypto.randomUUID();
+    const session = await openRun(6, boxRun);
+    await claim(6, session);
+    await claim(7, boxRun);
+    const r = await close(session, { outcome: 'ended' });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect((r.json as Doc).claimsReleased).toEqual(['ISS-6', 'ISS-7']);
+    expect(await leaseOf(6)).toBeNull();
+    expect(await leaseOf(7)).toBeNull();
   });
 
   it('ISS-2094 c4: a close carrying 600 touched files ends the run and keeps 500 on the record', async () => {

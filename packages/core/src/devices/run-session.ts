@@ -38,6 +38,7 @@ import {
   releaseClosedRunClaims,
   releaseIssueLeaseRow,
   restartStepsForNewRun,
+  runOwnIds,
   takeIssueLeases,
 } from '../issues/index.js';
 import { lockXact } from '../lib/advisory-lock.js';
@@ -458,14 +459,18 @@ export async function closeRunSession(input: {
   const cause = runSessionCause(args);
   // Only a close that ended the run gives its claims back: a run that died or was ended idle may
   // be one whose work a person has to see, and the plugin's own `--stopped` is how that is said.
+  // every lease core shows the run holding goes, under its own ids too, not only the tree's (c127)
   const releaseClaims = async (): Promise<string[]> =>
-    args.outcome === 'ended' && row.projectId && args.claimHolders?.length
-      ? db.transaction((tx) =>
+    args.outcome === 'ended' && row.projectId
+      ? db.transaction(async (tx) =>
           releaseClosedRunClaims(tx, {
             projectId: row.projectId as string,
             deviceId: args.deviceId,
             runId: row.runId,
-            holders: args.claimHolders ?? [],
+            holders: [
+              ...(args.claimHolders ?? []),
+              ...(await runOwnIds(tx, input.sessionId, row.runId)),
+            ],
             at: new Date(),
           }),
         )
