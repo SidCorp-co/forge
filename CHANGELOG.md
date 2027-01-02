@@ -9,6 +9,29 @@
 > What has landed but not yet shipped is in `changelog.d/`, one file per change; a release folds
 > those files into its version section here.
 
+## [0.4.0-dev.1208] - 2027-01-02
+
+Room questions, owner asks, secrets and release records reach and name the right party
+
+### Added
+
+- **A Coolify deploy can name one target.** `target` on the deploy route (and `forge coolify deploy --target`) sends that target alone, staging while production stays held; a label the binding does not hold is refused naming the ones it holds.
+- **The embedding-recall check runs on every boot.** Core ships a corpus measured on forge-dev, so ops health shows a real recallCheck verdict instead of null, with no corpus to configure.
+
+### Fixed
+
+- **Owner asks read by their newest word.** The evening notice leads an ask with its cited records' state and last note; its carrier may correct it, kept with who and why. A check answer and its edit screen alike.
+- **The case-opening card shows REST readers a body the route takes.** Its REST example no longer carries projectId, which the route refuses; the MCP example keeps it.
+- **A saved step excerpt no longer keeps a customer's name or street address.** The scrubber now takes customer-labelled names, Vietnamese names typed without marks, and Vietnamese or English street addresses; plain technical text passes unchanged.
+- **An issue's history names the run behind each write.** Records, comments and merge marks made in a run keep it, verdicts read theirs; hover the writer. Cards and refusals say an act waits only where the tier policy holds it.
+- **A draft names each issue beside the release holding its own landing.** A standing close refusal is named instead of a refused record, judged-build names the release that shipped an unclosed landing, and queued steward jobs wait on the machine.
+- **A direct-mode master starts a release from its own pane.** The release-flow guide names `forge release-batch start`, which sends the pane's seat as `forge-runner api` does, and the raw call an older plugin falls back to.
+- **Duplicate kept room cases reach the cleanup run weekly as one item to merge, and a room's day counts an answer by an agent whose chat account is linked to a Forge agent account.**
+- **An open question whose ask sits only in what it needs stays an ask for its person, and a master's context read of a thread carries its newest posts, the thread read and the room asked about.**
+- **Each run on the Runners page shows its own progress.** One run's counts were written over every run; a judge's clip now uploads to a requirement, and the capability check offers no test account for a sign-up's human check.
+- **A secret written through a plain write address now says who minted it and that its writer is unknown.** The audit names the asking master and project, and no longer records the holder as a person.
+- **Asking for a test account's password now says first when its profile cannot sign in.** No link is made until the sign-in route and account are added or collected, and the capability check names the gap.
+
 ## [0.4.0-dev.1207] - 2027-01-02
 
 Questions reach the right person, truthful release rosters, shared test accounts, longer-lived secret links

@@ -1,1 +1,0 @@
-**A draft names each issue beside the release holding its own landing.** A standing close refusal is named instead of a refused record, judged-build names the release that shipped an unclosed landing, and queued steward jobs wait on the machine.

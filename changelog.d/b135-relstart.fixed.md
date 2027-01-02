@@ -1,1 +1,0 @@
-**A direct-mode master starts a release from its own pane.** The release-flow guide names `forge release-batch start`, which sends the pane's seat as `forge-runner api` does, and the raw call an older plugin falls back to.

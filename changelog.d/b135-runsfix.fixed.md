@@ -1,1 +1,0 @@
-**Each run on the Runners page shows its own progress.** One run's counts were written over every run; a judge's clip now uploads to a requirement, and the capability check offers no test account for a sign-up's human check.

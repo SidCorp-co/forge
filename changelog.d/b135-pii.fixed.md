@@ -1,1 +1,0 @@
-**A saved step excerpt no longer keeps a customer's name or street address.** The scrubber now takes customer-labelled names, Vietnamese names typed without marks, and Vietnamese or English street addresses; plain technical text passes unchanged.
