@@ -14,8 +14,8 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
-import { closeWorld } from '../helpers/ecosystem-world.js';
 import type { Doc } from '../helpers/ecosystem-world.js';
+import { closeWorld } from '../helpers/ecosystem-world.js';
 import {
   boxToken,
   builtIssue,
@@ -81,8 +81,8 @@ describe('the gate log door refuses a log that does not say how the gate ended',
 });
 
 const shown = async (issue: string): Promise<Doc | null> =>
-  ((await call(personToken, 'GET', `/api/issues/${issue}`)).body.markSaid as Doc | null)?.evidence ??
-  null;
+  ((await call(personToken, 'GET', `/api/issues/${issue}`)).body.markSaid as Doc | null)
+    ?.evidence ?? null;
 
 describe('the merge mark records the gate log at the landed commit, and refuses nothing for it', () => {
   it('marks with no log, records and shows that none is held, and warns in its answer', async () => {
@@ -102,7 +102,11 @@ describe('the merge mark records the gate log at the landed commit, and refuses 
     expect((await gateLog(id)).status).toBe(201);
     const marked = await markWithoutLog(id);
     expect(marked.body.action).toBe('merged');
-    expect(await shown(id)).toEqual({ gate: { head: HEAD, exitCode: 0 }, heads: [HEAD], unjudged: [] });
+    expect(await shown(id)).toEqual({
+      gate: { head: HEAD, exitCode: 0 },
+      heads: [HEAD],
+      unjudged: [],
+    });
     expect(marked.body.warnings).toEqual([]);
   });
 

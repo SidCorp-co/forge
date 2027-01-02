@@ -215,7 +215,7 @@ describe("REQ-76 BC-7: the builder's own verdict", () => {
     expect(await latestOf(issue.id)).toMatchObject({ verdict: 'pass', byBuilder: true });
   });
 
-  it('standard with builder_verdict enforced records it, marked the builder\'s own, never refused', async () => {
+  it("standard with builder_verdict enforced records it, marked the builder's own, never refused", async () => {
     await profile('standard', { builder_verdict: 'enforce' });
     const req = await agreedRequirement();
     const issue = await issueTracing(req);

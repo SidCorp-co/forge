@@ -441,11 +441,7 @@ export async function recordVerdict(
     notCounted,
     countedUnderCutover: underCutover,
     byBuilder,
-  } = await countingOfOne(
-    tx,
-    issue.projectId,
-    { id: row.id, verdict: draft.verdict },
-  );
+  } = await countingOfOne(tx, issue.projectId, { id: row.id, verdict: draft.verdict });
   await keepFailAsCorrection(tx, {
     issue,
     verdictId: row.id,

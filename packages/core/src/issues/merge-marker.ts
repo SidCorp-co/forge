@@ -509,29 +509,10 @@ export async function applyMergeMarker(input: MergeMarkArgs): Promise<{
 
   const issue = await findIssueById(args.issue.id);
   if (!issue) throw notFound('issue not found');
-  const commitReading = stamp.reading ?? null;
+  const common = { issue, mark, markDetail, said, by, commitReading: stamp.reading ?? null };
   if (args.op !== 'mark') {
-    return {
-      issue,
-      action: 'unmarked',
-      mark,
-      markDetail,
-      artifacts: null,
-      said,
-      by,
-      commitReading,
-      landingEvidence: null,
-    };
+    return { ...common, action: 'unmarked', artifacts: null, landingEvidence: null };
   }
-  return {
-    issue,
-    action: stamp.result.wrote ? 'merged' : 'already_merged',
-    mark,
-    markDetail,
-    artifacts: stamp.result.artifacts,
-    said,
-    by,
-    commitReading,
-    landingEvidence: evidence,
-  };
+  const action = stamp.result.wrote ? 'merged' : 'already_merged';
+  return { ...common, action, artifacts: stamp.result.artifacts, landingEvidence: evidence };
 }

@@ -232,7 +232,7 @@ async function keptAsBuilder(
   expect(body.notCounted?.code).toBe('VERDICT_BY_BUILDER');
   for (const part of detail ?? []) expect(String(body.notCounted?.detail)).toContain(part);
   const [n] = await rows<{ n: number }>(
-    sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE id = ${String(body.verdictId)}`,
+    sql`SELECT count(*)::int AS n FROM criterion_verdicts WHERE id = ${String(body.verdictId)} AND issue_id = ${issueId}`,
   );
   expect(n?.n, 'the builder’s pass or short is kept').toBe(1);
 }

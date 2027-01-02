@@ -310,7 +310,10 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
       evidence: ['probe.log'],
     });
     expect(written.status, JSON.stringify(written.body)).toBe(201);
-    expect(written.body).toMatchObject({ byBuilder: true, notCounted: { code: 'VERDICT_BY_BUILDER' } });
+    expect(written.body).toMatchObject({
+      byBuilder: true,
+      notCounted: { code: 'VERDICT_BY_BUILDER' },
+    });
     await judge(issue, 2, 'fail', AFTER, null);
 
     const read = (await ok(api(token, 'GET', `/api/issues/${issue}/criteria`))) as {
@@ -349,7 +352,10 @@ describe('BC-2: a pass by the run that built the work never counts, whatever qa 
       expect(res.body).toMatchObject({ notCounted: null, countedUnderCutover: true });
     } else {
       expect(res.status, JSON.stringify(res.body)).toBe(201);
-      expect(res.body).toMatchObject({ byBuilder: true, notCounted: { code: 'VERDICT_BY_BUILDER' } });
+      expect(res.body).toMatchObject({
+        byBuilder: true,
+        notCounted: { code: 'VERDICT_BY_BUILDER' },
+      });
     }
   });
 });
