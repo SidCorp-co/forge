@@ -41,7 +41,12 @@ beforeAll(async () => {
   await addProjectMember(w.projectId, owner.id, 'owner');
   await addProjectMember(w.projectId, agent.id, 'member');
   w.owner = await userToken(owner.id);
-  w.issueId = (await createTestIssue(w.projectId, owner.id, 7, { status: 'in_progress', createdAt: new Date() })).id;
+  w.issueId = (
+    await createTestIssue(w.projectId, owner.id, 7, {
+      status: 'in_progress',
+      createdAt: new Date(),
+    })
+  ).id;
   const box = await pairTestBox(w.projectId, { pairedBy: owner.id, actsAs: agent.id });
   w.box = box.paneToken as string;
   const runId = await createTestRunSession(w.projectId, box.deviceId, new Date(), null);
@@ -117,7 +122,15 @@ describe('a write made in a run names that run on the issue’s activity', () =>
     await db.execute(sql`
       INSERT INTO activity_log (issue_id, actor_type, actor_id, actor_agency, action, payload)
       SELECT ${w.issueId}, 'user', id, 'agent', 'record.verdict',
-             ${JSON.stringify({ contract: 1, lead: null, fields: [{ key: 'verdict-id', value: verdict?.id }, { key: 'criterion', value: '1' }, { key: 'verdict', value: 'pass' }] })}::jsonb
+             ${JSON.stringify({
+               contract: 1,
+               lead: null,
+               fields: [
+                 { key: 'verdict-id', value: verdict?.id },
+                 { key: 'criterion', value: '1' },
+                 { key: 'verdict', value: 'pass' },
+               ],
+             })}::jsonb
         FROM users LIMIT 1`);
     expect((await feed()).find((r) => r.action === 'record.verdict')?.run).toBe(BOX_RUN);
   });
