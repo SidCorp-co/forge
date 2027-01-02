@@ -1,12 +1,11 @@
-// The capability cards of the Coolify doors past an existing target (ISS-2427, REQ-168;
-// `coolify-resource-routes.ts`), spread into the delivery doors' cards in `cards.ts`, and the
-// situation every Coolify card naming one app shares.
+// Cards of the Coolify doors past an existing target (ISS-2427, REQ-168), spread into `cards.ts`,
+// and the situation every Coolify card naming one app shares.
 
 import type { CapabilityCardBody } from '@forge/contracts/capability-cards';
 
 export const NAMES_THE_APP = {
   when: 'the project has several Coolify bindings, or the binding deploys several applications',
-  do: 'name the app the call changes in the body: `integrationId` is the deploy binding’s id, never the connection’s, and `resourceUuid` is one application that binding deploys, both read at GET /api/projects/:projectId/integrations/coolify (`integrations[].id`, `integrations[].targets[].resourceUuid`); send `integrationId` where the project holds several bindings and `resourceUuid` where the binding deploys several applications',
+  do: 'send `integrationId` where the project holds several bindings (`integrations[].id`, the binding’s, never the connection’s) and `resourceUuid` where it deploys several apps (`integrations[].targets[].resourceUuid`), read at GET …/integrations/coolify',
   watch:
     'leaving out a needed one is refused COOLIFY_INTEGRATION_UNRESOLVED or COOLIFY_TARGET_UNRESOLVED, naming what to send, with nothing written',
 };
@@ -21,10 +20,11 @@ export const COOLIFY_RESOURCE_CARDS = {
         when: 'the project needs a second application like a bound one (a blue/green pair, a worker)',
         do: 'send `from` (the bound app’s resourceUuid), the new `name`, its own `domains`, and the healthCheck and rolling it needs; Coolify copies the build pack, variables and health check',
         watch:
-          'an app the binding does not deploy is refused COOLIFY_APPLICATION_NOT_BOUND, a `server` other than the template’s COOLIFY_SERVER_NOT_BOUND; a write on production is made and recorded; where the project’s tier policy holds it, TIER_ACT_EXCEEDS: ask the person in the room for their word and record it at POST …/support/tier-approvals',
+          'an app the binding does not deploy is refused COOLIFY_APPLICATION_NOT_BOUND, a `server` other than the template’s COOLIFY_SERVER_NOT_BOUND; where the project’s tier policy holds it, TIER_ACT_EXCEEDS',
       },
     ],
     practice: [
+      'A write on production is made and recorded; on TIER_ACT_EXCEEDS, ask the person in the room for their word and record it at POST …/support/tier-approvals.',
       'It is created undeployed: check its variables on the env door, then deploy it.',
       'The answer’s rolling.blockers name what still stops a zero-downtime replace.',
     ],

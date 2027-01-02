@@ -21,8 +21,8 @@
       "bytes": 822
     },
     "packages/core/src/integration-door/cards.ts": {
-      "literals": 4,
-      "bytes": 1488
+      "literals": 3,
+      "bytes": 1059
     },
     "packages/core/src/issues/cards.ts": {
       "literals": 1,

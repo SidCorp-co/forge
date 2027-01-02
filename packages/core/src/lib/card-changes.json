@@ -70,9 +70,9 @@
     "by": "ISS-1251"
   },
   "DELETE /api/projects/:projectId/integrations/coolify/env/:key": {
-    "hash": "c15b6de3bf1c412c",
-    "on": "2026-12-31",
-    "by": "ISS-2404"
+    "hash": "31a2c83b4a8dd83e",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
   },
   "DELETE /api/skills/:id": {
     "hash": "8910533800930361",
@@ -140,7 +140,7 @@
     "by": "ISS-1251"
   },
   "PATCH /api/projects/:projectId/integrations/coolify/settings": {
-    "hash": "11a15bb89777c261",
+    "hash": "d916140f7e6c10c7",
     "on": "2027-01-02",
     "by": "ISS-2427"
   },
@@ -985,7 +985,7 @@
     "by": "ISS-2362"
   },
   "POST /api/projects/:projectId/integrations/coolify/applications/templated": {
-    "hash": "0c3791abf90f870c",
+    "hash": "b63a6271bbe32b7d",
     "on": "2027-01-02",
     "by": "ISS-2427"
   },
@@ -1245,14 +1245,14 @@
     "by": "ISS-2413"
   },
   "PUT /api/projects/:projectId/integrations/coolify/env/:key": {
-    "hash": "56e58814efdafe72",
-    "on": "2027-01-01",
-    "by": "ISS-2413"
+    "hash": "3e8b6af3f45b3c99",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
   },
   "PUT /api/projects/:projectId/integrations/coolify/mounts": {
-    "hash": "38594a38af94b15b",
-    "on": "2027-01-01",
-    "by": "ISS-2413"
+    "hash": "cb0a07a36ed0dda3",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
   },
   "PUT /api/questions/:id/plain": {
     "hash": "7cafe48d03f457a9",
