@@ -48,6 +48,7 @@ import type { IssueRow } from './read-service.js';
 import { issueCreateSchema, issueFiltersSchema } from './request-schemas.js';
 import { withheldAmong } from './standing-withheld-read.js';
 import { refuseLegacyStatusFields } from './status-input.js';
+import { threadPointersOf } from './thread-pointers.js';
 import { userVisibleShareOf } from './user-visible-share.js';
 
 /** The one issue the detail page reads, whichever door it was resolved through. */
@@ -90,8 +91,8 @@ export async function issueDetailOf(issue: IssueRow) {
       key: serialized.displayId,
       text: [issue.title, issue.description, issue.acceptanceCriteria].filter(Boolean).join('\n'),
     }),
-    comments: [],
-    activity: [],
+    // how many comments and activity entries it holds and where each is read, never an empty list (ISS-2429)
+    ...(await threadPointersOf(issue.id)),
   };
 }
 
