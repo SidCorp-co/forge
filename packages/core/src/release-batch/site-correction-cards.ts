@@ -35,6 +35,6 @@ export const SITE_CORRECTION_REST_CARDS = {
     redFlag: 'Leaving a release read fully shipped while one of its sites serves the old build.',
     family: 'release',
     audience: ['master'],
-    scenarios: [],
+    scenarios: ['a release read fully shipped while its web front served the old build (ISS-2224)'],
   },
 } satisfies Record<string, CapabilityCardBody>;

@@ -291,4 +291,13 @@ export const RELEASE_SCENARIOS: readonly CardScenario[] = [
     good: 'hold the reminder on its act with `decision: "hold"`, and declare live only what production serves',
     teaches: [/it is not an acknowledgement/i, /acknowledging is its own act/i],
   },
+  {
+    name: 'a release read fully shipped while its web front served the old build (ISS-2224)',
+    card: 'POST /api/projects/:projectId/releases/:version/site-corrections',
+    source: 'ISS-2224: server and bot went live, the web front never did, and no door could say so',
+    situation: 'A release recorded shipped on every site, one of which never went live',
+    bad: 'the release stayed fully shipped and its issues read live while the web front served the old build',
+    good: 'record the site `live: false` with reason, evidence and who it waits on, then `live: true` once it serves',
+    teaches: [/the release reads partly shipped/i, /reads fully shipped again/i],
+  },
 ];
