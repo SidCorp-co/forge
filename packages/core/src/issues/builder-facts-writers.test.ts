@@ -55,6 +55,7 @@ const WRITERS: Record<(typeof BUILDER_INPUT_TABLES)[number]['table'], readonly s
     'issues/mark-forward.ts',
     'issues/merge-correction.ts',
     'issues/merge-paths.ts',
+    'issues/merge-record-parts.ts',
     'issues/merge-record.ts',
     'issues/merged-head-backfill.ts',
     'issues/park-repoint.ts',
