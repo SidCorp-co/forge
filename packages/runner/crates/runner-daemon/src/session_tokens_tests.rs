@@ -19,8 +19,6 @@ fn done(path: &Path) {
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
 
-/// A token the map does not hold is told apart from a map that cannot be read,
-/// and each names the map and the way back.
 #[test]
 fn an_absent_token_and_an_unreadable_map_are_two_refusals_naming_the_map() {
     let path = scratch();
@@ -154,8 +152,7 @@ fn a_map_another_build_wrote_keeps_every_live_panes_capability() {
     done(&path);
 }
 
-/// A map whose entries carry an empty value is still refused whole, as
-/// ISS-1099 left it: a blank is damage, not another build's shape.
+/// A blank is damage, not another build's shape.
 #[test]
 fn an_entry_with_an_empty_value_still_refuses_the_map() {
     let path = scratch();
@@ -203,9 +200,7 @@ fn the_record_for_a_pane_is_its_newest_every_time() {
     done(&path);
 }
 
-/// FB-1511 (ISS-2284 c73): a pane whose capability was retired with its replacement is refused
-/// saying it was replaced, when, and which session serves the project now; the token itself is
-/// never written beside the map.
+/// The token itself is never written beside the map.
 #[test]
 fn a_retired_pane_is_refused_saying_it_was_replaced_when_and_who_serves_now() {
     let path = scratch();

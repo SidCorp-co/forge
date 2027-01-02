@@ -5,12 +5,9 @@ use std::sync::Arc;
 use super::Control;
 
 /// Open the run just declared at core before the declaration answers, and say what core holds.
-///
-/// Core holds a declared run only once its session is opened there, and the sweep that opened it
-/// came up to thirty seconds later (five minutes while rate-limited). A master that posted a
-/// verdict naming the run it had just declared was refused as if no run had been declared
-/// (adminhub-fe ISS-119, FB-508, ISS-1036). Not opened here, the run stands on the row and the
-/// sweep opens it as before. The ledger is not held while core answers.
+/// Core holds a declared run only once its session is open, and the sweep opened it up to minutes
+/// later, so a verdict naming the run just declared was refused. Not opened here, the sweep opens
+/// it as before. The ledger is not held while core answers.
 pub(crate) async fn open_at_declare(
     ctl: &Arc<Control>,
     opener: &Option<impl crate::run_record::SessionOpener>,
@@ -75,8 +72,7 @@ pub(crate) async fn open_at_declare(
             crate::run_record::Settled::Not(why) => {
                 format!("core holds no open session for run {run_id} yet: {why}")
             }
-            // A declare never answers success while core refuses the run's session (FB-1931):
-            // sidchat's declare over ISS-762 succeeded with the refusal as a side line.
+            // A declare never answers success while core refuses the run's session.
             crate::run_record::Settled::Ended(why) => {
                 return Err(format!(
                     "{why}; run {run_id} is not declared and the tree it cut is given back"

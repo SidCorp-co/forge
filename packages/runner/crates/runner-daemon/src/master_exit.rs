@@ -16,19 +16,15 @@ use runner_workspace::close_loop;
 pub struct Child {
     pub run_id: String,
     pub closed: bool,
-    /// The newest close mark the ledger stamped for it, in unix seconds. `None`
-    /// where no mark carries a time.
+    /// The newest close mark's time, in unix seconds.
     pub closed_at: Option<i64>,
 }
 
-/// One run a resident master still holds, named the way an operator who is
-/// about to end that master needs it named.
+/// One run a resident master still holds, named for an operator about to end that master.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldRun {
     pub run_id: String,
-    /// The master session the run answers to. Printed because a stand-down
-    /// that named a project's runs rather than this master's would ask an
-    /// operator to force past work belonging to somebody else.
+    /// Printed so a stand-down never asks an operator to force past another master's work.
     pub master_session_id: String,
     pub issues: Vec<String>,
     /// What its subagent's own evidence says. Whether that makes it over is
@@ -39,19 +35,15 @@ pub struct HeldRun {
 }
 
 /// What this box can say about the runs one project's resident master holds.
-///
-/// Three answers and not two. A `masters` row written before the session id
-/// was recorded makes the question structurally unanswerable, and reporting
-/// that as zero is what would let a stand-down end a pane holding work nobody
-/// checked (ISS-1118).
+/// Three answers, not two: an unanswerable question reported as zero would let a stand-down end a
+/// pane holding work nobody checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Holding {
     /// The master's identity is known and no run of its is still open.
     Nothing,
     /// The master's identity is known and these runs are still open.
     These(Vec<HeldRun>),
-    /// The identity could not be established, so no count is possible. Carries
-    /// what it was that could not be established.
+    /// The identity could not be established; carries what could not be.
     Unknown(String),
 }
 
@@ -104,9 +96,7 @@ pub fn holding(
 }
 
 /// A run its master closed, or one core never admitted, holds nothing while its close at core is
-/// still owed: it is over by the word of who declared it. A draining master named run 179a6ee9,
-/// ended and its session closed, as open (FB-1879, ISS-2284 c128). A run the box ended is still
-/// sent, marked, for core to weigh by its own evidence.
+/// still owed; a run the box ended is still sent, marked, for core to weigh by its own evidence.
 fn ended_for_good(run: &runner_core::ledger::Run) -> bool {
     matches!(
         run.ended_by.as_deref(),
@@ -199,8 +189,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// FB-1879 (ISS-2284 c128): a run its master closed leaves the held list at once, before its
-    /// close at core lands, so a draining master's drain names only runs still open.
     #[test]
     fn a_run_its_master_closed_is_held_no_longer_while_its_close_at_core_is_owed() {
         let dir = std::env::temp_dir().join(format!("forge-held-{}", uuid::Uuid::new_v4()));

@@ -1,16 +1,7 @@
-//! Daemon orchestration.
-//!
-//! Loop: connect WS → subscribe `device:<id>` → heartbeat every 30s → ask
-//! which issues are admissible, keep a resident master up for each project
-//! that has some, and nudge it. The runs
-//! are the master's own subagents and never reach this process. Interactive
-//! chat (`agent:start` / `agent:send` / `agent:interrupt` / `agent:steer`) is handled out-of-band
-//! by `chat`, under its own concurrency budget (ISS-321).
-//!
-//! The job kinds with no issue to rank — `release_batch` and `smoke` — do NOT
-//! go to a master. They sit in the JOBS
-//! pool and reach this box through `pool_jobs`, which opens a pane per job and
-//! supervises it here (ISS-1080).
+//! Daemon orchestration: connect WS, subscribe `device:<id>`, heartbeat every 30s, keep a resident
+//! master up for each project with admissible issues and nudge it; its runs are its own subagents.
+//! Interactive chat is `chat`'s, under its own budget. `release_batch` and `smoke` have no issue to
+//! rank, so they reach this box through `pool_jobs`, which supervises a pane per job, never a master.
 mod actors;
 pub mod adopted;
 mod ancestry_read;
@@ -388,8 +379,7 @@ async fn close_parked_sessions(runner: &Arc<ClaudeCodeRunner>) -> usize {
 /// daemon it replaced installed, and the forge-master skill and orientation in every checkout.
 /// Answers whether core said which projects are assigned here; where it did not, the start's
 /// pass is owed and `checkout_passes::start_pass_once_core_answers` runs it again when core does.
-/// What a fire's session owed core of its worktrees when the service that ran it stopped, sent now
-/// (ISS-2284 c129): a restart ended agenfold's run 63a3944e and nothing was ever sent.
+/// What a fire's session owed core of its worktrees when the service that ran it stopped, sent now.
 fn send_owed_left_work(client: &CoreClient) {
     let client = client.clone();
     tokio::spawn(async move { runner_agent::report_owed_left_work(&client).await });

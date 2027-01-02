@@ -1,5 +1,4 @@
-//! `run declare` over a tree that stands, and with `--cut`, against a real repository and the
-//! daemon's own declaration path (ISS-1016).
+//! `run declare` over a standing tree and with `--cut`, against a real repository and declaration path.
 
 use super::super::*;
 use super::Cut;
@@ -51,8 +50,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
-/// A scratch directory holding a repository with one commit and the master's own batch tree at
-/// `<repo>/.claude/worktrees/batch-iss-82`, removed when the test ends.
+/// A repository with one commit and the master's batch tree at `.claude/worktrees/batch-iss-82`.
 struct Box_ {
     dir: PathBuf,
     repo: PathBuf,
@@ -233,8 +231,7 @@ fn runs(ctl: &Arc<Control>) -> usize {
         .len()
 }
 
-/// FB-522: the master's own batch tree, declared over to read one secret, is recorded as adopted
-/// — which is what every release and the reaper then leave in place.
+/// The master's own batch tree is recorded as adopted, which every release and the reaper leave in place.
 #[tokio::test]
 async fn a_tree_that_already_stands_is_declared_adopted() {
     let b = Box_::new();
@@ -248,8 +245,6 @@ async fn a_tree_that_already_stands_is_declared_adopted() {
     );
 }
 
-/// `--cut` has the box cut the tree from the master's checkout on a new branch, and the run is
-/// recorded as having created it.
 #[tokio::test]
 async fn a_tree_cut_by_the_declaration_is_recorded_created() {
     let b = Box_::new();
@@ -398,9 +393,7 @@ async fn a_cut_from_a_branch_origin_cannot_give_is_refused_and_cuts_nothing() {
     assert_eq!(runs(&ctl), 1, "a refused cut recorded a run");
 }
 
-/// With no `--from`, the base is the remote's default branch; a checkout whose `origin` names none
-/// is refused naming `--from`, and nothing is cut — never a tree cut from wherever `HEAD` is, which
-/// no release could read landed work against.
+/// Never a tree cut from wherever `HEAD` is, which no release could read landed work against.
 #[tokio::test]
 async fn a_cut_with_no_base_to_name_is_refused_naming_from() {
     let b = Box_::new();
@@ -525,10 +518,8 @@ async fn a_cut_the_ledger_refuses_is_taken_back() {
     assert_eq!(runs(&ctl), 1);
 }
 
-/// ISS-1637 criterion 6: a scope builder resumed with a new issue takes its run at declaration, no
-/// Agent dispatch between, and two issues in turn bind both runs even while a plain declaration
-/// still waits for a dispatch that has not come. Before this, the waiting run refused every later
-/// declaration ("no subagent has bound it yet") and a resumed builder never bound any.
+/// A scope builder resumed with a new issue takes its run at declaration, with no Agent dispatch
+/// between, even while a plain declaration still waits for its dispatch.
 #[tokio::test]
 async fn a_resumed_builder_binds_each_issue_in_turn_beside_an_unbound_declaration() {
     let b = Box_::new();
@@ -682,9 +673,6 @@ fn ctl_with_core(b: &Box_, client: runner_transport::CoreClient) -> Arc<Control>
 
 const UNAGREED: &str = r#"{"error":{"code":"REQUIREMENT_REVISION_NOT_CURRENT","refusals":[{"code":"REQUIREMENT_REVISION_NOT_CURRENT","path":"","detail":"requirement REQ-9: its head is not set; a job is given only a current revision. Only a member holding project.write lifts this, by accepting a requirement revision: revision 2 is accepted at POST /api/projects/p/requirements/REQ-9/revisions/2/accept"}]}}"#;
 
-/// FB-1931 (ISS-2284 c130): a builder over an issue whose requirement has no current revision is
-/// refused at declare by the preflight, naming the requirement and who accepts its revision, and
-/// no row is written.
 #[tokio::test]
 async fn a_builder_over_a_requirement_with_no_current_revision_is_refused_before_any_row() {
     let b = Box_::new();
@@ -715,9 +703,8 @@ async fn a_builder_over_a_requirement_with_no_current_revision_is_refused_before
 
 const UNDECLARED: &str = r#"{"error":{"code":"POLICY_UNDECLARED","refusals":[{"code":"POLICY_UNDECLARED","path":"","detail":"project p declares no policy"}]}}"#;
 
-/// FB-1931: where the preflight admitted it (a core from before it asked, or a revision withdrawn
-/// between the two), the open core refuses is the declare's answer: not ok, the row ended, the tree
-/// given back. Sidchat's declare over ISS-762 succeeded with the refusal as a side line.
+/// Where the preflight admitted it (an older core, or a revision withdrawn between), the open core
+/// refuses is the declare's answer: not ok, the row ended, the tree given back.
 #[tokio::test]
 async fn a_declare_never_succeeds_while_core_refuses_the_runs_session() {
     let unagreed: fn(&str) -> (u16, &'static str) = |path| match path {

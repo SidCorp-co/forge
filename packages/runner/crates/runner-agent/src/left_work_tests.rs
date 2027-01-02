@@ -1,5 +1,4 @@
-//! Planted as agenfold's cleanup run 63a3944e left its box: a worktree it cut, a tested commit on
-//! its branch that no remote holds, and the checkout's own tree untouched (ISS-2284 c129).
+//! Planted as a cleanup run left its box: a worktree it cut, an unpushed tested commit, the checkout untouched.
 
 use super::*;
 use crate::chat_checkout_test_repo::Repos;
@@ -212,10 +211,8 @@ async fn left_work_core(
     (CoreClient::new(format!("http://{addr}"), "token"), seen)
 }
 
-/// ISS-2284 c129 and c70, planted as agenfold's run 63a3944e ended: the runner service restarted
-/// under a fire's session that had committed and not pushed. The report it owed is kept from the
-/// turn's start, and the next start sends it naming the commit; one core refuses stays owed, and
-/// one owed past two days is dropped unsent.
+/// The runner restarted under a session that committed and did not push: the next start sends the owed
+/// report naming the commit; one core refuses stays owed, one owed past two days is dropped unsent.
 #[tokio::test]
 async fn a_report_owed_when_the_service_restarted_is_sent_by_the_next_start() {
     let repos = Repos::new();

@@ -186,15 +186,12 @@ pub(crate) fn report_once_ended(
     });
 }
 
-/// One report a fire's session owes core, kept on disk from the turn's start until it is sent, so a
-/// restart of the runner service that ends the session still sends it (ISS-2284 c129, c70: agenfold's
-/// run 63a3944e ended by a restart, and nothing was sent).
+/// Kept on disk from the turn's start until sent, so a runner restart that ends the session still sends it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Owed {
     pub session_id: String,
     pub checkout: String,
-    /// When the turn began, in seconds since the epoch.
     pub since: u64,
 }
 
@@ -218,7 +215,6 @@ fn owed_file(dir: &Path, session_id: &str) -> PathBuf {
     dir.join(format!("{safe}.json"))
 }
 
-/// Keep `watch`'s report as owed by `session_id` over `checkout`, until it is sent.
 pub(crate) fn owe(watch: Option<&Watch>, session_id: &str, checkout: &str) {
     let (Some(watch), Some(dir)) = (watch, owed_dir()) else {
         return;
@@ -257,8 +253,6 @@ pub(crate) fn owed_in(dir: &Path) -> Vec<Owed> {
         .collect()
 }
 
-/// Send every report a session still owed when this process started: its process ended with the
-/// service that ran it. One past [`OWED_FOR`] is dropped and said; one core does not take stays.
 pub async fn report_owed(client: &CoreClient) {
     let Some(dir) = owed_dir() else { return };
     report_owed_in(client, &dir, SystemTime::now()).await;
@@ -283,7 +277,6 @@ pub(crate) async fn report_owed_in(client: &CoreClient, dir: &Path, now: SystemT
     }
 }
 
-/// Tell core what the session's worktrees hold; whether core took it.
 pub(crate) async fn report(
     client: &CoreClient,
     session_id: &str,

@@ -189,24 +189,10 @@ pub(crate) async fn fetch_within<T: DeserializeOwned>(
     decode(send_within(req, what, deadline).await?, what).await
 }
 
-/// The constraints a refusal names, where it names any.
-///
-/// Core answers a body no validator accepts with `400` in the refusal envelope,
-/// one row per violated rule under `error.refusals`, each at a JSON pointer
-/// into the request (`lib/refusal.ts:requestRefusals`). A core from before
-/// ISS-186 answers `z.flattenError` under `details` instead, as
-/// `details.fieldErrors.<field>` or `details.formErrors`, and both are read
-/// until every core this runner pairs with serves the envelope. Either is a
-/// statement about the bytes that were sent and not about the moment they
-/// were sent in: a caller re-sending them is refused exactly as it was the
-/// first time, which is how one run spent 240 attempts on one declaration
-/// (ISS-1284).
-///
-/// The test is what the answer NAMES rather than the code it carries. A
-/// refusal with no constraint in it leaves a caller nothing to print and
-/// nothing to act on, so it keeps whatever retry it has rather than being
-/// guessed terminal; a `409` or a `5xx` names the world instead of the payload
-/// and is not asked about here at all.
+/// The constraints a refusal names, where it names any: `error.refusals` in the envelope
+/// (`lib/refusal.ts:requestRefusals`), or an older core's `z.flattenError` under `details`. Either is
+/// about the bytes sent, so re-sending them is refused the same; a refusal naming no constraint keeps
+/// its caller's retry rather than being guessed terminal.
 pub(crate) fn constraints(status: u16, body: &str) -> Option<Vec<String>> {
     if status != 400 {
         return None;

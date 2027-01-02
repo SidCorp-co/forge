@@ -9,12 +9,9 @@
 //! did not answer, a hold it waits behind) gets a run session opened for
 //! it, and the session id core minted is written back onto the row.
 //!
-//! That write-back is what starts everything else. `recovery::reconcile` beats a
-//! run session core's verdict keeps, so the session stops being beaten the moment this
-//! box's master dies; core's `reapDeadRunSessions` then fails the session and
-//! `returnIssuesForRun` puts every issue back at the status it held when the run
-//! opened. None of that machinery is new — it ran 358 times out of 358 before
-//! 2026-09-13 and has had nothing to read since.
+//! That write-back starts everything else: `recovery::reconcile` beats the session until this box's
+//! master dies, then core's `reapDeadRunSessions` fails it and `returnIssuesForRun` puts every issue
+//! back at the status it held when the run opened.
 
 use runner_core::checkpoint;
 use runner_core::ledger::Ledger;
@@ -95,17 +92,8 @@ impl SessionResumer for CoreSessions<'_> {
 }
 
 /// The one part of a declaration this box computes fresh on every sweep.
-///
-/// Everything else in the payload is read off the run's own row, so a
-/// constraint core names on it is as true at the 223rd attempt as at the 1st.
-/// The gate condition is not: `degraded::report` recounts it each sweep, and a
-/// count that has rolled out of its window or a reason list that has shrunk
-/// makes a refusal of it one a later sweep may legitimately get past. Ending
-/// the run on that would trade this defect for its mirror image — a run killed
-/// over a telemetry field. ISS-1192 keeps the two sides' bounds in one fixture,
-/// so this is a narrow door rather than an open one, and it is a door because
-/// the rule this file follows is *the payload cannot change*, which is a claim
-/// about this field and not about the status code (ISS-1284).
+/// A refusal of it is one a later sweep may get past, since `degraded::report` recounts it, so a
+/// constraint on it never ends the run: a run is never killed over a telemetry field.
 const RECOMPUTED_EACH_SWEEP: &str = "gate: ";
 
 /// How long a run core refused to open waits before its open is sent again.

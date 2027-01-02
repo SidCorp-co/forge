@@ -1,6 +1,4 @@
-//! The capabilities this box retired with the panes they were minted for, kept beside the map by a
-//! digest of the token, never the token, so a replaced pane's refused frame can say it was replaced,
-//! when, and that it is not the master now (FB-1511, ISS-2284 c73).
+//! Retired capabilities, keyed by the token's digest, never the token, so a replaced pane is told so.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -10,10 +8,8 @@ use sha2::{Digest, Sha256};
 
 use super::Minted;
 
-/// How many retirements are kept; the oldest goes first.
 const KEPT: usize = 64;
 
-/// One retired capability: whom it was minted for and when this box retired it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Retired {
@@ -21,12 +17,10 @@ pub struct Retired {
     pub project: String,
     pub slug: Option<String>,
     pub pane: String,
-    /// When it was retired, in ms since the epoch.
     pub retired_at: i64,
 }
 
 impl Retired {
-    /// When it was retired, as an RFC 3339 UTC time.
     pub fn at(&self) -> String {
         crate::head_read::rfc3339_utc(self.retired_at / 1000)
     }
@@ -47,8 +41,6 @@ fn load(at: &Path) -> HashMap<String, Retired> {
         .unwrap_or_default()
 }
 
-/// Record `gone` as retired at `now`, keeping the newest [`KEPT`]. A file that cannot be written
-/// loses only these words: the refusal then reads as it did before it.
 pub(super) fn note(map: &Path, gone: &[(String, Minted)], now: i64) {
     if gone.is_empty() {
         return;
@@ -85,7 +77,6 @@ pub(super) fn note(map: &Path, gone: &[(String, Minted)], now: i64) {
     }
 }
 
-/// The retirement of `token`, where this box noted one.
 pub(super) fn of(map: &Path, token: &str) -> Option<Retired> {
     load(&path_beside(map)).remove(&digest(token))
 }

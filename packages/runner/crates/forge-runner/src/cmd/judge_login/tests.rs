@@ -1,6 +1,5 @@
-//! `judge-login` against a stub deployment on loopback: the sign-in it makes, the session it
-//! writes, what it refuses, and the close that removes it (ISS-959). Nothing here reaches a real
-//! deployment or reads a real secret.
+//! `judge-login` against a stub deployment on loopback: the sign-in, the session it writes, what it
+//! refuses and the close that removes it. Nothing here reaches a real deployment or secret.
 
 use std::sync::{Arc, Mutex};
 
@@ -303,8 +302,7 @@ fn forge_secret() -> String {
     }))
 }
 
-/// Core's answer to the read: the one secret, and the deployment the run judges, whose `/api`
-/// paths are answered by the `api` service — the stub.
+/// Core's answer to the read: the one secret, and the deployment whose `api` service is the stub.
 fn answer(api: &str, value: &str) -> Value {
     json!({
         "jobId": null,
@@ -408,8 +406,7 @@ async fn no_file_judge_login_writes_holds_the_password() {
         "{line}"
     );
     assert!(line.ends_with("recorded on run x"), "{line}");
-    // ISS-2284 c126 (FB-1841): an app that replaces its refresh cookie on each use takes the file in
-    // one context; the line says so, how to carry it to the next, and what the sign-in page means
+    // an app rotating its refresh cookie on each use takes the file in one context, and the line says so
     let browser = line.find("- Browser:").unwrap();
     let one_at_a_time = line.find("One context at a time").unwrap();
     assert!(browser < one_at_a_time, "{line}");

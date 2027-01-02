@@ -260,21 +260,9 @@ pub(crate) fn admission_line(admission: &Admission, slug: &str) -> String {
     }
 }
 
-/// The second answer, which `alive` cannot give.
-///
-/// A pane is a fact about tmux. Whether this box's OWNER stood the project
-/// down is a fact about what they decided, and on 2026-09-20 those two answers
-/// differed for nine hours with nothing here able to report it.
-/// Read by slug rather than through the `masters` row: a project can be stood
-/// down before this box has ever placed a master for it, and a lookup that
-/// needs a pane row would answer "nothing is standing it down" about a project
-/// that is standing down right there in the ledger.
-///
-/// It answers for the ledger and for nothing else. The arm below used to say
-/// "driving — this box places a master for {slug} whenever there is work for
-/// one", which is a claim about placement that this function's one input
-/// cannot support: a `draining` runner places none. The placement answer is
-/// `admission_line`'s.
+/// The second answer, which `alive` cannot give: whether the owner stood the project down. Read by
+/// slug, never through the `masters` row, since a project can be stood down before this box placed a
+/// master for it. It answers for the ledger alone; the placement answer is `admission_line`'s.
 pub(crate) fn standing_line(led: Option<&Ledger>, slug: &str) -> String {
     let Some(led) = led else {
         return "unknown — this box's ledger could not be opened, so what its owner decided about \

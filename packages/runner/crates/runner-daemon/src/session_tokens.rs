@@ -36,17 +36,9 @@
 //! refusing them would refuse every master on the box at the upgrade. A file
 //! in neither shape is refused by name.
 //!
-//! Two builds share the map, and ISS-1306 is what that cost when each assumed
-//! it was alone. On 2026-11-18 the dev.723 runner placed a background master
-//! under the name of a tmux pane still running, and its `mint` dropped that
-//! pane's entry, since an entry for the same pane name was taken to be a pane
-//! that was gone. The start failed and the withdrawal took the session's other
-//! entries with it. From 03:49Z every frame the old panes sent was refused as a
-//! bare `unknown_token`. So a mint now adds and drops nothing: the entries it
-//! replaces go in [`SessionTokens::settle`], once the new pane is up, and a
-//! pane that never started has its own token withdrawn and nothing else. An
-//! entry this build cannot read is kept as written and honoured for nothing,
-//! and it no longer makes the map unreadable for every other pane.
+//! Two builds share the map, so a mint adds and drops nothing: the entries it replaces go in
+//! [`SessionTokens::settle`] once the new pane is up, a pane that never started has only its own
+//! token withdrawn, and an entry this build cannot read is kept as written and honoured for nothing.
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;

@@ -92,20 +92,10 @@ fn unanswered_inherited(
     }
 }
 
-/// Why core would not open a run over these issues, asked at declare time, or `None`.
-///
-/// A declaration is a row on this box and nothing else, so before this a run over an issue
-/// a live `blocks` edge holds was accepted here, refused by core at every sweep, and
-/// never reported to the master that dispatched it (HOP ISS-46, 19 refusals in 10
-/// minutes). Core answers with the function the open calls, so the two cannot disagree.
-///
-/// Only a hold core names, or an issue at rest core names, is a refusal: the box reads no issue
-/// status of its own, so what core admits is declared. A run over issues all closed, a release
-/// judge, is one core admits (ISS-576). A core that cannot be reached, a box with no
-/// core client, a token core will not take, and a core from before the route all leave the
-/// declaration to be written as it always was, because the open at the next sweep asks the
-/// same question and a master must still be able to declare while core is down. That
-/// silence is logged by name, never swallowed.
+/// Why core would not open a run over these issues, asked at declare time, or `None`; core answers
+/// with the function the open calls, so the two cannot disagree. Only a refusal core names refuses:
+/// a core that cannot be reached or answer leaves the declaration to be written, logged by name,
+/// because the next sweep's open asks the same and a master must declare while core is down.
 pub(crate) async fn preflight_refusal(
     core: Option<&runner_transport::CoreClient>,
     project_id: &str,
@@ -280,13 +270,8 @@ fn keys_refusal(issue_keys: &[String]) -> Option<String> {
             "`{bad}` is not an issue reference — a declaration takes one per issue the subagent is being given, each a display id such as `ISS-42` or your project's own prefix, or the bare number. Nothing was recorded"
         ));
     }
-    // Refused here rather than trimmed to fit: the keys are what the caller
-    // declared and dropping the seventeenth would be this box deciding which
-    // issue the run is not about. Refused here rather than downstream because
-    // core's refusal arrives at a sweep and not at this pane — one declaration
-    // of 27 keys was answered `400` every twenty seconds for an hour and
-    // forty-seven minutes, and the master that built it never saw one of them
-    // (ISS-1284).
+    // Refused, never trimmed: dropping a key would be this box deciding which issue the run is not
+    // about. Refused here because core's refusal arrives at a sweep, never at this pane.
     let cap = runner_transport::run_sessions::MAX_ISSUE_KEYS;
     (issue_keys.len() > cap).then(|| format!(
         "a run carries at most {cap} issues and this declaration names {}. Core refuses more by name and the refusal reaches this box's sweep rather than this pane, so the run would be opened nowhere and retried for ever. Declare the work in groups of {cap} or fewer. Nothing was recorded",
