@@ -36,10 +36,6 @@
       "literals": 1,
       "bytes": 272
     },
-    "packages/core/src/onboarding/prompt.ts": {
-      "literals": 8,
-      "bytes": 9787
-    },
     "packages/core/src/product-door/design-tool.cards.ts": {
       "literals": 2,
       "bytes": 864

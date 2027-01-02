@@ -5,7 +5,7 @@
 
 import type { RevisionChanges } from '@forge/contracts/workflows';
 import { designDiff } from './design-diff.js';
-import { readStoredWorkflow } from './schema.js';
+import { readStoredWorkflow, type WorkflowWrite } from './schema.js';
 
 const TYPE_WORDS: Record<string, string> = { ENTRY: 'Start', EXIT: 'End' };
 
@@ -23,6 +23,15 @@ export function revisionChangesOf(before: unknown, after: unknown): RevisionChan
   const was = readStoredWorkflow(before);
   const now = readStoredWorkflow(after);
   if (!was || !now) return null;
+  return changesBetween(was, now);
+}
+
+/** What one write changed: a create against an empty design, so every step it draws reads added. */
+export function writeChangesOf(before: WorkflowWrite | undefined, after: WorkflowWrite) {
+  return changesBetween(before ?? { ...after, steps: [], edges: [] }, after);
+}
+
+function changesBetween(was: WorkflowWrite, now: WorkflowWrite): RevisionChanges {
   const diff = designDiff(was, now);
   const titleOf = new Map([...was.steps, ...now.steps].map((s) => [s.id, stepName(s)]));
   const steps: RevisionChanges['steps'] = { added: [], removed: [], changed: [] };

@@ -6198,6 +6198,20 @@
       "breakpoints": true
     },
     {
+      "idx": 1002,
+      "version": "7",
+      "when": 1871251200000,
+      "tag": "1015_the_workflow_design_guide_says_a_products_design_never_draws_forge_or_its_agents",
+      "breakpoints": true
+    },
+    {
+      "idx": 1003,
+      "version": "7",
+      "when": 1871337600000,
+      "tag": "1016_the_onboarding_jobs_method_is_taught_from_knowledge",
+      "breakpoints": true
+    },
+    {
       "idx": 1005,
       "version": "7",
       "when": 1871510400000,

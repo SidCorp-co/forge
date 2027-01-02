@@ -62,6 +62,7 @@ export type WorkflowOutcome =
       row: StoredWorkflow;
       document: WorkflowWrite;
       created: boolean;
+      before?: WorkflowWrite;
       /** Why the `issue` a write named was not used: it proposed no design to draw under it. */
       issueUnused?: string;
     }
@@ -285,6 +286,7 @@ export async function updateWorkflow(input: {
         ok: true,
         row,
         document: stored,
+        before: stored,
         created: false,
         ...withIssueUnused(
           designIssueId,
@@ -365,6 +367,7 @@ export async function updateWorkflow(input: {
         ? { ...next, designStatus: 'approved', approvedRevision: next.revision }
         : { ...next, designStatus: design.status },
       document: doc,
+      before: stored,
       created: false,
       ...withIssueUnused(
         designIssueId,

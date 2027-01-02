@@ -10,7 +10,9 @@ import {
   type WorkflowSummaryView,
 } from '@forge/contracts/workflows';
 import { HTTPException } from 'hono/http-exception';
+import { writeChangesOf } from './design-changes.js';
 import type { DesignView } from './design-service.js';
+import type { WorkflowWrite } from './schema.js';
 import type { workflowView } from './service.js';
 
 type WorkflowView = ReturnType<typeof workflowView>;
@@ -184,5 +186,35 @@ export function designWriteAnswerOf(
     documents:
       'not carried; read one with design_get view=steps revision=<n>, or send view=full to this write',
     ...(design.designIssue ? { designIssue: design.designIssue } : {}),
+  };
+}
+
+/** A create's or revise's answer (ISS-87 c4): the act, the design's head, and what the write changed. */
+export function workflowWriteAnswerOf(
+  view: WorkflowView,
+  act: 'create' | 'revise',
+  written: { document: WorkflowWrite; before?: WorkflowWrite | undefined },
+) {
+  const doc = view.document as unknown as Record<string, unknown>;
+  const changed = writeChangesOf(act === 'create' ? undefined : written.before, written.document);
+  const nothing =
+    Object.values(changed.steps).every((l) => l.length === 0) &&
+    Object.values(changed.edges).every((n) => n === 0);
+  return {
+    act,
+    head: {
+      workflowId: view.workflowId,
+      flow: view.document.flow,
+      title: typeof doc.title === 'string' ? doc.title : view.document.flow,
+      status: view.design.status,
+      revision: view.revision,
+      approvedRevision: view.design.approvedRevision,
+      stepCount: listIn(doc, 'steps').length,
+      edgeCount: listIn(doc, 'edges').length,
+      writerName: view.writerName,
+      updatedAt: view.document.updatedAt,
+    },
+    changed: nothing ? null : changed,
+    document: 'not carried; read it with design_get view=full, or send view=full to this write',
   };
 }
