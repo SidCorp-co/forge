@@ -24,7 +24,12 @@ import {
   weighWentOut,
   wentOutParts,
 } from './release-read.js';
-import { type DraftPart, placeDraft, weighDraft } from './release-read-draft.js';
+import {
+  type DraftPart,
+  offerDraftWeighing,
+  placeDraft,
+  weighDraft,
+} from './release-read-draft.js';
 import { buildOfIssue, type Part, summaryOf } from './release-read-views.js';
 import type { ViewerFacts } from './release-view.js';
 import { rosterJudgedAt } from './roster-judgement.js';
@@ -77,11 +82,16 @@ export async function listReleasesInPlay(
   projectId: string,
   viewer: ViewerFacts | null,
 ): Promise<Pick<ReleaseListResponse, 'releases'>> {
-  const held = await heldChoice(projectId, 'inPlay');
-  const { releases } = held
-    ? await summariseListed(projectId, viewer, held.chosen, false, held.roster)
-    : await summariseChosen(projectId, viewer, inPlayOf);
-  return { releases };
+  const weighed = offerDraftWeighing(projectId);
+  try {
+    const held = await heldChoice(projectId, 'inPlay');
+    const chosen = held?.chosen ?? (await chooseListed(projectId, inPlayOf));
+    const summary = summariseListed(projectId, viewer, chosen, false, held?.roster);
+    weighed();
+    return { releases: (await summary).releases };
+  } finally {
+    weighed();
+  }
 }
 
 const inPlayOf = (listed: Part[]): Part[] => listed.filter((p) => mayStillWait(p.state));

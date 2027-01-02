@@ -21,6 +21,7 @@ import { shippedReleasesOf } from '../pipeline/index.js';
 import { readReleaseMode } from '../project-config/index.js';
 import {
   draftReleaseIssueIds,
+  draftWeighed,
   nextDraftVersion,
   readReleaseOwes,
   runClaimsOf,
@@ -57,10 +58,12 @@ export async function readReleaseFacts(
     mode === 'manual' || mode === 'approval' ? nextDraftVersion(projectId) : null,
     mode === 'automatic' ? readReleaseLags(projectId, at) : [],
     mode === 'automatic' ? [] : namedHolders(RELEASE_ACT_PERMISSION[mode], projectId),
-    // who owes the release act is the one rule's, read with what the draft carries (ISS-1058)
+    // who owes the release act is the one rule's (ISS-1058), asked after this read's draft weighing asked its notes (ISS-2276)
     mode === 'automatic'
       ? undefined
-      : draftReleaseIssueIds(projectId).then((ids) => readReleaseOwes(projectId, ids)),
+      : Promise.all([draftReleaseIssueIds(projectId), draftWeighed(projectId)]).then(([ids]) =>
+          readReleaseOwes(projectId, ids),
+        ),
   ]);
   return {
     mode,

@@ -1,5 +1,6 @@
 // The draft placed among the releases, then weighed only where a read shows it (ISS-1070).
 
+import { heldRead, offerRead } from '../db/read-memo.js';
 import { waitingRows } from '../issues/index.js';
 import { holderNames } from '../permissions/index.js';
 import { collectReleaseBlockers } from './blockers.js';
@@ -50,6 +51,18 @@ export async function placeDraft(projectId: string): Promise<DraftPart | null> {
       draftDecidable: false,
     },
   };
+}
+
+const weighingKey = (projectId: string) => `draftWeighing:${projectId}`;
+
+export function offerDraftWeighing(projectId: string): () => void {
+  let weighed = () => {};
+  void offerRead(weighingKey(projectId), () => new Promise<void>((r) => (weighed = r)));
+  return () => weighed();
+}
+
+export async function draftWeighed(projectId: string): Promise<void> {
+  await heldRead<void>(weighingKey(projectId));
 }
 
 export async function weighDraft(projectId: string, part: Part): Promise<void> {
