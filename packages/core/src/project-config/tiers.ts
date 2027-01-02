@@ -123,6 +123,12 @@ export async function admittedAt(
   return (await approvalFor(projectId, resources, decision.act)) !== null;
 }
 
+/** What the act's record names where it is not the tier resource: the app or database acted on. */
+export interface RecordedAs {
+  resource: { kind: string; name: string | null };
+  detail?: ProductionActDetail;
+}
+
 export async function requireAgentTier(
   projectId: string,
   agency: 'human' | 'agent' | string,
@@ -131,20 +137,22 @@ export async function requireAgentTier(
   grantors: string,
   instead?: string | ((tier: TierDecision['tier']) => string),
   door: string | null = `${resource.kind}.${act}`,
+  recordedAs?: RecordedAs,
 ): Promise<void> {
   if (agency !== 'agent') return;
   const decision = await tierDecisionOf(projectId, resource, act);
   const word = decision.reach === 'approval' ? await approvalFor(projectId, [resource], act) : null;
   if (decision.reach === 'allow' || word) {
     if (door === null) return;
+    const detail = { ...recordedAs?.detail, ...(word ? approvalDetail(word) : {}) };
     await recordProductionAct({
       projectId,
       tier: decision.tier,
       act,
       door,
-      resource: { kind: resource.kind, name: resource.name ?? null },
+      resource: recordedAs?.resource ?? { kind: resource.kind, name: resource.name ?? null },
       agency,
-      ...(word ? { detail: approvalDetail(word) } : {}),
+      ...(Object.keys(detail).length > 0 ? { detail } : {}),
     });
     return;
   }

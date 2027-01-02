@@ -22,11 +22,20 @@ export {
 } from './coolify/log-fetch.js';
 export { runtimeLogHint } from './coolify/runtime-log-hint.js';
 export {
+  type ApplicationPatch,
+  type ApplicationSettings,
+  buildResourceClient,
+  type CoolifyBackupRun,
+  type CoolifyBackupSchedule,
+  CoolifyResourceClient,
+} from './coolify/resource-client.js';
+export {
   type DeployCaller,
   type SentDeploy,
   sentDeploysOf,
 } from './coolify/sent-deploys.js';
 export type {
+  CoolifyBoundDatabase,
   CoolifyConfig,
   CoolifySecrets,
   CoolifyTarget,

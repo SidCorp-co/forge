@@ -48,6 +48,13 @@ const ROUTE_ABILITIES: { match: RegExp; ability: string }[] = [
   { match: /^GET \/api\/v1\/servers\b/, ability: 'read' },
   { match: /^GET \/api\/v1\/projects\b/, ability: 'read' },
   { match: /^POST \/api\/v1\/projects$/, ability: 'write' },
+  // ISS-2427: templating an application, its settings, and a bound database's backups and restores
+  { match: /^POST \/api\/v1\/applications\/[^/]+\/clone$/, ability: 'write' },
+  { match: /^PATCH \/api\/v1\/applications\/[^/]+$/, ability: 'write' },
+  { match: /^PATCH \/api\/v1\/databases\/[^/]+\/backups\/[^/]+$/, ability: 'deploy' },
+  { match: /^POST \/api\/v1\/databases\/[^/]+\/backups$/, ability: 'write' },
+  { match: /^POST \/api\/v1\/databases\/[^/]+\/imports$/, ability: 'deploy' },
+  { match: /^GET \/api\/v1\/databases\b/, ability: 'read' },
 ];
 
 /** The `api.ability:*` name a route requires, or `null` for a route not in the table. */
@@ -112,7 +119,7 @@ export class CoolifyClient {
     this.fetchImpl = opts.fetchImpl ?? guardedFetch;
   }
 
-  private async request<T>(
+  protected async request<T>(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     body?: unknown,

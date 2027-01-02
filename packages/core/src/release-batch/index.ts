@@ -38,6 +38,19 @@ export {
 export { deleteCoolifyEnv, listCoolifyEnv, setCoolifyEnv } from './coolify-env.js';
 export { listCoolifyMounts, writeCoolifyMount } from './coolify-mounts.js';
 export {
+  createCoolifyBackup,
+  listCoolifyBackupRuns,
+  listCoolifyBackups,
+  readCoolifyRestore,
+  restoreCoolifyBackup,
+  runCoolifyBackup,
+} from './coolify-backups.js';
+export {
+  createCoolifyFromTemplate,
+  readCoolifySettings,
+  setCoolifySettings,
+} from './coolify-templates.js';
+export {
   awaitsProdConfirm,
   confirmPendingProdDeploy,
   giveProdGoWithApproval,
