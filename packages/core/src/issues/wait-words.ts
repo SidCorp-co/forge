@@ -63,7 +63,10 @@ const DATE_ONLY = [
 export const DATE_ONLY_WORDS = 'waits only on its date: <what falls due by then>';
 
 export const WAITER_WHO =
-  '<who> a member, creator, org owner or admin, or chat member of its rooms, by name, mailbox, handle or chat username, or a role like the owner';
+  "<who> a member, creator, org owner or admin, chat member or other team's bot of its rooms, by name, mailbox, handle or chat username, or a role like the owner";
+
+export const AGENT_WAITER =
+  "another team's bot in the project's rooms is a waiter by the name its rooms know it by (\"waits on Jarvis\"), shown as an agent; the project's own master or room bot is none";
 
 export const waitsOnlyOnItsDate = (d: { decision: string | null; why: string }): boolean => {
   const text = `${d.decision ?? ''} ${d.why}`;

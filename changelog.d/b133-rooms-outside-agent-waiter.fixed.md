@@ -1,0 +1,1 @@
+**A hold on another team's bot names its waiter.** "Waits on Jarvis", Jarvis another team's bot in the project's rooms, is read as naming an agent, and a person after it is kept; the project's own bot still names nobody.

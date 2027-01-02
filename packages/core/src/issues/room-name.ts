@@ -1,9 +1,4 @@
-/**
- * A person named the way a room names them, not by a Forge account (ISS-2283 c110, FB-1647): an
- * honorific before a name ("anh Thanh"), a name owning a person's act ("Lucy's verdict"), or a name
- * right after a wait ("waits on Gray"). A capitalised day or month, or a product word with a capital
- * inside it ("TestFlight"), is no name.
- */
+// A person named the way a room names them, not by a Forge account (ISS-2283 c110, c145): "anh Thanh", "Lucy's verdict", "waits on Jarvis, then Lucy".
 
 const NAME = '\\p{Lu}\\p{Ll}+(?![\\p{L}\\p{N}])';
 const HONORIFIC =
@@ -20,7 +15,6 @@ const ROOM_NAME = [
     `\\b(?:[Ww]ait(?:s|ing)?|[Pp]arked|[Hh]eld|[Hh]olds?) (?:on|for) (?:the |an? )?(${NAME})`,
     'gu',
   ),
-  // a later waiter in a list: "waits on Jarvis, then Lucy" (FB-1923)
   new RegExp(
     `\\b[Ww]ait(?:s|ing)? (?:on|for) [^.;:,]{1,30}?(?:,\\s*(?:then |and |or )?|\\s+(?:then|and|or)\\s+)(?:the |an? )?(${NAME})`,
     'gu',
@@ -28,10 +22,9 @@ const ROOM_NAME = [
 ];
 const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 
-/** The first person the words name as a room does, with its honorific where one stands, else null. */
-export function roomNameIn(text: string, agents: readonly string[] = []): string | null {
+export function roomNamesIn(text: string, agents: readonly string[] = []): string[] {
   const agent = new Set(agents.map((a) => a.trim().toLowerCase()));
-  let first: { at: number; name: string } | null = null;
+  const found = new Map<string, number>();
   for (const re of ROOM_NAME) {
     for (const m of text.matchAll(re)) {
       const name = m[1] ?? '';
@@ -43,9 +36,14 @@ export function roomNameIn(text: string, agents: readonly string[] = []): string
         NEGATED.test(text.slice(0, m.index))
       )
         continue;
-      if (!first || m.index < first.at) first = { at: m.index, name };
-      break;
+      const at = m.index + m[0].length - name.length;
+      if ((found.get(name) ?? Number.POSITIVE_INFINITY) > at) found.set(name, at);
     }
   }
-  return first?.name ?? null;
+  return [...found].sort((a, b) => a[1] - b[1]).map(([name]) => name);
+}
+
+/** The first person the words name as a room does, with its honorific where one stands, else null. */
+export function roomNameIn(text: string, agents: readonly string[] = []): string | null {
+  return roomNamesIn(text, agents)[0] ?? null;
 }

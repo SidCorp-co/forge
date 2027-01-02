@@ -5,8 +5,10 @@
 import { portSlot } from '../lib/port-slot.js';
 
 const slot = portSlot<{
-  /** The chat usernames of the project's bound rooms: people, and the members recorded as bots (`support/chat-names.ts`). */
-  chatNamesOfProject: (projectId: string) => Promise<{ people: string[]; bots: string[] }>;
+  /** The chat usernames of the project's bound rooms: people, Forge's own bot, and the other bots recorded (`support/chat-names.ts`). */
+  chatNamesOfProject: (
+    projectId: string,
+  ) => Promise<{ people: string[]; bots: string[]; outsideAgents: string[] }>;
 }>('issues chat-names', 'provideChatNamesPort');
 export const provideChatNamesPort = slot.provide;
 export const chatNamesOfProject = slot.port('chatNamesOfProject');
