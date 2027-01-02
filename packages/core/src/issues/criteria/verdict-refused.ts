@@ -14,6 +14,7 @@ const VERDICT_PATHS: Partial<Record<VerdictRefusal['code'], string>> = {
   VERDICT_CAPTURE_REQUIRED: '/evidence',
   VERDICT_CRITERION_UNKNOWN: '/criterion',
   VERDICT_RUN_UNKNOWN: '/run',
+  VERDICT_RUN_FAILED: '/run',
   VERDICT_SESSION_NOT_ADMITTED: '/run',
 };
 

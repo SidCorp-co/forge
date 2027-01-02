@@ -90277,6 +90277,32 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "failure": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "case": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "deploy",
+                          "repository_read"
+                        ],
+                        "type": "string"
+                      },
+                      "verification": {
+                        "maxLength": 600,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
                   "next": {
                     "additionalProperties": false,
                     "properties": {
@@ -90301,6 +90327,30 @@
                       "who",
                       "when"
                     ],
+                    "type": "object"
+                  },
+                  "readFirst": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fires": {
+                        "items": {
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "issues": {
+                        "items": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      }
+                    },
                     "type": "object"
                   }
                 },

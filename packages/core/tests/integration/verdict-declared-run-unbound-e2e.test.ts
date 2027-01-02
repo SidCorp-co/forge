@@ -19,9 +19,11 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { transitionSessions } from '../../src/agent-sessions/index.js';
 import { db } from '../../src/db/client.js';
+import { agentSessions } from '../../src/db/schema.js';
 import { replaceCriteria } from '../../src/issues/criteria/service.js';
 import { api, userToken } from '../helpers/api.js';
 import { closeWorld, type Doc, startQueue, testEnv } from '../helpers/ecosystem-world.js';
@@ -292,6 +294,30 @@ describe('ISS-1036 a verdict under a run its box declared and dispatched nothing
     const [refusal] = refusalsOf(res);
     expect(refusal?.code).toBe('VERDICT_RUN_UNKNOWN');
     expect(refusal?.detail).toContain(`run ${closing.runId} is this box's, and it ended`);
+  });
+
+  it('names a run whose core session failed while it works on the box, its reason and the resume (ISS-2284 c29)', async () => {
+    const lost = await declare(box, ['ISS-120'], { opens: true });
+    await transitionSessions(db, {
+      to: 'failed',
+      set: {
+        failureReason: 'runner_unreachable',
+        failureDetail: 'the box answered no ping for 90s',
+      },
+      where: eq(agentSessions.id, String(lost.sessionId)),
+      reason: 'runner_unreachable',
+      actor: { type: 'sweeper' },
+      source: 'verdict-declared-run-unbound-e2e',
+    });
+
+    const res = await verdict(120, lost.runId);
+
+    const [refusal] = refusalsOf(res);
+    expect(refusal?.code).toBe('VERDICT_RUN_FAILED');
+    expect(refusal?.detail).toContain('core failed its session at');
+    expect(refusal?.detail).toContain('runner_unreachable: the box answered no ping for 90s');
+    expect(refusal?.detail).toContain(`forge-runner run resume ${lost.runId}`);
+    expect(refusal?.detail).not.toContain('declare another run (`forge-runner run declare`), or');
   });
 
   it('refuses a run declared over a different issue, naming the runs declared over this one', async () => {

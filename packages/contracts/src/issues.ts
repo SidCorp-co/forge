@@ -95,6 +95,8 @@ export const VERDICT_REFUSAL_CODES = [
 	"VERDICT_CONTRACT_UNKNOWN",
 	"VERDICT_SECRET",
 	"VERDICT_RUN_UNKNOWN",
+	/** A run of the calling box whose core session failed while it may still work there; it names the resume (ISS-2284 c29). */
+	"VERDICT_RUN_FAILED",
 	"VERDICT_SESSION_NOT_ADMITTED",
 	/** A pass or short recorded by the run that built the issue, where gate `builder_verdict` is enforced (REQ-137 BC-4, ISS-1993). */
 	"VERDICT_BY_BUILDER",

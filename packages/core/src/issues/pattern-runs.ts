@@ -19,7 +19,9 @@ export interface CallRun {
   session: string | null;
 }
 
-type Resolved = { ok: true; value: CallRun } | { ok: false; refusals: PatternRefusal[] };
+type Resolved =
+  | { ok: true; value: CallRun }
+  | { ok: false; refusals: PatternRefusal[]; failedByCore?: true };
 
 const unknownRun = (detail: string): Resolved => ({
   ok: false,
@@ -218,12 +220,13 @@ async function declaredElsewhere(
 async function runNamedNotLive(
   executor: GateReader,
   args: { projectId: string; box: string; run: string },
-): Promise<{ ours: boolean; status: string; declared: string } | null> {
+): Promise<NotLive | null> {
   const typed = args.run.trim().toLowerCase();
   const byStart = typed.length >= RUN_ID_START_MIN && RUN_ID_START.test(typed);
   const [row] = (await executor.execute(sql`
     SELECT s.device_id = ${args.box} AS ours, s.status,
-           COALESCE(r.metadata->>'boxRunId', r.id::text) AS declared
+           COALESCE(r.metadata->>'boxRunId', r.id::text) AS declared,
+           s.failure_reason AS reason, s.failure_detail AS detail, s.updated_at AS at
       FROM agent_sessions s
       JOIN pipeline_runs r ON r.id = s.pipeline_run_id
      WHERE s.project_id = ${args.projectId}
@@ -232,20 +235,38 @@ async function runNamedNotLive(
             OR (${byStart} AND starts_with(lower(r.metadata->>'boxRunId'), ${typed})))
      ORDER BY (s.device_id = ${args.box}) DESC, s.created_at DESC
      LIMIT 1
-  `)) as unknown as Array<{ ours: boolean; status: string; declared: string }>;
+  `)) as unknown as NotLive[];
   return row ?? null;
 }
 
+interface NotLive {
+  ours: boolean;
+  status: string;
+  declared: string;
+  reason: string | null;
+  detail: string | null;
+  at: Date | string;
+}
+
 /** Why a run of this project that `run` names is not one this call may be made from: its session ended, or it is another box's. */
-function notLiveDetail(
-  run: string,
-  found: { ours: boolean; status: string; declared: string },
-): string {
+function notLiveDetail(run: string, found: NotLive): string {
   const named =
     run === found.declared ? `run ${run}` : `\`run\` ${run} is run ${found.declared}, which`;
+  if (found.ours && found.status === 'failed') return failedByCore(named, found);
   return found.ours
     ? `${named} is this box's, and it ended (\`${found.status}\`), so it records nothing now: declare another run (\`forge-runner run declare\`), or leave \`run\` out`
     : `${named} is a run of another box on this project, and a call names a run of the box whose credential sends it: send it under that box's credential, or leave \`run\` out`;
+}
+
+/**
+ * A run of this box whose core session failed (a runner core could not reach, a silence) while the
+ * run may still work on the box (ISS-2284 c29): its subagent is told so on its next call, with why
+ * and when, and the resume its master sends, never an unknown run.
+ */
+function failedByCore(named: string, found: NotLive): string {
+  const at = new Date(found.at).toISOString();
+  const why = [found.reason, found.detail].filter(Boolean).join(': ') || 'no reason recorded';
+  return `${named} is this box's, and core failed its session at ${at} (${why}), so it records nothing now. If the run still works on this box, tell its master: \`forge-runner run resume ${found.declared}\` opens it a session again (a runner with no resume declares another run), then send this call again unchanged. Leave \`run\` out only to record as no run`;
 }
 
 /**
@@ -344,7 +365,15 @@ export async function runOfCall(
     const over = args.issueId ? await declaredOver(executor, { issueId: args.issueId, box }) : null;
     const listed = over ? listedOver(over) : null;
     const found = await runNamedNotLive(executor, { projectId: args.projectId, box, run });
-    if (found) return unknownRun(notLiveDetail(run, found));
+    if (found) {
+      const detail = notLiveDetail(run, found);
+      if (!(found.ours && found.status === 'failed')) return unknownRun(detail);
+      return {
+        ok: false,
+        refusals: [{ code: 'PATTERN_RUN_UNKNOWN', path: '/run', detail }],
+        failedByCore: true,
+      };
+    }
     const fallback = over
       ? `record it under the run holding ${over.key}'s lease on this box`
       : 'record it under no run';
