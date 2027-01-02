@@ -5,7 +5,12 @@ import { db } from '../db/client.js';
 import { runners } from '../db/schema.js';
 import { logger } from '../lib/logger.js';
 import { utf16String } from '../lib/utf16-string.js';
-import { clearMasterFailures, openMasterFailure } from './master-failures.js';
+import {
+  clearMasterFailures,
+  type MasterFailureRow,
+  openMasterFailure,
+  tellMasterFailure,
+} from './master-failures.js';
 import { judgeFailingPlacement, TERMINAL_SESSION_STATUSES } from './master-outage.js';
 
 export const PLACEMENT_WIRE_MAX = 50;
@@ -74,6 +79,18 @@ const refused = (deviceId: string, reason: string) => {
   return { ack: { masterPlacements: { accepted: false, reason } } };
 };
 
+async function tellAtTheBound(row: MasterFailureRow): Promise<void> {
+  if (row.toldAt) return;
+  try {
+    await tellMasterFailure(row);
+  } catch (err) {
+    logger.error(
+      { err, failureId: row.id },
+      'heartbeat: telling the owner of a stopped master failed; the health sweep retries it',
+    );
+  }
+}
+
 export async function heartbeatMasterPlacements(
   sent: unknown,
   deviceId: string,
@@ -110,7 +127,7 @@ export async function heartbeatMasterPlacements(
            AND status NOT IN (${TERMINAL_SESSION_STATUSES})
          ORDER BY created_at DESC LIMIT 1`)) as Iterable<{ id: string }>),
     ];
-    await openMasterFailure({
+    const row = await openMasterFailure({
       projectId: s.projectId,
       deviceId,
       sessionId: live?.id ?? null,
@@ -118,6 +135,8 @@ export async function heartbeatMasterPlacements(
       detail: placementDetail(s),
       now,
     });
+    // told by the beat that names the bound, not by a later sweep the box can lift it before (ISS-2422)
+    await tellAtTheBound(row);
   }
   for (const f of read.report.failing) {
     const firstAt = new Date((f.firstAt ?? f.at) * 1000);
@@ -146,15 +165,30 @@ export async function heartbeatMasterPlacements(
   ] as const) {
     const standing = [
       ...((await db.execute(sql`
-        SELECT project_id FROM master_failures
+        SELECT id, project_id, detail, detected_at, told_at FROM master_failures
          WHERE device_id = ${deviceId} AND kind = ${kind} AND cleared_at IS NULL`)) as Iterable<{
+        id: string;
         project_id: string;
+        detail: string;
+        detected_at: string | Date;
+        told_at: string | Date | null;
       }>),
     ];
     for (const f of standing) {
-      if (!names.has(f.project_id)) {
-        await clearMasterFailures({ projectId: f.project_id, deviceId, kind });
+      if (names.has(f.project_id)) continue;
+      if (kind === 'placement_stopped' && !f.told_at) {
+        // a bound the box lifts is never dropped untold
+        await tellAtTheBound({
+          id: f.id,
+          projectId: f.project_id,
+          deviceId,
+          kind,
+          detail: f.detail,
+          detectedAt: new Date(f.detected_at),
+          toldAt: null,
+        });
       }
+      await clearMasterFailures({ projectId: f.project_id, deviceId, kind });
     }
   }
   return { ack: { masterPlacements: { accepted: true } } };

@@ -68,10 +68,11 @@ describe('ISS-2234: a stop-after-bound on the heartbeat is a master failure of i
     expect(row?.detail).toContain('6');
     expect(row?.cleared_at).toBeNull();
 
+    // ISS-2422 c2: the beat naming the stop told the owner, so no later sweep tells again
     await beat({ masterPlacements: { stopped: [stopped(world.projectId)] } });
     expect(await failures(world.projectId)).toHaveLength(1);
-    expect(await tellStandingMasterFailures(new Date())).toBe(1);
     expect(await tellStandingMasterFailures(new Date())).toBe(0);
+    expect(await openNotices(world.projectId)).toHaveLength(1);
     const [notice] = await openNotices(world.projectId);
     expect(notice?.title).toContain('could not be started');
     expect(`${notice?.body}`).toContain('ArgumentListTooLong');

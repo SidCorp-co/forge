@@ -125,13 +125,22 @@ async function projectNameOf(projectId: string): Promise<string> {
   return p?.name ?? 'a project';
 }
 
-/** A live master session not parked at a dialog: what `recoverMasterOutages` reads as serving. */
-export async function servingMaster(projectId: string, now: Date): Promise<boolean> {
+/**
+ * A live master session not parked at a dialog: what `recoverMasterOutages` reads as serving. A box
+ * that stopped placing the master (`stoppedOn`) says its own session is stale, so only another
+ * box's counts (ISS-2422).
+ */
+export async function servingMaster(
+  projectId: string,
+  now: Date,
+  stoppedOn?: string,
+): Promise<boolean> {
+  const elsewhere = stoppedOn ? sql`AND s.device_id IS DISTINCT FROM ${stoppedOn}` : sql``;
   const [live] = rowsOf<{ id: string }>(
     await db.execute(sql`
       SELECT s.id FROM agent_sessions s
        WHERE s.project_id = ${projectId} AND s.kind = ${MASTER_SESSION_KIND}
-         AND s.status NOT IN (${TERMINAL_SESSION_STATUSES})
+         AND s.status NOT IN (${TERMINAL_SESSION_STATUSES}) ${elsewhere}
          AND (${PARKED(now.toISOString())}) IS NOT TRUE LIMIT 1`),
   );
   return live !== undefined;
@@ -144,10 +153,11 @@ export async function raiseMasterOutage(args: {
   entityId?: string;
   words?: OutageWords;
   now?: Date;
+  stoppedOn?: string;
 }): Promise<boolean> {
   if (
     args.trigger !== 'parked_at_dialog' &&
-    (await servingMaster(args.projectId, args.now ?? new Date()))
+    (await servingMaster(args.projectId, args.now ?? new Date(), args.stoppedOn))
   )
     return false;
   const now = (args.now ?? new Date()).toISOString();
