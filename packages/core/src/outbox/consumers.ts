@@ -19,7 +19,6 @@ export interface Delivery {
   createdAt: Date;
   /** 1 on the first start, counting every start since (a crash included). */
   attempt: number;
-  /** The run the act's call named by `x-forge-run`, or null. */
   run: string | null;
   /**
    * Runs `write` in one transaction with the completion of this delivery's pg-boss job, so the

@@ -78,7 +78,6 @@ describe('a draft whose issues an earlier release already shipped, said by its g
   });
 });
 
-// ISS-2276 c7: draft 0.4.0-dev.1208 named one pair of releases for every issue its gate held
 describe('a gate over issues whose landings sit in different releases', () => {
   const [gate] = gateViews(
     [

@@ -10,15 +10,13 @@ interface PersonalDataScrub {
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
-// a run of 9 to 19 digits is a phone, national id or card number, however its groups are
-// split: any space (a pasted number carries no-break and thin ones), a dot, a hyphen or dash, or
-// an area code in brackets. A date holds at most 8 digits, and the hour after it is cut off at
-// its colon, so a date and a time are left alone
+// a run of 9 to 19 digits is a phone, national id or card number, however its groups are split:
+// any space (a pasted number carries no-break and thin ones), a dot, a dash, or a bracketed area
+// code. A date holds at most 8 digits and the hour after it is cut at its colon, so both stay
 const SEPARATOR = "[\\p{Zs}\\t.()\\-\\u2010-\\u2015]";
 const DIGIT_RUN = new RegExp(`\\+?\\(?\\d(?:${SEPARATOR}*\\d){7,}`, "gu");
 const HOUR_TAIL = new RegExp(`${SEPARATOR}+\\d{1,2}$`, "u");
-// a run too long to be one number is two written side by side: each Vietnamese mobile (0 and
-// nine digits) or landline (0 and ten) inside it is masked, opening and ending where a group does
+// a run too long for one number is two side by side: each Vietnamese phone in it is masked, group to group
 const ONE_PHONE = new RegExp(`(?<!\\d)(?:\\+84|\\(?0)(?:${SEPARATOR}*\\d){9,10}(?!\\d)`, "gu");
 const MIN_DIGITS = 9;
 const MAX_DIGITS = 19;
@@ -59,7 +57,6 @@ const NAME_LABELS = [
 	"ho va ten",
 ];
 
-// a shop's run log names its buyer under these; each labels a person, whatever follows it
 const CUSTOMER_LABELS = [
 	"customer(?:[ _]?name)?",
 	"buyer(?:[ _]?name)?",
@@ -87,14 +84,12 @@ const CUSTOMER_LABELS = [
 const MAYBE_PERSON_LABELS = ["client(?:[ _]?name)?", "contact(?:[ _]?name)?", "sender", "receiver"];
 const MAYBE_PERSON = new RegExp(`^(?:${MAYBE_PERSON_LABELS.join("|")})\\s*[:=]`, "iu");
 
-// a labelled field names a person up to the end of its clause; one already scrubbed stays, and a
-// value with no letter in it is a count or a number, left to the number rule
+// a labelled field names a person to the end of its clause; a value with no letter is left to the number rule
 const LABELLED = new RegExp(
 	`(^|[\\s(\\[,;])((?:${[...NAME_LABELS, ...CUSTOMER_LABELS, ...MAYBE_PERSON_LABELS].join("|")})\\s*[:=]\\s*)(?!\\s*\\[name\\])([^\\n,;)\\]]+)`,
 	"giu",
 );
 
-// the same person fields as a JSON or query key: `"customer_name": "Nguyen Van An"`
 const QUOTED_KEY = new RegExp(
 	`(["'])((?:full_?name|patient_?name|customer(?:_?name)?|buyer(?:_?name)?|recipient(?:_?name)?|consignee|client_?name|contact_?name|khach_?hang|ten_?khach(?:_?hang)?|nguoi_?nhan|ho_?ten)\\1\\s*:\\s*)(["'])(?!\\[name\\])((?:(?!\\3)[^\\n])+)\\3`,
 	"giu",
@@ -118,8 +113,7 @@ const GAP = "[^\\S\\n]+";
 const NOT_AFTER_LETTER = "(?<![\\p{L}\\p{M}\\d_])";
 const NOT_BEFORE_LETTER = "(?![\\p{L}\\p{M}])";
 
-// two to four capitalised words after a patient noun; "Patient" capitalised opens headings
-// ("Patient Care Coordination"), so the English marker counts only in lower case
+// two to four capitalised words after a patient noun; English "patient" only in lower case, as it opens headings
 const MARKED = new RegExp(
 	`(^|[\\s(\\[,;])((?:[bB]ệnh nhân|[nN]gười bệnh|patient|BN)${GAP})(${WORD}(?:${GAP}${WORD}){1,3})${NOT_BEFORE_LETTER}`,
 	"gu",
@@ -132,12 +126,10 @@ const SURNAMES = [
 	"Phùng", "Quách", "Lương", "Thái", "Kiều", "Diệp", "Triệu", "Lục", "Khúc", "Ông",
 ].flatMap((s) => [s, s.toUpperCase()]);
 
-/** Upper case with the marks taken off: "Hồ Sơ", "HO SO" and "Ho So" read alike. */
 const fold = (s: string) =>
 	s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/gu, "D").toUpperCase();
 
-// a place, or a common term, that opens with a surname is not a person: matched on the
-// surname and the word after it, in either case, with or without its marks
+// a place or common term opening with a surname is not a person, matched on its first two words
 const NOT_A_NAME = new Set(
 	[
 		"Hà Nội", "Hà Giang", "Hà Nam", "Hà Tĩnh", "Hà Đông", "Hà Tiên",
@@ -163,9 +155,8 @@ const UNLABELLED = new RegExp(
 	"gu",
 );
 
-// the same surnames typed without their marks, as an order form often has them. Bare, "Le",
-// "Do" or "Ho" is also an English or French word, so a short one needs two given names after it,
-// and each given name must read as one Vietnamese syllable ("Do Not Merge" stops at "Merge")
+// the surnames typed without marks, as order forms have them; "Le", "Do" or "Ho" is also an English or
+// French word, so a short one needs two given names, each one Vietnamese syllable ("Do Not Merge" stops)
 const PLAIN_SURNAMES: Record<string, number> = {
 	Nguyen: 1, Tran: 1, Pham: 1, Hoang: 1, Huynh: 1, Duong: 1,
 	Le: 2, Vu: 2, Vo: 2, Dang: 2, Bui: 2, Do: 2, Ho: 2, Ngo: 2, Ly: 2,
@@ -177,11 +168,9 @@ const UNLABELLED_PLAIN = new RegExp(
 );
 const SYLLABLE =
 	/^(?:NGH|NG|NH|CH|GH|GI|KH|PH|QU|TH|TR|[BCDGHKLMNPRSTVX])?[AEIOUY]{1,3}(?:CH|NG|NH|[CMNPT])?$/u;
-// English words of a syllable's shape that no Vietnamese given name is
 const NOT_GIVEN = new Set(["NOT", "IT", "IS", "IN", "ON", "AT", "TO", "SO", "NO", "GO", "BE", "HE", "WE", "ME", "DO", "SET", "GET", "LET", "PUT", "RUN", "CAN", "THE"]);
 const isGivenName = (word: string) => SYLLABLE.test(fold(word)) && !NOT_GIVEN.has(fold(word));
 
-/** How many of a match's words a person's name spans, 0 where it is not one. */
 function nameSpan(words: string[], plain: boolean): number {
 	const [surname = "", first = ""] = words;
 	if (NOT_A_NAME.has(fold(`${surname} ${first}`))) return 0;
@@ -212,11 +201,9 @@ function scrubSurnameLed(text: string, pattern: RegExp, plain: boolean, onName: 
 	return out + text.slice(last);
 }
 
-// a street address: a house number (12, 12A, 12/3, 45-47) with the street after it. Vietnamese
-// forms open with "số" or name a street word (đường, phố, ngõ, hẻm); with neither, the district
-// or ward after a comma says it is one. The district and city that follow go with it
+// a house number (12, 12A, 12/3, 45-47), then "số" or a street word (đường, phố, ngõ, hẻm), or else a
+// ward or district after a comma; the district and city that follow go with it
 const HOUSE = "\\d{1,5}[A-Za-z]?(?:[/-]\\d{1,5}[A-Za-z]?)*";
-/** A Vietnamese word as it is written: in lower case, opening with a capital, or all capitals. */
 const anyCase = (words: string[]) =>
 	`(?:${words.flatMap((w) => [w, w[0]?.toUpperCase() + w.slice(1), w.toUpperCase()]).join("|")})`;
 const LANE_WORD = anyCase(["ngõ", "ngo", "ngách", "ngach", "hẻm", "hem", "kiệt", "kiet"]);
@@ -228,7 +215,6 @@ const PLACE = `${PLACE_WORD}(?:${GAP}${PLACE_WORD}){0,3}`;
 // an area's name is capitalised or a number, so the words after it ("Quận 1 trước 5h") stay
 const AREA_WORD = "(?:\\p{Lu}\\p{M}*[\\p{L}\\p{M}]*|\\d{1,3}[A-Za-z]?)";
 const AREA_NAME = `${AREA_WORD}(?:${GAP}${AREA_WORD}){0,3}`;
-// a ward, district or city: spelled out, or short as "Q.1", "P5", "TP.HCM"
 const AREA = `(?:${anyCase(["phường", "phuong", "quận", "quan", "huyện", "huyen", "xã", "thị xã", "thị trấn", "thành phố", "thanh pho", "tỉnh", "tinh"])}${GAP}${AREA_NAME}|[PQpq]\\.?(?:${GAP})?\\d{1,2}(?![\\p{L}\\d])|(?:TP|Tp|tp)\\.(?:${GAP})?${AREA_NAME}|(?:TP|Tp)${GAP}${AREA_NAME})`;
 const AREAS = `(?:\\s*,\\s*${AREA})*`;
 const LANES = `(?:\\s*,?${GAP}${LANE_WORD}${GAP}${HOUSE})*`;
@@ -274,15 +260,10 @@ const PERSONAL_DATA_PLACEHOLDER = {
 } as const;
 
 /**
- * Redacts personal data a sensitive project must not store or send to a provider: email
- * addresses, phone / id / card numbers, street addresses, labelled (a patient's, a customer's),
- * patient-marked and surname-led names, and every secret shape `scrubLogText` knows. Text is read
- * in NFC, so a name typed decomposed is one word.
- *
- * Trade-off, chosen: an unlabelled name is recognised only when it opens with one of the common
- * surnames above, title-case or uppercase, with or without its marks, followed by capitalised
- * words. A name with a rarer surname still passes unscrubbed, and a capitalised phrase opening
- * with a surname (a street such as Lê Lợi, a clinic named for its founder) is scrubbed unless
+ * Redacts personal data a sensitive project must not store or send to a provider: emails, phone /
+ * id / card numbers, street addresses, labelled, patient-marked and surname-led names, and every
+ * secret `scrubLogText` knows, read in NFC. Trade-off, chosen: an unlabelled name is caught only
+ * after a common surname above, and a capitalised phrase opening with one (Lê Lợi) is scrubbed unless
  * `NOT_A_NAME` lists it: over-scrubbing loses a word, leaking loses a patient or a customer.
  */
 export function scrubPersonalData(input: string): PersonalDataScrub {
@@ -334,6 +315,5 @@ export function scrubEmails(text: string): string {
 	return text.replace(EMAIL, PERSONAL_DATA_PLACEHOLDER.email);
 }
 
-/** How many things a scrub replaced. */
 export const redactionCount = (r: Record<PersonalDataKind, number>) =>
 	r.email + r.number + r.name + r.address + r.secret;

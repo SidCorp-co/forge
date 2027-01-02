@@ -59,7 +59,6 @@ const idsIn = (list: unknown): string[] =>
  */
 export const issueIdsOf = (meta: Record<string, unknown>): string[] => {
   const closed = idsIn(meta.rosterClosed);
-  // a roster issue the finish could not close was not carried by that release (ISS-811)
   const unclosed = new Set(idsIn(meta.rosterUnclosed).filter((id) => !closed.includes(id)));
   const superseded = supersededIdsIn(meta);
   return [
@@ -67,11 +66,7 @@ export const issueIdsOf = (meta: Record<string, unknown>): string[] => {
   ].filter((id) => !superseded.has(id));
 };
 
-/**
- * A release's residue: the roster issues it cut and shipped the landing of, but whose close it could
- * not make (`rosterUnclosed`, less those closed since). Not carried by it, yet its build holds their
- * landing (ISS-2276 c73).
- */
+/** The roster issues it shipped but could not close: not carried by it, yet its build holds their landing. */
 export const residueIdsOf = (meta: Record<string, unknown>): string[] => {
   const closed = new Set(idsIn(meta.rosterClosed));
   const superseded = supersededIdsIn(meta);

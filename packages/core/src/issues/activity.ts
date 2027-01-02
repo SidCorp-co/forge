@@ -19,7 +19,6 @@ export interface RecordActivityInput {
   dedupeKey?: string;
   /** When the recorded thing happened, where that is earlier than this write. */
   at?: Date;
-  /** The run that made the write, where it is not this request's (an outbox delivery's). */
   run?: string | null;
 }
 

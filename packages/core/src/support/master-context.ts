@@ -2,16 +2,13 @@
 // read, called by the master when it judges it needs it, never fed to it. It shows the thread's first
 // message, the messages its lines quote, the files already attached to the feedback and issues the
 // thread became (`master-context-thread.ts`), its newest posts with the thread read that shows them whole,
-// and every group the project sits in, the technical
-// group (Forge-Communicate) among them, so an answer stands on what was settled about the same matter
-// there and on files the sender already sent. With them, what the room tools recorded for each group
-// (members and roles, notes, common questions) and the summaries kept, so a role or note written in
-// one turn is read in a later one, in this room or another. Read only: it posts nothing and decides nothing.
-//
-// A group the product's users read is shown to the master for reasoning, never to be quoted into
-// another room (BC-16): each group says who reads it. Every text passes the room's own secret scrub,
-// as the thread read does. Another project's shared operations room shows this project's own thread
-// alone (ISS-1242).
+// and every group the project sits in, the technical group (Forge-Communicate) among them, so an answer
+// stands on what was settled there and on files the sender already sent. With them, what the room tools
+// recorded for each group (members and roles, notes, common questions) and the summaries kept, so a role
+// or note written in one turn is read in a later one, anywhere. Read only: it posts nothing, decides nothing.
+// A group the product's users read is shown to the master for reasoning, never quoted into another
+// room (BC-16): each group says who reads it. Every text passes the room's secret scrub, as the thread
+// read does. Another project's shared operations room shows this project's own thread alone (ISS-1242).
 
 import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
 import { SUPPORT_KEPT_PREFIX } from '@forge/contracts/support-keep';
@@ -64,7 +61,6 @@ import { mountTierApprovalRoutes } from './tier-approval.js';
 /** How many recent threads of each other group are shown, with how many of their newest lines. */
 const GROUP_THREADS = 5;
 const GROUP_LINES = 3;
-/** How many of the named thread's newest posts the answer carries (ISS-2288 c117). */
 const RECENT_LINES = 10;
 /** One group line, clipped for a glance; the thread read shows a line whole. */
 const LINE_CLIP = 400;
@@ -385,7 +381,6 @@ export async function readContextAsMaster(
     ...own.map((o) => ({ at: o, followed: false })),
     ...followed.map((f) => ({ at: f, followed: true })),
   ];
-  // the room asked about is a group too (ISS-2288 c117); only its records and matches are read apart
   for (const g of others) {
     const group = await groupOf(g.at, actor.projectId, g.followed);
     if (group) base.groups.push(group);

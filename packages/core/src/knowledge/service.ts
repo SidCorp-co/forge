@@ -339,7 +339,6 @@ async function projectAlwaysInject(projectId: string): Promise<AlwaysInjectFact[
   return rows.map((r) => ({ key: r.slug, text: r.body }));
 }
 
-/** Every project's kept `case-*` records a room agent wrote, not archived: the steward's weekly material. */
 export async function selectCaseRecordsFromKnowledge(): Promise<
   { projectId: string; slug: string; title: string; scope: string | null }[]
 > {

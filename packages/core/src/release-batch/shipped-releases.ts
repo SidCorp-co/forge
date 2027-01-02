@@ -1,7 +1,6 @@
-// The releases a project shipped, as Forge recorded them: a release-batch run whose finish reads
-// `finished`, whose ship stamp is set, and whose `finish.commit` is the commit it shipped, as its
-// finish named it, its deploy reported it or its agent attached it (`shipped-commit.ts`, ISS-1079).
-// Read from Forge's own rows only; no source host is asked.
+// The releases a project shipped, read from Forge's own rows only, no source host asked: a
+// release-batch run whose finish reads `finished`, whose ship stamp is set, and whose `finish.commit`
+// is the commit its finish named, its deploy reported or its agent attached (`shipped-commit.ts`).
 
 import { and, asc, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';

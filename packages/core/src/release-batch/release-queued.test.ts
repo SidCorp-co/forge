@@ -216,7 +216,6 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(said).not.toContain('0.35.0');
   });
 
-  // ISS-2276 c7, c34: draft 0.4.0-dev.1208 told all 13 issues "(0.4.0-dev.1206, 0.4.0-dev.1207)"
   it('names each issue beside its own release, never the union of releases on every issue', () => {
     const turn = draftTurn([], true, {
       residueHeldBy: [held('ISS-2415', '0.4.0-dev.1206'), held('ISS-2276', '0.4.0-dev.1207')],

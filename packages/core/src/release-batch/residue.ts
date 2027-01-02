@@ -1,11 +1,9 @@
-// A release's residue (ISS-928): the roster issues a release that shipped could not close. adminhub-api
-// 0.9.0 (run 46a3abe4, 2026-11-03) was approved, its promotion merged and production deployed and
-// recorded, and 12 of 13 issues closed; ISS-160 was refused for an open question, the run ended
-// `failed`, and only the repair door closed it. A shipped release is not unshipped by one refused
-// close: it ships, and what it could not close waits at the gate named on the run
-// (`metadata.rosterUnclosed`) and held under the refusal that kept it (`unclosed-hold.ts`). Once that
-// lifts, the agent's release-record against the same version closes it into that release, through the
-// one closer a shipped-in record uses (`shipped-in.ts:shipInto`), and no second run is opened.
+// A release's residue (ISS-928): the roster issues a release that shipped could not close. A shipped
+// release is not unshipped by one refused close: it ships, and what it could not close waits at the
+// gate named on the run (`metadata.rosterUnclosed`) and held under the refusal that kept it
+// (`unclosed-hold.ts`). Once that lifts, the agent's release-record against the same version closes it
+// into that release, through the one closer a shipped-in record uses (`shipped-in.ts:shipInto`), and
+// no second run is opened.
 
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
@@ -130,7 +128,6 @@ interface ResidueOf {
   releasedAt: Date;
   /** The code that release's close was refused with, where its hold (`RELEASE_UNCLOSED_*`) still stands; null where nothing holds it. */
   refusedCode: string | null;
-  /** `ISS-nn`, read in the same statement. */
   displayId: string;
 }
 

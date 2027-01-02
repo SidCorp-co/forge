@@ -303,8 +303,6 @@ describe('what the live build holds of verdict commits', () => {
   });
 });
 
-// ISS-2276 c73: 0.4.0-dev.1207 cut ISS-2276 after its landing e228e1175d and shipped at 4738c9ad06, but
-// could not close it (its residue); judged-build named the landing and "no release Forge verified carries it yet".
 describe('an issue a shipped release cut after its landing and could not close', () => {
   const LANDED = new Date('2027-01-02T13:16:44Z');
   const issue = { id: 'iss-2276', projectId: 'p1', mergedAt: LANDED, mergedCommitSha: sha('e') };

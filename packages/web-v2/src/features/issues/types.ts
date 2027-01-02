@@ -409,7 +409,6 @@ export interface ActivityItem {
   actorId: string | null;
   /** Server-resolved actor identity (ISS-519). */
   actor?: ResolvedActor | null;
-  /** The run that made the write, where its record holds one (ISS-2415). */
   run?: string | null;
   payload: Record<string, unknown> | null;
   createdAt: string;

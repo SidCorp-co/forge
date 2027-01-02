@@ -84,6 +84,5 @@ export interface DeliveryJob {
   /** ISO 8601, when the event was written. */
   createdAt: string;
   payload: unknown;
-  /** The run the act's call named by `x-forge-run`, so a feed row names it (ISS-2415); absent on older jobs. */
   run?: string | null;
 }

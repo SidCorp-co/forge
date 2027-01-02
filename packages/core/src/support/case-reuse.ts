@@ -3,9 +3,8 @@
 // counted. This file holds what the three existing stores (kept `case-*` summaries, the channel's common
 // issues, the owner's `precedent-*` rules) share and does not own a store of its own: a hand-over is one
 // `operation` row of the room's action log, read back by `reuseHitsPerCase`. Core hands over, counts and
-// writes nothing for the agent; the weekly consolidation is the steward's, taught by
-// the `case-consolidation-brief` taught text and shown the groups `caseDuplicateGroups` names, weekly
-// (`case-consolidation.ts:openCaseConsolidations`).
+// writes nothing for the agent; the steward consolidates weekly (`case-consolidation.ts`), taught by
+// the `case-consolidation-brief` text and shown the groups `caseDuplicateGroups` names.
 
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
