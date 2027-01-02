@@ -19,6 +19,7 @@ pub mod mcp;
 pub mod orientation;
 pub mod orientation_record;
 pub mod pairing;
+pub mod pane_login;
 pub mod plugin_source;
 pub mod plugin_sync;
 pub mod provision;

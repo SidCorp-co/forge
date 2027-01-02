@@ -462,6 +462,9 @@ pub async fn ensure(
         return Ok(false);
     }
     ensure_server().await;
+    if let Some(line) = other_login(name, env).await {
+        tracing::error!("[terminal] {line}");
+    }
     let args = new_session_args(name, cwd, argv, env);
     let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
     let out = tmux(&borrowed).await?;
@@ -475,6 +478,31 @@ pub async fn ensure(
         pipe_pane(name, path).await;
     }
     Ok(true)
+}
+
+/// The line naming pane `name` where it would start under another Claude Code login than this
+/// daemon's (ISS-2284 c77): its config dir is the one `env` sets, else the tmux server's global
+/// environment, which a pane inherits and a daemon restart does not reset.
+async fn other_login(name: &str, env: &[(String, String)]) -> Option<String> {
+    const KEY: &str = "CLAUDE_CONFIG_DIR";
+    let home = std::path::PathBuf::from(std::env::var_os("HOME")?);
+    let own = std::env::var(KEY).ok();
+    let pane = match env.iter().find(|(k, _)| k == KEY) {
+        Some((_, v)) => Some(v.clone()),
+        None => tmux(&["show-environment", "-g", KEY])
+            .await
+            .ok()
+            .filter(|o| o.status.success())
+            .and_then(|o| {
+                let line = String::from_utf8_lossy(&o.stdout).trim().to_string();
+                line.strip_prefix("CLAUDE_CONFIG_DIR=").map(str::to_string)
+            }),
+    };
+    crate::pane_login::named(
+        name,
+        &crate::pane_login::seen(own.as_deref(), &home),
+        &crate::pane_login::seen(pane.as_deref(), &home),
+    )
 }
 
 /// The `new-session` a pane is started with.
