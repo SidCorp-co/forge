@@ -6,6 +6,7 @@ import { waitingIssueIds } from './queries.js';
 import { formatReleaseVersion } from './version.js';
 import type { VersionDecision } from './version-rule.js';
 import { decideRosterVersion } from './version-store.js';
+import { releaseRunsNamed } from './versions.js';
 
 /**
  * The version a decision hands the draft. An undecided re-cut shows the version in question, and its
@@ -25,4 +26,18 @@ export async function nextDraftVersion(projectId: string): Promise<string> {
 export async function draftedVersion(projectId: string): Promise<string | null> {
   const ids = await waitingIssueIds(projectId);
   return ids.length === 0 ? null : draftVersionOf(await decideRosterVersion(projectId, ids));
+}
+
+/**
+ * Each named version's release and whether it is still open: its run's, or, where no run has it yet,
+ * the draft's, which is open until it ships (ISS-2283 c144: a hold on `0.90.0 shipped or aborted` counts
+ * while 0.90.0 is still the draft).
+ */
+export async function releasesNamed(projectId: string, versions: readonly string[]) {
+  const runs = await releaseRunsNamed(projectId, versions);
+  const unrun = versions.filter((v) => !runs.some((r) => r.version === v));
+  if (unrun.length === 0) return runs;
+  const draft = await draftedVersion(projectId);
+  const drafted = unrun.filter((v) => v === draft);
+  return [...runs, ...drafted.map((version) => ({ version, state: 'draft', open: true }))];
 }
