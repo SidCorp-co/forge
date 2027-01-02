@@ -1,7 +1,8 @@
 // What a master reads before it answers in a room (ISS-1885, REQ-128 revision 6, BC-8, BC-9 and BC-10): one
 // read, called by the master when it judges it needs it, never fed to it. It shows the thread's first
 // message, the messages its lines quote, the files already attached to the feedback and issues the
-// thread became (`master-context-thread.ts`), and every other group the project sits in, the technical
+// thread became (`master-context-thread.ts`), its newest posts with the thread read that shows them whole,
+// and every group the project sits in, the technical
 // group (Forge-Communicate) among them, so an answer stands on what was settled about the same matter
 // there and on files the sender already sent. With them, what the room tools recorded for each group
 // (members and roles, notes, common questions) and the summaries kept, so a role or note written in
@@ -63,6 +64,8 @@ import { mountTierApprovalRoutes } from './tier-approval.js';
 /** How many recent threads of each other group are shown, with how many of their newest lines. */
 const GROUP_THREADS = 5;
 const GROUP_LINES = 3;
+/** How many of the named thread's newest posts the answer carries (ISS-2288 c117). */
+const RECENT_LINES = 10;
 /** One group line, clipped for a glance; the thread read shows a line whole. */
 const LINE_CLIP = 400;
 /** How many lines a search over the groups returns. */
@@ -134,12 +137,16 @@ export interface MasterContext {
   readers: 'users' | 'team' | null;
   /** The thread's first message, where the thread has one. */
   root: ContextLine | null;
+  /** The named thread's newest posts, oldest first, each clipped (ISS-2288 c117). */
+  recent: ContextLine[];
+  /** The thread read that shows the thread's posts whole, as a call that works; null with no thread. */
+  threadRead: string | null;
   /** What the lines of the thread quote, newest first, at most five. */
   quoted: QuotedMessage[];
   /** The feedback and issues this thread became, each with the files already attached. */
   linked: LinkedItem[];
   posted: PostedFile[];
-  /** Every other group the project sits in. */
+  /** Every group the project sits in, the thread's own among them. */
   groups: ContextGroup[];
   /** What was recorded for each group the project reaches, read back across them (BC-10). */
   records: GroupRecord[];
@@ -352,6 +359,8 @@ export async function readContextAsMaster(
     thread: input.thread ?? null,
     readers: at ? await readersOfPostable(at) : null,
     root: null,
+    recent: [],
+    threadRead: null,
     quoted: [],
     linked: [],
     posted: [],
@@ -361,6 +370,11 @@ export async function readContextAsMaster(
   };
   if (at && input.thread) {
     base.root = notice ?? (await rootOf(at.room, input.thread));
+    const recent = await threadPosts(at.room, input.thread, RECENT_LINES);
+    base.recent = recent.map((p) =>
+      asLine({ ...p, text: clip(p.text, LINE_CLIP) }, p.message ?? undefined),
+    );
+    base.threadRead = `GET /api/projects/${actor.projectId}/support/master-posts/threads/${input.thread}?rid=${at.room.rid}`;
     const holders = await roomsOnRid(at.room.rid);
     const here = holders.some((r) => r.id === at.room.id) ? holders : [at.room, ...holders];
     base.quoted = await quotedIn(reachable, at.room, input.thread);
@@ -370,18 +384,20 @@ export async function readContextAsMaster(
   const others = [
     ...own.map((o) => ({ at: o, followed: false })),
     ...followed.map((f) => ({ at: f, followed: true })),
-  ].filter((g) => g.at.room.id !== at?.room.id);
+  ];
+  // the room asked about is a group too (ISS-2288 c117); only its records and matches are read apart
   for (const g of others) {
     const group = await groupOf(g.at, actor.projectId, g.followed);
     if (group) base.groups.push(group);
   }
+  const apart = others.filter((g) => g.at.room.id !== at?.room.id);
   // the records of the thread's group and of every other group: a role or note written in one is read in another
-  const recorded = [...(at ? [at] : []), ...others.map((o) => o.at)];
+  const recorded = [...(at ? [at] : []), ...apart.map((o) => o.at)];
   for (const r of recorded) {
     if (r.team && isShared(r.room)) continue;
     base.records.push(await recordOf(r.room));
   }
-  if (input.q) base.matches = await matchesIn(others, actor.projectId, input.q);
+  if (input.q) base.matches = await matchesIn(apart, actor.projectId, input.q);
   return { ok: true, value: base };
 }
 
