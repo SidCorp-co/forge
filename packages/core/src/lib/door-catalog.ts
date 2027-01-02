@@ -88,11 +88,11 @@ const METHOD_VERB: Readonly<Record<string, string>> = {
  * Each door's capability name, the way an MCP action is named (`issues.merge`): an action keeps its
  * own id, and a REST door takes its owning module and its act, the last literal segment of its path
  * (the one before it where the last is the module's own resource, `comments.requirements`), led by
- * its method's verb where it is not a POST (`issues.set_criteria`). Two doors one name would take
- * are told apart by the segment before (`requirements.revisions_accept`), or by the scope it
- * is in where an action already holds the name (`issues.create_in_project`), or by `_one` on the act
- * on a single record beside the same act on a list (`memory.retire_one`). The map names this;
- * the card the agent opens carries the route.
+ * its method's verb where it is not a POST (`issues.set_criteria`, a record's GET `issues.read`).
+ * Two doors one name would take are told apart by the segment before
+ * (`requirements.revisions_accept`), or by the scope it is in where an action already holds the
+ * name (`issues.create_in_project`), or by `_one` on the act on a single record beside the same act
+ * on a list (`memory.retire_one`). The map names this; the card the agent opens carries the route.
  */
 export function doorNames(doors: readonly CatalogDoor[]): ReadonlyMap<string, string> {
   const derived = doors.map((d) => {
@@ -112,7 +112,7 @@ export function doorNames(doors: readonly CatalogDoor[]): ReadonlyMap<string, st
       );
     let act = literals.at(-1);
     if (own(act)) act = literals.at(-2) === 'projects' ? undefined : literals.at(-2);
-    const verb = METHOD_VERB[method] ?? (act ? '' : 'create');
+    const verb = METHOD_VERB[method] ?? (act ? '' : method === 'GET' ? 'read' : 'create');
     const name = (a: string | undefined) =>
       `${prefix}.${[verb, a].filter((x) => x && !own(x)).join('_') || 'create'}`;
     const before = literals.at(-2);
