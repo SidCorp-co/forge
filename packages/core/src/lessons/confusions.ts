@@ -19,7 +19,7 @@ import { db, type Tx } from '../db/client.js';
 import { lessonApplications, lessonConfusions, lessons } from '../db/schema-lessons.js';
 import { movedRow, transition } from '../lifecycle/index.js';
 import { actorFor, projectResource, requireCan } from '../permissions/index.js';
-import { refuseUnknownCard } from './anchor-card.js';
+import { refuseUnknownAnchor } from './anchor-card.js';
 import { closeOpenConfusions, otherOpenConfusion } from './confusion-close.js';
 import {
   kernelActor,
@@ -233,7 +233,7 @@ export async function decideConfusion(input: {
       '/anchor',
     );
   }
-  await refuseUnknownCard(settle.anchor, '/anchor');
+  await refuseUnknownAnchor(projectId, settle.anchor, '/anchor');
   const id = await db.transaction(async (tx) => {
     await lockLessons(tx, projectId);
     const confusion = await openConfusionIn(tx, projectId, input.confusionId);

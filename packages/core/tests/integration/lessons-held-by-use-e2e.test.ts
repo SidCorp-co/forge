@@ -21,7 +21,13 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { ok, requester, settleOutbox } from '../helpers/ecosystem-world.js';
-import { addProjectMember, createTestIssue, createTestUser, rows } from '../helpers/factories.js';
+import {
+  addProjectMember,
+  createTestIssue,
+  createTestRequirement,
+  createTestUser,
+  rows,
+} from '../helpers/factories.js';
 import {
   approve,
   at,
@@ -69,6 +75,35 @@ describe('a lesson is anchored only to a card a door carries (c4)', () => {
     ).rejects.toMatchObject({
       refusals: [expect.objectContaining({ code: 'LESSON_ANCHOR_UNKNOWN', path: '/anchor' })],
     });
+  });
+
+  it('refuses a behaviour anchor no requirement of the project holds, and takes one it holds', async () => {
+    const { proposeLesson } = await import('../../src/lessons/index.js');
+    const req = await createTestRequirement(w.projectId, 7301, 'Anchored requirement');
+    await rows(sql`INSERT INTO requirement_revisions (requirement_id, revision, state, spec, author_id, author_agency)
+      VALUES (${req.id}::uuid, 1, 'draft', '{}'::jsonb, ${w.ownerId}::uuid, 'human')`);
+    await rows(sql`INSERT INTO requirement_criteria (requirement_id, code, body, since_revision)
+      VALUES (${req.id}::uuid, 'BC-1', 'The board shows each blocked issue.', 1)`);
+    const propose = async (anchor: string, sentence: string) =>
+      proposeLesson({
+        projectId: w.projectId,
+        actor: { userId: w.stewardId, agency: 'agent' },
+        body: {
+          sentence,
+          scope: { kind: 'project' },
+          about: 'process',
+          anchor,
+          corrections: [await correction(`${sentence} (1)`), await correction(`${sentence} (2)`)],
+        },
+      });
+    for (const anchor of ['REQ-7301 BC-2', 'REQ-7399 BC-1']) {
+      await expect(propose(anchor, `Show the reason (${anchor}).`)).rejects.toMatchObject({
+        refusals: [expect.objectContaining({ code: 'LESSON_ANCHOR_UNKNOWN', path: '/anchor' })],
+      });
+    }
+    await expect(
+      propose('REQ-7301 BC-1', 'Show why each issue is blocked.'),
+    ).resolves.toBeDefined();
   });
 
   it('shows the anchor step the cards nearest the lesson, never an example to copy', async () => {
