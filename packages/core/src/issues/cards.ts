@@ -87,6 +87,33 @@ export const ISSUE_REST_CARDS = {
     audience: ['run', 'master'],
     scenarios: ['verdicts held to the end, a short sha named: VERDICT_COMMIT_NOT_FULL'],
   },
+  'GET /api/issues/:id': {
+    purpose:
+      'Reads one issue: its fields, criteria, status and moves, edges and marks; its comments and activity are read at their own routes.',
+    situations: [
+      {
+        when: 'you take, judge or re-read an issue before you write about it',
+        do: 'read it here, then its thread at the `comments.route` it names (GET /api/issues/:id/comments) whenever `comments.total` is above 0',
+        watch:
+          '`comments` and `activity` are a `total` and the `route` that lists them, never the records themselves',
+      },
+      {
+        when: 'you need what happened to the issue: its status moves, edits and marks in order',
+        do: 'read `activity.route` (GET /api/issues/:id/activity), paged with `before`',
+      },
+    ],
+    practice: [
+      'A display key (ISS-12) needs `?projectId=`; the uuid needs nothing.',
+      'Each total is the count its route holds, so a page shorter than it means read on.',
+    ],
+    example: {},
+    // FB-1929: the read answered `comments: []` over 50 comments, and a run wrote a wrong record from it
+    redFlag:
+      'Writing a record about an issue from this read alone while `comments.total` says its thread holds what you have not read.',
+    family: 'issue-work',
+    audience: ['master', 'run'],
+    scenarios: ['a run read an issue with 50 comments as one with none (FB-1929)'],
+  },
   'PATCH /api/issues/:id': {
     purpose: 'Changes an issue’s own fields: its plan, notes, labels, criteria text or work step.',
     situations: [

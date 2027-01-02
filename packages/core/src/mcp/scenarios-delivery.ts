@@ -160,6 +160,15 @@ export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
     teaches: [/workState\.step/, /status moves only by transition/i],
   },
   {
+    name: 'a run read an issue with 50 comments as one with none (FB-1929)',
+    card: 'GET /api/issues/:id',
+    source: 'FB-1929, ISS-2429: GET /api/issues/ISS-2279 answered comments: [] over 50 comments',
+    situation: 'A run re-reads an issue before it writes a record about it',
+    bad: 'it read `comments: []` on the issue read and wrote its record without opening the thread',
+    good: 'read the thread at `comments.route` whenever `comments.total` is above 0, then write',
+    teaches: [/GET \/api\/issues\/:id\/comments/, /never the records themselves/i],
+  },
+  {
     name: 'verdicts held to the end, a short sha named: VERDICT_COMMIT_NOT_FULL',
     card: 'POST /api/issues/:id/verdicts',
     source: `ISS-766 brief; ${WINDOW}: 393 of 2,966 verdicts refused`,

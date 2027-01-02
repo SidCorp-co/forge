@@ -79,6 +79,11 @@
     "on": "2026-11-17",
     "by": "ISS-1251"
   },
+  "GET /api/issues/:id": {
+    "hash": "03ee67a79abefb90",
+    "on": "2027-01-02",
+    "by": "ISS-2429"
+  },
   "GET /api/projects/:id/support/master-posts/threads/:thread/images": {
     "hash": "5331fafa586835fe",
     "on": "2026-12-30",
