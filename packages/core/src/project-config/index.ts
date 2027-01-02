@@ -60,7 +60,11 @@ export { declaredSharedSecrets, orgSecretValuesForScrub } from './org-secrets-st
 export { readOwedPolicy } from './owed-policy.js';
 export type { TestingProfile } from './policy-schema.js';
 export { provideProjectConfigPorts } from './ports.js';
-export { type ProductionActDetail, recordProductionAct } from './production-acts.js';
+export {
+  type ProductionActDetail,
+  recordActsTaken,
+  recordProductionAct,
+} from './production-acts.js';
 export { requireProfileWriter } from './profile-writer.js';
 export {
   approvalRequired,

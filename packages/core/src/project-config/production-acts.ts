@@ -1,9 +1,11 @@
 // ISS-2418 c2: an agent's production act, recorded where a person's approval stood; never a value.
 
 import type { ResourceTier, TierAct } from '@forge/contracts/tiers';
-import { currentPatScope, holdUntilSettled } from '../credentials/pat-scope.js';
+import { currentPatScope, holdUntilSettled, settleActsNow } from '../credentials/pat-scope.js';
 import { db } from '../db/client.js';
 import { productionActs } from '../db/schema-production-acts.js';
+
+export { settleActsNow as recordActsTaken };
 
 export type ProductionActDetail = Record<string, string | number | boolean | null>;
 

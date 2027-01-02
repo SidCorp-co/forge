@@ -1,0 +1,1 @@
+**Coolify rolling-replace readiness reads true.** Drain, stop grace and a fixed container name are read where Coolify answers them, and an application created from a template is recorded even when its domain change then fails.
