@@ -78,13 +78,12 @@ describe('who holds an account or takes a human step (ISS-2396 c8)', () => {
     expect(a.say).not.toContain('the owner supplies it');
   });
 
-  it.each([
-    'a test account to sign in',
-    'the CI check token',
-    'a key to pass the typecheck',
-  ])('does not read %j as a human step', (want) => {
-    expect(wantsHumanStep(want)).toBe(false);
-  });
+  it.each(['a test account to sign in', 'the CI check token', 'a key to pass the typecheck'])(
+    'does not read %j as a human step',
+    (want) => {
+      expect(wantsHumanStep(want)).toBe(false);
+    },
+  );
 
   it('names a recorded holder of the step and how to ask them, offering no test account', () => {
     const holders = [
