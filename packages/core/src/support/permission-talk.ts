@@ -48,12 +48,19 @@ export const screensPermissionTalk = (tool: string): boolean => !MAY_SAY_NEED.ha
 export type Poster = 'session' | 'master';
 
 /**
+ * Who writes the words: a master's post and its edit are a master's whoever calls the screen, so a
+ * check answer and the edit of that answer are read by the one rule (ISS-2433, FB-1942).
+ */
+export const posterOf = (tool: string, by: Poster = 'session'): Poster =>
+  tool === 'master_post' ? 'master' : by;
+
+/**
  * The door a poster raises the need at, one its own credential is accepted at (ISS-1405): a project
  * master's post or check answer (FB-1743) goes to its own twin of the technical door, as
  * `support.technical` refuses every credential but the room session's (FB-813).
  */
 export const needDoorOf = (tool: string, by: Poster = 'session'): string =>
-  tool === 'master_post' || by === 'master'
+  posterOf(tool, by) === 'master'
     ? 'POST /api/projects/:id/support/technical-needs { need, text } (:id your project)'
     : `${TECHNICAL_DOOR} { thread, need, text }`;
 
@@ -72,7 +79,9 @@ export async function permissionTalkRefusal(
   if (!screensPermissionTalk(tool)) return null;
   const quote = permissionTalkIn(text);
   if (!quote) return null;
-  if (by === 'master' && (await masterVoiceOf(room))) return null;
+  const poster = posterOf(tool, by);
+  // a master says its need in a room it voices itself: no room session stands there to hand it to (FB-1743)
+  if (poster === 'master' && (await masterVoiceOf(room))) return null;
   await insertAction({
     roomId: room.id,
     projectId: room.projectId,
@@ -87,6 +96,6 @@ export async function permissionTalkRefusal(
   return no(
     'SUPPORT_PERMISSION_TALK',
     '/text',
-    `nothing was posted: the post tells the thread you lack a permission or wait on someone to grant one ("${quote}"). Hand that need over with ${needDoorOf(tool, by)}, which gives the agent of the project's technical thread the need as facts, react to the asker's message with support.react, and tell this thread the answer once, when it is in.`,
+    `nothing was posted: the post tells the thread you lack a permission or wait on someone to grant one ("${quote}"). Hand that need over with ${needDoorOf(tool, poster)}, which gives the agent of the project's technical thread the need as facts, react to the asker's message with support.react, and tell this thread the answer once, when it is in.`,
   );
 }

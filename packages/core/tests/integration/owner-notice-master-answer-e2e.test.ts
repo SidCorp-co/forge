@@ -3,6 +3,8 @@
 // @direct-test-of packages/core/src/support/owner-notice-window.ts
 // @direct-test-of packages/core/src/support/notice-standing.ts
 // @direct-test-of packages/core/src/support/checks.ts
+// @direct-test-of packages/core/src/support/permission-talk.ts
+// @direct-test-of packages/core/src/support/master-post-edit.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -199,5 +201,53 @@ describe('an owner evening notice answered with no progress snapshot (ISS-2287 c
     const res = await api(master.token, 'POST', url(), { check, finding: unavailable });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body.posted).not.toBeNull();
+  });
+});
+
+describe('a master check answer and its edit screen permission talk by one rule (ISS-2433 c3, FB-1942)', () => {
+  const words = 'Tối nay: em chưa có quyền quản trị phòng này nên chưa mở được mục cài đặt.'; // i18n-allow: sid-sso master's own words (FB-1942)
+  const edited = 'Cập nhật: em chưa có quyền quản trị phòng này, đã nhờ qua kênh kỹ thuật.'; // i18n-allow: the same claim, reworded in the edit
+  const evening = async (suffix: string) => {
+    const [first] = await rows<{ room_id: string; project_id: string; about: string }>(sql`
+      SELECT room_id, project_id, input -> 'ownerNotice' ->> 'projectId' AS about FROM support_actions
+       WHERE kind = 'message_in' AND input -> 'ownerNotice' ->> 'kind' = 'stale-issues' LIMIT 1`);
+    const thread = `check:owner-evening-${rw.state.slug}:${suffix}`;
+    await db.execute(sql`
+      INSERT INTO support_actions (room_id, project_id, thread, kind, actor_kind, input, external_id)
+      VALUES (${first?.room_id}::uuid, ${first?.project_id}::uuid, ${thread}, 'message_in', 'core',
+              ${JSON.stringify({ ownerNotice: { kind: 'owner-evening', lines: ['Today: 1 ask, none slipped'], projectId: first?.about } })}::jsonb, ${thread})`);
+    return thread;
+  };
+  const results = () => `/api/projects/${w.projectId}/support/session/check-results`;
+  const editOf = (messageId: string, text: string) =>
+    api(master.token, 'PATCH', `/api/projects/${w.projectId}/support/master-posts/${messageId}`, {
+      text,
+    });
+  let posted = '';
+
+  it('takes the words in the post and in its edit, in a room the master voices', async () => {
+    const res = await api(master.token, 'POST', results(), {
+      check: await evening('c3a000000001'),
+      finding: words,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    posted = String(res.body.posted);
+    const edit = await editOf(posted, edited);
+    expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+  });
+
+  it('refuses them in the post and in its edit alike, in a room no master voices', async () => {
+    await db.execute(sql`
+      UPDATE integration_bindings SET config = config - 'masterVoice' WHERE id = ${rw.state.opsBinding}::uuid`);
+    const res = await api(master.token, 'POST', results(), {
+      check: await evening('c3a000000002'),
+      finding: words,
+    });
+    expect(JSON.stringify(res.body)).toContain('SUPPORT_PERMISSION_TALK');
+    const edit = await editOf(posted, words);
+    expect(JSON.stringify(edit.body)).toContain('SUPPORT_PERMISSION_TALK');
+    await db.execute(sql`
+      UPDATE integration_bindings SET config = config || ${JSON.stringify({ masterVoice: { projects: [] } })}::jsonb
+       WHERE id = ${rw.state.opsBinding}::uuid`);
   });
 });
