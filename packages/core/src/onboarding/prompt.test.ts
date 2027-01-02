@@ -89,8 +89,7 @@ describe('the onboarding prompt', () => {
   });
 });
 
-// REQ-140 BC-1 (ISS-2431 c1): the method is taught text, so a knowledge write changes it with no release
-describe('the onboarding method is a taught text', () => {
+describe('the onboarding method is a taught text (REQ-140 BC-1, ISS-2431 c1)', () => {
   it('is seeded by its migration, and each phase fills every placeholder', async () => {
     expect(
       seededTeaching('1016_the_onboarding_jobs_method_is_taught_from_knowledge').get(

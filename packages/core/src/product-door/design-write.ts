@@ -1,5 +1,4 @@
-// The design door's two document writes, `design_create` and `design_revise`: each answers its act,
-// the design's head and what the write changed (ISS-87 c4); view=full answers the whole workflow.
+// The design door's document writes: each answers its act, the head and what changed (ISS-87 c4).
 
 import type { DESIGN_VIEWS } from '@forge/contracts/workflows';
 import { RefusalError } from '../lib/refusal.js';
