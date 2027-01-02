@@ -4,6 +4,7 @@ import type { AnswerResume } from '@forge/contracts/questions';
 // is about. The composition root provides them at boot.
 
 import type { PersonVia } from '@forge/contracts/ecosystem';
+import type { ProjectHolder } from '@forge/contracts/project-holders';
 import type { StewardDecision, StewardDecisionSubject } from '@forge/contracts/steward';
 import type { Context } from 'hono';
 import type { Tx } from '../db/client.js';
@@ -132,6 +133,12 @@ interface QuestionPorts {
     requestCount: number;
     recordedAt: Date;
   }) => Promise<void>;
+  /** The recorded holders an ask of the owner names instead, with what to say; null when none has it. */
+  holdersAskedOfOwner: (
+    holders: readonly ProjectHolder[],
+    text: string,
+    questionId: string,
+  ) => { holders: ProjectHolder[]; say: string } | null;
 }
 
 const slot = portSlot<QuestionPorts>('questions', 'provideQuestionPorts');
@@ -153,3 +160,4 @@ export const requirementDatedHoldOf = port('requirementDatedHoldOf');
 export const contractAboutRefusal = port('contractAboutRefusal');
 export const citedDecision = port('citedDecision');
 export const recordModelCallUsage = port('recordModelCallUsage');
+export const holdersAskedOfOwner = port('holdersAskedOfOwner');

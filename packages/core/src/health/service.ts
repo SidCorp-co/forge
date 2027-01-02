@@ -8,7 +8,7 @@ import pkg from '../../package.json' with { type: 'json' };
 import { db } from '../db/client.js';
 import { type EmbeddingDimVerdict, embeddingDimStatus } from '../db/embedding-dim-check.js';
 import { agentSessions, projects, runners } from '../db/schema.js';
-import { type RecallVerdict, recallCheckStatus } from '../find/recall-check.js';
+import { type RecallVerdict, recallCheckStatus } from '../find/index.js';
 import { countInFlightByRunner } from '../jobs/index.js';
 import { embeddingsRefusal } from '../lib/embeddings-status.js';
 import { env } from '../lib/env.js';

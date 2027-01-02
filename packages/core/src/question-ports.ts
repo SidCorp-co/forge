@@ -3,6 +3,7 @@
 // requirement it names or holds, so the questions module imports no context above it.
 
 import { recordModelCallUsage } from './agent-sessions/index.js';
+import { holdersAskedOfOwner } from './capabilities/index.js';
 import { markedConversationTurn } from './conversations/index.js';
 import { decideChannelGate, doorOf, tokenIdOf } from './ecosystem/index.js';
 import { resumeAnswered } from './pipeline/index.js';
@@ -29,5 +30,6 @@ export function provideQuestionSidePorts(): void {
     contractAboutRefusal,
     citedDecision: citedRoomDecision,
     recordModelCallUsage,
+    holdersAskedOfOwner,
   });
 }
