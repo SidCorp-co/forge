@@ -11,6 +11,7 @@
 // the warn tone, with its word beside it from md up; it never reads as a pass (forge-core-eb, 2026-10-14).
 // A pass or short only its builder recorded never counts (REQ-74 BC-2): it stands not judged, marked
 // "Builder's pass" with its reason on hover and on the open row, and Met leaves it out (ISS-683, K91).
+// One the builder recorded that counts is marked "Builder's own", never hidden (ISS-2415).
 
 import { type ReactNode, useState } from "react";
 import { EmptyPanelLine, HollowCheck, SlideOver, StatusBadge, statusReading, VerdictEvidence, ViewHeading } from "@/design";
@@ -38,7 +39,7 @@ function verdictLines(v: CriterionVerdict, t: Copy, language: string, at: (iso: 
   const word = v.verdict === "short" ? t("issues.verdict.short") : statusReading("criterion", v.verdict, language).label;
   const parts = [
     developer ? `${word} · ${identityPhrase(v, t)}` : word,
-    v.notCounted ? t("issues.verdict.notCounted") : null,
+    v.notCounted ? t("issues.verdict.notCounted") : v.byBuilder ? t("issues.verdict.builderOwnWhy") : null,
     v.reason ? t("issues.verdict.reason", { reason: v.reason }) : null,
     t("issues.verdict.by", { by, at: at(v.createdAt) }),
   ];
@@ -144,6 +145,10 @@ function CriterionItem({
         {row?.latest?.countedUnderCutover ? (
           <span className="flex-none text-12 text-subtle" title={t("issues.verdict.builderPassWhy")} data-testid={`criterion-${line.n}-builder`}>
             {t("issues.verdict.builderPass")}
+          </span>
+        ) : row?.latest?.byBuilder && !row.latest.notCounted ? (
+          <span className="flex-none text-12 text-subtle" title={t("issues.verdict.builderOwnWhy")} data-testid={`criterion-${line.n}-builder-own`}>
+            {t("issues.verdict.builderOwn")}
           </span>
         ) : null}
         <span className={cn("w-6 flex-none text-center font-semibold", MARK_TONE[line.standing])} role="img" aria-label={reading} title={reading} data-testid={`criterion-${line.n}-verdict`}>

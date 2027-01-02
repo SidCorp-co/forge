@@ -300,9 +300,9 @@
     "by": "ISS-1251"
   },
   "POST /api/issues/:id/gate-log": {
-    "hash": "0f85be03a2e73ece",
-    "on": "2026-12-22",
-    "by": "ISS-2038"
+    "hash": "4b8ad67b7812a52c",
+    "on": "2027-01-02",
+    "by": "ISS-2415"
   },
   "POST /api/issues/:id/impact": {
     "hash": "c6ed52833a40ebb7",
