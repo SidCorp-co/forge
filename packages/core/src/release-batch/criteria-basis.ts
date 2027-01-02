@@ -203,7 +203,14 @@ export interface LandingCriteriaReport {
   /** `liveOnly`: only the running product shows it, so a verdict at the landing never earns it. */
   unearned: Array<{ criterion: number; why: string; liveOnly?: true }>;
   afterRelease: Array<{ criterion: number; why: string }>;
-  counted: Array<{ criterion: number; at: string; carried?: string; release?: string }>;
+  /** `own`: a closed issue landed outside git, whose pass counts on its own record (ISS-2276 c9). */
+  counted: Array<{
+    criterion: number;
+    at: string;
+    carried?: string;
+    release?: string;
+    own?: true;
+  }>;
   closed?: true;
 }
 
@@ -212,7 +219,7 @@ export async function landingCriteriaReports(
   issueIds: readonly string[],
 ): Promise<LandingCriteriaReport[]> {
   if (issueIds.length === 0) return [];
-  const [builds, standing, cores] = await Promise.all([
+  const [builds, verdicts, cores] = await Promise.all([
     landedBuildsOf(issueIds),
     standingCriteriaOf(issueIds),
     issueCoresOf(issueIds.map((id) => id.toLowerCase())),
@@ -233,7 +240,7 @@ export async function landingCriteriaReports(
     },
     (judged, judgedOnFor) => laterHoldersOf(projectId, builds, judged, judgedOnFor),
     (judged, judgedOnFor) => earlierCarriageOf(projectId, builds, judged, judgedOnFor),
-    standing,
+    verdicts,
   );
   const byId = new Map(standings.map((s) => [s.issueId, s]));
   return issueIds.map((issueId) => {
@@ -241,16 +248,24 @@ export async function landingCriteriaReports(
     const standing = byId.get(issueId);
     const criteria = standing?.criteria ?? [];
     if (!build || build.sha === null) {
-      // No landing commit, so nothing a verdict names can be weighed: every owed criterion is unearned.
+      // No landing commit, so nothing a verdict names can be weighed: every owed criterion is unearned,
+      // but a closed issue landed outside git ships on its own record and its passes count there (ISS-2276 c9)
       const why = build?.why ?? 'nothing says where it landed';
-      const owed = standing?.owes ? criteria.map((c) => c.criterion) : [];
-      const unearned = owed.map((criterion) => ({ criterion, why }));
+      const core = cores.get(issueId.toLowerCase());
+      const own = core?.status === 'closed' && core.landedOutsideGit;
+      const owed = standing?.owes ? criteria : [];
+      const newest = new Map(
+        (verdicts.get(issueId)?.criteria ?? []).map((c) => [c.criterion, c.verdict?.verdict]),
+      );
+      const passed = (c: LandedCriterion) => own && newest.get(c.criterion) === 'pass';
       return {
         issueId,
         landing: null,
-        unearned,
+        unearned: owed.flatMap((c) => (passed(c) ? [] : [{ criterion: c.criterion, why }])),
         afterRelease: [],
-        counted: [],
+        counted: owed.flatMap((c) =>
+          passed(c) ? [{ criterion: c.criterion, at: '', own: true as const }] : [],
+        ),
         ...closedOf(issueId),
       };
     }

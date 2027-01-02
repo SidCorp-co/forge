@@ -297,14 +297,17 @@ export const ISSUE_REST_CARDS = {
     scenarios: ['an old promise left standing for a re-judge to fail: ISS-1240'],
   },
   'POST /api/issues/:id/merge/correction': {
-    purpose: 'Replaces a closed issue’s landing commit in place, moving no status.',
+    purpose: 'Replaces a closed issue’s landing (a commit, or a non-code landing) in place, moving no status.',
     situations: [
       {
         when: 'a closed issue names the wrong landing commit, so its release reads it wrongly',
         do: 'correct it with the right commit and why; the issue stays closed',
       },
     ],
-    practice: ['Send `landedAt` when the commit landed earlier than the mark was made.'],
+    practice: [
+      'Send `landedAt` when the commit landed earlier than the mark was made.',
+      'Work that was never code (a server order, a named artifact) is corrected to `landing` and/or `artifacts` in place of `commit`; its criteria then read on its own record.',
+    ],
     example: { commit: SHA, reason: 'The branch merged at this commit, not the one first read.' },
     // ISS-1027 / ISS-1226: a closed issue was unmarked and re-marked, which a closed issue refuses
     redFlag: 'Clearing a closed issue’s mark to re-mark it: a closed issue takes the correction.',

@@ -15,6 +15,8 @@
  * @direct-test-of packages/core/src/release-batch/release-sweep.ts
  * @direct-test-of packages/core/src/release-batch/criteria-hold-words.ts
  * @direct-test-of packages/core/src/release-batch/criteria-basis.ts
+ * @direct-test-of packages/core/src/release-batch/criteria-weighing.ts
+ * @direct-test-of packages/core/src/issues/merge-correction.ts
  */
 
 import { ISSUE_MACHINE } from '@forge/contracts/issue-machine';
@@ -22,11 +24,14 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/client.js';
 import { agentOwedHolds } from '../../src/release-batch/agent-owed-holds.js';
+import { criteriaWeighingOf } from '../../src/release-batch/criteria-weighing.js';
 import { draftReleaseIssueIds } from '../../src/release-batch/index.js';
 import { landedBuildsOf } from '../../src/release-batch/landed-build.js';
 import { sweepAutomaticReleases } from '../../src/release-batch/release-sweep.js';
+import { api, userToken } from '../helpers/api.js';
 import { closeWorld, startQueue, testEnv } from '../helpers/ecosystem-world.js';
 import {
+  addProjectMember,
   createTestProject,
   createTestUser,
   seedIssueStatus,
@@ -228,5 +233,59 @@ describe('no gate reason offers a DELETE its status refuses (ISS-1129)', () => {
     await closeInScope(id);
     const closed = (await landedBuildsOf([id])).get(id);
     expect(closed && 'why' in closed ? closed.why : '').not.toContain('DELETE');
+  });
+});
+
+// ISS-2276 c9 (ISS-2175 c1): a closed issue whose work was a server order, misread as a commit, is
+// corrected to that landing on a git project; the correction stays on its history and its criteria
+// read earned on its own record.
+describe('a closed ops-only issue corrected to its non-code landing (ISS-2276 c9)', () => {
+  it('takes a server order and an artifact for the commit, keeps the old mark in history, and reads the criteria earned', async () => {
+    const id = await configDoneLive();
+    await db.execute(
+      sql`UPDATE issues SET merged_commit_sha = ${PRODUCTION_RAN}, merged_landing = NULL, merged_artifacts = NULL WHERE id = ${id}`,
+    );
+    await closeInScope(id);
+    expect(await draftReleaseIssueIds(projectId)).toContain(id);
+    const admin = (await createTestUser({ verified: true })).id;
+    await addProjectMember(projectId, admin, 'admin');
+    const token = await userToken(admin);
+    const correct = (body: unknown) =>
+      api(token, 'POST', `/api/issues/${id}/merge/correction`, body);
+
+    const both = await correct({ commit: PRODUCTION_RAN, landing: 'order 42', reason: 'x' });
+    expect(JSON.stringify(both.body)).toContain('CORRECTION_LANDING_AND_COMMIT');
+
+    const r = await correct({
+      landing: 'server order 42: routing set live on the production console',
+      artifacts: CONFIG,
+      reason: 'the work was a server order; the commit named was an unrelated deploy',
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect((r.body as { corrected: { to: string | null } }).corrected.to).toBeNull();
+    const [row] = (await db.execute(sql`
+      SELECT merged_commit_sha, merged_landing, status FROM issues WHERE id = ${id}`)) as unknown as {
+      merged_commit_sha: string | null;
+      merged_landing: string;
+      status: string;
+    }[];
+    expect(row).toMatchObject({ merged_commit_sha: null, status: 'closed' });
+    expect(row?.merged_landing).toContain('server order 42');
+    const [history] = (await db.execute(sql`
+      SELECT payload FROM activity_log WHERE issue_id = ${id} AND action = 'issue.mergeCorrected'`)) as unknown as {
+      payload: { from: { commitSha: string }; to: { landing: string }; reason: string };
+    }[];
+    expect(history?.payload.from.commitSha).toBe(PRODUCTION_RAN);
+    expect(history?.payload.to.landing).toContain('server order 42');
+
+    expect(await draftReleaseIssueIds(projectId)).not.toContain(id);
+    const weighed = await criteriaWeighingOf({ id, projectId });
+    expect(weighed.kind, JSON.stringify(weighed)).toBe('weighed');
+    const criteria = weighed.kind === 'weighed' ? [...weighed.criteria.values()] : [];
+    expect(criteria).toHaveLength(3);
+    for (const c of criteria) {
+      expect(c.earned, c.reason).toBe(true);
+      expect(c.reason).toContain('outside git');
+    }
   });
 });

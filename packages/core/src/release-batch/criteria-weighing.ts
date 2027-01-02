@@ -57,7 +57,13 @@ async function atLanding(
     });
   }
   const landing = report.landing ?? '';
-  for (const { criterion, at, carried, release } of report.counted) {
+  for (const { criterion, at, carried, release, own: outside } of report.counted) {
+    if (outside) {
+      const reason =
+        'its landing is outside git (a server order or a named artifact), so no build holds it: its pass counts on its own record';
+      criteria.set(criterion, { earned: true, standing: 'stands', reason, weighedOn });
+      continue;
+    }
     if (release) {
       // judged on a release, read on the project's release record (ISS-900), never at a commit
       const reason = `${carried ?? `judged on live release ${release}`}, read on this project's release record, which counts there`;

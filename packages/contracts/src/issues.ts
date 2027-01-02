@@ -190,6 +190,8 @@ export const MERGE_REFUSAL_CODES = [
 	"CORRECTION_REQUIRES_CLOSED",
 	/** A merge correction that says no reason for replacing a shipped issue's commit (ISS-1027). */
 	"CORRECTION_REASON_MISSING",
+	/** A merge correction naming both a `commit` and a non-code `landing` or `artifacts` (ISS-2276 c9). */
+	"CORRECTION_LANDING_AND_COMMIT",
 	/** `adoptions` sent to an issue already marked merged on something else, which would drop them unwritten. */
 	"ADOPTION_MARK_HELD",
 	/** A mark's `landedAt` after now: a commit that has not landed is not marked (ISS-1226). */
