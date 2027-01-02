@@ -410,6 +410,98 @@ async fn a_real_android_box_boots_from_its_snapshot_streams_h264_and_is_reaped()
     .await;
 }
 
+/// ISS-2426 (REQ-161 BC-1..BC-4): `FORGE_LIVE_APK` names any installable .apk with a text field.
+#[tokio::test]
+#[ignore = "opens a real android emulator box and installs an .apk; run by hand"]
+async fn a_real_android_box_shows_a_real_keyboard_beside_a_store_build_at_360x720() {
+    let apk = std::env::var("FORGE_LIVE_APK").expect("FORGE_LIVE_APK names an .apk");
+    let (b, said) = boxes();
+    let id = uuid::Uuid::new_v4().to_string();
+    let _reap = ReapOnPanic(id.clone());
+    b.on_frame(
+        "box.open",
+        json!({ "boxId": id, "mode": "android", "warm": false,
+        "viewport": { "width": 360, "height": 720 }, "app": apk, "openTimeoutSeconds": 240 }),
+    );
+    let r = said
+        .wait(
+            |v| v["kind"] == "state" && v["state"] != "gone",
+            Duration::from_secs(260),
+        )
+        .await;
+    assert_eq!(r["state"], "ready", "{r}");
+    let phone =
+        |v: &Value| -> Value { serde_json::from_str(v["stdout"].as_str().unwrap()).unwrap() };
+    let opened = act(&b, &said, &id, &["phone"]).await;
+    let read = phone(&opened);
+    assert_eq!(
+        (
+            read["viewport"]["width"].clone(),
+            read["viewport"]["height"].clone()
+        ),
+        (json!(360), json!(720)),
+        "{read}"
+    );
+    let pkg = read["app"]["package"]
+        .as_str()
+        .expect("the build is read")
+        .to_string();
+    println!("LIVE build {}", read["app"]);
+
+    let driven = act(&b, &said, &id, &["open", &pkg]).await;
+    assert_eq!(driven["exitCode"], 0, "{driven}");
+    let hidden = act(&b, &said, &id, &["phone", "shot", "--keyboard"]).await;
+    println!(
+        "LIVE helper shot exit {} {}",
+        hidden["exitCode"], hidden["stderr"]
+    );
+    assert_eq!(hidden["exitCode"], 1, "{hidden}");
+
+    assert_eq!(
+        act(&b, &said, &id, &["set", "keyboard", "gboard"]).await["exitCode"],
+        0
+    );
+    assert_eq!(
+        act(&b, &said, &id, &["set", "viewport", "411", "914"]).await["exitCode"],
+        0
+    );
+    let sized = act(&b, &said, &id, &["set", "viewport", "360", "720"]).await;
+    assert_eq!(sized["exitCode"], 0, "{sized}");
+    let after = act(&b, &said, &id, &["phone"]).await;
+    assert_eq!(
+        after["exitCode"], 0,
+        "the read after `wm size` answers: {after}"
+    );
+
+    let snap = act(&b, &said, &id, &["snapshot", "-i"]).await;
+    let field = snap["stdout"]
+        .as_str()
+        .unwrap()
+        .lines()
+        .find(|l| l.contains("[text-field]"))
+        .and_then(|l| l.split_whitespace().next())
+        .expect("a text field")
+        .to_string();
+    let filled = act(
+        &b,
+        &said,
+        &id,
+        &["fill", &field, "typed on a real keyboard"],
+    )
+    .await;
+    println!(
+        "LIVE fill exit {} stderr {}",
+        filled["exitCode"], filled["stderr"]
+    );
+    let shot = act(&b, &said, &id, &["phone", "shot", "--keyboard"]).await;
+    assert_eq!(shot["exitCode"], 0, "{shot}");
+    let read = phone(&shot);
+    assert_eq!(read["keyboard"]["real"], true, "{read}");
+    assert_eq!(read["viewport"]["width"], 360, "{read}");
+    println!("LIVE keyboard shot {}", read);
+    close_and_prove_reaped(&b, &said, &id, &[]).await;
+}
+
 #[tokio::test]
 #[ignore = "opens a real desktop box on this device; run by hand"]
 async fn a_real_desktop_box_takes_a_display_other_than_99_and_is_reaped() {

@@ -185,9 +185,17 @@ impl Running {
         }
     }
 
+    /// What a box does after one of its driver's acts: an android box keeps its chosen keyboard.
+    pub async fn after_driver(&self, out: &mut crate::act::Outcome) {
+        if let Self::Android(a) = self {
+            a.keep_keyboard(out).await;
+        }
+    }
+
     pub async fn shot_act(&self, command: &[String]) -> Option<(crate::act::Outcome, PathBuf)> {
         match self {
             Self::Ios(i) => i.screenshot(command).await,
+            Self::Android(a) => android::phone::shot_act(a, command).await,
             _ => None,
         }
     }

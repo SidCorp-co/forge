@@ -3,7 +3,6 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value};
@@ -131,7 +130,7 @@ impl Android {
     async fn sh(&self, args: &[&str]) -> Result<String, String> {
         let all = self.shell(args);
         let all: Vec<&str> = all.iter().map(String::as_str).collect();
-        self.adb(&all, SHORT).await
+        self.adb_again(&all, SHORT).await
     }
 
     fn box_dir(&self) -> PathBuf {
@@ -140,8 +139,42 @@ impl Android {
             .map_or_else(|| self.state_dir.clone(), Path::to_path_buf)
     }
 
+    fn chosen_keyboard(&self) -> Option<String> {
+        self.keyboard
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+
     pub fn real_keyboard(&self) -> bool {
-        self.real_keyboard.load(Ordering::SeqCst)
+        self.chosen_keyboard().is_some()
+    }
+
+    /// After a driver act: agent-device rebinds its helper in a session it opened with it, which
+    /// would hide the keyboard `set keyboard` chose. Set that one again and say so.
+    pub async fn keep_keyboard(&self, out: &mut Outcome) {
+        let Some(id) = self.chosen_keyboard() else {
+            return;
+        };
+        let now = self
+            .sh(&["settings", "get", "secure", "default_input_method"])
+            .await;
+        if !now.is_ok_and(|n| is_helper(n.trim())) {
+            return;
+        }
+        let said = match self.sh(&["ime", "set", &id]).await {
+            Ok(_) => format!("agent-device put its automation helper back as the keyboard; the box set {id} again, the keyboard `set keyboard` chose"),
+            Err(e) => {
+                if out.exit_code == 0 {
+                    out.exit_code = 1;
+                }
+                format!("agent-device put its automation helper back as the keyboard, and setting {id} again failed: {e}")
+            }
+        };
+        if !out.stderr.is_empty() && !out.stderr.ends_with('\n') {
+            out.stderr.push('\n');
+        }
+        out.stderr.push_str(&said);
     }
 
     pub async fn set_keyboard(&self, name: &str) -> Result<Value, String> {
@@ -167,7 +200,8 @@ impl Android {
                 now.trim()
             ));
         }
-        self.real_keyboard.store(!is_helper(&id), Ordering::SeqCst);
+        *self.keyboard.lock().unwrap_or_else(|p| p.into_inner()) =
+            (!is_helper(&id)).then(|| id.clone());
         Ok(json!({ "ime": id, "real": !is_helper(&id) }))
     }
 
@@ -332,7 +366,7 @@ impl Android {
         ));
         let on_device = "/sdcard/forge-box-shot.png";
         self.sh(&["screencap", "-p", on_device]).await?;
-        self.adb(&["pull", on_device, &at.to_string_lossy()], SHORT)
+        self.adb_again(&["pull", on_device, &at.to_string_lossy()], SHORT)
             .await?;
         Ok(at)
     }
@@ -389,19 +423,49 @@ pub async fn act(a: &Android, command: &[String]) -> Option<Outcome> {
     let started = Instant::now();
     let words: Vec<&str> = command.iter().map(String::as_str).collect();
     let r = match words.as_slice() {
-        ["set", "keyboard", name] => a.set_keyboard(name).await.map(|v| (json!({ "keyboard": v }), None)),
-        ["set", "keyboard", ..] => Err("`set keyboard` takes one name: gboard, aosp, helper or an input method id".into()),
+        ["set", "keyboard", name] => a
+            .set_keyboard(name)
+            .await
+            .map(|v| (json!({ "keyboard": v }), None)),
+        ["set", "keyboard", ..] => {
+            Err("`set keyboard` takes one name: gboard, aosp, helper or an input method id".into())
+        }
         ["set", "viewport", ..] => match dp_args(&command[2..]) {
-            Ok(dp) => a.set_viewport(dp).await.map(|v| (json!({ "viewport": v }), None)),
+            Ok(dp) => a
+                .set_viewport(dp)
+                .await
+                .map(|v| (json!({ "viewport": v }), None)),
             Err(e) => Err(e),
         },
         ["phone"] => a.phone().await.map(|v| (v, None)),
-        ["phone", "shot"] => a.phone_shot(false).await,
-        ["phone", "shot", "--keyboard"] => a.phone_shot(true).await,
-        ["phone", ..] => Err("`phone` reads the box as a phone; `phone shot` adds a screenshot, and `phone shot --keyboard` fails unless a real keyboard is shown".into()),
+        ["phone", "shot", ..] => return None,
+        ["phone", ..] => Err(PHONE_USE.into()),
         _ => return None,
     };
     Some(answered(started, r))
+}
+
+const PHONE_USE: &str = "`phone` reads the box as a phone; `phone shot` adds a screenshot, and `phone shot --keyboard` fails unless a real keyboard is shown";
+
+/// `phone shot`, and where its PNG is, which the device attaches to the box's issue as the act's shot.
+pub async fn shot_act(a: &Android, command: &[String]) -> Option<(Outcome, PathBuf)> {
+    let started = Instant::now();
+    let words: Vec<&str> = command.iter().map(String::as_str).collect();
+    let keyboard = match words.as_slice() {
+        ["phone", "shot"] => false,
+        ["phone", "shot", "--keyboard"] => true,
+        ["phone", "shot", ..] => {
+            return Some((answered(started, Err(PHONE_USE.into())), PathBuf::new()))
+        }
+        _ => return None,
+    };
+    let r = a.phone_shot(keyboard).await;
+    let at = r
+        .as_ref()
+        .ok()
+        .and_then(|(v, _)| v["shot"].as_str().map(PathBuf::from))
+        .unwrap_or_default();
+    Some((answered(started, r), at))
 }
 
 pub fn driver_args(a: &Android, args: &[String]) -> Vec<String> {

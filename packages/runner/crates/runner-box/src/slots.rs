@@ -337,7 +337,11 @@ impl Boxes {
                         crate::ios::hand_shot(self.0.core.as_ref(), &f.box_id, &f.act_id, o, &at)
                             .await
                     }
-                    None => act::run(r.driver(&f.command), act::DEADLINE).await,
+                    None => {
+                        let mut o = act::run(r.driver(&f.command), act::DEADLINE).await;
+                        r.after_driver(&mut o).await;
+                        o
+                    }
                 },
             },
             None => act::Outcome::failed(

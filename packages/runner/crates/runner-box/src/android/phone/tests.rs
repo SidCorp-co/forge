@@ -19,7 +19,9 @@ fn fake_adb(root: &Scratch) -> PathBuf {
     let body = r#"S=__S__
 shift 2
 echo "$*" >> $S/calls
+if [ -s $S/drop ] && case "$*" in *"$(cat $S/drop)"*) true;; *) false;; esac; then : > $S/drop; exit 255; fi
 case "$*" in
+  "wait-for-device") ;;
   "shell ime list -a -s") printf '%s\n' "__H__" "__G__";;
   "shell ime enable "*) ;;
   "shell ime set "*) echo "$4" > $S/ime;;
@@ -82,7 +84,10 @@ fn calls(root: &Scratch) -> String {
 
 async fn run(a: &Android, words: &str) -> Outcome {
     let command: Vec<String> = words.split(' ').map(str::to_string).collect();
-    act(a, &command).await.expect("a box-own act")
+    match act(a, &command).await {
+        Some(o) => o,
+        None => shot_act(a, &command).await.expect("a box-own act").0,
+    }
 }
 
 fn args(v: &[String]) -> String {
@@ -309,4 +314,88 @@ async fn a_driver_verb_is_no_box_own_act() {
     assert!(act(&a, &["keyboard".to_string(), "status".into()])
         .await
         .is_none());
+}
+
+// ISS-2426 c2 c4: the emulator drops its adb transport after `wm size`; a read run then comes back
+#[tokio::test]
+async fn iss2426_c2_c4_a_read_and_a_shot_answer_across_the_adb_transport_dropping_once() {
+    let root = Scratch::new("drop");
+    let a = phone_of(&root);
+    assert_eq!(run(&a, "set viewport 360 720").await.exit_code, 0);
+    set(&root, "drop", "dumpsys input_method");
+    let o = run(&a, "phone").await;
+    assert_eq!(o.exit_code, 0, "{}", o.stderr);
+    let said: Value = serde_json::from_str(&o.stdout).unwrap();
+    assert_eq!(said["viewport"]["width"], 360);
+    assert!(calls(&root).contains("wait-for-device"), "{}", calls(&root));
+
+    set(&root, "drop", "pull ");
+    let shot = run(&a, "phone shot").await;
+    assert_eq!(shot.exit_code, 0, "{}", shot.stderr);
+
+    let waits = calls(&root).matches("wait-for-device").count();
+    let said = a.sh(&["bogus"]).await.unwrap_err();
+    assert!(said.contains("fake adb: shell bogus"), "{said}");
+    assert_eq!(
+        calls(&root).matches("shell bogus").count(),
+        1,
+        "a failure that says why is not run again"
+    );
+    assert_eq!(calls(&root).matches("wait-for-device").count(), waits);
+}
+
+// ISS-2426 c1 c4: agent-device rebinds its helper in a session it opened with it; the box keeps the chosen keyboard
+#[tokio::test]
+async fn iss2426_c1_c4_the_chosen_keyboard_is_set_again_when_the_driver_puts_its_helper_back_and_the_act_says_so(
+) {
+    let root = Scratch::new("keep");
+    let a = phone_of(&root);
+    let mut untouched = Outcome {
+        exit_code: 0,
+        stdout: "Filled 5 chars".into(),
+        stderr: String::new(),
+        duration_ms: 1,
+    };
+    a.keep_keyboard(&mut untouched).await;
+    assert!(
+        untouched.stderr.is_empty() && calls(&root).is_empty(),
+        "no keyboard chosen, nothing read"
+    );
+
+    assert_eq!(run(&a, "set keyboard gboard").await.exit_code, 0);
+    set(&root, "ime", HELPER);
+    let mut filled = Outcome {
+        exit_code: 0,
+        stdout: "Filled 5 chars".into(),
+        stderr: String::new(),
+        duration_ms: 1,
+    };
+    a.keep_keyboard(&mut filled).await;
+    assert_eq!(filled.exit_code, 0);
+    assert!(
+        filled
+            .stderr
+            .contains("agent-device put its automation helper back")
+            && filled.stderr.contains(GBOARD),
+        "{}",
+        filled.stderr
+    );
+    let read: Value = serde_json::from_str(&run(&a, "phone").await.stdout).unwrap();
+    assert_eq!(read["keyboard"]["ime"], GBOARD);
+    assert_eq!(read["keyboard"]["real"], true);
+
+    let before = calls(&root).matches("ime set").count();
+    let mut again = Outcome {
+        exit_code: 0,
+        stdout: String::new(),
+        stderr: String::new(),
+        duration_ms: 1,
+    };
+    a.keep_keyboard(&mut again).await;
+    assert!(again.stderr.is_empty(), "{}", again.stderr);
+    assert_eq!(
+        calls(&root).matches("ime set").count(),
+        before,
+        "a kept keyboard is not set again"
+    );
 }
