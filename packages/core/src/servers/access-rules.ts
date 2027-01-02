@@ -27,13 +27,13 @@ export function rootSessionUse(serverKind: ServerKind | null): string {
     'A root session mints no credential (handle, handoffPath and certificate stay null) and is never claimed.';
   const line = serverKind ? SERVER_SESSION_LINE_KIND_OF[serverKind] : null;
   if (!line) {
-    return `${none} Once approved it is active: ${SESSIONS_DOOR} opens the recorded session, and on a ${serverKind ?? 'no longer declared'} machine core runs no session line, so the session records what a person types over their own ssh certificate; an agent orders its work with ${COMMANDS_DOOR}.`;
+    return `${none} Once active: ${SESSIONS_DOOR} opens the recorded session, and on a ${serverKind ?? 'no longer declared'} machine core runs no session line, so the session records what a person types over their own ssh certificate; an agent orders its work with ${COMMANDS_DOOR}.`;
   }
   const writes =
     line === 'kubectl'
       ? `a kubectl line that writes is refused (order the write with ${COMMANDS_DOOR})`
-      : 'an exec line that writes becomes an exec command waiting for its own approval';
-  return `${none} Once approved it is active: ${SESSIONS_DOOR} opens the recorded session, then ${LINES_DOOR} orders each ${line} line in it; on this ${serverKind} machine a read-only line runs at once and ${writes}.`;
+      : 'an exec line that writes becomes an exec command under the tier policy, held for an approver only where the policy holds it';
+  return `${none} Once active: ${SESSIONS_DOOR} opens the recorded session, then ${LINES_DOOR} orders each ${line} line in it; on this ${serverKind} machine a read-only line runs at once and ${writes}.`;
 }
 
 export function agentRootRefusal(

@@ -152,7 +152,7 @@ export async function grantAuto(
       ok: false,
       refusals: [
         autoDeniedRefusal(
-          'host root is one approved, recorded session of at most an hour and is never Auto, standing or renewed; each one is asked for with a reason and decided by a holder of servers.approve',
+          'host root is one recorded session of at most an hour and is never Auto, standing or renewed; each one is asked for with a reason and is active at once unless the tier policy holds it, then an approver decides or gives their room word',
         ),
       ],
     };

@@ -61,7 +61,7 @@ describe("an agent's root_session the tier policy holds says how its session ope
     expect(waiting.state).toBe('waiting_approval');
     expect(waiting.use).toContain('servers/sessions { grantId }');
     expect(waiting.use).toContain('servers/session-lines');
-    expect(waiting.use).toContain('waiting for its own approval');
+    expect(waiting.use).toContain('held for an approver only where the policy holds it');
 
     const approved = await api(owner, 'POST', `${base()}/${waiting.id}/approve`, {});
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);

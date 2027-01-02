@@ -80,7 +80,7 @@ export function brokerGrantRefusal(
     return at(
       'AGENT_BROKER_GRANT_NOT_ACTIVE',
       '/grantId',
-      `access grant ${call.grantId} is ${state}, not active: it is approved by a holder of servers.approve and issued by the infra agent before a call goes through it`,
+      `access grant ${call.grantId} is ${state}, not active: it is approved, at once unless the tier policy holds it for an approver, and issued by the infra agent before a call goes through it`,
     );
   }
   const scope = row.scope as { apps?: unknown; operations?: unknown };

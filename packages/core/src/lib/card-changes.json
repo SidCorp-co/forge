@@ -720,7 +720,7 @@
     "by": "ISS-2147"
   },
   "POST /api/projects/:id/servers/access-grants": {
-    "hash": "81701166e96103ec",
+    "hash": "e6d4d60b296317c9",
     "on": "2027-01-02",
     "by": "ISS-2418"
   },

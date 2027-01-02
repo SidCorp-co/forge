@@ -183,7 +183,7 @@ async function writeFault(
   return refusal(
     'SERVER_COOLIFY_WRITE_NOT_PASSED',
     '/path',
-    `a ${action} of service ${service.name} (${service.environment ?? 'unknown'}) on ${server.name} (${server.environment}) waits for the project's approval permission holder and is not passed here; order it with POST /api/projects/<id>/servers/commands (action ${action}) to wait for the approval`,
+    `a ${action} of service ${service.name} (${service.environment ?? 'unknown'}) on ${server.name} (${server.environment}) is held by the project's tier policy for an approver and is not passed here; order it with POST /api/projects/<id>/servers/commands (action ${action}), then ask an approver in the room for their word`,
   );
 }
 

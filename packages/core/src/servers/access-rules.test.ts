@@ -52,7 +52,7 @@ describe('a root_session tells its grantee how it is used, by machine kind', () 
       expect(use, kind).toContain('a read-only line runs at once');
       expect(use, kind).toMatch(/never claimed/);
     }
-    expect(rootSessionUse('docker')).toContain('waiting for its own approval');
+    expect(rootSessionUse('docker')).toContain('held for an approver only where the policy holds it');
     expect(rootSessionUse('k8s')).toContain('a kubectl line that writes is refused');
     expect(rootSessionUse('host')).toContain('core runs no session line');
   });
