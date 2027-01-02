@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
@@ -9,6 +10,7 @@ import {
   addProjectMember,
   createTestProject,
   createTestUser,
+  rows,
   truncateAll,
 } from '../helpers/factories.js';
 import { writeNamedSecret } from '../helpers/named-secret.js';
@@ -19,6 +21,8 @@ import { placedMasterToken } from '../helpers/support-master.js';
 // @direct-test-of packages/core/src/project-config/secret-write.ts
 // @direct-test-of packages/core/src/project-config/testing-secrets-routes.ts
 // @direct-test-of packages/core/src/project-config/policy-schema.ts
+// @direct-test-of packages/core/src/capabilities/holdings.ts
+// @direct-test-of packages/core/src/capabilities/check.ts
 // ISS-2413 c8 (FB-1917), planted with orvio's prod profile: actor owner, a bare-password secret; a stand-in answers, never orvio.
 
 const ORIGIN = 'https://orvio.example.test';
@@ -162,5 +166,39 @@ describe('a testing secret judge-login cannot use is refused at the declare and 
     const again = await store('orvio-owner', BARE);
     expect(again.status, JSON.stringify(again.body)).toBeLessThan(300);
     expect(again.body).not.toHaveProperty('warnings');
+  });
+});
+
+describe('an account the capability check holds can sign in, or says what it lacks (ISS-2413 c12)', () => {
+  const owner = async () => {
+    const res = await api(w.token, 'POST', `/api/projects/${w.projectId}/capabilities/check`, {
+      want: 'a test account to sign in as the shop owner',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { held } = (
+      res.body as { check: { held: { name: string; what: string; door: string }[] } }
+    ).check;
+    return held.find((h) => h.name === 'prod/owner');
+  };
+  const profileSignIn = (change: ReturnType<typeof sql>) =>
+    rows(sql`UPDATE project_testing_profiles SET document = ${change}
+      WHERE project_id = ${w.projectId}::uuid AND profile_id = 'prod'`);
+
+  it('reads a plain password whose profile lost its sign-in as not signing in yet, then as held once it is back', async () => {
+    await declare({ owner: { credential: REF, signIn: SIGN_IN } }, null);
+    // as a password stored before the store refused one: the profile holds no sign-in over it
+    await profileSignIn(sql`document #- '{actors,owner,signIn}'`);
+    const lacking = await owner();
+    expect(lacking?.what).toContain('cannot sign in yet');
+    expect(lacking?.what).toContain('`signIn`');
+    expect(lacking?.door).toContain('testing-profiles/prod');
+    expect(lacking?.door).toContain('never reading or retyping the password');
+    expect(JSON.stringify(lacking)).not.toContain(BARE);
+    await profileSignIn(
+      sql`jsonb_set(document, '{actors,owner,signIn}', ${JSON.stringify(SIGN_IN)}::jsonb)`,
+    );
+    const held = await owner();
+    expect(held?.what).not.toContain('cannot sign in yet');
+    expect(held?.what).toContain('signs in on prod');
   });
 });

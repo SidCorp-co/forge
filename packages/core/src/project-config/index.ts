@@ -1,5 +1,5 @@
 export { actingDeclarations, actingSecretRefsOfSession, readersHow } from './acting-secret-door.js';
-export { loginRouteDoor, loginRouteWho, type SecretAt } from './actor-sign-in.js';
+export { isBareSecret, loginRouteDoor, loginRouteWho, type SecretAt } from './actor-sign-in.js';
 export { personGateOf, readApprovals } from './approvals.js';
 export { amendBindingConfig } from './binding-amend.js';
 export { encryptPlaintextBindingSecrets, setBindingInboundSecret } from './binding-store.js';

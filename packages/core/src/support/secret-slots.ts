@@ -25,7 +25,7 @@ import { titleWords } from './room-read-words.js';
 /** The fields of the act that name a slot: the act's own, and the page's. */
 export type SlotNamed = Pick<
   SupportSecretLinkRequest,
-  'kind' | 'environment' | 'key' | 'profile' | 'actor' | 'service' | 'provider'
+  'kind' | 'environment' | 'key' | 'profile' | 'actor' | 'service' | 'provider' | 'shape'
 >;
 
 export interface ResolvedSlot {
@@ -104,6 +104,21 @@ async function variableSlot(
   };
 }
 
+function collectsSignIn(shape: SlotNamed['shape']): boolean {
+  if (typeof shape !== 'object' || shape === null) return false;
+  const keys = new Set(shape.fields.map((f) => f.key));
+  const route = keys.has('loginRoute') || keys.has('loginUrl');
+  return route && keys.has('password') && (keys.has('email') || keys.has('username'));
+}
+
+function signInMissing(profileId: string, actor: string): Outcome<never> {
+  return no(
+    'SUPPORT_SECRET_ACTOR_NO_SIGN_IN',
+    '/actor',
+    `testing profile ${profileId} actor ${actor} holds no sign-in route or account (\`signIn\` { loginRoute, email }), so a password given through a link could not sign in. On the owner's word, add it with support.owner_forge_act { act: testing_profile.declare, item: "${profileId}", testing: { actors: { ${actor}: { role, credential, signIn: { loginRoute, email } } } } } (or the master-rulings door) and ask again; or ask with shape { fields } taking loginRoute, email and password together. No link was made.`,
+  );
+}
+
 async function testingSlot(
   project: { id: string; slug: string },
   input: SlotNamed,
@@ -151,6 +166,9 @@ async function testingSlot(
       '/service',
       `service ${input.service} of testing profile ${profileId} takes its credential from the variable ${key}: ask for it with kind variable, key ${key} and the environment it is scoped to. No link was made.`,
     );
+  }
+  if (input.actor !== undefined && !('signIn' in declared && declared.signIn)) {
+    if (!collectsSignIn(input.shape)) return signInMissing(profileId, input.actor);
   }
   const slot = input.actor !== undefined ? { actor: input.actor } : { service: name };
   return {

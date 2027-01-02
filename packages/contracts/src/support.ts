@@ -2334,6 +2334,7 @@ export const SUPPORT_REFUSAL_CODES = [
 	"SUPPORT_SECRET_SLOT_UNKNOWN",
 	/** A testing secret link naming a service whose credential is a stored variable: a variable link (ISS-1328). */
 	"SUPPORT_SECRET_SLOT_VARIABLE",
+	"SUPPORT_SECRET_ACTOR_NO_SIGN_IN",
 	/** A secret link asked of a core that knows no web app address to link to (ISS-1328). */
 	"SUPPORT_SECRET_LINK_NO_WEB",
 	/** A look names no environment the project declares with an address, or neither a first look nor a box (ISS-1356). */
@@ -2793,6 +2794,7 @@ export const SUPPORT_REFUSAL_STATUSES = {
 	SUPPORT_SECRET_ASK_UNKNOWN: 404,
 	SUPPORT_SECRET_SLOT_UNKNOWN: 404,
 	SUPPORT_SECRET_SLOT_VARIABLE: 409,
+	SUPPORT_SECRET_ACTOR_NO_SIGN_IN: 409,
 	SUPPORT_SECRET_LINK_NO_WEB: 503,
 	SUPPORT_LOOK_ENVIRONMENT_UNKNOWN: 400,
 	SUPPORT_LOOK_OUTSIDE_PROJECT: 403,

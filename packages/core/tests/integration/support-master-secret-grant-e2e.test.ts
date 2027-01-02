@@ -117,6 +117,8 @@ beforeAll(async () => {
           credential: 'secret://testing/hub-admin',
           signIn: { loginRoute: '/api/auth/local', email: 'admin@hub.test' },
         },
+        // orvio's prod owner (ISS-2413 c11): no sign-in route or account on the profile
+        owner: { role: 'project-admin', credential: 'secret://testing/hub-owner' },
       },
       services: {},
       limits: [],
@@ -207,6 +209,30 @@ describe('BC-1: a write address lasts the hours its master sets, within the poli
     const refused = (await late.json()) as Record<string, unknown>;
     expect([late.status, refusalCodes(refused)]).toEqual([409, ['SUPPORT_SECRET_WRITE_EXPIRED']]);
     expect(said(refused)).toContain('fresh address');
+  });
+});
+
+describe('ISS-2413 c11: an actor with no sign-in is answered before any link', () => {
+  it('names what the profile lacks and the call that adds it, with no link or address made', async () => {
+    const out = await ask({ actor: 'owner', hours: 1 });
+    expect(refusalCodes(out.body), said(out.body)).toEqual(['SUPPORT_SECRET_ACTOR_NO_SIGN_IN']);
+    expect(said(out.body)).toContain('`signIn`');
+    expect(said(out.body)).toContain('testing_profile.declare');
+    expect(said(out.body)).not.toContain('secret-writes');
+    const [held] = await rows<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM project_variables WHERE key = 'secret://testing/hub-owner'`,
+    );
+    expect(held?.n).toBe(0);
+  });
+
+  it('takes the ask that collects the sign-in route and account beside the password', async () => {
+    const fields = [
+      { key: 'loginRoute', label: 'Sign-in address' },
+      { key: 'email', label: 'Account' },
+      { key: 'password', label: 'Password', secret: true },
+    ];
+    const out = await ask({ actor: 'owner', hours: 1, shape: { fields } });
+    expect(out.status, said(out.body)).toBe(201);
   });
 });
 

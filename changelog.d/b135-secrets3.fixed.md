@@ -1,0 +1,1 @@
+**Asking for a test account's password now says first when its profile cannot sign in.** No link is made until the sign-in route and account are added or collected, and the capability check names the gap.

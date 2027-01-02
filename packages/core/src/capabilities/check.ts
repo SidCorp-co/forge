@@ -114,6 +114,17 @@ export function heldOf(
     });
   }
   for (const a of holdings.accounts) {
+    if (a.lacksSignIn) {
+      held.push({
+        kind: 'account',
+        name: `${a.profile}/${a.actor}`,
+        what: `a test account, role ${a.role}, that cannot sign in yet: its secret is a plain password and testing profile ${a.profile} holds no \`signIn\` { loginRoute, email } for actor ${a.actor}, so judge-login and a box sign-in refuse it`,
+        door: master
+          ? `add \`signIn\` to actor ${a.actor}, never reading or retyping the password: PUT /api/projects/${projectId}/testing-profiles/${a.profile} with the document and revision GET answers (a project admin), or on the owner's word support.owner_forge_act { act: testing_profile.declare }`
+          : 'support.ask_master to add its sign-in to the testing profile; a room never holds the value',
+      });
+      continue;
+    }
     if (a.unaddressed) {
       held.push({
         kind: 'account',

@@ -14,6 +14,7 @@ import {
   actingDeclarations,
   declaredSharedSecrets,
   environmentsOf,
+  isBareSecret,
   listSecretNames,
   listTestingProfiles,
   listVariables,
@@ -32,6 +33,7 @@ export interface HeldAccount {
   /** The environments whose `testing` names that profile. */
   environments: string[];
   needsOrigin?: true;
+  lacksSignIn?: true;
   /** Where its secret is, when it names no sign-in address and so cannot sign in yet (ISS-2095 c60). */
   unaddressed: SecretAt | null;
 }
@@ -143,6 +145,16 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
         .filter((ref) => valued.has(ref)),
     ),
   );
+  const signInLess = (a: { credential: string; signIn?: unknown }) =>
+    !a.signIn && valued.has(a.credential);
+  const bare = await bareOf(
+    projectId,
+    profiles.flatMap((p) =>
+      Object.values(p.document.actors)
+        .filter(signInLess)
+        .map((a) => a.credential),
+    ),
+  );
   const accounts: HeldAccount[] = profiles.flatMap((p) =>
     Object.entries(p.document.actors)
       .filter(([, a]) => valued.has(a.credential))
@@ -154,6 +166,7 @@ export async function readHoldings(projectId: string): Promise<Holdings> {
           .filter((e) => e.declaration.testing === p.profileId)
           .map((e) => e.name),
         unaddressed: unaddressed.get(a.credential) ?? null,
+        ...(signInLess(a) && bare.has(a.credential) && { lacksSignIn: true as const }),
         ...(wantsOrigin(standings.get(p.profileId)?.actors[actor]) && {
           needsOrigin: true as const,
         }),
@@ -242,6 +255,17 @@ export function namesNoSignInAddress(value: string): boolean {
     }
   }
   return !(path !== null && path.length > 1 && !path.startsWith('//'));
+}
+
+async function bareOf(projectId: string, refs: string[]): Promise<Set<string>> {
+  const unique = [...new Set(refs)];
+  if (unique.length === 0) return new Set();
+  const reads = await Promise.all(unique.map((ref) => readProjectSecrets(projectId, [ref])));
+  return new Set(
+    reads
+      .flatMap((r) => (r.ok ? [...r.values] : []))
+      .flatMap(([ref, v]) => (isBareSecret(v) ? [ref] : [])),
+  );
 }
 
 async function unaddressedOf(projectId: string, refs: string[]): Promise<Map<string, SecretAt>> {
