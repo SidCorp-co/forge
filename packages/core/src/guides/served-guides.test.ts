@@ -420,8 +420,12 @@ describe('the release-flow guide shows how a batch starts and the version it cut
 describe('the release-flow guide names the call a direct-mode master starts a release with (ISS-2435 c2)', () => {
   it('names forge release-batch start sending the pane seat, and the raw call where the plugin is too old to', async () => {
     const flow = await served('release-flow');
-    expect(flow).toContain('A direct-mode master starts it from its own pane, with that same call.');
+    expect(flow).toContain(
+      'A direct-mode master starts it from its own pane, with that same call.',
+    );
     expect(flow).toContain("names the pane's seat in `x-forge-seat` as `forge-runner api` does");
-    expect(flow).toContain('`forge-runner api projects/<id>/release-batches -X POST` with the same body');
+    expect(flow).toContain(
+      '`forge-runner api projects/<id>/release-batches -X POST` with the same body',
+    );
   });
 });

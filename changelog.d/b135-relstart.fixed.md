@@ -1,1 +1,1 @@
-**The release-flow guide names how a direct-mode master starts a release from its own pane.** `forge release-batch start` names the pane's seat as `forge-runner api` does, so it cuts while builder runs are open; an older plugin is answered with the raw call that cuts.
+**A direct-mode master starts a release from its own pane.** The release-flow guide names `forge release-batch start`, which sends the pane's seat as `forge-runner api` does, and the raw call an older plugin falls back to.
