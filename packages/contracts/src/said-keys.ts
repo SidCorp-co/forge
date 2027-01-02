@@ -1889,6 +1889,10 @@ export const SAID = {
 		en: "triage without dedup: the item's vector is not written yet",
 	},
 	"releases.rule.ended": { en: "the release has ended" },
+	"releases.rule.postDeployOwed": {
+		en: "shipped, and its record stays open: {n} post-deploy {criteria} still wait for a live verdict",
+		vars: { n: "count", criteria: "text" },
+	},
 	"releases.rule.partlyShipped": {
 		en: "partly shipped: {sites} never went live; record it live with {route} once it serves the release",
 		vars: { sites: "text", route: "code" },

@@ -145,6 +145,7 @@ export const ROOM_PLAIN: ReadonlySet<string> = new Set([
   'releases.rule.mergedAwaitsRecord',
   'releases.rule.noneLeft',
   'releases.rule.partlyShipped',
+  'releases.rule.postDeployOwed',
   'releases.rule.personMerges',
   'releases.rule.queuedBehindRun',
   'releases.rule.residueHeld',

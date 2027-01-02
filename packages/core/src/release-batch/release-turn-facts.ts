@@ -75,6 +75,8 @@ export function turnFor(p: Part, s: Shared, criteria: Weighed) {
       p.state === 'shipped'
         ? [...missingSitesOf(p.runMetadata)].map(([site, c]) => ({ site, waitsOn: c.waitsOn }))
         : [],
+    liveOwed: p.state === 'shipped' && criteria.afterRelease ? criteria.total - criteria.proven : 0,
+    independentJudge: s.facts.judge === 'independent',
     headHeldLate: p.state === 'draft' && s.headHeldLate === true,
     headHeldRecorded: p.state === 'draft' && s.headHeldRecorded === true,
     released: s.facts.released,

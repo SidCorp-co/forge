@@ -21,7 +21,7 @@ import type { VerifiedJudge } from '@forge/contracts/verified-rule';
 import { agrees } from '../lib/plural.js';
 import { type ReleaseJob, releaseJobAct } from './release-job.js';
 import type { ReleaseOwes } from './release-owes.js';
-import { partlyShippedTurn } from './release-partly-shipped.js';
+import { partlyShippedTurn, postDeployOwedTurn } from './release-partly-shipped.js';
 import { heldDraft, heldOver, type ReleaseStandingRecord } from './release-standing.js';
 
 export { type CompletionFacts, completionOf } from './release-completion.js';
@@ -60,6 +60,9 @@ interface TurnFacts {
   headHeldBy?: string | null;
   /** The sites of a shipped release a correction says never went live, and who each waits on (ISS-2276 c16, c18). */
   missingSites?: readonly { site: string; waitsOn: string | null }[];
+  /** A shipped release whose open criteria are all declared post-deploy: how many wait live (ISS-2276 c14). */
+  liveOwed?: number;
+  independentJudge?: boolean;
   /** The shipped releases whose residue is this draft's whole roster, oldest first: each names its own issues, not the head's (FB-1630). */
   residueHeldBy?: readonly string[] | null;
   headHeldLate?: boolean;
@@ -465,7 +468,10 @@ function baseTurnOf(f: TurnFacts): Turn {
       }
       return runningTurn(f);
     case 'shipped':
-      return partlyShippedTurn(f, turn) ?? { attentionGroup: 'done', waitingOn: NOBODY };
+      return (
+        partlyShippedTurn(f, turn) ??
+        postDeployOwedTurn(f, turn) ?? { attentionGroup: 'done', waitingOn: NOBODY }
+      );
     case 'landed':
       return landedTurn(f);
     case 'failed':

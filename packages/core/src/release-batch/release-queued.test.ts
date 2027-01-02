@@ -248,3 +248,29 @@ describe('a landed release whose promotion merged', () => {
     expect(JSON.stringify(turn.waitingOn)).toContain('reviewAndPromote');
   });
 });
+
+// ISS-2276 c14, c16, c18: a shipped release stays open while its record owes something
+describe('a shipped release whose record is still open', () => {
+  const shipped = (over: Partial<Parameters<typeof turnOf>[0]>) =>
+    draftTurn([], true, { state: 'shipped', runId: 'r1', ...over });
+
+  it('reads done when nothing is owed', () => {
+    expect(shipped({}).attentionGroup).toBe('done');
+  });
+
+  it('waits on the judge while its declared post-deploy criteria are unjudged', () => {
+    const turn = shipped({ liveOwed: 1 });
+    expect(turn.attentionGroup).toBe('waiting');
+    expect(JSON.stringify(turn.waitingOn)).toContain('releases.rule.postDeployOwed');
+    expect(shipped({ liveOwed: 1, independentJudge: true }).waitingOn.who).toBe(
+      'Independent judge',
+    );
+  });
+
+  it('reads partly shipped naming the missing site and who it waits on', () => {
+    const turn = shipped({ missingSites: [{ site: 'web', waitsOn: 'the web team' }] });
+    expect(turn.attentionGroup).toBe('waiting');
+    expect(turn.waitingOn.who).toBe('the web team');
+    expect(turn.waitingOn.rule).toContain('partly shipped: web never went live');
+  });
+});
