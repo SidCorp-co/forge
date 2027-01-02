@@ -57,7 +57,6 @@ export interface QuestionFacts {
 
 const ASKS = /[?？]/;
 
-/** A step offering no option whose prompt, plain words and `needed` ask nothing; a question put in `needed` alone is an ask (ISS-2432 c1). */
 export function notAnAskOf(step: QuestionStep | null): boolean {
   if (!step) return true;
   if (isChoiceStep(step) && step.options.length > 0) return false;

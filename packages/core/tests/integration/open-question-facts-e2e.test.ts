@@ -1,5 +1,4 @@
-// Core posts no open question from a timer; the master reads each with its facts.
-// Planted: duplicates, a thread-answered one, a criterion, a fresh decision.
+// Core posts no open question from a timer; the master reads each with its facts (duplicates, answered, criteria).
 // @direct-test-of packages/core/src/questions/open-facts.ts
 // @direct-test-of packages/core/src/questions/read.ts
 // @direct-test-of packages/core/src/questions/answered-on-record.ts

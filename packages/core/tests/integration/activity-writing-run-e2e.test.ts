@@ -1,11 +1,4 @@
-/**
- * ISS-2415 c1 (a): every tracker write records the agent and the run that made it. Planted from the
- * 0.4.0-dev.1207 judge: ISS-2430's activity named who wrote each entry but never the run, even for
- * the judge's own verdicts, whose rows name run 09069c4d, and its merge marks recorded run null.
- * A box's call naming its run by `x-forge-run` now leaves that run on the row it writes, whether the
- * row is written in the call (a record) or by the outbox after it (a comment), and a verdict's record
- * is read with its verdict's run.
- */
+// ISS-2415 c1 (a): a box call naming its run by `x-forge-run` leaves that run on each row it writes, in the call or after it.
 
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';

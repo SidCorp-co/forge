@@ -11,9 +11,7 @@ import type { StandInRocketChat } from '../helpers/support-chat-server.js';
 import { SupportWorld } from '../helpers/support-world.js';
 
 // @direct-test-of packages/core/src/support/master-context.ts
-// ISS-2288 c117 (FB-1551): the context read of a named thread carries its recent posts, names the thread
-// read with a call that works, and lists the room asked about among its groups (Forge-Dev's
-// jZG7C9PWzH3RpTFRK read its first message alone and left the room out).
+// ISS-2288 c117: a named thread's context read carries its recent posts, a working thread read and its room.
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 400_000 });
 

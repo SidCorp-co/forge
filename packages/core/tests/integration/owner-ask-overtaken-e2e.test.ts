@@ -1,16 +1,9 @@
-/**
- * ISS-2433 (FB-1942): an owner ask's `what` was fixed at filing, so the evening notice repeated a
- * reason the record had since overtaken (sid-sso ask 7e022d96 said the invite flow did not exist yet
- * while FB-2 was verified). The notice now leads each ask with its newest word: the state of the
- * records its `what` names that are verified, shipped or closed, and its carrier's last note; and
- * the carrier corrects the `what` itself through the update door, which keeps who and why.
- *
- * @direct-test-of packages/core/src/support/owner-ask-summary.ts
- * @direct-test-of packages/core/src/support/owner-ask-words.ts
- * @direct-test-of packages/core/src/support/owner-ask-store.ts
- * @direct-test-of packages/core/src/support/owner-ask-routes.ts
- * @direct-test-of packages/core/src/feedback/phases-by-seq.ts
- */
+// ISS-2433 (FB-1942): an owner ask leads with its newest word, and its carrier corrects its `what` with who and why.
+// @direct-test-of packages/core/src/support/owner-ask-summary.ts
+// @direct-test-of packages/core/src/support/owner-ask-words.ts
+// @direct-test-of packages/core/src/support/owner-ask-store.ts
+// @direct-test-of packages/core/src/support/owner-ask-routes.ts
+// @direct-test-of packages/core/src/feedback/phases-by-seq.ts
 
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -40,7 +33,6 @@ beforeAll(async () => {
   token = await userToken(ownerId);
   await createTestFeedback(projectId, ownerId, 2);
   await createTestFeedback(projectId, ownerId, 3);
-  // a person's verify, planted under the kernel's own transaction mark
   await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('forge.kernel_txn', txid_current()::text, true)`);
     await tx.execute(

@@ -20,7 +20,6 @@ const stores = {
   nonsense: z.array(z.string().trim().min(1)).min(REQUIRED_NONSENSE.length),
 };
 
-/** A corpus names its project by id, or by slug where one corpus serves every environment. */
 export const recallCorpusSchema = z.union([
   z.strictObject({ projectId: z.uuid(), ...stores }),
   z.strictObject({ projectSlug: z.string().trim().min(1), ...stores }),

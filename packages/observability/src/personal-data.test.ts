@@ -1,6 +1,4 @@
-// ISS-2283 c52: a saved step excerpt passes `scrubPersonalData`, and a shop's run log names its
-// customers: under a customer label, with a surname typed without its marks, and with a street
-// address. Each leaked before; ordinary technical text must still pass through unchanged.
+// ISS-2283 c52: a shop log's customer names, unmarked surnames and addresses are scrubbed; technical text passes.
 
 import { describe, expect, it } from 'vitest';
 import { redactionCount, scrubPersonalData } from './personal-data.js';

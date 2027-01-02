@@ -130,7 +130,6 @@ describe("an agent on a member account answers in the room's day and the daily m
     const read = await dayOf();
     expect(read.ownerWaiting.map((w) => w.thread)).toEqual(['person-thread']);
     const metrics = await readReplyMetrics(projectId, day.since, day.until);
-    // before c11: 0 replies to 24 messages, roto's answers read as messages members wrote
     expect({ replies: metrics.replies, messages: metrics.messages }).toEqual({
       replies: ASKS + LINKED_ASKS,
       messages: ASKS + LINKED_ASKS + 2,

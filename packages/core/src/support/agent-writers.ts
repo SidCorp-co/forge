@@ -45,7 +45,6 @@ export async function agentWritersAt(scope: {
     (label !== null && names.has(label.toLowerCase()));
 }
 
-/** The chat accounts a confirmed link or a standing admin naming ties to a Forge agent account. */
 async function agentAccountKeys(projectIds: readonly string[]): Promise<string[]> {
   const agent = eq(users.kind, 'agent');
   const [linked, named] = await Promise.all([

@@ -19,7 +19,6 @@ import { recallThroughFind } from './recall-filter.js';
 
 const WAIT_FOR_REEMBED_MS = 60_000;
 
-/** The two doors `POST …/knowledge/search` and `POST /api/memory/search` answer through. */
 export function servedSearcher(projectId: string, readerId: string): RecallSearcher {
   const reader = { userId: readerId, fence: [projectId] };
   return async (store, query) => {
@@ -32,7 +31,6 @@ export function servedSearcher(projectId: string, readerId: string): RecallSearc
   };
 }
 
-/** The corpus a boot measures: the configured one (a path or inline JSON), else the one core ships. */
 export function recallCorpusOf(source: string | undefined): RecallCorpus {
   if (!source) return SHIPPED_RECALL_CORPUS;
   const held = source.trimStart().startsWith('{') ? source : readFileSync(source, 'utf8');
@@ -70,10 +68,7 @@ export async function runRecallCheckFrom(source: string | undefined): Promise<Re
   return recordRecallVerdict(verdict);
 }
 
-/**
- * Once each boot's re-embed is done: every boot measures, with the configured corpus or the shipped one,
- * so ops health never reads `recallCheck: null` for want of a person configuring it.
- */
+/** Every boot measures after its re-embed, so ops health never reads `recallCheck: null` unconfigured. */
 export function scheduleRecallCheck(source: string | undefined): void {
   const attempt = () => {
     if (reembedWindowOpen()) {

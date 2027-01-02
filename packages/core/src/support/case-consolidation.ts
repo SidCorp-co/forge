@@ -1,7 +1,4 @@
-// The steward's weekly consolidation of kept cases (ISS-1535 c4): once a week, in each project whose
-// steward is on, the `case-*` records `caseDuplicateGroups` finds saying the same thing are opened as
-// one `simplify` debt for the cleanup run, carrying the `case-consolidation-brief` taught text and the
-// groups. The steward reads and proposes, an agent writes: core merges and deletes nothing itself.
+// Weekly, a project's duplicate kept cases open one `simplify` debt (ISS-1535 c4); core merges and deletes nothing.
 
 import { recordForgeDebt } from '../cleanup/index.js';
 import { selectCaseRecordsFromKnowledge, taughtBody } from '../knowledge/index.js';
@@ -10,7 +7,6 @@ import type { Timer } from '../schedules/index.js';
 import { stewardStanceOf } from '../steward/index.js';
 import { type CaseRecordRef, caseDuplicateGroups } from './case-reuse.js';
 
-/** The debt's check name: one open consolidation per project, never one per week it stands. */
 export const CASE_CONSOLIDATION_CHECK = 'case-duplicates';
 
 export interface CaseConsolidationTally {
@@ -19,13 +15,11 @@ export interface CaseConsolidationTally {
   opened: number;
 }
 
-/** The debt's detail: the brief, then each group by its slugs. */
 export function caseConsolidationDetail(brief: string, groups: readonly CaseRecordRef[][]): string {
   const named = groups.map((g, i) => `(${i + 1}) ${g.map((r) => r.slug).join(' + ')}`).join('; ');
   return `${brief} Groups that read alike: ${named}.`;
 }
 
-/** The weekly pass: one consolidation debt per project holding duplicate kept cases. */
 export async function openCaseConsolidations(): Promise<CaseConsolidationTally> {
   const byProject = new Map<string, CaseRecordRef[]>();
   for (const r of await selectCaseRecordsFromKnowledge()) {
@@ -58,7 +52,6 @@ export async function openCaseConsolidations(): Promise<CaseConsolidationTally> 
   return tally;
 }
 
-/** The pass as core's timer, Mondays 04:40 UTC, registered in `timer-registry.ts:stewardTimers`. */
 export const caseConsolidationTimer: Timer = {
   kind: 'cluster',
   name: 'case-consolidation',

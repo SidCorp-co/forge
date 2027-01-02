@@ -155,14 +155,9 @@ interface KnownWork {
   releases: ShippedReleaseRun[];
   shippedIn: ShippedReleaseRun | null;
   work: string | null;
-  /** Whether `shippedIn` cut the issue and shipped its landing without closing it (its residue). */
   residue?: boolean;
 }
 
-/**
- * The newest shipped release that cut the issue in its roster after its newest landing and could not
- * close it: its build holds that landing though it carries nothing of it (ISS-2276 c73, 0.4.0-dev.1207).
- */
 function residueCarrier(
   issue: JudgedBuildIssue,
   releases: readonly ShippedReleaseRun[],

@@ -29,7 +29,6 @@ async function residueHeldByOf(
   if (!draft.issueIds.every((id) => left.has(id))) return null;
   const residue = await residueReleasesOf(projectId, draft.issueIds);
   if (draft.issueIds.some((id) => residue.get(id) === undefined)) return null;
-  // each issue keeps the one release holding its own landing (ISS-2276 c7), and the refusal still holding it there (c34)
   return draft.issueIds
     .map((id) => ({ id, r: residue.get(id) as NonNullable<ReturnType<typeof residue.get>> }))
     .sort(

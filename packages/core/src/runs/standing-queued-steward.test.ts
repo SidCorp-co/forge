@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { runStandingOf } from './standing.js';
 import type { RunFacts, StandingContext } from './standing-types.js';
 
-// ISS-2283 c6 (J-1207f, forge-dev 0.4.0-dev.1207): runs/standing listed 9 queued steward jobs (release
-// checks, a triage) waiting on "Master: dispatch it" with 1 of 4 slots free; no master door starts one.
+// ISS-2283 c6: queued steward jobs waited on "Master: dispatch it", though no master door starts one.
 
 const now = new Date('2027-01-02T14:01:00Z');
 const minutes = (n: number) => new Date(now.getTime() + n * 60_000);
