@@ -254,10 +254,12 @@ describe('ISS-565: a workflow write that proposes nothing lists the issue it did
     const result = res.body.result as { content: { text: string }[]; isError?: boolean };
     expect(result.isError ?? false, result.content[0]?.text).toBe(false);
     const answer = JSON.parse(result.content[0]?.text ?? '{}') as Doc;
-    expect(answer.created).toBe(false);
+    // ISS-2431 c6: the agents' tool answers the act, the head and what changed; nothing changed
+    // is `changed: null` at the same revision, where the whole answer said `created: false`
+    expect(answer).toMatchObject({ act: 'revise', changed: null, head: { revision } });
     expect(ignoredIssue({ status: 200, json: answer })?.detail).toContain('unchanged');
     // debt 87b0f758: a write's answer named its writer by the raw user id
-    expect(answer.writerName).not.toBe(answer.writer);
+    expect((answer.head as Doc).writerName).not.toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("names a write's writer as the read names them, never by the raw user id", async () => {
