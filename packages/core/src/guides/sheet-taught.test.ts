@@ -1,4 +1,5 @@
 // @direct-test-of packages/core/drizzle/migrations/0768_every_guide_is_a_platform_teaching_text_and_the_long_ones_are_pages.sql
+// @direct-test-of packages/core/drizzle/migrations/1019_the_sheet_guides_name_forge_sheet.sql
 // @direct-test-of packages/core/src/support/sheet-cards.ts
 // @direct-test-of packages/core/src/guides/registry.ts
 // ISS-1575 (SidCRM room, sid-growth, 2026-12-04 07:36Z and 07:57Z): a member linked the Feedback CRM sheet
@@ -53,12 +54,12 @@ describe('the google-sheets guide says what `truncated` reports and how a master
     expect(guide).not.toContain('says how many rows were left');
   });
 
+  // ISS-2397 c7: `forge sheet` is named first, as the plugin reaches a box that a held runner release does not
   it('gives a master the CLI command and the MCP action, here and in agent-setup', () => {
-    expect(guide).toContain(
-      '`forge-runner sheet <link> [--tab <tab>] [--range <A1>] [--rows <n>]`',
-    );
+    expect(guide).toContain('`forge sheet <link> [--tab <tab>] [--range <A1>] [--rows <n>]`');
+    expect(guide).toContain('`forge-runner sheet` with the same flags on a runner that has it');
     expect(guide).toContain('project.sheet { projectId, link, … }');
     expect(guide).not.toContain('forge-runner api projects/<projectId>/integrations/google');
-    expect(prose('agent-setup')).toContain('with `forge-runner sheet <link>`');
+    expect(prose('agent-setup')).toContain('with `forge sheet <link>` or `forge-runner sheet <link>`');
   });
 });
