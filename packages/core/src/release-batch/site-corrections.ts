@@ -1,4 +1,3 @@
-
 import type { ReleaseSiteCorrectionView } from '@forge/contracts/releases';
 import { sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
