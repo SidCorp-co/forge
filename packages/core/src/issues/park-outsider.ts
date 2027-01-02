@@ -27,7 +27,7 @@ const ONCE_THEY_ACT = new RegExp(
 );
 
 const NOT_A_PERSON = new Set(
-  'approval review feedback access merge input data key keys token credentials answer reply decision confirmation payment the this that these those its their his her our your my it they he she we you someone somebody anyone anybody everyone everybody nobody one each every any all both either neither who which what there here then also user users team master agent bot system server app ci cron deploy build script job run runner release staging production prod dev test tests device camera owner admin customer client nothing something node change'.split(
+  'whether how why where when if approval review feedback access merge input data key keys token credentials answer reply decision confirmation payment the this that these those its their his her our your my it they he she we you someone somebody anyone anybody everyone everybody nobody one each every any all both either neither who which what there here then also user users team master agent bot system server app ci cron deploy build script job run runner release staging production prod dev test tests device camera owner admin customer client nothing something node change'.split(
     ' ',
   ),
 );

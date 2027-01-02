@@ -130,6 +130,9 @@ describe('a person named only in the words, who is no member, is theirs and said
       'waiting for approval.',
       'waiting on Apple review',
       'a review by the team',
+      // the rescue cap's own words: a question word opening the ask is no name given an act
+      'Whether to send it back to the driver as it stands, or what to change first',
+      'How to verify the build once it is back',
     ]) {
       const owed = parkOwedBy({ ...facts, waitingKind: 'needs_resource', needs });
       expect(owed.waitsOnName, needs).toBeUndefined();
