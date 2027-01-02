@@ -420,28 +420,56 @@ async fn a_pane_held_on_a_dialog_or_silent_past_its_lease_is_ended_and_its_slot_
     let ours = core(Standing::Ours, &log);
     let registry = holding();
     sweep(&panes, &ours, &registry).await;
-    assert_eq!(failures(&log), Vec::<String>::new(), "a dialog raised a minute ago was ended");
+    assert_eq!(
+        failures(&log),
+        Vec::<String>::new(),
+        "a dialog raised a minute ago was ended"
+    );
     assert_eq!(registry.count(), 1);
 
     *panes.idle.lock().unwrap() = Some(job_exit::ASKED_BEFORE_STOPPED);
     sweep(&panes, &ours, &registry).await;
     let failed = failures(&log);
     assert_eq!(failed.len(), 1, "{failed:?}");
-    assert!(failed[0].contains(job_exit::STOPPED_ON_A_QUESTION), "{}", failed[0]);
-    assert!(failed[0].contains("Switch to the new account"), "{}", failed[0]);
-    assert!(log.lock().unwrap().contains(&format!("kill {}", pane_name(JOB))));
+    assert!(
+        failed[0].contains(job_exit::STOPPED_ON_A_QUESTION),
+        "{}",
+        failed[0]
+    );
+    assert!(
+        failed[0].contains("Switch to the new account"),
+        "{}",
+        failed[0]
+    );
+    assert!(log
+        .lock()
+        .unwrap()
+        .contains(&format!("kill {}", pane_name(JOB))));
     assert_eq!(registry.count(), 0, "the slot stayed held");
 
     let log: Log = Arc::default();
-    let panes = Scripted::new(vec![false], None, Some(OUTPUT_LEASE - Duration::from_secs(1)), &log);
+    let panes = Scripted::new(
+        vec![false],
+        None,
+        Some(OUTPUT_LEASE - Duration::from_secs(1)),
+        &log,
+    );
     let ours = core(Standing::Ours, &log);
     let registry = holding();
     sweep(&panes, &ours, &registry).await;
-    assert_eq!(registry.count(), 1, "a pane inside its output lease was ended");
+    assert_eq!(
+        registry.count(),
+        1,
+        "a pane inside its output lease was ended"
+    );
     *panes.idle.lock().unwrap() = Some(OUTPUT_LEASE);
     sweep(&panes, &ours, &registry).await;
     let failed = failures(&log);
     assert_eq!(failed.len(), 1, "{failed:?}");
-    assert!(failed[0].contains("has drawn nothing on its terminal for 120m"), "{}", failed[0]);
+    assert!(
+        failed[0].contains("has drawn nothing on its terminal for 120m"),
+        "{}",
+        failed[0]
+    );
     assert_eq!(registry.count(), 0);
 }
