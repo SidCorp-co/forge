@@ -35,9 +35,9 @@ export const QUESTION_REST_CARDS = {
       },
       {
         when: 'the question belongs to another requirement, a feedback item or a contract, not the one your issue delivers, or stands on no issue',
-        do: 'name it in `about`, always one object: `{"requirement":"REQ-n"}`, `{"feedback":null}` for the item your issue carries, `{"feedback":"FB-n"}`, or `{"contract":"<project>/<contract>"}`; on no issue, send `projectId` in place of `issueId`, with `about` naming the requirement by its key',
+        do: 'name it in `about`, one object: `{"requirement":"REQ-n"}`, `{"feedback":null}` (your issue\'s item), `{"feedback":"FB-n"}` or `{"contract":"<project>/<contract>"}`; on no issue, send `projectId` in place of `issueId`',
         watch:
-          'a bare `REQ-n` or any other shape is refused `QUESTION_ABOUT_SHAPE`; an `about` naming nothing `QUESTION_ABOUT_UNKNOWN`, `QUESTION_ABOUT_NO_REQUIREMENT` or, with no feedback item or several, `QUESTION_ABOUT_NO_FEEDBACK`; on no issue `{"requirement":null}` names nothing, no `about` is refused `QUESTION_SUBJECT_REQUIRED`, no `projectId` `QUESTION_PROJECT_REQUIRED`',
+          'refused: another shape `QUESTION_ABOUT_SHAPE`; naming nothing `QUESTION_ABOUT_UNKNOWN`, `QUESTION_ABOUT_NO_REQUIREMENT` or `QUESTION_ABOUT_NO_FEEDBACK`; no `about` `QUESTION_SUBJECT_REQUIRED`; on no issue, no `projectId` `QUESTION_PROJECT_REQUIRED`',
       },
       {
         when: 'your issue already waits on a merge mark or a design decision',
@@ -47,7 +47,7 @@ export const QUESTION_REST_CARDS = {
       },
     ],
     practice: [
-      'about is one object, `{"requirement":null}` for the requirement your issue delivers; the answer is recorded on that item as a decision.',
+      'about is one object, `{"requirement":null}` for the requirement your issue delivers (on no issue it names nothing); the answer is recorded on that item as a decision.',
       'Ask, then park without `needs` and the park waits on the question; or, asked in words, park once with `needs` and the same `about`.',
       'Recommend one option and say why in plain words; the person answers by one click. Ask a matter once, here: a chat post is this question’s rendering, and the person’s chat reply settles it (the receiver places it as the answer).',
     ],
