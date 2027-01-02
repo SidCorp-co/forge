@@ -192,14 +192,29 @@ describe('a draft whose head a shipped release already holds', () => {
     expect(JSON.stringify(turn.waitingOn)).not.toContain('cut 0.3.0');
   });
 
-  it('names the release whose residue is its whole roster, and that release record', () => {
-    const turn = draftTurn([], true, { headHeldBy: '0.35.0', residueHeldBy: '0.34.0' });
+  it('names the release whose residue is its whole roster, that release record, and the master who owes it', () => {
+    const turn = draftTurn([], true, { headHeldBy: '0.35.0', residueHeldBy: ['0.34.0'] });
     const said = JSON.stringify(turn.waitingOn);
-    expect(turn.attentionGroup).toBe('done');
+    expect(turn.attentionGroup).toBe('waiting');
+    expect(turn.waitingOn.kind).toBe('agent');
     expect(said).toContain('releases.rule.residueHeld');
+    expect(said).toContain('standing.who.master');
     expect(said).toContain('0.34.0');
     expect(said).toContain('release-records');
     expect(said).not.toContain('0.35.0');
+  });
+
+  // ISS-2276 c34: the 0.4.0-dev.1194 draft held 1192's one residue and 1193's fifteen
+  it('names each release of a residue split across releases, never the oldest for the whole draft', () => {
+    const turn = draftTurn([], true, {
+      residueHeldBy: ['0.4.0-dev.1192', '0.4.0-dev.1193'],
+    });
+    const said = JSON.stringify(turn.waitingOn);
+    expect(said).toContain('releases.rule.residueHeldEach');
+    expect(said).toContain('standing.act.recordResidueEach');
+    expect(said).toContain('0.4.0-dev.1192, 0.4.0-dev.1193');
+    expect(said).not.toContain('"releases.rule.residueHeld"');
+    expect(turn.waitingOn.kind).toBe('agent');
   });
 
   it('names the no-release record, never a record on that release, where the draft landed after its cut', () => {

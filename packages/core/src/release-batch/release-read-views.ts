@@ -115,7 +115,7 @@ export interface Shared {
   deployable?: boolean;
   /** The version of the release already holding the head a cut would carry (`headHeldBy`, ISS-1645); null where none. */
   headHeldBy?: string | null;
-  residueHeldBy?: string | null;
+  residueHeldBy?: readonly string[] | null;
   headHeldLate?: boolean;
   headHeldRecorded?: boolean;
   /** Per landed version, the request that promoted its branch into production's, merged after it landed (ISS-1731). */

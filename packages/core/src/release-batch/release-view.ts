@@ -57,8 +57,8 @@ interface TurnFacts {
   released?: ReleasedLine | null;
   servedBy?: string | null;
   headHeldBy?: string | null;
-  /** The shipped release whose residue is this draft's whole roster: the release that names it, not the head's (FB-1630). */
-  residueHeldBy?: string | null;
+  /** The shipped releases whose residue is this draft's whole roster, oldest first: each names its own issues, not the head's (FB-1630). */
+  residueHeldBy?: readonly string[] | null;
   headHeldLate?: boolean;
   headHeldRecorded?: boolean;
   promotedBy?: number | null;
@@ -171,13 +171,21 @@ function queuedTurn(f: TurnFacts): Turn | null {
 }
 
 function draftTurn(f: TurnFacts): Turn {
-  if (f.residueHeldBy) {
-    return doneOn(
-      say('releases.rule.residueHeld', {
-        v: f.residueHeldBy,
-        route: `POST /api/projects/${f.projectId}/release-records`,
-      }),
-    );
+  const residue = f.residueHeldBy ?? [];
+  if (residue.length > 0) {
+    const route = `POST /api/projects/${f.projectId}/release-records`;
+    const [only] = residue;
+    return turn('waiting', 'agent', {
+      who: MASTER,
+      act:
+        residue.length === 1 && only
+          ? say('standing.act.recordResidue', { v: only })
+          : say('standing.act.recordResidueEach', { versions: residue.join(', ') }),
+      rule:
+        residue.length === 1 && only
+          ? say('releases.rule.residueHeld', { v: only, route })
+          : say('releases.rule.residueHeldEach', { versions: residue.join(', '), route }),
+    });
   }
   if (f.gates.length > 0) return gatedTurn(f);
   // the cut door refuses this draft: naming that cut as the act would repeat every pass
