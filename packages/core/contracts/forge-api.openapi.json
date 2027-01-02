@@ -82763,6 +82763,11 @@
                   "redeploy": {
                     "type": "boolean"
                   },
+                  "target": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
                   "targets": {
                     "items": {
                       "maxLength": 100,
@@ -82776,7 +82781,8 @@
                 },
                 "type": "object",
                 "x-forge-refinements": [
-                  "`targets` is the fast lane web-only deploy, which deploys by issue or binding; a release run (pipelineRunId) deploys every target"
+                  "`targets` is the fast lane web-only deploy, which deploys by issue or binding; a release run (pipelineRunId) deploys every target",
+                  "`target` names one binding target to deploy by issue or binding; a release run (pipelineRunId) deploys every target, and `targets` is the fast lane web-only deploy behind its guard: send one of them"
                 ]
               }
             }

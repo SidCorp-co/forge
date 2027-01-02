@@ -1,4 +1,4 @@
-// ISS-2427: a stand-in Coolify answering the template, settings, backup and restore calls as 4.7.13 does.
+// ISS-2427: a stand-in Coolify answering the template, settings, backup, restore and deploy calls as 4.7.13 does.
 
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -16,6 +16,7 @@ export const STRANGER_DB = 'otherdb00000000000000000';
 
 export const calls: { method: string; path: string; body: Doc }[] = [];
 export const apps = new Map<string, Doc>();
+export const deployed: string[] = [];
 const schedules = new Map<string, Doc[]>();
 export const standIn: {
   seq: number;
@@ -147,7 +148,19 @@ export async function startCoolifyStandIn(): Promise<{ server: Server; url: stri
       const body = raw ? (JSON.parse(raw) as Doc) : {};
       calls.push({ method, path: url.pathname, body });
       if (standIn.hostile?.(url.pathname, res)) return;
-      const [status, out] = answer(method, url.pathname, body);
+      const uuid = url.searchParams.get('uuid');
+      if (method === 'POST' && url.pathname === '/api/v1/deploy' && uuid) deployed.push(uuid);
+      const [status, out] =
+        method === 'POST' && url.pathname === '/api/v1/deploy'
+          ? [
+              200,
+              {
+                deployments: [
+                  { message: 'queued', resource_uuid: uuid, deployment_uuid: `dep-${uuid}` },
+                ],
+              },
+            ]
+          : answer(method, url.pathname, body);
       res.statusCode = status;
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify(out));

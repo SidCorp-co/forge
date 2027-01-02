@@ -62,6 +62,7 @@ const deployBodySchema = z
     integrationId: z.uuid().optional(),
     /** The fast lane's web-only deploy (REQ-39 BC-7): only these targets, behind its guard. */
     targets: z.array(z.string().min(1).max(100)).min(1).max(5).optional(),
+    target: z.string().min(1).max(100).optional(),
     /** Send it although the same run, binding and commit was already sent (ISS-1116). */
     redeploy: z.boolean().optional(),
     overReleaseJob: z.uuid().optional(),
@@ -71,6 +72,11 @@ const deployBodySchema = z
     path: ['targets'],
     message:
       '`targets` is the fast lane web-only deploy, which deploys by issue or binding; a release run (pipelineRunId) deploys every target',
+  })
+  .refine((b) => !(b.target && (b.pipelineRunId || b.targets)), {
+    path: ['target'],
+    message:
+      '`target` names one binding target to deploy by issue or binding; a release run (pipelineRunId) deploys every target, and `targets` is the fast lane web-only deploy behind its guard: send one of them',
   });
 
 const cancelBodySchema = z

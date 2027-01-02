@@ -1020,9 +1020,9 @@
     "by": "ISS-2362"
   },
   "POST /api/projects/:projectId/integrations/coolify/deploy": {
-    "hash": "493eada8cd4e7885",
-    "on": "2026-12-27",
-    "by": "ISS-2279"
+    "hash": "5ec2f9f2c6ef8a36",
+    "on": "2027-01-02",
+    "by": "ISS-2427"
   },
   "POST /api/projects/:projectId/integrations/coolify/restores": {
     "hash": "f97d623ce4589c07",

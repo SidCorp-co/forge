@@ -1,0 +1,1 @@
+**A Coolify deploy can name one target.** `target` on the deploy route (and `forge coolify deploy --target`) sends that target alone, staging while production stays held; a label the binding does not hold is refused naming the ones it holds.

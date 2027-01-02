@@ -31,6 +31,7 @@ import {
   resourceUuidsOf,
 } from './coolify-production-reach.js';
 import { type AlreadySent, type DeployCaller, deployOnce } from './deploy-once.js';
+import { narrowedTo } from './narrowed-binding.js';
 import { productionDeploysOnLand } from './production-trigger.js';
 import {
   deployLockIntent,
@@ -133,10 +134,11 @@ const awaitingConfirm = (integrationIds: string[]): DispatchOutcome => ({
 export async function liveActionNeedsHumanConfirm(
   projectId: string,
   binding: { id: string; config: unknown },
+  targetLabels?: readonly string[],
 ): Promise<boolean> {
   let reaches: boolean;
   try {
-    reaches = await bindingReachesProduction(projectId, binding);
+    reaches = await bindingReachesProduction(projectId, binding, targetLabels);
   } catch (err) {
     logger.warn(
       { err, projectId },
@@ -150,13 +152,17 @@ export async function liveActionNeedsHumanConfirm(
   ));
 }
 
-/** Whether this binding deploys the production environment's box. */
+/** Whether this binding, or a deploy of only `targetLabels` of it, deploys the production environment's box. */
 export async function bindingReachesProduction(
   projectId: string,
   binding: { id: string; config: unknown },
+  targetLabels?: readonly string[],
 ): Promise<boolean> {
   const pairs = await listActiveDeployBindingsForProvider(projectId, COOLIFY);
-  return reachesProductionOf(await readDeployMap(projectId), pairs)(binding);
+  return reachesProductionOf(
+    await readDeployMap(projectId),
+    pairs,
+  )(narrowedTo(binding, targetLabels));
 }
 
 async function warnIfRunAlreadyTerminal(runId: string, issueId: string | null): Promise<void> {
@@ -176,10 +182,17 @@ async function warnIfRunAlreadyTerminal(runId: string, issueId: string | null): 
  * one production deploy side by side, each holding its own; a binding sharing a production site's
  * application holds that site's box too.
  */
-async function deployTargets(projectId: string, integrationId: string | null, allowLive: boolean) {
+async function deployTargets(
+  projectId: string,
+  integrationId: string | null,
+  allowLive: boolean,
+  targetLabels: readonly string[] | undefined,
+) {
   const allPairs = await listActiveDeployBindingsForProvider(projectId, COOLIFY);
   const map = await readDeployMap(projectId);
-  const reachesLive = reachesProductionOf(map, allPairs);
+  const everyTarget = reachesProductionOf(map, allPairs);
+  const reachesLive = (binding: { id: string; config: unknown }) =>
+    everyTarget(narrowedTo(binding, targetLabels));
   const envOf = (binding: { id: string }) => map.environments.get(binding.id)?.site ?? null;
   const liveBoxes = new Map<string, Set<string>>();
   for (const { binding } of allPairs) {
@@ -312,6 +325,7 @@ export async function tryDispatchCoolifyRelease(
     projectId,
     args.integrationId ?? null,
     args.allowLive ?? true,
+    args.targetLabels,
   );
   const { reachesLive, envOf, reachedBy, map } = targets;
   if (targets.pairs.length === 0) {
@@ -470,7 +484,8 @@ export async function dispatchCoolifyDeployDirect(
   if (!pair) return noIntegration();
   const { binding } = pair;
 
-  if (await liveActionNeedsHumanConfirm(projectId, binding)) return awaitingConfirm([binding.id]);
+  if (await liveActionNeedsHumanConfirm(projectId, binding, args.targetLabels))
+    return awaitingConfirm([binding.id]);
 
   // ISS-1116: with no run, only a deploy of the same commit still running answers this one
   const once = await splitAlreadySent(projectId, null, [pair], args);

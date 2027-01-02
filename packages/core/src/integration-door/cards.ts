@@ -95,6 +95,12 @@ export const INTEGRATION_DOOR_REST_CARDS = {
         when: 'the answer is dispatched false, already-sent',
         do: 'poll the deployment it names; send redeploy true only when you mean to go over it',
       },
+      {
+        when: 'one target of a binding should go out alone, such as staging while production is held',
+        do: 'send `target` with its label (GET …/integrations/coolify lists `targets[].label`) and `integrationId`; no target deploys every one',
+        watch:
+          'a label the binding does not hold is refused COOLIFY_TARGET_UNRESOLVED naming those it holds; a production site’s own binding stays held whichever target you name',
+      },
     ],
     practice: [
       'Confirm the target environment first; verify the live app serves the commit before calling it done.',

@@ -151,12 +151,13 @@ export const releaseDeployBeforeRecording = (projectId: string, runId: string): 
 async function deployReachesProduction(
   projectId: string,
   integrationId: string | undefined,
+  targetLabels?: readonly string[],
 ): Promise<boolean> {
   const rows = await activeCoolifyIntegrations(projectId);
   if (!integrationId && rows.length !== 1) return true;
   const row = resolveIntegrationRow(rows, { integrationId });
   if (!row) return true;
-  if (await bindingReachesProduction(projectId, row)) return true;
+  if (await bindingReachesProduction(projectId, row, targetLabels)) return true;
   if (row.environment === null) {
     throw refuseCoolify(
       'COOLIFY_INTEGRATION_UNRESOLVED',
@@ -167,7 +168,33 @@ async function deployReachesProduction(
   return false;
 }
 
-export async function runCoolifyDeploy(input: {
+async function namedTarget(projectId: string, integrationId: string | undefined, target: string) {
+  const row = resolveIntegrationRow(await activeCoolifyIntegrations(projectId), { integrationId });
+  const held = ((row?.config as CoolifyConfig | null)?.targets ?? []).map((t) => t.label);
+  if (!row || !held.includes(target)) {
+    throw refuseCoolify(
+      'COOLIFY_TARGET_UNRESOLVED',
+      row
+        ? `binding ${row.id} holds no target labelled "${target}"; it holds ${held.map((l) => `"${l}"`).join(', ')}. Nothing was deployed: name one of those, or send no target to deploy every one`
+        : `this project has no active Coolify deploy binding, so no target "${target}" to deploy. Nothing was deployed`,
+      '/target',
+    );
+  }
+  return { integrationId: row.id, targetLabels: [target] };
+}
+
+type DeployAsked = Parameters<typeof deployAsked>[0];
+
+export async function runCoolifyDeploy(asked: DeployAsked) {
+  if (asked.target === undefined) return deployAsked(asked);
+  const { target, ...rest } = asked;
+  return deployAsked({
+    ...rest,
+    ...(await namedTarget(asked.projectId, asked.integrationId, target)),
+  });
+}
+
+async function deployAsked(input: {
   projectId: string;
   issueId?: string | undefined;
   pipelineRunId?: string | undefined;
@@ -179,6 +206,7 @@ export async function runCoolifyDeploy(input: {
    * every target of each binding deploys.
    */
   targetLabels?: readonly string[] | undefined;
+  target?: string | undefined;
   /** Who asked, recorded on what is sent, so a repeat answers by whom it was sent (ISS-1116). */
   sentBy?: DeployCaller | undefined;
   /**
@@ -246,7 +274,7 @@ export async function runCoolifyDeploy(input: {
           '/integrationId',
         );
       }
-      if (await deployReachesProduction(projectId, row.id)) {
+      if (await deployReachesProduction(projectId, row.id, input.targetLabels)) {
         throw refuseRelease(
           'RELEASE_RUN_NOT_OPEN',
           `issue ${input.issueId} has no run, and binding ${row.id} reaches production, which deploys only under an open release run and its approval: pass pipelineRunId of the open release-batch run (never issueId); a non-production binding deploys by integrationId with no run`,
@@ -290,7 +318,7 @@ export async function runCoolifyDeploy(input: {
   // a binding reaching production is a production act whether or not production deploys on land: with
   // no release run behind this call there is no approval it could hold, so a project that requires
   // one refuses it here, by the rule the finish holds (ISS-1506)
-  if (await bindingReachesProduction(projectId, row)) {
+  if (await bindingReachesProduction(projectId, row, input.targetLabels)) {
     const gate = await gateOf(projectId, 'release_approval');
     if (gate.mode === 'enforce') throw refuseApprovalRequired(projectId, null, gate);
   }
