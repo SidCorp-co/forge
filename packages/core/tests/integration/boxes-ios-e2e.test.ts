@@ -23,6 +23,39 @@ afterAll(async () => {
   await closeWorld();
 });
 
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000004d800000a0c', 'hex');
+const sendShot = async (id: string, actId: string, bytes: Buffer = PNG) => {
+  const form = new FormData();
+  form.set('shot', new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }));
+  const r = await w.app.request(`/api/boxes/${id}/acts/${actId}/shot`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${w.deviceToken}`, 'X-Forge-Lifecycle': '10' },
+    body: form,
+  });
+  return { status: r.status, json: (await r.json()) as Doc };
+};
+/** An agent's act, the frame the device was sent for it, and a way to report it done. */
+const actOn = async (id: string, command: string[]) => {
+  const n = (await boxFrames(id, 'box.act')).length;
+  const answer = w.say('agent', 'POST', `/api/boxes/${id}/acts`, { command, runId: 'run-ios' });
+  await expect
+    .poll(async () => (await boxFrames(id, 'box.act')).length, { timeout: 10_000 })
+    .toBe(n + 1);
+  const sent = (await boxFrames(id, 'box.act'))[n]?.data as Doc;
+  const done = async () => {
+    await w.say('device', 'POST', `/api/boxes/${id}/report`, {
+      kind: 'act',
+      actId: sent.actId,
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      durationMs: 40,
+    });
+    return (await answer).json.act as Doc;
+  };
+  return { actId: sent.actId as string, done };
+};
+
 describe('an ios box on a device that serves it (ISS-2378)', () => {
   const macHealth = () =>
     healthy({
@@ -106,39 +139,6 @@ describe('an ios box on a device that serves it (ISS-2378)', () => {
     expect(closed.status).toBe(200);
   });
 
-  const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000004d800000a0c', 'hex');
-  const sendShot = async (id: string, actId: string, bytes: Buffer = PNG) => {
-    const form = new FormData();
-    form.set('shot', new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }));
-    const r = await w.app.request(`/api/boxes/${id}/acts/${actId}/shot`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${w.deviceToken}`, 'X-Forge-Lifecycle': '10' },
-      body: form,
-    });
-    return { status: r.status, json: (await r.json()) as Doc };
-  };
-  /** An agent's act, the frame the device was sent for it, and a way to report it done. */
-  const actOn = async (id: string, command: string[]) => {
-    const n = (await boxFrames(id, 'box.act')).length;
-    const answer = w.say('agent', 'POST', `/api/boxes/${id}/acts`, { command, runId: 'run-ios' });
-    await expect
-      .poll(async () => (await boxFrames(id, 'box.act')).length, { timeout: 10_000 })
-      .toBe(n + 1);
-    const sent = (await boxFrames(id, 'box.act'))[n]?.data as Doc;
-    const done = async () => {
-      await w.say('device', 'POST', `/api/boxes/${id}/report`, {
-        kind: 'act',
-        actId: sent.actId,
-        exitCode: 0,
-        stdout: '',
-        stderr: '',
-        durationMs: 40,
-      });
-      return (await answer).json.act as Doc;
-    };
-    return { actId: sent.actId as string, done };
-  };
-
   it('attaches each screenshot of a flow to the issue as its own PNG, named in the act', async () => {
     await w.beat(macHealth());
     const opened = await w.say('agent', 'POST', `/api/projects/${w.projectId}/boxes`, {
@@ -189,6 +189,34 @@ describe('an ios box on a device that serves it (ISS-2378)', () => {
     const feed = await w.say('agent', 'GET', `/api/boxes/${id}/acts`);
     const named = (feed.json.acts as Doc[]).map((a) => (a.shot as Doc | null)?.name ?? null);
     expect(named).toEqual([first?.name, null, second?.name]);
+    expect((await w.say('agent', 'POST', `/api/boxes/${id}/close`, {})).status).toBe(200);
+  });
+});
+
+describe("an android box's phone shot (ISS-2426)", () => {
+  // ISS-2426 c4 c5: an android box's keyboard-open shot reaches the issue, a plain phone read does not
+  it("attaches an android box's `phone shot --keyboard` to the issue, and no shot for `phone`", async () => {
+    await w.beat(healthy());
+    const opened = await w.say('agent', 'POST', `/api/projects/${w.projectId}/boxes`, {
+      mode: 'android',
+      issueId: w.issueId,
+      runId: 'run-ios',
+      viewport: { width: 360, height: 720 },
+    });
+    expect(opened.status, JSON.stringify(opened.json)).toBe(201);
+    const id = (opened.json.box as Doc).id as string;
+    await w.say('device', 'POST', `/api/boxes/${id}/report`, {
+      kind: 'state',
+      state: 'ready',
+      offer: { codec: 'scrcpy-h264', width: 945, height: 1890 },
+    });
+    const read = await actOn(id, ['phone']);
+    expect((await sendShot(id, read.actId)).json).toMatchObject({ code: 'BOX_SHOT_INVALID' });
+    expect((await read.done()).shot).toBeNull();
+    const shot = await actOn(id, ['phone', 'shot', '--keyboard']);
+    const sent = await sendShot(id, shot.actId);
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    expect((await shot.done()).shot).toEqual(sent.json.shot);
     expect((await w.say('agent', 'POST', `/api/boxes/${id}/close`, {})).status).toBe(200);
   });
 });

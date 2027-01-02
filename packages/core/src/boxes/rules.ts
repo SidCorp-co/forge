@@ -41,6 +41,11 @@ export function appFault(mode: BoxMode, app: string | undefined): BoxFault | nul
   return { code: 'BOX_APP_INVALID', detail };
 }
 
+export function shotAct(mode: BoxMode, command: readonly string[]): boolean {
+  if (command[0] === 'screenshot') return true;
+  return mode === 'android' && command[0] === 'phone' && command[1] === 'shot';
+}
+
 /** Whether the device's last report serves `mode`, and if not, what it lacks and the fix. */
 export function deviceModeFault(
   mode: BoxMode,
