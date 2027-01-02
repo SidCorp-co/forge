@@ -1694,7 +1694,7 @@ export const SAID = {
 		en: "a release job takes the next free pane (max_job_panes) before other jobs",
 	},
 	"runs.rule.stewardNextPane": {
-		en: "queued: the pool starts it on a free job pane; masters cannot",
+		en: "queued: the pool takes a free pane; no master door starts it",
 	},
 	"runs.rule.queuedMaster": {
 		en: "queued: the project master takes it in a pass",
