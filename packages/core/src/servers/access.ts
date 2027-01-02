@@ -157,7 +157,24 @@ function expiryOf(request: ServerAccessRequest, now: Date): { at: Date } | { ref
     : { at };
 }
 
-/** Ask for a scoped credential on one of the project's own machines; it waits for servers.approve, an ssh_cert for none. */
+const ROOT_OPEN = 'approved; a recorded root session may open';
+
+const rootLedger = (
+  row: typeof serverAccessGrants.$inferSelect,
+  by: CommandActor,
+  now: Date,
+  how = 'approved',
+) =>
+  ledger(
+    row,
+    'grant_access',
+    { id: by.id, agency: by.agency },
+    true,
+    `${how} a root session on ${row.serverName} until ${row.expiresAt.toISOString()}: ${String((row.scope as { reason?: unknown }).reason)}`,
+    now,
+  );
+
+/** Ask for a scoped credential on the project's own machine: an agent's follows the tier policy, a person's waits for servers.approve, an ssh_cert for none. */
 export async function requestAccess(
   projectId: string,
   actor: CommandActor,
@@ -228,6 +245,8 @@ export async function requestAccess(
         : 'note' in tier
           ? tier.note
           : null,
+      ...(tier.state === 'active' ? { issuedAt: now, droppedAt: now, result: ROOT_OPEN } : {}),
+      ...('word' in tier && tier.word ? { approverId: tier.word.approvedBy } : {}),
       granteeId: actor.id,
       granteeAgency: actor.agency,
       granteeTokenId: ordererToken(actor.id),
@@ -235,7 +254,8 @@ export async function requestAccess(
     })
     .returning();
   if (!row) throw new Error('an access grant insert returned no row');
-  if (tier.state === 'approved') await recordGrantedAccess(projectId, row, null);
+  if (tier.state !== null) await recordGrantedAccess(projectId, row, null, tier.word);
+  if (tier.state === 'active') await rootLedger(row, actor, now, 'opened, under the tier policy,');
   return { ok: true, grant: await one(row, now) };
 }
 
@@ -267,9 +287,7 @@ async function decide(
       state: opens ? 'active' : decision,
       approverId: approver.id,
       decisionNote: note ?? null,
-      ...(opens
-        ? { issuedAt: now, droppedAt: now, result: 'approved; a recorded root session may open' }
-        : {}),
+      ...(opens ? { issuedAt: now, droppedAt: now, result: ROOT_OPEN } : {}),
     })
     .where(and(eq(serverAccessGrants.id, id), eq(serverAccessGrants.state, 'waiting_approval')))
     .returning();
@@ -278,16 +296,7 @@ async function decide(
     return { ok: false, refusals: [accessNotWaitingRefusal(id, again?.state ?? 'gone')] };
   }
   if (decision === 'approved') await recordGrantedAccess(projectId, done, approver.id);
-  if (opens) {
-    await ledger(
-      done,
-      'grant_access',
-      { id: approver.id, agency: approver.agency },
-      true,
-      `approved a root session on ${done.serverName} until ${done.expiresAt.toISOString()}: ${String((done.scope as { reason?: unknown }).reason)}`,
-      now,
-    );
-  }
+  if (opens) await rootLedger(done, { id: approver.id, agency: approver.agency }, now);
   return { ok: true, grant: await one(done, now) };
 }
 

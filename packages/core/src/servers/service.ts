@@ -16,11 +16,21 @@ import { serverServices, servers } from '../db/schema-servers.js';
 import { lockXact } from '../lib/advisory-lock.js';
 import { effectiveProjectRole } from '../lib/authz.js';
 import type { Refusal } from '../lib/refusal.js';
-import { readTierFacts, serverLooseningRefusals } from '../project-config/index.js';
+import {
+  readTierFacts,
+  recordProductionAct,
+  serverLooseningRefusals,
+} from '../project-config/index.js';
 import { listProjectHeads } from '../projects/index.js';
 import { lastClaimOn } from './agent-heartbeat.js';
 import { serviceActions } from './approval.js';
-import { liftFault, liftsApproval, recordSetChange, recordStandingChange } from './approvers.js';
+import {
+  liftFault,
+  liftsApproval,
+  lowerDecision,
+  recordSetChange,
+  recordStandingChange,
+} from './approvers.js';
 import { serverNamed, serversOfProject } from './read.js';
 import {
   agentHeld,
@@ -211,6 +221,26 @@ export async function changeServer(
   return { ok: true, server };
 }
 
+async function prodDropFault(
+  machine: ServerView,
+  prod: { name: string }[],
+  by: { agency: 'human' | 'agent' } | undefined,
+): Promise<Refusal | null> {
+  if (by?.agency !== 'agent' || prod.length === 0) return null;
+  const names = prod.map((v) => v.name);
+  const decision = await lowerDecision(machine, machine.environment === 'prod');
+  if (decision.reach !== 'allow') return prodServiceHeldRefusal(names);
+  await recordProductionAct({
+    projectId: machine.projectId,
+    tier: decision.tier,
+    act: decision.act,
+    door: 'server.remove_service',
+    resource: { kind: 'server', name: machine.name },
+    detail: { services: names.join(', ') },
+  });
+  return null;
+}
+
 export async function removeServer(
   projectId: string,
   name: string,
@@ -227,9 +257,8 @@ export async function removeServer(
   });
   if (opened.length > 0) return { ok: false, refusals: opened };
   const prod = found.server.services.filter((v) => v.environment === 'prod');
-  if (by?.agency === 'agent' && prod.length > 0) {
-    return { ok: false, refusals: [prodServiceHeldRefusal(prod.map((v) => v.name))] };
-  }
+  const held = await prodDropFault(found.server, prod, by);
+  if (held) return { ok: false, refusals: [held] };
   await db.delete(servers).where(eq(servers.id, found.server.id));
   return { ok: true, removed: name };
 }
@@ -335,10 +364,9 @@ export async function removeService(
   const found = await resolveOwnMachine(machineProjectId, machine);
   if (!found.ok) return found;
   const slug = await slugOf(machineProjectId);
-  const held = found.server.services.find((v) => v.name === service);
-  if (by.agency === 'agent' && held?.environment === 'prod') {
-    return { ok: false, refusals: [prodServiceHeldRefusal([service])] };
-  }
+  const held = found.server.services.filter((v) => v.name === service && v.environment === 'prod');
+  const fault = await prodDropFault(found.server, held, by);
+  if (fault) return { ok: false, refusals: [fault] };
   const [gone] = await db
     .delete(serverServices)
     .where(and(eq(serverServices.serverId, found.server.id), eq(serverServices.name, service)))

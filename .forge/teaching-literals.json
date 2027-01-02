@@ -66,7 +66,7 @@
     },
     "packages/core/src/servers/cards.ts": {
       "literals": 6,
-      "bytes": 1961
+      "bytes": 1948
     },
     "packages/core/src/support/case-cards.ts": {
       "literals": 7,

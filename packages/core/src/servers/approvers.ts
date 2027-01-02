@@ -11,6 +11,15 @@ import { users } from '../db/schema-auth.js';
 import { serverCommands, servers } from '../db/schema-servers.js';
 import type { Refusal } from '../lib/refusal.js';
 import { actorFor, can, projectResource } from '../permissions/index.js';
+import {
+  approvalDetail,
+  approvalFor,
+  keepHeldAct,
+  recordProductionAct,
+  type TierDecision,
+  tierActRefusal,
+} from '../project-config/index.js';
+import { strictestOf } from './access-tier.js';
 import { liftRefusal, noApproverRefusal, notInSetRefusal } from './rules.js';
 
 /** The set of a machine by id: empty when it names none or is gone. */
@@ -129,12 +138,70 @@ export function liftsApproval(
   return machine.environment === 'prod' && waited && to !== null && to !== 'prod';
 }
 
+export const lowerDecision = (machine: Machine, lifts: boolean) =>
+  strictestOf(
+    machine.projectId,
+    {
+      kind: 'server',
+      name: lifts ? machine.name : null,
+      serverEnvironment: lifts ? machine.environment : 'prod',
+    },
+    ['write', 'configure'],
+  );
+
+export const lowerGrantors = (machine: Pick<Machine, 'name'>) =>
+  `a holder of servers.approve named in ${machine.name}'s approver set`;
+
+export async function recordLowering(
+  machine: Machine,
+  decision: TierDecision,
+  change: { service: string; to: ServerEnvironment },
+  by: Caller,
+  word?: { approvedBy: string; messageId: string } | null,
+): Promise<void> {
+  await recordProductionAct({
+    projectId: machine.projectId,
+    tier: decision.tier,
+    act: decision.act,
+    door: 'server.set_service_environment',
+    resource: { kind: 'server', name: machine.name },
+    userId: by.id,
+    agency: by.agency,
+    detail: {
+      service: change.service,
+      environment: change.to,
+      ...(word ? approvalDetail(word) : {}),
+    },
+  });
+}
+
+async function agentLiftFault(
+  machine: Machine,
+  service: string,
+  to: ServerEnvironment,
+  by: Caller,
+): Promise<Refusal | null> {
+  const decision = await lowerDecision(machine, true);
+  const held = [{ kind: 'server', name: machine.name }];
+  const word =
+    decision.reach === 'approval' ? await approvalFor(machine.projectId, held, decision.act) : null;
+  if (decision.reach !== 'allow' && !word) {
+    if (decision.reach === 'approval') {
+      await keepHeldAct(machine.projectId, decision.act, held, 'server.set_service_environment');
+    }
+    return tierActRefusal(decision, lowerGrantors(machine));
+  }
+  await recordLowering(machine, decision, { service, to }, by, word);
+  return null;
+}
+
 export async function liftFault(
   machine: Machine,
   service: string,
   to: ServerEnvironment,
   by: Caller,
 ): Promise<Refusal | null> {
+  if (by.agency === 'agent') return agentLiftFault(machine, service, to, by);
   const decides =
     by.agency === 'human' &&
     (await can(actorFor(by.id, by.agency), 'servers.approve', projectResource(machine.projectId)));

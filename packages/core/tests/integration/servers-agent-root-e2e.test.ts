@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, patToken, userToken } from '../helpers/api.js';
 import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
 const name = (base: string) => `${base}-${tag}`;
@@ -36,6 +37,7 @@ beforeAll(async () => {
   const memberUser = await createTestUser({ verified: true });
   const agentUser = await createTestUser({ kind: 'agent' });
   projectId = (await createTestProject(ownerUser.id)).id;
+  await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
   await addProjectMember(projectId, memberUser.id, 'member');
   await addProjectMember(projectId, agentUser.id, 'member');
   owner = await userToken(ownerUser.id);
@@ -45,7 +47,7 @@ beforeAll(async () => {
   await declare(projectId, name('prod-docker'), 'docker', 'prod');
 }, 120_000);
 
-describe("an agent's root_session says how its session opens, and is refused where it would run nothing (ISS-2377)", () => {
+describe("an agent's root_session the tier policy holds says how its session opens, and is refused where it would run nothing (ISS-2377)", () => {
   const rootBody = (server: string, reason = 'check the crm_app role grants changed on 28/12') => ({
     server,
     kind: 'root_session',

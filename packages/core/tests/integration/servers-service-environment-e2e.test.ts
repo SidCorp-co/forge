@@ -2,14 +2,17 @@
 // @direct-test-of packages/core/src/servers/commands.ts
 // @direct-test-of packages/core/src/servers/approval.ts
 // @direct-test-of packages/core/src/servers/service.ts
+// @direct-test-of packages/core/src/servers/service-environment.ts
+// @direct-test-of packages/core/src/servers/approvers.ts
 // @direct-test-of packages/core/src/servers/read.ts
 // @direct-test-of packages/core/src/capability-ports.ts
 
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { mintPat } from '../../src/credentials/pat.js';
 import { api, userToken } from '../helpers/api.js';
-import { addProjectMember, createTestProject, createTestUser } from '../helpers/factories.js';
+import { addProjectMember, createTestProject, createTestUser, rows } from '../helpers/factories.js';
 import { seedTierPolicy } from '../helpers/tier-policy.js';
 
 const tag = randomUUID().slice(0, 6).replace(/[0-9]/g, 'x');
@@ -145,17 +148,18 @@ describe("a write's approval follows its service's environment, never only its m
     expect(await stateOf('hub-api', cluster)).toBe('waiting_approval');
   });
 
-  it('lets only a person who decides the machine’s approvals declare a service staging there', async () => {
+  it('holds an agent declaring a service staging there where the policy holds prod writes, and lets a person who decides the machine’s approvals', async () => {
     const url = `/api/projects/${projectId}/servers/${cluster}/services`;
     const added = await api(agent, 'POST', url, {
       name: 'stg-new',
       projectId,
       environment: 'stg',
     });
-    expect(added.status, JSON.stringify(added.body)).toBe(403);
-    expect(JSON.stringify(added.body)).toContain('SERVER_SERVICE_LIFT_REFUSED');
+    expect(JSON.stringify(added.body)).toContain('TIER_ACT_EXCEEDS');
+    expect(await environmentOf(cluster, 'stg-new')).toBeUndefined();
     const patched = await api(agent, 'PATCH', `${url}/hub-api`, { environment: 'stg' });
-    expect(JSON.stringify(patched.body)).toContain('SERVER_SERVICE_LIFT_REFUSED');
+    expect(patched.status, JSON.stringify(patched.body)).toBe(202);
+    expect(patched.body.command).toMatchObject({ state: 'waiting_approval' });
     expect(await environmentOf(cluster, 'hub-api')).toBeNull();
     const byPerson = await api(owner, 'POST', url, {
       name: 'stg-by-person',
@@ -280,5 +284,60 @@ describe("an existing service's environment is set through its own door", () => 
     const machine = await api(agent, 'DELETE', `/api/projects/${projectId}/servers/${staging}`);
     expect(JSON.stringify(machine.body)).toContain('SERVER_SERVICE_PROD_HELD');
     expect(await environmentOf(staging, 'pay-api')).toBe('prod');
+  });
+});
+
+describe('ISS-2418 c1, c2: where the policy lets production writes through, an agent lowers and drops a prod service at once, recorded', () => {
+  const acts = async (door: string) =>
+    rows<{ act: string; detail: Record<string, string> }>(
+      sql`SELECT act, detail FROM production_acts WHERE project_id = ${projectId}::uuid AND door = ${door}`,
+    );
+
+  it('lifts on a prod machine, lowers a prod service and removes one, each recorded, no person asked', async () => {
+    await seedTierPolicy(projectId, {});
+    try {
+      const url = `/api/projects/${projectId}/servers/${cluster}/services`;
+      const added = await api(agent, 'POST', url, {
+        name: 'stg-open',
+        projectId,
+        environment: 'stg',
+      });
+      expect(added.status, JSON.stringify(added.body)).toBe(201);
+      const patched = await api(agent, 'PATCH', serviceUrl(cluster, 'hub-api'), {
+        environment: 'stg',
+      });
+      expect(patched.status, JSON.stringify(patched.body)).toBe(200);
+      expect(await environmentOf(cluster, 'hub-api')).toBe('stg');
+      expect(await acts('server.set_service_environment')).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ detail: { service: 'stg-open', environment: 'stg' } }),
+          expect.objectContaining({ detail: { service: 'hub-api', environment: 'stg' } }),
+        ]),
+      );
+      const gone = await api(agent, 'DELETE', serviceUrl(staging, 'pay-api'));
+      expect(gone.status, JSON.stringify(gone.body)).toBe(200);
+      expect(await acts('server.remove_service')).toMatchObject([
+        { detail: { services: 'pay-api' } },
+      ]);
+    } finally {
+      await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
+    }
+  });
+
+  it('still refuses by name where the policy refuses a production configure', async () => {
+    await seedTierPolicy(projectId, { allows: { production: { configure: 'refuse' } } });
+    try {
+      const res = await api(agent, 'PATCH', serviceUrl(staging, 'side-api'), {
+        environment: 'prod',
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const lowered = await api(agent, 'PATCH', serviceUrl(staging, 'side-api'), {
+        environment: 'dev',
+      });
+      expect(JSON.stringify(lowered.body)).toContain('TIER_ACT_EXCEEDS');
+      expect(await environmentOf(staging, 'side-api')).toBe('prod');
+    } finally {
+      await seedTierPolicy(projectId, { allows: { production: { write: 'approval' } } });
+    }
   });
 });
