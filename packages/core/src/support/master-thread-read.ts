@@ -6,7 +6,7 @@
 // across every binding's record of the group, each text screened as a master's post is.
 
 import { masterLedgerThreadSchema } from '@forge/contracts/support-channel';
-import { and, desc, gte, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, desc, gte, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { supportActions } from '../db/schema-support.js';
@@ -27,7 +27,6 @@ import { isCheckThread } from './rules.js';
 import { sharedReach } from './shared-thread.js';
 import { type RoomRow, roomsOnRid } from './store.js';
 import { TECHNICAL } from './technical-channel.js';
-import { raisesInto } from './thread-raises.js';
 import { messageAt, threadsWithRecordsBefore } from './thread-window.js';
 import { type TreeFact, treeFactsOf } from './tree-facts.js';
 
@@ -260,11 +259,15 @@ export async function threadWindows(
   const holders = await roomsOnRid(room.rid);
   const rooms = holders.some((r) => r.id === room.id) ? holders : [room, ...holders];
   const projectOf = new Map(rooms.map((r) => [r.id, r.projectId]));
+  const raise = sql`${supportActions.kind} = 'routed' AND ${supportActions.tool} = ${TECHNICAL}
+    AND ${supportActions.output} ->> 'rid' = ${room.rid}`;
+  const placedIn = sql<string>`CASE WHEN ${raise} THEN ${supportActions.output} ->> 'thread'
+    ELSE ${supportActions.thread} END`;
   const ranked = db
     .select({
       id: supportActions.id,
       roomId: supportActions.roomId,
-      thread: supportActions.thread,
+      thread: placedIn.as('thread'),
       kind: supportActions.kind,
       tool: supportActions.tool,
       actorKind: supportActions.actorKind,
@@ -275,18 +278,23 @@ export async function threadWindows(
       conversationId: supportActions.conversationId,
       at: supportActions.createdAt,
       rank: (from
-        ? sql<number>`row_number() OVER (PARTITION BY ${supportActions.thread} ORDER BY ${supportActions.createdAt} ASC)`
-        : sql<number>`row_number() OVER (PARTITION BY ${supportActions.thread} ORDER BY ${supportActions.createdAt} DESC)`
+        ? sql<number>`row_number() OVER (PARTITION BY ${placedIn} ORDER BY ${supportActions.createdAt} ASC)`
+        : sql<number>`row_number() OVER (PARTITION BY ${placedIn} ORDER BY ${supportActions.createdAt} DESC)`
       ).as('rank'),
     })
     .from(supportActions)
     .where(
       and(
-        inArray(
-          supportActions.roomId,
-          rooms.map((r) => r.id),
+        or(
+          and(
+            inArray(
+              supportActions.roomId,
+              rooms.map((r) => r.id),
+            ),
+            inArray(supportActions.thread, asked),
+          ),
+          and(raise, inArray(sql`${supportActions.output} ->> 'thread'`, asked)),
         ),
-        inArray(supportActions.thread, asked),
         inArray(supportActions.kind, ['message_in', 'reply', 'routed', 'announced', 'refused']),
         before ? lt(supportActions.createdAt, before) : undefined,
         from ? gte(supportActions.createdAt, from) : undefined,
@@ -294,12 +302,6 @@ export async function threadWindows(
     )
     .as('ranked');
   const all = await db.select().from(ranked).where(lte(ranked.rank, cap)).orderBy(desc(ranked.at));
-  const held = new Set(all.map((r) => r.id));
-  const raised = (await raisesInto(room.rid, asked, window, cap)).filter((r) => !held.has(r.id));
-  if (raised.length > 0) {
-    all.push(...raised);
-    all.sort((a, b) => b.at.getTime() - a.at.getTime());
-  }
   const olderThan = from ? await threadsWithRecordsBefore(rooms, asked, from) : new Set<string>();
   const placed = await placedProjectsOf(
     all.filter((r) => r.kind === 'message_in' && r.actorKind === 'member'),
