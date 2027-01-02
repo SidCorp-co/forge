@@ -72,10 +72,13 @@ async function agreedRequirement(ownerId: string): Promise<string> {
   return key;
 }
 
-async function upload(commentId: string, name: string) {
+const WEBM = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 0, 0, 0]);
+const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
+
+async function upload(commentId: string, name: string, bytes = PNG, type = 'image/png') {
   const { app } = await import('../../src/index.js');
   const fd = new FormData();
-  fd.append('file', new File([PNG], name, { type: 'image/png' }));
+  fd.append('file', new File([bytes], name, { type }));
   const res = await app.fetch(
     new Request(`http://forge.test/api/comments/${commentId}/attachments`, {
       method: 'POST',
@@ -142,6 +145,31 @@ describe('a verdict at a requirement cites a file kept on the requirement (ISS-2
     expect(newest.files).toEqual([
       { attachmentId: file.id, name: 'signup-done.png', mime: 'image/png', url: file.url },
     ]);
+  });
+
+  it('takes a clip as an issue attachment takes one, and a verdict cites it', async () => {
+    const note = await ok(
+      api(person, 'POST', `/api/projects/${projectId}/requirements/${req}/comments`, {
+        intent: 'note',
+        body: 'Sign-up recorded on the running build.',
+      }),
+    );
+    const commentId = String((note.comment as Doc | undefined)?.id ?? note.id);
+    for (const [name, bytes, type] of [
+      ['signup.webm', WEBM, 'video/webm'],
+      ['signup.mp4', MP4, 'video/mp4'],
+    ] as const) {
+      const res = await upload(commentId, name, bytes, type);
+      expect(res.status, `${name}: ${JSON.stringify(res.body)}`).toBe(201);
+      expect(res.body.mime).toBe(type);
+    }
+    const cited = await ok(judge(['signup.webm']));
+    const files = ((cited.verdict as Doc | undefined) ?? cited).files as Doc[] | undefined;
+    const listed = await ok(
+      api(reader, 'GET', `/api/projects/${projectId}/requirements/${req}/verdicts`),
+    );
+    const newest = (listed.verdicts as Doc[])[0] as Doc;
+    expect(files ?? newest.files).toMatchObject([{ name: 'signup.webm', mime: 'video/webm' }]);
   });
 
   it('refuses a citation naming a file the requirement does not hold, saying where to upload', async () => {

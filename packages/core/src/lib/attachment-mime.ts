@@ -30,7 +30,8 @@ const ISSUE_MIMES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ] as const;
 
-const COMMENT_MIMES = ISSUE_MIMES.filter((m) => !m.startsWith('video/'));
+// a comment takes what an issue takes: a judge's clip on a requirement note included (ISS-2396 c7)
+const COMMENT_MIMES = ISSUE_MIMES;
 
 const ALLOWED_BY_TARGET: Record<AttachmentTarget, ReadonlySet<string>> = {
   issue: new Set(ISSUE_MIMES),
