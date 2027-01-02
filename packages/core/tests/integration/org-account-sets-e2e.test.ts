@@ -152,6 +152,12 @@ const setValue = (body: unknown) =>
 beforeEach(async () => {
   await seedOrgSecretWorld();
   await ensureMasterSession({ deviceId: world.box, projectId: world.a, name: 'master' });
+  const real = globalThis.fetch;
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) =>
+    String(input instanceof Request ? input.url : input).startsWith('https://stg.acme.test')
+      ? Response.json({ token: 'stand-in-session' })
+      : real(input, init),
+  );
 });
 
 afterEach(() => {
@@ -211,7 +217,9 @@ describe('an org account set, stored once and signed in with by each declaring p
     expect(JSON.stringify(look)).not.toContain('org-judge-');
 
     const delivered = async (projectId: string) =>
-      (await events(projectId)).filter((e) => e.act === 'delivered' && e.key === REF);
+      (await events(projectId)).filter(
+        (e) => e.act === 'delivered' && e.key === REF && !('signIn' in e.detail),
+      );
     const onA = await delivered(world.a);
     const onB = await delivered(world.b);
     expect(onA).toHaveLength(3);

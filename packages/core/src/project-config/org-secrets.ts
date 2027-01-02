@@ -29,6 +29,7 @@ import {
   type OrgSecretRow,
   orgSecretByName,
 } from './org-secrets-store.js';
+import { checkSharedSignIns } from './shared-sign-in.js';
 import { insertEvents } from './variables-store.js';
 
 const refuse = refuser<OrgSecretRefusalCode>('ORG_SECRET_REFUSED');
@@ -143,7 +144,7 @@ export async function writeOrgSecret(input: {
   }
   const valueEnc = encryptSecret(input.value);
   const fingerprint = fingerprintSecret(orgId, input.value);
-  return db.transaction(async (tx) => {
+  const view = await db.transaction(async (tx) => {
     await lockXact(tx, 'orgSecret', `${orgId}:${ref}`);
     const held = await orgSecretByName(tx, orgId, scope, name, 'update');
     const [row] = held
@@ -174,7 +175,18 @@ export async function writeOrgSecret(input: {
     await recordChange(tx, row, held ? 'updated' : 'created', by);
     return viewOf(row, await declaringProjects(tx, row));
   });
+  const signIn: NonNullable<OrgSecretView['signIn']> = [];
+  for (const projectId of view.declaredBy) {
+    const checked = await checkSharedSignIns(projectId, 'org-write', checker(by), new Set([ref]));
+    for (const c of checked.get(ref) ?? []) signIn.push({ projectId, ...c });
+  }
+  return { ...view, signIn };
 }
+
+const checker = (by: { userId: string; tokenId: string | null }) => ({
+  ...by,
+  agency: 'human' as const,
+});
 
 export async function removeOrgSecret(input: {
   orgId: string;
@@ -234,7 +246,7 @@ export async function declareOrgSecret(input: {
   const { projectId, scope, name } = input;
   const by = personOf(input.userId, 'declaring a shared secret');
   const ref = secretRefOf(scope, name);
-  return db.transaction(async (tx) => {
+  const declared = await db.transaction(async (tx) => {
     await lockSecretRef(tx, projectId, ref);
     const orgId = await projectOrgOf(projectId, tx);
     const secret = orgId === null ? null : await orgSecretByName(tx, orgId, scope, name, 'share');
@@ -270,6 +282,9 @@ export async function declareOrgSecret(input: {
     if (added) await auditDeclaration(tx, 'created', row.id, projectId, ref, secret.id, by);
     return { id: row.id, ref, declaredAt: row.declaredAt.toISOString() };
   });
+  // a declaration made again is how a project re-runs the check (ISS-2413 c9)
+  const checked = await checkSharedSignIns(projectId, 'declaration', checker(by), new Set([ref]));
+  return { ...declared, signIn: checked.get(ref) ?? [] };
 }
 
 async function auditDeclaration(

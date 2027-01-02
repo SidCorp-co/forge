@@ -118,6 +118,7 @@ export {
   SECRET_VALUE_MAX,
   writeTestingProfile,
 } from './service.js';
+export { checkOnProfile } from './shared-sign-in.js';
 export { secretSignInTier } from './sign-in-tier.js';
 export {
   hostOf,
