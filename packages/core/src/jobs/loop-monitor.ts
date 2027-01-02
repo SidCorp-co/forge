@@ -29,7 +29,12 @@ import { getLoopThresholds, RESULT_QUIET_MINUTES } from './loop-monitor-threshol
 import { closeIdleResidents, reapUnansweredParks } from './park-deadline.js';
 import { quietJobCandidateQuery } from './progress-signal.js';
 import { RESULT_EVENT_LATERAL, RESULT_GUARD } from './resident-session.js';
-import { type SessionLostCause, sessionLostCause } from './session-lost-cause.js';
+import { announceCancelled } from './job-cancelled.js';
+import {
+  SESSION_CANCELLED,
+  type SessionLostCause,
+  sessionLostCause,
+} from './session-lost-cause.js';
 import { reapZombieSessions, type ZombieSessionReapResult } from './zombie-session-reaper.js';
 
 type JobRow = typeof jobs.$inferSelect;
@@ -78,6 +83,7 @@ type KillGateCandidateRow = {
   kill_confirmed_at: Date | string | null;
   kill_outcome: JobRow['killOutcome'];
   failure_reason: string | null;
+  session_status?: string;
 };
 
 const KILL_GATE_CANDIDATE_COLUMNS = sql`j.id, j.project_id, j.issue_id, j.device_id, j.runner_id,
@@ -120,6 +126,8 @@ interface KillGateReapConfig {
    *  unconfirmed branch owns `UNCONFIRMED_WEDGE_ACTION`. */
   confirmedWedgeAction: string;
   forceConfirmAfterGrace?: boolean;
+  /** Where the job ends once the kill is confirmed: `cancelled` for a session someone cancelled, else failed. */
+  ends?: 'failed' | 'cancelled';
 }
 
 async function resolveKillGateDecision(
@@ -143,19 +151,23 @@ async function resolveKillGateDecision(
     ? { confirmed: true, outcome: ref.killOutcome ?? ('never_claimed' as const) }
     : await resolveKillConfirmation(ref);
 
-  const set: Partial<Omit<JobRow, 'id' | 'status'>> = {
-    error: cfg.error,
-    finishedAt: new Date(),
-    failureKind: cfg.failureKind,
-    failureReason: cfg.failureReason,
-    classifierVersion: CLASSIFIER_VERSION,
-  };
+  const cancelled = cfg.ends === 'cancelled';
+  // a cancelled job is neither done nor failed, so it carries no failure kind (ISS-2284 c48)
+  const set: Partial<Omit<JobRow, 'id' | 'status'>> = cancelled
+    ? { error: cfg.error, finishedAt: new Date() }
+    : {
+        error: cfg.error,
+        finishedAt: new Date(),
+        failureKind: cfg.failureKind,
+        failureReason: cfg.failureReason,
+        classifierVersion: CLASSIFIER_VERSION,
+      };
   if (confirmed) set.killConfirmedAt = new Date();
   if (outcome) set.killOutcome = outcome;
 
   const [updated] = (
     await transition(db, JOB_MACHINE, {
-      to: 'failed',
+      to: cancelled ? 'cancelled' : 'failed',
       set,
       where: cfg.where,
       reason: cfg.error,
@@ -176,9 +188,13 @@ async function finalizeKillGateReap(
   confirmed: boolean,
   cfg: Pick<
     KillGateReapConfig,
-    'hop' | 'error' | 'finalizeError' | 'wedgeReason' | 'confirmedWedgeAction'
+    'hop' | 'error' | 'finalizeError' | 'wedgeReason' | 'confirmedWedgeAction' | 'ends'
   >,
 ): Promise<void> {
+  if (cfg.ends === 'cancelled' && confirmed) {
+    await announceCancelled(updated);
+    return;
+  }
   await emitPipelineWedge({
     projectId: updated.projectId,
     issueId: updated.issueId,
@@ -188,8 +204,16 @@ async function finalizeKillGateReap(
     reason: confirmed
       ? cfg.wedgeReason
       : `${cfg.wedgeReason} — and the runner never confirmed the kill, so its agent process may still be running on the device`,
-    action: confirmed ? cfg.confirmedWedgeAction : UNCONFIRMED_WEDGE_ACTION,
+    action: confirmed
+      ? cfg.confirmedWedgeAction
+      : cfg.ends === 'cancelled'
+        ? 'The job is cancelled with its session. Check the assigned device and kill any agent process still running for it.'
+        : UNCONFIRMED_WEDGE_ACTION,
   });
+  if (cfg.ends === 'cancelled') {
+    await announceCancelled(updated);
+    return;
+  }
   const finalizeError = cfg.finalizeError ?? cfg.error;
   await finalizeFailedJob(
     updated,
@@ -295,12 +319,12 @@ export async function reapAckMisses(
 async function reapSessionLostJobs(scope: LoopScope): Promise<JobAxisReapResult> {
   const projectClause = scope.projectId ? sql`AND j.project_id = ${scope.projectId}` : sql``;
   const candidates = await db.execute<KillGateCandidateRow>(sql`
-    SELECT ${KILL_GATE_CANDIDATE_COLUMNS}, s.failure_reason
+    SELECT ${KILL_GATE_CANDIDATE_COLUMNS}, s.failure_reason, s.status AS session_status
     FROM jobs j
     JOIN agent_sessions s ON s.id = j.agent_session_id
     ${RESULT_EVENT_LATERAL}
     WHERE j.status = 'dispatched'
-      AND s.status IN ('failed', 'cancelled_stale')
+      AND s.status IN ('failed', 'cancelled_stale', 'cancelled')
       AND ${RESULT_GUARD}
       ${projectClause}
     ORDER BY j.dispatched_at ASC NULLS FIRST LIMIT ${sql.raw(String(JOB_AXIS_SCAN_LIMIT))}
@@ -309,7 +333,9 @@ async function reapSessionLostJobs(scope: LoopScope): Promise<JobAxisReapResult>
   return reapJobAxis('session-lost', candidates, (row) => ({
     hop: 'heartbeat',
     where: and(eq(jobs.id, row.id), inArray(jobs.status, OCCUPYING_JOB_STATUSES)),
-    ...sessionLostCause(row.failure_reason),
+    ...(row.session_status === 'cancelled'
+      ? { ...SESSION_CANCELLED, ends: 'cancelled' as const }
+      : sessionLostCause(row.failure_reason)),
   }));
 }
 

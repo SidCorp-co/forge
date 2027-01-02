@@ -3,12 +3,11 @@ import type { ActorAgency } from '@forge/contracts/permissions';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { jobs } from '../db/schema.js';
-import { publishPipelineHealthChanged } from '../issues/index.js';
 import { transition } from '../lifecycle/index.js';
 import { notFound } from '../middleware/route-errors.js';
 import { refuseCancellingRelease } from '../pipeline/index.js';
-import { syncAgentSessionLifecycle } from './agent-session-link.js';
 import { insertInterventionEvent } from './intervention-event.js';
+import { announceCancelled } from './job-cancelled.js';
 import { pushJobCancel, pushJobChanged } from './job-push.js';
 import { refuseJob } from './refusals.js';
 
@@ -106,17 +105,6 @@ export async function cancelJob(jobId: string, opts: CancelJobOptions): Promise<
 }
 
 type JobRow = typeof jobs.$inferSelect;
-
-/** What a job ending `cancelled` owes everyone else: its session, its watchers, its issue's health. */
-async function announceCancelled(row: JobRow): Promise<void> {
-  await syncAgentSessionLifecycle(row, 'cancelled');
-  await pushJobChanged(row, 'job.cancelled', {
-    jobId: row.id,
-    projectId: row.projectId,
-    status: 'cancelled',
-  });
-  if (row.issueId) await publishPipelineHealthChanged(row.projectId, [row.issueId]);
-}
 
 /**
  * A dispatched job a person asked to cancel, settled `cancelled` once the box it was dispatched
