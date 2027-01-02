@@ -4,6 +4,7 @@
 // @direct-test-of packages/core/src/issues/close-in-scope.ts
 // @direct-test-of packages/core/src/issues/criteria/moved.ts
 // @direct-test-of packages/core/src/issues/criteria/service.ts
+// @direct-test-of packages/core/src/issues/project-issue-routes.ts
 
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -71,6 +72,15 @@ describe('a criterion whose only gap is a past timing closes accepted-missed (RE
     const { goneNumberSaid } = await import('../../src/issues/criteria/moved.js');
     const { db } = await import('../../src/db/client.js');
     expect(await goneNumberSaid(db, id, 2)).toContain('accepted-missed, never met or passed');
+
+    // ISS-2276 c23: the issue's own read and its activity say it too
+    const issue = (await call('holder', 'GET', `/api/issues/${id}`)).json as {
+      acceptedMissed: Array<{ n: number; reason: string }>;
+    };
+    expect(issue.acceptedMissed).toEqual([expect.objectContaining({ n: 2, reason: REASON })]);
+    const [line] = await rows<{ payload: { n: number; reason: string } }>(sql`
+      SELECT payload FROM activity_log WHERE issue_id = ${id} AND action = 'issue.criterionAcceptedMissed'`);
+    expect(line?.payload).toMatchObject({ n: 2, reason: REASON });
   });
 
   it('refuses accepted-missed with no reason by name, saying a reason is required', async () => {
