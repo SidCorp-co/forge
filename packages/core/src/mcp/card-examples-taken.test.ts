@@ -43,7 +43,6 @@ const MCP_EXAMPLE_ON_REST = new Set([
   'bot.open',
   'bot.send',
   'cases.join',
-  'cases.open',
   'cases.say',
   'channel.draft',
   'channel.edit',

@@ -145,6 +145,13 @@ const CARDS = {
       seats: [{ role: 'room_agent' }],
       waitOn: { role: 'room_agent' },
     },
+    restExample: {
+      title: 'Which export the size fix covers',
+      as: 'master',
+      message: 'The size fix covers new exports only. Do old files need a re-export?',
+      seats: [{ role: 'room_agent' }],
+      waitOn: { role: 'room_agent' },
+    },
     redFlag: 'A second case for the need an open one already holds.',
     family: 'product.ask',
     audience: ['master', 'person'],
