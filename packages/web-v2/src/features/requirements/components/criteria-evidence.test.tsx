@@ -144,6 +144,21 @@ describe("a criterion judged at the requirement", () => {
     expect(within(row).getByRole("link", { name: "https://example.test/catalog.webm" })).toHaveAttribute("href", "https://example.test/catalog.webm");
     expect(row).toHaveTextContent("docs/catalog.md");
   });
+
+  it("opens a file the verdict cites from the requirement, in place of its bare name", async () => {
+    const withFile = structuredClone(shipped) as unknown as { standing: { coverage: Array<{ verdicts: Array<Record<string, unknown>> }> } };
+    const [bc] = withFile.standing.coverage;
+    Object.assign(bc?.verdicts[0] ?? {}, {
+      evidence: ["signup-done.png", "docs/catalog.md"],
+      files: [{ attachmentId: "a1", name: "signup-done.png", mime: "image/png", url: "/api/comments/attachments/a1" }],
+    });
+    render(<CriteriaChecklist d={withFile as unknown as RequirementDetail} slug="epod" developer />);
+    await openRow();
+    const row = screen.getByTestId("criterion-own-verdict");
+    expect(within(row).getByTestId("verdict-file-toggle")).toHaveTextContent("signup-done.png");
+    expect(within(row).queryByText("signup-done.png", { selector: "span" })).toBeNull();
+    expect(row).toHaveTextContent("docs/catalog.md");
+  });
 });
 
 describe("a criterion's evidence", () => {

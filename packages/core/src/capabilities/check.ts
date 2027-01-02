@@ -12,10 +12,12 @@ import type {
 import { sourceDoorSaid } from '../integrations/source-host/index.js';
 import { logger } from '../lib/logger.js';
 import { loginRouteDoor } from '../project-config/index.js';
+import { withRoutes } from './deploy-route-answer.js';
 import { countHeldAsk } from './held-asks.js';
+import { holdersFor, holdersSaid, wantsHumanStep } from './holders-said.js';
 import { type Holdings, readHoldings } from './holdings.js';
 import { oneTimeUnheldSaid } from './one-time-code.js';
-import { capabilityPorts, type DeployRoute } from './ports.js';
+import { capabilityPorts } from './ports.js';
 import { repositoryHeld } from './repository-held.js';
 import { secretDoor, secretWhat } from './secret-route-words.js';
 
@@ -49,65 +51,6 @@ const DEPLOY = /\b(re-?deploy\w*|deploy(s|ed|ing|ment|ments)?|restart\w*|roll ?o
 
 export function wantsDeploy(want: string): boolean {
   return DEPLOY.test(want);
-}
-
-function heldRoute(
-  r: DeployRoute,
-  projectId: string,
-  audience: CapabilityAudience,
-): CapabilityHeld {
-  const room = 'support.ask_master to order it: a room orders no deploy';
-  if (r.via === 'connection') {
-    return {
-      kind: 'environment',
-      name: `deploy://${r.provider}${r.label ? `/${r.label}` : ''}`,
-      what: `this project's ${r.provider} deploy connection: no server approval is asked; a release run that reaches production checks its release approval first`,
-      door:
-        audience !== 'master'
-          ? room
-          : r.deployDoor
-            ? `${r.deployDoor.replace(':projectId', projectId)} (deploys.run); GET .../integrations/${r.provider}/targets lists what it deploys`
-            : `GET /api/projects/${projectId}/config names the environment deployed through it`,
-    };
-  }
-  const acts = r.acts.map(
-    (a) =>
-      `${a.action} ${a.needsApproval ? 'waits for an approval unless an Auto grant covers it' : 'runs at once'}`,
-  );
-  return {
-    kind: 'environment',
-    name: `service://${r.server}/${r.service}`,
-    what: `this project's service ${r.service} on ${r.server} (${r.environment}): ${acts.length > 0 ? acts.join(', ') : 'the machine offers no deploy or restart'}`,
-    door:
-      audience !== 'master'
-        ? room
-        : `POST /api/projects/${projectId}/servers/commands { "server": "${r.server}", "service": "${r.service}", "action": "${r.acts[0]?.action ?? 'status'}" } (servers.command)`,
-  };
-}
-
-function withRoutes(
-  answer: Omit<CapabilityCheckAnswer, 'counted'>,
-  routes: readonly DeployRoute[],
-  audience: CapabilityAudience,
-): Omit<CapabilityCheckAnswer, 'counted'> {
-  const held = routes.map((r) => heldRoute(r, answer.projectId, audience));
-  const say =
-    held.length > 0
-      ? `Forge holds ${held.length} deploy route${held.length === 1 ? '' : 's'} for this project: ${held.map((h) => `${h.name} (${h.what})`).join('; ')}. Order it through the door named on each.`
-      : 'Forge holds no deploy route for this project: no service of it on any machine and no deploy connection. An environment address is not a route; say no route is held, and that a project admin adds one.';
-  const kinds: CapabilityKind[] = answer.kinds.filter((k) => k !== 'other');
-  if (!kinds.includes('environment')) kinds.push('environment');
-  const all = [
-    ...held,
-    ...answer.held.filter((h) => h.kind !== 'environment' || held.length === 0),
-  ];
-  return {
-    ...answer,
-    kinds,
-    held: all,
-    heldNone: kinds.filter((k) => !all.some((h) => h.kind === k)),
-    say,
-  };
 }
 
 /** Whether the want is for a report-scope intake key. */
@@ -395,6 +338,7 @@ export function answerOf(
   named?: CapabilityKind,
 ): Omit<CapabilityCheckAnswer, 'counted'> {
   if (ONE_TIME.test(want)) return oneTimeAnswer(projectId, want, holdings, audience, named);
+  if (wantsHumanStep(want)) return humanStepAnswer(projectId, want, holdings, audience, named);
   const fromWords = kindsOfWords(want);
   const kinds: CapabilityKind[] = named ? [named] : fromWords.length > 0 ? fromWords : ['other'];
   const asked = kinds.filter((k) => k !== 'other');
@@ -409,13 +353,18 @@ export function answerOf(
   const variablesHeld = held.filter((h) => h.name.startsWith('variable://')).map((h) => h.name);
   const lookup = lookupLine(projectId, asked.length > 0 ? asked : ['key'], audience);
   const items = `${asked.length > 0 ? `${asked.join('/')} ` : ''}item${held.length === 1 ? '' : 's'}`;
+  const unheld = asked.includes('account') && (unnamed.length > 0 || held.length === 0);
+  const holders = unheld ? holdersFor(holdings.holders ?? [], 'account', things) : [];
+  const owed = asked.includes('account')
+    ? holdersSaid(holders, 'account', projectId, audience)
+    : null;
   const said =
     unnamed.length > 0 && variablesHeld.length > 0
       ? `Forge holds ${held.length} ${items} for this project, and none is named for ${unnamed.join(' ')}; the project does hold secret-typed variables (${variablesHeld.join(', ')}). Read those through the door named on each before you ask anyone: the one you want may be among them under another name.`
       : unnamed.length > 0
-        ? `Forge holds nothing named for ${unnamed.join(' ')} in this project: none of the ${held.length} ${items} it holds carries that name, so offer none of them instead.${lookup} Where none does, it is not held, and the owner supplies it: say so in one line.`
+        ? `Forge holds nothing named for ${unnamed.join(' ')} in this project: none of the ${held.length} ${items} it holds carries that name, so offer none of them instead.${lookup} Where none does, it is not held${owed ? `. ${owed}` : ', and the owner supplies it: say so in one line.'}`
         : held.length === 0
-          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing, and the owner's to supply; say so in one line.`
+          ? `Forge holds nothing of ${asked.join(', ') || 'any kind'} for this project.${lookup} Where nothing holds it, that is the one case where it is missing${owed ? `. ${owed}` : ", and the owner's to supply; say so in one line."}`
           : `Forge already holds ${held.length} thing${held.length === 1 ? '' : 's'} that answer${held.length === 1 ? 's' : ''} this: use the door named on each, and do not tell anyone it is missing or ask for it.${heldNone.length > 0 ? ` It holds none of ${heldNone.join(', ')}.` : ''}${lookupLine(projectId, asked, audience, 'If none of them is the one you named')}`;
   const said2 = `${said}${originWanted(holdings, kinds)}`;
   const valued =
@@ -437,12 +386,35 @@ export function answerOf(
     read: named ? 'named' : 'from-words',
     held: notHeld ? [] : held,
     heldNone: notHeld ? kinds : heldNone,
+    ...(holders.length > 0 ? { holders } : {}),
     ...(missing
       ? {
           missingGrants,
           say: `${say} Grant missing: ${missing.grant}; granted through ${missing.door}. A judging run that needs it and holds none records its criterion \`skipped\` with the why: "${missing.skipReason}".`,
         }
       : { say }),
+  };
+}
+
+function humanStepAnswer(
+  projectId: string,
+  want: string,
+  holdings: Holdings,
+  audience: CapabilityAudience,
+  named?: CapabilityKind,
+): Omit<CapabilityCheckAnswer, 'counted'> {
+  const fromWords = kindsOfWords(want);
+  const kinds: CapabilityKind[] = named ? [named] : fromWords.length > 0 ? fromWords : ['other'];
+  const holders = holdersFor(holdings.holders ?? [], 'step', [want]);
+  return {
+    projectId,
+    asked: want,
+    kinds,
+    read: named ? 'named' : 'from-words',
+    held: [],
+    heldNone: kinds.filter((k) => k !== 'other'),
+    ...(holders.length > 0 ? { holders } : {}),
+    say: holdersSaid(holders, 'step', projectId, audience),
   };
 }
 

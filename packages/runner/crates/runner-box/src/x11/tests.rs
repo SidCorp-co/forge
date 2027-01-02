@@ -184,6 +184,46 @@ async fn a_desktop_boxs_display_takes_input_while_free_refuses_it_held_and_takes
     );
 }
 
+#[tokio::test]
+async fn an_x_tool_opening_the_display_while_a_person_holds_the_box_is_refused_naming_the_hold() {
+    let root = Scratch::new("x11-held");
+    let socket = root.path().join("X43");
+    let got = fake_x(socket.clone()).await;
+    let (hold, held) = watch::channel(true);
+    let proxy = serve(ID, socket, held, Arc::new(Reports::default()))
+        .await
+        .unwrap();
+    let n: u16 = proxy.display().rsplit(':').next().unwrap().parse().unwrap();
+    let mut sock = TcpStream::connect(("127.0.0.1", 6000 + n)).await.unwrap();
+    sock.write_all(&[b'l', 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        .await
+        .unwrap();
+    let mut head = [0u8; 8];
+    tokio::time::timeout(Duration::from_secs(5), sock.read_exact(&mut head))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(head[0], 0, "the setup fails: {head:?}");
+    let words = u16::from_le_bytes([head[6], head[7]]) as usize;
+    let mut reason = vec![0u8; words * 4];
+    sock.read_exact(&mut reason).await.unwrap();
+    let said = String::from_utf8_lossy(&reason[..head[1] as usize]).to_string();
+    assert!(said.starts_with("BOX_HELD_BY_PERSON"), "{said}");
+    assert!(
+        said.contains(&format!("boxes/{ID}/acts?by=person")),
+        "{said}"
+    );
+    assert!(got.lock().unwrap().is_empty(), "the display saw nothing");
+
+    hold.send(false).unwrap();
+    let mut x = Client::open(&proxy.display()).await;
+    assert_eq!(
+        x.query_xtest().await,
+        XTEST,
+        "a released box's display opens again"
+    );
+}
+
 #[test]
 fn only_input_requests_are_weighed() {
     assert_eq!(input_name(SEND_EVENT, 0, None), Some("SendEvent"));

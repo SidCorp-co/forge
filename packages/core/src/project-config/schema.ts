@@ -11,6 +11,7 @@ import { monitoringConfigSchema } from '@forge/contracts/monitoring';
 import { approvalsSchema } from '@forge/contracts/person-gates';
 import { previewSettingsSchema } from '@forge/contracts/preview';
 import { SCHEMA_BASE } from '@forge/contracts/project-config';
+import { projectHoldersSchema } from '@forge/contracts/project-holders';
 import { REQUIREMENT_READINESS_GATES } from '@forge/contracts/requirements';
 import { opsProgramSchema, scriptOpsSecretsSchema } from '@forge/contracts/script-sandbox';
 import { securityConfigSchema } from '@forge/contracts/security';
@@ -314,6 +315,7 @@ const projectDocumentObject = z.strictObject({
   technicalChannel: technicalChannelSchema.optional(),
   testProject: z.boolean().optional(),
   productDecider: productDeciderSchema.optional(),
+  holders: projectHoldersSchema.optional(),
   decisionVenue: decisionVenueSchema.optional(),
   waitReminder: waitReminderSchema.optional(),
   agentDeny: agentDenySchema.optional(),

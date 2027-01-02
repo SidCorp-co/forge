@@ -1,7 +1,8 @@
 //! The attach door's X11 proxy (ISS-2284 c2): a desktop box's own X display on this device, relaying
 //! to its Xvfb. While a person holds the box an input request (XTEST FakeInput, SendEvent, WarpPointer,
 //! SetInputFocus) is sent on as GetInputFocus, whose reply returns as BadAccess on the refused request,
-//! keeping the connection's request count. Each input is reported `via: x11` by its request name.
+//! keeping the connection's request count; a connection opened while held fails its setup naming
+//! BOX_HELD_BY_PERSON. Each input is reported `via: x11` by its request name.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -73,7 +74,7 @@ pub async fn serve(
                         let (held, seen, upstream, id) =
                             (held.clone(), seen.clone(), upstream.clone(), id.clone());
                         open.spawn(async move {
-                            if let Err(why) = relay(sock, &upstream, held, seen).await {
+                            if let Err(why) = relay(&id, sock, &upstream, held, seen).await {
                                 tracing::warn!("[box] {id}: an attached X connection ended: {why}");
                             }
                         });
@@ -88,7 +89,7 @@ pub async fn serve(
 }
 
 #[derive(Default)]
-struct Shared {
+pub(crate) struct Shared {
     big_endian: bool,
     xtest: Option<u8>,
     asked_xtest: Option<u16>,
@@ -133,23 +134,73 @@ pub(crate) fn input_name(opcode: u8, minor: u8, xtest: Option<u8>) -> Option<&'s
 }
 
 async fn relay(
-    client: tokio::net::TcpStream,
+    box_id: &str,
+    mut client: tokio::net::TcpStream,
     upstream: &PathBuf,
     held: watch::Receiver<bool>,
     seen: mpsc::UnboundedSender<Seen>,
 ) -> Result<(), String> {
-    let server = UnixStream::connect(upstream)
+    let shared = Arc::new(Mutex::new(Shared::default()));
+    let opening = setup(&mut client, &shared).await?;
+    if *held.borrow() {
+        let refusal = held_refusal(&shared.lock().unwrap_or_else(|p| p.into_inner()), box_id);
+        return client.write_all(&refusal).await.map_err(|e| e.to_string());
+    }
+    let mut server = UnixStream::connect(upstream)
         .await
         .map_err(|e| format!("the box's X display at {}: {e}", upstream.display()))?;
+    server
+        .write_all(&opening)
+        .await
+        .map_err(|e| e.to_string())?;
     let (cr, cw) = client.into_split();
     let (sr, sw) = server.into_split();
-    let shared = Arc::new(Mutex::new(Shared::default()));
     let up = requests(cr, sw, shared.clone(), held, seen);
     let down = replies(sr, cw, shared);
     tokio::select! {
         r = up => r,
         r = down => r,
     }
+}
+
+/// The client's connection setup with its auth, read whole so it can be refused before the display sees it.
+async fn setup(
+    from: &mut (impl AsyncRead + Unpin),
+    shared: &Mutex<Shared>,
+) -> Result<Vec<u8>, String> {
+    let io = |e: std::io::Error| e.to_string();
+    let mut head = [0u8; 12];
+    from.read_exact(&mut head).await.map_err(io)?;
+    let big_endian = match head[0] {
+        b'B' => true,
+        b'l' => false,
+        other => return Err(format!("not an X connection: byte order {other:#x}")),
+    };
+    let (name, data) = {
+        let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
+        s.big_endian = big_endian;
+        (s.u16_at(&head[6..8]), s.u16_at(&head[8..10]))
+    };
+    let mut auth = vec![0u8; pad4(name as usize) + pad4(data as usize)];
+    from.read_exact(&mut auth).await.map_err(io)?;
+    Ok([head.as_slice(), &auth].concat())
+}
+
+/// A connection opened while a person holds the box fails its setup with the hold named: the one
+/// place X carries words, which Xlib prints as `connection ... refused by server` and the reason.
+pub(crate) fn held_refusal(s: &Shared, box_id: &str) -> Vec<u8> {
+    let said = format!(
+        "BOX_HELD_BY_PERSON: a person holds this box; its display takes no new connection. Read it with box act snapshot; once it reads agent: forge-runner api boxes/{box_id}/acts?by=person"
+    );
+    let reason = &said.as_bytes()[..said.len().min(255)];
+    let padded = pad4(reason.len());
+    let mut out = vec![0u8, reason.len() as u8];
+    out.extend_from_slice(&s.u16_bytes(11));
+    out.extend_from_slice(&s.u16_bytes(0));
+    out.extend_from_slice(&s.u16_bytes((padded / 4) as u16));
+    out.extend_from_slice(reason);
+    out.resize(8 + padded, 0);
+    out
 }
 
 async fn requests(
@@ -160,22 +211,6 @@ async fn requests(
     seen: mpsc::UnboundedSender<Seen>,
 ) -> Result<(), String> {
     let io = |e: std::io::Error| e.to_string();
-    let mut setup = [0u8; 12];
-    from.read_exact(&mut setup).await.map_err(io)?;
-    let big_endian = match setup[0] {
-        b'B' => true,
-        b'l' => false,
-        other => return Err(format!("not an X connection: byte order {other:#x}")),
-    };
-    let (name, data) = {
-        let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
-        s.big_endian = big_endian;
-        (s.u16_at(&setup[6..8]), s.u16_at(&setup[8..10]))
-    };
-    let mut auth = vec![0u8; pad4(name as usize) + pad4(data as usize)];
-    from.read_exact(&mut auth).await.map_err(io)?;
-    to.write_all(&setup).await.map_err(io)?;
-    to.write_all(&auth).await.map_err(io)?;
     let mut seq: u16 = 0;
     loop {
         let mut head = [0u8; 4];

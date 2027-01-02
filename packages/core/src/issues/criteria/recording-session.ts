@@ -93,7 +93,11 @@ type Recording = { ok: true; session: string | null } | { ok: false; refusal: Ve
 
 /** Why a verdict at a requirement may not name its run, in the issue door's codes. */
 export interface RunRefusal {
-  code: 'VERDICT_RUN_UNKNOWN' | 'VERDICT_SESSION_NOT_ADMITTED' | 'VERDICT_RUN_NOT_JUDGE';
+  code:
+    | 'VERDICT_RUN_UNKNOWN'
+    | 'VERDICT_RUN_FAILED'
+    | 'VERDICT_SESSION_NOT_ADMITTED'
+    | 'VERDICT_RUN_NOT_JUDGE';
   path: '/run';
   detail: string;
 }
@@ -115,7 +119,8 @@ export async function requirementRecordingSessionOf(
   if (!resolved.ok) {
     const detail =
       resolved.refusals[0]?.detail ?? `\`run\` ${args.run ?? ''} names no live run of this box`;
-    return { ok: false, refusal: { code: 'VERDICT_RUN_UNKNOWN', path: '/run', detail } };
+    const code = resolved.failedByCore ? 'VERDICT_RUN_FAILED' : 'VERDICT_RUN_UNKNOWN';
+    return { ok: false, refusal: { code, path: '/run', detail } };
   }
   const session = resolved.value.session;
   const unadmitted = session ? await unadmittedDetail(tx, session, args.judged) : null;
@@ -195,7 +200,7 @@ export async function recordingSessionOf(
   return {
     ok: false,
     refusal: {
-      code: 'VERDICT_RUN_UNKNOWN',
+      code: resolved.failedByCore ? 'VERDICT_RUN_FAILED' : 'VERDICT_RUN_UNKNOWN',
       criterion: args.criterion,
       detail: first?.detail ?? `\`run\` ${args.run ?? ''} names no live run of this box`,
     },

@@ -23,6 +23,7 @@ import {
   type StewardAction,
   scheduleStandingOf,
 } from './standing.js';
+import { unplacedFailuresOf } from './unplaced-failures.js';
 
 /** The viewer a read addresses its waits to: null when the caller is not a project member. */
 export async function automationViewerOf(
@@ -90,7 +91,10 @@ export async function readAutomationStanding(
   now: Date = new Date(),
 ): Promise<AutomationStandingResponse> {
   const { standings, failStreak } = await schedulesOf(projectId, viewer, now);
-  const fired = await fireFacts({ projectId, limit: opts.firesLimit });
+  const [fired, unplacedFailures] = await Promise.all([
+    fireFacts({ projectId, limit: opts.firesLimit }),
+    unplacedFailuresOf(projectId),
+  ]);
   const { fires, proposals } = firesOf(fired.fires, standings);
   return {
     generatedAt: now.toISOString(),
@@ -100,6 +104,7 @@ export async function readAutomationStanding(
     firesTotal: fired.total,
     firesHasMore: fired.total > fires.length,
     proposals,
+    unplacedFailures,
   };
 }
 

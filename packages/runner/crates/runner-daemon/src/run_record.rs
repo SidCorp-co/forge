@@ -59,6 +59,41 @@ impl SessionOpener for CoreSessions<'_> {
     }
 }
 
+#[expect(
+    async_fn_in_trait,
+    reason = "a test seam implemented only inside this workspace; no caller needs its future to be Send"
+)]
+pub trait SessionResumer {
+    async fn resume(
+        &self,
+        open: &Open,
+        run_id: &str,
+        said: run_sessions::Said<'_>,
+        failed_session_id: &str,
+    ) -> runner_platform::error::Result<(String, String)>;
+}
+
+impl SessionResumer for CoreSessions<'_> {
+    async fn resume(
+        &self,
+        open: &Open,
+        run_id: &str,
+        said: run_sessions::Said<'_>,
+        failed_session_id: &str,
+    ) -> runner_platform::error::Result<(String, String)> {
+        run_sessions::resume(
+            self.0,
+            &open.project_id,
+            run_id,
+            &open.keys,
+            &open.name,
+            said,
+            failed_session_id,
+        )
+        .await
+    }
+}
+
 /// The one part of a declaration this box computes fresh on every sweep.
 ///
 /// Everything else in the payload is read off the run's own row, so a

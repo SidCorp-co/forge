@@ -32,6 +32,8 @@ forge-runner api schedules/runs/${fireId}/record -X POST -d '{ "delta": "...", "
 - conclusion: what you make of it.
 - action: what you did, with its evidence (an id, a sha, a message) in \`evidence\`. Where you did nothing, \`taken: false\` and \`said\` gives why and what would make action due.
 - next: what happens next, who does it and when.
+- readFirst (optional): where you weighed proposing an issue, the earlier fires (\`fires\`, ids) and the closed or shipped issues (\`issues\`, keys) you read first.
+- failure (optional): where a deploy or a repository read was refused, \`{ "kind": "deploy" | "repository_read" }\` with \`verification\` (the integration check you ran and what it said) and \`case\` (the case you opened to the seat that holds the access), each once you have it. One with neither is listed on the project's Automation page as unplaced.
 Reading and reporting status is not an action. A run that could not do its job at all (a read refused, a door closed) is not a run that found nothing to do: post \`"couldNotAct": true\` beside the four, with \`said\` giving what stopped it. It then ends as failed, and counts toward no stretch of the interval. A run that ends with no record, failed or not, is flagged to this schedule's owner, and three runs in a row that took no action stretch the schedule's interval or end it.`;
 }
 

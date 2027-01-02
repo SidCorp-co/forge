@@ -329,9 +329,9 @@ const COMMITS_NAMED: usize = 3;
 ///   and asking by sha kept every such tree for ever.
 ///
 /// A remote-tracking base is fetched first, that one ref alone, so a landing pushed from another
-/// clone counts. A base that cannot be read — none recorded, a fetch that failed or did not
-/// answer, or a ref this repository no longer holds — keeps the directory too, and says so: not
-/// knowing whether work landed is not knowing it did.
+/// clone counts. A base no longer held (its batch branch deleted once landed) is read as origin's
+/// default branch, fetched first (ISS-2396 c26). One that cannot be read (none recorded, a fetch
+/// failed or silent, no default) keeps the directory: not knowing whether work landed is not knowing it did.
 pub async fn work_only_here(worktree: &Path, base: Option<&str>) -> Option<String> {
     match git(
         worktree,
@@ -444,21 +444,80 @@ async fn unlanded(worktree: &Path, base: &str) -> Option<String> {
         return Some(why);
     }
     let at = format!("{base}^{{commit}}");
-    match git(worktree, &["rev-parse", "--verify", "--quiet", &at]).await {
-        Some(out) if out.status.success() => {}
-        Some(_) => {
-            return Some(format!(
-                "its base {base} is no ref this repository holds, so whether its commits landed \
-                 cannot be read"
-            ))
-        }
+    let against = match git(worktree, &["rev-parse", "--verify", "--quiet", &at]).await {
+        Some(out) if out.status.success() => base.to_string(),
+        Some(_) => match default_in_place_of(worktree, base).await {
+            Ok(default) => default,
+            Err(why) => return Some(why),
+        },
         None => {
             return Some(format!(
                 "git could not be asked whether its base {base} is a ref this repository holds"
             ))
         }
-    }
-    match git(worktree, &["cherry", base, "HEAD"]).await {
+    };
+    cherry(worktree, &against, base).await
+}
+
+async fn default_in_place_of(worktree: &Path, base: &str) -> Result<String, String> {
+    let gone = format!("its base {base} is no ref this repository holds");
+    let default = match git(
+        worktree,
+        &[
+            "symbolic-ref",
+            "--quiet",
+            "--short",
+            "refs/remotes/origin/HEAD",
+        ],
+    )
+    .await
+    {
+        Some(out) if out.status.success() => stdout_trim(&out),
+        _ => asked_default(worktree).await.map_err(|why| {
+            format!("{gone}, and {why}, so whether its commits landed cannot be read")
+        })?,
+    };
+    fetch_base(worktree, &default)
+        .await
+        .map_err(|why| format!("{gone}, so origin's default branch is read instead: {why}"))?;
+    Ok(default)
+}
+
+async fn asked_default(worktree: &Path) -> Result<String, String> {
+    let cred = RepoCred::of(worktree).await;
+    let args = ["ls-remote", "--symref", "origin", "HEAD"];
+    let out = match git_over_network(worktree, &args, &cred, BASE_FETCH_BUDGET).await {
+        Ok(Some(out)) if out.status.success() => out,
+        Ok(Some(out)) => {
+            return Err(format!(
+                "origin would not name its default branch ({})",
+                stderr_brief(&out)
+            ))
+        }
+        Ok(None) => return Err("origin could not be asked for its default branch".into()),
+        Err(_) => {
+            return Err(format!(
+                "origin did not name its default branch within {}s",
+                BASE_FETCH_BUDGET.as_secs()
+            ))
+        }
+    };
+    stdout_trim(&out)
+        .lines()
+        .find_map(|l| l.strip_prefix("ref: refs/heads/")?.strip_suffix("\tHEAD"))
+        .map(|branch| format!("origin/{branch}"))
+        .ok_or_else(|| "origin names no default branch".into())
+}
+
+async fn cherry(worktree: &Path, against: &str, base: &str) -> Option<String> {
+    let read = if against == base {
+        base.to_string()
+    } else {
+        format!(
+            "{against}, read in place of its base {base}, which this repository no longer holds"
+        )
+    };
+    match git(worktree, &["cherry", against, "HEAD"]).await {
         Some(out) if out.status.success() => {
             let listed = String::from_utf8_lossy(&out.stdout);
             let missing: Vec<&str> = listed
@@ -468,18 +527,18 @@ async fn unlanded(worktree: &Path, base: &str) -> Option<String> {
                 .collect();
             (!missing.is_empty()).then(|| {
                 format!(
-                    "{} commit(s) at its HEAD whose change is not in {base}: {}",
+                    "{} commit(s) at its HEAD whose change is not in {read}: {}",
                     missing.len(),
                     named(&missing, COMMITS_NAMED)
                 )
             })
         }
         Some(out) => Some(format!(
-            "git would not compare its commits with {base} ({})",
+            "git would not compare its commits with {against} ({})",
             stderr_brief(&out)
         )),
         None => Some(format!(
-            "git could not be asked which of its commits are in {base}"
+            "git could not be asked which of its commits are in {against}"
         )),
     }
 }

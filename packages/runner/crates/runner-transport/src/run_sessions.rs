@@ -169,8 +169,49 @@ pub async fn open(
         body["gate"] = serde_json::to_value(gate).unwrap_or(serde_json::Value::Null);
     }
     said.onto(&mut body);
-    let req = client.post("/api/devices/me/run-sessions").json(&body);
-    let resp = status::sent(req, "run-session open").await?;
+    post_open(
+        client,
+        "/api/devices/me/run-sessions",
+        "run-session open",
+        &body,
+    )
+    .await
+}
+
+pub async fn resume(
+    client: &CoreClient,
+    project_id: &str,
+    run_id: &str,
+    issue_keys: &[String],
+    name: &str,
+    said: Said<'_>,
+    failed_session_id: &str,
+) -> Result<(String, String)> {
+    let mut body = serde_json::json!({
+        "projectId": project_id,
+        "runId": run_id,
+        "issueKeys": issue_keys,
+        "name": name,
+        "failedSessionId": failed_session_id,
+    });
+    said.onto(&mut body);
+    post_open(
+        client,
+        "/api/devices/me/run-sessions/resume",
+        "run-session resume",
+        &body,
+    )
+    .await
+}
+
+async fn post_open(
+    client: &CoreClient,
+    path: &str,
+    what: &str,
+    body: &serde_json::Value,
+) -> Result<(String, String)> {
+    let req = client.post(path).json(body);
+    let resp = status::sent(req, what).await?;
     if resp.status().as_u16() == 401 {
         return Err(Error::Unauthorized);
     }
@@ -180,9 +221,9 @@ pub async fn open(
         // Classified rather than flattened: the sweep behind this call re-sends
         // a payload nothing between attempts changes, so it has to be able to
         // tell a refusal of the bytes from a refusal of the moment (ISS-1284).
-        return Err(status::refusal("run-session open", code, &text));
+        return Err(status::refusal(what, code, &text));
     }
-    let parsed: OpenReply = status::decode(resp, "run-session open").await?;
+    let parsed: OpenReply = status::decode(resp, what).await?;
     Ok((parsed.session_id, parsed.run_id))
 }
 

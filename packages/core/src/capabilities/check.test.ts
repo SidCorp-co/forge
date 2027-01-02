@@ -49,6 +49,10 @@ const NONE: Holdings = {
   storeTracks: [],
 };
 
+// a key is the owner's to supply; an account asks whoever holds it first, the owner only after (ISS-2396 c8)
+const NOT_HELD =
+  /it is not held(, and the owner supplies it|\. Forge knows of no holder.+the owner only after they could not)/;
+
 describe('the capability check (ISS-1693)', () => {
   it('says a TOTP or MFA code is not held and the owner supplies it, a held account still held (ISS-2092 c9)', () => {
     for (const want of [
@@ -58,7 +62,7 @@ describe('the capability check (ISS-1693)', () => {
     ]) {
       const a = answerOf(PROJECT, want, HELD, 'master');
       expect(a.held, want).toEqual([]);
-      expect(a.say, want).toContain('it is not held, and the owner supplies it');
+      expect(a.say, want).toMatch(NOT_HELD);
       expect(a.say, want).not.toContain('do not tell anyone it is missing');
     }
     const kept = answerOf(
@@ -246,7 +250,7 @@ describe('a capability answer names the thing asked (ISS-2092 c9)', () => {
     ] as const) {
       const a = answerOf(PROJECT, want, held, 'master');
       expect(a.say, want).toContain(`Forge holds nothing named for ${thing}`);
-      expect(a.say, want).toContain('it is not held, and the owner supplies it');
+      expect(a.say, want).toMatch(NOT_HELD);
       expect(a.say, want).not.toContain('do not tell anyone it is missing');
       expect(a.say, want).not.toMatch(/holds \d+ {2}item/);
       expect(notHeldByName(want, heldOf(held, PROJECT, 'master'), a.kinds), want).toEqual([thing]);
@@ -297,12 +301,12 @@ describe('a capability answer names the thing asked (ISS-2092 c9)', () => {
       'I have no Sentry token',
     ]) {
       const a = answerOf(PROJECT, want, forge, 'master');
-      expect(a.say, want).toContain('it is not held, and the owner supplies it');
+      expect(a.say, want).toMatch(NOT_HELD);
       expect(a.say, want).not.toContain('already holds');
       expect(a.held, want).toEqual([]);
       expect(a.heldNone.length, want).toBeGreaterThan(0);
       const room = answerOf(PROJECT, want, forge, 'room');
-      expect(room.say, want).toContain('it is not held, and the owner supplies it');
+      expect(room.say, want).toMatch(NOT_HELD);
     }
     const account = answerOf(PROJECT, 'a dev test account to sign in', forge, 'master');
     expect(account.held.map((h) => h.name)).toEqual(['dev/owner', 'dev/member']);
@@ -477,3 +481,5 @@ describe('a test account with no sign-in address (ISS-2095 c60)', () => {
     expect(namesNoSignInAddress('plain-api-key')).toBe(false);
   });
 });
+
+// FB-1806: a captcha ask got the test accounts and "ask nobody"; an unheld account sent the agent to the owner.

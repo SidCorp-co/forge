@@ -375,6 +375,10 @@ export interface CoverageFile {
 	mime: string;
 }
 
+export interface RequirementVerdictFile extends CoverageFile {
+	url: string;
+}
+
 /**
  * The project of the other side of a requirement–issue link, where the two are not the same
  * project's: a sibling project of the requirement's organization whose issue delivers it, or, read
@@ -443,8 +447,9 @@ export interface CoverageRequirementVerdict {
 	identity: string | null;
 	/** Its own reason; null where none was written. */
 	note: string | null;
-	/** What it cites: links or repository paths at its commit. */
+	/** What it cites: files kept on the requirement, links or repository paths at its commit. */
 	evidence: string[];
+	files: RequirementVerdictFile[];
 	commit: string | null;
 	/** Whether the live build holds that commit (`CoverageIssue.inLiveBuild`), or, for a verdict on a
 	 *  release (ISS-900), whether the release the record says is live carries it. */
@@ -700,7 +705,7 @@ export type RecordRequirementVerdictRequest = z.infer<
 	typeof recordRequirementVerdictRequestSchema
 >;
 export const RECORD_REQUIREMENT_VERDICT_SHAPE =
-	"{ criterion: 'BC-n', verdict: pass | short | fail | skipped, reason?, identity?: { kind: 'commit', sha: <40 hex> } | { kind: 'release', version: <a version the project recorded as shipped, e.g. 0.76.0>, only where production declares no source probe }, evidence?: [link or repository path], run?: <the run recording it, as on an issue verdict> } — a pass, short or fail names what it judged and cites evidence; a skip gives its reason and keeps the identity it names, counting nothing. The verdict list answers `run` as the id of the run's session, not the run id sent. A release judgement counts the release the record says is live where production declares no source probe, else the commit the live build serves";
+	"{ criterion: 'BC-n', verdict: pass | short | fail | skipped, reason?, identity?: { kind: 'commit', sha: <40 hex> } | { kind: 'release', version: <a version the project recorded as shipped, e.g. 0.76.0>, only where production declares no source probe }, evidence?: [a file kept on a comment of the requirement (POST /api/comments/:commentId/attachments, field file), by its name, id or url; a link; or a repository path], run?: <the run recording it, as on an issue verdict> } — a pass, short or fail names what it judged and cites evidence; a skip gives its reason and keeps the identity it names, counting nothing. The verdict list answers `run` as the id of the run's session, not the run id sent. A release judgement counts the release the record says is live where production declares no source probe, else the commit the live build serves";
 
 /** What a verdict at the requirement names as judged: a whole commit, or a release version (ISS-900). */
 export type RequirementVerdictIdentity = NonNullable<
@@ -730,6 +735,7 @@ export interface RequirementVerdictRow {
 	verdict: "pass" | "short" | "fail" | "skipped";
 	reason: string | null;
 	evidence: string[];
+	files: RequirementVerdictFile[];
 	commit: string | null;
 	/** The release version it was judged on, where it names one instead of a commit (ISS-900). */
 	release: string | null;
@@ -866,6 +872,7 @@ export const REQUIREMENT_REFUSAL_CODES = [
 	"REQUIREMENT_VERDICT_NOT_DELIVERING",
 	/** A requirement-level pass, short or fail that cites nothing. */
 	"REQUIREMENT_VERDICT_UNCITED",
+	"REQUIREMENT_VERDICT_EVIDENCE_UNHELD",
 	/** A requirement-level verdict names a release version that is no release version (ISS-900). */
 	"REQUIREMENT_VERDICT_RELEASE_SHAPE",
 	/** It names a release on a project whose production reads the commit it serves, or has none (ISS-900). */
@@ -880,6 +887,8 @@ export const REQUIREMENT_REFUSAL_CODES = [
 	"VERDICT_SECRET",
 	// the run a verdict names, held by the issue door's rule (`issues/pattern-runs.ts:runOfCall`)
 	"VERDICT_RUN_UNKNOWN",
+	/** A run of the calling box whose core session failed while it may still work there; it names the resume (ISS-2284 c29). */
+	"VERDICT_RUN_FAILED",
 	"VERDICT_SESSION_NOT_ADMITTED",
 	"VERDICT_RUN_NOT_JUDGE",
 	"REQUIREMENT_PINS_CURRENT",

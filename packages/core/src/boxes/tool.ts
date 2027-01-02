@@ -156,7 +156,7 @@ export const BOX_CARDS = {
         when: 'you drive a desktop app with your own X tools and a person should see it',
         do: 'attach and point them at the display it answers: `DISPLAY=<display> xdotool mousemove 100 200 click 1`',
         watch:
-          'while a person holds the box XTEST input, SendEvent, WarpPointer and SetInputFocus answer BadAccess (BOX_HELD_BY_PERSON)',
+          'while a person holds the box a new X connection is refused naming BOX_HELD_BY_PERSON, and input on one opened before answers BadAccess; read it with act snapshot',
       },
       {
         when: 'you already drive browsers with Playwright or chrome-devtools-mcp and the screen is one a person should see',

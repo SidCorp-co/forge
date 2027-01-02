@@ -139,7 +139,7 @@ async function failAtRequirement(req: string): Promise<string> {
     verdict: 'fail',
     reason: 'the running build answers no version',
     identity: { kind: 'commit', sha: NEW },
-    evidence: ['healthz.txt'],
+    evidence: ['https://forge-dev.example/healthz'],
   });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   await settleOutbox();

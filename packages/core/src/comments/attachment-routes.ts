@@ -19,7 +19,7 @@ import { idParamSchema, notFound } from '../middleware/route-errors.js';
 import { invalid, noQuery, rawBody, zValidator } from '../middleware/zod-validator.js';
 import { requireDeclared, requiresOnResolved } from '../permissions/index.js';
 import { persistCommentAttachment } from './attachment-service.js';
-import { commentAttachmentFile, issueCommentForAttachment } from './read.js';
+import { commentAttachmentFile, commentForAttachment } from './read.js';
 
 const attachmentBadRequest = (message: string, code = 'BAD_REQUEST', details?: unknown) =>
   new HTTPException(400, { message, cause: { code, details } });
@@ -52,7 +52,7 @@ commentAttachmentRoutes.post(
     const { commentId } = c.req.valid('param');
     const userId = c.get('userId');
 
-    const comment = await issueCommentForAttachment(commentId);
+    const comment = await commentForAttachment(commentId);
     if (!comment) throw notFound('comment not found');
 
     requireDeclared(await loadProjectAccess(comment.projectId, userId));

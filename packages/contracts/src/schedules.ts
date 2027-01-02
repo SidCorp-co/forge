@@ -86,6 +86,8 @@ export const SCHEDULE_NO_ACTION_LIMIT = 3;
 export const SCHEDULE_MAX_INTERVAL_FACTOR = 8;
 
 const RECORD_TEXT_MAX = 600;
+const RECORD_LIST_MAX = 20;
+export const RUN_FAILURE_KINDS = ["deploy", "repository_read"] as const;
 
 export const scheduleRunRecordSchema = z.strictObject({
 	couldNotAct: z.boolean().optional(),
@@ -101,8 +103,27 @@ export const scheduleRunRecordSchema = z.strictObject({
 		who: z.string().trim().min(1).max(200),
 		when: z.string().trim().min(1).max(200),
 	}),
+	/** What a run that weighed proposing an issue read first: earlier fires and closed or shipped issues (ISS-2284 c6). */
+	readFirst: z
+		.strictObject({
+			fires: z.array(z.uuid()).max(RECORD_LIST_MAX).optional(),
+			issues: z
+				.array(z.string().trim().min(1).max(64))
+				.max(RECORD_LIST_MAX)
+				.optional(),
+		})
+		.optional(),
+	/** A deploy or repository read that was refused, with what placed it: an integration verification, a case to the access holder (ISS-2284 c7). */
+	failure: z
+		.strictObject({
+			kind: z.enum(RUN_FAILURE_KINDS),
+			verification: z.string().trim().min(1).max(RECORD_TEXT_MAX).optional(),
+			case: z.string().trim().min(1).max(200).optional(),
+		})
+		.optional(),
 });
 export type ScheduleRunRecord = z.infer<typeof scheduleRunRecordSchema>;
+export type RunFailureKind = (typeof RUN_FAILURE_KINDS)[number];
 
 /**
  * SCHEDULE_DISPATCH_FAILED: nothing was started (no session, no box). SCHEDULE_RUN_FAILED: a fire

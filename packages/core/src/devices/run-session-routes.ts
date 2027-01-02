@@ -31,6 +31,7 @@ import {
   writeRunEvidence,
 } from './run-evidence.js';
 import { closeRunSession, openRunSession, preflightRunSession } from './run-session.js';
+import { resumeRunSession } from './run-session-resume.js';
 import { refuseDeclarationWithoutSlot } from './run-slots-read.js';
 import { refreshBoxSlotsLater } from './run-slots-work.js';
 import { runVerdict } from './run-verdict.js';
@@ -113,6 +114,32 @@ deviceRunSessionRoutes.post(
     });
     refreshBoxSlotsLater(c.get('device').id);
     return c.json(session);
+  },
+);
+
+deviceRunSessionRoutes.post(
+  '/me/run-sessions/resume',
+  requireDevice(),
+  DEVICE_OWN,
+  zValidator('json', runSessionBodySchema.extend({ failedSessionId: z.string().uuid() })),
+  async (c) => {
+    const body = c.req.valid('json');
+    const device = c.get('device');
+    const resumed = await resumeRunSession({
+      deviceId: device.id,
+      ownerId: device.ownerId,
+      projectId: body.projectId,
+      issueKeys: body.issueKeys,
+      ...requirementsOf(body),
+      name: body.name,
+      ...(body.runName === undefined ? {} : { runName: body.runName }),
+      boxRunId: body.runId,
+      failedSessionId: body.failedSessionId,
+      ...(body.gate ? { gate: body.gate } : {}),
+      ...(body.role ? { role: body.role } : {}),
+    });
+    refreshBoxSlotsLater(device.id);
+    return c.json(resumed);
   },
 );
 

@@ -6112,6 +6112,20 @@
       "when": 1870128000000,
       "tag": "1002_a_held_server_order_keeps_the_credential_it_came_on",
       "breakpoints": true
+    },
+    {
+      "idx": 991,
+      "version": "7",
+      "when": 1870300800000,
+      "tag": "1004_the_judging_guide_names_the_upload_a_verdict_at_a_requirement_cites",
+      "breakpoints": true
+    },
+    {
+      "idx": 993,
+      "version": "7",
+      "when": 1870473600000,
+      "tag": "1006_a_desktop_box_display_refuses_a_connection_opened_while_held_naming_the_hold",
+      "breakpoints": true
     }
   ]
 }

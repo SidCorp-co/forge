@@ -282,6 +282,7 @@ export const UNCARDED_DOORS: Readonly<Record<keyof typeof UNCARDED_WHY, readonly
     'POST /api/devices/me/run-sessions/:sessionId/held-worktree',
     'POST /api/devices/me/run-sessions/:sessionId/resume-choice',
     'POST /api/devices/me/run-sessions/preflight',
+    'POST /api/devices/me/run-sessions/resume',
     'POST /api/devices/me/run-sessions/verdict',
     'PATCH /api/devices/me/runners/:runnerId',
     'POST /api/devices/me/runners/:runnerId/provision-status',

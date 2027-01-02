@@ -3,6 +3,7 @@
 import { CONTENT_LANGUAGE_REFUSAL_CODES } from "./content-language.js";
 import { JUDGED_ON_REFUSAL_CODES } from "./delivery-policy.js";
 import { GATE_PROFILE_REFUSAL_CODES } from "./gate-profiles.js";
+import { HOLDER_REFUSAL_CODES } from "./project-holders.js";
 import { MONITORING_CONFIG_REFUSAL_CODES } from "./monitoring.js";
 import type { RefusalStatuses } from "./refusal.js";
 import { RELEASE_CUTOFF_REFUSAL_CODES } from "./release-cutoff.js";
@@ -82,6 +83,7 @@ export const CONFIG_REFUSAL_CODES = [
 	...STORED_REFUSAL_CODES,
 	...WORKFLOW_TEMPLATE_CONFIG_REFUSAL_CODES,
 	...CONTENT_LANGUAGE_REFUSAL_CODES,
+	...HOLDER_REFUSAL_CODES,
 	/** `delivery.judgedOn` names no declared environment, or production (REQ-36 BC-18). */
 	...JUDGED_ON_REFUSAL_CODES,
 	/** `release.cutoff` names a trigger that is none, or one declared wrongly (REQ-71 BC-13). */

@@ -31,6 +31,7 @@ import type { AutomationStandingResponse, FireStanding, ScheduleStanding } from 
 import { automationGroups, type RowCtx } from "../view";
 import { FirePeek, fireRow } from "./fire-views";
 import { ScheduleForm } from "./schedule-form";
+import { UnplacedFailures } from "./unplaced-failures";
 import { type AutomationAccess, SchedulePeek, scheduleRow } from "./schedule-views";
 
 type Row = ScheduleStanding | FireStanding;
@@ -151,6 +152,7 @@ export function AutomationScreen({ access }: { access: AutomationAccess }) {
                     />
                   </div>
                 ) : null}
+                {tab === "fires" ? <UnplacedFailures rows={d.unplacedFailures} slug={slug} /> : null}
                 <GroupedList
                   ariaLabel={t("schedules.ariaList", { noun })}
                   groups={list.groups}
