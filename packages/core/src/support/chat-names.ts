@@ -1,9 +1,4 @@
-// The names a project's bound rooms know people by (ISS-2283 c138, FB-1895): "waits on digital" names a
-// chat member of #SIDPEAK-Dev who is neither a Forge member nor an org admin. Read from what core
-// recorded of those rooms, never the chat server: the channel record's members and who was heard
-// writing there in the last WRITERS_DAYS, by username and by the display name the server gave them
-// ("waits on Jarvis", FB-1923). A member the record holds only as a bot is an agent.
-
+// The names a project's bound rooms know people by, from core's record of them (ISS-2283 c138, FB-1895, FB-1923).
 import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';

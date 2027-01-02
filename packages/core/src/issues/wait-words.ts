@@ -16,7 +16,6 @@ const NEGATED = /\b(?:no|nobody|none|not|never|nor)\b[^.;]{0,20}$/i;
 const ACTS =
   'opens?|answers?|decides?|confirms?|approves?|names?|says?|rules|supplies|provides?|gives?|signs?|grants?';
 
-// the waiters ahead in a list ("waits on Jarvis, then Lucy", "on A and B"): a later one is read too (FB-1923)
 const AHEAD = String.raw`(?:[^.;:,]{1,30}?(?:,\s*(?:then |and |or )?|\s+(?:then|and|or)\s+)){0,3}`;
 
 function waitPatterns(people: readonly string[]): { may: RegExp; until: RegExp } {

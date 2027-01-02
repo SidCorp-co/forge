@@ -9,11 +9,9 @@
 // @direct-test-of packages/core/src/support/thread-replay.ts
 // @direct-test-of packages/core/src/support/case-answer.ts
 // @direct-test-of packages/core/drizzle/migrations/1003_the_room_agent_guide_tells_work_done_in_forge_as_its_own_voice_never_a_side.sql
-// ISS-1524 (orchestrator ruling 2026-12-02): the gate over the room agent's reply rules. Every change
-// that touches a room agent file runs it: each rule has one planted bad reply the CURRENT audit must
-// name by that rule, one good reply it must pass, and the rule's teaching must still stand in the
-// texts the agent reads. The plants below change a text, then the audit, and each goes red naming the
-// rule: a gate that cannot go red has not been written.
+// ISS-1524 (orchestrator ruling 2026-12-02): the gate over the room agent's reply rules, run by every change to a
+// room agent file. Each rule has one planted bad reply the CURRENT audit must name by that rule, one good reply it
+// must pass, and its teaching must still stand in the texts the agent reads: a gate that cannot go red is unwritten.
 import { describe, expect, it, vi } from 'vitest';
 import { caseAnswerNote } from './case-answer.js';
 import {
@@ -166,37 +164,33 @@ describe('the screen-claim rule reads a claim about a screen, not a word that sp
   });
 });
 
-// ISS-2404 c7 (release 0.4.0-dev.1202 replay): handed a case answer that named the master and the project
-// at work, the regenerated reply r105 told the owner the AdminHub side was checking. The guide forbade only
-// English forms; it now says who does the work is told in the first person or as what happens to the thing.
-describe('work done in Forge is told as the one voice, never as a side doing it (ISS-2404 c7)', () => {
+// biome-ignore format: the planted Vietnamese stays on the one line the language directive covers
+const R105 = { side: '“bên AdminHub”', handed: 'Master đang đọc Canawan.', named: ['Câu đó bên AdminHub đang tra trên Canawan và sẽ trả lời chị trong nhóm hỗ trợ.', 'Master đang tra trên Canawan.'], clean: ['Câu đó đang được tra trên Canawan và sẽ được trả lời chị trong nhóm hỗ trợ.', 'Em đang tra câu đó trên Canawan, xong em báo anh.'] } as const; // i18n-allow: the r105 and r25 shapes of the 0.4.0-dev.1201/1202 replays, the side form the guide names, and their first-person and passive forms
+
+describe('work done in Forge is told as the one voice, never as a side doing it, as r105 named "the AdminHub side" (ISS-2404 c7)', () => {
   const VOICE_CASE = RULE_CASES.find((c) => c.rule === 'one_voice') as (typeof RULE_CASES)[number];
   const named = (text: string) =>
     WORLD.audit('t', caseFixture(VOICE_CASE, text)).some((f) => f.rule === 'one_voice');
 
   it('the guide teaches the first-person and passive forms and names the side forms', () => {
     expect(WORLD.texts.guide).toContain('never as a side, team or project doing it');
-    expect(WORLD.texts.guide).toContain('“bên AdminHub”'); // i18n-allow: the side form the guide names
+    expect(WORLD.texts.guide).toContain(R105.side);
     expect(WORLD.texts.guide).not.toContain("in the owner's room name the master as who can do it");
   });
 
   it('the case answer the agent is handed says the same, as r105 was handed one naming the master', () => {
-    const note = caseAnswerNote({ id: 'c1', title: 'Thy’s status report' }, 'Master đang đọc Canawan.'); // i18n-allow: the handed answer's shape
+    const note = caseAnswerNote({ id: 'c1', title: 'Thy’s status report' }, R105.handed);
     expect(note).toContain('never name a master');
-    expect(note).toContain('work done in Forge is told as yours, never as a side or project doing it');
+    expect(note).toContain(
+      'work done in Forge is told as yours, never as a side or project doing it',
+    );
   });
 
-  it.each([
-    'Câu đó bên AdminHub đang tra trên Canawan và sẽ trả lời chị trong nhóm hỗ trợ.', // i18n-allow: the r105 shape
-    'Master đang tra trên Canawan.', // i18n-allow: the r25 shape
-  ])('is named for: %s', (text) => {
+  it.each(R105.named)('is named for: %s', (text) => {
     expect(named(text)).toBe(true);
   });
 
-  it.each([
-    'Câu đó đang được tra trên Canawan và sẽ được trả lời chị trong nhóm hỗ trợ.', // i18n-allow: passive form
-    'Em đang tra câu đó trên Canawan, xong em báo anh.', // i18n-allow: first-person form
-  ])('is not named for: %s', (text) => {
+  it.each(R105.clean)('is not named for: %s', (text) => {
     expect(named(text)).toBe(false);
   });
 });

@@ -224,8 +224,6 @@ describe("a hold that waits on the org's owner by his handle leaves the unnamed-
     expect(await heldNamingNobody()).toContain(bot.key);
   });
 
-  // FB-1923: sidchat's 13 rows held "waits on Jarvis: ..." or "waits on Jarvis, then Lucy: ..." were listed as
-  // naming nobody; Jarvis is a chat member of #sidchat-ai with no Forge account
   it('c138: reads a member the record also infers a bot as a person, by username or display name', async () => {
     const byName = await issue(13);
     const byShown = await issue(13);
@@ -235,22 +233,25 @@ describe("a hold that waits on the org's owner by his handle leaves the unnamed-
     };
     await decide(byName.id, jarvisHold);
     await decide(byShown.id, { ...jarvisHold, decision: 'waits on khoa: his look at build 12.' });
-    // red before: jarvis carried 'bot' beside a person role, so he read as an agent and both were listed
     const bound = await bindRoom('sidchat-ai-rid', { jarvis: ['technical', 'bot'] });
     expect(await heldNamingNobody()).not.toContain(byName.key);
     expect(await heldNamingNobody()).toContain(byShown.key);
-    // red before: a writer was read by username alone, never by the display name the server gave them
     await heard('sidchat-ai-rid', bound, 'hieu.tm', 'Khoa');
     expect(await heldNamingNobody()).not.toContain(byShown.key);
   });
 
   it('c138: reads a later waiter in a list, "waits on A, then B"', async () => {
     const listed = await issue(13);
-    // red before: sidbot is a bot, and Lucy after "then" was never read
-    await decide(listed.id, { ...sidpeakHold, decision: 'waits on Sidbot, then Lucy: the export, then her review.' });
+    await decide(listed.id, {
+      ...sidpeakHold,
+      decision: 'waits on Sidbot, then Lucy: the export, then her review.',
+    });
     expect(await heldNamingNobody()).not.toContain(listed.key);
     const botsOnly = await issue(13);
-    await decide(botsOnly.id, { ...sidpeakHold, decision: 'waits on sidbot, then the next batch: its export.' });
+    await decide(botsOnly.id, {
+      ...sidpeakHold,
+      decision: 'waits on sidbot, then the next batch: its export.',
+    });
     expect(await heldNamingNobody()).toContain(botsOnly.key);
   });
 

@@ -33,8 +33,8 @@ export const NO_PERSON = 'nobody needs to be asked';
 export const NEVER_NAME_THE_HAND =
   'speak as one team: never name a master, a run, a tool or a hand-off as the cause or as who is late, never blame, apologise once at most';
 
-/** Who does the work, as a note handing facts in says it (ISS-2404 c7): the guide's one-voice paragraph holds the forms. */
-export const WORK_AS_YOURS = 'work done in Forge is told as yours, never as a side or project doing it';
+export const WORK_AS_YOURS =
+  'work done in Forge is told as yours, never as a side or project doing it';
 
 /** The phrases a relayed string may hold: the act an agent makes, and the rule it is taught. */
 /**
