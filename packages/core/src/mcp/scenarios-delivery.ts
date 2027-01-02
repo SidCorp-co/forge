@@ -16,6 +16,56 @@ const WINDOW = 'forge door use, 2026-10-17..11-16';
 
 export const DELIVERY_SCENARIOS: readonly CardScenario[] = [
   {
+    name: 'sid-growth’s second application for zero-downtime deploys: FB-1849',
+    card: 'POST /api/projects/:projectId/integrations/coolify/applications/templated',
+    source:
+      'FB-1849 (sid-growth agent, 2026-12-31): the Coolify door stopped at existing targets, so its ISS-239 could not create its second application',
+    situation: 'A project needs a second application like its bound one, for a blue/green pair',
+    bad: 'no door created an application from the bound one, so the production half was blocked',
+    good: 'create it from the bound one with its own name and domains; Forge binds it',
+    teaches: [/from/, /its own `domains`/, /COOLIFY_APPLICATION_NOT_BOUND/],
+  },
+  {
+    name: 'sid-growth’s health check and rolling replace: FB-1849',
+    card: 'PATCH /api/projects/:projectId/integrations/coolify/settings',
+    source:
+      'FB-1849 (sid-growth agent, 2026-12-31): the Coolify door stopped at existing targets, with no health-check setting',
+    situation: 'A deploy must replace the container without downtime',
+    bad: 'the health check and rolling replace could not be set through Forge',
+    good: 'set healthCheck and rolling and read rolling.blockers in the answer',
+    teaches: [/healthCheck/, /rolling\.ready/, /blockers/],
+  },
+  {
+    name: 'sid-growth’s scheduled Postgres backup: FB-1849',
+    card: 'POST /api/projects/:projectId/integrations/coolify/backups',
+    source:
+      'FB-1849 (sid-growth agent, 2026-12-31): the Coolify door stopped at existing targets, with no backup door',
+    situation: 'A bound Postgres needs a scheduled backup',
+    bad: 'no door scheduled a backup of the project’s database',
+    good: 'schedule it on the bound database and read a run that succeeded',
+    teaches: [/`frequency`/, /COOLIFY_DATABASE_NOT_BOUND/, /run reads success/],
+  },
+  {
+    name: 'a backup run read to success before its test restore: FB-1849',
+    card: 'POST /api/projects/:projectId/integrations/coolify/backups/:backup/run',
+    source:
+      'FB-1849 (sid-growth agent, 2026-12-31): the Coolify door stopped at existing targets; a restore test needs a fresh run',
+    situation: 'A backup must be taken now before a test restore',
+    bad: 'restoring or reporting before the run read success',
+    good: 'run it, then read its status at the runs door until it reads success',
+    teaches: [/reads success/, /COOLIFY_BACKUP_UNKNOWN/],
+  },
+  {
+    name: 'sid-growth’s test restore into a scratch database: FB-1849',
+    card: 'POST /api/projects/:projectId/integrations/coolify/restores',
+    source:
+      'FB-1849 (sid-growth agent, 2026-12-31): the Coolify door stopped at existing targets, with no restore door',
+    situation: 'A backup must be proven restorable',
+    bad: 'a restore into the database the project serves from',
+    good: 'restore a run that succeeded into a database bound as scratch, then read succeeded',
+    teaches: [/scratch: true/, /COOLIFY_RESTORE_NOT_SCRATCH/, /succeeded/],
+  },
+  {
     name: 'galewshot’s application created by a peer by hand: FB-1768',
     card: 'POST /api/projects/:projectId/integrations/coolify/create-application',
     source:

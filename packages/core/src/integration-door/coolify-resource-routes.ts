@@ -31,7 +31,10 @@ const seconds = (max: number) => z.number().int().min(0).max(max);
 const healthCheck = z
   .object({
     enabled: z.boolean().optional(),
-    path: z.string().regex(/^\/\S{0,499}$/, 'a path inside the app, as /health').optional(),
+    path: z
+      .string()
+      .regex(/^\/\S{0,499}$/, 'a path inside the app, as /health')
+      .optional(),
     port: z.number().int().min(1).max(65_535).optional(),
     host: z.string().min(1).max(253).optional(),
     method: z.enum(['GET', 'HEAD', 'POST']).optional(),
@@ -126,7 +129,10 @@ const restoreBody = z
 
 const restoreQuery = z.object({ integrationId, into: uuid }).strict();
 const backupParam = z.object({ projectId: z.string(), backup: uuid });
-const activityParam = z.object({ projectId: z.string(), activityId: z.coerce.number().int().min(1) });
+const activityParam = z.object({
+  projectId: z.string(),
+  activityId: z.coerce.number().int().min(1),
+});
 
 const coolifyRun = requiresOnParam('deploys.run', 'projectId');
 

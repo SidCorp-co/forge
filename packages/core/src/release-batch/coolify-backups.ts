@@ -77,7 +77,11 @@ async function gate(
     door,
     {
       resource: { kind: 'database', name: database.label },
-      detail: { ref: `${door}:${database.resourceUuid}`, resourceUuid: database.resourceUuid, ...detail },
+      detail: {
+        ref: `${door}:${database.resourceUuid}`,
+        resourceUuid: database.resourceUuid,
+        ...detail,
+      },
     },
   );
 }
@@ -208,7 +212,7 @@ export async function restoreCoolifyBackup(input: RestoreInput) {
   const run = (await client.backupRuns(source.resourceUuid, input.backup)).find(
     (r) => r.uuid === input.run,
   );
-  if (!run || run.status !== 'success' || !run.filename || !schedule.localFileKept) {
+  if (run?.status !== 'success' || !run.filename || !schedule.localFileKept) {
     throw refuseCoolify(
       'COOLIFY_BACKUP_RUN_UNKNOWN',
       !run
@@ -242,7 +246,12 @@ export async function restoreCoolifyBackup(input: RestoreInput) {
   });
   return {
     integrationId: row.id,
-    from: { label: source.label, resourceUuid: source.resourceUuid, backup: input.backup, run: input.run },
+    from: {
+      label: source.label,
+      resourceUuid: source.resourceUuid,
+      backup: input.backup,
+      run: input.run,
+    },
     into: { label: into.label, resourceUuid: into.resourceUuid },
     activityId: started.id,
     status: started.status,

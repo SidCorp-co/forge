@@ -10,7 +10,11 @@ function uuidsOf(config: Record<string, unknown> | null, key = 'targets'): strin
   return targets.map((t) => String((t as { resourceUuid?: unknown }).resourceUuid ?? ''));
 }
 
-function freshOf(config: Record<string, unknown>, held: Record<string, unknown> | null, key: string) {
+function freshOf(
+  config: Record<string, unknown>,
+  held: Record<string, unknown> | null,
+  key: string,
+) {
   const already = new Set(uuidsOf(held, key));
   return uuidsOf(config, key)
     .map((uuid, index) => ({ uuid, index }))

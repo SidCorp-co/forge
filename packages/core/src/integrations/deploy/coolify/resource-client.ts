@@ -137,7 +137,9 @@ export class CoolifyResourceClient extends CoolifyClient {
     const answer = await this.request<unknown>('GET', `${app(uuid)}/destinations`);
     return list(answer).flatMap((d) => {
       const id = str(d.uuid);
-      return id ? [{ uuid: id, serverUuid: str(d.server_uuid), primary: d.is_primary === true }] : [];
+      return id
+        ? [{ uuid: id, serverUuid: str(d.server_uuid), primary: d.is_primary === true }]
+        : [];
     });
   }
 
