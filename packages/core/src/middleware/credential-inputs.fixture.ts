@@ -132,6 +132,8 @@ export const PLAIN_INPUTS: Readonly<Record<string, readonly string[]>> = {
     field:json:doors field:param:snapshotId`,
   'the room incident an agent records the owner’s word on, his words, and the days a replay reads, never a credential (ISS-2046)': words`
     field:param:incident field:json:word field:query:from field:query:to`,
+  'what a scheduled run read before it weighed proposing an issue: fire ids and issue keys on its run record, never a credential (ISS-2284)': words`
+    field:json:readFirst`,
   'the promise a master moves or releases and the settle a person reopens: the id of a room ledger record, never a credential (ISS-2288)': words`
     field:param:promise field:param:settle`,
   'the record that a case wait on the owner was overtaken, its evidence text, the owner taking it up again, and a seat withdrawing the wait it raised with its reason and evidence, never a credential (ISS-1603, ISS-2282)': words`
