@@ -54,12 +54,13 @@ describe('the google-sheets guide says what `truncated` reports and how a master
     expect(guide).not.toContain('says how many rows were left');
   });
 
-  // ISS-2397 c7: `forge sheet` is named first, as the plugin reaches a box that a held runner release does not
   it('gives a master the CLI command and the MCP action, here and in agent-setup', () => {
     expect(guide).toContain('`forge sheet <link> [--tab <tab>] [--range <A1>] [--rows <n>]`');
     expect(guide).toContain('`forge-runner sheet` with the same flags on a runner that has it');
     expect(guide).toContain('project.sheet { projectId, link, … }');
     expect(guide).not.toContain('forge-runner api projects/<projectId>/integrations/google');
-    expect(prose('agent-setup')).toContain('with `forge sheet <link>` or `forge-runner sheet <link>`');
+    expect(prose('agent-setup')).toContain(
+      'with `forge sheet <link>` or `forge-runner sheet <link>`',
+    );
   });
 });
