@@ -1694,7 +1694,7 @@ export const SAID = {
 		en: "a release job takes the next free pane (max_job_panes) before other jobs",
 	},
 	"runs.rule.stewardNextPane": {
-		en: "queued: the pool starts a steward job on the next free job pane (max_job_panes); no master door starts it",
+		en: "queued: the pool starts it on a free job pane; masters cannot",
 	},
 	"runs.rule.queuedMaster": {
 		en: "queued: the project master takes it in a pass",
@@ -2041,15 +2041,15 @@ export const SAID = {
 		vars: { v: "version", route: "code" },
 	},
 	"releases.rule.residueHeldEach": {
-		en: "each issue's own release shipped its landing ({versions}); record each there with {route}",
+		en: "each issue's own release shipped it ({versions}); record each there with {route}",
 		vars: { versions: "text", route: "code" },
 	},
 	"releases.rule.residueRefused": {
-		en: "each release shipped its issue's landing and refused its close ({refused}); a record there is refused until that is settled, then {route} closes it",
+		en: "shipped, but each release refused its close ({refused}); settle that before {route}",
 		vars: { refused: "text", route: "code" },
 	},
 	"releases.rule.residueHeldPartly": {
-		en: "record {versions} with {route}; {refused} wait on the refusal of their close first",
+		en: "record {versions} with {route}; {refused} wait on their close refusal first",
 		vars: { versions: "text", refused: "text", route: "code" },
 	},
 	"releases.rule.headHeldRecorded": {
