@@ -1,5 +1,4 @@
-// An operations room bound as a project admin binds it, and its project threads recorded on the binding: the
-// setup the room-ledger tests share (ISS-2288).
+// The operations-room binding and its project threads, as the room-ledger tests set them up (ISS-2288).
 
 import { sql } from 'drizzle-orm';
 import { expect } from 'vitest';
@@ -9,7 +8,6 @@ import { rows } from './factories.js';
 import type { StandInRocketChat } from './support-chat-server.js';
 import type { SupportWorld } from './support-world.js';
 
-/** Binds operations group `rid` to `projectId` through a new connection; the binding's id. */
 export async function bindOps(
   w: SupportWorld,
   chat: StandInRocketChat,
@@ -45,7 +43,6 @@ export async function bindOps(
   return String(b?.id);
 }
 
-/** Records each project's thread of the world's third group on the binding, by project slug. */
 export async function recordThreads(
   w: SupportWorld,
   chat: StandInRocketChat,

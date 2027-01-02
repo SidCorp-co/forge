@@ -96,20 +96,14 @@ export interface PromiseRecord {
   what: string;
   dueAt: string;
   waitsOn: string | null;
-  /** The project whose room record holds it. */
-  recordedOn: ProjectRef;
+  roomProject: ProjectRef;
   chargedTo: ProjectRef;
   state: 'open' | 'kept' | 'released';
-  /** The delivered post that named it in `closes`. */
-  kept?: { post: string; at: string };
+  kept?: { closingPost: string; at: string };
   released?: PromiseMove;
   moves: PromiseMove[];
 }
 
-/**
- * One promise as any project it was ever charged to reads it: where it sits now, whether it is open, kept
- * or released, and each move. A project it never touched is answered as for an unknown id.
- */
 export async function promiseRecordOf(
   projectId: string,
   promiseId: string,
@@ -166,10 +160,10 @@ export async function promiseRecordOf(
       what: str(input.what) ?? '',
       dueAt: str(input.dueAt) ?? '',
       waitsOn: str(input.waitsOn) ?? null,
-      recordedOn: ref(row.projectId),
+      roomProject: ref(row.projectId),
       chargedTo: ref(owner),
       state: post ? 'kept' : released ? 'released' : 'open',
-      ...(post ? { kept: { post: post.id, at: post.at.toISOString() } } : {}),
+      ...(post ? { kept: { closingPost: post.id, at: post.at.toISOString() } } : {}),
       ...(released ? { released } : {}),
       moves,
     },

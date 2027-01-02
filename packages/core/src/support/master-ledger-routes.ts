@@ -54,7 +54,6 @@ export function mountMasterLedgerRoutes(routes: Hono<{ Variables: AuthVars }>): 
       return c.json(out.value);
     },
   );
-  // one promise wherever it went and however it closed, for any project it was charged to (ISS-2288 c26)
   routes.get(
     '/:id/support/master-promises/:promise',
     zValidator(

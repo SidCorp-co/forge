@@ -199,8 +199,6 @@ describe('ISS-2288 c26 (ISS-2121): the master a promise is charged to hands it o
     expect(JSON.stringify(again.body)).toContain(`GET ${door(mail, id)}`);
   });
 
-  // the short verdict on c26: whether the promise sat with the project it was moved to could not be read
-  // from the project that moved it, once it had left that project's open list
   it('reads one promise from any project it was charged to: where it went, and how it closed', async () => {
     const id = await legacyPromise(THREAD_MAIL, epod, 'the apply:true check, charged to epod');
     await backfill();
@@ -222,7 +220,7 @@ describe('ISS-2288 c26 (ISS-2121): the master a promise is charged to hands it o
     expect(fromEpod.body).toMatchObject({
       id,
       state: 'open',
-      recordedOn: { id: epod },
+      roomProject: { id: epod },
       chargedTo: { id: mail, slug: await slugOf(mail) },
       moves: [{ from: epod, to: mail, reason: 'mail’s contract, made in its thread' }],
     });
