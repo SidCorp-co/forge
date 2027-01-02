@@ -4,7 +4,7 @@ import { agentQuestions } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { reasonedDecisionsOn } from '../issues/index.js';
 import { citedChatIds } from '../lib/chat-ids.js';
-import { askedReplyOf, keptAgainstOf } from './asked-reply.js';
+import { askAboutOf, askedReplyOf, keptAgainstOf } from './asked-reply.js';
 import { askedOf, type QuestionAsked } from './open-facts.js';
 
 // support's tool name, read as written (ISS-2282 c53): support imports this module
@@ -49,7 +49,8 @@ export async function citedPostAsksOf(
     const thread = p.thread ?? p.messageId;
     const ask = { rid: p.rid, thread, at: p.at, messageId: p.messageId };
     const steps = qs.find((q) => q.id === id)?.steps ?? null;
-    out.set(id, askedOf({ ...ask, to: null }, await askedReplyOf(ask, keptAgainstOf(steps))));
+    const read = await askedReplyOf(ask, keptAgainstOf(steps), askAboutOf(steps, null));
+    out.set(id, askedOf({ ...ask, to: null }, read));
   }
   return out;
 }

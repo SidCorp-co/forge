@@ -1,13 +1,13 @@
 // ISS-2288 c138: the asked person is read from the post's tree ask or its mentions; with neither, any member's line counts.
 // ISS-2395 c13, c14: a reply quotes the ask, follows it with no post of Forge's voice between, or is placed on its point.
-// ISS-2395 c15: one that only follows it counts where it is about the ask: no other issue named, and short or on its words.
+// ISS-2432 c8, c9: one that only follows it, quoting nothing else, counts where it names the question's issue, an option or its subject.
 
 import { and, asc, eq, gt, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '../db/client.js';
 import { conversationAsks, conversationPlacements } from '../db/schema-conversation-tree.js';
 import { conversationMessages } from '../db/schema-conversations.js';
-import type { QuestionStep } from '../db/schema-questions.js';
+import { isChoiceStep, type QuestionStep } from '../db/schema-questions.js';
 import { supportActions, supportRooms } from '../db/schema-support.js';
 import { citedChatIds } from '../lib/chat-ids.js';
 
@@ -62,8 +62,9 @@ async function askedPersonOf(
   };
 }
 
-const ISSUE_KEY = /\b[A-Z][A-Z0-9]*-\d+\b/g;
-const BARE_WORDS = 6;
+const ISSUE_KEY = /\b[a-z][a-z0-9]*-\d+\b/gi;
+const keysOf = (text: string): string[] =>
+  (text.match(ISSUE_KEY) ?? []).map((k) => k.toUpperCase());
 const tokensOf = (text: string): string[] =>
   text.toLocaleLowerCase('vi').match(/[\p{L}\p{N}]+/gu) ?? [];
 const subjectOf = (text: string): string[] => {
@@ -71,19 +72,45 @@ const subjectOf = (text: string): string[] => {
   return [...t.slice(1).map((w, i) => `${t[i]} ${w}`), ...t.filter((w) => w.length >= 5)];
 };
 
-function aboutTheAsk(line: string, ask: string): boolean {
-  const own = new Set(ask.match(ISSUE_KEY) ?? []);
-  const named = line.match(ISSUE_KEY) ?? [];
+export interface AskAbout {
+  words: string;
+  options: readonly string[];
+  issueKey: string | null;
+}
+
+export function askAboutOf(
+  steps: readonly QuestionStep[] | null,
+  issueKey: string | null,
+): AskAbout {
+  const step = steps?.at(-1);
+  return {
+    words: `${step?.prompt ?? ''} ${step?.plain ?? ''}`,
+    options: step && isChoiceStep(step) ? step.options.map((o) => o.label) : [],
+    issueKey,
+  };
+}
+
+export function aboutTheAsk(line: string, ask: string, about?: AskAbout): boolean {
+  const own = new Set([...keysOf(ask), ...(about?.issueKey ? [about.issueKey.toUpperCase()] : [])]);
+  const named = keysOf(line);
   if (named.some((k) => own.has(k))) return true;
   if (named.length > 0) return false;
-  if ((line.trim().match(/\S+/g) ?? []).length <= BARE_WORDS) return true;
-  const asked = new Set(subjectOf(ask));
-  return subjectOf(line).some((w) => asked.has(w));
+  const said = line.toLocaleLowerCase('vi');
+  if (
+    (about?.options ?? []).some(
+      (o) => o.trim().length > 2 && said.includes(o.trim().toLocaleLowerCase('vi')),
+    )
+  )
+    return true;
+  const asked = new Set([...subjectOf(ask), ...subjectOf(about?.words ?? '')]);
+  const shared = new Set(subjectOf(line).filter((w) => asked.has(w)));
+  return [...shared].some((w) => w.includes(' ')) || shared.size >= 2;
 }
 
 export async function askedReplyOf(
   ask: { rid: string; thread: string; at: Date; messageId: string },
   kept: readonly string[] = [],
+  about?: AskAbout,
 ): Promise<AskedReplyRead> {
   const person = await askedPersonOf(ask.messageId);
   const named = person.keys.length > 0 || person.labels.length > 0;
@@ -120,6 +147,7 @@ export async function askedReplyOf(
       thread: supportActions.thread,
       text: sql<string | null>`${supportActions.input}->>'text'`,
       bound: sql<boolean>`(${supportActions.input}->>'replyTo' = ${ask.messageId} OR ${placedOn})`,
+      quotesOther: sql<boolean>`COALESCE(${supportActions.input}->>'replyTo' <> ${ask.messageId}, false)`,
       follows: sql<boolean>`${followsAsk}`,
     })
     .from(supportActions)
@@ -153,7 +181,10 @@ export async function askedReplyOf(
     l.message && keptSet.has(l.message) ? [l.message] : [],
   );
   const open = lines.filter((l) => l.message && !keptSet.has(l.message));
-  const tied = open.find((l) => l.bound || (l.follows && aboutTheAsk(l.text ?? '', person.text)));
+  const tied = open.find(
+    (l) =>
+      l.bound || (l.follows && !l.quotesOther && aboutTheAsk(l.text ?? '', person.text, about)),
+  );
   return {
     reply: tied?.message ? { message: tied.message, by: tied.by } : null,
     replied: open.some((l) => l.thread === ask.thread),

@@ -58,7 +58,7 @@ describe('personQuestionsLine lists a question a post already put as asked (ISS-
   it('says no reply is tied to it where the person wrote in that thread only after other posts (ISS-2395 c14)', () => {
     const line = personQuestionsLine([q('35893dd0', { asked: { ...asked, replied: true } })]);
     expect(line).toContain(
-      'no reply tied to it yet: the later messages in that thread answer other posts',
+      'no reply tied to it yet: no later message in that thread quotes it or names its issue',
     );
     expect(line).not.toContain('answered there');
   });
@@ -118,6 +118,16 @@ describe('personQuestionsLine says who a question was put to, and teaches naming
     expect(personQuestionsLine([q('ca0235c8')])).toContain(
       '`ask.question` where it reserves an ask',
     );
+  });
+});
+
+describe('personQuestionsLine lists a question that asks nothing as not for the owner (ISS-2432 c1)', () => {
+  it('keeps it off the ones to ask, telling the master to read it and void a note', () => {
+    const line = personQuestionsLine([q('a8ce5ce9'), q('0badc0de', { notAnAsk: true })]);
+    const notes = line.slice(line.indexOf('offers no choice'));
+    expect(line.slice(0, line.indexOf('offers no choice'))).not.toContain('0badc0de');
+    expect(notes).toContain('not for the owner as it stands (0badc0de (');
+    expect(notes).toContain('questions/<id>/void');
   });
 });
 

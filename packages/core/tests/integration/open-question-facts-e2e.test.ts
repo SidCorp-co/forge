@@ -104,6 +104,11 @@ beforeAll(async () => {
     blocker: 'human',
     askedOf: owner.id,
   });
+  await plant('note', 'Internal note: rebuilt the iPhone cache, nothing to decide.', {
+    hoursAgo: 3,
+    blocker: 'human',
+    askedOf: owner.id,
+  });
   await plant('cfDone', 'CF purge token: owner creates 2026-12-24', {
     hoursAgo: 28,
     answeredHoursAgo: 20,
@@ -286,6 +291,16 @@ describe('the master reads the open questions as facts; core posts none', () => 
     ).toContain(`${ids.scheduled} (`);
     expect(stale).not.toContain(ids.scheduled as string);
     expect(line).not.toContain(ids.criterion as string);
+    expect(toAsk, 'an internal note is put to nobody (ISS-2432 c1)').not.toContain(
+      ids.note as string,
+    );
+    expect(stale).toMatch(
+      new RegExp(
+        `offers? no choice and asks? nothing, not for the owner as it stands \\(${ids.note} \\(`,
+      ),
+    );
+    expect(facts.get(ids.note as string)?.notAnAsk).toBe(true);
+    expect(facts.get(ids.fresh as string)?.notAnAsk).toBe(false);
   });
 });
 

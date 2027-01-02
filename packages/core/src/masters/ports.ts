@@ -167,6 +167,7 @@ export interface PersonQuestionOwed {
       reply?: { message: string; by: string | null };
       keptAgainst?: string[];
     } | null;
+    notAnAsk?: boolean;
   };
 }
 

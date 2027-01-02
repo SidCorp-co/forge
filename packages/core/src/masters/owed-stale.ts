@@ -52,7 +52,7 @@ function askedFact(asked: NonNullable<PersonQuestionOwed['facts']['asked']>): st
     return `${where}, answered there by ${asked.reply.by ?? 'the person asked'} in message ${asked.reply.message}: read it with \`forge-runner api 'projects/<projectId>/support/master-posts/threads/${asked.thread}?rid=${asked.rid}&message=${asked.reply.message}'\``;
   }
   return asked.replied
-    ? `${where}, no reply tied to it yet: the later messages in that thread answer other posts`
+    ? `${where}, no reply tied to it yet: no later message in that thread quotes it or names its issue, an option or its subject; read them before putting it again`
     : `${where}, no answer yet`;
 }
 
@@ -110,7 +110,8 @@ export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | u
     return `${q.id} (${facts.join(', ')})`;
   };
   const stale = firsts.filter((q) => recordOf(q));
-  const toAsk = firsts.filter((q) => !recordOf(q) && !askedOf(q));
+  const notes = firsts.filter((q) => !recordOf(q) && !askedOf(q) && q.facts.notAnAsk);
+  const toAsk = firsts.filter((q) => !recordOf(q) && !askedOf(q) && !q.facts.notAnAsk);
   const asked = firsts.filter((q) => !recordOf(q) && askedOf(q));
   const named = toAsk.slice(0, PERSON_QUESTIONS_LISTED_MAX).map(factsOf);
   const more = toAsk.length - named.length;
@@ -128,5 +129,10 @@ export function personQuestionsLine(questions: readonly PersonQuestionOwed[] | u
     stale.length === 0
       ? ''
       : ` ${stale.length} open question${agrees(stale.length, ' is', 's are')} stale, the record already answering ${agrees(stale.length, 'it', 'them')} (${shownStale.join('; ')}${stale.length > shownStale.length ? `; and ${stale.length - shownStale.length} more` : ''}): put none of them to anyone; settle each by that record, answering it with what the record says, or void it with the reason (\`forge-runner api questions/<id>/void -X POST\`).`;
-  return askLine + askedLine + staleLine;
+  const shownNotes = notes.slice(0, PERSON_QUESTIONS_LISTED_MAX).map(factsOf);
+  const notesLine =
+    notes.length === 0
+      ? ''
+      : ` ${notes.length} open question${agrees(notes.length, ' offers', 's offer')} no choice and ${agrees(notes.length, 'asks', 'ask')} nothing, not for the owner as it stands (${shownNotes.join('; ')}${notes.length > shownNotes.length ? `; and ${notes.length - shownNotes.length} more` : ''}): read each; a note or a criterion is no decision of anyone's, so void it with the reason (\`forge-runner api questions/<id>/void -X POST\`); put one to its person only where it is a genuine decision of theirs worded without a question mark.`;
+  return askLine + askedLine + staleLine + notesLine;
 }

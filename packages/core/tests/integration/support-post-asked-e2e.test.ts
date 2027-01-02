@@ -136,6 +136,9 @@ describe('ISS-2282 c49: an earlier post that put an open question without naming
     expect(before).toContain(`by message ${messageId}, no answer yet)`);
 
     const [bobs] = await lines(chat.bob, 1);
+    await db.execute(
+      sql`UPDATE support_actions SET input = jsonb_build_object('text', 'Duyệt proxy mới nhé') WHERE external_id = ${bobs}`,
+    );
     await lines(chat.alice, 21);
     const after = await line();
     expect(after).toContain(`answered there by bob in message ${bobs}`);
@@ -226,7 +229,10 @@ describe('ISS-2395 c13, c14: a reply is offered as the answer only where it answ
       'f8003212-0000-4000-8000-000000000035',
     );
     await said(a, chuongld, '6x4yTyaklNXK9NlGU', 'Ok', 5);
-    expect(await line()).toContain('answered there by chuongld in message 6x4yTyaklNXK9NlGU');
+    expect(
+      await line(),
+      'a bare Ok quoting nothing answers no named subject (ISS-2432 c8)',
+    ).not.toContain('answered there by chuongld in message 6x4yTyaklNXK9NlGU');
 
     const kept = {
       reason:
@@ -272,7 +278,7 @@ describe('ISS-2395 c13, c14: a reply is offered as the answer only where it answ
       'answered there by roto in message yNj2Z3zw65T5LZebm',
     );
     expect(before).toContain(
-      `by message ${a.messageId}, no reply tied to it yet: the later messages in that thread answer other posts`,
+      `by message ${a.messageId}, no reply tied to it yet: no later message in that thread quotes it`,
     );
     const listed = await facts(a.q);
     expect(listed.asked?.reply).toBeUndefined();
@@ -294,10 +300,23 @@ describe('ISS-2395 c13, c14: a reply is offered as the answer only where it answ
     );
     await said(a, roto, 'mailpitOk223', 'Ok anh đồng ý dùng Mailpit trên staging cho ISS-223', 4);
     await said(a, roto, 'mailpitOk224', 'Dùng Mailpit trên staging luôn, khỏi gửi mail thật', 5);
+    await said(a, roto, 'mailpitShort', 'Mailpit staging nhận mail rồi nhé', 5);
+    await said(a, roto, 'meetingShort', 'Chiều nay anh họp nhé', 5);
+    await said(a, roto, 'lowerKey223', 'iss-223 dùng Mailpit nhé', 5);
+    await said(
+      a,
+      roto,
+      'adsEmail',
+      'Bên marketing đang chạy quảng cáo email tuần này, em xem giúp anh',
+      6,
+    );
+    await said(a, roto, 'okOther', 'Ok em', 6, { replyTo: 'someOtherPost' });
     const before = await line();
     expect(before, 'red: a message about Mailpit is named the password answer').not.toContain(
       'answered there by roto in message mailpitOk22',
     );
+    for (const m of ['mailpitShort', 'meetingShort', 'lowerKey223', 'adsEmail', 'okOther'])
+      expect(before, m).not.toContain(`answered there by roto in message ${m}`);
     expect((await facts(a.q)).asked?.reply).toBeUndefined();
 
     await said(
